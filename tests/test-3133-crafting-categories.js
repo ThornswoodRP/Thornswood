@@ -163,6 +163,23 @@ yes('there are three headers, and weapons and armour each hold their material gr
   secs.length === 3 && groupsOf('$TW_WEAPONS').length >= 10 && groupsOf('$TW_ARMOUR').length >= 10);
 const iak = [].concat.apply([], groupsOf('$TW_ARMOUR').map((c) => cfg.categories[c].keywords)).filter((k) => /^IAKMaterial/.test(k));
 yes('Immersive Armors\' material keywords are in armour groups (' + iak.length + ')', iak.length >= 14);
+// #4650: the read of 7 Dec 2026 (scripts/dev/List-ArmourMaterials.py over the
+// whole load order) found 33 craftable pieces under the Armour header in no
+// group that each carry a material keyword of their own, which no group named:
+// Penitus Oculatus and the Imperial General's set, Falmer Hardened, Morag Tong,
+// Nightingale, the Old Gods set and the Riekling Dawnguard armour.
+const ARMOUR_GROUP_OF = {
+  ArmorMaterialPenitus: '$TW_Armour_Imperial',
+  DLC1ArmorMaterialFalmerHardened: '$TW_Armour_Falmer',
+  DLC2ArmorMaterialMoragTong: '$TW_Armour_Chitin',
+  ArmorNightingale: '$TW_Armour_ThievesGuild',
+  ArmorMaterialMS02Forsworn: '$TW_Armour_Hide',
+  DLC1ArmorMaterialHunter: '$TW_Armour_Dawnguard'
+};
+for (const k of Object.keys(ARMOUR_GROUP_OF)) {
+  const g = ARMOUR_GROUP_OF[k];
+  yes(k + ' files its pieces under ' + g, !!cfg.categories[g] && cfg.categories[g].keywords.indexOf(k) >= 0);
+}
 
 // ---- 5. both files ship -------------------------------------------------------
 function list(text, re) {

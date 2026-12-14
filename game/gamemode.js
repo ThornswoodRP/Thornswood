@@ -722,6 +722,10 @@ try { (function () {
       loss       the packets lost since they connected
       and "held back by congestion control" when the transport is slowing
       itself down for this link.
+      creates    the minute's CreateActor messages sent to them, and the
+                 plugin references left out because their own plugins already
+                 place them so (#6253): entering a city is a minute with many
+                 left out and few sent
 
     READ IT AS the same person in the market and elsewhere: a ping, a queue
     or a rate that rises only in the market is the server's traffic there,
@@ -754,13 +758,15 @@ try { (function () {
       const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
       if (runtime) {
         seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
+                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
       }
       let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s';
+                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
+                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
       }
       let cell, at = '?';
       try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
@@ -1067,7 +1073,10 @@ function say(actorId, text) {
 
 // The result describes the relay's socket write. A missing or malformed HTTP
 // answer leaves the result unconfirmed, so a caller can protect its cursor.
-function sayTargeted(actorId, text) {
+// notice, when given, is the line's place in the caller's own record,
+// { stream, seq }: asked again after an unconfirmed answer, a notice the
+// relay already wrote is answered accepted and not written twice (#8797).
+function sayTargeted(actorId, text, notice) {
   var pid;
   try { pid = Number(mp.get(actorId, 'profileId')); }
   catch (e) { return Promise.resolve('unconfirmed'); }
@@ -1084,7 +1093,8 @@ function sayTargeted(actorId, text) {
       resolve(result);
     }
     try {
-      var body = JSON.stringify({ profileId: pid, text: text });
+      var body = JSON.stringify(notice == null ? { profileId: pid, text: text }
+        : { profileId: pid, text: text, notice: { stream: notice.stream, seq: notice.seq } });
       req = require('http').request({
         host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
@@ -2073,9 +2083,9 @@ function creditWork(actorId, key, n) {
     hot reload mid-tick, is the check below: the work is still counted and
     there is nothing to charge it to. Everything worked() reaches either
     catches its own engine call or is arithmetic, and notify and say catch
-    their own, so a throw from here is a bug in our own code, and it goes
-    up to the event's guard and the log rather than the work being counted
-    with its rest unpaid.
+    their own, so a throw from here is a bug or a refused write (#5999),
+    and it goes up to the event's guard and the log rather than the work
+    being counted with its rest unpaid.
   */
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
@@ -4676,8 +4686,10 @@ const GIVEUP_MS = 300000;
   menu never opened, is the lost request and still gets the asks.
 
   FACE_CAP_MS is for a race menu that is up and wedged: after half an hour of
-  it being reported, the give up goes on anyway, because the panel and a home
-  are then the only way out of the hall the server has.
+  it being reported, the give up stops waiting on the menu. With a face on
+  file it goes on to the choices. With none it still has nothing to go on
+  with (#1573: publishing nobody is not the rescue), so it says once that the
+  menu has been up that long and the character stays unpublished (#8955).
 */
 const FACE_SEEN_MS = 150000;
 const FACE_CAP_MS = 1800000;
@@ -5396,6 +5408,7 @@ globalThis.__thornswoodChargen = {
     delete st.faceOpenAt;
     delete st.faceSeenAt;
     delete st.faceHeld;
+    delete st.faceCapSaid;
     delete st.faceScale;
     delete st.faceHeightSession;
     st.faceWentDown = true;
@@ -6083,6 +6096,7 @@ function chargenTick() {
         delete state.faceOpenAt;
         delete state.faceSeenAt;
         delete state.faceHeld;
+        delete state.faceCapSaid;
         // So did its close (#6724). A session ended with the race menu up
         // (refused at the door, Change character, the idle check) closes it
         // on the way to the main menu, and the plugin says /face done. Kept,
@@ -6347,9 +6361,18 @@ function chargenTick() {
           continue;
         }
         if (menuUp) {
-          log('chargen', actorId.toString(16), 'the race menu has been up for',
-              Math.round(menuFor / 60000),
-              'minutes, still no appearance stored, staying unpublished');
+          // Past the cap the give up still has nothing to go on with, so this
+          // branch is reached on every tick until a face or a close comes.
+          // It says so once for each opening of the menu (#8955: on Main on
+          // 13 Dec this line was written 1912 times for one character, twice
+          // a second). A new opening has a new faceOpenAt and says it again.
+          if (state.faceCapSaid !== state.faceOpenAt) {
+            state.faceCapSaid = state.faceOpenAt;
+            setChargen(actorId, state);
+            log('chargen', actorId.toString(16), 'the race menu has been up for',
+                Math.round(menuFor / 60000),
+                'minutes, still no appearance stored, staying unpublished');
+          }
           continue;
         }
         log('chargen', actorId.toString(16),
@@ -9988,6 +10011,13 @@ const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
 // Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
 const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 (function serverFirstBases() {
   const ids = [];
@@ -10005,7 +10035,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -11111,6 +11141,38 @@ function craftAnswer(actorId, row) {
     }
   }
 
+
+  /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
 
   /*
     The one question every other gate in this file asks, and it answers three of
@@ -15185,8 +15247,8 @@ log('gamemode loaded:',
   WHAT IS LOGGED. Every finished trade and company sale, both sides, gold
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
-  dropped, and put into a container (cuffs.ts's onTakeItem, onDropItem and
-  onPutItem call gold()). Each row names who it came from and who it went
+  picked up off the ground, dropped, and put into a container (cuffs.ts's
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -15195,8 +15257,14 @@ log('gamemode loaded:',
   the way the staff log reaches the bot. Gold taken out of a container is
   flagged unless the last gold put into that container on this run was the
   same person's: a person's own stash coming back out is not a hand-off.
-  Gold dropped on the ground is flagged at the drop, because a pickup off
-  the ground reaches the gamemode as an activation with no count (#6272).
+  Gold picked up off the ground is flagged at the pickup, unless the one
+  who dropped it there picks it back up (#6272): the engine's onPickUpItem
+  says what a pickup gave, to whom, and who dropped it. Before it, a pickup
+  reached the gamemode only as an activation with no count, so ground gold
+  was never logged. A drop is a row and never a flag: it hands nothing to
+  anybody until somebody picks it up. (The engine refuses to drop gold at
+  all, MpActor::DropItem, so gold on the ground is the world's own and the
+  server's, and that is what a pickup logs.)
 
   WHAT IT COSTS THE SERVER. A row is a few property reads and an array push.
   Nothing is written on the game server's loop: the rows go to the site in
@@ -15337,20 +15405,22 @@ log('gamemode loaded:',
 
   /*
     Gold moved by the engine's own events. how is 'take' (out of sourceRefrId,
-    a container or a body, into actorId), 'drop' (actorId to the ground) or
+    a container or a body, into actorId), 'pickup' (off the ground into
+    actorId: sourceRefrId is the reference picked up and droppedBy the
+    character who dropped it there, or 0), 'drop' (actorId to the ground) or
     'put' (actorId into the container sourceRefrId). Only gold is logged
     here; anything else returns null.
   */
-  function gold(how, actorId, baseId, count, sourceRefrId) {
+  function gold(how, actorId, baseId, count, sourceRefrId, droppedBy) {
     if ((Number(baseId) || 0) !== GOLD) { return null; }
     var n = Math.floor(Number(count) || 0);
     if (!(n > 0)) { return null; }
     var me = person(actorId);
     var src = Number(sourceRefrId) || 0;
-    var owner = src ? person(src) : null;          // a body is a person's
+    var owner = (src && how !== 'pickup') ? person(src) : null;   // a body is a person's
     var base = '';
-    if (src && !owner) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
-    var source = how === 'drop' ? 'the ground'
+    if (src && !owner && how !== 'pickup') { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = (how === 'drop' || how === 'pickup') ? 'the ground'
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
@@ -15362,17 +15432,24 @@ log('gamemode loaded:',
         sayFlag(row, who(me) + ' took ' + goldWords(n) + ' from ' + (owner ? 'the body of ' + who(owner) : 'container ' + source) +
           ' in ' + row.where + '. It is on the hub\'s Gold and trades page.');
       }
+    } else if (how === 'pickup') {
+      // Written as a take from the ground (#6272): from the one who dropped
+      // it there, when somebody did, else from nobody.
+      var dropper = Number(droppedBy) ? person(Number(droppedBy)) : null;
+      var ownBack = !!(dropper && me && dropper.pid === me.pid);
+      row = add({ kind: 'take', from: dropper, to: me, gold: n, things: [], source: source,
+                  where: cellOf(actorId), flagged: n >= FLAG_GOLD && !ownBack });
+      if (row.flagged) {
+        sayFlag(row, who(me) + ' picked up ' + goldWords(n) + ' off the ground in ' + row.where +
+          (dropper ? ', dropped there by ' + who(dropper) : '') + '. It is on the hub\'s Gold and trades page.');
+      }
     } else if (how === 'put') {
       if (me) { state.putBy[src] = me.pid; }
       row = add({ kind: 'put', from: me, to: null, gold: n, things: [], source: source,
                   where: cellOf(actorId), flagged: false });
     } else if (how === 'drop') {
       row = add({ kind: 'drop', from: me, to: null, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n >= FLAG_GOLD });
-      if (row.flagged) {
-        sayFlag(row, who(me) + ' dropped ' + goldWords(n) + ' on the ground in ' + row.where +
-          '. Whoever picks it up is not logged yet. It is on the hub\'s Gold and trades page.');
-      }
+                  where: cellOf(actorId), flagged: false });
     } else { return null; }
     return row;
   }
@@ -20238,11 +20315,11 @@ log('gamemode loaded:',
 
   /*
     THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
-    it hands a character to its owner's game (spawn.ts in the fork, #1651)
-    asks this, through the durability block's hook, so the sky the owner's
-    game loads with is today's roll for where the character stands, not the
-    one stored when they logged out. Where they stand is the place their
-    meters last settled at.
+    it hands a character that already exists to its owner's game (spawn.ts in
+    the fork asks g.__thornswoodSpawn.loading, set at the end of this block)
+    so the sky the owner's game loads with is today's roll for where the
+    character stands, not the one stored when they logged out. Where they
+    stand is the place their meters last settled at.
   */
   function loading(actorId) {
     var n = null;
@@ -20285,6 +20362,17 @@ log('gamemode loaded:',
     turnsAt: function (t) {
       var idx = t < state.epoch ? 0 : seasonIndex(t);
       return state.epoch + (idx + 1) * WEEK;
+    }
+  };
+  /*
+    The spawn hook is this block's alone since #8085 took durability's
+    pre-#1651 record pass out. A failure is logged with the actor and the
+    login goes on, under the sky stored at logout.
+  */
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.loading = function (actorId) {
+    try { loading(actorId); } catch (e) {
+      slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
   };
   slog('season is', seasonName(Date.now()));
@@ -24716,12 +24804,15 @@ module.exports = {
   // JAIL_NAME: each hold's jail, by name. JAIL_SHUT: the doors the game
   // ships locked, which is what a cell is until a guard turns it.
   // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
-  // the game made for a cell door, to the hold of its jail.
+  // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
+  // building on the road in to a jail, to the holds whose jail it leads to
+  // (#5969, guardsPass below).
   var JAIL_DOOR = table('JAIL_DOOR');
   var JAIL_NAME = table('JAIL_NAME');
   var JAIL_SHUT = table('JAIL_SHUT');
   var JAIL_BUILDING = table('JAIL_BUILDING');
   var JAIL_KEY = table('JAIL_KEY');
+  var JAIL_ROAD = table('JAIL_ROAD');
 
   function lawPath() {
     var path = require('path');
@@ -24921,6 +25012,18 @@ module.exports = {
     Holding it grants no guard authority: its actual cell locks remain the
     hold's guards' responsibility and are never overridden by a claim.
 
+    AND NO CLAIM SHUTS THE GUARDS OUT (#5969). A claim's lock shuts every way
+    into a building, and Falkreath Jail is reached only through Falkreath
+    Barracks, so a lock on the barracks shut Falkreath's guards out of their
+    own cells (measured on the stand-in server with the whole gamemode).
+    Dawnstar's and Morthal's jails are the same, and Windhelm Barracks is
+    reached only through the Palace of the Kings or the Palace Underworks.
+    So the hold's guards pass the jail building and the road in to it
+    (JAIL_ROAD, the buildings on the shortest ways from open ground to the
+    jail, out of Build-JailTable.py) whatever lock a claim put on them, the
+    way the holder and a key do (mayPass). Nobody else does, and the claim,
+    its deed and its keys are untouched.
+
     THE GAME'S JAIL KEYS. Each cell door's lock names a key the game made
     (JAIL_KEY), and a key in somebody's pack opens that lock in their own
     game, guard or no guard, because the server never sees a press on a
@@ -24946,6 +25049,25 @@ module.exports = {
   function jailOfBuilding(building) {
     var b = String(building || '');
     return Object.prototype.hasOwnProperty.call(JAIL_BUILDING, b) ? JAIL_BUILDING[b] : null;
+  }
+
+  /** The holds whose guards go through this building to their jail: the jail's own, and the road's (#5969). */
+  function jailRoadHolds(building) {
+    var b = String(building || '');
+    var out = [];
+    var own = jailOfBuilding(b);
+    if (own) { out.push(own); }
+    var road = Object.prototype.hasOwnProperty.call(JAIL_ROAD, b) && Array.isArray(JAIL_ROAD[b]) ? JAIL_ROAD[b] : [];
+    for (var i = 0; i < road.length; i++) { if (out.indexOf(String(road[i])) === -1) { out.push(String(road[i])); } }
+    return out;
+  }
+
+  /** Whether this person is a guard of a hold whose jail this building is, or is on the road in to (#5969). */
+  function guardsPass(profileId, building) {
+    if (!profileId) { return false; }
+    var holds = jailRoadHolds(building);
+    for (var i = 0; i < holds.length; i++) { if (isGuard(profileId, holds[i])) { return true; } }
+    return false;
   }
 
   /** The hold whose cell door a key the game made opens, or null, by the key's descriptor. */
@@ -25164,7 +25286,38 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
   }
 
-  function canClaimCityEntrance(profileId, building) {
+  /*
+    A HOLD'S PALACE IS THE STEWARD'S TO CLAIM (#5969). Patrick, 7 December
+    2026: "make the palace exteriors and interiors claimable by a steward
+    only in the same manner as the City entrances and exits". So a palace
+    building is claimed as a city entrance is: only by the Steward of its
+    hold, through the office, never as the one property a character claims
+    of their own, and never granted unclaimed. Its deed is an ordinary deed
+    once claimed. scripts\dev\Build-PalaceTable.py measures which buildings
+    are a palace out of the plugins: each location the game marks
+    LocTypeStewardsDwelling (CWCapitalHQ in a hold with none), every room in
+    it, and every room entered only from inside it. game\data\palaces.json
+    says how each was found.
+  */
+  // Written by scripts\dev\Build-PalaceTable.py: each palace building to its
+  // hold, in the town keys the offices use.
+  var PALACE_BUILDING = table('PALACE_BUILDING');
+
+  function isPalace(building) {
+    return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
+  }
+
+  // A building only its hold's Steward claims: a city entrance or a palace.
+  function isStewardsClaim(building) {
+    return isCityEntrance(building) || isPalace(building);
+  }
+
+  // What a Steward's claim is, for what people are told about one.
+  function stewardsClaimIs(building) {
+    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+  }
+
+  function canClaimStewardsClaim(profileId, building) {
     return holdsOffice(profileId, 'steward', holdOfBuilding(building));
   }
 
@@ -25543,8 +25696,8 @@ module.exports = {
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isCityEntrance(building)
-          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        var mayClaim = isStewardsClaim(building)
+          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
@@ -25673,13 +25826,14 @@ module.exports = {
                            '. Take it up with them, or with the court.');
       return true;
     }
-    var cityEntrance = isCityEntrance(building);
-    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
-      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+    var stewards = isStewardsClaim(building);
+    if (stewards && !canClaimStewardsClaim(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances are claimed through the office, separately from a home.
-    var own = cityEntrance ? null : ownClaimOf(profileId);
+    // A city's entrances and its palace are claimed through the office,
+    // separately from a home (#5969).
+    var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -25751,13 +25905,15 @@ module.exports = {
     (#4836), and its cells stay the hold's guards'. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    Claims made before the rule stay until they lapse or are evicted.
+    A city entrance or a palace is the Steward's office's, not their own
+    property (#5969). Claims made before the rule stay until they lapse or
+    are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -25794,8 +25950,8 @@ module.exports = {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
       return true;
     }
-    if (isCityEntrance(building)) {
-      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
+    if (isStewardsClaim(building)) {
+      toProfile(profileId, 'The steward must claim ' + stewardsClaimIs(building) + ' before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -26450,12 +26606,17 @@ module.exports = {
     the claim moved to them is holding the thing that says the place is theirs.
     A stolen key gets you in; a stolen deed gets you in and eventually gets you
     the house, and the second half of that is its own piece of work.
+
+    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold passes its jail
+    building and the buildings on the road in to it, locked or not, so no
+    claim shuts the hold's guards out of their cells (guardsPass).
   */
   function mayPass(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return true; }
     if (!held.locked) { return true; }
     if (profileId && held.by === profileId) { return true; }
+    if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     // A master key while the person it was cut for holds it (#2254).
@@ -29424,8 +29585,11 @@ module.exports = {
       if (kind === e.kind) { return ''; }
       // Still a place they may rest, at another rate: a key handed over in the
       // night, a key lost with the night still given, a fire reached or left.
-      e.kind = kind;
-      try { needs.resting(actorId, kind); } catch (err) { }
+      // The beds' book takes the new rate only once the needs record has it
+      // (#5999): a refused write leaves both on the old one, and has said
+      // itself in the needs block's write().
+      try { needs.resting(actorId, kind); e.kind = kind; }
+      catch (err) { if (!(err && err.notSaved)) { plog('the rest rate for', personName(actorId), 'failed:', err); } }
       return '';
     }
     if (e.guestAt && v.building && v.held) {
@@ -29946,10 +30110,15 @@ module.exports = {
   }
 
   /** The nearest board within reach of a click, or null. */
-  function nearestBoard(actorId, within) {
+  // at is where the caller already has them ({ cell, pos }), so the P panel's
+  // pass does not read it from the engine a second time (#5283).
+  function nearestBoard(actorId, within, at) {
     var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    if (at) { cell = at.cell; pos = at.pos; }
+    else {
+      try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
+      try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    }
     if (!cell || !pos) { return null; }
     var best = null;
     var bestD = within;
@@ -30064,8 +30233,8 @@ module.exports = {
   }
 
   /** What the board panel draws. Null until they are near one. */
-  function boardPanel(actorId, profileId) {
-    var near = nearestBoard(actorId, 1500);
+  function boardPanel(actorId, profileId, at) {
+    var near = nearestBoard(actorId, 1500, at);
     if (!near) { return null; }
     var hold = near.hold;
     var b = near.board;
@@ -34260,6 +34429,10 @@ module.exports = {
     var craftApi = g['__thornswoodStaffCraft'];
     try { view.craft = (staff && craftApi && craftApi.staffView) ? craftApi.staffView(pid) : null; }
     catch (eCraft) { view.craft = null; }
+    // Who is down, for staff only (#6409): the staff down block's card.
+    var downApi = g['__thornswoodStaffDown'];
+    try { view.down = (staff && downApi && downApi.staffView) ? downApi.staffView(pid) : null; }
+    catch (eDown) { view.down = null; }
 
     var building = here(actorId);
     if (building) {
@@ -34281,7 +34454,7 @@ module.exports = {
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -34516,7 +34689,7 @@ module.exports = {
     release: release,
     isGuard: isGuard, guardHoldsOf: guardHoldsOf, jailHoldOf: jailHoldOf, cellLocked: cellLocked,
     mayPassCell: mayPassCell, lockCell: lockCell,
-    jailOfBuilding: jailOfBuilding, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
+    jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
@@ -37602,9 +37775,12 @@ module.exports = {
   ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
   levers are furniture, which the front plugin never presses again, and the
   pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. So on those two (Kolbjorn Barrow and one out
-  on the tundra) the game's own script still runs on the presser's machine
-  as well as here: #8491.
+  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
+  one out on the tundra) wait for the server by their placed references
+  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
+  on the presser's machine as well as here, and fired the room's traps on
+  that one screen whenever its own copy of the pillars was wrong. The server
+  plays the pull itself, so everybody sees the chain or the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -37783,7 +37959,10 @@ module.exports = {
     for (var l = 0; l < links.length; l++) {
       if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
     }
-    return { kind: kind, script: script, props: props, link: link, base: base };
+    // A pull chain or pull bar (NorPullBar01SCRIPT on it or its base) shows a
+    // pull with its own "Pull", which the game's script would have played.
+    var pullBar = Object.prototype.hasOwnProperty.call(all, 'norpullbar01script');
+    return { kind: kind, script: script, props: props, link: link, base: base, pullBar: pullBar };
   }
 
   // ------------------------------------------------------------------ state
@@ -38523,6 +38702,7 @@ module.exports = {
   }
 
   function pull(leverId, piece) {
+    if (piece.pullBar) { play(leverId, 'Pull'); }
     if (opened[leverId]) { return 'The gate is already open.'; }
     if (piece.script === 'defaultpillarpuzzlelevernofurn') {
       var wasPulled = !!leverPulled[leverId];
@@ -38640,6 +38820,16 @@ module.exports = {
     if (line) { say(actorId, line); }
     return true;
   }
+
+  // Each pull chain and pull bar the server answers by its reference is a
+  // puzzle lever this block runs (#8491). One that is not would wait for the
+  // server and be answered by nothing, so the log names it.
+  PILLAR_PUZZLE_PULLS.forEach(function (pullId) {
+    var piece = pieceOf(pullId);
+    if (!piece || piece.kind !== 'lever' || !piece.pullBar) {
+      plog('pull', hex(pullId), 'waits for the server but is no puzzle pull chain or pull bar here');
+    }
+  });
 
   g.__thornswoodPuzzles = {
     pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
@@ -39974,6 +40164,9 @@ function charterOf(tc, who) {
     /ship add <port>                 a new hold (ship) at a port, staff only
     /ship move <hold> <port>         staff only: a docked ship stands at that
                                      port; one at sea is bound there (#4686)
+    /ship settle <hold> <out> have   staff only: a piece left being handed
+    /ship settle <hold> <out> back   out is finished (they have it) or goes
+                                     back aboard (they do not) (#4885)
 */
 function parse(parts) {
   var p = Array.isArray(parts) ? parts.map(function (x) { return String(x); }) : [];
@@ -40004,6 +40197,11 @@ function parse(parts) {
   if (verb === 'move') {
     var m = { verb: 'move', hold: key(p[2]), to: key(p[3]) };
     return m.hold && m.to ? m : { why: 'Say which ship and which port.' };
+  }
+  if (verb === 'settle') {
+    var t = { verb: 'settle', hold: key(p[2]), out: n(p[3]), how: String(p[4] || '').toLowerCase() };
+    return t.hold && whole(t.out) && (t.how === 'have' || t.how === 'back') ? t
+      : { why: 'Say which ship, which piece, and whether they have it.' };
   }
   return { why: 'The ship does not know that.' };
 }
@@ -40099,6 +40297,29 @@ function takenOf(reg, names) {
 }
 
 /*
+  WHAT IS STILL BEING HANDED OUT, oldest first, for staff to settle (#4885).
+  A piece is marked as being handed out before it goes into a pack and
+  finished after; a stop or a failed write between the two leaves it
+  waiting, and a ship with one waiting cannot sail or move. Staff look in
+  the person's pack, then finish it or put it back aboard. names as takenOf.
+*/
+function waitingOf(reg, names) {
+  var nameOf = (names && names.nameOf) || function () { return ''; };
+  var itemName = (names && names.itemName) || function () { return 'Goods'; };
+  var all = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var h = reg.state.holds[id];
+    h.outs.forEach(function (o) {
+      if (o.receipt !== null) { return; }
+      var l = h.lines[String(o.line)];
+      all.push({ hold: id, out: o.seq, item: l ? itemName(l.entry) : 'Goods', count: o.count, how: o.how,
+                 to: o.who ? (nameOf(o.who) || 'someone') : 'nobody now', at: o.at });
+    });
+  });
+  return all.sort(function (a, b) { return a.out - b.out; });
+}
+
+/*
   WHAT STAFF SEE: the list in force, the draft, the server's proposal of
   what confirming the draft would do, and what was taken lately, by
   character name (Patrick's A: staff see it).
@@ -40128,6 +40349,7 @@ function staffView(cargo, reg, draft, crate, names) {
              routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
+    waiting: waitingOf(reg, names),
     ships: ships,
     changes: p.changes.slice(), strands: p.strands.slice(),
     canConfirm: p.changes.length > 0 && p.strands.length === 0,
@@ -40298,7 +40520,7 @@ return module.exports;
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
-      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before');
+      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before. Staff settle each under Being handed out on the ports and routes panel (#4885)');
     }
   }
 
@@ -40901,7 +41123,8 @@ return module.exports;
       }
       try { act('finish')(w.hold, out.out, receipt('credit')); } catch (eFinish) {
         // The piece is in the pack and the line is still being handed out on
-        // the manifest. Said, with what staff need to settle it by hand.
+        // the manifest. Said, with what staff need to settle it on the
+        // panel's Being handed out (#4885).
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
@@ -40976,6 +41199,21 @@ return module.exports;
         slog('staff moved a ship to another port');
         return w.hold + ' is at ' + where.name + '.';
       }
+      if (w.verb === 'settle') {
+        // A piece a stop or a failed write left being handed out (#4885).
+        // Staff have looked in the person's pack first: have finishes it
+        // under a staff receipt, back puts it back aboard (undo). Either way
+        // the ship can sail again, and the staff log says which.
+        if (!reg.state.holds[w.hold]) { throw new Error('There is no ship ' + w.hold + '.'); }
+        if (w.how === 'have') {
+          act('finish')(w.hold, w.out, receipt('staff'));
+          slog('staff settled piece', w.out, 'of', w.hold, 'as received');
+          return 'Settled: they have it.';
+        }
+        act('undo')(w.hold, w.out);
+        slog('staff settled piece', w.out, 'of', w.hold, 'back aboard');
+        return 'Settled: it is back aboard ' + w.hold + '.';
+      }
       return '';
     }
 
@@ -40989,9 +41227,9 @@ return module.exports;
       if (w.why) { return w.why; }
       var said = '';
       if (w.verb === 'close') { sessions[actorId] = null; push(actorId, { open: false }); return ''; }
-      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move') {
+      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
         if (!hook('__thornswoodIsStaff', profileId)) { return 'Only staff keep the ports and routes.'; }
-        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move') {
+        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
           var staffLog = g.__thornswoodStaff;
           if (staffLog && typeof staffLog.unproven === 'function') {
             var unp = staffLog.unproven(cmd, profileId);
@@ -43153,6 +43391,17 @@ return module.exports;
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
       },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
+      },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
       activated: activated, command: command,
@@ -44378,6 +44627,19 @@ return module.exports;
       // And what the crafting menu lists, from the same answer the craft gate gives (#613).
       try { if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); } }
       catch (eRecipes) { clog('character saved but recipe visibility could not be published for', actorId.toString(16), eRecipes); }
+      /*
+        THE SAME MAP FOR THE SERVER'S OWN HITS (#8416). The server works out
+        every blow and every spell, and it read none of what the tree, the
+        needs, an injury, a maneuver, a perk or the college put on a
+        character, because only the client was sent them (effects, above),
+        so Might, Resilience, Ward and Toughness changed no hit. The engine's
+        valueAdds takes the same totals, whole, by the same names. It is kept
+        in the server's memory only and a new change form clears it, so it
+        is written on every write, sent or not: a login, a restart and a
+        character put on the actor all write the character.
+      */
+      try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
+      catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
     return s;
   }
@@ -51745,6 +52007,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
+               // Who is down, on the Office page of K, for staff (#6409):
+               // stand them up, let the wake happen, hold or run the clock,
+               // and the downed minutes. Sent by the page, never typed. See
+               // the staff down block, after the staff crafting block.
+               '/downstaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -51830,6 +52097,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
                '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
@@ -52272,24 +52542,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
-    // The Barrow and Temple names reach the real front porch. The marker is
-    // where the Temple's exit (37603:Skyrim.esm) lands in the world, beside
-    // its paired exterior door, 15da5. The door mesh origin is below it.
-    var bleakFalls = { desc: '3c:Skyrim.esm',
-                       pos: [-2966.176513671875, -43330.66796875, 6141.13330078125],
-                       rot: [0, 0, 104.6127], named: true };
-    out['bleak falls barrow'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Barrow' });
-    out['bleak falls temple'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Temple' });
-    // The inside door (cd66d:Skyrim.esm) sends travelers to this marker
-    // outside the main gate (354cd), in Tamriel rather than the quest world.
-    out.labyrinthian = { desc: '3c:Skyrim.esm',
-                         pos: [-23556.646484375, 40878.578125, -6417.04052734375],
-                         rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
-    // Redbelly Mine's interior exit (17525:Skyrim.esm) has an XTEL marker
-    // in Tamriel. The outside door mesh (60c5f) is about 600 units away.
-    out['redbelly mine'] = { desc: '3c:Skyrim.esm',
-                             pos: [160720.890625, -60713.30859375, 7526.70458984375],
-                             rot: [0, 0, 85.72582], town: 'Redbelly Mine', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -52350,6 +52602,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
     GROUPED BY BUILDING, NOT BY NAME, AND SEVEN HALLS OF THE DEAD ARE WHY.
@@ -52377,11 +52630,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
-        // The unused demo interior and the real entrance are accounted for
-        // by the measured porch in places(). Keep the Sanctum separate.
-        if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
-        // These names use their exterior return markers in places().
-        if (building === '83559:Skyrim.esm' || building === '1382e:Skyrim.esm') { continue; }
+        // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
+        // the name Bleak Falls Barrow; the real place is the Temple, which
+        // is given that name too below (#8558).
+        if (building === BLEAK_FALLS_DEMO) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -52425,6 +52677,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         }
         if (namedDoors[key]) { continue; }
         namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+      }
+      // People call the Temple Bleak Falls Barrow, the name the demo room
+      // above holds, so that name leads to the Temple's doors (#8558).
+      if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
+        namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
+                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -52668,33 +52926,83 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that resolves to a real
-    position wins, with an OUTSIDE door preferred over an inside one. A door
-    in a plugin that is not in this load order simply answers 0 from idOf and
+    Every door is tried in turn and the first one that has a spot in front
+    of it wins, with an OUTSIDE door preferred over an inside one. A door in
+    a plugin that is not in this load order simply answers 0 from idOf and
     is skipped, which is how this stays correct when the collection changes
     without anybody maintaining a second list.
+
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, facing away from the door, read out of the records the server
+    loaded. Bleak Falls, Labyrinthian and Redbelly Mine each had that spot
+    copied in by hand (#8558, #8712, #8585); they are now read like every
+    other door.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one. Measured over
+    the content build's doors.json (7 Dec): all 2,774 load doors pair back,
+    and every one of the 807 buildings with a door on the street has a load
+    door there.
   */
+  function teleportOf(id) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
+      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
+      var to = 0;
+      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+      if (!to) { return null; }
+      var deg = 180 / Math.PI;
+      return {
+        to: to,
+        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
+        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
+      };
+    }
+    return null;
+  }
+
+  /* The door's cell, and the spot in front of it, or { none } when it has none. */
+  function doorAt(doorDesc) {
+    var id = 0;
+    try { id = idOf(doorDesc); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
+  }
+
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null;
+    var inside = null, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
-      var id = 0;
-      try { id = idOf(entry.doors[i]); } catch (e) { id = 0; }
-      if (!id) { continue; }
-      var pos = null, cell = '';
-      try {
-        pos = mp.get(id, 'pos');
-        cell = String(mp.get(id, 'worldOrCellDesc') || '');
-      } catch (e) { continue; }
-      if (!pos || !cell) { continue; }
-      var found = { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0],
-                    town: entry.name };
+      var at = doorAt(entry.doors[i]);
+      if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
+      at.town = entry.name;
       // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return found; }
-      if (!inside) { inside = found; }
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
+      if (!inside) { inside = at; }
     }
-    return inside;
+    if (inside) { return inside; }
+    return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
+                           'no spot in front of one to stand on.' } : null;
   }
 
   /*
@@ -52717,14 +53025,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
+      if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Stops and measured destinations support partial names as buildings do.
+    // Part of a stop's name (#7172) counts as part of a building's does.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || (!table[sk].stop && !table[sk].named)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -52739,6 +53048,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
       var one = namedPlace(hits[0].key);
+      if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
     }
@@ -53145,7 +53455,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // kind, the weather's form id in hex, night.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
-        } catch (e) { }
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -53333,7 +53646,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
@@ -53543,6 +53856,24 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -53825,7 +54156,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       if (!needCharacter()) { return; }
@@ -53897,7 +54228,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var written = rolelist('thornswoodDevs').length + rolelist('thornswoodPlaytesters').length;
 
         if (src === 'none' && !written) {
-          toProfile(profileId,
+          refuseTool(cmd, profileId, word,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
             'That is a server fault rather than anything about you: the list of who may ' +
             'use it never reached the server. Profile ' + profileId + '.');
@@ -53905,7 +54236,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
               'no door.json roster and no written lists in server-settings.json');
           return;
         }
-        toProfile(profileId,
+        refuseTool(cmd, profileId, word,
           'You are not on the playtester or dev list, so /tp is not yours to run. ' +
           'Ask Patrick to add profile ' + profileId + '.');
         log('/tp refused profile ' + profileId + ' (roster: ' + src + ', written: ' + written + ')');
@@ -54018,7 +54349,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     */
     if (word === '/give' || word === '/spawn') {
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       var staffLogGive = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodStaff;
@@ -54582,6 +54913,33 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (isDev(profileId)) { return 'dev'; }
     if (isPlaytester(profileId)) { return 'playtester'; }
     return 'none';
+  }
+
+  /*
+    A TESTER TOOL REFUSED GOES IN THE STAFF LOG (#4267). /give, /spawn, /tp,
+    /goto and /where are staff's and the named testers' alone (isPlaytester),
+    and a refusal used to reach only the person and the console. So somebody
+    let in to play who tried /give gold 100000 left nothing staff could read.
+    Now each refusal is a row in moderation.log, the file the Discord bot
+    reads for the staff channel and keeps a year (keeping-times.ts), through
+    the staff block's record like every other staff press. The profile a chat
+    line carries is the page's own claim until it is proved (#410), and the
+    refusal comes before that check, so the row says whether it was proved:
+    an unproved one may name somebody who never typed it.
+  */
+  function refuseTool(cmd, profileId, word, text) {
+    toProfile(profileId, text);
+    var staffLog = g.__thornswoodStaff;
+    if (!staffLog || typeof staffLog.record !== 'function') {
+      log(word + ' refused profile ' + profileId + ', and the staff log is not loaded, so the staff channel will not hear of it');
+      return;
+    }
+    var proven = typeof staffLog.unproven === 'function' && !staffLog.unproven(cmd, profileId);
+    var who = actorOf(profileId);
+    var name = who && typeof staffLog.nameOf === 'function' ? staffLog.nameOf(who) : 'somebody';
+    staffLog.record('refusedtool', profileId, name, profileId, name,
+      word + ' is a staff and named tester tool, and this profile is on neither list' +
+      (proven ? '' : '. The line had not proved whose it was'), 0, { tool: word, proven: proven });
   }
 
   /** Everybody connected, by profile, so the message goes through the chat. */
@@ -55231,7 +55589,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   body. It is written on the character, so it lasts through a logout, a
   restart and a death, until a guard frees them (A). The server half, which
   trusts no client: a bound person cannot drop the cuffs or put them in a
-  container (mayLetGo, from mp.onDropItem and mp.onPutItem), and with the
+  container (mayLetGo, from mp.onDropItem and mp.onPutItem; the engine sends
+  their pack back on the refusal, so the pair stays on their screen too,
+  #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
   FREEING. A guard facing the cuffed person puts a pair on the same way: the
@@ -55776,7 +56136,16 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   the end.
 */
 mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused put into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be put away. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item put notice:', error);
+    }
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -55859,6 +56228,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   and unverified item identities are refused. MpActor::DropItem stops before RemoveItems on a
                   false. Gold cannot be dropped at all: DropItem returns before
                   the event is raised for Gold001.
+    onPickUpItem  Something picked up off the ground or harvested, after it
+                  is in the pack (fork PickUpItemEvent, #6272): the
+                  reference, who, what, how many and who dropped it there.
+                  It cannot refuse; mp.onPickUpItem hands gold to the gold
+                  and trade log and answers true.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -55922,7 +56296,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the fifteen above are fired, under
+  PapyrusEventEvent and fires it the way the sixteen above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -56107,7 +56481,16 @@ function auditCell(actorId) {
 }
 
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused take into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be taken. It stays where it is.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item take notice:', error);
+    }
+    return false;
+  }
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -56156,6 +56539,27 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
   }
+});
+
+/*
+  PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
+  PickUpItemEvent) says what a pickup gave and to whom, once it is in the
+  pack: (the reference picked up, who took it, what, how many, the character
+  who dropped it there or 0). onActivate, raised before, has no item or
+  count, so until it gold picked up off the ground never reached the gold
+  and trade log. It reports and cannot refuse: the items are already given,
+  so this never answers false, and a pickup is refused at onActivate. Not in
+  guard()'s ACTS_AS for the same reason: a session still waiting on its
+  join pass is refused the activation, so it never gets here.
+*/
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+  // Gold into the gold and trade log (#6270), as a take from the ground.
+  var ledgerPick = globalThis.__thornswoodLedger;
+  if (ledgerPick && typeof ledgerPick.gold === 'function') {
+    try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
+  }
+  return true;
 });
 
 /*
@@ -56332,10 +56736,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   is const). A handler can only say yes or no. So the taker is told in chat how
   many of that stack they may take, and takes again.
 
-  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts), so on a
-  refusal the taker's own pack is sent back to them as the server has it, the
-  same message every successful take sends, and the thing leaves their pack
-  again. It is still in the body or container, and opening it again shows it.
+  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts). On a
+  refusal the engine sends the taker their pack as the server has it
+  (ActionListener's AnswerMove, skymp #273 then #290, Thornswood #8300), the same
+  message every successful take sends, and the thing leaves their pack again.
+  It is still in the body or container, and opening it again shows it. The
+  gamemode only says why; it sends no pack of its own.
 
   THE COUNTS SURVIVE A RESTART, in the private folder as take-limit.json,
   written to a temp copy and renamed like characters.json. A deploy restarts
@@ -56484,14 +56890,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return out;
   }
 
-  /* Send the taker their pack as the server has it, so a refused item leaves it. */
-  function packAsServerHasIt(actorId) {
-    try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
-  }
-
+  // The engine sends the refused taker their pack back (#8300).
   function refuse(actorId, text, why) {
     say(actorId, text);
-    packAsServerHasIt(actorId);
     return why;
   }
 
@@ -56642,16 +57043,22 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   onPapyrusEvent:OnHit, whose one handler is at the end of the warrior
   maneuvers block and hands it to onHit here.
 
-  WHAT IS WORN IS MATCHED TO THE PACK BY THE NAME WITHOUT THE CONDITION.
+  WHAT IS WORN IS MATCHED TO THE PACK BY ITS EXACT NAME (#8085).
   What is worn is read off the equipment record, which the client sends
   when something goes on or comes off. Since #1651 the client takes a new
   condition on a piece it holds: its namesEqual (sync/inventory.ts in the
   fork) compares names exactly, and a piece the pack renames is renamed in
   the game where it lies, so a worn piece stays worn. This block renames
   the record's entry in the same step (THE EQUIPMENT RECORD FOLLOWS THE
-  PACK), but the record can still name an older condition for a moment: the
-  client's own report of an equip can cross a rename on the way. So sameName
-  leaves the condition out, and a hit still finds the piece.
+  PACK). The client's own report of an equip can still cross a rename on
+  the way, but the engine stores no report as sent: each entry takes the
+  name of a stack the pack holds of it, and after a crossed rename that is
+  the name the record was just given (Equipment::TakeNamesFromPack in the
+  fork, #4707). So the record always names what the pack holds, and sameName
+  compares names exactly, condition and all. A worn name the pack has no
+  stack by is no piece of the pack: a hit wears nothing for it, rather than
+  wearing another unit of the same base whose name differs only in its
+  number.
 
   THE KITS. A kit is a MISC record and a recipe in Thornswood-Content.esp
   (scripts/mods/Add-ContentRecords.py). KITS says what each one mends,
@@ -57394,15 +57801,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      The same piece by name, the way the client compares: the condition is
-      not part of it, and no name at all is the base's own name (see WHAT IS
-      WORN IS MATCHED TO THE PACK in the block comment).
+      The same piece by name, the way the client compares: exactly, condition
+      and all, and no name at all is the base's own name (see WHAT IS WORN IS
+      MATCHED TO THE PACK in the block comment).
     */
     function sameName(entry, wornName) {
-      var a = String(entry.name || '').replace(SUFFIX, '');
-      var b = String(wornName || '').replace(SUFFIX, '');
+      return sameNameOrPlain(entry.name, wornName, entry.baseId);
+    }
+
+    function sameNameOrPlain(a, b, baseId) {
+      a = String(a || '');
+      b = String(b || '');
       if (a === b) { return true; }
-      var plain = baseName(entry.baseId);
+      var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
     }
 
@@ -57413,19 +57824,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       those, the one the pack has flagged worn in the same hand, else any
       flagged worn, else the first.
     */
-    function packEntryFor(entries, w, left) {
+    function packEntryFor(entries, w) {
       var at = -1, best = -1;
       var named = typeof w.name === 'string';
       for (var k = 0; k < entries.length; k++) {
         var e = entries[k];
         if (!e || e.baseId !== w.baseId || !(Number(e.count) > 0)) { continue; }
-        if (left && !(left[k] > 0)) { continue; }
         if (named && !sameName(e, w.name)) { continue; }
         var score = (!!e.worn === !!w.worn && !!e.wornLeft === !!w.wornLeft) ? 2 : ((e.worn || e.wornLeft) ? 1 : 0);
-        // The record's own name first, condition and all: the record follows
-        // the pack (#1651), so of two stacks of one base it names the right
-        // one, where the name without the condition names both.
-        if (named && (e.name || '') === w.name) { score += 4; }
         if (score > best) { at = k; best = score; }
       }
       return at;
@@ -57485,21 +57891,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      A RECORD WRITTEN BEFORE #1651, put right as its owner logs in. Until
-      #1651 nothing renamed the record, and the owner's game never took a new
-      condition, so a record can name a worn piece by a condition the pack
-      has since moved on from ("Iron Sword (90%)" worn, the pack holding
-      "Iron Sword (85%)"). The engine asks here just before it hands the
-      character to its owner's game (spawn.ts in the fork). Each worn piece
-      whose name matches no stack in the pack is renamed to the stack a hit
-      on it reaches, by packEntryFor. When two stacks of that base differ
-      only in condition and the pack does not say which is worn, the one
-      nearest the condition the record names is taken: a worn piece moves a
-      percent a hit from the number its record was written at. A stack
-      answers for as many worn entries as it has units, and entries that
-      already match claim theirs first.
-    */
-    /*
       ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
       on a unit in the pack: a tool's count of uses left (#4906, wearTool in
       the tool block). The record's worn entry of that base named from
@@ -57520,14 +57911,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       }
       return 0;
-    }
-
-    function sameNameOrPlain(a, b, baseId) {
-      a = String(a || '');
-      b = String(b || '');
-      if (a === b) { return true; }
-      var plain = baseName(baseId);
-      return (!a && b === plain) || (!b && a === plain);
     }
 
     function normalizeStarterBow(actorId) {
@@ -57554,50 +57937,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           !nextWorn.some(function (e, i) { return e !== worn[i]; })) { return false; }
       var nextRecord = Object.assign({}, rec, { inv: Object.assign({}, rec.inv, { entries: nextWorn }) });
       return api.renameEquipment(actorId, entries, nextEntries, rec, nextRecord);
-    }
-
-    function loading(actorId) {
-      if (!api.record || !api.setRecord) { return 0; }
-      var rec = null;
-      try { rec = api.record(actorId); } catch (e) { rec = null; }
-      var list = rec && rec.inv && rec.inv.entries;
-      var entries = api.inventory(actorId);
-      if (!list || !entries) { return 0; }
-      var left = entries.map(function (e) { return Number(e && e.count) || 0; });
-      var stale = [];
-      for (var i = 0; i < list.length; i++) {
-        var w = list[i];
-        if (!w || !(w.worn || w.wornLeft) || !pieceKind(w.baseId)) { continue; }
-        var exact = -1;
-        for (var k = 0; k < entries.length && exact < 0; k++) {
-          var e = entries[k];
-          if (e && e.baseId === w.baseId && left[k] > 0 && sameNameOrPlain(e.name, w.name, w.baseId)) { exact = k; }
-        }
-        if (exact >= 0) { left[exact]--; } else { stale.push(w); }
-      }
-      var changed = 0;
-      for (var s = 0; s < stale.length; s++) {
-        var at = packEntryFor(entries, stale[s], left);
-        if (at < 0) { continue; }
-        var was = conditionOf(stale[s]);
-        for (var n = 0; n < entries.length; n++) {
-          var other = entries[n];
-          if (n === at || !other || other.baseId !== stale[s].baseId || !(left[n] > 0) ||
-              !sameName(other, stale[s].name || '') ||
-              !!other.worn !== !!entries[at].worn || !!other.wornLeft !== !!entries[at].wornLeft) { continue; }
-          if (Math.abs(conditionOf(other) - was) < Math.abs(conditionOf(entries[at]) - was)) { at = n; }
-        }
-        left[at]--;
-        var to = entries[at].name;
-        if (to) { stale[s].name = to; } else { delete stale[s].name; }
-        changed++;
-      }
-      if (changed && !api.setRecord(actorId, rec)) { return 0; }
-      if (changed) {
-        api.log('durability:', actorId.toString(16), 'named', changed,
-                'worn piece(s) in the equipment record as the pack has them');
-      }
-      return changed;
     }
 
     /*
@@ -57672,7 +58011,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed,
       baseName: baseName, renameWorn: renameWorn, normalizeStarterBow: normalizeStarterBow
     };
   }
@@ -57887,27 +58226,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     say: say,
     log: log
   });
-
-  /*
-    The engine's last word before it hands a character that already exists
-    to its owner's game (spawn.ts in the fork, #1651): see A RECORD WRITTEN
-    BEFORE #1651. A failure here is logged with the actor and the login goes
-    on, since the record is then only as it was before.
-  */
-  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
-  g.__thornswoodSpawn.loading = function (actorId) {
-    try { g.__thornswoodDurability.loading(actorId); } catch (e) {
-      log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
-    }
-    // And the sky the owner's game loads with: today's roll for where the
-    // character stands, not the one stored when they logged out (#6487).
-    try {
-      var season = g.__thornswoodSeason;
-      if (season && typeof season.loading === 'function') { season.loading(actorId); }
-    } catch (e2) {
-      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
-    }
-  };
 })();
 // ==== end thornswood durability ====
 
@@ -61169,11 +61487,38 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     };
   }
 
+  /*
+    A WRITE THE ENGINE REFUSES STOPS WHATEVER MADE IT (#5999).
+
+    mp.set refuses a needs record only with a reason: the form is gone
+    ("Form with id ... doesn't exist", a character deleted or released while
+    something still held its number) or the property was never made. Until
+    #5999 this caught the refusal and answered false, and not one caller read
+    the answer, so settle(), worked() and the rest carried on as if the
+    meters were saved: a swing of work was counted with its rest never
+    taken, a meal was said to go down with its hunger never filled, and
+    nothing reached the log.
+
+    So the refusal is said here, with the engine's own reason, and goes up
+    as a throw. Every caller stops at the write it made, before its line,
+    its effects or the next step that leans on the record, and the work
+    gates already let a throw from worked() go up uncounted (#4955). A
+    caller that answers for itself (setForTesting) catches it and says
+    nothing changed. notSaved marks it, so a loop that logs its own
+    failures does not say this one twice.
+  */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
     heading(actorId, n);
-    try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
-    catch (e) { return false; }
+    try { mp.set(actorId, NEEDS_PROPERTY, n); }
+    catch (e) {
+      var who = Number(actorId).toString(16);
+      var why = (e && e.message) ? e.message : String(e);
+      nlog('the needs of', who, 'were not saved: the engine refused them:', why);
+      var refused = new Error('The needs of ' + who + ' were not saved: ' + why);
+      refused.notSaved = true;
+      throw refused;
+    }
   }
 
   /*
@@ -61290,7 +61635,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     });
     next[key] = value;
     next.at = now;
-    if (!write(actorId, next)) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
+    try { write(actorId, next); }
+    catch (e) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
     if (arriving) { here[actorId] = true; }
     /* Character refresh asks settle/view again. During this synchronous
        delivery it must see the committed snapshot, not charge a few more
@@ -61362,7 +61708,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (ignoresNeeds(actorId)) {
       if (!n) { n = fresh(); }
       n.at = now;
-      if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      write(actorId, n);
       counted(actorId);
       return n;
     }
@@ -61397,6 +61743,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // Saved before anything leans on it (#5999): a write the engine refuses
+    // goes up from here, with the time still unbanked and nothing said.
+    if (projected.changed) { write(actorId, projected.needs); }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -61417,9 +61766,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
            'thirst', Math.round(n.drink), '->', Math.round(after.drink),
            projected.slept ? '(a night slept)' : '(no night given)');
     }
-    if (!projected.changed) { return projected.needs; }
-    write(actorId, projected.needs);
-    projectionEffects(actorId, projected);
+    if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
 
@@ -62349,17 +62696,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var lasts = Number(minutes) > 0 ? Number(minutes) : NEEDS.mealHelp.minutes;
     if (help === 'guard') {
       if (!H || !H.guarded) { return ''; }
-      H.guarded(actorId, !!feast, lasts);
       n.mealHelp = '';
       n.mealHelpUntil = 0;
       n.mealFeast = false;
     } else {
-      if (H && H.unguarded) { H.unguarded(actorId); }
       n.mealHelp = help;
       n.mealHelpUntil = Date.now() + lasts * 60000;
       n.mealFeast = !!feast;
     }
+    // The needs record first, and the injury block's guard only once it is
+    // saved (#5999): a refused write goes up before either help is changed.
     write(actorId, n);
+    if (help === 'guard') { H.guarded(actorId, !!feast, lasts); }
+    else if (H && H.unguarded) { H.unguarded(actorId); }
     pushEffects(actorId);
     return NEEDS.mealHelp.lines[help] || '';
   }
@@ -63959,7 +64308,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.ale = 0; n.aleAt = null; n.aleHelpUntil = 0; n.drunk = false;
     n.drugUntil = 0; n.drugCrash = 0; n.drugged = false; n.doses = [];
     n.withdrawalUntil = 0; n.hangoverUntil = 0; n.look = '';
-    if (!write(actorId,n)) { throw new Error('The cleared effects could not be saved.'); }
+    write(actorId, n);
     pushEffects(actorId); hangoverCare(actorId);
   }
 
@@ -64284,18 +64633,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // has them at (#7805), before the sky is rolled for wherever that is.
         var at = whereNow(who);
         measureRoom(who, n, at);
+        // Only the season block's answer is caught: a refused write of the
+        // move goes up and stops this person's tick (#5999).
+        var rolled = null;
         try {
           var Ssn = g.__thornswoodSeason;
-          if (Ssn && Ssn.skyAdjust) {
-            var rolled = Ssn.skyAdjust(who, n);
-            var toSky = (rolled && rolled.sky) ? rolled.sky : n.sky;
-            var toPlace = (rolled && rolled.place) ? rolled.place : n.place;
-            if (rolled && (toSky !== n.sky || toPlace !== n.place)) {
-              moveTo(who, n, toPlace, toSky);
-              write(who, n);
-            }
+          if (Ssn && Ssn.skyAdjust) { rolled = Ssn.skyAdjust(who, n); }
+        } catch (eSky) { nlog('the sky for', who.toString(16), 'failed:', eSky); rolled = null; }
+        if (rolled) {
+          var toSky = rolled.sky ? rolled.sky : n.sky;
+          var toPlace = rolled.place ? rolled.place : n.place;
+          if (toSky !== n.sky || toPlace !== n.place) {
+            moveTo(who, n, toPlace, toSky);
+            write(who, n);
           }
-        } catch (eSky) { }
+        }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
         if (measureFire(who, n, at)) { boilSay(who, n); }
@@ -64337,7 +64689,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           try { notify(who, line); } catch (e) { }
           try { say(who, line); } catch (e) { }
         }
-      } catch (e) { }
+      } catch (e) {
+        // One person's tick going wrong stops theirs and not everybody's,
+        // and is said (#5999). A refused write has said itself in write().
+        if (!(e && e.notSaved)) { nlog('the needs tick for', Number(who).toString(16), 'failed:', e); }
+      }
     }
   }
 
@@ -64416,7 +64772,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
         if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
-      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
+      } catch (e) {
+        // A refused write has said itself in write() (#5999).
+        if (!(e && e.notSaved)) { nlog('the fire measure for ' + who + ' failed:', e); }
+      }
     }
   }
 
@@ -64923,7 +65282,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var wasBurning = burningUntil(actorId, false, identity) > Date.now();
       // A new fire cannot warm the time before the report. A heartbeat also
       // banks the old interval before extending its deadline.
-      settle(actorId);
+      try { settle(actorId); }
+      catch (eBank) {
+        // A refused bank (#5999) is said by write() and changes nothing
+        // here: burnStarts, set below, is what keeps the fire off the time
+        // before it, and the next settle that saves charges that time at
+        // the old place. Anything else is not a refusal and goes up.
+        if (!(eBank && eBank.notSaved)) { throw eBank; }
+      }
       if (!wasBurning) {
         burnStarts[actorId] = Date.now();
         // Caught from somebody, the report after the catch: that fire's
@@ -65926,8 +66292,10 @@ module.exports = {
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409.
+  #7705). Staff see who is down on the Office page of K and settle it there
+  (#6409, the staff down block): stand them up, let the wake happen now, or
+  hold the clock while the question is asked (holdDown, runDown), and set
+  DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
   ============================================================================
 */
 (function () {
@@ -66099,7 +66467,78 @@ module.exports = {
     least a health bar still shows.
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
-  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  function downFor() { return minutesWord(DOWN.minutes); }
+  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+
+  /*
+    THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
+    server keeps, changed from the panel without a release". 1 above is what
+    a server with no setting uses. Staff set it on the Office page of K
+    (setDownMinutes, from the staff down block), it is written whole to
+    down-minutes.json in the server's private folder, beside the staff log,
+    and read back here at every load, so a restart and a hot reload keep it.
+    It sets the clock of the next person to go down: a clock already running
+    keeps the minutes it started with. DOWN_LEAST and DOWN_MOST are the whole
+    minutes the panel takes; a file holding anything else is refused at load,
+    said on the console, and the 1 minute stands.
+  */
+  var DOWN_LEAST = 1, DOWN_MOST = 30;
+  var DOWN_FILE = 'down-minutes.json';
+  function downFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private', as the staff block uses */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function loadDownMinutes() {
+    var fs = fsOf();
+    if (!fs) { return; }
+    var file = downFile();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { hlog('could not read', file + ':', (e && e.message) || e, '; the down clock stays', downFor()); }
+      return;
+    }
+    var v = null;
+    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
+    var m = v && typeof v === 'object' ? v.minutes : null;
+    if (!downMinutesOk(m)) {
+      hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
+      return;
+    }
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'from', file);
+  }
+  /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
+  function setDownMinutes(m, by) {
+    m = Number(m);
+    if (!downMinutesOk(m)) {
+      return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
+    }
+    var fs = fsOf();
+    var file = downFile();
+    try {
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+    } catch (e) {
+      hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
+      return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
+    }
+    var was = DOWN.minutes;
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'for the next person to go down, set by', String(by || 'staff'));
+    return { ok: true, was: was };
+  }
+  loadDownMinutes();
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -66196,7 +66635,15 @@ module.exports = {
     }
     var dn = (v.down && typeof v.down === 'object') ? v.down : null;
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
-      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
+                   byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      // Staff holding the clock while the question is asked (#6409): left is
+      // what the clock had when they held it, and it runs on from there.
+      if (dn.held === true) {
+        out.down.held = true;
+        out.down.left = Math.max(0, num(dn.left, 0));
+        out.down.heldBy = String(dn.heldBy || '').replace(/[<>&"]/g, '').slice(0, 60);
+      }
     }
     out.wake = v.wake === true;
     return out;
@@ -66224,8 +66671,22 @@ module.exports = {
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
-    try { mp.set(actorId, HURT_PROPERTY, rec); return true; }
+    var was = null;
+    try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
+    try { mp.set(actorId, HURT_PROPERTY, rec); }
     catch (e) { hlog('could not write', actorId.toString(16) + ':', e); return false; }
+    // This is the one writer of the record, so every way a down starts,
+    // ends or is held passes here: staff's list of who is down is drawn
+    // again from it (#6409).
+    if (downKey(was) !== downKey(rec)) {
+      var sd = g.__thornswoodStaffDown;
+      try { if (sd && sd.changed) { sd.changed(actorId); } } catch (e2) { hlog('the staff down list threw:', e2); }
+    }
+    return true;
+  }
+  function downKey(v) {
+    var d = v && typeof v === 'object' && v.down && typeof v.down === 'object' ? v.down : null;
+    return d ? (num(d.until, 0) + '|' + (d.held === true ? 'held ' + num(d.left, 0) : '')) : '';
   }
 
   // ------------------------------------------------------------ the clocks --
@@ -66610,7 +67071,8 @@ module.exports = {
       try {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
-        if (rec.down && now >= rec.down.until) { wake(who); continue; }
+        // A clock staff hold (#6409) does not run out.
+        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -67273,7 +67735,7 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -67283,7 +67745,44 @@ module.exports = {
                   ', you wake at the temple. Give up, on your wounds, takes you there now.');
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
+    // A person put them down: this minute is when the question is asked
+    // (death.md), so staff in the world are told now (#6409).
+    var sd = g.__thornswoodStaffDown;
+    if (by && sd && sd.putDown) {
+      try { sd.putDown(actorId, killerId); } catch (e) { hlog('telling staff of a down threw:', e); }
+    }
     return DOWN.keep;
+  }
+
+  /*
+    STAFF HOLD THE CLOCK while the question is asked (#6409, death.md: "If
+    another person did it, that minute is when the question is asked"). The
+    time left is kept on the down and the tick passes a held clock by; runDown
+    starts it again from what it had. Their own panel says the clock is held,
+    and who holds it. Answers { ok, left } or { why }.
+  */
+  function holdDown(actorId, by) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (rec.down.held) { return { why: 'Their clock is held already' + (rec.down.heldBy ? ', by ' + rec.down.heldBy : '') + '.' }; }
+    rec.down.held = true;
+    rec.down.left = Math.max(0, rec.down.until - Date.now());
+    rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
+    return { ok: true, left: rec.down.left };
+  }
+  function runDown(actorId) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
+    var left = rec.down.left;
+    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
+    return { ok: true, left: left };
   }
 
   // The native setter can return without applying a write during respawn.
@@ -67547,6 +68046,15 @@ module.exports = {
   }
   function careOf(actorId) { return !deadNow(actorId) && (needsCare(read(actorId)) || hungOver(actorId)); }
   /*
+    What the look prompt shows of somebody (social block, every pass): the
+    scar they agreed to and whether they have something to tend, off one
+    read of the record, where scarOf and careOf read it once each (#5283).
+  */
+  function lookOf(actorId) {
+    var rec = read(actorId);
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+  }
+  /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
     inventory's line and the look prompt's row are offered for it too. The
@@ -67794,7 +68302,11 @@ module.exports = {
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
-    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
+    // A clock staff hold says so, and does not count (#6409).
+    var down = (rec.down && !dead)
+      ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
+                       : { left: Math.max(0, rec.down.until - now) })
+      : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
              lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
@@ -68263,10 +68775,12 @@ module.exports = {
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
-    needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
+    needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
   hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');
@@ -68370,7 +68884,10 @@ module.exports = {
   // ------------------------------------------------------------- storage --
 
   function fresh() {
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: 0 };
+    // captionShare and captionSee are P's two Voice as words switches
+    // (#7845): your own voice as words starts off, other people's on.
+    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+             captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -68434,6 +68951,8 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.captionShare = v.captionShare === true;
+    out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
     return out;
@@ -68653,24 +69172,26 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Position and cell once per person per tick, rather than once per pair.
+    // Position and cell once per person per tick, rather than once per pair,
+    // and the same read the party list and together() use this pass (#5283).
     var at = [];
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
-      var pos = null, cell = '';
-      try { pos = mp.get(id, 'pos'); cell = String(mp.get(id, 'worldOrCellDesc') || ''); }
-      catch (e) { continue; }
+      var spot = whereIs(id);
+      var pos = spot.pos, cell = spot.cell;
       if (!pos || !cell) { continue; }
       /*
         And the scar they agreed to (#1383): injury.md, a line other people
         are told when they look at you. The look prompt draws it.
       */
-      var scar = '';
-      try { scar = (g.__thornswoodHurt && g.__thornswoodHurt.scarOf) ? g.__thornswoodHurt.scarOf(id) : ''; } catch (eScar) { scar = ''; }
       // And whether they have a wound somebody could tend (#1383): the look
-      // prompt's Tend their wounds.
-      var care = false;
-      try { care = !!(g.__thornswoodHurt && g.__thornswoodHurt.careOf && g.__thornswoodHurt.careOf(id)); } catch (eCare) { care = false; }
+      // prompt's Tend their wounds. Both off one read of their injury record
+      // (lookOf), not one each (#5283).
+      var scar = '', care = false;
+      try {
+        var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
+        if (look) { scar = look.scar; care = !!look.care; }
+      } catch (eLook) { scar = ''; care = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
@@ -68802,16 +69323,19 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Read every position once, rather than once per member per member.
+    // Read every position once, rather than once per member per member: the
+    // read the Near you list already made this pass (whereIs, #5283).
     var at = {};
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
       try {
+        var spot = whereIs(id);
+        if (spot.failed) { continue; }
         at[profileOf(id)] = {
           a: id.toString(16),
           n: nameOfPerson(id),
-          p: mp.get(id, 'pos') || [0, 0, 0],
-          c: String(mp.get(id, 'worldOrCellDesc') || '')
+          p: spot.pos || [0, 0, 0],
+          c: spot.cell
         };
         var tools = g.__thornswoodStaffTools;
         at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
@@ -69012,6 +69536,7 @@ module.exports = {
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
     write(actorId, s);
+    pushMutes();
     return on;
   }
 
@@ -69021,7 +69546,7 @@ module.exports = {
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
     write(actorId, s);
-    pushTextMutes();
+    pushMutes();
     return on;
   }
 
@@ -69039,6 +69564,24 @@ module.exports = {
     s.namesAll = !s.namesAll;
     write(actorId, s);
     return !!s.namesAll;
+  }
+
+  /*
+    VOICE AS WORDS, P'S TWO SWITCHES (#7845, decided on #2475 and #4605,
+    18 Oct). "Show my voice as words" (share) starts off and "See other
+    people's words" (see) starts on, both kept on the character. The server
+    only keeps them: the game's chat connection tells the voice service on
+    each new connection and whenever one changes (setCaptions in
+    game/ui/thornswood-chat.js, from the view's captions), because the
+    service forgets them when the person's last connection closes.
+    Set to the state the button shows, not flipped, so two presses that
+    cross with a push still land where the second one said.
+  */
+  function setCaptions(actorId, which, on) {
+    var s = stateOf(actorId);
+    if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
+    write(actorId, s);
+    return !!on;
   }
 
   /*
@@ -69112,35 +69655,60 @@ module.exports = {
     return { actorId: a, why: '' };
   }
 
-  var lastTextSig = '';
-  function pushTextMutes() {
-    var http;
-    try { http = require('http'); } catch (e) { return; }
+  /*
+    THE PERSONAL MUTE LISTS, TO THE VOICE SERVICE. Text off (/textmute) and
+    voice off (/voicemute, #7845), each the whole map, listener profile to
+    the speaker profiles they switched off, for everybody online. The
+    service needs them only for what it sends: a typed line and a caption
+    go nowhere near a listener who turned that speaker off. The sound
+    itself is the listener's own page (toggleMute). Each list goes when it
+    changed, from a switch or a pass of the tick, both from here.
+  */
+  var MUTE_LISTS = [
+    { field: 'textOff', path: '/textmute', sig: '' },
+    { field: 'muted', path: '/voicemute', sig: '' }
+  ];
+
+  function muteMap(field) {
     var by = {};
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      if (!s || !s.textOff) { continue; }
+      var kept = s && s[field];
+      if (!kept) { continue; }
       var list = [];
-      for (var k in s.textOff) {
-        if (!Object.prototype.hasOwnProperty.call(s.textOff, k)) { continue; }
-        if (s.textOff[k]) { list.push(Number(k)); }
+      for (var k in kept) {
+        if (!Object.prototype.hasOwnProperty.call(kept, k)) { continue; }
+        if (kept[k]) { list.push(Number(k)); }
       }
       if (list.length) { by[profileOf(all[i])] = list; }
     }
-    var sig = JSON.stringify(by);
-    if (sig === lastTextSig) { return; }
-    lastTextSig = sig;
-    var body = JSON.stringify({ by: by });
+    return by;
+  }
+
+  function postMutes(http, path, body) {
     try {
       var req = http.request({
-        host: '127.0.0.1', port: voicePort(), path: '/textmute', method: 'POST', timeout: 2000,
+        host: '127.0.0.1', port: voicePort(), path: path, method: 'POST', timeout: 2000,
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
       }, function (res) { try { res.resume(); } catch (e2) { } });
       req.on('error', function () { });
       req.on('timeout', function () { req.destroy(); });
       req.end(body);
     } catch (e3) { }
+  }
+
+  function pushMutes() {
+    var http;
+    try { http = require('http'); } catch (e) { return; }
+    for (var m = 0; m < MUTE_LISTS.length; m++) {
+      var one = MUTE_LISTS[m];
+      var by = muteMap(one.field);
+      var sig = JSON.stringify(by);
+      if (sig === one.sig) { continue; }
+      one.sig = sig;
+      postMutes(http, one.path, JSON.stringify({ by: by }));
+    }
   }
 
   /*
@@ -69383,7 +69951,7 @@ module.exports = {
     return memo('w' + actorId, function () {
       try {
         return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
-      } catch (e) { return { cell: '', pos: null }; }
+      } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
   function together(a, b) {
@@ -69752,8 +70320,12 @@ module.exports = {
     // Who is driving a trade cart, for Raid cart beside them (#3158). Asked
     // with the profile id the near list already carries: asked by actor alone
     // it read the profile again for every pair, 228 of this tick's 248 profile
-    // reads with 20 people together (#5431).
+    // reads with 20 people together (#5431). Who drives is worked out once a
+    // pass for everybody's list, not once for every pair near each other (#5283).
     var cartsNear = g.__thornswoodTradeCarts;
+    var drivers = memo('drivers', function () {
+      try { return (cartsNear && cartsNear.drivers) ? cartsNear.drivers() : {}; } catch (eCart) { return {}; }
+    });
     try { nearNow = mp.get(actorId, NEAR_PROPERTY); } catch (e) { nearNow = null; }
     var nearW = (nearNow && nearNow.w) || {};
     for (var hex in nearW) {
@@ -69768,9 +70340,7 @@ module.exports = {
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
-        cart: (function () {
-          try { return !!(cartsNear && cartsNear.driving && cartsNear.driving(parseInt(hex, 16), np)); } catch (eCart) { return false; }
-        })()
+        cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
     near.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -69815,6 +70385,8 @@ module.exports = {
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      // P's Voice as words switches (#7845); the chat connection reads them.
+      captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
       offers: incomingOffers,
       // The hair dyes carried, for Dye hair under Near you (#2675).
@@ -69836,7 +70408,8 @@ module.exports = {
         try {
           var prop = g.__thornswoodProperty;
           if (!prop || !prop.boardPanel) { return null; }
-          return prop.boardPanel(actorId, mine);
+          // Where they stand, the read this pass already made (#5283).
+          return prop.boardPanel(actorId, mine, whereIs(actorId));
         } catch (eBoard) { return null; }
       })(),
       boardSubmissions: (function () {
@@ -69879,6 +70452,9 @@ module.exports = {
       // The voice page holds the gain nodes. Handing it the mute list is the
       // whole of muting; see toggleMute.
       '      "if(window.thornswoodVoice&&window.thornswoodVoice.setMuted){window.thornswoodVoice.setMuted(d.muted||{});}" +',
+      // And the chat connection the two Voice as words switches, which it
+      // says to the voice service (#7845); see setCaptions.
+      '      "if(window.thornswoodNet&&window.thornswoodNet.setCaptions){window.thornswoodNet.setCaptions(d.captions||{});}" +',
       '      "}catch(e){}})();";',
       '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
       '  } catch (e) { }',
@@ -69953,7 +70529,7 @@ module.exports = {
   function tickBody() {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
-    try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { pushMutes(); } catch (e) { slog('mutes:', e); }
     try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
@@ -70093,7 +70669,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
-    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
+    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
@@ -73262,7 +73838,7 @@ module.exports = {
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff', '/unclaim'];
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -74553,6 +75129,15 @@ module.exports = {
       }
       return craft.command(words, pid, actorId, me, look);
     }
+    // Who is down, on the Office page of K (#6409): the staff down block answers it.
+    if (word === '/downstaff') {
+      var downs = g.__thornswoodStaffDown;
+      if (!downs || !downs.command) {
+        tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return downs.command(words, pid, actorId, me);
+    }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
       return true;
@@ -75821,6 +76406,247 @@ module.exports = {
 })();
 // ==== end thornswood staff crafting ====
 
+// ==== thornswood staff down ====
+/*
+  WHO IS DOWN, FOR STAFF, ON THE OFFICE PAGE OF K (#6409). Going down is the
+  injury block's (#4607, #7705): health that would reach nothing leaves a
+  person down for the downed minutes, and then the wake at the temple.
+  death.md: "If another person did it, that minute is when the question is
+  asked." Staff could not see who was down, and nothing waited for them. So:
+
+    The list     everybody down in the world now: their name, where they
+                 are, the time left on their clock (or that it is held, and
+                 by whom), and whether the world or a person put them down,
+                 by name.
+    Stand up     up at a quarter of their health, the same way up a hand up
+                 or a potion gives (the injury block's standUp).
+    Wake now     the death goes through now, the same wake the clock and
+                 Give up give (wake): the temple, with the breaks and
+                 diseases they had. The page asks twice.
+    Hold the     the clock stops where it is while the question is asked
+    clock        (holdDown), and Let the clock run starts it again from
+                 there (runDown). Their own panel says the clock is held.
+    The downed   the minutes the next person to go down gets, a setting the
+    minutes      server keeps (setDownMinutes, down-minutes.json), changed
+                 here with no release. A clock already running keeps its own.
+
+  Who settles it is whoever on staff presses, nobody named in code (decided
+  17 Oct). When a person puts somebody down, the staff in the world are told
+  at once with where to look (putDown, from goDown). The list is drawn again
+  for staff in the world whenever a down starts, ends or is held (changed,
+  from the injury block's one writer of the record).
+
+  WHO MAY. /downstaff is in the staff block's WORDS_STAFF, so somebody who
+  is not staff is told "That one is not yours to run.", and staff need the
+  proven chat and the join pass. Nobody settles their own down: another
+  staff member does, so the staff log names two people. Every press is in
+  the staff log.
+
+  /downstaff is a line the page sends, never one anybody is told to type:
+    up <profile>        stand them up
+    wake <profile>      let the wake happen now
+    hold <profile>      hold their clock
+    run <profile>       let their clock run again
+    minutes <n>         the downed minutes for the next person to go down
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function dlog() {
+    log.apply(null, ['staff down:'].concat(Array.prototype.slice.call(arguments)));
+  }
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) { t(pid, text); }
+  }
+  function online() {
+    try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+  }
+  function profileOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+  function nameOfActor(actorId) {
+    try {
+      var ap = mp.get(actorId, 'appearance');
+      if (ap && ap.name) { return String(ap.name); }
+    } catch (e) { /* somebody who left as they were read: named 'somebody' on the card and in the line */ }
+    return 'somebody';
+  }
+  function actorOf(pid) {
+    var all = online();
+    for (var i = 0; i < all.length; i++) { if (profileOf(all[i]) === pid) { return all[i]; } }
+    return 0;
+  }
+  function isStaff(pid) {
+    var f = g.__thornswoodIsStaff;
+    try { return typeof f === 'function' && !!f(pid); } catch (e) { return false; }
+  }
+  function whereOf(actorId) {
+    var f = g.__thornswoodPlaceName;
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    catch (e) { return 'somewhere unknown'; }
+  }
+  function hurt() {
+    var H = g.__thornswoodHurt;
+    return (H && H.read && H.standUp && H.wake && H.holdDown && H.runDown && H.setDownMinutes) ? H : null;
+  }
+  function clock(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function byWords(down) {
+    if (!down.by) { return 'the world'; }
+    var them = actorOf(down.by);
+    return them ? nameOfActor(them) : (down.byName || ('profile ' + down.by));
+  }
+
+  /* Everybody down in the world now, for the card. */
+  function downNow(H) {
+    var out = [];
+    var all = online();
+    var now = Date.now();
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      var rec = null;
+      try { rec = H.read(a); } catch (e) { rec = null; }
+      if (!rec || !rec.down) { continue; }
+      var pid = profileOf(a);
+      if (!pid) { continue; }
+      out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),
+                 left: rec.down.held ? rec.down.left : Math.max(0, rec.down.until - now),
+                 held: !!rec.down.held, heldBy: rec.down.held ? rec.down.heldBy : '',
+                 person: !!rec.down.by, by: byWords(rec.down) });
+    }
+    out.sort(function (a, b) { return a.left - b.left || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); });
+    return out;
+  }
+
+  /* The card on the Office page, for staff: officeView asks this only for staff. */
+  function staffView(pid) {
+    var H = hurt();
+    if (!H) { return null; }
+    var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
+    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+  }
+
+  /* The K panel of every staff member in the world again, so the list says what is true now. */
+  function redrawStaff() {
+    var C = g.__thornswoodCharacter;
+    if (!C || !C.writeState || !C.stateOf) { return; }
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || !isStaff(pid)) { continue; }
+      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office page of', pid, 'could not be drawn again:', e); }
+    }
+  }
+
+  /* From the injury block's writer: a down started, ended or was held. */
+  function changed() { redrawStaff(); }
+
+  /* From goDown: a person put somebody down, so the question is asked now (death.md). */
+  function putDown(actorId, killerId) {
+    var H = hurt();
+    var name = nameOfActor(actorId);
+    var by = nameOfActor(killerId);
+    var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
+    var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
+               'Who is down, on the Office page of K, holds the clock, stands them up or lets the wake happen. ' +
+               'Silence is the temple in ' + mins + '.';
+    var downed = profileOf(actorId), killer = profileOf(killerId);
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || pid === downed || pid === killer || !isStaff(pid)) { continue; }
+      tell(pid, line);
+    }
+    dlog(name, '(profile ' + downed + ') was put down by', by, '(profile ' + killer + ')');
+  }
+
+  /*
+    From the staff block's command, once it has said this is staff with the
+    proven chat and the join pass. words is the line after /downstaff, me is
+    the staff member's name.
+  */
+  function command(words, pid, actorId, me) {
+    var st = g.__thornswoodStaff;
+    var H = hurt();
+    var verb = String(words[0] || '').toLowerCase();
+    if (!H || !st || !st.record) {
+      tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+      return true;
+    }
+
+    if (verb === 'minutes') {
+      var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
+      var set = H.setDownMinutes(n, me);
+      if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
+      tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
+                'now keeps the clock they have. It is in the staff log.');
+      st.record('downminutes', pid, me, 0, '', 'from ' + H.minutesWord(set.was) + ' to ' +
+                H.minutesWord(H.DOWN.minutes), 0, { from: set.was, to: H.DOWN.minutes });
+      redrawStaff();
+      return true;
+    }
+
+    var whoPid = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : 0;
+    var them = whoPid ? actorOf(whoPid) : 0;
+    if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
+    var name = nameOfActor(them);
+    if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
+      tell(pid, 'Who is down, on the Office page of K, stands somebody up, lets the wake happen, and holds or runs their ' +
+                'clock. Nothing changed.');
+      return true;
+    }
+    if (whoPid === pid) {
+      tell(pid, 'Not on yourself: another staff member settles your down, so the staff log names two people. Nothing changed.');
+      return true;
+    }
+    var rec = H.read(them);
+    if (!rec.down) { tell(pid, name + ' is not down, so nothing changed.'); redrawStaff(); return true; }
+    var where = whereOf(them);
+
+    if (verb === 'up') {
+      var said = H.standUp(them, 'staff stood them up');
+      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
+      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      return true;
+    }
+    if (verb === 'wake') {
+      if (!H.wake(them, 'staff let the wake happen')) {
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        return true;
+      }
+      tell(whoPid, 'Staff let the wake happen: you wake at the temple.');
+      tell(pid, name + ' wakes at the temple. It is in the staff log.');
+      st.record('downwake', pid, me, whoPid, name, 'at the temple, from ' + where, 0);
+      return true;
+    }
+    if (verb === 'hold') {
+      var held = H.holdDown(them, me);
+      if (!held.ok) { tell(pid, name + ': ' + held.why); redrawStaff(); return true; }
+      tell(whoPid, 'Staff are holding your clock at ' + clock(held.left) + ' while they ask what happens. Stay where you are.');
+      tell(pid, name + '\'s clock is held at ' + clock(held.left) + '. Stand them up, let the wake happen, or let the clock run ' +
+                'once the question is answered. It is in the staff log.');
+      st.record('downhold', pid, me, whoPid, name, 'with ' + clock(held.left) + ' left, at ' + where, 0);
+      return true;
+    }
+    var ran = H.runDown(them);
+    if (!ran.ok) { tell(pid, name + ': ' + ran.why); redrawStaff(); return true; }
+    tell(whoPid, 'Staff let your clock run again: ' + clock(ran.left) + ' until you wake at the temple.');
+    tell(pid, name + '\'s clock runs again from ' + clock(ran.left) + '. It is in the staff log.');
+    st.record('downrun', pid, me, whoPid, name, 'from ' + clock(ran.left) + ', at ' + where, 0);
+    return true;
+  }
+
+  g.__thornswoodStaffDown = { staffView: staffView, command: command, changed: changed, putDown: putDown };
+  dlog('ready');
+})();
+// ==== end thornswood staff down ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';
@@ -77472,9 +78298,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // attack and attack radius counts too unless a is their friend, whatever
   // a's aggression: the game's own rule for the aggro radius, read from its
   // code (#6493). An Aggressive skeever has no Enemy faction toward people,
-  // so without the radius it never attacked them.
+  // so without the radius it never attacked them. held: a already fights
+  // or flees b, which hostility started (#8641). The radius and SIGHT are
+  // for starting one, so only friendship ends it here.
   const SIGHT=1200;
-  function hostile(a,b,d) {
+  function hostile(a,b,d,held) {
     let enemy=false,friend=false;
     for(const f of a.factions) for(const g of b.factions) {
       // Friendship and common membership suppress conflicting enemy entries.
@@ -77483,6 +78311,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       enemy ||= r===1;
     }
     if(friend) return false;
+    if(held) return true;
     const radius=b.isHuman ? Math.max(a.aggroRadius[1],a.aggroRadius[2]) : 0;
     if(radius>0 && d<=radius) return true;
     if(a.aggression===0 || d>SIGHT) return false;
@@ -77839,10 +78668,33 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
-    let target=0,targetState=null,retaliation=false;
+    /*
+      HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
+      #8783). hostile() is the game's rule for starting combat: a person
+      inside the aggro radius, or an enemy within sight. Until 13 Dec 2026
+      every step asked it again, so a flight the radius started ended the
+      step the actor crossed the radius, its wander turned it back inside,
+      and the radius sent it off again. A cowardly fox with an attack
+      radius of 500 and a person standing 400 away flipped between flight
+      and wandering 115 times in two minutes, pacing a strip 80 units deep
+      on the edge of the radius, the "rather interesting motion" testers
+      saw. The game keeps a combat target until it is lost, so an actor
+      keeps the one hostility gave it (a.engaged, engaged here) until it
+      falls, leaves, goes further than 4096, stands outside the actor's
+      home, becomes its friend, or (in a fight) has no route, all checked
+      below.
+      Anything that clears a.target (a pause, a displacement) ends it. A
+      retaliation keeps its own end: the engine forgets the blow after 30
+      seconds (MpActor::RecordServerCombatTarget), and that is not held here.
+    */
+    let target=0,targetState=null,retaliation=false,engaged=false;
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
+      target=a.target;
+      engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else {
       let best=Infinity;
@@ -77872,7 +78724,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos))) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -77885,11 +78737,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         a.node : locate(a.bank,targetState.pos,s);
       const destination=tn && [targetState.pos[0],targetState.pos[1],npcSurface(tn,targetState.pos)+a.lift];
       const attackDistance=Math.max(0,Math.min(300,s.meleeReach+targetState.meleeAllowance)-2);
-      const reachable=s.confidence===0 || s.meleeReach>0 && destination &&
+      // A flight runs from the threat over the actor's own neighbours and
+      // needs no way to it (#8641). Until 13 Dec 2026 it needed one, and
+      // pathTo looks at no more than 128 triangles: on navmesh 50 units
+      // across, a fox with an attack radius of 500 never fled a person 400
+      // away, and wandered around them instead.
+      const flee=s.confidence===0;
+      const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination);
       if(route) {
-        const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -77925,6 +78782,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } else {target=0;targetState=null;}
     }
+    a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
@@ -79014,216 +79872,216 @@ const publication=Object.freeze({
  'q-whiterun-cook-apple-dessert-order':'8abf81285bad8141f47e8908b28158537dd2856e240ba88317a541ede5411ddf',
  'q-whiterun-alchemist-lavender-cotton':'67ab5bbdfc39ab76203ab4b745ee9273277966436811ea357144d99efa1107ae',
  'q-whiterun-alchemist-fungal-collection':'5cb145a895c223d243bdb074f7ff5bd9f5704b75567358fbfab6b87105d87286',
- 'q-solitude-smith-novice-parcel':'df7211e51512ad2baaa9b5ac808534cbb2dee4665a81d44fd152ef57a4128efb',
- 'q-solitude-smith-advanced-parcel':'a1822b9c559eaf81c5b344087327bc324763cc4a0d7892086822c7962bb7ef09',
- 'q-solitude-smith-expert-parcel':'c83f6c333a4a6dab26d77b3060a501ea3410e374148fe6cfe9f82e4ebe7de1d5',
- 'q-solitude-smith-master-parcel':'145ec5099550e94b549a8467002eda9be6a95f0013a9c098e15a755f1059b52f',
- 'q-solitude-woodworker-novice-parcel':'eff78b719516104c504065fd236abc5b5cf6a0b55aa7dd6d3d73e62acd6c0618',
- 'q-solitude-woodworker-advanced-parcel':'5c670ce213b54dda267885e71d68fa98c1e4ff3a26cecef57da5a6bb0e451483',
- 'q-solitude-woodworker-expert-parcel':'83b5039ab24f758b03542d82e36e998b802bdb098b788985ba860d84a5714efc',
- 'q-solitude-woodworker-master-parcel':'8adf898f6904b8c48693a6f36d3e8979735774b25aa9f23f95756af1722d5af0',
- 'q-solitude-tailor-novice-parcel':'46b2bf83e16e8d6d299de0cfdcdcdb5f6ff8f4a3eee8c4165ba868f0671991a6',
- 'q-solitude-tailor-advanced-parcel':'038aee1d0874634bcb1f5410763aa71259d615d33fdd4fcac6889d2dfc2e376b',
- 'q-solitude-tailor-expert-parcel':'601b656ab3906df24a575a3b11ba3e4c8dfb09fe735b3e75ae8074948989b2f9',
- 'q-solitude-tailor-master-parcel':'a6874618ac393fcd1a3de174792564c72f47c6476e56b9a8b2eb5b0c14f05e27',
- 'q-solitude-enchanter-novice-parcel':'b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1',
- 'q-solitude-enchanter-advanced-steel-parcel':'7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52',
- 'q-solitude-enchanter-expert-parcel':'c1c516c4149e23ad465a01b897204fcf6891ff936d37a0c531df677bc368db93',
- 'q-solitude-enchanter-master-parcel':'4236b0aca6430b17ade65b1f5b179af42239b4bff0479ebd00d9e18271f2f3a4',
- 'q-solitude-cook-advanced-parcel':'1772d5bb9a497f7a3b4f4e62f17685cabb682b6145148686eee210e43a7e85b9',
- 'q-solitude-cook-expert-parcel':'ae91b7abf34c51b21fca3089f4e7cde187cb9b4d410e28a99d6d6df36024c347',
- 'q-solitude-cook-master-parcel':'ff3025444aa93d780a488a686069767b5498561284d7c0629779648c335e7ad0',
- 'q-solitude-alchemist-novice-parcel':'5265cf07dd4493c7f21fadedbd79350e672da0ff1adf0aa24edc1c351b8edb84',
- 'q-solitude-alchemist-advanced-parcel':'d20cdc3ff2441af5c52ca3fe7851a990f0345775198676024aed996090455cb5',
- 'q-solitude-alchemist-expert-parcel':'82035e27fa5993ef137a44bf22a566121e67593bbfc9ceb6e944707ae7a719fb',
- 'q-solitude-alchemist-master-parcel':'d02aaac889785a16a365c3eca50b9e955bd94a9e5721451471ac8c70227d88fd',
- 'q-riften-smith-novice-parcel':'147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4',
- 'q-riften-smith-advanced-steel-parcel':'9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893',
- 'q-riften-smith-expert-parcel':'956c8368cb647136fed47901da4fed2c6286b4821463eeea7060e162b6beb9d1',
- 'q-riften-smith-master-parcel':'e3bb684140354c61c7fc6c98dae1afa6a83fce572a9d3eea424b128940241fae',
- 'q-riften-woodworker-advanced-parcel':'76b9aee0436ca6224778be010a1b7f2678550bbfdf7211c0be646c20c7098b71',
- 'q-riften-woodworker-expert-parcel':'9c9f0785246cbeb2375a4b4b13ed8be5e35db225c7a8c744d90ea8cc904e3ae2',
- 'q-riften-woodworker-master-parcel':'bb78ef69e73338888a8b5a28d1275a2d97b94af1172a2c823c92d39a89bf8342',
- 'q-riften-tailor-novice-parcel':'f688f2a5c8441d986603744c398a860b7525f5d6404183e6dea517504dc6013c',
- 'q-riften-tailor-expert-parcel':'385d0c7577db65393ab4e08e94429e338ba8e34499fc60d715eaa92751ccf6e4',
- 'q-riften-tailor-master-parcel':'cbe99b87e92481de6f5ebcf35f8f842dae8711f919c3397f1c7fc201f41505d7',
- 'q-riften-enchanter-novice-parcel':'2e3386850953c862108bf1f33b5d45cb5a5ca39d0579a379520d7867a166fe6d',
- 'q-riften-enchanter-advanced-parcel':'5170503cc1f9a7ad816967c3409aece3c4101c37f7a7dffb705e8fe54544ae92',
- 'q-riften-enchanter-expert-parcel':'9638f8521d601c8bb16ddde88ce0b82e5f5c187b8d246c59c1aaa51e41c1bae3',
- 'q-riften-enchanter-master-parcel':'908deb3f07b96655711c7a4a2bb61988cedaec07fc1c17f8ad968786a0fc0fca',
- 'q-riften-cook-novice-parcel':'60489099acb4ad46a6c24ba853b3e587bb62e032958999dc838d5a3dccff84e9',
- 'q-riften-cook-advanced-parcel':'e7ca3fe3b22483768aa7a965db571d4af1f2b693aee1e96dc9e0ef6eafac6273',
- 'q-riften-cook-expert-parcel':'175b846701a3bc02080ba416438060d794a838ed6839e7d4221d1b32ad15014a',
- 'q-riften-cook-master-parcel':'79a05e34b25a2cbf20ca03d6e5227d746a031aafbfed701c46012cce6ce6cf8c',
- 'q-riften-alchemist-novice-parcel':'babcd40296416c5a92a0887b832b5c2d5e4572ba790bb76134eb4efcd3337134',
- 'q-riften-alchemist-advanced-parcel':'3e8cea381c48b8ceab960e61e9c10e26b5b13a4f558a5d0fb9b22c8d65e66100',
- 'q-riften-alchemist-expert-parcel':'890f7cfc2c431c5cfbefc78c7bdef92dc41d0bacbe3ef675f7d4017359433755',
- 'q-riften-alchemist-master-parcel':'78a27b84dc9d0aaaa649264dd908a952b0212b2029aa49bd9ffcfb8d0de802b0',
- 'q-markarth-smith-novice-parcel':'fc2122cf0cf6c6e988886fb8a4011aa2d286eeff2a9db9ecd12ea35d67113259',
- 'q-markarth-smith-advanced-parcel':'7cd6771000f07fd8fab7060d145c07f784d278d0d8935027c73bff65d45a7449',
- 'q-markarth-smith-expert-parcel':'9f8a055c39abe1c6da78e026d06439129cb9209423504f58d10aab4011fd5a2d',
- 'q-markarth-smith-master-parcel':'f9b1854ae2954c03148c0953b29b7f03077aee9842b9a0405a4340d8ff388bec',
- 'q-markarth-woodworker-novice-parcel':'8a14d28f769296a7779f86bfe78517a8388e58d86feded698a791cbcefe9538e',
- 'q-markarth-woodworker-advanced-charcoal-parcel':'962355eff1861bf51f5bc4f9efa9cacf392b60d0ebadc7a26d3f231f2c09a3cc',
- 'q-markarth-woodworker-expert-parcel':'2bdfa338694777b2af3bf7dad169013e990a12f7b92c1c3bc3fb417b0eff8c69',
- 'q-markarth-woodworker-master-parcel':'8378ba65a73153a84b4a6dbde433ed97caf1cbd4d3e4167ce52bc5fe8da8c538',
- 'q-markarth-tailor-novice-parcel':'41d6dcf835ba00f47aad39321873750c027453c2f72770f22ac49665b6d7c42b',
- 'q-markarth-tailor-advanced-parcel':'3575fb5956c6bfca509b104b5ea5c869b396deea02183b6993e379251fb5b463',
- 'q-markarth-tailor-expert-parcel':'a82db75d4c592db004bcdc23e84c5df26ebe1d11ae86d6e84c87b43925760e23',
- 'q-markarth-tailor-master-parcel':'d1c3e3fc5101c91621156be66ebb239bc6b230a35308110dcf589c3fdfec86f7',
- 'q-markarth-enchanter-novice-parcel':'f4e8deb7f06db5fcbb86b7bea4ce92e6653822e8db470658fd7bd7fb5e7ac78a',
- 'q-markarth-enchanter-advanced-parcel':'d512ed14fd1ff31a91572773f99f72de06a4ff8a403c6fbfd881df6e3921ca27',
- 'q-markarth-enchanter-expert-parcel':'ae00a0f4ac01f6369331c039a5ff2613a260a67a08e368265f368bbd6dcb9084',
- 'q-markarth-enchanter-master-parcel':'ab4c44e94cfb2fb9282dbceda00ceed78b916eb835cc9b13db53c48bc6becc4a',
- 'q-markarth-cook-novice-parcel':'5fd53334c226ce6704106b241bc57cdee0d55ed51fc8183aff35703ac0631b10',
- 'q-markarth-cook-advanced-parcel':'d1ffb9be87476f061d36e9014350dc72dacb9eee866b4a2e483f9e68dea3732e',
- 'q-markarth-cook-expert-parcel':'afdedf75a9443c1a240eeda12e43c19e1a97ee2ccceb99f2036dd9041020b751',
- 'q-markarth-cook-master-parcel':'1d9726f66c9475f243dd98c2ad8b5413531d9872e8a2c0f3d236b05e30889f24',
- 'q-markarth-alchemist-novice-parcel':'d9f9e50d28fba45eaa5d3f7ffff68474e92931bbbbbdf5ea764ed75fee3e3744',
- 'q-markarth-alchemist-advanced-parcel':'d3f55b2c5c9c66b6155d646e31cd8284c847945823f3a6b31253299c2e936b6a',
- 'q-markarth-alchemist-expert-parcel':'a12e438d237306c6281f5e532e80c4bf3aebf604ae1cd50f3792fe3588a5b100',
- 'q-markarth-alchemist-master-parcel':'f46347e9e2a02ba39a843d35a3bd8bcda9a063d0f98cd85830c439486c2cf419',
- 'q-windhelm-smith-novice-parcel':'c0e4218201818d55a7957bfdcf02672343e7d585b74af1b4f76448cf0883b86e',
- 'q-windhelm-smith-advanced-parcel':'fa8cafb3541d990d0868527a403051fb9deac6ae4b2c5febf06bb7fc15b102b0',
- 'q-windhelm-smith-expert-parcel':'c29193fea0e4eca0b1b77134c1f145a5bc168d9a9de9bb65884708c831026861',
- 'q-windhelm-smith-master-parcel':'0e32a9558d1c6f039dc4a57cfeb09383bfccc6eaff0abec37451288f62c3d606',
- 'q-windhelm-woodworker-novice-parcel':'04e22dbf3675ba9281a944e7aa4f8e7a42fe253ad91571954bd9e04188de82dd',
- 'q-windhelm-woodworker-advanced-parcel':'44380d7414e269163ceb131070d2fa45d9394f3e8e1c575bb82d6e653f80f954',
- 'q-windhelm-woodworker-expert-parcel':'4c49c060c88282c277a28b75fe20ecf6438e8360a9f8fbc948e8267d30a11411',
- 'q-windhelm-woodworker-master-parcel':'5d6b5bb46c39a96c1a07d0bef4d209f9285eb7dfb26c9a2367f155dce1a2c045',
- 'q-windhelm-tailor-novice-parcel':'c312b72a66b80d09c7bb78b9225434eb56d25035810af5054ccd21214bed456b',
- 'q-windhelm-tailor-advanced-parcel':'e78c9b94d05aa1048459e5a41c95d3232355b4f72f4e5738cc17f18555b6b419',
- 'q-windhelm-tailor-expert-parcel':'692711d814bae0d42cc8be0badc140d2aa18778429af2ff48c2a5824ea7be537',
- 'q-windhelm-tailor-master-parcel':'c7a3f61df76c862b67e4e02c0c64e437e7ae8e659bb1eeb9db99641d9d6aa6dc',
- 'q-windhelm-enchanter-novice-parcel':'903a626b593e5ef06e17d30529e534e3a6e02a7ba7dec393e987a2b9f36ad7db',
- 'q-windhelm-enchanter-advanced-parcel':'ec803e6460f66f8960b16ecd82952a674ab7efc12ef44e7472f54535e24fc611',
- 'q-windhelm-enchanter-expert-parcel':'991d265f4c541513b73150d6fc7378041f3801839e7a1b2e4f0235745ab2e78e',
- 'q-windhelm-enchanter-master-parcel':'4355d3eb01e0c995716d7bba1d04ebe43d03d3df54df1f20f07a202c44505e3e',
- 'q-windhelm-cook-novice-parcel':'9e065bbcc57b9a3f87ed07ed2dfabdc7a7bbb137c5fe08e7c01cb5e51bf1e99b',
- 'q-windhelm-cook-advanced-parcel':'9d82f18a0387f7d5c00f201224daa8a47c7f2a83573ab3593c4a441122ef8f5a',
- 'q-windhelm-cook-expert-parcel':'4d4ac7df1b7666af20d1ac1f0eb2ac29ad95db1f69c258646a1212d48bd3aa47',
- 'q-windhelm-cook-master-parcel':'bf138c7f1125f7f849c416e0ecf8e2edce337eadfae93b88f0af988dbed749a8',
- 'q-windhelm-alchemist-novice-parcel':'ee40865e133bd7f2b0d605ef4a9c4712a1ea2810044ede29feb45922ca738361',
- 'q-windhelm-alchemist-advanced-parcel':'d24414df81db0d7019f9316b910bb1b6b77619741545c2443295b8a1cf7e102a',
- 'q-windhelm-alchemist-expert-parcel':'09281de4aadb3aa2779b01e07851d7ffe5a9262cf400133fc0c814de483133ba',
- 'q-windhelm-alchemist-master-parcel':'d18f709cb9a2cba54a85c9d262f2f7e1b34e20d67a18f3b287a03d88d6ef76f7',
- 'q-morthal-smith-novice-parcel':'71b4f6416009581f405e7de6f059a2911765f1f807b6287bc637f404ddf6905f',
- 'q-morthal-smith-advanced-parcel':'f86f37ec293876d4fbfb1889859cf28e1908b71835df70cc9231afc68cd5b61f',
- 'q-morthal-smith-expert-parcel':'419ddedc579950eee90774f768d1b51574f440c2453a2b703f03da5d114355e9',
- 'q-morthal-smith-master-parcel':'00d8e6292fbb97467975120876fed4b80579849c1d8ac6c4b2748340c48ae6fd',
- 'q-morthal-woodworker-novice-parcel':'1826e4d2d9f8f54abfc7d117dee2a025d9ed97bea817310f72df3509a6e79c41',
- 'q-morthal-woodworker-advanced-charcoal-parcel':'21ee6794881ea168206bf0d18863483b2f7dc71051e331ffd2de7ac89ff1e38a',
- 'q-morthal-woodworker-expert-parcel':'0dc1b3f60331ccec3ef609a166dbaf47ff8196d31ebc49b3d780759272cd0f40',
- 'q-morthal-woodworker-master-parcel':'189e472f274ba7a5fc2b9c537c23d1fb1a699c6963d4afdd9c0f28b4465ffa2d',
- 'q-morthal-tailor-novice-parcel':'020ac422c90a12d91d074c53ab7f1a0e325ff4a85eb8c77bf9031d8a274c40a5',
- 'q-morthal-tailor-advanced-parcel':'c6e0af976053ef88adbec1920db6e3b8cb15ac84e156746dad9932a0ebf42789',
- 'q-morthal-tailor-expert-parcel':'8aaa861dbd792e367d851d906f151b2f99f821a26aefade3b77e636097949738',
- 'q-morthal-tailor-master-parcel':'cf9c4f718bda5da779e21266d19e2dba3a0c34e66fc3dc43a65054875c0f2852',
- 'q-morthal-enchanter-novice-parcel':'24886d3509a1c320fce55b8b45b4e7d30fb68052ae56b5512fa281182b8258c2',
- 'q-morthal-enchanter-advanced-parcel':'760e419f89c3578715ff7546a2467a71afef335697504d2b356a9da3bbaed197',
- 'q-morthal-enchanter-expert-parcel':'134e901f7a77c9082752569f4bd9624055143774ab9b073ecf828534a0200639',
- 'q-morthal-enchanter-master-parcel':'eac915ae01dd6e7774ff92c483c16ad724dac640bbb79ff11ddfda18ee1f5a6e',
- 'q-morthal-cook-novice-parcel':'889c1098ce23f5128bf40356d94650060e27ea909d599c4a9b4849aedd1a7764',
- 'q-morthal-cook-advanced-parcel':'8a1bfa63a9be5ff7c65ec8ec12e5412e9a3349206b98b007e738a8b129142998',
- 'q-morthal-cook-expert-parcel':'e27c070f1cb1eceb650ce1d22cda0225fda286d98c868b9b503d0adfe521744c',
- 'q-morthal-cook-master-parcel':'41acabd559d2e2386a52cb90bcfb08767101d6d38ca520e4abfab1bbf81efdcb',
- 'q-morthal-alchemist-advanced-parcel':'e4cec0fa1fb02c710391ee52fb5b6a707595c37c2381aebf2a3d591228470840',
- 'q-morthal-alchemist-expert-parcel':'f0c57e7eb19b3a3bd872b158585f2f9c3e374351498eb589cc130b451a92bc7a',
- 'q-morthal-alchemist-master-parcel':'a2a951da83f6811ca7b50a5a513a79b5dcf131941c14fe7eabb2602ba5b1101c',
- 'q-dawnstar-smith-novice-parcel':'7345ba98148e5c941a2fa89f9f4e541c7582824be3757d1f13537662ee75a5f6',
- 'q-dawnstar-smith-advanced-parcel':'5a65525543e7182b7e77d90ff3f5977341f11040b908d2bef0c53ac00a553b92',
- 'q-dawnstar-smith-expert-parcel':'b0cbd3eb9b479d7aa7ba6048e1cc49f8453c7d5dbccd7bfb21c98a8392088d12',
- 'q-dawnstar-smith-master-parcel':'ab644834d136c962ec9783e4cc1d7dcfed25f2033ca102918da25cff860ecaca',
- 'q-dawnstar-woodworker-novice-parcel':'85071996fec908c1300c2c471351755da029f369dc35d45c069cc27a3c1d25d8',
- 'q-dawnstar-woodworker-advanced-parcel':'85a606247d15cc745a0330e25acc969ca5b7e7fc486171b5e0ba10f58d6dbbbd',
- 'q-dawnstar-woodworker-expert-parcel':'dcdc647dd5b1b7cd1f6a2a7911d135320a2e444788665c79f56e7db2493e9900',
- 'q-dawnstar-woodworker-master-parcel':'7373b5119b57de4718c9cb4b62cf913ed8b693272127dfb913ce5318650cac8b',
- 'q-dawnstar-tailor-novice-parcel':'9b384b54b4f24c87854b4b8c9ae5e24578233a1ef9fc15b432e3ab5d5022a029',
- 'q-dawnstar-tailor-advanced-parcel':'e15bfeb0b24485b5884ca8792eb9a5432cc0692b38cb114b02df321c58bd881d',
- 'q-dawnstar-tailor-expert-parcel':'bc40f28f23a39c8465ced1c877030df4daa5b0555dc7abb3752bddb10ce6ed89',
- 'q-dawnstar-tailor-master-parcel':'4b4ea40b5a6d5ace6112b8e8e46af44d65c20714059f75fd085969d301049e09',
- 'q-dawnstar-enchanter-novice-parcel':'af0d27b2e59d18aeb02ce06d4a44fc9eaad702efe4eb5da2689ea5d142e3b1aa',
- 'q-dawnstar-enchanter-advanced-parcel':'5d525b5a4c8c2fab1f9144434bddc52325e84104a74c35518083786923410898',
- 'q-dawnstar-enchanter-expert-parcel':'c6075730151fb6eadb28e476fcc40be2fa6be568ef659e4dacc01ec79c763a99',
- 'q-dawnstar-enchanter-master-parcel':'0f16b90e17e2d31004e4a93a406f29a4bcd7f4331e2c8284386eca19f3f5a03d',
- 'q-dawnstar-cook-novice-parcel':'1d0643248109c1e9e66fae653ae8949915f8ca2d1a1ebc3419df88c4b038fef9',
- 'q-dawnstar-cook-advanced-parcel':'c0630a94b40b18b6f3bff64c1ffa026a596e06d8592c7db0034f2dae4320b414',
- 'q-dawnstar-cook-expert-parcel':'6f77682975f615646a11e3e53e44fb5c0d70ee9044d2a3f0be7f5f2f6f78b7c9',
- 'q-dawnstar-cook-master-parcel':'44b5a50455ed1a108049348f11ac507eb1c49c20f4eab6e979413ef3a6edeab7',
- 'q-dawnstar-alchemist-novice-parcel':'9c2a4f3bb2d59b3727e7e58c688ef92b643d06ca8f8aec80486977943e1d5db3',
- 'q-dawnstar-alchemist-advanced-parcel':'8fea1c65c671810b28782a45186238a69fcc8cb13f97d7afdb98bec5a9da20ff',
- 'q-dawnstar-alchemist-expert-parcel':'c16ca4f418c642936bd2edf74fe928a841b9635c870852818beee73d0641df1e',
- 'q-dawnstar-alchemist-master-parcel':'2b98c60e1663b678b15054390200f0bae5bb9e3e68bd8ac112bc1d1731905bcf',
- 'q-winterhold-smith-novice-parcel':'68c46dc312e61a9359c230ffec9d24bd9543eae91f6f436f893f8148c0b6aa68',
- 'q-winterhold-smith-advanced-parcel':'4599fb76f4644416b87817cf0bf6518699b0b46f55149a76769f2b6757d66864',
- 'q-winterhold-smith-expert-parcel':'75c5bceb51d5f24af727c4ee968774097754b7cc0f64f10cb415d58330cd7e60',
- 'q-winterhold-smith-master-parcel':'59f73bf6d038034fa2c9ac65b1b85a6582c9502c77e512349ef309125969f02d',
- 'q-winterhold-woodworker-novice-parcel':'c77c432bc1a72f7da71368a839140359f67880dcc6d2dd928ceee18091aa6339',
- 'q-winterhold-woodworker-advanced-charcoal-parcel':'c39d9aeb843999b7beb1b35e4b1b2849c6bcb9452fee11d1716c677a2f75a0f6',
- 'q-winterhold-woodworker-expert-parcel':'2b15efd43ad1a57ffa9519a592e41ee56062e220441bf7cdfd340bd1c359335b',
- 'q-winterhold-woodworker-master-charcoal-parcel':'871497fa81b6059a848fff092cbea12b2ac78915e7aa0d1ffbd03b83558af572',
- 'q-winterhold-tailor-novice-parcel':'4ddea61b68bc9451d942295376ebd20082dc472aa12f5e046cc9960548bf58c8',
- 'q-winterhold-tailor-advanced-parcel':'1e25774626e32469e0dae4cf4e949f279d1d6e9f1839ac48a4753a7d7f5fb5e7',
- 'q-winterhold-tailor-expert-parcel':'8322953574b8161b13669df1e8f973f9009418f806681e9ecf4ea8b3b8aa0518',
- 'q-winterhold-tailor-master-parcel':'c9c8d241fa93e31f3309e390234b02b1669aa5d8a909b21d1957da8fe9f0561b',
- 'q-winterhold-enchanter-advanced-parcel':'27f62e866cbfba6be168028131e12b1e7617a36c0836f432544f7a33669ca67f',
- 'q-winterhold-enchanter-expert-parcel':'e4a9ed1da463bccc801cac3fa6e15c72b494cb73246aade83a1d280388a3fad2',
- 'q-winterhold-enchanter-master-parcel':'0cfba95b4a3024c53110c8c83c3c17a75e7f7d792a6d3a3b39078bc61852e147',
- 'q-winterhold-cook-novice-parcel':'277548087151d77d846a585ced8bda3eb84805709af9f2698bd95eaed391a97d',
- 'q-winterhold-cook-advanced-parcel':'3aa9880e1f254978a6a2272c66d559a2a69af9247e40fec979d7a6c75b1fb32c',
- 'q-winterhold-cook-expert-parcel':'87747364053cb2011be77572dd9c73e613207616a0dec5e61194662aea51ac50',
- 'q-winterhold-cook-master-parcel':'779e68af65ae32402a3b4ca0ee8f7e1da7b950d6c1fcc7a516699bd9f718d160',
- 'q-winterhold-alchemist-novice-parcel':'8681041354c2bde2e6488629a0b6f771e62da15c91a14cf5a8bf6479832a5456',
- 'q-winterhold-alchemist-advanced-parcel':'f51cb1451347adb50bfb81750a95456911a7b3d9973ccacfe1a096f893c868f6',
- 'q-winterhold-alchemist-expert-parcel':'0488787bf8ba5adf803a5bbeeac07b71c9413f53e9bebea1334a6b995f1dc80c',
- 'q-winterhold-alchemist-master-parcel':'e3fcaff2016fd92fa134179552961c37d237cea450605e44d23dd0db9aeec8c1',
- 'q-falkreath-smith-novice-parcel':'ca3c2279d29109699533cdb8fefd39f5f40bfbed975dc3db521a672f0a29ef1b',
- 'q-falkreath-smith-advanced-parcel':'c5599272d5fdb9dae5f99345c1c3b2d585f2a5de491e3575263b8ef6bcf5e2fe',
- 'q-falkreath-smith-expert-parcel':'bef06ccb520179bd8d2acbaa59cb1ec4e7a4a67f11b33ea5f1079809a32e44e0',
- 'q-falkreath-smith-master-parcel':'ab6b81c32740d170ad918b21ed37e61ba9dc4cb8cfda3050c57b5cc3edaeb43a',
- 'q-falkreath-woodworker-novice-parcel':'5cd6da18590fac2fad633549b90985c52c2573065446c73c4f19bf90f52cb2ba',
- 'q-falkreath-woodworker-advanced-parcel':'e0ce2e8cbf0e43d3a20fd1760c553a808a49bf1e75503427716359789d486d06',
- 'q-falkreath-woodworker-expert-parcel':'3efc744007fd932a54dc6a4e09eac53cff8bb2d7ac7409d996be396805a663c8',
- 'q-falkreath-woodworker-master-parcel':'c06d0c4cd4240fc4ff615eadec7080561b73e54761e5c71815fcf4c4782fce54',
- 'q-falkreath-tailor-advanced-parcel':'4edd3818a0dc0aa5489de0df8aa8389fde26a98439319ceae129c760a2801116',
- 'q-falkreath-tailor-expert-parcel':'a0615ea295953a744db2fa781af3b49e0c13226130cbdc815d5a55d52f036f47',
- 'q-falkreath-tailor-master-parcel':'0e7a83f0b4cf3592bd68c6bc6cbc27b440b0a1f67ffd1a644b5ea7566bf40393',
- 'q-falkreath-enchanter-novice-parcel':'6b4ab04f1b88aae537a34663138fdce78b0f78b77cb993103ba35d4b3a0a8570',
- 'q-falkreath-enchanter-advanced-parcel':'9085844625e5af0a5a28f75d725e1d3248eb1c60154e371916c1916843501638',
- 'q-falkreath-enchanter-expert-parcel':'5c67b8147d7781b830f790d9337779601e041b51d1912a5c76363a8a5c9fa3d2',
- 'q-falkreath-enchanter-master-parcel':'2ddcc4b856c3ff5a37bd34b271789436547be0ba9454edcfab030dab5c37cc90',
- 'q-falkreath-cook-novice-parcel':'d2d1aea6a672e08a00f83297378c9e640c58031743ef37857e6fc9da16da6a1b',
- 'q-falkreath-cook-advanced-parcel':'84f7e09da0dbcc9e8f028c42bc994e7e1ff595cc3f1393f891cd80cb05a50ac0',
- 'q-falkreath-cook-expert-parcel':'1233ab8d8e973049bb6579420ea00b3ec8c45817a060c2d122229ac7a4603e73',
- 'q-falkreath-cook-master-parcel':'d0b2bf90773d1ded857b4b62df38463643dd7625131cf4cd109ec2f985160da8',
- 'q-falkreath-alchemist-novice-parcel':'3362a1a626e9d923a1df34052aebee69b4631a9ba0f1c8315e1f7f8ffc7c6ea9',
- 'q-falkreath-alchemist-advanced-parcel':'03a169491e5bb331843cc9838e8cf49c8f75b9bf81e3a9e9f33ba2d7f77e95e1',
- 'q-falkreath-alchemist-expert-parcel':'8e97eca85396e324c2e9ce677cfd43060bc2ed00dc54114116aef13390c0ca08',
- 'q-falkreath-alchemist-master-parcel':'dd6462bcececf28c771975e0067523f074bb38f9a5a4cd88532558fb7c5bb3e2',
- 'q-ravenrock-smith-novice-parcel':'3cbca79c5f5e6650ad2d9b36ca4dd297bc459015aa5e9c534e955e104021a0ea',
- 'q-ravenrock-smith-advanced-parcel':'5af2fa92555f278a4effd6072ed45fadefd1aeb8637525371ff07bb84cd0c66f',
- 'q-ravenrock-smith-expert-parcel':'cc61db7e68c6da387bb44cc9bd3500f704315c55eda489f965c90e52a82e704c',
- 'q-ravenrock-smith-master-parcel':'adae6050ba1670bb4aaa69ab79a771a505a774a76af77080d05ab98e5b16e0fb',
- 'q-ravenrock-woodworker-novice-parcel':'cf1869fb57473e2139b9cc240c0f96083013c0c9d64fa08b0e3af24416141bf8',
- 'q-ravenrock-woodworker-advanced-parcel':'90b0b77a702946246027fd48ee0cced62d2f0a8fa171258d1357bdf528760ab1',
- 'q-ravenrock-woodworker-expert-parcel':'65d7ba9ae2bb492cfc4a989f3276a4e6f4990ff13b6130ec70b8bf9b12840a15',
- 'q-ravenrock-woodworker-master-parcel':'fd63ff331800aae2c4257a1bc0b88b443fcd617b9c9783b6139ea8789c0a19a1',
- 'q-ravenrock-tailor-novice-parcel':'5e80ddcd6736ee38ee9eaaabd392645ca7564d0bae66df87658ea87ae1c896d4',
- 'q-ravenrock-tailor-advanced-parcel':'40fddf34d93a2c21fd8f9afe00caafba8b6a7b0a4b95a1dad551d9c659495e7b',
- 'q-ravenrock-tailor-expert-parcel':'6137111ca25e9c03e324b5d13e33047fee1756c9b68e46f9f29fadde1840008e',
- 'q-ravenrock-tailor-master-parcel':'bb5af439f5dc13640c4ecfa4d1c4b29d8e65fb782b01179a0e4891dd541195d1',
- 'q-ravenrock-enchanter-novice-parcel':'dd9e05072befea7c2fa9401f522fef644712cfed83f8682aed7e971642463b31',
- 'q-ravenrock-enchanter-advanced-parcel':'da1376c750a3b34723cb333f6879a553fb13e709d1921ee12d312508c79e8815',
- 'q-ravenrock-enchanter-expert-parcel':'82bbb3f667b0fddfedb0bb3ce4d88338ee2cdc43a4f7bc0760b83cfc4208042f',
- 'q-ravenrock-enchanter-master-parcel':'0879f08ed07175f14f519cdfce0b65240c1d5fd8b8c5c1a6ca119f82a54ba3a2',
- 'q-ravenrock-cook-novice-parcel':'48bc5bb6b6ca2351b485565bdb1ebbb99a2a85399d98fbe591d5bf4d15d44032',
- 'q-ravenrock-cook-advanced-parcel':'567d2e351485ac5f9e3e1e9fe85e845c8e012b2ffaec0684f65bc191480bb5d4',
- 'q-ravenrock-cook-expert-parcel':'a43435d6530340ba7d9fff848514f23d1423047fc20faff6ddd2152c16add63b',
- 'q-ravenrock-cook-master-parcel':'3562e7b189f3dee63ac2bf957a356b680b725ba67b93d9642c96306b6fb931cf',
- 'q-ravenrock-alchemist-novice-parcel':'cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0',
- 'q-ravenrock-alchemist-advanced-parcel':'28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2',
- 'q-ravenrock-alchemist-expert-parcel':'bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58',
- 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490',
+ 'q-solitude-smith-novice-pack':'5c845c98d88af98bd24360cfaefe9b469fd3c96f07a3e37141d41a5ed0dd0e92',
+ 'q-solitude-smith-advanced-pack':'a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82',
+ 'q-solitude-smith-expert-pack':'1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49',
+ 'q-solitude-smith-master-pack':'90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8',
+ 'q-solitude-woodworker-novice-pack':'9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6',
+ 'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
+ 'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
+ 'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
+ 'q-solitude-tailor-novice-pack':'7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98',
+ 'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
+ 'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
+ 'q-solitude-tailor-master-pack':'0afdecc7f55595ea49f377477daaad18609c84bc162d208e350332ba48d7ae85',
+ 'q-solitude-enchanter-novice-pack':'f176b7ab619dc5149b5348f0d355eef1b52d8b62a74a4f8e9f9e47d37c3296ec',
+ 'q-solitude-enchanter-advanced-steel-pack':'460ec02ba2b629d6636c4c7844e25f6e5bc8b4fcab226ca48b87e987cb9ba3c8',
+ 'q-solitude-enchanter-expert-pack':'93316d3e74fa981cd490d09b3f6ca675e9d0b6d34a43e9c161385a8770cac855',
+ 'q-solitude-enchanter-master-pack':'c69f0424248733c58294f733ed2849dd04fd831ab2f58244ec28f9e86ce8138d',
+ 'q-solitude-cook-advanced-pack':'15da70c79cea603be1e6264e5e809f1a0967a0d38d88d498d64e5ddaf5abf673',
+ 'q-solitude-cook-expert-pack':'d57361b182bfdcf7a8f577b608bd51f5a1c71b52594498feccd964d204d98721',
+ 'q-solitude-cook-master-pack':'beb2981f2fd053f1250633a14a55ddc970f788ac897f593670f233059d5ea180',
+ 'q-solitude-alchemist-novice-pack':'0e786657f773931dc8d49d7b240a5f8fe987fd601c0c386caecaa968a8ea891f',
+ 'q-solitude-alchemist-advanced-pack':'9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6',
+ 'q-solitude-alchemist-expert-pack':'cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b',
+ 'q-solitude-alchemist-master-pack':'589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4',
+ 'q-riften-smith-novice-pack':'799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9',
+ 'q-riften-smith-advanced-steel-pack':'1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee',
+ 'q-riften-smith-expert-pack':'dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2',
+ 'q-riften-smith-master-pack':'960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661',
+ 'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
+ 'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
+ 'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
+ 'q-riften-tailor-novice-pack':'9a6f05845f4e3505c35e8de8ee6b47e9f0c91e43feb855442488d8ba524a3d4a',
+ 'q-riften-tailor-expert-pack':'d4005b5d7ab22790e3d022ffe54ac4e747f08fabad834d4d43d47dcc911f1b5c',
+ 'q-riften-tailor-master-pack':'a81ebb7745dce40281a986fa5a69063481f3e1d04f789c335789fca2873e0acb',
+ 'q-riften-enchanter-novice-pack':'6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772',
+ 'q-riften-enchanter-advanced-pack':'b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c',
+ 'q-riften-enchanter-expert-pack':'55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b',
+ 'q-riften-enchanter-master-pack':'c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6',
+ 'q-riften-cook-novice-pack':'d90bb66057950afd79ba77824a6cb9e933ae72b24263fe4a39d786ebf9cb7a80',
+ 'q-riften-cook-advanced-pack':'6346f9731a7d9e3dc49c1fe0bdbb443fcdec53d915d942d5c5754de089d87fd9',
+ 'q-riften-cook-expert-pack':'7e1841b128b6d4f14cc27fd538e0b86ba398e5a6a91e276140f770105a5c89c9',
+ 'q-riften-cook-master-pack':'7c1d677c1d1664c605bb5e40a577e16aaa6cf7445a34032b22ac49ae37e5b23f',
+ 'q-riften-alchemist-novice-pack':'5bdc649aeb6cec286c22ed469863374eea9b5d3135167b3fd8b2cd969835f82e',
+ 'q-riften-alchemist-advanced-pack':'b1a253fa8eff4df4a97041190b4a05dfc9dc692f4b613214d370da09e34a471b',
+ 'q-riften-alchemist-expert-pack':'bcf31541dc0e5393586e8934f6c8fca374874ecaee6e19ce204a04ffb6b11649',
+ 'q-riften-alchemist-master-pack':'60759faaf3a87443a7b071289bccad15fb860d392f71df504b962ab6aabde682',
+ 'q-markarth-smith-novice-pack':'9a61399e50e2b41ea64d8ecc2b2f7a7962cb5058e3c6fb152edc89ec1ffa2074',
+ 'q-markarth-smith-advanced-pack':'87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc',
+ 'q-markarth-smith-expert-pack':'f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd',
+ 'q-markarth-smith-master-pack':'f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c',
+ 'q-markarth-woodworker-novice-pack':'4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7',
+ 'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
+ 'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
+ 'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
+ 'q-markarth-tailor-novice-pack':'55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519',
+ 'q-markarth-tailor-advanced-pack':'7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398',
+ 'q-markarth-tailor-expert-pack':'c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df',
+ 'q-markarth-tailor-master-pack':'0bd8898f42487179962af5c359df1e8a0ff9467b5e32e0193851d2e9bb4ede6f',
+ 'q-markarth-enchanter-novice-pack':'7b0e0bdd4ace558e647a4fa1e86078a58698f9c8ca4a495099ece7d9070b0973',
+ 'q-markarth-enchanter-advanced-pack':'944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4',
+ 'q-markarth-enchanter-expert-pack':'02b5bc3254d57015d11656eab964321a39a142051c70478841b7d277f307ebad',
+ 'q-markarth-enchanter-master-pack':'db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de',
+ 'q-markarth-cook-novice-pack':'23eded2742c443a8c3dec9b88fc821a8d8151ee1748c578ad46257e8108a6dbd',
+ 'q-markarth-cook-advanced-pack':'c4bbfa633029712074f935f9a4994f5de2e8091b01245c6f5b261f0749d6835a',
+ 'q-markarth-cook-expert-pack':'259c1e6abf575eaf4cba4dd6482f95c3be449325044d82bcb495781f2a09f69f',
+ 'q-markarth-cook-master-pack':'8ba7017874e5426976a3d7cdb2d200f0a677919eabf137b232e86c59b453d051',
+ 'q-markarth-alchemist-novice-pack':'af65b855f47d9419336b0f750d2d8570cbd6b3b07f7f9039e8e627e5326f3b9a',
+ 'q-markarth-alchemist-advanced-pack':'450dee87c53791cb7f745ba6121d101a84bd9b7e758075221c3f206ba60f2019',
+ 'q-markarth-alchemist-expert-pack':'40f10b5af33775738e0ccd5273b070ff01d9024b10fed402c6b342b49fcf0ef5',
+ 'q-markarth-alchemist-master-pack':'4116e632786c0a80c5d504310dd0c9edf3d810ce11116adb698e987dec61c74e',
+ 'q-windhelm-smith-novice-pack':'f54a1a6a40a5cf9b1cacdb4a5574ffe2e66e8871bc214815bc2b87fd9f0614d4',
+ 'q-windhelm-smith-advanced-pack':'09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990',
+ 'q-windhelm-smith-expert-pack':'e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa',
+ 'q-windhelm-smith-master-pack':'a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856',
+ 'q-windhelm-woodworker-novice-pack':'284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44',
+ 'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
+ 'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
+ 'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
+ 'q-windhelm-tailor-novice-pack':'1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819',
+ 'q-windhelm-tailor-advanced-pack':'9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1',
+ 'q-windhelm-tailor-expert-pack':'474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf',
+ 'q-windhelm-tailor-master-pack':'3045fad265b9988b7a8074ede5691d67fee37a25879717a3b3fbb373faf2c49e',
+ 'q-windhelm-enchanter-novice-pack':'0974a299c1c6a3afd8a1cbba2b421e06fabaf3bf7e26504bc80a930b8b8d75ef',
+ 'q-windhelm-enchanter-advanced-pack':'dd33c45e9a91d5fff627ff1dc7248e9d0598ae2287bd3747fcdbd22fb3ac3798',
+ 'q-windhelm-enchanter-expert-pack':'480cfb7dc61b298ad7cd52f7dda1217d16c10519461c861e79dc09cbfb083abd',
+ 'q-windhelm-enchanter-master-pack':'b572706efbd20440dcff8497231ce912878bdda96cc8104c048167330bf4aecd',
+ 'q-windhelm-cook-novice-pack':'dec142ea8117f8bde8e1778d7dc1d7199814f0268ba07739b1cdaa213c0a56d5',
+ 'q-windhelm-cook-advanced-pack':'9617382563d544bfd820c528165efb1b11f0630eb642fde80e6b1c641e890e5f',
+ 'q-windhelm-cook-expert-pack':'392dac8ff55ec5fa07bfef6beb4b3f2227f1a398c93964b79887530ae30256ef',
+ 'q-windhelm-cook-master-pack':'26b2f648905bd66bafaa77ccea260a6cea5c366e523f0c181f842fc032671685',
+ 'q-windhelm-alchemist-novice-pack':'2b7e8011216788ffa7d614c67d51fd279505e6ce90053c1313096592e2b850ca',
+ 'q-windhelm-alchemist-advanced-pack':'f060cb0f8c8fe45991cd042654f95cf8790ed5c7140f8fcc2ea7623d9b2c9199',
+ 'q-windhelm-alchemist-expert-pack':'35a4b3ecaa18630b3064d4c415d0fad243cfe325f9a10785ca0f9290998d5957',
+ 'q-windhelm-alchemist-master-pack':'341b12572448730c14ddffeb55c80076c594736ba1c88ff46f4d2021fb9918cd',
+ 'q-morthal-smith-novice-pack':'9cadcd9b31c1315d8f74f0d88f439e568832a5c9989c3b9f6bb13ea9c2a01ce0',
+ 'q-morthal-smith-advanced-pack':'f962edfdd603eac06224d78061518d37130bbbc9e3f33cbc2dbe2257206493b5',
+ 'q-morthal-smith-expert-pack':'1c9198f80ab058a66c5fca7c3b4ccbebff160bde4e332d4342761214ba017c1e',
+ 'q-morthal-smith-master-pack':'1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a',
+ 'q-morthal-woodworker-novice-pack':'002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048',
+ 'q-morthal-woodworker-advanced-charcoal-pack':'f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075',
+ 'q-morthal-woodworker-expert-pack':'bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f',
+ 'q-morthal-woodworker-master-pack':'1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732',
+ 'q-morthal-tailor-novice-pack':'f2f1259866112ec496b66de578bff4358cb9fb64c77fac8d8c83f4bd62204dca',
+ 'q-morthal-tailor-advanced-pack':'376772c77fc5bde3dab0de06dee537d78e474abb009ec7401028808c830024c6',
+ 'q-morthal-tailor-expert-pack':'12ce742d53bf80466e584b6e78b02a4758f7bba624e70fb62dc0464ba3174262',
+ 'q-morthal-tailor-master-pack':'f05b503ac794d1217ad8ce8483f49857290fab6e28007a5cb4eb604118affc25',
+ 'q-morthal-enchanter-novice-pack':'a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182',
+ 'q-morthal-enchanter-advanced-pack':'8e107cf288967c7374d5a24db5e18321d371cc8f6af01b6abaefe00cf6aa9b30',
+ 'q-morthal-enchanter-expert-pack':'f1302d398c51cb7609cfde6e1e6d599913dd67fb2d38ec7db67286549e3dc546',
+ 'q-morthal-enchanter-master-pack':'d19c719f88ea1e031f2431448ab1b4430979a570f3f0b32e30eb8a22a2464329',
+ 'q-morthal-cook-novice-pack':'f22b8bd615df62eb56cfb00bad5b5716c7c4f8368fe280c37f91dc1d12160037',
+ 'q-morthal-cook-advanced-pack':'eb5ed7137c41abd158984f5611adcf3013a2da777b7bc0f1f0ddf6dd70fcc23d',
+ 'q-morthal-cook-expert-pack':'6f9b642bbbcdfda2840bed053d3018d97e4b9a75c8e617b5a2a870d226c86408',
+ 'q-morthal-cook-master-pack':'7e798ff55b389bba062bff86573c400767273465c2f98998f74b99e9005840ee',
+ 'q-morthal-alchemist-advanced-pack':'69c412bc597483791e7c15e4a667bc6a75111cf93e404ae086daeab9ca53473e',
+ 'q-morthal-alchemist-expert-pack':'e34bdd9f9a8dba2989e7d67b329739cbc853d75cc7958e296b873f93ae6e85b9',
+ 'q-morthal-alchemist-master-pack':'bd1c378b0c3d92ce05b0f82839a2a3fd800f9a734b620c855ba88c3ff1e3285e',
+ 'q-dawnstar-smith-novice-pack':'d537551b676b298ba7b5f73e727f90dc23376aa57a3ecf433d5a768d874f4973',
+ 'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
+ 'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
+ 'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
+ 'q-dawnstar-woodworker-novice-pack':'7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165',
+ 'q-dawnstar-woodworker-advanced-pack':'c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9',
+ 'q-dawnstar-woodworker-expert-pack':'a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585',
+ 'q-dawnstar-woodworker-master-pack':'1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2',
+ 'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
+ 'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
+ 'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
+ 'q-dawnstar-tailor-master-pack':'dd41f356b1115f862898421cb895b0083a17f34b3e2c934300cac774ec9de1fe',
+ 'q-dawnstar-enchanter-novice-pack':'41b7bcd55c91fea8d6f2c26e3aaeccfe19e64599f8181133c21b7883fd8df626',
+ 'q-dawnstar-enchanter-advanced-pack':'ca5cbfdfe7a970d95a6a00499c35490dc33c285cdf7fbc36101e58d95b8dde0c',
+ 'q-dawnstar-enchanter-expert-pack':'8869d552afda4fd0a3f9e44b812f9f139a788bc7969d75fed9fad511e00102a0',
+ 'q-dawnstar-enchanter-master-pack':'3ae01d86ce51ed193e432e71956fa199b93eb6fc738ae66090c7d65513d8ab9c',
+ 'q-dawnstar-cook-novice-pack':'d661ab32ae25c5ff78ad566f6f01dd51ee32dc2df97d44e11d41e33c652850c5',
+ 'q-dawnstar-cook-advanced-pack':'cdd6328eade1807f36a0f934ccf459da579334816f566b5e67e23bd743f7b2ad',
+ 'q-dawnstar-cook-expert-pack':'2c14ca250da759d216d323295bedd36c237134aab6c5938756f0ac43a310d7e7',
+ 'q-dawnstar-cook-master-pack':'12fdac6f7a273f65b3cb2bd9a078798653c0f27c6402a5e0bcd1ff6f0566705a',
+ 'q-dawnstar-alchemist-novice-pack':'4a146556527d4c033c6220832fb018e7359e7c84d6f428c656f5f336ad8a7d91',
+ 'q-dawnstar-alchemist-advanced-pack':'2c6583c3dcd57093fadfeb2bb65342941f1f061b1581ae95042671f7a4395b5a',
+ 'q-dawnstar-alchemist-expert-pack':'3b09872853ab5fd80dec8646d929323bc4e95136a0e3f4b6aa12a3010c4e5b85',
+ 'q-dawnstar-alchemist-master-pack':'f924999be60e92fcbf9b560cbfa87187a209c1228f38c79e0667dddb16c73a2c',
+ 'q-winterhold-smith-novice-pack':'56bc0f5fb8963bf28182b26c1fb7bbd82fe7a1728539a94a9e6e10db91a62b2e',
+ 'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
+ 'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
+ 'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
+ 'q-winterhold-woodworker-novice-pack':'fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef',
+ 'q-winterhold-woodworker-advanced-charcoal-pack':'5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086',
+ 'q-winterhold-woodworker-expert-pack':'c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca',
+ 'q-winterhold-woodworker-master-charcoal-pack':'aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43',
+ 'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
+ 'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
+ 'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
+ 'q-winterhold-tailor-master-pack':'06e29bbf62ae227975e12eea67d0847e8b8f13ef881b3415b0d6d95e753f23ac',
+ 'q-winterhold-enchanter-advanced-pack':'f31b32a54a98503b7215d7a95fcd16ef1d3d6e3f6ecfe6941ced6840b8a7724e',
+ 'q-winterhold-enchanter-expert-pack':'1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4',
+ 'q-winterhold-enchanter-master-pack':'66c371a85eed7b0b6c46027e54aa307c0b64ef0facd4a66baf981155b4aaa16d',
+ 'q-winterhold-cook-novice-pack':'4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31',
+ 'q-winterhold-cook-advanced-pack':'6c755a1e33179b35b18130cd9346e44f368489284b31ad76a4011177e05d8de7',
+ 'q-winterhold-cook-expert-pack':'bf9f8b538bbbfe9b0bc559b5527dfcf7b49ea8c04667de5f828465ec1db47432',
+ 'q-winterhold-cook-master-pack':'21eb939d463e3b5caa9fd1037b3e2762c02b1f80e3b3a838b9ce52c8675f516a',
+ 'q-winterhold-alchemist-novice-pack':'d860eda885eaf8f2f6799a8c6b16e12f04735dccdbbc845f417e47dda574e40e',
+ 'q-winterhold-alchemist-advanced-pack':'9dbedbd355c8628954da8ba10d3dba3999537dfc3aaeee5e012e7226dcffab4d',
+ 'q-winterhold-alchemist-expert-pack':'0bfe057968896037345d66397f4a670455d3c46f3ae711ad42d4a7a9959b2093',
+ 'q-winterhold-alchemist-master-pack':'6f57b3f291d639e3be9725320258f8c21ce70791250d8f21ae16c8fdb48e6f46',
+ 'q-falkreath-smith-novice-pack':'e09d18416255814c47d386cb89a45cc17d5b74059515db0582d4c57e2e893148',
+ 'q-falkreath-smith-advanced-pack':'bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd',
+ 'q-falkreath-smith-expert-pack':'88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5',
+ 'q-falkreath-smith-master-pack':'8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864',
+ 'q-falkreath-woodworker-novice-pack':'fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8',
+ 'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
+ 'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
+ 'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
+ 'q-falkreath-tailor-advanced-pack':'dd2cc788907e20b866eedb2ddb59d8f5ec8e4617d1082192b3e395f3e1f5ea3a',
+ 'q-falkreath-tailor-expert-pack':'02cd98c3597bc0b7ecb3f221c6801b564748a4a9390e74fad1b77a3a193032a6',
+ 'q-falkreath-tailor-master-pack':'01375b4ecc60908644582fcbf17a2f2dd52cb63a8bfc79984168090ad67d3db2',
+ 'q-falkreath-enchanter-novice-pack':'d5030771727492aeb4002559db2eb3611e8c6c0147407d7d5ae0ad13c3a83a01',
+ 'q-falkreath-enchanter-advanced-pack':'fc1b182f576086781e725786fb65d51fd5f2401fa67be4b8af821760efa180e2',
+ 'q-falkreath-enchanter-expert-pack':'5db3850e949e33eaddb26c193e640cdfdd0fc67d15272cfcb886d18876a75bd0',
+ 'q-falkreath-enchanter-master-pack':'b3489a0e5168b18c3313bb7aa7a9c26383d3cf363c604aa1ddb42b7263819428',
+ 'q-falkreath-cook-novice-pack':'e2588576d3f16d6beb3c6974f9597cb89f5bb8e15c97fdf68c7da89e28746c6b',
+ 'q-falkreath-cook-advanced-pack':'9651fefb1b79d4402a35d98d3b1b6ea472b7a3b9602d7d5ecf98ab6f4b2d18a3',
+ 'q-falkreath-cook-expert-pack':'afa4d8ed00dc85c8afc0ef1211f0a74731aada4fae49a513a09a98c4a95ca899',
+ 'q-falkreath-cook-master-pack':'349de73ba42cc55c850afdfe05f85b593a7439a9f264c8c09663c361a7671a13',
+ 'q-falkreath-alchemist-novice-pack':'72d0933da5e45e0925226e3779a88c7c938c7b3b05a9609b03fd27a0a95f3e40',
+ 'q-falkreath-alchemist-advanced-pack':'ecab44cb03d68ee2d3078c2f0f4ca40019d5c9dd03c23cc2f10d8a48daeb1670',
+ 'q-falkreath-alchemist-expert-pack':'05114dd44233148fd37d31cf37cb31c3c9e01f7ed6aae095e21d0ac9026beed7',
+ 'q-falkreath-alchemist-master-pack':'c348522a13d6a42849c30ef2e6b25e927bc350e9548d04a76785f479705bd0f5',
+ 'q-ravenrock-smith-novice-pack':'85d27e0f20fcc283eeadc84e4624a1a144f804a77fa134239895bc304a7a2e23',
+ 'q-ravenrock-smith-advanced-pack':'1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349',
+ 'q-ravenrock-smith-expert-pack':'5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5',
+ 'q-ravenrock-smith-master-pack':'abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be',
+ 'q-ravenrock-woodworker-novice-pack':'e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf',
+ 'q-ravenrock-woodworker-advanced-pack':'da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f',
+ 'q-ravenrock-woodworker-expert-pack':'533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67',
+ 'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
+ 'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
+ 'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
+ 'q-ravenrock-tailor-expert-pack':'57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8',
+ 'q-ravenrock-tailor-master-pack':'5b9b823d1560afa14b6dee191f410b7248a35a4d34af82f1e259a8fecbfe045e',
+ 'q-ravenrock-enchanter-novice-pack':'ad45603f0c53c5d142e1aa683026d8859dfcb50e2c994b5b72079adb40e2b33c',
+ 'q-ravenrock-enchanter-advanced-pack':'e74192de82e7d08ec916c7e5f811f4f89ac7276926acc8f7f09a3462500f5ce3',
+ 'q-ravenrock-enchanter-expert-pack':'899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d',
+ 'q-ravenrock-enchanter-master-pack':'81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01',
+ 'q-ravenrock-cook-novice-pack':'c3cd3f8f963a33db6516610c0f383e6acb443d39fb536dd185bfea5cad4246bc',
+ 'q-ravenrock-cook-advanced-pack':'500455dc18ac1905a4d74ab2c9240063417e1cb0fa450bc6b624f9052f25c2b3',
+ 'q-ravenrock-cook-expert-pack':'80427103dd4d638e5a6a143b404bc27b871fad6972572ccbb2307cf6b8086cea',
+ 'q-ravenrock-cook-master-pack':'75dcd4940bbe1143f87a5f68aceda64f94ab6a816d53e7ca1525a932b9a1d7be',
+ 'q-ravenrock-alchemist-novice-pack':'a05b6a8ca0905d850a43ce322a5b47aab387b1b2b6b330003163b54427a13235',
+ 'q-ravenrock-alchemist-advanced-pack':'cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f',
+ 'q-ravenrock-alchemist-expert-pack':'89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45',
+ 'q-ravenrock-alchemist-master-pack':'228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927',
  'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
 });
 function prepareCommissions(author,catalog,native) {
@@ -79318,6 +80176,26 @@ function createCommissions(deps) {
   STATE.spendable(state);
   return {state,human,key:STATE.key(human,row.id),jobs:STATE.read(state.commissions)};
  }
+ // Work a character holds whose definition is no longer published (the
+ // generated parcels republished under new IDs, #4163, Patrick's answer on
+ // dec_8FzYKRdn6WnvL9dqIZZdpw, 6 Dec 2026) stays theirs at the trader whose
+ // ledger holds it: it is listed there as retired, and they can leave it
+ // without payment. Otherwise it would count against their three open jobs
+ // with no row to see it on and no way to leave it.
+ function retiredHeld(actor,merchant) {
+  const state=purses.read(merchant),human=transfer.identity(actor),who=STATE.owner(human);
+  if(!state||!who)return null;
+  STATE.spendable(state);
+  const jobs=STATE.read(state.commissions);
+  const held=Object.keys(jobs.held).filter(name=>{const row=jobs.held[name];
+   return row.owner===who&&!rows.has(row.job)&&STATE.key(human,row.job)===name;}).map(name=>jobs.held[name]);
+  return {state,human,jobs,held};
+ }
+ function retiredContext(actor,merchant,id) {
+  const found=rows.has(id)?null:retiredHeld(actor,merchant);
+  if(!found||!found.held.some(row=>row.job===id))return null;
+  return {state:found.state,human:found.human,key:STATE.key(found.human,id),jobs:found.jobs};
+ }
  function matchesGood(entry, baseId) {
   if(offShelf(entry))return false;
   if(entry.baseId===baseId)return true;
@@ -79356,11 +80234,24 @@ function createCommissions(deps) {
     waitMinutes:cooldown?Math.ceil((STATE.cooldownWait(last)-at+STATE.cooldownAt(last))/60000):0,
     canTake:!open&&!reason,canReturn:open&&!waiting&&ready&&enough,canAbandon:open&&!waiting&&ready});
   }
+  const retired=retiredHeld(actor,merchant);
+  for(const held of retired?retired.held:[]) {
+   const waiting=!!retired.state.pending,ready=deps.settlement.available()&&deps.settlement.canInventoryMutation(actor);
+   const goods=held.goods||[{item:held.item,count:held.count}];
+   result.push({id:held.job,name:'Retired work',kind:'commission',who:'',
+    check:'That work is no longer offered. You can leave it without payment.'+
+     (waiting?' This trader is finishing a saved transfer.':!ready?' Trading is waiting for a saved inventory.':''),
+    locations:'Leave it with this trader.',exactMerchant:true,state:'open',hours:held.hours||6,count:goods[0].count,
+    item:goods[0].item.name,gold:null,retired:true,goods:held.goods?goods.map(good=>({count:good.count,name:good.item.name})):undefined,
+    quoteToken:null,quotedUnit:null,token:held.token,waiting,waitMinutes:0,
+    canTake:false,canReturn:false,canAbandon:!waiting&&ready});
+  }
   return result;
  }
  function act(actor,merchant,verb,id,argument,guards) {
-  const row=rows.get(id),ctx=context(actor,merchant,row);
+  const row=rows.get(id),ctx=row?context(actor,merchant,row):retiredContext(actor,merchant,id);
   if(!ctx||!guards||typeof guards.current!=='function'||typeof guards.alive!=='function')return {ok:false,why:'session'};
+  if(!row&&verb!=='abandon')return {ok:false,why:'retired'};
   const {state,human,key,jobs}=ctx;
   if(state.pending||!deps.settlement.available()||!deps.settlement.canInventoryMutation(actor))return {ok:false,why:'waiting'};
   if(typeof argument!=='string')return {ok:false,why:'session'};
@@ -79415,7 +80306,7 @@ function createCommissions(deps) {
   return {ok:!!moved.done,why:moved.done?'':'waiting',
    settling:!moved.done&&moved.accepted&&typeof moved.id==='string'?{id:moved.id,gold:held.gold}:undefined};
  }
- return {has:id=>rows.has(id),view,act};
+ return {has:(id,actor,merchant)=>rows.has(id)||actor!==undefined&&!!retiredContext(actor,merchant,id),view,act};
 }
 module.exports={createCommissions,prepareCommissions,publication};
 return module.exports;})();
@@ -81220,7 +82111,7 @@ function createMerchantTrading(deps) {
       sessions.delete(profileId);
       return fail(text, closedView(actorId,profileId,originalSession));
     }
-    if (verb === 'quest' && !commissions.has(String(parts[3]))) {
+    if (verb === 'quest' && !commissions.has(String(parts[3]),actorId,merchantId)) {
       quests = typeof deps.quests==='function' && deps.quests();
       if (!quests || typeof quests.capture!=='function') return fail('Quest work is unavailable.');
       heldQuest = quests.capture(actorId);
@@ -81239,7 +82130,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'quest') {
       if (parts.length<4 || parts.length>5) return fail('Choose the work in the trader panel.');
-      var isCommission=commissions.has(String(parts[3]));
+      var isCommission=commissions.has(String(parts[3]),actorId,merchantId);
       var result=isCommission?commissions.act(actorId,merchantId,String(parts[2]),String(parts[3]),parts[4],{
         current:function(){return ownsSession(actorId,profileId,originalSession);},
         alive:function(){return sessionCurrent(actorId,profileId,originalSession);}}):
