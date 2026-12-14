@@ -142,6 +142,13 @@ an Edgewright with a Weapon Kit and a Platewright with an Armor Kit once they
 are Master, and a Haberdasher with a Sewing Kit at any rank. Anybody else, a
 smith below Master and the sister half included, mends to 100%.
 
+A piece is mended by the profession that makes it, at the bench it is made
+at: smiths mend weapons and armour at the forge, tailors mend clothing at the
+loom, a woodworker mends a bow at the woodworking bench. Either half of that
+profession may mend it. A piece nobody makes, a unique or a dungeon find, is
+mended where its kit is made, by the trade that makes the kit. Anywhere else,
+the repair says where the piece is mended and by whom, and nothing is used.
+
 Gear wears with use. Each hit takes 1% off the armour and clothing of the
 person hit and off the weapon that landed it, and a piece at 0% can break. Its
 condition is written on its name whenever it is not at 100%: Iron Sword (85%).

@@ -21,7 +21,11 @@ the ones measured on 7 December, without the game:
      step, and a jail no door reaches from open ground has no road at all
      (None), which stops the builder;
   6  doors are steps either way round: a jail whose only pair is written
-     from the inside still has its road.
+     from the inside still has its road;
+  9  the hidden teleport from inside a jail to its crime faction's jail
+     marker, out in the world's persistent cell, is no step either way
+     round (#8966): counted as one, it gave every jail of the real load
+     order its own way out, and the road came out empty.
 
     python tests/jail-road-cases.py
 
@@ -75,8 +79,8 @@ class Layout:
         self.doors[da] = {'cell': a, 'to': db, 'lock': None, 'base': 'door'}
         self.doors[db] = {'cell': b, 'to': None if one_way else da, 'lock': None, 'base': 'door'}
 
-    def road(self, jail):
-        return jt.roads_to(jail, self.doors, self.cells)
+    def road(self, jail, markers=()):
+        return jt.roads_to(jail, self.doors, self.cells, markers)
 
 
 # 1  a jail with its own door to open ground.
@@ -135,6 +139,29 @@ ground, jail, guardhouse = L.ground('Tamriel'), L.room('MorthalJail'), L.room('G
 L.pair(guardhouse, ground, one_way=True)
 L.pair(jail, guardhouse, one_way=True)
 yes('6 doors are steps either way round: %s' % L.road(jail), L.road(jail) == ['Guardhouse'])
+
+# 9  the jail marker's hidden teleport (#8966). Every jail of the game has a
+#    pair from inside it to its crime faction's jail marker, which stands in
+#    the world's persistent cell, as measured in the box's build of 13
+#    December (Falkreath Jail's 3ef07 to the marker 3ef17).
+L = Layout()
+world, jail, barracks = L.ground('TamrielPersistent'), L.room('FalkreathJail'), L.room('FalkreathBarracks')
+town = L.ground('Falkreath')
+L.pair(town, barracks)
+L.pair(barracks, jail)
+L.pair(jail, world)
+marker = 'd%db' % L.n
+yes('9 with the jail marker named, its hidden pair is no step and the road is the barracks: %s'
+    % L.road(jail, {marker}), L.road(jail, {marker}) == ['FalkreathBarracks'])
+yes('9b named by either half the same: %s' % L.road(jail, {'d%da' % L.n}),
+    L.road(jail, {'d%da' % L.n}) == ['FalkreathBarracks'])
+yes('9c and without it the marker would be a way out, the empty road of 13 December: %s' % L.road(jail),
+    L.road(jail) == [])
+with open(os.path.join(ROOT, 'scripts', 'dev', 'Build-JailTable.py'), encoding='utf-8') as f:
+    src9 = f.read()
+yes('9d the builder hands roads_to every crime faction\'s jail marker',
+    "markers = {f['jail'] for f in factions.values() if f['jail']}" in src9 and
+    'roads_to(jc, doors, cells, markers)' in src9)
 
 # The builder writes the table and names it where the content build looks.
 with open(os.path.join(ROOT, 'scripts', 'dev', 'Build-JailTable.py'), encoding='utf-8') as f:
