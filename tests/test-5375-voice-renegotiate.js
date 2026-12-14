@@ -206,7 +206,10 @@ function rtcFor(page) {
     if (this.onnegotiationneeded) this.onnegotiationneeded({});
   };
   PC.prototype.changed = function () { this.fired = false; setTimeout(() => this.check(), 0); };
-  PC.prototype.addTrack = function () { this.senders++; this.media++; this.changed(); return {}; };
+  // A sender, as the page uses one: what it carries, and replaceTrack, which
+  // the page calls to open and close the microphone on it (#4638).
+  PC.prototype.addTrack = function (t) { this.senders++; this.media++; this.changed();
+    return { track: t, replaceTrack: function (x) { this.track = x; return Promise.resolve(); } }; };
   PC.prototype.addTransceiver = function () { this.media++; this.changed(); return {}; };
   PC.prototype.sdp = function (setup) {
     return ['v=0', 'o=- ' + this.session + ' ' + (++this.ver) + ' IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',

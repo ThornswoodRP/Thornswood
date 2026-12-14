@@ -224,4 +224,4 @@ const sender = (p) => (p.made[0] && p.made[0].senders[0]) || null;
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
-})().catch((e) => { fail++; console.log('FAIL  the run threw: ' + (e && e.stack || e)); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; });
+})().catch((e) => { fail++; console.log('FAIL  the run threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; });
