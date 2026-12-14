@@ -148,8 +148,10 @@ namespace Thornswood
         // machine merely being switched on. voiceUp: whether the voice
         // service's /health answered, null before it has been asked. Both
         // were on the Server page until it was cut (#3146).
+        // reach: the last server test whole, null before the first one, for
+        // a name this PC could not look up (#8908).
         public static List<Reading> Readings(Config cfg, bool serverUp, bool serverServing, string pingText,
-                                             bool? voiceUp, string talkKey)
+                                             Reach.Result reach, int port, bool? voiceUp, string talkKey)
         {
             var l = new List<Reading>();
 
@@ -194,14 +196,21 @@ namespace Thornswood
             }
 
             // ---- server
-            if (serverUp && serverServing)
+            if (reach != null && reach.At(port) == Reach.Where.NoName)
+                l.Add(new Reading(2, "This PC could not look up the server's name",
+                    "Windows could not turn " + reach.Host + " into an address (" + reach.LookupWhy + "), so the server was never asked. " +
+                    Reach.NoNameAdvice));
+            else if (serverUp && serverServing)
                 l.Add(new Reading(0, "The server answers", "round trip " + pingText + "."));
             else if (serverUp)
                 l.Add(new Reading(1, "The server's machine answers, but the server is not listening",
                     "Round trip " + pingText + ". The server is probably not running. It is not something on this PC."));
-            else
+            else if (reach != null)
                 l.Add(new Reading(1, "The server did not answer",
-                    "That is not always a problem. Plenty of hosts drop the kind of packet this test uses, so try connecting before assuming it is down."));
+                    reach.Host + " is " + reach.Address + ", and nothing there answered on port " + port + " or to a ping. " +
+                    Reach.NoAnswerAdvice));
+            else
+                l.Add(new Reading(1, "The server has not been tested yet", "The launcher tests it every half minute or so while it is open."));
 
             // ---- voice
             if (voiceUp == true)

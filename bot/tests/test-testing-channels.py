@@ -3044,9 +3044,16 @@ yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
     8301 in posted and 8302 in posted and 8303 in posted
     and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
 yes('  a Fixed by line from outside the team names no fix, so its task is '
-    'refused as not in main',
+    'refused as naming none, and not remembered against a Release',
     8304 not in posted and [n for n, _t in said8128].count(8304) == 1
-    and 'not in the latest main release' in dict(said8128)[8304])
+    and 'nothing names this fix' in dict(said8128)[8304]
+    and 'not in the latest main release' not in dict(said8128)[8304]
+    and '8304' not in st8128['refused_main'])  # no newer Release reads it again
+COMMENTS[8304].insert(1, fixed_by('aaaabbbbcccc', 8101))
+bump(8304)
+posted = pass8128()[0]
+yes('  once a team member names the merge, the next pass posts it',
+    8304 in posted and '8304' in st8128['tasks'])
 
 # #8128: a post that is gone from Discord while its record stays is noticed,
 # and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main

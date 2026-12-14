@@ -541,8 +541,10 @@ namespace Thornswood
             // as far as pressing anything.
             if (!cfg.LockResolution)
             {
-                string res = Display.MatchScreen();
+                string failed;
+                string res = Display.MatchScreen(out failed);
                 if (res != null) Log("Set the game to " + res + " to match your screen.");
+                if (failed != null) Log(failed);
             }
 
             // The shortcut points at whatever icon file the last build wrote,
@@ -3885,7 +3887,12 @@ namespace Thornswood
 
             string want = m.ToString();
             if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            if (!Display.Set("Resolution", want)) return;
+            string why = Display.Set("Resolution", want);
+            if (why != null)
+            {
+                Log("Could not set the display to " + want + " to match your screen: " + why);
+                return;
+            }
 
             BuildDisplay();
             Log("Display set to " + want + " to match your screen"
@@ -3919,9 +3926,10 @@ namespace Thornswood
                 if (mode == current) b.Background = Res("CardHover");
                 b.Click += delegate
                 {
-                    Display.SetMode(captured);
+                    string why = Display.SetMode(captured);
                     BuildDisplay();
-                    Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
+                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
+                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
                 };
                 displayModeRow.Children.Add(b);
             }
@@ -4056,16 +4064,34 @@ namespace Thornswood
                 Log("Resolution has to look like 1920x1080, or be left blank.");
                 return;
             }
-            if (res.Length > 0) Display.Set("Resolution", res);
-
+            // Each line in turn, stopping at the first that is not written
+            // (they are all one file, so the next would fail the same way),
+            // and the person told which were and why the rest were not
+            // (#8268): a bare "written" here hid a locked or read-only file.
+            var lines = new List<KeyValuePair<string, string>>();
+            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
             int fps;
             if (int.TryParse(boxFrameLimit.Text.Trim(), out fps) && fps > 0)
             {
-                Display.Set("FramerateLimit", fps.ToString());
-                Display.Set("MaximumRefreshRate", fps.ToString());
+                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
+                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
             }
-            Display.Set("EnableVSync", chkVSync.IsChecked == true ? "true" : "false");
+            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
+
+            int written = 0;
+            string why = null;
+            foreach (KeyValuePair<string, string> l in lines)
+            {
+                why = Display.Set(l.Key, l.Value);
+                if (why != null) break;
+                written++;
+            }
             BuildDisplay();
+            if (why != null)
+            {
+                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
+                return;
+            }
             Log("Display settings written. They apply next time the game starts.");
         }
 
@@ -4085,6 +4111,11 @@ namespace Thornswood
         /// serves its resources folder over TCP on 3000 and that is only open
         /// when the server is running. So: TCP decides whether it is up, and
         /// the ping is just the nicer latency number when it comes back.
+        ///
+        /// The name is looked up once, before either, and the address it gives
+        /// is what both use (#8908). They used to look it up each on their
+        /// own, so a PC that could not look the name up was told the server
+        /// did not answer. Reach.cs says which of the two it was.
         /// </summary>
         static void StartPing()
         {
@@ -4106,34 +4137,29 @@ namespace Thornswood
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                long icmp = -1;
-                try
-                {
-                    using (var ping = new Ping())
-                    {
-                        PingReply r = ping.Send(host, 2000);
-                        if (r != null && r.Status == IPStatus.Success) icmp = r.RoundtripTime;
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Shell.StartPing", ex); }
-
-                long tcpMain = TcpMs(host, mainPort);
-                long tcpDev = TcpMs(host, devPort);
-                long tcpMine = TcpMs(host, minePort);
+                // One lookup of the name, then the address it gave is pinged
+                // and tried on each port, so a lookup that fails is said as
+                // one and not as a server that did not answer (#8908).
+                Reach.Result reach = Reach.Look(host, new int[] { mainPort, devPort, minePort }, 2000);
+                long icmp = reach.Ping;
+                long tcpMain = reach.TcpFor(mainPort);
+                long tcpMine = reach.TcpFor(minePort);
 
                 bool up = tcpMine >= 0 || icmp >= 0;
                 long ms = icmp >= 0 ? icmp : tcpMine;
                 bool serving = tcpMine >= 0;
 
-                // Prefer ICMP for latency when that port answers; "no reply" when TCP missed.
-                string mainNow = tcpMain < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpMain + " ms");
-                string devNow = tcpDev < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpDev + " ms");
+                string mainNow = Reach.Short(reach, mainPort);
+                string devNow = Reach.Short(reach, devPort);
                 string mainKey = tcpMain >= 0 ? "Ok" : "Warn";
-                string devKey = tcpDev >= 0 ? "Ok" : "Warn";
+                string devKey = reach.TcpFor(devPort) >= 0 ? "Ok" : "Warn";
+                string line = Reach.Line(reach, minePort);
+                bool trouble = reach.At(minePort) != Reach.Where.Answers;
 
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
-                    string now = up ? ms + " ms" : "no reply";
+                    string now = Reach.Short(reach, minePort);
+                    if (reach.At(minePort) == Reach.Where.MachineOnly) now = ms + " ms";
                     pingMsText = now;
                     pingMainText = mainNow;
                     pingDevText = devNow;
@@ -4147,33 +4173,33 @@ namespace Thornswood
                     string want = now + tail;
                     if (txtPing.Text != want) txtPing.Text = want;
                     dotServer.Fill = Res(up ? (serving ? "Ok" : "Warn") : "Warn");
-                    RecordPing(up ? ms : -1, serving);
+                    RecordPing(up ? ms : -1, serving, reach, minePort);
+                    SayReach(line, trouble);
                     PaintServerChip();
                     AskOnline();
                 }));
             });
         }
 
-        /// <summary>TCP connect time to a resources port, or -1 when it does not answer.</summary>
-        static long TcpMs(string host, int port)
+        // What the server test last said, so it is said once per change.
+        static string lastReachLine;
+
+        /// <summary>
+        /// The server test's outcome on the status line and in launcher.log
+        /// when it changes (#8908): a name this PC could not look up, an
+        /// address that did not answer, or the server answering again. While
+        /// it answers as it did, nothing more is written.
+        /// </summary>
+        static void SayReach(string line, bool trouble)
         {
-            if (string.IsNullOrEmpty(host) || port <= 0) return -1;
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                using (var c = new System.Net.Sockets.TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(host, port, null, null);
-                    if (ar.AsyncWaitHandle.WaitOne(2000) && c.Connected)
-                    {
-                        c.EndConnect(ar);
-                        return sw.ElapsedMilliseconds;
-                    }
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Shell.TcpMs", ex); }
-            return -1;
+            if (string.Equals(line, lastReachLine, StringComparison.Ordinal)) return;
+            bool first = lastReachLine == null;
+            lastReachLine = line;
+            if (trouble) Log("Server check: " + line);
+            else if (first) LogOnly("Server check: " + line);
+            else Log("Server check: " + line + " It answers again.");
         }
+
         // ------------------------------------------------------------- play
         /// <summary>
         /// Whether the voice service on the server answers, for its reading on
@@ -4515,6 +4541,20 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 else          stays.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 stays.AppendLine("    Your own Skyrim on Steam");
+            }
+
+            // The old Game folders an earlier install moved aside, which go
+            // with the game files (Uninstall.Parked, #5821). Each named with
+            // its size, because it is usually the biggest thing on the list.
+            // Neither Parked nor Measure throws: each notes what it could not
+            // read and goes on.
+            foreach (string parked in Uninstall.Parked())
+            {
+                int pf = 0;
+                long pb = Uninstall.Measure(parked, ref pf);
+                string line = "    " + parked + "   (" + (pb / 1024.0 / 1024.0 / 1024.0).ToString("0.0") +
+                              " GB, the old Game folder an earlier install moved aside)";
+                if (dropMods) goes.AppendLine(line); else stays.AppendLine(line);
             }
 
             goes.AppendLine("    " + Paths.LauncherDir);

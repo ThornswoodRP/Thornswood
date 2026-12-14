@@ -217,6 +217,7 @@ are made by whoever the bench opens for.
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
 | Smelter | Platewright or Edgewright, from novice |
+| Writing desk | A Mage, for the spell tomes of their own school, from novice |
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and

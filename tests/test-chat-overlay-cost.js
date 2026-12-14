@@ -35,11 +35,13 @@
 //   - every line of chat is on screen, the last fifty in order, from the
 //     game side and through thornswood-chat.js's socket, and a line typed
 //     before that script landed still goes out;
-//   - the voice plugin does no synchronous read inside a frame, still gets
-//     the launcher's status and port to the page, still prefers
-//     Data/Platform to ../Profile, still says the port every three seconds,
-//     falls back to the old reads when no background read ever comes back,
-//     and recovers from a read that hangs;
+//   - the voice plugin does no synchronous read inside a frame, reads the
+//     launcher's files through the engine's sp.readFileInBackground and
+//     never through fs.readFile, still gets the launcher's status and port
+//     to the page, still prefers Data/Platform to ../Profile, still says the
+//     port every three seconds, keeps one read of a file out at a time while
+//     the disk is slow, and never goes back to reading on the game's thread
+//     when no read comes back (#8364);
 //   - off our server, or without a fresh session note, the plugin registers
 //     nothing and reads none of the launcher's files.
 //
@@ -600,14 +602,17 @@ yes('front\'s whose-game check names the address it calls ours', !!OURS);
 
 /*
   The real plugin, a fake Skyrim Platform, a fake file system and a clock
-  this controls. frame() is one update: SkyrimPlatform runs the libuv loop
-  first and then the update handlers (JsTick in the fork's SkyrimPlatform.cpp),
-  so a background read asked for in one frame is answered at the start of the
-  next. A read of a file that is not there fails the way fs does, and
-  readChannelAsync then asks the next folder, one frame later.
+  this controls. frame() is one tick and one update: the engine answers the
+  background reads that have finished on tick (FileReadApi::DeliverFinished,
+  from TickImpl in the fork's SkyrimPlatform.cpp), so a read asked for in
+  one frame's update is answered on the next frame's tick. A read of a file
+  that is not there answers undefined and why, as the engine does, and the
+  plugin then asks the next folder, one frame later.
 
-  opts.async: 'yes' (default), 'drop' (asked, never answered), 'none' (no
-  fs.readFile at all). opts.gate: the client's address and the session note.
+  opts.async: 'yes' (default), 'drop' (asked, never answered), 'none' (an
+  engine with no sp.readFileInBackground). state.drop holds the answers
+  while it is true and hands them over once it is false again, a slow disk.
+  fs.readFile is there and counted, so a harness sees that it is never asked.
 */
 function plugin(opts) {
   opts = opts || {};
@@ -618,7 +623,7 @@ function plugin(opts) {
   if (!has(opts, 'note')) { files[NOTE] = String(clock); }
   else if (opts.note !== null) { files[NOTE] = String(opts.note); }
 
-  const counts = { sync: 0, syncInFrame: 0, asked: 0, writes: {} };
+  const counts = { sync: 0, syncInFrame: 0, asked: 0, nodeAsked: 0, writes: {} };
   const state = { drop: opts.async === 'drop' };
   let pending = [];
   let inFrame = false;
@@ -638,16 +643,9 @@ function plugin(opts) {
       files[p] = String(t);
       counts.writes[p] = (counts.writes[p] || 0) + 1;
     },
-    appendFileSync: function (p, t) { files[p] = (files[p] || '') + String(t); }
+    appendFileSync: function (p, t) { files[p] = (files[p] || '') + String(t); },
+    readFile: function (p, enc, cb) { counts.nodeAsked++; }
   };
-  if (opts.async !== 'none') {
-    fakeFs.readFile = function (p, enc, cb) {
-      counts.asked++;
-      pending.push(function () {
-        if (!has(files, p)) { cb(missing(p)); } else { cb(null, files[p]); }
-      });
-    };
-  }
 
   const handlers = {};
   const scripts = [];
@@ -656,6 +654,17 @@ function plugin(opts) {
     printConsole: function () { },
     browser: { executeJavaScript: function (s) { scripts.push(String(s)); } }
   };
+  if (opts.async !== 'none') {
+    sp.readFileInBackground = function (p, cb) {
+      if (typeof p !== 'string' || !p) { throw new Error('Expected \'path\' to be a file\'s path, got \'\''); }
+      counts.asked++;
+      counts.asks.push(p);
+      pending.push(function () {
+        if (!has(files, p)) { cb(undefined, missing(p).message); } else { cb(files[p]); }
+      });
+    };
+  }
+  counts.asks = [];
   const sandbox = {
     skyrimPlatform: sp,
     require: function (name) { if (name === 'fs') { return fakeFs; } throw new Error(name); },
@@ -670,8 +679,10 @@ function plugin(opts) {
 
   function frame(ms) {
     clock += ms;
-    const due = pending; pending = [];
-    if (!state.drop) { due.forEach(function (f) { f(); }); }
+    if (!state.drop) {
+      const due = pending; pending = [];
+      due.forEach(function (f) { f(); });
+    }
     inFrame = true;
     try { (handlers.update || []).forEach(function (fn) { fn(); }); }
     finally { inFrame = false; }
@@ -682,8 +693,9 @@ function plugin(opts) {
     (handlers.buttonEvent || []).forEach(function (fn) { fn({ code: code, isDown: down, isUp: !down }); });
   }
   function sent(what) { return scripts.filter(function (s) { return s.indexOf(what) >= 0; }).length; }
+  function out() { return pending.length; }
   return { files: files, counts: counts, state: state, handlers: handlers, scripts: scripts,
-           run: run, key: key, sent: sent };
+           run: run, key: key, sent: sent, out: out };
 }
 
 // ------------------------------------------------- idle off our server
@@ -707,7 +719,8 @@ function plugin(opts) {
   pl.run(1000);
   yes('a second of frames reads nothing from disk on the game\'s thread (read ' +
       pl.counts.syncInFrame + ' times)', pl.counts.syncInFrame === 0);
-  yes('the reads went to fs.readFile instead', pl.counts.asked > 0);
+  yes('the reads went to sp.readFileInBackground instead', pl.counts.asked > 0);
+  yes('and none to fs.readFile', pl.counts.nodeAsked === 0);
   yes('the launcher\'s status still reaches the page', pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
   yes('and its port, from ../Profile when Data/Platform has none', pl.sent('setLauncherPort(54321)') >= 1);
 
@@ -741,40 +754,53 @@ function plugin(opts) {
 
   yes('none of that read the disk on the game\'s thread (read ' + pl.counts.syncInFrame + ' times)',
       pl.counts.syncInFrame === 0);
-  yes('and the log never says it gave up on background reads',
-      pl.files[LOG].indexOf('never came back') < 0);
+  yes('and the log never says it read on the game\'s thread',
+      pl.files[LOG].indexOf('game\'s thread') < 0);
 
-  // A read that hangs once reads have been answering is let go and asked again.
+  // A slow disk: the reads out are held for eight seconds, longer than the
+  // old five second give up, then answered.
   pl.state.drop = true;
   pl.files[STATUS] = '1 9 0 yell';
-  pl.run(2000);
+  const askedBefore = pl.counts.asked;
+  pl.run(8000);
+  yes('while the disk is slow, one read of each file is out and no more are asked (' +
+      (pl.counts.asked - askedBefore) + ' asked, ' + pl.out() + ' out)',
+      pl.out() <= 2 && pl.counts.asked - askedBefore <= 2);
+  yes('and nothing is read on the game\'s thread meanwhile', pl.counts.syncInFrame === 0);
   pl.state.drop = false;
-  pl.run(5000);
-  yes('a read that hangs is let go and asked again, and the status still arrives',
+  pl.run(2000);
+  yes('once the disk answers, the status arrives',
       pl.sent('setLauncherStatus(true,9,false,"yell",false)') === 1);
-  yes('without going back to reading on the game\'s thread', pl.counts.syncInFrame === 0);
+  yes('without ever reading on the game\'s thread', pl.counts.syncInFrame === 0);
 }
 
 // --------------------------------------- reads asked for and never answered
 {
   const pl = plugin({ async: 'drop', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
-  pl.run(4000);
-  yes('while a background read might still come back, nothing is read on the game\'s thread',
-      pl.counts.syncInFrame === 0 && pl.sent('setLauncherStatus(') === 0);
-  pl.run(2500);
-  yes('when none ever does, the status reaches the page the old way',
-      pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
-  yes('and the port', pl.sent('setLauncherPort(54321)') >= 1);
-  const said = pl.files[LOG].split('\n').filter(function (l) { return l.indexOf('never came back') >= 0; });
+  pl.run(30000);
+  yes('when no read ever comes back, nothing is read on the game\'s thread in thirty seconds (#8364)',
+      pl.counts.syncInFrame === 0 && pl.counts.nodeAsked === 0);
+  yes('the first read of each file is the only one asked (' + pl.counts.asks.join(', ') + ')',
+      pl.counts.asked === 2 && pl.counts.asks.indexOf('Data/Platform/voice-status.txt') >= 0 &&
+      pl.counts.asks.indexOf('Data/Platform/voice-port.txt') >= 0);
+  yes('and nothing made up reaches the page', pl.sent('setLauncherStatus(') === 0 && pl.sent('setLauncherPort(') === 0);
+}
+
+// ------------------------------------------- an engine without the reader
+{
+  const pl = plugin({ async: 'none', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  pl.run(3000);
+  yes('an engine with no sp.readFileInBackground gets no read on the game\'s thread either',
+      pl.counts.syncInFrame === 0 && pl.counts.nodeAsked === 0 && pl.sent('setLauncherStatus(') === 0);
+  const said = pl.files[LOG].split('\n').filter(function (l) { return l.indexOf('no sp.readFileInBackground') >= 0; });
   yes('and the log says so, once', said.length === 1);
 }
 
-// ------------------------------------------------------ no fs.readFile at all
+// ---------------------------------------------------- the plugin's own text
 {
-  const pl = plugin({ async: 'none', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
-  pl.run(1000);
-  yes('with no fs.readFile, the status and port reach the page as they always did',
-      pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1 && pl.sent('setLauncherPort(54321)') >= 1);
+  const src = PLUGIN.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+  yes('the plugin has no fs.readFile, no give up timer and no read of the channel files on the game\'s thread',
+      !/\.readFile\s*\(/.test(src) && !/ASYNC_GIVE_UP/.test(src) && !/\breadChannel\s*\(/.test(src));
 }
 
 // ---------------------------------------------------- push to talk, as it was

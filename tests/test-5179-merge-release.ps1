@@ -389,6 +389,14 @@ try {
     Put (Join-Path $other 'releases.main.json') '{"Assets":[]}'
     $why = ''; try { Push-MainPackage -Folder $other -Tag 'build-1.3.21' -Commit $c40 @pp | Out-Null } catch { $why = $_.Exception.Message }
     Yes ('  and never replaced with other files: ' + $why) ($why -match 'never replaced')
+    # #8862: a request that gets no answer names itself, what it sent, how
+    # long it ran and the reasons under the top one, and never its query.
+    $one = Join-Path $held 'Thornswood-1.3.21-full.nupkg'
+    $why = ''; try { Invoke-MainPackageHttp 'PUT' 'https://127.0.0.1:1/v2/o/p/blobs/uploads/u1?_state=not-printed&digest=sha256:0' @{} $one '' $null 'application/octet-stream' | Out-Null } catch { $why = $_.Exception.Message }
+    Yes ('a request with no answer says which, what it sent and why (#8862): ' + $why) ($why -like 'PUT 127.0.0.1/v2/o/p/blobs/uploads/u1, sending Thornswood-1.3.21-full.nupkg (13 bytes) got no answer after * s: *' -and
+        $why -match '\(HttpRequestException\) <- ' -and $why -notmatch 'not-printed|digest=')
+    $deep = New-Object Exception 'top', (New-Object IO.IOException 'middle', (New-Object Net.Sockets.SocketException 10054))
+    Yes '  every reason under the top one, each with its type' ((Get-ExceptionChain $deep) -match '^top \(Exception\) <- middle \(IOException\) <- .+ \(SocketException\)$')
     $look = Save-MainPackage -Tag 'build-1.3.21' -Commit $c40 -Look @pp
     Yes 'the promotion''s check reads the package''s files from its manifest, without fetching them' ($look['Thornswood-1.3.21-full.nupkg'] -eq (Sha (Join-Path $held 'Thornswood-1.3.21-full.nupkg')) -and
         -not @($reg.State.asked | Where-Object { $_ -match '/blobs/sha256:' -and $_ -like 'GET *' }).Count)
@@ -519,13 +527,15 @@ try {
         ':gone:Data\old.esp' = 'always'
         ':gone:Data\b.esp' = 'removed'
         ':gone:Data\named.esp' = 'removed'
+        ':gone:Data\Interface\skyui\config.txt' = $shaA
     }) | ConvertTo-Json)
     $prevList = Join-Path $tmp 'prev/game-files.json'
     Put $prevList (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'
         files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }, [ordered]@{ path = 'Data/dropped.esp'; size = 1; sha256 = $shaB },
-                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC })
+                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC }, [ordered]@{ path = 'Data/Thornswood-Last.esp'; size = 1; sha256 = $shaC })
         gone = @([ordered]@{ path = 'Data/carried.esp'; value = $shaD }, [ordered]@{ path = 'Data/word.esp'; value = 'removed' },
-                 [ordered]@{ path = 'Data/named.esp'; value = $shaD })
+                 [ordered]@{ path = 'Data/named.esp'; value = $shaD }, [ordered]@{ path = 'Data/Interface/racesex_menu.swf'; value = $shaB },
+                 [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; value = $shaD })
     }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g5') -Root $root -Commit $commit -SkipStage -PreviousList $prevList 2>&1
     $rc5 = $LASTEXITCODE
@@ -533,6 +543,10 @@ try {
     $gone = if ($null -ne $g5) { @($g5.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
         $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/named.esp=removed,Data/old.esp=always"))
+    # Nor anything the launcher makes or builds on each computer (#4798),
+    # whichever list named it: the record, the files before or the gone before.
+    Yes '  and none of the menus, Thornswood-Last.esp or the built files the launcher makes on each computer' ($rc5 -eq 0 -and
+        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last|0_master')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)
