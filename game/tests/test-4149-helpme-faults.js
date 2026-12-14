@@ -61,6 +61,8 @@ const STAFF_ONLY = [
   ['game/gamemode/staff.ts', 'The staff crafting tools are not running', '/craftstaff, a staff command'],
   ['game/gamemode/staff.ts', 'Property is not running on this server right now', '/unclaim, a staff command'],
   ['game/gamemode/staff-crafting.ts', 'The staff crafting tools are not running', 'the staff crafting command'],
+  ['game/gamemode/staff.ts', 'The staff down tools are not running', '/downstaff, a staff command'],
+  ['game/gamemode/staff-down.ts', 'The staff down tools are not running', 'the staff down command'],
   ['game/gamemode/embassy-and-remnant.ts', 'changes until it is put right', '/embassy and /remnant, admin commands'],
   ['game/gamemode/embassy-and-remnant.ts', 'The roll could not be written', '/embassy and /remnant, admin commands'],
   ['game/gamemode/company-terms.ts', 'no staff press is taken', 'a staff press'],
