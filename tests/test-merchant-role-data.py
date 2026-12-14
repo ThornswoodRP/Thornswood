@@ -245,16 +245,65 @@ class RoleDataTests(unittest.TestCase):
         order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
         with mock.patch.object(roles, 'reader', return_value=None), \
                 mock.patch.object(roles, 'source_order', return_value=order), \
+                mock.patch.object(roles, 'GUILD_REWARDS', {'5a:Skyrim.esm': ('Smith', 'q-fixture')}), \
                 mock.patch.object(roles, 'plugin_records', return_value=(f[5], 'source')):
             payload = roles.generate(f[:5], ROOT, {})
         self.assertIn('3f:Skyrim.esm', payload['records'])
         self.assertTrue(all('3f:Skyrim.esm' not in ids for table in payload['tables'].values() for ids in table.values()))
 
+    def test_guild_rewards_are_the_giving_roles_goods(self):
+        # #8876: a good the guild's own work hands out is its trader role's
+        # to buy and sell, and is no supply turn-in.
+        f = fixture()
+        tables, evidence = roles.derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
+        self.assertIn('5a:Skyrim.esm', tables['Smith']['buy'])
+        self.assertIn('5a:Skyrim.esm', tables['Smith']['sell'])
+        self.assertNotIn('5a:Skyrim.esm', tables['Smith']['supply'])
+        self.assertTrue(all('5a:Skyrim.esm' not in table['buy'] for role, table in tables.items() if role != 'Smith'))
+        self.assertEqual(evidence['5a:Skyrim.esm'], ['Smith:guild-reward:q-fixture'])
+        plain, _ = roles.derive(*fixture())
+        self.assertNotIn('5a:Skyrim.esm', plain['Smith']['buy'])
+        with self.assertRaisesRegex(ValueError, 'Unresolved item record'):
+            roles.derive(*fixture(), {'100:Skyrim.esm': ('Smith', 'q-fixture')})
+        f = fixture()
+        f[4]['items'] = [{'id': '5a:Skyrim.esm', 'disposition': 'cut'}]
+        with self.assertRaisesRegex(ValueError, 'excluded item'):
+            roles.derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
+
+    def test_the_golden_claw_is_the_whiterun_smiths(self):
+        # The work that gives it is the Smith's (custom-quests.ts). That work
+        # lands with #8108; until it does there is no row to hold this to.
+        self.assertEqual(roles.GUILD_REWARDS['39647:Skyrim.esm'], ('Smith', 'q-bleak-falls-claw'))
+        quests = (ROOT / 'game/gamemode/custom-quests.ts').read_text(encoding='utf-8')
+        at = quests.find("{id:'q-bleak-falls-claw'")
+        if at >= 0:
+            row = quests[at:quests.index('}}', at)]
+            self.assertIn("claw:'39647:Skyrim.esm'", row)
+            self.assertIn("role:'Smith'", row)
+
+    def test_a_catalogue_is_checked_by_the_rewards_it_was_built_with(self):
+        self.assertEqual(roles.built_rewards({}), {})
+        named = {'guildRewards': roles.rewards_of(roles.GUILD_REWARDS)}
+        self.assertEqual(roles.built_rewards(named), roles.GUILD_REWARDS)
+        with self.assertRaisesRegex(ValueError, 'guild rewards differ'):
+            roles.built_rewards({'guildRewards': {}})
+        f = fixture()
+        f[5]['39647:Skyrim.esm'] = {'type': 'MISC', 'flags': 0, 'edid': 'MS13GoldenClaw', 'winner': 'Skyrim.esm'}
+        order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
+        with mock.patch.object(roles, 'reader', return_value=None), \
+                mock.patch.object(roles, 'source_order', return_value=order), \
+                mock.patch.object(roles, 'plugin_records', return_value=(f[5], 'source')):
+            payload = roles.generate(f[:5], ROOT, {})
+        self.assertEqual(payload['guildRewards'], roles.rewards_of(roles.GUILD_REWARDS))
+        self.assertIn('39647:Skyrim.esm', payload['records'])
+        self.assertIn('39647:Skyrim.esm', payload['tables']['Smith']['sell'])
+
     def test_committed_catalogue_is_inactive_and_exactly_derived(self):
         payload = roles.load(roles.OUT)
         self.assertIs(payload['active'], False)
         roles.validate_provenance(payload)
-        tables, evidence = roles.derive(*[roles.load(ROOT / name) for name in roles.INPUTS], payload['records'])
+        tables, evidence = roles.derive(*[roles.load(ROOT / name) for name in roles.INPUTS], payload['records'],
+                                        roles.built_rewards(payload))
         self.assertEqual(payload['tables'], tables)
         self.assertEqual(payload['evidence'], evidence)
         self.assertEqual(len({tuple(row['buy']) for row in tables.values()}), 6)

@@ -346,6 +346,35 @@ function inRaceMenu(t0, opened, lastSeen) {
       gone.chose !== null);
 }
 
+// S10b: past the cap the stage runs on every tick and has nothing to go on
+//       with, so it says so once for each opening of the menu (#8955: 1912
+//       times for one character on Main on 13 Dec, twice a second). A new
+//       opening of the menu says it again.
+{
+  const t0 = 10500000;
+  const at = t0 + FACE_CAP_MS + 60000;
+  const st = inRaceMenu(t0, t0 + 5000, at - 10000);
+  const said = (o) => o.log.filter((l) => l.indexOf('race menu has been up for') !== -1).length;
+  let o = tick({ state: st, now: at });
+  let lines = said(o);
+  for (let k = 1; k <= 60; k++) {
+    o = tick({ state: o.state, now: at + k * 500 });
+    lines += said(o);
+  }
+  yes('S10b past the cap, 61 ticks over half a minute say it once (said ' + lines + ')', lines === 1);
+  yes('S10b and they stay unpublished on every tick', o.chose === null && o.asks === 0);
+
+  o.state.faceOpenAt = at + 40000;
+  o.state.faceSeenAt = at + 40000;
+  let again = 0;
+  const later = at + 40000 + FACE_CAP_MS + 60000;
+  for (let k = 0; k < 10; k++) {
+    o = tick({ state: o.state, now: later + k * 500 });
+    again += said(o);
+  }
+  yes('S10b a new opening past its own cap says it once more (said ' + again + ')', again === 1);
+}
+
 // S11: a race menu that was never reported is the case the five minutes were
 //      written for, and S1 still covers it. This is the same clock with a
 //      report that arrived before the give up: before five minutes, nothing

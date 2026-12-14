@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -476,6 +476,112 @@ function chatDay(at) {
    typed (#2251): the lock key's /lock used to sit in the log looking typed.
    It is the client's own word, so it labels the line and nothing else: the
    command is logged either way, and run either way. */
+/*
+  A PRIVATE GAME NOTICE, HANDED TO ONE PERSON'S CHAT (/say-targeted, #8797).
+
+  handOff writes the line to every chat connection of the profile and
+  answers how that went: accepted once one write completes, send_failed if
+  connections matched and none completed, no_matching_connection if none
+  matched. Accepted is the socket write, not a line seen on a screen.
+
+  A caller that keeps a cursor (the cart driver told what was taken, #8172)
+  moves it only on accepted, so a reply lost after the write left it unsure,
+  and its next pass asked again and the line arrived twice. So a notice can
+  carry its place in the caller's own record, { stream, seq }: seq numbers
+  the notices of one stream (a cart) in the order the caller makes them, and
+  the notice at seq says everything up to seq. The relay keeps, per profile
+  and stream, the newest seq a write was accepted for, and answers accepted
+  for that seq or an older one without writing it again. The same notice
+  asked again while its first write is still out waits for that write's
+  answer rather than starting a second.
+
+  The record is kept in the chat folder, which the service may write, so a
+  restart between the write and the caller's next pass does not send it
+  again. One number per profile and stream: it never grows with the notices.
+*/
+const NOTICE_FILE = process.env.THORNSWOOD_NOTICE_FILE || path.join(CHAT_DIR, 'notices-told.json');
+const noticesTold = (function () {
+  try {
+    const doc = JSON.parse(fs.readFileSync(NOTICE_FILE, 'utf8'));
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) return doc;
+  } catch (e) {
+    if (e && e.code !== 'ENOENT') console.log('[voice] could not read ' + NOTICE_FILE + ': ' + e.message);
+  }
+  return {};
+})();
+const noticesOut = new Map();
+
+function noticeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  if (typeof n.stream !== 'string' || !n.stream.length || n.stream.length > 100) return null;
+  if (!Number.isSafeInteger(n.seq) || n.seq < 0) return null;
+  return { stream: n.stream, seq: n.seq };
+}
+
+function toldUpTo(profileId, stream) {
+  const mine = Object.prototype.hasOwnProperty.call(noticesTold, String(profileId)) ? noticesTold[String(profileId)] : null;
+  if (!mine || !Object.prototype.hasOwnProperty.call(mine, stream)) return -1;
+  return Number.isSafeInteger(mine[stream]) ? mine[stream] : -1;
+}
+
+function markTold(profileId, stream, seq) {
+  if (toldUpTo(profileId, stream) >= seq) return;
+  const key = String(profileId);
+  if (!Object.prototype.hasOwnProperty.call(noticesTold, key)) noticesTold[key] = {};
+  noticesTold[key][stream] = seq;
+  try {
+    if (!fs.existsSync(path.dirname(NOTICE_FILE))) fs.mkdirSync(path.dirname(NOTICE_FILE), { recursive: true });
+    const part = NOTICE_FILE + '.part';
+    fs.writeFileSync(part, JSON.stringify(noticesTold));
+    fs.renameSync(part, NOTICE_FILE);
+  } catch (e) {
+    // The write was accepted and this process still knows it; only a restart
+    // before the caller's next pass would send it again.
+    console.log('[voice] could not write ' + NOTICE_FILE + ': ' + (e && e.message));
+  }
+}
+
+function handOff(profileId, text) {
+  const sockets = [];
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === profileId) sockets.push(p.ws);
+  }
+  if (!sockets.length) return Promise.resolve('no_matching_connection');
+  const out = {
+    t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+    text: text.slice(0, 400), at: Date.now()
+  };
+  return new Promise((resolve) => {
+    let left = sockets.length;
+    let accepted = false;
+    for (const ws of sockets) {
+      ws.send(out, (sent) => {
+        left--;
+        if (accepted) return;
+        if (sent) {
+          accepted = true;
+          resolve('accepted');
+        } else if (!left) {
+          resolve('send_failed');
+        }
+      });
+    }
+  });
+}
+
+function noticeHandOff(profileId, notice, text) {
+  if (toldUpTo(profileId, notice.stream) >= notice.seq) return Promise.resolve('accepted');
+  const key = profileId + '\n' + notice.stream + '\n' + notice.seq;
+  if (noticesOut.has(key)) return noticesOut.get(key);
+  const going = handOff(profileId, text).then((result) => {
+    noticesOut.delete(key);
+    if (result === 'accepted') markTold(profileId, notice.stream, notice.seq);
+    return result;
+  });
+  noticesOut.set(key, going);
+  return going;
+}
+
 function chatWrite(kind, peerId, me, text, via) {
   try {
     if (!fs.existsSync(CHAT_DIR)) fs.mkdirSync(CHAT_DIR, { recursive: true });
@@ -747,7 +853,8 @@ function hearers(myId, me, reach) {
  * other people's is on unless you turn it off, captions are kept nowhere,
  * they reach as far as voice does, and a Voice or a Text mute hides
  * someone's words. The setting is how a server is turned on once the
- * launcher makes words and the game draws them; nothing sends one yet.
+ * launcher makes words (#4605); the game draws them and says the switches
+ * (#7845).
  *
  * NOBODY'S VOICE IS SHOWN UNLESS THEY SAID SO. A person's captions go out
  * only after one of their connections has sent { t: 'captions', share: true }.
@@ -808,12 +915,34 @@ function captionPrefsOf(profileId) {
 
 function setCaptionPrefs(profileId, msg) {
   const pid = Number(profileId) || 0;
-  if (!pid || !msg) return;
+  if (!pid || !msg) return false;
   const was = captionPrefsOf(pid);
-  captionPrefs.set(pid, {
+  const now = {
     share: typeof msg.share === 'boolean' ? msg.share : was.share,
     see: typeof msg.see === 'boolean' ? msg.see : was.see
-  });
+  };
+  captionPrefs.set(pid, now);
+  return now.share !== was.share || now.see !== was.see;
+}
+
+/*
+  EVERY CONNECTION OF A PROFILE IS TOLD ITS CAPTION CHOICES (#7843). The P
+  switches are in the game, so they come on the game's chat connection, but
+  it is the launcher's voice connection (VoiceSession.cs) that holds the
+  microphone and has to decide whether to make words at all (#4605). It was
+  never told: the choices were kept here by profile and went nowhere. So
+  each of the profile's connections is sent them, with whether captions are
+  on for this service, when they change and whenever one of its connections
+  joins, so a connection that comes after the switch still knows.
+*/
+function tellCaptions(profileId) {
+  const pid = Number(profileId) || 0;
+  if (!pid) return;
+  const c = captionPrefsOf(pid);
+  const said = { t: 'captions', share: c.share, see: c.see, on: CAPTIONS };
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === pid) p.ws.send(said);
+  }
 }
 
 function forgetCaptions(profileId) {
@@ -2045,6 +2174,8 @@ function onJoin(ws, msg, profileId) {
   if (profileId && silencedLeft(profileId, Date.now())) {
     ws.send({ t: 'hush', profileId: profileId, on: true });
   }
+  // Its caption choices, to every connection of the profile (#7843).
+  tellCaptions(profileId);
   // A profile already in the world takes its voice place (#3570): this
   // socket joins the room, and the roster naming it goes out this turn.
   if (voiced.has(profileId)) announce();
@@ -3080,33 +3211,16 @@ const server = http.createServer((req, res) => {
         res.writeHead(400).end('need profile and text');
         return;
       }
-      const sockets = [];
-      for (const [, p] of peers) {
-        if (Number(p.profileId) === profileId) sockets.push(p.ws);
+      const notice = doc.notice == null ? null : noticeOf(doc.notice);
+      if (doc.notice != null && !notice) {
+        res.writeHead(400).end('a notice is { stream, seq }');
+        return;
       }
       function answer(result) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result }));
       }
-      if (!sockets.length) { answer('no_matching_connection'); return; }
-
-      const out = {
-        t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
-        text: doc.text.slice(0, 400), at: Date.now()
-      };
-      let left = sockets.length;
-      let accepted = false;
-      for (const ws of sockets) {
-        ws.send(out, (sent) => {
-          left--;
-          if (accepted) return;
-          if (sent) {
-            accepted = true;
-            answer('accepted');
-          } else if (!left) {
-            answer('send_failed');
-          }
-        });
-      }
+      if (!notice) { handOff(profileId, doc.text).then(answer); return; }
+      noticeHandOff(profileId, notice, doc.text).then(answer);
     });
     return;
   }
@@ -3501,7 +3615,7 @@ server.on('upgrade', (req, socket, head) => {
     // see other people's (#2475). See captions, above.
     if (msg.t === 'captions') {
       const me = peers.get(myId);
-      if (me) setCaptionPrefs(me.profileId, msg);
+      if (me && setCaptionPrefs(me.profileId, msg)) tellCaptions(me.profileId);
       return;
     }
 

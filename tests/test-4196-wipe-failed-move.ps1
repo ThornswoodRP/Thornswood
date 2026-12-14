@@ -60,6 +60,9 @@ function Get-ThornswoodHoldScript { param([string]`$Script) 'function Clear-Thor
 `$ThornswoodReleaseList = ''
 `$ThornswoodWorld = ''
 `$FreshLedger = ''
+`$WipeRequest = ''
+`$serverOfLit = "'C:\Thornswood-Server-Dev' = 'dev'"
+`$siteDataLit = "'C:\Thornswood-Docs\data'"
 `$rootsLit = "'C:\Thornswood-Server-Dev'"
 `$tasksLit = "'Thornswood Dev Server'"
 `$movesLit = "'world','private\characters.json'"
