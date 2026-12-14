@@ -184,14 +184,16 @@ function pictureSize(file) {
   if (b.length >= 10 && /^GIF8[79]a$/.test(b.subarray(0, 6).toString('ascii'))) {
     return size(b.readUInt16LE(6), b.readUInt16LE(8));
   }
-  if (b.length >= 30 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') {
+  if (b.length >= 16 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') {
+    // Each kind's size ends at its own byte: a lossless WebP's at 25, the
+    // others' at 30. One check for all would miss a small lossless one.
     const chunk = b.subarray(12, 16).toString('ascii');
-    if (chunk === 'VP8 ') return size(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
-    if (chunk === 'VP8L') {
+    if (chunk === 'VP8 ' && b.length >= 30) return size(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
+    if (chunk === 'VP8L' && b.length >= 25) {
       const bits = b.readUInt32LE(21);
       return size((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
     }
-    if (chunk === 'VP8X') return size(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+    if (chunk === 'VP8X' && b.length >= 30) return size(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
     return null;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
