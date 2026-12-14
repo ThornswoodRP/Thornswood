@@ -439,40 +439,34 @@
   }
 
   /*
-    READ OFF THE GAME'S THREAD (#4765).
+    READ OFF THE GAME'S THREAD (#4765, #8344).
 
-    Every sp.on('update') handler runs on the game's thread between frames.
-    readText waits there for the disk, and a busy disk (antivirus, a download,
-    the launcher writing beside it) holds the frame with it. That is fine for
-    a read made once at load, and wrong for one made every few seconds for
-    the whole session, which is what the join pass sender and the join token
-    watch did.
+    Every sp.on('update') and sp.on('tick') handler runs on the game's thread
+    between frames. readText waits there for the disk, and a busy disk
+    (antivirus, a download, the launcher writing beside it) holds the frame
+    with it. That is fine for a read made once, and wrong for one made every
+    second or every few seconds, which is what the join pass sender, the join
+    token watch and the line at the menu did.
 
     So a handler that reads again and again asks one of these instead.
-    read() starts fs.readFile on each path in turn. Node does the reading on
-    its own thread pool and answers through the libuv loop, which the fork's
-    SkyrimPlatform runs once per update before any handler (JsTick calls
-    JsEngine::Tick, which calls uv_run with UV_RUN_NOWAIT in
-    NodeInstance::Tick), so the texts land a few frames later and take()
-    hands them over once, trimmed, '' for a file that is not there. One read
-    is out at a time: read() while one is out does nothing, and the handler
+    read() hands each path in turn to sp.readFileInBackground, which the
+    fork's SkyrimPlatform reads on a worker thread and answers on a later
+    tick (FileReadApi, BackgroundFileReads.h). Tick fires at the main menu as
+    well as in the world, so the same reader serves both. take() hands the
+    texts over once, trimmed, '' for a file that is not there. One read is
+    out at a time: read() while one is out does nothing, and the handler
     asks again on its next turn, as it always did.
 
-    The voice plugin reads the launcher's status and port files the same way
-    (readChannelAsync in thornswood-voice.js).
-
-    Only update runs the loop. At the main menu SkyrimPlatform fires tick and
-    not update, and nothing there runs uv_run, so a read started from a tick
-    handler would not land until the world was up. The menu's reads stay
-    readText for that reason, until the fork runs the loop on tick (#8344).
+    Not fs.readFile: that answers through Node's loop, which SkyrimPlatform
+    runs only at the start of an update, so at the menu it never answers.
   */
   function backgroundReader(paths) {
     let out = false;
     let landed = null;
     function readFrom(i, texts) {
       if (i >= paths.length) { out = false; landed = texts; return; }
-      require('fs').readFile(paths[i], 'utf8', function (err, raw) {
-        texts.push(err ? '' : String(raw).trim());
+      sp.readFileInBackground(paths[i], function (text) {
+        texts.push(typeof text === 'string' ? text.trim() : '');
         readFrom(i + 1, texts);
       });
     }
@@ -480,8 +474,9 @@
       read: function () {
         if (out) { return; }
         out = true;
-        // A throw here is the call itself refused (no fs, a bad path), which
-        // the handler's guard logs; it leaves nothing out.
+        // A throw here is the call itself refused (a bad path, an engine
+        // without the reader), which the handler's guard logs; it leaves
+        // nothing out.
         try { readFrom(0, []); } catch (e) { out = false; throw e; }
       },
       take: function () {
@@ -849,8 +844,7 @@
     for (const t of texts) { if (t) { return t; } }
     return '';
   }
-  // On the game's thread, so only where it is once (an ask, a page load) or
-  // at the menu, where a background read would not land (backgroundReader).
+  // On the game's thread, so only where it is once: an ask, a page load.
   function joinToken() {
     for (const p of TOKEN_FILES) {
       const raw = readText(p).trim();
@@ -876,9 +870,17 @@
   function askToken(id) {
     id = Number(id) || 0;
     if (id <= 0) { return; }
+    askTokenOver(id, tokenWant !== id ? joinToken() : tokenBeforeAsk);
+  }
+  /*
+    The ask itself, with what the token file holds now (onDisk), for a caller
+    that has just read it in the background (the line at the menu, #8344).
+  */
+  function askTokenOver(id, onDisk) {
+    if (id <= 0) { return; }
     // Keep this baseline across retries of the same pending ask: a fetch
     // may have completed just before the next retry writes its request.
-    if (tokenWant !== id) { tokenBeforeAsk = joinToken(); }
+    if (tokenWant !== id) { tokenBeforeAsk = onDisk; }
     tokenWant = id;
     let wrote = false;
     for (const d of ['Data/Platform/', '../Profile/']) {
@@ -1580,6 +1582,7 @@
   let lineId = 0;          // the profile waiting in line, 0 for nobody
   let lineSince = 0;
   let lineTickAt = 0;
+  const lineRead = backgroundReader(TOKEN_FILES.concat([LINE_PASS_FILE]));
   let lineSaidAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
@@ -1674,14 +1677,21 @@
       lineGo(id, 'the server took more than ' + (LINE_ASK_MS / 1000) + 's to say whether there is a seat, ' +
                  'so the pick goes and the server judges it');
     }
-    if (!lineId || now - lineTickAt < 1000) { return; }
-    lineTickAt = now;
+    if (!lineId) { return; }
+    // The token and the pass, read in the background once a second
+    // (backgroundReader, #8344); the rest goes the tick they land.
+    if (now - lineTickAt >= 1000) {
+      lineTickAt = now;
+      lineRead.read();
+    }
+    const texts = lineRead.take();
+    if (!texts) { return; }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
-    const tok = joinToken();
+    const tok = firstToken(texts.slice(0, TOKEN_FILES.length));
     if (!tok || tokenProfile(tok) !== lineId) {
-      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askToken(lineId); }
+      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askTokenOver(lineId, tok); }
       if (!lineToldLauncher && now - lineSince > 5000) {
         lineToldLauncher = true;
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' +
@@ -1717,7 +1727,7 @@
 
     // The pass when it is new and every minute, as the world does (#937), so
     // a staff role can be seated ahead of the line and a required pass is on hand.
-    const pass = readText(LINE_PASS_FILE).trim();
+    const pass = texts[TOKEN_FILES.length];
     const passOk = /^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(pass) && passProfile(pass) === lineId;
     if (passOk && (early || pass !== linePassSent || now - linePassAt >= LINE_PASS_EVERY_MS)) {
       linePassSent = pass;
@@ -5960,13 +5970,14 @@
       Patrick / Discord close-out #841: day and night for warmth must match
       what people see. SkyMP's TimeService drives the sky from the GameHour
       global (form 0x38), set from UTC (plus optional hoursOffset) every two
-      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead, and
-      TimeService never writes that global, so the fractional day can say
-      afternoon while the sky is night (or the other way). Warmth then cooled
-      people in daylight or skipped the night bite when it was dark.
+      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead.
+      Measured in SkyrimSE.exe on 7 Dec 2026 (#4661): the game's Calendar
+      writes GameDaysPassed every frame as its whole days plus GameHour / 24,
+      and until #4661 those whole days were each game's own count, which
+      TimeService never set.
 
       So night is GameHour itself: under 6 or at/after 20, the same cut the
-      old clock used, but against the value that paints the sky.
+      old clock used, read straight from the value that paints the sky.
 
       HEIGHT is the one environment factor that needs nothing but a number
       already in hand. The tundra sits near zero, High Hrothgar is above
@@ -11787,16 +11798,21 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 205
+      Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
     TimeService writes from today's date in UTC. It is read here rather than
-    worked out again, so this line and the game's never disagree. There is
-    no day of the week: the game counts that from GameDaysPassed, which
-    TimeService never writes (#841), so it is not the same for two people.
+    worked out again, so this line and the game's never disagree.
+
+    THE DAY OF THE WEEK leads the date (#8450), as the Wait menu's line does:
+    the game takes it from the whole days of GameDaysPassed (0x39), seven to
+    a week from Sundas (GetDayOfWeek and GetTimeDateString in SkyrimSE.exe,
+    measured 7 Dec 2026, #4661). The engine's TimeService sets those whole
+    days from the same date in UTC, counted from Sundas 28 December 2025, so
+    the day is the real day of the week and the same for everybody.
 
     THE SEASON AND THE SERVER CLOCK are the server's, handed over by the
     calendar property (gamemode.js, THE DATE, THE SEASON AND THE SERVER CLOCK
@@ -11817,6 +11833,9 @@
   const GAME_DAY = 0x37;
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
+  const GAME_DAYS_PASSED = 0x39;
+  // GameDaysPassed's whole days, seven to a week, count from Sundas.
+  const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
   let mapUp = false;
   let mapCalAt = 0;
@@ -11845,23 +11864,25 @@
   }
 
   function mapDateLine() {
-    let day = NaN, month = NaN, year = NaN;
+    let day, month, year, days;
     try {
       day = gameGlobal(GAME_DAY);
       month = gameGlobal(GAME_MONTH);
       year = gameGlobal(GAME_YEAR);
+      days = gameGlobal(GAME_DAYS_PASSED);
     } catch (e) {
       if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game\'s calendar could not be read: ' + e); }
       return '';
     }
-    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1)) {
+    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1) || !(days >= 0)) {
       if (!mapCalUnread) {
         mapCalUnread = true;
-        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year + ', so no date');
+        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year +
+            ', days passed ' + days + ', so no date');
       }
       return '';
     }
-    return ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
+    return WEEKDAYS[days % 7] + ', ' + ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
   }
 
   function untilWords(ms) {
