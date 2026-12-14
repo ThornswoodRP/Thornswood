@@ -194,8 +194,12 @@ function Run {
     $apiField = $G.GetField('Api', $flags)
     $realApi = [string]$apiField.GetValue($null)
     $mForget = $G.GetMethod('Forget', $flags)
-    $succeeded = $U.GetField('deploySucceeded', $flags).GetValue($null)
-    function Fresh { $srv.Clear(); [void]$mForget.Invoke($null, @()); $succeeded.Clear() }
+    # Which release each environment's Deployments name is read once a
+    # minute for every reader (VeloUpdate.cs, DeployedRelease, #6210), so
+    # each case forgets it too.
+    $mForgetDeployed = $U.GetMethod('ForgetDeployed', $flags)
+    Yes 'Updater.ForgetDeployed is in the build' ($null -ne $mForgetDeployed)
+    function Fresh { $srv.Clear(); [void]$mForget.Invoke($null, @()); [void]$mForgetDeployed.Invoke($null, @()) }
 
     $profile = Join-Path $tmp 'Profile'
     $null = New-Item -ItemType Directory -Force -Path $profile
@@ -348,7 +352,9 @@ function Run {
     $rn = Get-Content -LiteralPath (Join-Path $Src 'ReleaseNews.cs') -Raw
     Yes 'FillNews marks the time before it reads, so a failed read is not asked again on every check' ($rn -match '(?s)if \(ask\) newsAsked = DateTime\.UtcNow;.*?ReadReleaseNews\(dev\)')
     Yes '  and a read that throws leaves the notes it held, with a line in launcher.log' ($rn -match '(?s)NewsItem\[\] read = ReadReleaseNews\(dev\);\s*lock \(newsLock\) \{ if \(newsChannel == channel\) newsHeld = read; \}\s*\}\s*catch \(Exception ex\) \{ Swallow\.Note\("Updater\.FillNews, the Releases on GitHub", ex\); \}')
-    Yes '  and it asks GitHub''s API for the Thornswood repository, through GitHub.cs' ($realApi -eq 'https://api.github.com/repos/ThornswoodRP/Thornswood' -and $rn -match 'GitHub\.Json\(' -and $rn -match 'GitHub\.Releases\(' -and $rn -notmatch 'HttpClient|api\.github\.com')
+    $vu = Get-Content -LiteralPath (Join-Path $Src 'VeloUpdate.cs') -Raw
+    Yes '  and it asks GitHub''s API for the Thornswood repository, through GitHub.cs' ($realApi -eq 'https://api.github.com/repos/ThornswoodRP/Thornswood' -and $rn -match 'GitHub\.Releases\(' -and $rn -notmatch 'HttpClient|api\.github\.com')
+    Yes '  the Deployments through DeployedRelease, which the update check reads them by too (#6210)' ($rn -match 'DeployedRelease\(dev \? "Dev" : "Main"\)' -and $vu -match 'GitHub\.Json\("/deployments\?environment=' -and $vu -match 'string on = DeployedRelease\(environment\);' -and $vu -notmatch 'HttpClient')
 
     # ---- 6. no feed is read ---------------------------------------------------------
     Yes 'the launcher reads no update feed, so no feed''s news either: VersionDoc is gone (#5608)' ($null -eq $asm.GetType('Thornswood.VersionDoc'))
