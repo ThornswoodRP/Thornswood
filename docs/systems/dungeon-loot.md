@@ -229,13 +229,21 @@ claw door ever opened for anybody.
   press, for everybody in the room, and for anybody who comes in later.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving.
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
 - An open gate or door stays open, and its rings and pillars stop
   turning. After a server restart every puzzle is shut again, as Skyrim
   set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
 
 Where each piece starts, where it is right, which rings a keyhole asks
 and which claw it wants are read from the game's own records, so every
