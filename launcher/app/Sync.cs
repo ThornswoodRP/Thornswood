@@ -407,8 +407,15 @@ namespace Thornswood
             // when Vortex has deployed that path since, the same rule
             // RemovePack keeps, because then it is the collection's file and
             // not ours. Hash-matched paths also skip when Vortex deploys them.
+            // Unless the bytes there are still ours: Thornswood's TrueHUD.dll
+            // went over the collection's at the same path, so a rollback past
+            // it left Thornswood's build in place and called it the
+            // collection's. Then ours goes and Vortex's own copy comes back
+            // from its mods folder (#8252).
             var removed = new List<string>();
+            var vortexBack = new List<string>();
             HashSet<string> deployed = null;
+            string deploysFrom = null;
             int shared = 0;
             foreach (KeyValuePair<string, string> g in gone)
             {
@@ -419,10 +426,19 @@ namespace Thornswood
                 if (listed.Contains(rel) || client.Contains(rel) || !File.Exists(full)) continue;
                 bool always = string.Equals(g.Value, "always", StringComparison.OrdinalIgnoreCase);
                 bool byHash = IsSha(g.Value);
+                bool overVortex = false;
                 if (!always)
                 {
-                    if (deployed == null) deployed = DeployedNow(cfg);
-                    if (deployed.Contains(rel)) { shared++; continue; }
+                    if (deployed == null)
+                    {
+                        deployed = DeployedNow(cfg);
+                        deploysFrom = OwnGame.Active ? OwnGame.DeploysInto(cfg) : Paths.Game;
+                    }
+                    if (deployed.Contains(rel))
+                    {
+                        if (OwnGame.VortexsOwn(deploysFrom, rel, full)) { shared++; continue; }
+                        overVortex = true;
+                    }
                 }
                 if (byHash)
                 {
@@ -438,10 +454,12 @@ namespace Thornswood
                     File.SetAttributes(full, FileAttributes.Normal);
                     File.Delete(full);
                     removed.Add(rel);
+                    if (overVortex) vortexBack.Add(rel);
                     log("removed " + rel);
                 }
                 catch (Exception ex) { Swallow.Note("Updater.Sync, delete", ex); }
             }
+            if (vortexBack.Count > 0) OwnGame.RestoreStaged(cfg, vortexBack, log, "collection file");
 
             if (carriedProfile)
             {
