@@ -9,7 +9,8 @@
 # order; to put one on, take its line out. Gate-Harnesses.ps1 stops the build on
 # a line with no reason, a name that is no harness, a name twice, or lines out
 # of name order.
-# Every harness still runs in the nightly.
+# Every harness still runs in the nightly, and one named here runs there alone,
+# after the gate's, since only the gate's have run side by side (#6088).
 #
 # "own step in build.yml" is a harness build.yml runs in a step of its own,
 # so the gate does not run it a second time. tests\test-2513-every-harness-listed.ps1

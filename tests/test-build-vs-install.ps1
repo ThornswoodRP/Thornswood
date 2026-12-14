@@ -191,7 +191,9 @@ try {
     }
     # The launcher's own project says the same of itself: Thornswood.exe, a
     # windowed .NET 10 program published to native code, embedding the two
-    # icons under the names Build-Launcher writes beside it (#887).
+    # icons under the names Build-Launcher writes beside it (#887), and the
+    # records from records\, which LauncherVersion.ps1 reads from the
+    # project as the launcher's sources outside launcher\ (#4821).
     Set-Content -LiteralPath (Join-Path $repo 'launcher\app\Thornswood.csproj') -Encoding ASCII -Value @'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -204,6 +206,10 @@ try {
   <ItemGroup>
     <EmbeddedResource Include="..\app.ico"><LogicalName>app.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app-dev.ico"><LogicalName>app-dev.ico</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\client-build.json"><LogicalName>client-build.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\skyrim-files.json"><LogicalName>skyrim-files.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\ui-gone.json"><LogicalName>ui-gone.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\generated.json"><LogicalName>generated.json</LogicalName></EmbeddedResource>
   </ItemGroup>
 </Project>
 '@

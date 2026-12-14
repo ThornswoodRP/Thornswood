@@ -116,15 +116,15 @@ class Copies(unittest.TestCase):
 
     def test_moderation_expiry_after_restart(self):
         live = self.folder / 'live.log'
-        dev = self.folder / 'dev.log'
+        site = self.folder / 'site.log'
         line = json.dumps(dict(at='2026-02-01T00:00:00Z', did='kick',
                                by=1, who=2, why='Routine review')) + '\n'
         live.write_text('', encoding='utf-8')
-        dev.write_text('', encoding='utf-8')
+        site.write_text('', encoding='utf-8')
         def add():
             live.write_text(line, encoding='utf-8')
-            dev.write_text(line, encoding='utf-8')
-        with patch.object(self.moderation, 'MODERATION_LOGS', [('live', str(live)), ('dev', str(dev))]), \
+            site.write_text(line, encoding='utf-8')
+        with patch.object(self.moderation, 'MODERATION_LOGS', [('live', str(live)), ('site', str(site))]), \
                 patch.object(self.moderation, 'MODERATION_POSTS', str(self.folder / 'moderation-posts.json'), create=True):
             self.run_watch(self.moderation, self.moderation.watch_moderation, add)
             self.assertEqual(set(self.room.posts), {1, 2, 3})
@@ -135,7 +135,7 @@ class Copies(unittest.TestCase):
             live.write_text('', encoding='utf-8')
             self.run_watch(self.moderation, self.moderation.watch_moderation)
             self.assertEqual(set(self.room.posts), {1, 3})
-            self.assertIn('dev server', self.room.posts[3])
+            self.assertIn('Staff on the site', self.room.posts[3])
 
 
 if __name__ == '__main__':
