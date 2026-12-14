@@ -4858,6 +4858,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+
+  The first doors (#8016) took the walk away and pushed the panel open on
+  Review with the door's hold in it, so the move waited on a Confirm. The
+  13 Dec Main playtest read that as the hold menu coming back after Choose at
+  a door, at every door pressed, and as "went to the Choose Whiterun door and
+  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
+  PM and the panel they were put back in sent Dawnstar six seconds later.
+
+  So the press keeps the walk and only redraws: the view carries the door's
+  hold and a new choice number while walking stays true, so the client's
+  script does not open the panel, and the page sends what Review would have
+  sent, the marked picks and then that hold (applyHallDoorView in
+  thornswood-skills.js). arriveAt is still the one way out of the hall, by
+  the same pick a Confirm sends, so the checks on it are the same. K or
+  Escape still returns to the panel, which is what the walk's line says.
+*/
 function activateHallDoor(refrId, actorId, baseDesc) {
   const door = hallDoorForms().doors.get(refrId);
   if (!door) return false;
@@ -4868,10 +4886,10 @@ function activateHallDoor(refrId, actorId, baseDesc) {
     const b = mp.get(refrId, 'pos');
     if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
       const state = chargenOf(actorId);
-      delete state.doorWalkSession;
       state.doorTown = door.town;
       state.doorChoice = (state.doorChoice || 0) + 1;
       setChargen(actorId, state);
+      // A redraw while walking: the page is handed the choice, not opened.
       openCreation(actorId);
     }
   }
@@ -14335,14 +14353,19 @@ log('gamemode loaded:',
       }
       var accounts = {};
       // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, for the starting purse paid once per account (#4670).
+      // (retired) too, and account -> its character slots, for the starting
+      // purse, paid to as many of the account's characters as it has slots
+      // (#4670, #8982).
       var kin = {};
+      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
+          var many = Number(person.slots);
+          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
@@ -14372,7 +14395,7 @@ log('gamemode loaded:',
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -14535,6 +14558,18 @@ log('gamemode loaded:',
     if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
     var all = l.kin[l.accounts[n]];
     return Array.isArray(all) ? all.slice() : null;
+  };
+  /*
+    How many character slots the account a profile is on has (#8982), as the
+    site counts them from its roles, or null when the list names no account
+    or no count for it.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
+    var many = l.slots[l.accounts[n]];
+    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -20227,11 +20262,39 @@ log('gamemode loaded:',
     one place the forced weather is let go, and the next place it is forced
     again is a different climate, which is meant to look different.
   */
+  /*
+    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
+    tester saw the weather change "like 5 times in the span of a few
+    seconds" near Windstad Manor, and nothing could say why: the client's
+    log kept on the box began three minutes later, and the server wrote
+    nothing when it forced a new sky on somebody. Now each change says who,
+    the climate and sky it was and is, and where they stood, by the cell and
+    the point the climate was read from, so the next report of a jumping
+    sky is read off the log instead of guessed at.
+  */
+  function skyLine(actorId, was, key) {
+    var cell = '';
+    var pos = null;
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { cell = ''; }
+    var at = (pos && typeof pos.length === 'number')
+      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
+    function said(k) {
+      var bar = k.indexOf('|');
+      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
+    }
+    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
+         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
+  }
+
   function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
     climate = String(climate || '');
     var key = climate + '|' + desc;
     if (pushed[actorId] === key) { return; }
+    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
     try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
@@ -20241,6 +20304,7 @@ log('gamemode loaded:',
       return;
     }
     pushed[actorId] = key;
+    skyLine(actorId, was, key);
   }
 
   /*
@@ -35280,7 +35344,7 @@ module.exports = {
 
   THE STOPS NOBODY DRIVES FROM (11 Oct). The mod puts people down at
   villages, the Hearthfire homes, the Thalmor Embassy and the small ferry
-  landings, where no driver stands. Each lands on the mod's own marker, read
+  landings, where no driver stands (the homes are left out, below). Each lands on the mod's own marker, read
   out of CFTO.esp: a carriage destination topic sets KmodCarriageDestination
   and lands on KmodCarriage<place>Marker, and a ferry topic's script names
   its DestinationMarker. The hold of a carriage stop is the mod's own: its
@@ -35291,6 +35355,17 @@ module.exports = {
   Topic04). Icewater Jetty is not here: the mod sends a ferry there only by a
   persuasion line to Castle Volkihar. Nobody rides from these stops, because
   no driver stands at them; a ride back starts at a driver.
+
+  NO HEARTHFIRE HOME IS A STOP (#8983). The mod also lists the three
+  Hearthfire homes, Windstad Manor (by carriage and on the North Coast),
+  Lakeview Manor (by carriage and on Lake Ilinalta) and Heljarchen Hall.
+  Each is an empty plot until a character builds the house there, and
+  nobody builds one on this server: a house is a place already standing
+  (docs/systems/cut-items.md), and the 487 building recipes are never
+  handed out. So a ride there put people down on bare ground under a
+  manor's name, which a tester took on 13 Dec 2026 ("boat man offers to
+  take to winstad manor, but i didnt see it when i arrived"). The five
+  rows are gone, and the panel offers only places that stand for everyone.
 
   THE HOLD IS THE STOP'S, written on the row. It is never worked out from
   where the person came from, so Solitude's carriage is Solitude's whoever
@@ -35471,34 +35546,19 @@ module.exports = {
     { key: 'carriage:nightgateinn', line: 'carriage', name: 'Nightgate Inn', hold: 'dawnstar',
       marker: 'b6e59:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [72671.6, 49446.2, -6221.8], rot: 149.0 },
-    { key: 'carriage:heljarchenhall', line: 'carriage', name: 'Heljarchen Hall', hold: 'dawnstar',
-      marker: 'cb328:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [31136.9, 36138.5, -6951.1], rot: 0.0 },
     { key: 'carriage:stonehills', line: 'carriage', name: 'Stonehills', hold: 'morthal',
       marker: 'b6e5a:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-8570.0, 64733.7, -11604.0], rot: 114.6 },
-    { key: 'carriage:windstadmanor', line: 'carriage', name: 'Windstad Manor', hold: 'morthal',
-      marker: 'cb327:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-25235.4, 97694.7, -13407.7], rot: 34.4 },
     { key: 'carriage:halfmoonmill', line: 'carriage', name: 'Half-Moon Mill', hold: 'falkreath',
       marker: 'b6e4f:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-42393.2, -60582.3, 877.0], rot: 314.2 },
-    { key: 'carriage:lakeviewmanor', line: 'carriage', name: 'Lakeview Manor', hold: 'falkreath',
-      marker: 'cb326:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-9304.6, -71435.0, 2435.8], rot: 348.0 },
     // Where a ferry puts you down and nobody drives from (#1394).
-    { key: 'coast:windstadmanor', line: 'coast', name: 'Windstad Manor', hold: 'morthal',
-      marker: '14c86:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-28018.0, 101617.9, -13969.5], rot: 193.8 },
     { key: 'coast:frostflowlighthouse', line: 'coast', name: 'Frostflow Lighthouse', hold: 'winterhold',
       marker: '38411:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [56529.5, 102638.0, -13949.2], rot: 159.5 },
     { key: 'honrich:honeyside', line: 'honrich', name: 'Honeyside', hold: 'riften',
       marker: '14c8e:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [171196.3, -93246.3, 10688.0], rot: 97.4 },
-    { key: 'ilinalta:lakeviewmanor', line: 'ilinalta', name: 'Lakeview Manor', hold: 'falkreath',
-      marker: '14c7e:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-11349.3, -62756.7, 633.4], rot: 154.7 },
     { key: 'ilinalta:ilinaltasdeep', line: 'ilinalta', name: "Ilinalta's Deep", hold: 'falkreath',
       marker: '3840e:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-31504.5, -48740.8, 662.0], rot: 68.8 },
@@ -36088,48 +36148,77 @@ module.exports = {
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONCE PER ACCOUNT ON EACH SERVER, and the mark is on the character rather
-    than in a file. Somebody who logs in twice is not somebody who starts twice,
-    and the purse would otherwise be an income of forty gold a session, which is
-    exactly the tap this whole block exists to close.
+    ONE PURSE PER CHARACTER SLOT ON EACH SERVER, and the mark is on the
+    character rather than in a file. Somebody who logs in twice is not
+    somebody who starts twice, and the purse would otherwise be an income of
+    forty gold a session, which is exactly the tap this whole block exists to
+    close.
 
-    THE ACCOUNT, NOT THE CHARACTER (#4670). Forget takes a character off the
-    list and frees its slot, but the character still stands in the world with
-    its forty gold, and the one made in the slot next is new. With the mark
-    read on the one character, forgetting and remaking paid forty each time
-    and the gold piled up for whoever kept it. So before paying, this reads
-    the mark on every character the account has on this server, the forgotten
-    ones too, as the site's door list names them (__thornswoodAccountProfiles
-    in the door block): one marked character anywhere on the account means it
-    was paid. A profile the list names no account for is not paid at all,
-    since there is no telling who else is theirs. A character the site leaves
-    off the list (deleted, or dead for good) is not read, so the one after it
-    starts with forty.
+    THE ACCOUNT'S SLOTS, NOT THE CHARACTER (#4670, #8982). Forget takes a
+    character off the list and frees its slot, but the character still stands
+    in the world with its forty gold, and the one made in the slot next is
+    new. With the mark read on the one character, forgetting and remaking
+    paid forty each time and the gold piled up for whoever kept it. #4670
+    made it once per account, and on 13 Dec a tester's second character
+    started with nothing. Patrick, 13 Dec (answer B on q-8982-starting-gold):
+    every new character gets forty, but only while the account has had fewer
+    paid characters than it has slots, so a forgotten slot's gold is not paid
+    again. So before paying, this counts the marks on every character the
+    account has on this server, the forgotten ones too, as the site's door
+    list names them (__thornswoodAccountProfiles in the door block), against
+    the account's slots as the site counts them from its roles
+    (__thornswoodAccountSlots). A profile the list names no account or no
+    slots for is not paid at all, since there is no telling who else is
+    theirs. A character the site leaves off the list (deleted, or dead for
+    good) is not read, so the one after it starts with forty.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
-  // Whether another character on the account was handed the purse, or null
-  // when that cannot be told, which is treated as yes.
+  // Whether the account's purses are all paid: paid true with how many of
+  // its characters had one against its slots, false while one is left, or
+  // null when that cannot be told, which is treated as yes. why says which.
   function accountPaid(actorId) {
     var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return null; }
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return { paid: null, why: 'its profile could not be read' }; }
     var kinOf = g.__thornswoodAccountProfiles;
-    if (pid <= 0 || typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') { return null; }
+    var slotsOf = g.__thornswoodAccountSlots;
+    if (pid <= 0) { return { paid: null, why: 'it has no profile' }; }
+    if (typeof kinOf !== 'function' || typeof slotsOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') {
+      return { paid: null, why: 'the door list is not loaded' };
+    }
     var kin = null;
-    try { kin = kinOf(pid); } catch (e) { return null; }
-    if (!Array.isArray(kin)) { return null; }
+    try { kin = kinOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for profile ' + pid }; }
+    if (!Array.isArray(kin)) { return { paid: null, why: 'the door list names no account for profile ' + pid }; }
+    var slots = null;
+    try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
+    if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
+    var had = [];
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
-      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return null; }
-      if (!Array.isArray(actors)) { return null; }
+      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
-        try { if (mp.get(actors[a], PURSE_PROPERTY)) { return true; } } catch (e) { return null; }
+        try {
+          if (mp.get(actors[a], PURSE_PROPERTY)) { had.push((actors[a] >>> 0).toString(16)); }
+        } catch (e) { return { paid: null, why: 'the mark on ' + (actors[a] >>> 0).toString(16) + ' could not be read' }; }
       }
     }
-    return false;
+    if (had.length >= slots) {
+      return { paid: true, why: 'the account has ' + slots + ' slot(s) and ' + had.length + ' of its characters had one (' + had.join(', ') + ')' };
+    }
+    return { paid: false, why: '' };
   }
+
+  /*
+    WHY A CHARACTER GOT NO PURSE IS SAID, ONCE (#8982). On 13 Dec three new
+    characters on Main were never paid, and the log could not say whether
+    the account's purses were spent or the account could not be told, which
+    are a rule and a fault. Said once per character and server
+    run, because purse() runs for everybody online every tick.
+  */
+  var purseRefusalSaid = Object.create(null);
 
   function purse(actorId) {
     try {
@@ -36139,8 +36228,16 @@ module.exports = {
       // costs somebody forty gold once; saying yes hands it out every tick.
       return false;
     }
-    // The same reasoning for the account: paid, or no telling, hands nothing.
-    if (accountPaid(actorId) !== false) { return false; }
+    // The same reasoning for the account: every slot's purse paid, or no
+    // telling, hands nothing.
+    var account = accountPaid(actorId);
+    if (account.paid !== false) {
+      if (!purseRefusalSaid[actorId]) {
+        purseRefusalSaid[actorId] = true;
+        slog((actorId >>> 0).toString(16), 'was not handed a starting purse:', account.why);
+      }
+      return false;
+    }
     var goldId = GOLD;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
@@ -82803,7 +82900,12 @@ function questItemBlocked(baseId) {
   function killall(pid, actor) {
     var here = place(actor), cell = mp.getIdFromDesc(here.desc);
     if (!Number.isInteger(cell) || cell <= 0) { throw new Error('cell identity is unavailable'); }
-    var nearby = mp.getNeighborsByPosition(cell, here.pos);
+    // The native takes the cell's desc, as mp.get answers worldOrCellDesc,
+    // never its number. Until 13 Dec 2026 this passed the number, so every
+    // /killall threw "Expected 'cellOrWorldDesc' to be string" and its
+    // failure ended the god mode of the staff who used it, in the middle of
+    // the fight they used it in (#9000).
+    var nearby = mp.getNeighborsByPosition(here.desc, here.pos);
     if (!Array.isArray(nearby)) { throw new Error('nearby actors are unavailable'); }
     var candidates = [], seen = {}, failed = [], killed = [];
     nearby.forEach(function (id) {
@@ -82895,11 +82997,17 @@ function questItemBlocked(baseId) {
       }
       killall(pid,actor); return true;
     } catch (e) {
+      // What the failure ended is said with it (#9000): a god mode ended in
+      // silence left staff fighting on as if still protected.
+      var ended = [];
       if (active[actor]) {
+        var was = active[actor];
+        ['fly','godmode','invisible'].forEach(function (m) { if (was[m]) { ended.push('/' + m); } });
         try { revoke(actor,active[actor],'The tool could not be applied.'); }
         catch (revokeError) { log('staff tools: could not revoke after tool failure: ' + revokeError); }
       }
-      tell(pid,'The staff tool could not complete. The server log says why.');
+      tell(pid,'The staff tool could not complete. The server log says why.' +
+        (ended.length ? ' ' + ended.join(', ') + (ended.length > 1 ? ' are' : ' is') + ' off now.' : ''));
       log('staff tools: ' + word + ' for profile ' + pid + ' failed: ' + e);
       return true;
     }
