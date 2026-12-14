@@ -295,7 +295,9 @@ the fix commit is in the newest main Release (`main-build-...`, or an older
 `release/main/` tag), and no staff or dev command. The fix commit is a merged
 pull request or commit that mentions the issue, or the merge that
 done-on-merge's comment or a team member's "Fixed by" line names, as
-Close-ShippedIssues reads them (#8223). Known issues: open, no merged pull request names it, no test task.
+Close-ShippedIssues reads them (#8223). When nothing names a fix at all,
+the refusal says so and asks for that "Fixed by" line, since no Release can
+carry a fix nobody named. Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
 A Main test task refused because no main Release carries its fix yet, or
 because another issue's post holds its title, is read again by itself once
@@ -327,7 +329,9 @@ and then the merge writes the `Fixed by` line on the issue that the main
 Ship closes it with; or `More to come on #N: <what is left>` when the issue
 needs more work after this, and it stays open. A finished fix nobody would
 notice can still say `Closes #N` instead. Lines inside an HTML comment or a
-fenced block say nothing, and the engine pin's pull request is not asked.
+fenced block say nothing, and the engine pin's pull request is not asked:
+the fork's own check asks each fork pull request instead, with the same
+three lines written `Thornswood #N` (#8339), and the pin copies them over.
 When it is red, edit the body; the edit runs it again.
 
 Put the test filters on the next line after the server. Use one area from

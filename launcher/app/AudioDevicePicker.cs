@@ -6,6 +6,12 @@ namespace Thornswood
 {
     // Selection edits a preference only. The audio workers open the chosen
     // devices at startup.
+    //
+    // A saved value is a device's own name or id, exactly as Windows gave it
+    // when it was picked, and is compared as it is: the voice worker
+    // (Mics.OpenForVoice) looks it up with the same comparison. Trimming it
+    // here made a device whose friendly name has a space at either end read
+    // as not available, and voice miss it, while it was plugged in (#6587).
     sealed class AudioDevicePicker
     {
         internal sealed class Choice
@@ -37,15 +43,25 @@ namespace Thornswood
             box.SelectionChanged += delegate
             {
                 if (refreshing || box.SelectedItem is not Choice chosen) return;
-                if (!string.Equals((saved() ?? "").Trim(), chosen.Value, StringComparison.OrdinalIgnoreCase)) select(chosen);
+                if (!Same(saved(), chosen.Value)) select(chosen);
             };
         }
 
         public bool Uses(ComboBox control) { return ReferenceEquals(box, control); }
 
+        /// <summary>
+        /// Whether a device Windows lists now is the one saved: the one rule
+        /// the picker and the voice worker both match by, so that what
+        /// Settings shows as chosen is what voice opens.
+        /// </summary>
+        public static bool Same(string saved, string device)
+        {
+            return string.Equals(saved ?? "", device ?? "", StringComparison.OrdinalIgnoreCase);
+        }
+
         public void Refresh()
         {
-            string current = (saved() ?? "").Trim();
+            string current = saved() ?? "";
             var choices = new List<Choice> { new Choice("", "Windows default") };
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var device in devices())
@@ -59,7 +75,7 @@ namespace Thornswood
             try
             {
                 box.ItemsSource = choices;
-                box.SelectedItem = choices.Find(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
+                box.SelectedItem = choices.Find(c => Same(current, c.Value));
             }
             finally { refreshing = false; }
         }

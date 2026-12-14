@@ -260,6 +260,11 @@ Yes '  and without it, it names none and runs from main as it is' ($req.Ok -and 
 Yes '  -Commit is a full lower case commit, given once' ((Words "Get-Logs -Commit abc123") -eq 'REFUSED' -and (Words ("Get-Logs -Commit " + ('A' * 40))) -eq 'REFUSED' -and
     (Words "Get-Logs -Commit $sha -Commit $sha") -eq 'REFUSED' -and (Words 'Get-Logs -Commit') -eq 'REFUSED')
 Yes '  a live verb names its build with -Build, never -Commit' ((Words "Deploy-Server -FromStore -Build $sha -Commit $sha") -eq 'REFUSED' -and (Words "Deploy-Server -FromStore -Commit $sha") -eq 'REFUSED')
+# Each child the broker runs says in gate.log how long it took (#8859), named
+# without the box's folders.
+Yes 'a STEP line names a git step without its folders' ((Get-ThornswoodGateStepName 'C:\Program Files\Git\cmd\git.exe' @('-C', 'C:\Thornswood-Gate\repo', 'fetch', '--quiet', 'origin')) -ceq 'git fetch --quiet origin')
+Yes '  and a clone''s source and folder by their last parts' ((Get-ThornswoodGateStepName 'C:\Program Files\Git\cmd\git.exe' @('clone', '--quiet', 'file:///C:/Users/x/origin.git', 'C:\Thornswood-Gate\repo-read')) -ceq 'git clone --quiet origin.git repo-read')
+Yes '  and a verb by its script''s name' ((Get-ThornswoodGateStepName 'C:\Program Files\PowerShell\7\pwsh.exe' @('-NoProfile', '-File', 'C:\Thornswood-Gate\repo\scripts\vps\Get-Logs.ps1', '-Name', 'a')) -ceq 'pwsh -NoProfile -File Get-Logs.ps1 -Name a')
 Yes '  and a live verb''s named commit is its -Build' ((Get-ThornswoodGateNamedCommit (Test-ThornswoodGateRequest -Line ("Deploy-Server -GamemodeOnly -Build $sha") -Verbs $verbs)) -eq $sha)
 $own = @($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.params -and @($_.Value.params.PSObject.Properties.Name) -ccontains 'Commit' -or @($_.Value.params.PSObject.Properties.Name) -ccontains 'Build' } | ForEach-Object { $_.Name })
 Yes ('  and no verb takes a -Commit or -Build of its own, so the gate''s is never a script''s (' + ($own -join ', ') + ')') ($own.Count -eq 0)
@@ -485,6 +490,8 @@ Yes '  loads no module and writes through [Console] (#3059)' ($gateCode -notmatc
 # ---- 5. the broker -----------------------------------------------------------
 $broker = Text 'scripts/vps/gate/GateBroker.ps1'
 $brokerCode = ($broker -replace '(?s)<#.*?#>', '')
+$childFn = [regex]::Match($broker, '(?s)function Invoke-Child\(.*?\n\}').Value
+Yes 'every child the broker runs writes a STEP line with its exit code and time (#8859)' ($childFn.Contains('$clock = [Diagnostics.Stopwatch]::StartNew()') -and $childFn.Contains("Log ('STEP ' + (Get-ThornswoodGateStepName `$File `$Words) + ' ended ' + `$p.ExitCode + ' after ' + `$clock.ElapsedMilliseconds + ' ms')") -and $childFn.IndexOf('$clock = [Diagnostics.Stopwatch]') -lt $childFn.IndexOf('[Diagnostics.Process]::Start('))
 # The pipe keeps other machines out with PIPE_REJECT_REMOTE_CLIENTS and
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
@@ -548,23 +555,38 @@ Yes 'the broker puts the pinned GitHub CLI first on the verbs'' PATH' ($brokerCo
 # The line's shape is still checked before git is asked anything.
 $shaped = $brokerCode.IndexOf('Split-ThornswoodGateLine $line')
 $tested = $brokerCode.IndexOf('Test-ThornswoodGateRequest -Line $line')
-Yes 'a line''s shape is checked before git is asked anything' ($shaped -gt 0 -and $shaped -lt $brokerCode.IndexOf('$commit = Update-Checkout'))
-Yes 'every line goes through the rules after the fetch and before anything runs' ($tested -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and $tested -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
-Yes '  and the rules are main''s verbs.json in the fetched checkout, never anything sent or installed' ($brokerCode.Contains("`$verbsAt = Join-Path `$Repo 'scripts\vps\gate\verbs.json'") -and
+Yes 'a line''s shape is checked before git is asked anything' ($shaped -gt 0 -and $shaped -lt $brokerCode.IndexOf('$commit = Update-Main'))
+Yes 'every line goes through the rules after the fetch and before anything runs' ($tested -gt $brokerCode.IndexOf('$commit = Update-Main') -and $tested -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
+Yes '  and the rules are main''s verbs.json at the fetched commit, never anything sent or installed' ($brokerCode.Contains("`$verbsAt = Join-Path `$Repo 'scripts\vps\gate\verbs.json'") -and
+    $brokerCode.Contains("Save-CommitFile `$commit 'scripts/vps/gate/verbs.json' `$verbsAt") -and
     $brokerCode.Contains('Read-ThornswoodGateVerbs $verbsAt') -and -not $brokerCode.Contains("Read-ThornswoodGateVerbs (Join-Path `$Root 'verbs.json')"))
+# #8859: a line the read lane hands to the change lane runs from that lane's
+# checkout, so the read lane reads verbs.json straight from the fetched commit
+# and checks out only for a verb it runs itself, at that same commit.
+$handed = $brokerCode.IndexOf("Send ('@CHANGE '")
+$readSet = $brokerCode.IndexOf('Set-Checkout $commit', $handed)
+Yes '  the read lane checks out only after it has kept the line, and at the commit it read the verbs from' (
+    $brokerCode.IndexOf("`$verbsAt = Join-Path `$run 'verbs.json'") -gt 0 -and
+    $brokerCode.IndexOf("`$verbsAt = Join-Path `$run 'verbs.json'") -lt $handed -and
+    $brokerCode.IndexOf("elseif (-not (Set-Checkout `$commit))") -lt $handed -and
+    $readSet -gt $handed -and $readSet -lt $brokerCode.IndexOf('$named = Get-ThornswoodGateNamedCommit $req'))
 Yes '  and the installer no longer puts a verbs.json beside the broker, and takes an old one away' (
     (Text 'scripts/deploy/Install-Gate.ps1') -notmatch "\$Files = @\([^)]*verbs\.json" -and (Text 'scripts/deploy/Install-Gate.ps1').Contains('Remove-Item -LiteralPath (Join-Path `$root ''verbs.json'') -Force'))
 Yes 'what runs is the tip of main: fetched into origin/main and checked out from it' (
-    $brokerCode.Contains("'+refs/heads/main:refs/remotes/origin/main'") -and $brokerCode.Contains("'--detach', 'refs/remotes/origin/main'") -and $brokerCode.Contains("'clean', '-ffdxq'"))
+    $brokerCode.Contains("'+refs/heads/main:refs/remotes/origin/main'") -and $brokerCode.Contains("'rev-parse', 'refs/remotes/origin/main'") -and
+    $brokerCode.Contains("'--detach', `$Commit") -and $brokerCode.Contains("'clean', '-ffdxq'"))
 Yes '  with the checkout''s origin set to gate.json''s remote first, and each fetched submodule pointed at main''s .gitmodules before it moves (#5184)' (
     $brokerCode.Contains("'remote', 'set-url', 'origin', ([string]`$Cfg.remote)") -and
     $brokerCode.IndexOf("'remote', 'set-url', 'origin'") -lt $brokerCode.IndexOf("'fetch', '--quiet'") -and
     $brokerCode.Contains("'submodule', 'sync', '--quiet'") -and
-    $brokerCode.IndexOf("'submodule', 'sync'") -gt $brokerCode.IndexOf("'--detach', 'refs/remotes/origin/main'") -and
+    $brokerCode.IndexOf("'submodule', 'sync'") -gt $brokerCode.IndexOf("'--detach', `$Commit") -and
     $brokerCode.IndexOf("'submodule', 'sync'") -lt $brokerCode.IndexOf("'submodule', 'update'"))
 Yes '  and each fetched submodule is brought to main''s pin after the checkout, never left at the old one' (
     $brokerCode.Contains("'submodule', 'update', '--checkout', '--force', '--depth', '1'") -and -not $brokerCode.Contains("'submodule', 'update', '--init'") -and
-    $brokerCode.IndexOf("'submodule', 'update'") -gt $brokerCode.IndexOf("'--detach', 'refs/remotes/origin/main'"))
+    $brokerCode.IndexOf("'submodule', 'update'") -gt $brokerCode.IndexOf("'--detach', `$Commit"))
+Yes '  and both submodule steps run only when the checkout has a fetched submodule, whose url is in its own config (#8859)' (
+    $brokerCode.Contains("'config', '--local', '--get-regexp', '^submodule\..*\.url$'") -and
+    $brokerCode.IndexOf("'config', '--local', '--get-regexp'") -lt $brokerCode.IndexOf("'submodule', 'sync'"))
 # The same steps, run with git on a checkout whose submodule main moved
 # (31 Oct: the gate's engine\skymp stayed at b21c4eb9 when main pinned
 # befb8364, and every verb's freshness check refused the checkout).
@@ -617,12 +639,17 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         [void](SmGit $sm clone -q --depth 1 --no-tags --branch main ('file://' + $up.Replace('\', '/')) $bare)
         $r2 = SmGit $bare submodule update --checkout --force --depth 1
         Yes '  and a submodule never fetched stays unfetched' ($r2.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bare 'engine/skymp/a.txt')))
+        # The broker's question for whether there is a submodule to move: yes
+        # in the checkout that fetched one, no in the one that never did.
+        $hasGate = SmGit $gate config --local --get-regexp '^submodule\..*\.url$'
+        $hasBare = SmGit $bare config --local --get-regexp '^submodule\..*\.url$'
+        Yes '  a checkout with a fetched submodule is asked to move it, and one with none skips both steps' ($hasGate.Code -eq 0 -and $hasBare.Code -ne 0)
     } finally { Remove-Item -LiteralPath $sm -Recurse -Force -ErrorAction SilentlyContinue }
 }
 $heldAt = 'if ($named -and $named -cne $commit)'
 Yes 'a live verb runs from the build it named, and any other from the commit its -Commit names, checked after the fetch and before the verb runs (#5620)' (
     $brokerCode.Contains('$named = Get-ThornswoodGateNamedCommit $req') -and $brokerCode.Contains($heldAt) -and
-    $brokerCode.IndexOf($heldAt) -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and
+    $brokerCode.IndexOf($heldAt) -gt $brokerCode.IndexOf('$commit = Update-Main') -and
     $brokerCode.IndexOf($heldAt) -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
 # Ops #379: main moved between Patrick's answer and the run, twice on 15 Nov.
 # The checkout goes back to the named commit only when it is on main, and the
@@ -630,10 +657,12 @@ Yes 'a live verb runs from the build it named, and any other from the commit its
 $useNamed = $brokerCode.Substring($brokerCode.IndexOf('function Use-NamedBuild'))
 $useNamed = $useNamed.Substring(0, $useNamed.IndexOf("`n}") + 2)
 Yes '  when main moved on, the named commit must be an ancestor of main before anything is checked out' ($useNamed.IndexOf("'merge-base', '--is-ancestor', `$Build, 'refs/remotes/origin/main'") -gt 0 -and
-    $useNamed.IndexOf("'merge-base', '--is-ancestor'") -lt $useNamed.IndexOf("'checkout', '--quiet', '--force', '--detach', `$Build"))
+    $useNamed.IndexOf("'merge-base', '--is-ancestor'") -lt $useNamed.IndexOf('Set-Checkout $Build'))
 Yes '  and a commit not on main is refused, with nothing run' ($brokerCode -match "if \(-not \(Use-NamedBuild \`$named\)\) \{ Send \('@REFUSED")
 Yes '  and the line is held again to the named commit''s verbs.json, still naming that commit there' ($brokerCode -match '\$commit = \$named\s+try \{ \$req = Test-ThornswoodGateRequest' -and $brokerCode.Contains('if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send (''@REFUSED the line at '''))
-Yes '  and the checkout it ran from is the named commit, read back' ($useNamed.Contains("(`$o.Out -join '') -cne `$Build"))
+$setCheckout = $brokerCode.Substring($brokerCode.IndexOf('function Set-Checkout'))
+$setCheckout = $setCheckout.Substring(0, $setCheckout.IndexOf("`n}") + 2)
+Yes '  and the checkout it ran from is the named commit, read back' ($useNamed.Contains('if (-not (Set-Checkout $Build)) { return '''' }') -and $setCheckout.Contains("(`$o.Out -join '') -ceq `$Commit"))
 Yes 'the script is the verb''s from verbs.json, under the checkout' ($brokerCode.Contains('Join-Path $Repo ($req.Script.Replace(''/'', ''\'')'))
 Yes 'the program starts with no shell, and nothing on its input' ($brokerCode.Contains('$si.UseShellExecute = $false') -and $brokerCode.Contains('$p.StandardInput.Close()') -and $brokerCode -notmatch 'Invoke-Expression|\biex\b|cmd(\.exe)? /c')
 Yes 'a run past its time is ended with everything it started' ($brokerCode.Contains('taskkill.exe" @(''/T'', ''/F'', ''/PID'''))

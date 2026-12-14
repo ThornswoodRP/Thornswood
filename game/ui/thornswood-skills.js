@@ -2994,7 +2994,91 @@
     if (o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
     if (o.craft) officeCraft(wrap, o.craft);
+    // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
+    downClocks = [];
+    if (o.down) officeDown(wrap, o.down);
     elBody.appendChild(wrap);
+  }
+
+  /*
+    WHO IS DOWN, FOR STAFF (#6409): everybody down in the world now, where,
+    the time left or who holds the clock, and whether the world or a person
+    put them down. Stand up, Wake now (asked twice) and Hold the clock or
+    Let the clock run, never on yourself; and the downed minutes for the
+    next person to go down, a setting the server keeps. Everything here is
+    the server's, under officePage.down, and the server checks staff again
+    on every line. left is counted here from when the view arrived (downAt).
+  */
+  var downClocks = [];   // [{ el, until }], the times left drawn now, counted every second
+  var downAt = 0;        // when the view with the times left arrived, on this machine's clock
+  function downClock(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function countDownClocks() {
+    var now = Date.now();
+    downClocks.forEach(function (c) { c.el.textContent = ' ' + downClock(c.until - now) + ' left.'; });
+  }
+  if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
+
+  function officeDown(wrap, d) {
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'name', 'Who is down'));
+    card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
+      'when the question is asked: hold it while you ask, then stand them up or let the wake happen. Silence is the ' +
+      'temple. Every press goes in the staff log with your name.'));
+    var people = Array.isArray(d.people) ? d.people : [];
+    if (!people.length) card.appendChild(el('div', 'inn', 'Nobody is down now.'));
+    people.forEach(function (p) {
+      var pid = Number(p.pid) || 0;
+      var who = String(p.name || 'somebody');
+      var extra = 'at ' + String(p.where || 'somewhere unknown') + ', put down by ' + String(p.by || 'the world') + '.';
+      var buttons = [];
+      if (!p.self) {
+        buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        buttons.push(officeButton('Wake now', '/downstaff wake ' + pid, 'Press again to wake ' + who + ' at the temple'));
+        buttons.push(p.held ? officeButton('Let the clock run', '/downstaff run ' + pid)
+                            : officeButton('Hold the clock', '/downstaff hold ' + pid));
+      }
+      var row = officeRow(card, who, extra, buttons);
+      // The time left, or who holds the clock, beside the name, before the buttons.
+      var said = row.children[0];
+      if (p.held) {
+        said.appendChild(el('span', 'dim', ' Clock held at ' + downClock(Number(p.left) || 0) +
+          (p.heldBy ? ' by ' + String(p.heldBy) : '') + '.'));
+      } else {
+        var left = el('span', 'dim', '');
+        said.appendChild(left);
+        downClocks.push({ el: left, until: (downAt || Date.now()) + (Number(p.left) || 0) });
+      }
+      if (p.self) said.appendChild(el('span', 'dim', ' You: another staff member settles your down.'));
+    });
+    countDownClocks();
+    wrap.appendChild(card);
+
+    var mc = el('div', 'card');
+    var least = Number(d.least) || 1, most = Number(d.most) || 30;
+    mc.appendChild(el('div', 'name', 'The downed clock'));
+    mc.appendChild(el('div', 'desc', 'Somebody who goes down has ' + (Number(d.minutes) || 0) +
+      (Number(d.minutes) === 1 ? ' minute' : ' minutes') + ' before they wake at the temple. A change here is for the ' +
+      'next person to go down; anybody down now keeps their clock. The server keeps it, with no release. ' +
+      least + ' to ' + most + ' minutes.'));
+    var mins = document.createElement('input');
+    mins.setAttribute('aria-label', 'Downed minutes');
+    mins.placeholder = 'minutes';
+    var setMins = officeButton('Set', function () {
+      var n = Number(String(mins.value || '').trim());
+      if (!(n >= least && n <= most) || Math.floor(n) !== n) {
+        status = 'The downed clock is a whole number of minutes from ' + least + ' to ' + most + '.'; statusKind = 'no';
+        drawFoot();
+        return '';
+      }
+      return '/downstaff minutes ' + n;
+    });
+    mins.onkeydown = function (ev) { if (ev && ev.key === 'Enter') setMins.onclick(ev); };
+    officeRow(mc, '', '', [mins, setMins]);
+    wrap.appendChild(mc);
   }
 
   /*
@@ -4915,6 +4999,8 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        // The times left on Who is down are counted from now (#6409).
+        downAt = Date.now();
         applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
