@@ -28,7 +28,9 @@
 // serves that upload's bytes when serve does not name it, #4980), corrupt names file ids whose bytes
 // it changes on the way out, premium false answers download-link with the
 // 403 Nexus gives a free account, and addRevision adds a revision with the
-// local collection archive its download serves.
+// local collection archive its download serves. noLinks, noName,
+// revisionLink and noRevisionLinks give the odd answers Install-NexusRevision.ps1
+// stops at (#4861).
 //
 // For NexusPublished.ps1 (#4068) it answers the collection's newest
 // published revision without the key, as Nexus does, and says another
@@ -60,6 +62,10 @@ const control = {
   serve: {},              // file id -> { path, name }: what /cdn/file/<id> sends
   corrupt: [],            // file ids whose bytes are changed on the way out
   premium: true,          // false: download-link answers 403 as for a free account
+  noLinks: [],            // file ids whose download-link answers no links (#4861)
+  noName: [],             // file ids the CDN sends with no Content-Disposition, as it did on 20 Oct (#4861)
+  revisionLink: '',       // when set, the downloadLink GraphQL gives a revision instead of its own; null gives none (#4861)
+  noRevisionLinks: false, // a revision's download_link answers no links (#4861)
 };
 
 const requests = [];
@@ -166,6 +172,7 @@ function api(req, res, url, body, json) {
     if (!control.premium) return problem(res, 403, 'Download links require Premium, or a valid key and expires.');
     if (!control.serve[m[1]] && !uploadedFile(m[1])) return problem(res, 404, 'No mod file version ' + m[1]);
     const base = 'http://127.0.0.1:' + server.address().port;
+    if (control.noLinks.indexOf(m[1]) >= 0) return send(res, 200, { data: { links: [], expires_at: '2100-01-01T00:00:00Z' } });
     return send(res, 200, { data: { links: [
       { name: 'Nexus Global Content Delivery Network', short_name: 'Nexus CDN', url: base + '/cdn/file/' + m[1] + '?md5=x&expires=4102444800' },
       { name: 'Amsterdam (Premium)', short_name: 'Amsterdam', url: base + '/cdn/file/' + m[1] + '?md5=y&expires=4102444800' }],
@@ -177,6 +184,7 @@ function api(req, res, url, body, json) {
     const n = Object.keys(col.revisions).find(k => col.revisions[k].id === m[2]);
     if (!n || !(col.revisions[n].archive || col.revisions[n].upload)) return problem(res, 404, 'No revision ' + m[2]);
     const base = 'http://127.0.0.1:' + server.address().port;
+    if (control.noRevisionLinks) return send(res, 200, { download_links: [] });
     return send(res, 200, { download_links: [{ name: 'Nexus CDN', short_name: 'Nexus CDN', URI: base + '/cdn/collection/' + m[2] + '?md5=z&expires=4102444800' }] });
   }
   if (req.method === 'GET' && (m = p.match(/^\/v3\/games\/skyrimspecialedition\/mod-file-versions\/(\d+)$/))) {
@@ -334,7 +342,7 @@ function graph(req, res, json) {
     const col = bySlug(m[1]);
     const r = col && col.revisions[m[2]];
     if (!r) return send(res, 200, { errors: [{ message: 'Revision not found' }] });
-    return send(res, 200, { data: { collectionRevision: { id: r.id, revisionNumber: Number(m[2]), status: r.status, downloadLink: '/v2/collections/' + col.id + '/revisions/' + r.id + '/download_link' } } });
+    return send(res, 200, { data: { collectionRevision: { id: r.id, revisionNumber: Number(m[2]), status: r.status, downloadLink: control.revisionLink === '' ? '/v2/collections/' + col.id + '/revisions/' + r.id + '/download_link' : control.revisionLink } } });
   }
   if ((m = q.match(/collection\(slug: "([A-Za-z0-9]+)", domainName: "skyrimspecialedition"\)/))) {
     const col = bySlug(m[1]);
@@ -415,7 +423,9 @@ function cdn(req, res, url) {
   if (!item) return problem(res, 404, 'Nothing at ' + p);
   let bytes = item.bytes ? Buffer.from(item.bytes) : fs.readFileSync(item.path);
   if (item.id && control.corrupt.indexOf(item.id) >= 0) { bytes = Buffer.from(bytes); bytes[0] = bytes[0] ^ 0xFF; }
-  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length, 'Content-Disposition': 'attachment; filename="' + item.name + '"' });
+  const head = { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length };
+  if (!(item.id && control.noName.indexOf(item.id) >= 0)) head['Content-Disposition'] = 'attachment; filename="' + item.name + '"';
+  res.writeHead(200, head);
   return res.end(bytes);
 }
 

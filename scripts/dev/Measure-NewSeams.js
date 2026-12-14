@@ -488,16 +488,22 @@ function measure(plugins, input) {
     if (need <= 0) { continue; }
     const cands = [];
     for (const host of c.kit) {
+      const hostAt = host.pos.map(v => round(v, 2)).concat(host.rot.map(v => round(v, 5)), [round(host.scale, 4)]);
       for (const t of templates[host.base] || []) {
         const Rk = rot3(...host.rot);
-        const p = mv(Rk, t.local.map(v => v * host.scale)).map((v, i) => v + host.pos[i]);
+        const templatePos = mv(Rk, t.local.map(v => v * host.scale)).map((v, i) => v + host.pos[i]);
+        const top = smallest(c, templatePos);
+        if (!top || top.s.base !== host.base) { continue; }
+        const previous = old.get(ck + '|' + host.k + '|' + t.from);
+        // A verified clearance correction retains its position while its host stands still.
+        const surveyed = previous?.surveyed === true &&
+          JSON.stringify(previous.hostAt) === JSON.stringify(hostAt);
+        const p = surveyed ? previous.pos : templatePos;
         const nd = navDist(ck, p);
         if (nd > Math.min(t.nav + NAV_SLACK, NAV_MAX)) { continue; }
-        const top = smallest(c, p);
-        if (!top || top.s.base !== host.base) { continue; }
         if (c.veins.some(v => dist(v.pos, p) < SEAM_GAP)) { continue; }
         if (c.things.some(x => dist(x.pos, p) < THING_GAP)) { continue; }
-        cands.push({ host, t, p, R: mm(Rk, t.rel), nav: nd });
+        cands.push({ host, hostAt, t, p, R: mm(Rk, t.rel), nav: nd, surveyed });
       }
     }
     row.places = cands.length;
@@ -517,9 +523,9 @@ function measure(plugins, input) {
       row.added++;
       seams.push({
         cell: ck, host: best.host.k, hostBase: best.host.base,
-        hostAt: best.host.pos.map(v => round(v, 2)).concat(best.host.rot.map(v => round(v, 5)), [round(best.host.scale, 4)]),
+        hostAt: best.hostAt,
         from: best.t.from, shape: best.t.shape,
-        pos: best.p.map(v => round(v, 2)), rot: angles(best.R).map(v => round(v, 6)),
+        pos: best.p.map(v => round(v, 2)), surveyed: best.surveyed, rot: angles(best.R).map(v => round(v, 6)),
         scale: round(best.host.scale * best.t.scale, 4), nav: Math.round(best.nav), templateNav: Math.round(best.t.nav),
       });
     }
@@ -546,7 +552,8 @@ function measure(plugins, input) {
     rules: { kitMin: KIT_MIN, kitShare: KIT_SHARE, minSeams: MIN_SEAMS, density: round(density, 5),
              navSlack: NAV_SLACK, navMax: NAV_MAX, seamGap: SEAM_GAP, thingGap: THING_GAP },
     seams: seams.map(s => ({ id: s.id, cell: s.cell, host: s.host, hostBase: s.hostBase, hostAt: s.hostAt,
-                             from: s.from, shape: s.shape, pos: s.pos, rot: s.rot, scale: s.scale })),
+                             from: s.from, shape: s.shape, pos: s.pos, rot: s.rot, scale: s.scale,
+                             ...(s.surveyed ? { surveyed: true } : {}) })),
     retired,
   };
   return { table, perCell, seams, stats: { caves: caves.length, hosted, kept, templates: Object.keys(templates).length,

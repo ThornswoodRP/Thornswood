@@ -1355,6 +1355,8 @@ $ShipOursFiles = @(
     # no gold value (#3113). QuickLoot IE is GPL-3.0-or-later (#3800), so its
     # file may go out changed, saying so.
     'Data\SKSE\Plugins\QuickLootIE.json',
+    # The separate settings file enables only the detection-listener fix (#8721).
+    'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
     # The crafting menu's groups (#3133): Crafting Categories reads every
     # config named after a plugin in the load order, in load order, so this
     # one, named for our content plugin, comes after the collection's own and
@@ -1659,6 +1661,20 @@ function Test-ShipPermissionHeld([string]$rel) {
 function Test-ShipGenerated([string]$rel) {
     foreach ($p in $ShipGeneratedPatterns) { if ($rel -like $p) { return $true } }
     return $false
+}
+
+# MADE OR BUILT ON EACH COMPUTER, SO NEVER GONE (#4798). The launcher makes
+# these on every install before every Play: the menus from the game and from
+# the collection's mods, Thornswood-Last.esp from the recipe, and the
+# animation and body files from Pandora and BodySlide. A gone entry for one
+# would have an update delete it, by name or by its sha256, and the next Play
+# make it again. Publish-Update.ps1 takes every one off a record's gone list,
+# and Build-GameFiles.ps1 off a merge release's, whatever put it there.
+# Either slash.
+function Test-ShipMadeHere([string]$rel) {
+    if (-not $rel) { return $false }
+    $rel = $rel.Replace('/', '\')
+    return ((Test-ShipMadeFromGame $rel) -or (Test-ShipMadeFromMods $rel) -or (Test-ShipMadeFromRecipe $rel) -or (Test-ShipGenerated $rel))
 }
 
 # Whether a loose file waits for the collection, at this revision. Either slash:
