@@ -57,6 +57,7 @@ success record.
 | `/api/economy`, `/dev/api/economy` | POST | each game server, with the bot's key, every five minutes: what each hold gathered, crafted and traded, by the day, for the hub's Hold economy page (#3164, the hold economy block in `game\gamemode.js`) |
 | `/api/ledger`, `/dev/api/ledger` | POST | each game server, with the bot's key, every 15 seconds while there are rows: each trade and each move of gold between people, by account and character, for the hub's Gold and trades page (#6270, the ledger block in `game\gamemode.js`) |
 | `/api/takeback`, `/dev/api/takeback` | POST | each game server, with the bot's key in a header, every 30 seconds: what it did with the take-back asks an admin made on the hub's Gold and trades page, and the asks still waiting for it (#6271, the take back block in `game\gamemode.js`) |
+| `/api/live`, `/dev/api/live` | POST | each game server, with the bot's key in a header, every ten seconds, and every two while staff have the hub's Live page open: who is in the world, and what it did with the asks staff made on that page (kick, warn, silence, lift a silence, a private message, an announcement, a look at a pack and profile); the answer is the asks still waiting for it and when to come back (#9079, the staff live block in `game\gamemode.js`) |
 | `/api/office`, `/dev/api/office` | POST | each game server, with the bot's key in a header, when a Jarl names or removes their hold's Court, Steward or Guard on the Office page of K; the site checks the Jarl's role again and sets the Discord role with the bot's token, and the game reads it back through `/api/allowed` (#2551, `game\gamemode.js`) |
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
@@ -158,6 +159,10 @@ Releases (#5547).
 | `THORNSWOOD_TRUSTED_PROXIES` | empty | Comma separated addresses of proxies on another box whose `X-Forwarded-For` the site believes, for the report limit and the sign in log. Loopback, which is Caddy, is always believed, and only the last forwarded hop is taken (`lib\limits.js`). |
 | `THORNSWOOD_CHAT_DIR` | `C:\Thornswood-Voice\chat` | The live voice service's chat folder, read for the chat under a main session (`lib\serverlogs.js`). Set it to match when the live voice service writes elsewhere. |
 | `THORNSWOOD_DEV_CHAT_DIR` | `C:\Thornswood-Voice-Dev\chat` | The dev voice service's chat folder, read for the chat under a dev session (`lib\serverlogs.js`). |
+| `THORNSWOOD_SERVER_LOG` | `C:\Thornswood-Server\server.log` | The live game server's log, which the Live page shows admins as it is written (`lib\serverlogs.js`, #9079). |
+| `THORNSWOOD_DEV_SERVER_LOG` | `C:\Thornswood-Server-Dev\server.log` | The dev game server's log, for the same (`lib\serverlogs.js`). |
+| `THORNSWOOD_VOICE_PORT_MAIN` | `7778` | The live voice service's port on this machine, asked who is speaking for the Live page (`lib\live.js`, #9079). |
+| `THORNSWOOD_VOICE_PORT_DEV` | `7789` | The dev voice service's port, for the same (`lib\live.js`). |
 
 Session chat reads every local calendar day in its window, including middle
 days when a session spans several dates (#4947). One folder listing selects

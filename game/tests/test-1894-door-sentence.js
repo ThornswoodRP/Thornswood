@@ -377,9 +377,9 @@ let DEV = '';
     'join pass: refuseLater',
     'seats: endLater',
     'chat commands: clearTheServer',
+    'staff: kickPerson',
     'staff: holdPendingMovement',
     'staff: endLater',
-    'staff: command',
     'npc start closed: end'
   ];
   yes('every mp.kick in gamemode.js is one of the known ends (' + found.join('; ') + ')',
