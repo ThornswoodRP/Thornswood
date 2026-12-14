@@ -4,14 +4,16 @@
   dungeon or a sewer that has a dungeon tier does not open it: the server
   sends this panel instead, naming the place, its tier, what that tier means
   for its enemies and chests, and how many people are inside now. Enter
-  goes in; Turn back, or Escape, leaves the door shut.
+  goes in; Turn back, or Escape, leaves the door shut. A door that offers a
+  pick of tiers (#8101) shows each tier it offers, the lowest first, each
+  with its own words and its own Enter.
 
   THE CONTRACT with thornswood-front.js and the server, the shape the ride
   and drop box panels use:
 
     window.thornswoodDungeon = { open, close, isOpen, setData }
     page -> plugin  'dungeon:ready' | 'dungeon:opened' | 'dungeon:closed'
-    page -> server  '/dungeon enter' and '/dungeon back', through
+    page -> server  '/dungeon enter <tier>' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
 
@@ -69,6 +71,9 @@
     '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px;line-height:1.45}',
     '#' + ID + ' .tier{display:flex;align-items:center;gap:12px;margin-bottom:14px}',
+    '#' + ID + ' .choice{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '#' + ID + ' .choice:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}',
+    '#' + ID + ' .pick{display:flex;justify-content:flex-end;margin-top:10px}',
     '#' + ID + ' .tier b{font-weight:normal;font-size:20px;color:#e9d19b;letter-spacing:.08em;text-transform:uppercase}',
     '#' + ID + ' .pips{display:flex;gap:6px}',
     '#' + ID + ' .pip{width:14px;height:14px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25)}',
@@ -96,14 +101,12 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel"><h2>Dungeon</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="back">Turn back</button>' +
-      '<button class="go" data-do="enter">Enter</button></div></div>';
+      '<div class="foot"><button data-do="back">Turn back</button></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (e) {
       if (e.target === root) { back(); }
     });
     root.querySelector('[data-do="back"]').onclick = back;
-    root.querySelector('[data-do="enter"]').onclick = enter;
   }
 
   // In place, so the focused control outlasts the update (#4475).
@@ -116,29 +119,48 @@
     var d = data || {};
     var title = root.querySelector('h2');
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">This place is active</span>';
-    var pips = '';
-    for (var i = 1; i <= (Number(d.of) || 5); i++) {
-      pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
-    }
+    // A view from before the pick of tiers has one tier and no choices.
+    var choices = d.choices && d.choices.length ? d.choices :
+      [{ tier: d.tier, tierWord: d.tierWord, enemies: d.enemies, chests: d.chests, runs: d.runs, group: d.group, inside: d.inside }];
     var out = '';
     if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
-    out += '<div class="tier"><b>' + esc(d.tierWord || ('Tier ' + d.tier)) + '</b>' +
-      '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
-    if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
-    if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
-    if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
+    for (var c = 0; c < choices.length; c++) {
+      var ch = choices[c];
+      var word = ch.tierWord || ('Tier ' + ch.tier);
+      var pips = '';
+      for (var i = 1; i <= (Number(d.of) || 5); i++) {
+        pips += '<span class="pip' + (i <= Number(ch.tier) ? ' on' : '') + '"></span>';
+      }
+      out += '<div class="choice"><div class="tier"><b>' + esc(word) + '</b>' +
+        '<span class="pips" aria-label="' + esc(word + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
+      if (ch.enemies) { out += '<p>' + esc(ch.enemies) + '</p>'; }
+      if (ch.chests) { out += '<p>' + esc(ch.chests) + '</p>'; }
+      if (ch.runs) { out += '<p>' + esc(ch.runs) + '</p>'; }
+      if (ch.group) { out += '<p>' + esc(ch.group) + '</p>'; }
+      if (ch.inside) { out += '<div class="here">' + esc(ch.inside) + '</div>'; }
+      out += '<div class="pick"><button class="go" data-do="enter" data-tier="' + esc(ch.tier) + '">' +
+        esc(choices.length > 1 ? 'Enter ' + word : 'Enter') + '</button></div></div>';
+    }
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
-    var buttons = root.querySelectorAll('.foot button');
-    for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = false; }
+    var buttons = root.querySelectorAll('button');
+    for (var b = 0; b < buttons.length; b++) {
+      buttons[b].disabled = false;
+      if (buttons[b].getAttribute('data-do') === 'enter') { buttons[b].onclick = picked; }
+    }
+  }
+
+  function picked(e) {
+    var b = e && (e.currentTarget || e.target);
+    enter(b ? b.getAttribute('data-tier') : '');
   }
 
   // One press, one answer: the server's view (open false) closes the panel.
-  function enter() {
+  function enter(tier) {
     if (!shown || sent) { return; }
     sent = true;
-    var buttons = root.querySelectorAll('.foot button');
+    var buttons = root.querySelectorAll('button');
     for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = true; }
-    net('/dungeon enter');
+    net('/dungeon enter' + (tier ? ' ' + tier : ''));
   }
 
   function back() {
