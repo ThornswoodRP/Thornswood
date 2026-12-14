@@ -313,7 +313,7 @@ yes('and tells its page again once the front is somebody else', /if \(phase === 
 yes('the K panel\'s message reaches the change character block', /if \(what === 'skills:switch'\) \{ switchAsked = true; return; \}/.test(front));
 
 // ================================================== the button and the words
-yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/div>/.test(skills));
+yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/button>/.test(skills));
 yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
 yes('which says skills:switch and closes the panel',
     /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));

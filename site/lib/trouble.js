@@ -186,14 +186,14 @@ function crashOf(logs) {
   return { level: 'bad', why, file: 'crash.log', line: first.slice(0, 300) };
 }
 
-/* Red before yellow: a session that crashed AND complained about its load
-   order is a crash, and the crash is the thing worth waking somebody for.
-   A crash log first (crashOf, #2319), then the other red lines, then the
-   server's word on the load order, then the rest. */
+/* Red before yellow. Keep the crash report first, then a Windows exception
+   exit observed by the launcher, then other red lines and load order. */
+const SKYRIM_EXIT = [['Skyrim ended with Windows exception 0x', 'the Skyrim process exited with a Windows exception']];
 function readTrouble(logs, serverLines, profile) {
   const mine = {};
   for (const name of Object.keys(logs || {})) mine[name] = thisSessionOf(name, logs[name]);
   return crashOf(mine) ||
+         scanFor({ 'launcher.log': mine['launcher.log'] }, SKYRIM_EXIT, 'bad') ||
          scanFor(mine, TROUBLE_BAD, 'bad') ||
          serverRefusal(serverLines, profile) ||
          scanFor(mine, TROUBLE_WARN, 'warn');
