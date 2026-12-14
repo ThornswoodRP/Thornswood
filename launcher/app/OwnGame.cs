@@ -2739,6 +2739,15 @@ namespace Thornswood
         /// </summary>
         public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say)
         {
+            return RestoreStaged(cfg, rels, say, "client runtime dependency file");
+        }
+
+        /// <summary>
+        /// The same, naming what came back as <paramref name="what"/> (one of
+        /// them) in the line it says.
+        /// </summary>
+        public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say, string what)
+        {
             if (say == null) say = delegate(string m) { };
             if (Paths.OwnFirst || rels == null || rels.Count == 0) return 0;
             string src = "";
@@ -2776,9 +2785,32 @@ namespace Thornswood
             if (n > 0)
             {
                 if (old != null) WriteUpdatedFiles(old);
-                say(n + " client runtime dependency file" + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
+                say(n + " " + what + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
             }
             return n;
+        }
+
+        /// <summary>
+        /// Whether the file at a path Vortex deployed is still Vortex's own
+        /// copy (#8252). Thornswood writes its own build over a few of those
+        /// paths (its TrueHUD.dll, Ship-Rules.ps1), so a release that stops
+        /// shipping one finds Thornswood's bytes at a path that is Vortex's
+        /// again. False only when Vortex's copy is in its mods folder and the
+        /// file in the game is not those bytes; true when it is, and when there
+        /// is no copy of Vortex's to tell it by, so nothing is taken away that
+        /// could not be put back. <paramref name="src"/> is the folder Vortex
+        /// deploys into, as Updater.DeployedNow reads it.
+        /// </summary>
+        public static bool VortexsOwn(string src, string rel, string full)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(src)) return true;
+                string from;
+                if (!Staged(src).From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) return true;
+                return SameBytes(full, from);
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.VortexsOwn", ex); return true; }
         }
 
         /// <summary>
