@@ -37,6 +37,14 @@ MODERATION_LOGS = [
     ('site', os.environ.get('MODERATION_LOG_SITE',
                             os.path.join(os.path.dirname(TROUBLE_FILE), 'moderation.log'))),
 ]
+# Where a staff action is said in Discord (#8627, Patrick's note on q-8627,
+# 13 Dec 2026): on the live (Main) server and the site only. The dev server is
+# where staff and testers run these commands all day, so a copy of each one is
+# a ping nobody needs; from dev he wants only crashes and real trouble, which
+# reach Discord through the watchdog and watch_trouble, not this. The dev log
+# is still read, so the copies said before this are still taken down when
+# their lines expire, and every line stays in moderation.log on the box.
+MODERATION_SAID = ('live', 'site')
 MODERATION_EVERY = _int_env('MODERATION_EVERY', 30)
 # More than this in one look from one server is said as a count, not a wall.
 MODERATION_AT_ONCE = 10
@@ -104,6 +112,14 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    # Staff on Who is down, the Office page of K (#6409): the why says where
+    # the person lay, and for a held or run clock the time it had; the
+    # downed minutes name nobody, and the why says from what to what.
+    'downup': 'stood up %s, who was down',
+    'downwake': 'let the wake happen for %s, who was down',
+    'downhold': 'held the downed clock of %s',
+    'downrun': 'let the downed clock of %s run again',
+    'downminutes': 'changed the downed clock',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',
@@ -295,6 +311,8 @@ async def watch_moderation():
                     if complete and await forget_copies(state, source,
                                                        {copy_key(line) for line in lines}, client):
                         _state_write(MODERATION_POSTS, state)
+                if where not in MODERATION_SAID:
+                    continue
                 posts = state.get(source, {}) if state is not None else {}
                 texts = []
                 for line in dict.fromkeys(lines):

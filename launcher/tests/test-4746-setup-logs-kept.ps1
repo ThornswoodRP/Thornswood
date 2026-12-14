@@ -76,6 +76,10 @@ using System.IO;
 
 namespace Thornswood
 {
+    // What Swallow.cs, built beside InstallLog.cs for Failure's link to the
+    // Discord (#4739), needs of Paths.
+    static class Paths { public static string LogFile = null; }
+
     static class LogsTest
     {
         static int fail;
@@ -133,7 +137,10 @@ namespace Thornswood
 '@
 
 function Build-With([string]$file) {
-    try { return Build-LauncherCode -Exe -Main 'Thornswood.LogsTest' -Source $driver -File @($file) }
+    # InstallLog's stops name Failure.StaffDiscord (#4739), and Failure writes
+    # through Swallow: the real ones are built beside it.
+    $with = @($file, (Join-Path $app 'Failure.cs'), (Join-Path $app 'Swallow.cs'))
+    try { return Build-LauncherCode -Exe -Main 'Thornswood.LogsTest' -Source $driver -File $with }
     catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" }; return $null }
 }
 
