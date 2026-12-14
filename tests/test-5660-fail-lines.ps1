@@ -218,7 +218,7 @@ if (-not $canRun) {
         # terminated.", the message on the next line, then the frame it died
         # in) and exits with the code the Windows gate share measured for it
         # on merge queue run 43780604606 (case 12): -2146232797 (0x80131623).
-        if ($IsWindows) {
+        if ($OnWindows) {
             $dies = "[Console]::Error.WriteLine(""Process terminated.""); [Console]::Error.WriteLine(""planted for 5752""); [Console]::Error.WriteLine(""   at System.Environment.FailFast(System.String)""); exit -2146232797"
         } else {
             $dies = '[Environment]::FailFast("planted for 5752")'
