@@ -3082,6 +3082,32 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /*
+    Who is speaking now, for the site's live page for staff (#9079), which
+    asks it on this box. Loopback only, like the gamemode's routes, so a
+    request Caddy carried in is refused: who is talking right now is staff's
+    to see and nobody else's. One row a profile with an open microphone, on
+    any of its connections, with the name the position feed gave it and how
+    loudly it speaks; silenced says the service is holding it back.
+  */
+  if (req.method === 'GET' && route === '/speakers') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    const now = Date.now();
+    const seen = new Set();
+    const speakers = [];
+    for (const [, p] of peers) {
+      const pid = Number(p.profileId) || 0;
+      if (!pid || !p.talking || seen.has(pid)) continue;
+      seen.add(pid);
+      const at = positions.get(pid);
+      speakers.push({ profileId: pid, name: String((at && at.name) || ''), mode: String(p.mode || 'local'),
+                      silenced: silencedLeft(pid, now) > 0 });
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ speakers: speakers, at: now }));
+    return;
+  }
+
   // /choose, /choices and /claimed lived here until 20 September: the
   // launcher's creation choice, waiting for the gamemode to collect it. Gone
   // with the launcher's selector; the picks ride the command queue below.

@@ -12,6 +12,7 @@ Disallow: /sessions
 Disallow: /inbox
 Disallow: /economy
 Disallow: /ledger
+Disallow: /live
 Disallow: /api/
 Disallow: /auth/
 Disallow: /up/

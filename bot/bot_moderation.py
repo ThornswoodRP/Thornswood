@@ -58,6 +58,11 @@ _MOD_DID = {
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
+    # From the site's live page (#9079): a line to one person, and one to
+    # everybody in the world, said in why. Kick, warn, silence and unsilence
+    # from there are the rows above, marked from the site.
+    'message': 'sent a message to %s',
+    'announce': 'announced to everybody in the world',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.
@@ -227,8 +232,15 @@ def moderation_text(where, row):
     if row['did'] == 'silence' and minutes > 0:
         did += ' for %d minute%s' % (minutes, '' if minutes == 1 else 's')
     why = clean(row.get('why'), 300)
-    head = ('**Staff on the site:**' if where == 'site'
-            else '**Staff on the %s server:**' % where)
+    # A game server's row with from 'site' was asked on the site's live page
+    # (#9079): the game server did it and wrote it, so it is said as that
+    # server's, and as asked from the site, by the staff member's Discord name.
+    if where == 'site':
+        head = '**Staff on the site:**'
+    elif row.get('from') == 'site':
+        head = '**Staff on the %s server, from the site:**' % where
+    else:
+        head = '**Staff on the %s server:**' % where
     return ('%s %s %s%s'
             % (head, person(row.get('byName'), row.get('by')), did,
                (': ' + why) if why else '.'))[:1900]

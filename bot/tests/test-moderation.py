@@ -341,6 +341,22 @@ try:
          'used /cleareffects: Alcohol and drug effects cleared.'),
         ('killall', 'Nearby hostile NPCs only.', 'used /killall: Nearby hostile NPCs only.'),
     )
+    # Asked on the site's live page (#9079): the game server did it and wrote
+    # the row, by 0 with from 'site', so it is said as that server's, from
+    # the site, by the staff member's Discord name with no profile.
+    site_rows = (
+        (dict(json.loads(row('kick', why='spawn camping')), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick removed Bjorn (profile 2002) from the world: spawn camping'),
+        (dict(json.loads(row('message', why='come to the gate')), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick sent a message to Bjorn (profile 2002): come to the gate'),
+        (dict(json.loads(row('announce', who='', why='restart at 9 PM')), by=0, who=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick announced to everybody in the world: restart at 9 PM'),
+        (dict(json.loads(row('silence', minutes=15)), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick silenced Bjorn (profile 2002) for 15 minutes.'),
+    )
+    for record, expected in site_rows:
+        yes('9079 a live page %s is said as done from the site' % record['did'],
+            bot.moderation_text('live', record) == expected)
     for action, why, expected in scene_actions:
         record = json.loads(row(action, who='Aela', why=why))
         record['who'] = 1001

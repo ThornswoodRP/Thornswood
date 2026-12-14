@@ -4,8 +4,8 @@
 //
 // #1797. The voice service keeps its routes to the gamemode by asking whether
 // a request's socket came from loopback: POST /positions, GET /commands,
-// POST /commands/ack, POST /silenced, POST /textmute, POST /voicemute (#4605)
-// and POST /say. Caddy
+// POST /commands/ack, POST /silenced, POST /textmute, POST /voicemute (#4605),
+// POST /say and GET /speakers (#9079). Caddy
 // carries https://thornswood.net/voice/ and /voice-dev/ to the service from
 // 127.0.0.1, so everything it forwarded passed that test, and on 5 Oct a POST
 // from outside to /voice-dev/positions got "bad json" rather than "no".
@@ -110,7 +110,9 @@ const ROUTES = [
   { name: 'POST /silenced', method: 'POST', where: '/silenced', body: { profiles: { 42: Date.now() + 600000 } }, ok: 200 },
   { name: 'POST /textmute', method: 'POST', where: '/textmute', body: { by: { 42: [43] } }, ok: 200 },
   { name: 'POST /voicemute', method: 'POST', where: '/voicemute', body: { by: { 42: [43] } }, ok: 200 },
-  { name: 'POST /say', method: 'POST', where: '/say', body: { profileId: 42, text: 'from the server' }, ok: 204 }
+  { name: 'POST /say', method: 'POST', where: '/say', body: { profileId: 42, text: 'from the server' }, ok: 204 },
+  // Who is speaking, for the site's live page (#9079): staff's to see only.
+  { name: 'GET /speakers', method: 'GET', where: '/speakers', body: null, ok: 200 }
 ];
 
 (async () => {

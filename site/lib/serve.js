@@ -56,6 +56,7 @@ const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
+const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -63,7 +64,7 @@ const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
 const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
-const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
+const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
 const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
 const yourSettings = require('./your-settings');
@@ -888,6 +889,25 @@ async function handle(req, res) {
                whoName: r.whoName || ('profile ' + r.pid), who: r.pid, why: said });
     }
     return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting });
+  }
+
+  /*
+    A game server's turn for the live page (#9079), keyed with the door's
+    key in a header like /api/takeback: who is in the world, and what it did
+    with the asks it had; it gets what still waits for it and when to come
+    back. What an ask did is recorded by the game server that did it.
+  */
+  if ((route === '/api/live' || route === '/dev/api/live') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 1024 * 1024); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    const srv = route.indexOf('/dev/') === 0 ? 'dev' : 'main';
+    const turn = liveTurn(srv, o, Date.now());
+    return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting, next: turn.next });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
@@ -3551,6 +3571,53 @@ async function handle(req, res) {
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
       return sendJson(res, 200, { ok: true, row });
+    }
+
+    /*
+      The live page (#9079): every staff role, the same as the in-game words
+      it stands in for (/kick, /warn, /silence, /unsilence), and as the
+      in-game /inspect for a pack and a profile. The server log is the
+      admins', as on the Play sessions page that reads the same file: it
+      names addresses. GET ?server=main|dev&log=<next> reads, POST asks.
+    */
+    if (p === '/api/staff/live' && req.method === 'GET') {
+      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      const u = new URL(req.url, 'http://x');
+      const srv = u.searchParams.get('server') === 'dev' ? 'dev' : 'main';
+      const now = Date.now();
+      const live = liveNow(srv, now);
+      const linked = jsonFile(LINKED, {}) || {};
+      live.people.forEach((p) => {
+        const known = p.account ? linked[p.account] : null;
+        p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+      });
+      const speaking = await voiceSpeakers(srv);
+      const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
+                    asks: liveAsksFor(srv, w, now), speakers: speaking.speakers, speakersOk: speaking.ok,
+                    speakersWhy: speaking.why, admin: !!w.admin };
+      if (w.admin) {
+        const from = u.searchParams.has('log') ? Number(u.searchParams.get('log')) : -1;
+        out.log = serverLogTail(srv, Number.isSafeInteger(from) ? from : -1);
+      }
+      return sendJson(res, 200, out);
+    }
+    if (p === '/api/staff/live' && req.method === 'POST') {
+      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      let o;
+      try { o = await bodyObject(req, 8000); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      const ask = cleanLiveAsk(o);
+      if (ask.error) return sendJson(res, 400, { error: ask.error });
+      // Not on your own account, the way a ban is refused there: staff do
+      // not warn, silence or lift a silence on themselves (#4932).
+      if (ask.pid && ask.act !== 'look' && accountOf(ask.pid) === String(w.id)) {
+        return sendJson(res, 400, { error: 'that is a character on your own account' });
+      }
+      if (ask.pid && !ask.name) {
+        ask.name = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 80);
+      }
+      const row = askLive(ask, w, Date.now());
+      return sendJson(res, 200, { ok: true, row: { id: row.id, act: row.act, pid: row.pid, state: row.state } });
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {

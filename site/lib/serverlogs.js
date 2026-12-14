@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { chatSlice, readDeploys, serverLogSlice, sessionRow };
+module.exports = { chatSlice, readDeploys, serverLogSlice, serverLogTail, sessionRow };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -40,10 +40,56 @@ const { LINKED } = require('./discord');
   was. A session older than 30 days has no server lines left, which is the
   privacy page's promise rather than a fault.
 */
+/* THORNSWOOD_SERVER_LOG and THORNSWOOD_DEV_SERVER_LOG name other files, for
+   a copy of the site somewhere else (#9079). */
 const SERVER_LOGS = {
-  main: 'C:\\Thornswood-Server\\server.log',
-  dev:  'C:\\Thornswood-Server-Dev\\server.log'
+  main: process.env.THORNSWOOD_SERVER_LOG || 'C:\\Thornswood-Server\\server.log',
+  dev:  process.env.THORNSWOOD_DEV_SERVER_LOG || 'C:\\Thornswood-Server-Dev\\server.log'
 };
+
+/*
+  The live log, for the live page (#9079): the game server's log after a
+  place in it, for a page that asks every few seconds. from is the next
+  that the last answer gave, or -1 when the page has just opened: then the
+  last TAIL_FIRST bytes. A file shorter than from was rolled since
+  (server-log.js rolls it at midnight and at 4 MB), so the page starts on
+  the new one. Only whole lines go out, so a line still being written comes
+  with the next answer. At most TAIL_MOST bytes an answer and TAIL_LINES
+  lines, each cut at LINE_MOST characters. Returns { ok, lines, next, why }.
+  Admins only, like the session logs that read the same file: it names
+  addresses (#9079).
+*/
+const TAIL_FIRST = 64 * 1024;
+const TAIL_MOST = 256 * 1024;
+const TAIL_LINES = 500;
+const LINE_MOST = 2000;
+function serverLogTail(channel, from) {
+  const file = SERVER_LOGS[channel === 'dev' ? 'dev' : 'main'];
+  let fd = null;
+  try {
+    const size = fs.statSync(file).size;
+    const asked = Number.isSafeInteger(from) && from >= 0 && from <= size;
+    const start = asked ? from : Math.max(0, size - TAIL_FIRST);
+    const len = Math.min(size - start, TAIL_MOST);
+    if (len <= 0) return { ok: true, lines: [], next: start, why: '' };
+    const buf = Buffer.alloc(len);
+    fd = fs.openSync(file, 'r');
+    fs.readSync(fd, buf, 0, len, start);
+    // A tail that starts in the middle of a line starts at the next one.
+    let skip = 0;
+    if (!asked && start > 0) { const nl = buf.indexOf(10); skip = nl < 0 ? len : nl + 1; }
+    const end = buf.lastIndexOf(10);
+    if (end < skip) return { ok: true, lines: [], next: start + skip, why: '' };
+    const lines = buf.slice(skip, end + 1).toString('utf8').split(/\r?\n/)
+      .filter((l) => l.length).slice(-TAIL_LINES).map((l) => l.length > LINE_MOST ? l.slice(0, LINE_MOST) + '...' : l);
+    return { ok: true, lines, next: start + end + 1, why: '' };
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return { ok: false, lines: [], next: -1, why: 'no server log on this box' };
+    return { ok: false, lines: [], next: -1, why: String((e && e.message) || e) };
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (e) { /* closed with the read that failed */ } }
+  }
+}
 
 // ==== thornswood deploy records ====
 /* What each part on this box runs, for /api/deploys (#459). Every deploy
