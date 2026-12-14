@@ -25,14 +25,17 @@ What this checks:
 Never connects to anything. Needs no library the bot installs.
 """
 import os
+import sys
+# bot\, the folder above: the bot's tests sit in bot\tests (#5341), and
+# _pyguard and the bot are found from there.
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 
-# bot\, the folder above: the bot's tests sit in bot\tests (#5341).
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(HERE)
 
 PASS = []
