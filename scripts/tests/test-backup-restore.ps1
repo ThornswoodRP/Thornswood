@@ -136,9 +136,10 @@ function Server([string]$root, [int]$port, [string]$who, [int]$worldFiles, [int]
         foreach ($i in 0..4) { Put (Join-Path $forms "$i.json") $gone }
     } elseif ($HexOnly) {
         # Every slot named with digits is deleted, and the one living character
-        # is a form the server made, ff000800 in the engine's hex (#5391).
+        # is the form the server made as 0xff000a3f, whose file the engine
+        # names by its local id in hex, a3f.json (#5391, #4341).
         foreach ($i in 0..4) { Put (Join-Path $forms "$i.json") $gone }
-        Put (Join-Path $forms 'ff000800.json') ('{"profileId":' + $who + ',"isDeleted":false,"x":"' + (Noise 600) + '"}')
+        Put (Join-Path $forms 'a3f.json') ('{"profileId":' + $who + ',"isDeleted":false,"x":"' + (Noise 600) + '"}')
     } else {
         Put (Join-Path $forms '0.json') ('{"profileId":' + $who + ',"isDeleted":false,"marker":"' + [Guid]::NewGuid().ToString('N') + '","inv":"' + (Noise 900) + '"}')
         foreach ($i in 1..3) { Put (Join-Path $forms "$i.json") $gone }
@@ -411,7 +412,7 @@ try {
     $hexZip = @(Get-ChildItem -LiteralPath $hexOut -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
     Yes ("  the nightly makes a backup of that world (exit {0}, {1} zip)" -f $code, $hexZip.Count) ($code -eq 0 -and $hexZip.Count -eq 1)
     $code = if ($hexZip.Count) { Run $Unpack @('-Backup', $hexZip[0].FullName, '-CheckOnly', '-NoPause') } else { 1 }
-    Yes ("-CheckOnly counts a character in ff000800.json, a hex name with letters (exit {0})" -f $code) (
+    Yes ("-CheckOnly counts a character in a3f.json, a hex name with letters (exit {0})" -f $code) (
         $code -eq 0 -and (Said '1 runtime change form\(s\) name a character'))
 
     $node = Get-Command node -EA SilentlyContinue
