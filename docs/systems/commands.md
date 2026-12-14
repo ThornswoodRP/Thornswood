@@ -189,7 +189,7 @@ the ones the front plugin sends by itself (#2723,
 `voice/voice-server.js:PLUGIN_REPORTS`): `/joinpass`, `/place`, `/burn`,
 `/loadorder` and `/loadorderlight`, `/afk active`, `/face done`,
 `/racemenu` and `/racedown`, `/modset`, `/chopped`, `/tspicks`,
-`/rest`, and the panels' `refresh`. It writes the ones a key, E, a pick
+`/rest`, `/mapfound`, and the panels' `refresh`. It writes the ones a key, E, a pick
 or a button sends, marked as a key press (#2251; the chat page marks
 every line that does not come from the chat box, #2732), and the wait in line
 once when it starts and once when it ends (#1131). Every one of them
@@ -207,6 +207,7 @@ is written as typed.
 | `/chopped` | The front plugin | A fall of the axe at a chopping block | `gamemode.js:if (word === '/chopped') {` |
 | `/loadorder`, `/loadorderlight` | The front plugin | The client's load order, and its light plugins in light index order (#1715) | `gamemode.js:word === '/loadorder'`, and `game/gamemode/load-order-refusal.ts` |
 | `/tspicks <n>` | The front plugin | Lockpicks that broke | `gamemode.js:word === '/tspicks'` |
+| `/mapfound <desc>` | The front plugin | A map marker the game found, kept for the character when they stand near it and put back on their map at each login (#9059) | `teleport.ts`, then `found` in the map markers block |
 | `/tspicked <id>` | The front plugin | A property door shut to you opened on its lock, a pick, so its holder is sent word (#2680) | `gamemode.js:word === '/tspicked'` |
 | `/moldhere <id>` | U at a door | A key mold pressed into that door | `gamemode.js:word === '/moldhere'` |
 | `/doorlook <id>` | A door under the crosshair that no line covers (#6980) | Asks for the lock key's line at that door, so a building can be claimed from outside | `gamemode.js:word === '/doorlook'` |

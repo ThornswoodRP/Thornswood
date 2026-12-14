@@ -68,6 +68,7 @@ const SITES = {
   "'/chopped'": { n: 1, kind: 'report', lines: ['/chopped'] },
   "'/tspicks ' + n": { n: 1, kind: 'report', lines: ['/tspicks 1', '/tspicks 20'] },
   "'/tspicked ' + id.toString(16)": { n: 1, kind: 'report', lines: ['/tspicked 1a2b3'] },
+  "'/mapfound ' + desc": { n: 1, kind: 'report', lines: ['/mapfound 1c4f2:Skyrim.esm', '/mapfound 812:Thornswood Light.esl'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
   "'/racedown'": { n: 1, kind: 'report', lines: ['/racedown'] },
   "'/face done' + height": { n: 1, kind: 'report', lines: ['/face done', '/face done 0.25', '/face done 1.17', '/face done 2.00'] },
