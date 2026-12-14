@@ -171,7 +171,7 @@ Start-Sleep -Seconds 12
   $stop = "Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue`nStart-Sleep -Seconds 4"
   $stopText = ''
   if ($it.Port -gt 0) {
-    $stopText = [IO.File]::ReadAllText((Join-Path $Here '..\deploy\StopAndMove.ps1')) + "`n"
+    $stopText = [IO.File]::ReadAllText([IO.Path]::Combine($Here, '..', 'deploy', 'StopAndMove.ps1')) + "`n"
     $stop = @"
 `$at = Get-ThornswoodServerPlaces '$($it.Root)'
 if (`$at.Why) { `$at.Why }
