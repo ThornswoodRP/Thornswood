@@ -16,6 +16,7 @@ const player = { ...form(0x14), getItemCount: () => carried };
 const sp = {
   on: (event, handler) => { listeners[event] = handler; },
   Game: { getPlayer: () => player, getFormEx: form },
+  hooksStorage: require('../../tests/hook-scripts').newHooksStorage(), // what the guard tells its hook script (#9057)
 };
 new Function('sp', 'guard', 'say', 'tellServer',
   'const LOCKPICK = 0xa;\n' + source + '\n' +

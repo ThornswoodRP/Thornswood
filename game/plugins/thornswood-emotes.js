@@ -557,9 +557,25 @@ function setOpen(v) {
 const queued = [];
 /* The one idle drain() is about to send. Anything else from this list, on
    this character, is the game or a load or a door, and is dropped. */
-let permit = '';
+let permitId = 0;
 let inFlight = null;
 let consumeUntil = 0;
+let consumeActivity = 0;
+
+function clearPermit() {
+  sp.hooksStorage.erase('tw.emotePermit');
+}
+
+/* The hook's answer for the request in flight, if it has come. */
+function readAnswer() {
+  const answer = sp.hooksStorage.get('tw.emoteAnswer');
+  if (typeof answer !== 'string') { return; }
+  const parts = answer.split(':');
+  if (Number(parts[0]) !== inFlight.permitId) { return; }
+  sp.hooksStorage.erase('tw.emoteAnswer');
+  inFlight.accepted = parts[1] === '1';
+  inFlight.activity = Number(parts[2]) || 0;
+}
 
 function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
@@ -592,17 +608,21 @@ function canPlayAnimation() {
  */
 function drain() {
   if (inFlight) {
+    if (inFlight.accepted === undefined) { readAnswer(); }
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
-      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
+      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') {
+        consumeUntil = Date.now() + 3500;
+        consumeActivity = inFlight.activity;
+      }
       log('played', inFlight.event);
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
-    permit = '';
+    clearPermit();
   }
   if (!queued.length) { return; }
   if (!canPlayAnimation()) { queued.length = 0; return; }
@@ -648,7 +668,9 @@ function drain() {
   }
 
   try {
-    permit = event === STOP ? '' : event;
+    request.permitId = ++permitId;
+    sp.hooksStorage.set('tw.emotePermitId', request.permitId);
+    if (event === STOP) { clearPermit(); } else { sp.hooksStorage.set('tw.emotePermit', event.toLowerCase()); }
     inFlight = request;
     request.until = Date.now() + 2000;
     // The native dispatch runs after this JS update. Keep the permit until
@@ -656,7 +678,7 @@ function drain() {
     sp.Debug.sendAnimationEvent(pc, event);
   } catch (e) {
     inFlight = null;
-    permit = '';
+    clearPermit();
     log('sendAnimationEvent threw on', event + ':', e);
   }
 }
@@ -668,6 +690,16 @@ function drain() {
 
   A potion, a meal, a chop and a hoe use the same names as four of the wheel's
   rows, and the game sends those for the real action, so they are left alone.
+
+  This is a hook script (#9057): it runs on the game's own thread, where the
+  event is, and sees only hooksStorage, not this file. drain() puts the
+  permit there (tw.emotePermit, the idle's name in lower case, and
+  tw.emotePermitId, which request it is for); the script answers in
+  tw.emoteAnswer, "<id>:<1 played, 0 refused>:<activity>". tw.emoteActivity
+  counts the idles, attacks, jumps, sprints, blocks and ragdolls the graph
+  took on this character, so a timed exit from a meal or a drink is dropped
+  when something else has already taken the body out of it, whichever of the
+  two this file reads first.
 */
 const emoteEvent = {};
 for (let i = 0; i < EMOTES.length; i++) {
@@ -679,31 +711,33 @@ const gameplayEvent = {
   idlewoodchopstart: true,
   idlehoe: true
 };
+const EMOTE_HOOK = [
+  'var emoteEvent = ' + JSON.stringify(emoteEvent) + ';',
+  'var gameplayEvent = ' + JSON.stringify(gameplayEvent) + ';',
+  'var TAKES_THE_BODY = /^(idle|attack|jump|sprint|block|ragdoll)/i;',
+  'function enter(ctx) {',
+  '  var low = String(ctx.animEventName || "").toLowerCase();',
+  '  var permit = hooksStorage.get("tw.emotePermit");',
+  '  if (permit && permit === low) {',
+  '    ctx.storage.set("permit", hooksStorage.get("tw.emotePermitId"));',
+  '    return;',
+  '  }',
+  '  if (!emoteEvent[low] || gameplayEvent[low]) { return; }',
+  '  ctx.animEventName = "";',
+  '}',
+  'function leave(ctx) {',
+  '  if (ctx.animationSucceeded && TAKES_THE_BODY.test(ctx.animEventName)) {',
+  '    hooksStorage.add("tw.emoteActivity", 1);',
+  '  }',
+  '  var id = ctx.storage.get("permit");',
+  '  if (id === undefined || hooksStorage.get("tw.emotePermitId") !== id) { return; }',
+  '  hooksStorage.erase("tw.emotePermit");',
+  '  hooksStorage.set("tw.emoteAnswer", id + ":" + (ctx.animationSucceeded ? 1 : 0) + ":" +',
+  '    (hooksStorage.get("tw.emoteActivity") || 0));',
+  '}'
+].join('\n');
 try {
-  sp.hooks.sendAnimationEvent.add({
-    enter: (ctx) => {
-      try {
-        if (ctx.selfId !== 0x14) { return; }
-        const low = String(ctx.animEventName || '').toLowerCase();
-        if (permit && inFlight && permit.toLowerCase() === low) {
-          ctx.storage.set('thornswoodEmoteRequest', inFlight);
-          return;
-        }
-        if (!emoteEvent[low] || gameplayEvent[low]) { return; }
-        ctx.animEventName = '';
-      } catch (e) { }
-    },
-    leave: (ctx) => {
-      if (ctx.selfId !== 0x14) { return; }
-      if (inFlight && ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
-        inFlight.accepted = !!ctx.animationSucceeded;
-        permit = '';
-      }
-      if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
-        consumeUntil = 0;
-      }
-    }
-  });
+  sp.hooks.sendAnimationEvent.add(EMOTE_HOOK, 0x14, 0x14);
 } catch (e) {
   log('could not watch emote idles:', e);
 }
@@ -720,6 +754,8 @@ sp.on('update', guard('hold', () => {
         consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
   }
   if (!T.ready) { consumeUntil = 0; }
+  // Something else took the body out of the meal or the drink: no timed exit.
+  if (consumeUntil && (sp.hooksStorage.get('tw.emoteActivity') || 0) > consumeActivity) { consumeUntil = 0; }
   if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
     consumeUntil = 0;
     const pc = player();

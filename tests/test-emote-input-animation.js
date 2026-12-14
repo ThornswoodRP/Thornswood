@@ -1,12 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const pluginPass=require('./fixtures/plugin-pass'); // front's whose-game check and the first tick, as the game does (#485)
+const hookScripts=require('./hook-scripts'); // the fork's hook scripts and hooksStorage (#9057)
 const source=fs.readFileSync(path.join(__dirname,'../game/plugins/thornswood-emotes.js'),'utf8');
 const serverAddress=JSON.parse(fs.readFileSync(path.join(__dirname,'../scripts/vps/vps.json'),'utf8')).address;
 function fixture() {
-  const handlers={},hooks=[],sent=[],labels=[],pins=[],nativeTasks=[];
+  const handlers={},sent=[],labels=[],pins=[],nativeTasks=[];
   let drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
   class Clock extends Date { static now(){return time;} }
+  const hook=hookScripts.newHook({Date:Clock});
   function native(fn){if(!inUpdate)throw new Error('native outside update');return fn();}
   const actor={getFormID:()=>0x14,isWeaponDrawn:()=>drawn,sheatheWeapon:()=>{waiting=true;if(!delay)drawn=false;},getParentCell:()=>null};
   actor.getItemCount=()=>native(()=>1);
@@ -19,17 +21,16 @@ function fixture() {
   const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(){},storage:{},
     Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x19bad4?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
     TESModPlatform:{setWeaponDrawnMode:(pc,mode)=>pins.push(mode)},
-    hooks:{sendAnimationEvent:{add:hook=>hooks.push(hook)}},
+    hooks:{sendAnimationEvent:hook.target},hooksStorage:hook.storage,
     Debug:{notification(){},sendAnimationEvent(pc,event){nativeTasks.push(()=>{
-      const ctx={selfId:pc.getFormID(),animEventName:event,animationSucceeded:accepted,storage:new Map()};
-      hooks.forEach(h=>h.enter(ctx));sent.push(ctx.animEventName);
+      // Unacknowledged: the event never reached the hook, so no answer comes.
+      sent.push(ack?hook.send(pc.getFormID(),event,accepted):event);
       if(resetInterrupts && event==='IdleForceDefaultState' && waiting){waiting=false; drawn=true;}
-      if(ack)hooks.forEach(h=>h.leave(ctx));
     });}}};
   const ctx={skyrimPlatform:sp,Thornswood:T,require:()=>io,Date:Clock,JSON,Math,Number};
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
   function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
-  return {sent,pins,labels,emit,reject(){accepted=false;},
+  return {sent,pins,labels,emit,hook,reject(){accepted=false;},
     menu(open){busy=open;},
     consume(anim){sp.storage.thornswoodConsumeAnimation={anim,expires:time+8000};},
     focus(){focused=true;},delaySheathe(){delay=5;},interruptSheatheOnReset(){resetInterrupts=true;delay=5;},noAcknowledgement(){ack=false;},elapse(ms){time+=ms;},
@@ -109,4 +110,21 @@ for (const anim of ['idleEatingStandingStart', 'IdleDrinkPotion', 'idleDrinkingS
   const resets = consumption.sent.filter(event=>event==='IdleForceDefaultState').length;
   assert.equal(resets,anim==='IdleDrinkPotion'?1:2,'only looping idles need a timed exit');
 }
+// The game's own idles: a wheel idle the game starts by itself is blanked,
+// a potion is the game's, and another character's idles are not touched.
+const own=fixture();
+assert.equal(own.hook.send(0x14,'IdleLuteStart',true),'','a lute the game starts on its own is blanked');
+assert.equal(own.hook.send(0x14,'IdleDrinkPotion',true),'IdleDrinkPotion','a potion is the game\'s own and plays');
+assert.equal(own.hook.send(0x15,'IdleLuteStart',true),'IdleLuteStart','another character\'s idle is not this file\'s');
+assert.equal(own.hook.adds.length,1,'one hook');
+assert.equal(typeof own.hook.adds[0].what,'string','a hook script, run on the game thread');
+// A jump during a meal ends it, so no timed exit is sent over the jump.
+const jumped=fixture();
+jumped.consume('idleEatingStandingStart');
+for(let i=0;i<10;i++)jumped.emit('update');
+const before=jumped.sent.length;
+jumped.hook.send(0x14,'JumpStandingStart',true);
+jumped.elapse(3501);jumped.emit('update');
+assert.equal(jumped.sent.slice(before).filter(event=>event==='IdleForceDefaultState').length,0,'a meal another event ended gets no timed exit');
+assert.equal(jumped.hook.errors.length,0,'the hook script never threw');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

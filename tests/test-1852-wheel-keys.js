@@ -145,6 +145,7 @@ function pluginRig(ini, w) {
     browser: { isFocused: () => w.focus },
     TESModPlatform: { setWeaponDrawnMode() { } },
     hooks: { sendAnimationEvent: { add() { } } },
+    hooksStorage: require('./hook-scripts').newHooksStorage(),
     Debug: { notification() { }, sendAnimationEvent(pc, ev) { w.played.push(ev); } }
   };
   const box = { skyrimPlatform: sp, Thornswood: T, require: () => io, Date: Date, JSON: JSON, Math: Math, Number: Number };
