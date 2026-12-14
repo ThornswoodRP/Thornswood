@@ -570,6 +570,14 @@ one drops it from the queue.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.
+- The ask comes from the merge queue's run of `build-pr.yml` when its pick
+  left content checks out (`left=content`, a change to a content input):
+  the job "queue-content" asks with `Get-ContentBuild.ps1 -Queued <commit>
+  -Ask`, waits for the agent's word on that Deployment, takes the draft only
+  when its record says `queued` and `limited`, and every content check runs
+  over it. "Build check result" needs them, so a red one drops the pull
+  request from the queue (`scripts/dev/Build-PrWorkflow.js`, THE QUEUED
+  MERGE'S CONTENT CHECKS).
 
 ## Release news
 

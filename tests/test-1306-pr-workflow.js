@@ -75,7 +75,7 @@ yes('no workflow runs a pull request on the VPS, and no other on pull_request_ta
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot\]\n/.test(rj));
+yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms and the queued merge\'s content checks (#3683, #5292, #5293, #6879)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
 // On the queue's run it also reads whether the pull request was held after

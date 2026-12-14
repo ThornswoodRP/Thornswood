@@ -385,11 +385,13 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // The gate's reports are what a build keeps (#5295, public since 30 Oct
   // 2026): the Windows shares', the Linux shares' (#5293) and the merged
   // one; and the content build the pick laid, handed to the shares for a
-  // day so they lay the same one and hold no token (#5191, stage 4). The
+  // day so they lay the same one and hold no token (#5191, stage 4); and on
+  // the merge queue's run the box's build of the queued merge, handed to its
+  // content checks for a day the same way (#6879). The
   // note is never one (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
-  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid');
-  yes('no step of either build uploads an artifact but the gate\'s reports and the content build the pick laid, and the note is never one (#3399, #5295, #5191)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
+  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' || n === 'content-queued');
+  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queued merge\'s, and the note is never one (#3399, #5295, #5191, #6879)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));
@@ -433,7 +435,9 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
     'tests/test-5191-content-take.ps1': 'reads merge-release.yml\'s text to hold that the release names the merge the box built and not the run\'s own commit (#7050); merge-release.yml runs on main after a merge and is no check of a build',
     'scripts/ops/Box-Step.js': 'box-step.yml\'s issue event: which issue was opened, edited or closed (#5611); it runs on issues and a schedule, never in a check of a build',
     'tests/pr-read-cases.py': 'sets GITHUB_EVENT_NAME and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold where test-tasks.yml reads the body from on each event (#5900); test-tasks.yml is no check of a build',
-    'bot/tests/test-5199-pr-tasks.py': 'sets GITHUB_EVENT_NAME, GITHUB_EVENT_PATH and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold that a merge group, a first pull request event and a rerun each take the engine pin\'s head from that same pull request (#7164); test-tasks.yml is no check of a build'
+    'bot/tests/test-5199-pr-tasks.py': 'sets GITHUB_EVENT_NAME, GITHUB_EVENT_PATH and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold that a merge group, a first pull request event and a rerun each take the engine pin\'s head from that same pull request (#7164); test-tasks.yml is no check of a build',
+    'scripts/dev/Build-PrWorkflow.js': 'writes the queued merge\'s content jobs (#6879), which name the merge group\'s own commit (GITHUB_SHA) to the box so it builds that merge; they run only on the merge queue\'s run, write no note, and the commit only names what is built, never how much is checked',
+    'tests/test-6879-queue-content.ps1': 'reads build-pr.yml\'s text to hold that the queued merge\'s content jobs name the merge group\'s own commit (#6879)'
   };
   const ENVREAD = /\b(GITHUB_(EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|SHA|HEAD_REF|BASE_REF|RUN_ID|RUN_NUMBER|ACTOR))\b/;
   const found = [];
