@@ -14,7 +14,7 @@
        ACTOR_FADE must be the same number.
     3. The menu music browser is closed, not paused, while the game runs.
     4. Voice keeps full quality: every voice panner is HRTF, none cheaper,
-       in the game's voice page and in the launcher's own voice mix.
+       in the launcher's own voice mix, the one voice client (#7002).
     5. Half-rate updates for others' movement (SkyMP's skipUpdates) stay off.
     6. #978: while the game runs the launcher lists the machine's processes
        once, not every two seconds, and still sees the game close on the
@@ -67,6 +67,7 @@ __OWNGAME__
     }
     static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string LogFile = ""; }
     static class Swallow { public static int Count; public static void Note(string where, Exception e) { Count++; } }
+    static class LauncherLog { public static void Line(string text) { } }
     class Config { public bool AutoJoin = true; public string ServerPort = "7777"; public string ServerAddress = ""; }
     static class Keep
     {
@@ -230,16 +231,16 @@ try {
     Yes 'the menu music makes no browser at all' ($mm -notmatch 'Microsoft\.Web\.WebView2')
 
     # --------------------------------------------- 4. voice quality kept
-    # Two clients since the service's own page went (#1822): the game's voice
-    # page, and the launcher's. Since #4823 the launcher's is its own code,
-    # VoiceMix.cs, in place of voice-host.html in a web view, so its panner
-    # is the HrtfPanner each source in VoiceMix.cs holds (VoiceHrtf.cs, the
-    # port of Chromium's) rather than a Web Audio panningModel.
+    # One client: the launcher's. The service's own page went with #1822 and
+    # the game's voice page plays no audio since #7002. Since #4823 the
+    # launcher's is its own code, VoiceMix.cs, in place of voice-host.html in
+    # a web view, so its panner is the HrtfPanner each source in VoiceMix.cs
+    # holds (VoiceHrtf.cs, the port of Chromium's) rather than a Web Audio
+    # panningModel.
     $t = Read 'game\ui\thornswood-voice.js'
-    $models = @([regex]::Matches($t, "panningModel\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
-    Yes "voice: the game's voice page pans with HRTF, not the cheaper equalpower ($($models -join ', '))" ($models.Count -eq 1 -and $models[0] -eq 'HRTF' -and $t -notmatch 'equalpower')
+    Yes "voice: the game's voice page plays no audio, so it has no panner to cheapen" ($null -ne $t -and $t -notmatch 'panningModel|createPanner|AudioContext')
     $mix = Read 'launcher\app\VoiceMix.cs'
-    Yes "voice: the launcher's voice mix (VoiceMix.cs) pans with HRTF too, not the cheaper equal power" ($null -ne $mix -and $mix -match 'new HrtfPanner\(' -and $mix -notmatch '\bEqualPower\s*\(')
+    Yes "voice: the launcher's voice mix (VoiceMix.cs) pans with HRTF, not the cheaper equal power" ($null -ne $mix -and $mix -match 'new HrtfPanner\(' -and $mix -notmatch '\bEqualPower\s*\(')
 
     # --------------------------------------------- 5. half-rate updates off
     if ($OnWindows) {

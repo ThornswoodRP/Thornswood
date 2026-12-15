@@ -816,12 +816,15 @@
   // JAIL_NAME: each hold's jail, by name. JAIL_SHUT: the doors the game
   // ships locked, which is what a cell is until a guard turns it.
   // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
-  // the game made for a cell door, to the hold of its jail.
+  // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
+  // building on the road in to a jail, to the holds whose jail it leads to
+  // (#5969, guardsPass below).
   var JAIL_DOOR = table('JAIL_DOOR');
   var JAIL_NAME = table('JAIL_NAME');
   var JAIL_SHUT = table('JAIL_SHUT');
   var JAIL_BUILDING = table('JAIL_BUILDING');
   var JAIL_KEY = table('JAIL_KEY');
+  var JAIL_ROAD = table('JAIL_ROAD');
 
   function lawPath() {
     var path = require('path');
@@ -1021,6 +1024,18 @@
     Holding it grants no guard authority: its actual cell locks remain the
     hold's guards' responsibility and are never overridden by a claim.
 
+    AND NO CLAIM SHUTS THE GUARDS OUT (#5969). A claim's lock shuts every way
+    into a building, and Falkreath Jail is reached only through Falkreath
+    Barracks, so a lock on the barracks shut Falkreath's guards out of their
+    own cells (measured on the stand-in server with the whole gamemode).
+    Dawnstar's and Morthal's jails are the same, and Windhelm Barracks is
+    reached only through the Palace of the Kings or the Palace Underworks.
+    So the hold's guards pass the jail building and the road in to it
+    (JAIL_ROAD, the buildings on the shortest ways from open ground to the
+    jail, out of Build-JailTable.py) whatever lock a claim put on them, the
+    way the holder and a key do (mayPass). Nobody else does, and the claim,
+    its deed and its keys are untouched.
+
     THE GAME'S JAIL KEYS. Each cell door's lock names a key the game made
     (JAIL_KEY), and a key in somebody's pack opens that lock in their own
     game, guard or no guard, because the server never sees a press on a
@@ -1046,6 +1061,25 @@
   function jailOfBuilding(building) {
     var b = String(building || '');
     return Object.prototype.hasOwnProperty.call(JAIL_BUILDING, b) ? JAIL_BUILDING[b] : null;
+  }
+
+  /** The holds whose guards go through this building to their jail: the jail's own, and the road's (#5969). */
+  function jailRoadHolds(building) {
+    var b = String(building || '');
+    var out = [];
+    var own = jailOfBuilding(b);
+    if (own) { out.push(own); }
+    var road = Object.prototype.hasOwnProperty.call(JAIL_ROAD, b) && Array.isArray(JAIL_ROAD[b]) ? JAIL_ROAD[b] : [];
+    for (var i = 0; i < road.length; i++) { if (out.indexOf(String(road[i])) === -1) { out.push(String(road[i])); } }
+    return out;
+  }
+
+  /** Whether this person is a guard of a hold whose jail this building is, or is on the road in to (#5969). */
+  function guardsPass(profileId, building) {
+    if (!profileId) { return false; }
+    var holds = jailRoadHolds(building);
+    for (var i = 0; i < holds.length; i++) { if (isGuard(profileId, holds[i])) { return true; } }
+    return false;
   }
 
   /** The hold whose cell door a key the game made opens, or null, by the key's descriptor. */
@@ -1264,7 +1298,38 @@
     return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
   }
 
-  function canClaimCityEntrance(profileId, building) {
+  /*
+    A HOLD'S PALACE IS THE STEWARD'S TO CLAIM (#5969). Patrick, 7 December
+    2026: "make the palace exteriors and interiors claimable by a steward
+    only in the same manner as the City entrances and exits". So a palace
+    building is claimed as a city entrance is: only by the Steward of its
+    hold, through the office, never as the one property a character claims
+    of their own, and never granted unclaimed. Its deed is an ordinary deed
+    once claimed. scripts\dev\Build-PalaceTable.py measures which buildings
+    are a palace out of the plugins: each location the game marks
+    LocTypeStewardsDwelling (CWCapitalHQ in a hold with none), every room in
+    it, and every room entered only from inside it. game\data\palaces.json
+    says how each was found.
+  */
+  // Written by scripts\dev\Build-PalaceTable.py: each palace building to its
+  // hold, in the town keys the offices use.
+  var PALACE_BUILDING = table('PALACE_BUILDING');
+
+  function isPalace(building) {
+    return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
+  }
+
+  // A building only its hold's Steward claims: a city entrance or a palace.
+  function isStewardsClaim(building) {
+    return isCityEntrance(building) || isPalace(building);
+  }
+
+  // What a Steward's claim is, for what people are told about one.
+  function stewardsClaimIs(building) {
+    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+  }
+
+  function canClaimStewardsClaim(profileId, building) {
     return holdsOffice(profileId, 'steward', holdOfBuilding(building));
   }
 
@@ -1643,8 +1708,8 @@
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isCityEntrance(building)
-          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        var mayClaim = isStewardsClaim(building)
+          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
@@ -1773,13 +1838,14 @@
                            '. Take it up with them, or with the court.');
       return true;
     }
-    var cityEntrance = isCityEntrance(building);
-    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
-      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+    var stewards = isStewardsClaim(building);
+    if (stewards && !canClaimStewardsClaim(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances are claimed through the office, separately from a home.
-    var own = cityEntrance ? null : ownClaimOf(profileId);
+    // A city's entrances and its palace are claimed through the office,
+    // separately from a home (#5969).
+    var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -1851,13 +1917,15 @@
     (#4836), and its cells stay the hold's guards'. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    Claims made before the rule stay until they lapse or are evicted.
+    A city entrance or a palace is the Steward's office's, not their own
+    property (#5969). Claims made before the rule stay until they lapse or
+    are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -1894,8 +1962,8 @@
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
       return true;
     }
-    if (isCityEntrance(building)) {
-      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
+    if (isStewardsClaim(building)) {
+      toProfile(profileId, 'The steward must claim ' + stewardsClaimIs(building) + ' before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -2558,12 +2626,17 @@
     the claim moved to them is holding the thing that says the place is theirs.
     A stolen key gets you in; a stolen deed gets you in and eventually gets you
     the house, and the second half of that is its own piece of work.
+
+    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold passes its jail
+    building and the buildings on the road in to it, locked or not, so no
+    claim shuts the hold's guards out of their cells (guardsPass).
   */
   function mayPass(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return true; }
     if (!held.locked) { return true; }
     if (profileId && held.by === profileId) { return true; }
+    if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     // A master key while the person it was cut for holds it (#2254).
@@ -5532,8 +5605,11 @@
       if (kind === e.kind) { return ''; }
       // Still a place they may rest, at another rate: a key handed over in the
       // night, a key lost with the night still given, a fire reached or left.
-      e.kind = kind;
-      try { needs.resting(actorId, kind); } catch (err) { }
+      // The beds' book takes the new rate only once the needs record has it
+      // (#5999): a refused write leaves both on the old one, and has said
+      // itself in the needs block's write().
+      try { needs.resting(actorId, kind); e.kind = kind; }
+      catch (err) { if (!(err && err.notSaved)) { plog('the rest rate for', personName(actorId), 'failed:', err); } }
       return '';
     }
     if (e.guestAt && v.building && v.held) {
@@ -6054,10 +6130,15 @@
   }
 
   /** The nearest board within reach of a click, or null. */
-  function nearestBoard(actorId, within) {
+  // at is where the caller already has them ({ cell, pos }), so the P panel's
+  // pass does not read it from the engine a second time (#5283).
+  function nearestBoard(actorId, within, at) {
     var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    if (at) { cell = at.cell; pos = at.pos; }
+    else {
+      try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
+      try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    }
     if (!cell || !pos) { return null; }
     var best = null;
     var bestD = within;
@@ -6172,8 +6253,8 @@
   }
 
   /** What the board panel draws. Null until they are near one. */
-  function boardPanel(actorId, profileId) {
-    var near = nearestBoard(actorId, 1500);
+  function boardPanel(actorId, profileId, at) {
+    var near = nearestBoard(actorId, 1500, at);
     if (!near) { return null; }
     var hold = near.hold;
     var b = near.board;
@@ -10368,6 +10449,10 @@
     var craftApi = g['__thornswoodStaffCraft'];
     try { view.craft = (staff && craftApi && craftApi.staffView) ? craftApi.staffView(pid) : null; }
     catch (eCraft) { view.craft = null; }
+    // Who is down, for staff only (#6409): the staff down block's card.
+    var downApi = g['__thornswoodStaffDown'];
+    try { view.down = (staff && downApi && downApi.staffView) ? downApi.staffView(pid) : null; }
+    catch (eDown) { view.down = null; }
 
     var building = here(actorId);
     if (building) {
@@ -10389,7 +10474,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -10624,7 +10709,7 @@
     release: release,
     isGuard: isGuard, guardHoldsOf: guardHoldsOf, jailHoldOf: jailHoldOf, cellLocked: cellLocked,
     mayPassCell: mayPassCell, lockCell: lockCell,
-    jailOfBuilding: jailOfBuilding, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
+    jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },

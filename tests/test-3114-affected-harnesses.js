@@ -364,7 +364,7 @@ try {
 // 8. the content checks over a build of other inputs (#6893)
 {
   const tables = 'game/tests/test-5191-gamemode-tables.js';
-  const other = 'tests/test-1374-letters.js'; // names game/data, and no file the build below writes
+  const other = 'game/tests/test-1374-letters.js'; // names game/data, and no file the build below writes
   const cmap = { format: 1, commit: BASE, harnesses: {} };
   cmap.harnesses[tables] = { always: 'asks git about the tree' };
   cmap.harnesses[other] = { always: 'asks git about the tree' };

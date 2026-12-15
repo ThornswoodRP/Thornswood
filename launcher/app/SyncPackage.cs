@@ -31,8 +31,8 @@ namespace Thornswood
     /// of the installed package's folder, each checked against the signed
     /// game-files.json of the installed version as it is copied.
     ///
-    /// The rest of what the package carries beside Game (config.json,
-    /// applied.txt, the source note and the licence texts) is the install's
+    /// The rest of what the package carries beside Game (config.json, the
+    /// source note and the licence texts) is the install's
     /// (InstallSteps.cs), read once on the first start; an update does not lay
     /// it again, as no update did before.
     /// </summary>

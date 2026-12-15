@@ -13,17 +13,18 @@ namespace Thornswood
     /// What Thornswood's generated files are, what they were built from, and
     /// whether the ones in a game folder are still current (issue #1247).
     ///
-    /// The behavior files Pandora Behaviour Engine+ makes and the bodies
-    /// BodySlide builds are made from other people's work: the game's own
-    /// animation graphs with Precision's and True Directional Movement's
-    /// patches merged in, and CBBE 3BA's, CBBE's and HIMBO's bodies. Patrick,
-    /// 27 Oct 2026 (#3715, option A): none of them ships. The launcher makes
-    /// them on each computer, in Thornswood's own folder, from the copies of
-    /// Pandora, BodySlide and the mods the collection installed there
-    /// (GeneratedHere.cs, GeneratedBuild.cs), the way the main menu and the
-    /// mods' menus are made from the person's own game (#2827, #3113). What
-    /// travels is the recipe, records\generated.json, which the launcher
-    /// carries inside it: Thornswood's own numbers, nobody's files.
+    /// The behavior files Pandora Behaviour Engine+ makes, the bodies and the
+    /// outfits BodySlide builds are made from other people's work: the game's
+    /// own animation graphs with Precision's and True Directional Movement's
+    /// patches merged in, CBBE 3BA's, CBBE's and HIMBO's bodies, and the
+    /// collection's outfit projects refitted to them. From 27 Oct 2026 (#3715)
+    /// every launcher built them before Play. Patrick, 14 Dec 2026: "every pc
+    /// does not keep building, we do it", and the authors' leave is his to
+    /// record ("they are all approved"). So they are built once, on the
+    /// machine that ships, in the ship root (scripts\release\Ship.ps1 runs
+    /// scripts\mods\Build-Generated.ps1, which runs GeneratedBuild.cs), and
+    /// every release carries them (Ship-Rules.ps1 Test-ShipGenerated). No
+    /// launcher builds them.
     ///
     /// The record of a build is in the install's own profile:
     ///
@@ -33,10 +34,9 @@ namespace Thornswood
     ///     game C:\Thornswood\Game
     ///     built 2026-09-29T21:04:11
     ///     part list &lt;sha256&gt;          records\generated.json and the recipe
-    ///     part plugins &lt;sha256&gt;       the mod list, Profile\OwnGame\plugins.txt
     ///     part behaviors &lt;sha256&gt;     Vortex's files Pandora reads
     ///     part bodyslide &lt;sha256&gt;     Vortex's files BodySlide builds from
-    ///     inputs &lt;sha256&gt;             all four together
+    ///     inputs &lt;sha256&gt;             all three together
     ///     file &lt;sha256&gt; &lt;path&gt;        one line per file it made, path under the game folder
     ///
     /// The launcher reads the file lines (OwnGameKinds.cs): each is
@@ -50,7 +50,8 @@ namespace Thornswood
     /// and time of Vortex's own copy), never from the folder's files, which the
     /// tools rewrite. So a collection revision that changes a behavior patch,
     /// an animation list, a slider set or BodySlide itself makes it stale, and
-    /// so does a changed mod list or a change to records\generated.json.
+    /// so does a change to records\generated.json. The mod list does not:
+    /// neither tool reads it.
     ///
     /// Compiled on its own by scripts\mods\Generated.ps1 and Build-Generated.ps1
     /// for a hand-run folder, as Go.ps1 compiles FromGame*.cs, so it keeps to
@@ -63,7 +64,7 @@ namespace Thornswood
         /// Move this when the build changes what it builds or how, so every
         /// record made the old way reads as stale.
         /// </summary>
-        public const int Recipe = 2;
+        public const int Recipe = 3;
 
         /// <summary>
         /// Vortex's files each tool reads, by path under the game folder. What
@@ -216,7 +217,7 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The four parts a build depends on, each as a sha256, and all four
+        /// The three parts a build depends on, each as a sha256, and all three
         /// together. Reads the launcher's record of what Vortex deployed, never
         /// the folder itself.
         /// </summary>
@@ -243,23 +244,14 @@ namespace Thornswood
             nem.Sort(StringComparer.Ordinal);
             bs.Sort(StringComparer.Ordinal);
 
-            string plugins = Under(root, "Profile\\OwnGame\\plugins.txt");
-            string pl = "none";
-            if (File.Exists(plugins))
-            {
-                var keep = new List<string>();
-                foreach (string raw in File.ReadAllLines(plugins))
-                {
-                    string t = raw.Trim();
-                    if (t.Length > 0 && !t.StartsWith("#")) keep.Add(t);
-                }
-                pl = string.Join("\n", keep.ToArray());
-            }
+            // Not the mod list: neither tool reads it (Pandora's source names
+            // no plugins.txt or load order, and BodySlide reads its own
+            // folder), and a plugin added or moved rebuilt every file for
+            // nothing (14 Dec 2026). What either reads is in the parts below.
             string listText = list.Text.Replace("\r\n", "\n") + "\nrecipe=" + Recipe;
 
             var r = new GeneratedInputs();
             r.Parts.Add(new KeyValuePair<string, string>("list", TextSha(listText)));
-            r.Parts.Add(new KeyValuePair<string, string>("plugins", TextSha(pl)));
             r.Parts.Add(new KeyValuePair<string, string>("behaviors", TextSha(string.Join("\n", nem.ToArray()))));
             r.Parts.Add(new KeyValuePair<string, string>("bodyslide", TextSha(string.Join("\n", bs.ToArray()))));
             var all = new List<string>();
@@ -276,7 +268,6 @@ namespace Thornswood
             switch (part)
             {
                 case "list": return "what records\\generated.json says to build, or how the build makes it, changed";
-                case "plugins": return "the mod list changed (Profile\\OwnGame\\plugins.txt)";
                 case "behaviors": return "a file Pandora reads changed in Vortex (a behavior patch, an animation list or Pandora itself)";
                 case "bodyslide": return "a file BodySlide builds from changed in Vortex (a slider set, its shape data, a body mesh or BodySlide itself)";
             }
@@ -345,29 +336,7 @@ namespace Thornswood
                 var x = new XmlDocument();
                 x.Load(osp);
                 foreach (XmlElement s in x.SelectNodes("/SliderSetInfo/SliderSet"))
-                {
-                    if (s.GetAttribute("name") != name) continue;
-                    var set = new BodySlideSet { Name = name, File = osp };
-                    foreach (XmlElement sl in s.SelectNodes("Slider"))
-                    {
-                        set.Sliders.Add(new BodySlideSlider
-                        {
-                            Name = sl.GetAttribute("name"),
-                            Big = Num(sl.GetAttribute("big")),
-                            Small = Num(sl.GetAttribute("small")),
-                            Invert = sl.GetAttribute("invert") == "true",
-                            Zap = sl.GetAttribute("zap") == "true",
-                            Hidden = sl.GetAttribute("hidden") == "true"
-                        });
-                    }
-                    XmlNode outPath = s.SelectSingleNode("OutputPath");
-                    var outNode = s.SelectSingleNode("OutputFile") as XmlElement;
-                    set.OutputPath = outPath == null ? "" : outPath.InnerText;
-                    set.OutputFile = outNode == null ? "" : outNode.InnerText;
-                    set.GenWeights = outNode != null && outNode.GetAttribute("GenWeights") == "true";
-                    foreach (XmlNode sh in s.SelectNodes("Shape")) set.Shapes.Add(sh.InnerText);
-                    found.Add(set);
-                }
+                    if (s.GetAttribute("name") == name) found.Add(ReadSet(s, osp));
             }
             if (found.Count == 0) throw new GeneratedStop("No slider set named '" + name + "' is in " + sliderSetsDir + ". It comes with the collection; is the mod that has it deployed?");
             if (found.Count > 1)
@@ -377,6 +346,133 @@ namespace Thornswood
                 throw new GeneratedStop("Two slider sets are named '" + name + "' (" + string.Join(", ", names.ToArray()) + "), so which one is built cannot be told.");
             }
             return found[0];
+        }
+
+        static BodySlideSet ReadSet(XmlElement s, string osp)
+        {
+            var set = new BodySlideSet { Name = s.GetAttribute("name"), File = osp };
+            foreach (XmlElement sl in s.SelectNodes("Slider"))
+            {
+                set.Sliders.Add(new BodySlideSlider
+                {
+                    Name = sl.GetAttribute("name"),
+                    Big = Num(sl.GetAttribute("big")),
+                    Small = Num(sl.GetAttribute("small")),
+                    Invert = sl.GetAttribute("invert") == "true",
+                    Zap = sl.GetAttribute("zap") == "true",
+                    Hidden = sl.GetAttribute("hidden") == "true"
+                });
+            }
+            XmlNode outPath = s.SelectSingleNode("OutputPath");
+            var outNode = s.SelectSingleNode("OutputFile") as XmlElement;
+            set.OutputPath = outPath == null ? "" : outPath.InnerText;
+            set.OutputFile = outNode == null ? "" : outNode.InnerText;
+            set.GenWeights = outNode != null && outNode.GetAttribute("GenWeights") == "true";
+            foreach (XmlNode sh in s.SelectNodes("Shape")) set.Shapes.Add(sh.InnerText);
+            return set;
+        }
+
+        /// <summary>Every slider set in one .osp file, in the file's order.</summary>
+        public static List<BodySlideSet> SetsIn(string sliderSetsDir, string ospName)
+        {
+            if (ospName.IndexOfAny(new[] { '\\', '/' }) >= 0 || !ospName.EndsWith(".osp", StringComparison.OrdinalIgnoreCase))
+                throw new GeneratedStop("records\\generated.json names the outfit project '" + ospName + "', which is not the name of an .osp file in SliderSets.");
+            string osp = Path.Combine(sliderSetsDir, ospName);
+            if (!File.Exists(osp))
+                throw new GeneratedStop("The outfit project " + ospName + " that records\\generated.json names is not in " + sliderSetsDir + ". It comes with the collection; is the mod that has it deployed?");
+            var x = new XmlDocument();
+            x.Load(osp);
+            var l = new List<BodySlideSet>();
+            foreach (XmlElement s in x.SelectNodes("/SliderSetInfo/SliderSet")) l.Add(ReadSet(s, osp));
+            return l;
+        }
+
+        /// <summary>
+        /// The outfit sets the build makes, in the order they are built: every
+        /// set records\generated.json names in bodyslide.outfits, and one set
+        /// for each file the sets of bodyslide.outfitProjects write (#2454,
+        /// Patrick 14 Dec 2026: every outfit the collection can fit is built
+        /// on our side and shipped). Where two sets write the same file, BodySlide
+        /// stops to ask which, so it is settled here: a set named in
+        /// bodyslide.outfits wins, then outfitPick's choice for that file, then
+        /// the later project, then within one project the set whose name ends
+        /// with the earliest suffix in outfitPrefer. A tie left after that
+        /// stops the build and names the file, for outfitPick to settle. A set
+        /// bodyslide.sets builds as a body is never an outfit as well.
+        /// </summary>
+        public static List<BodySlideSet> Outfits(string sliderSetsDir, GeneratedList list)
+        {
+            var byKey = new Dictionary<string, List<KeyValuePair<BodySlideSet, int>>>(StringComparer.OrdinalIgnoreCase);
+            var order = new List<string>();
+            Action<BodySlideSet, int> add = delegate(BodySlideSet s, int rank)
+            {
+                string key = OutputKey(s);
+                List<KeyValuePair<BodySlideSet, int>> l;
+                if (!byKey.TryGetValue(key, out l)) { l = new List<KeyValuePair<BodySlideSet, int>>(); byKey[key] = l; order.Add(key); }
+                l.Add(new KeyValuePair<BodySlideSet, int>(s, rank));
+            };
+            for (int p = 0; p < list.OutfitProjects.Count; p++)
+                foreach (BodySlideSet s in SetsIn(sliderSetsDir, list.OutfitProjects[p]))
+                    if (!list.Sets.Contains(s.Name) && !list.Outfits.Contains(s.Name)) add(s, p);
+            foreach (string n in list.Outfits) add(Set(sliderSetsDir, n), int.MaxValue);
+            foreach (string k in list.OutfitPick.Keys)
+                if (!byKey.ContainsKey(k)) throw new GeneratedStop("records\\generated.json picks a set for " + k + ", which no outfit set it builds writes.");
+
+            var won = new List<BodySlideSet>();
+            var ties = new List<string>();
+            foreach (string key in order)
+            {
+                List<KeyValuePair<BodySlideSet, int>> c = byKey[key];
+                BodySlideSet win = null;
+                int top = -1;
+                foreach (var kv in c) if (kv.Value > top) top = kv.Value;
+                var best = c.FindAll(delegate(KeyValuePair<BodySlideSet, int> kv) { return kv.Value == top; });
+                string pick;
+                if (top == int.MaxValue && best.Count > 1)
+                    throw new GeneratedStop("records\\generated.json names two outfit sets that write " + key + " (" + best[0].Key.Name + ", " + best[1].Key.Name + "); name one.");
+                if (top != int.MaxValue && list.OutfitPick.TryGetValue(key, out pick))
+                {
+                    var p = c.Find(delegate(KeyValuePair<BodySlideSet, int> kv) { return kv.Key.Name == pick; });
+                    if (p.Key == null) throw new GeneratedStop("records\\generated.json picks '" + pick + "' for " + key + ", and no set of that name writes it.");
+                    win = p.Key;
+                }
+                else if (best.Count == 1) win = best[0].Key;
+                else
+                {
+                    int bestPref = int.MaxValue;
+                    var pref = new List<BodySlideSet>();
+                    foreach (var kv in best)
+                    {
+                        int r = list.OutfitPrefer.FindIndex(delegate(string suffix) { return kv.Key.Name.EndsWith(suffix, StringComparison.Ordinal); });
+                        if (r < 0) r = list.OutfitPrefer.Count;
+                        if (r < bestPref) { bestPref = r; pref.Clear(); }
+                        if (r == bestPref) pref.Add(kv.Key);
+                    }
+                    if (pref.Count == 1) win = pref[0];
+                    else
+                    {
+                        var names = new List<string>();
+                        foreach (BodySlideSet s in pref) names.Add("'" + s.Name + "'");
+                        ties.Add(key + ": " + string.Join(", ", names.ToArray()));
+                        continue;
+                    }
+                }
+                foreach (string e in SetOutputs(win))
+                    if (IsBodyPath(e))
+                        throw new GeneratedStop("The outfit set '" + win.Name + "' (" + Path.GetFileName(win.File) + ") writes a body (" + e + "). Bodies are built from bodyslide.sets only. Nothing was built.");
+                won.Add(win);
+            }
+            if (ties.Count > 0)
+                throw new GeneratedStop("More than one outfit set writes the same file, and records\\generated.json does not say which to build (BodySlide would stop and ask). Name one in bodyslide.outfitPick for each: " +
+                    string.Join("; ", ties.GetRange(0, Math.Min(6, ties.Count)).ToArray()) + (ties.Count > 6 ? "; and " + (ties.Count - 6) + " more" : "") + ". Nothing was built.");
+            return won;
+        }
+
+        /// <summary>The file a set writes, without the _0/_1 of its weights: Data\meshes\...\name.</summary>
+        public static string OutputKey(BodySlideSet set)
+        {
+            string dir = set.OutputPath.Trim().Trim('\\').Replace('/', '\\');
+            return "Data\\" + dir + "\\" + set.OutputFile.Trim();
         }
 
         static double Num(string s)
@@ -487,6 +583,12 @@ namespace Thornswood
         public List<string> Patches = new List<string>();
         public List<string> Sets = new List<string>();
         public List<string> Outfits = new List<string>();
+        /// <summary>The .osp files whose every set is built as an outfit, later winning a file two write (Generated.Outfits).</summary>
+        public List<string> OutfitProjects = new List<string>();
+        /// <summary>Name suffixes, strongest first, that settle two sets of one project writing one file.</summary>
+        public List<string> OutfitPrefer = new List<string>();
+        /// <summary>The set to build for a file more than one set writes, by Data\meshes\...\name.</summary>
+        public Dictionary<string, string> OutfitPick = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, Dictionary<string, Dictionary<string, double>>> Sliders = new Dictionary<string, Dictionary<string, Dictionary<string, double>>>();
 
         public static GeneratedList Read(string path)
@@ -535,6 +637,29 @@ namespace Thornswood
                 if (l.Sets.Contains(s)) throw new GeneratedStop(path + " names '" + s + "' as a body and as an outfit; it is one or the other.");
                 if (!seen.Add(s)) throw new GeneratedStop(path + " names the outfit set '" + s + "' more than once.");
             }
+            // Every set of these projects, as outfits (Patrick, 14 Dec 2026).
+            l.OutfitProjects = Strings(Get(bodyslide, "outfitProjects"), path, "bodyslide.outfitProjects");
+            var seenP = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string s in l.OutfitProjects)
+            {
+                if (!Regex.IsMatch(s, @"^[^\\/:*?""<>|]+\.osp$", RegexOptions.IgnoreCase)) throw new GeneratedStop(path + " names the outfit project '" + s + "', which is not the name of an .osp file.");
+                if (!seenP.Add(s)) throw new GeneratedStop(path + " names the outfit project '" + s + "' more than once.");
+            }
+            l.OutfitPrefer = Strings(Get(bodyslide, "outfitPrefer"), path, "bodyslide.outfitPrefer");
+            foreach (string s in l.OutfitPrefer) if (s.Length == 0) throw new GeneratedStop(path + " names an empty suffix in bodyslide.outfitPrefer.");
+            object pickObj = Get(bodyslide, "outfitPick");
+            if (pickObj != null)
+            {
+                var pick = pickObj as Dictionary<string, object>;
+                if (pick == null) throw new GeneratedStop(path + " is not a generated build list this build can trust: bodyslide.outfitPick is there and not a map");
+                foreach (var kv in pick)
+                {
+                    var set = kv.Value as string;
+                    if (set == null || set.Trim().Length == 0) throw new GeneratedStop(path + " picks no set for " + kv.Key + " in bodyslide.outfitPick.");
+                    if (!Regex.IsMatch(kv.Key, @"(?i)^Data\\meshes\\")) throw new GeneratedStop(path + " picks a set for " + kv.Key + ", which is not a file under Data\\meshes.");
+                    l.OutfitPick[kv.Key.Replace('/', '\\')] = set;
+                }
+            }
             var sliders = Get(bodyslide, "sliders") as Dictionary<string, object>;
             if (sliders != null)
                 foreach (var sp in sliders)
@@ -559,7 +684,7 @@ namespace Thornswood
                         }
                     l.Sliders[sp.Key] = one;
                 }
-            if (l.Patches.Count == 0 && l.Sets.Count == 0 && l.Outfits.Count == 0) throw new GeneratedStop(path + " names nothing to build.");
+            if (l.Patches.Count == 0 && l.Sets.Count == 0 && l.Outfits.Count == 0 && l.OutfitProjects.Count == 0) throw new GeneratedStop(path + " names nothing to build.");
             return l;
         }
 

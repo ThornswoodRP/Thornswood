@@ -70,37 +70,41 @@ $byId = @{ 11 = $a1; 12 = $a2; 13 = $bad }
 $asset = @{ $a1Sha = 11; $a2Sha = 12; $badSha = 13 }
 
 # ---- the stand-in site --------------------------------------------------------
-$listener = [Net.HttpListener]::new()
-# A port the system says nothing holds (#1703).
-$probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-$probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
-$listener.Prefixes.Add("http://127.0.0.1:$port/")
+# On a port the system picks and this harness keeps until it ends, so
+# nothing else can take it between the pick and the use (#1703, #9106).
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
+$port = $listener.LocalEndpoint.Port
 $site = "http://127.0.0.1:$port"
-# The job waits for a request or for $stop and never sits in GetContext, and
-# it ends before the listener stops: on Windows a Stop while GetContext is
-# being entered leaves GetContext waiting for ever, and Stop-Job with it
-# (#8256, measured 7 Dec 2026: 4 of 4 runs of that order hung on a
-# GitHub-hosted Windows runner, 0 of 800 of this one).
+# The job waits for a connection or for $stop, so it ends when told to and
+# never sits in a call the listener's Stop has to break (#8256).
 $stop = [Threading.ManualResetEvent]::new($false)
 $job = Start-ThreadJob -ArgumentList $listener, $ownSha, $own, $tag, $stop -ScriptBlock {
     param($l, $ownSha, $own, $tag, $stop)
     while ($true) {
-        try { $wait = $l.BeginGetContext($null, $null) } catch { break }
+        try { $wait = $l.BeginAcceptTcpClient($null, $null) } catch { break }
         if ([Threading.WaitHandle]::WaitAny(@($wait.AsyncWaitHandle, $stop)) -ne 0) { break }
-        try { $ctx = $l.EndGetContext($wait) } catch { break }
-        $name = $ctx.Request.Url.AbsolutePath.Split('/')[-1]
-        if ($name -eq $ownSha) {
-            $ctx.Response.StatusCode = 200
-            $ctx.Response.OutputStream.Write($own, 0, $own.Length)
-        } elseif ($name -eq 'elsewhere') {
-            $ctx.Response.StatusCode = 302
-            $ctx.Response.RedirectLocation = 'https://example.com/elsewhere'
-        } else {
-            $ctx.Response.StatusCode = 302
-            $ctx.Response.RedirectLocation = 'https://github.com/ThornswoodRP/Thornswood/releases/download/' + $tag + '/' + $name
-        }
-        $ctx.Response.Close()
+        try { $c = $l.EndAcceptTcpClient($wait) } catch { break }
+        try {
+            $s = $c.GetStream()
+            $r = [IO.StreamReader]::new($s, [Text.Encoding]::ASCII, $false, 1024, $true)
+            $first = [string]$r.ReadLine()
+            while ($r.ReadLine()) { }
+            $name = ($first -split ' ')[1].Split('?')[0].Split('/')[-1]
+            $body = [byte[]]@()
+            if ($name -eq $ownSha) {
+                $head = "HTTP/1.1 200 OK`r`n"
+                $body = $own
+            } elseif ($name -eq 'elsewhere') {
+                $head = "HTTP/1.1 302 Found`r`nLocation: https://example.com/elsewhere`r`n"
+            } else {
+                $head = "HTTP/1.1 302 Found`r`nLocation: https://github.com/ThornswoodRP/Thornswood/releases/download/" + $tag + '/' + $name + "`r`n"
+            }
+            $h = [Text.Encoding]::ASCII.GetBytes($head + "Content-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
+            $s.Write($h, 0, $h.Length)
+            if ($body.Length) { $s.Write($body, 0, $body.Length) }
+            $s.Flush()
+        } catch { } finally { $c.Close() }
     }
 }
 

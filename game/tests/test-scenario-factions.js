@@ -39,7 +39,7 @@
        and no timer threw.
 
   Submitting a book's prices at a hold's drop box is the merchants
-  scenario's; the 100 lines and the 40 members are in tests/test-books.js.
+  scenario's; the 100 lines and the 40 members are in game/tests/test-books.js.
 
   Read only, apart from its temp folders, which it removes.
 

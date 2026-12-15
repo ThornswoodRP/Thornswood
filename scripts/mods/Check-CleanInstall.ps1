@@ -49,8 +49,9 @@
   Read only. It reads one plugin list, the plugin files in one Data folder
   and the manifests, and writes nothing.
 
-  Exit 0: PASS for every server asked. Exit 1: a difference. Exit 2: it could
-  not check (no plugin list, no Data folder, no server answered).
+  Exit 0: PASS for every server asked. Exit 1: a difference, on any server
+  that answered. Exit 2: it could not check (no plugin list, no Data folder,
+  or a server it was asked about sent no manifest, which it names; #6038).
 #>
 [CmdletBinding()]
 param(
@@ -244,16 +245,18 @@ if ($Manifest) {
 }
 
 $failed = 0
-$checked = 0
+# The servers asked that sent no manifest: each is a check that did not
+# happen, so the run cannot end in PASS (#6038).
+$unanswered = New-Object Collections.Generic.List[object]
 foreach ($t in $targets) {
   Write-Host ''
   Write-Host ("  {0}  {1}" -f $t.Label.ToUpperInvariant(), $t.Where) -ForegroundColor Cyan
   $entries = if ($t.Text) { Read-Manifest $t.Text } else { $null }
   if ($null -eq $entries) {
     Say '        no manifest came back, so this one was not checked.' 'Yellow'
+    [void]$unanswered.Add($t)
     continue
   }
-  $checked++
   $names = [string[]]@($entries | ForEach-Object { $_.Name })
   $serverSet = [Collections.Generic.HashSet[string]]::new([string[]]$names, [StringComparer]::OrdinalIgnoreCase)
   $gameSet = [Collections.Generic.HashSet[string]]::new([string[]]$game, [StringComparer]::OrdinalIgnoreCase)
@@ -312,16 +315,15 @@ foreach ($t in $targets) {
 }
 
 Write-Host ''
-if ($checked -eq 0) { Stop-Check 'no server answered, so nothing was compared. Try again, or pass -Manifest with a saved manifest.' }
+$notChecked = (@($unanswered | ForEach-Object { $_.Label + ' (' + $_.Where + ')' }) -join ' and ')
 if ($failed) {
   Say '  NOT THE SERVER''S ORDER. Fix the lines above in Vortex, then run this again.' 'Red'
+  if ($unanswered.Count) { Say ('  ' + $notChecked + ' sent no manifest, so it was not checked either.') 'Yellow' }
   Write-Host ''
   exit 1
 }
-if ($checked -lt $targets.Count) {
-  Write-Output '  PASS for every server that answered. The one that did not was not checked.'
-} else {
-  Write-Output '  PASS'
-}
+if ($unanswered.Count -eq $targets.Count) { Stop-Check ('no server answered, so nothing was compared: ' + $notChecked + '. Try again, or pass -Manifest with a saved manifest.') }
+if ($unanswered.Count) { Stop-Check ('NOT CHECKED: ' + $notChecked + ' sent no manifest. The rest matched, but a server it was asked about was not compared. Try again, or ask the other one alone with -Server.') }
+Write-Output '  PASS'
 Write-Host ''
 exit 0

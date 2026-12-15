@@ -1,9 +1,10 @@
 /*
   A gallery picture's smaller copies (#3218; SMALL_WIDTHS in site/lib/uploads.js says
-  why and what the site checks). The site cannot make a picture smaller, so
-  the page that sends one does: the upload form on the front page (home.js)
-  after each picture, and the hub's gallery for staff, for a picture that
-  came without them (hub.js).
+  why and what the site checks). The page that sends one makes them: the
+  upload form on the front page (home.js) after each picture, and the hub's
+  gallery for staff, for a picture that came without them (hub.js). Since
+  #5279 the site makes any the gallery still lacks after Accept itself
+  (site/lib/picture-copies.js).
 
   One copy for each of WIDTHS the picture is wider than, drawn here at that
   width and the picture's shape, as WebP, or as JPEG in a browser that
