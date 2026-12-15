@@ -316,6 +316,14 @@ folder here is named below, under the heading it belongs to.
   running server loads, and only while the two name the same revision.
   Changed by hand in the pull request that moves the records to a new
   revision.
+- `creation-plugins.json`: the free Creation Club plugins the servers and
+  everyone who plays load, by name, size, sha256 and sha1, in Skyrim.ccc's
+  order. It names none yet. The game loads them straight after the five
+  masters, so each moves the plugins after it up one index on a world
+  already keyed; `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
+  `scripts\mods\CreationPlugins.ps1` reads it, and
+  `tests\test-load-order-move.ps1` holds it to `skyrim-files.json` and
+  `collection-plugins.json`.
 - `collection-revision-6-rule.json`: the plugin rule passed to
   `New-NexusRevision -Rule` for collection revision 6, putting cheddars_mashups.esl
   after RaceCompatibility.esm (#3649, #4070, #6299).

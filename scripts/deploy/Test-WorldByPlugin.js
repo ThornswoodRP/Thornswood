@@ -285,9 +285,12 @@ function main(argv) {
   try {
     was = readOrder(opt.was, opt.data);
     now = readOrder(opt.now, opt.data);
-    const st = fs.statSync(opt.forms);
-    forms = st.isDirectory() ? readJsonFiles(opt.forms)
-      : JSON.parse(fs.readFileSync(opt.forms, 'utf8').replace(/^\uFEFF/, '')).map((d, i) => ({ name: d.formDesc || String(i), doc: d }));
+    // Read it as a file and fall back to a folder on EISDIR, so nothing is
+    // checked first and read later (a stat then a read could see two things).
+    let text = null;
+    try { text = fs.readFileSync(opt.forms, 'utf8'); } catch (e) { if (e.code !== 'EISDIR') { throw e; } }
+    forms = text === null ? readJsonFiles(opt.forms)
+      : JSON.parse(text.replace(/^\uFEFF/, '')).map((d, i) => ({ name: d.formDesc || String(i), doc: d }));
     if (opt.private) { registers = readJsonFiles(opt.private).map((r) => ({ name: 'private/' + r.name.replace(/\\/g, '/'), doc: r.doc })); }
   } catch (e) {
     console.log('STOP. ' + e.message + '. Nothing was checked.');
