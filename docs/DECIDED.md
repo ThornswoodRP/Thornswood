@@ -431,6 +431,10 @@ link, and the old line goes.
   recipe edit is laid over the generated recipe table every time it is
   rebuilt. The menu is a web page until the Scaleform work. 14 Dec 2026,
   Patrick's answer on the Server Mechanics package page.
+- **Every staff member gets the Esc menu's Gamemaster tabs** (XP, Rest and
+  Fishing): the gamemode's one staff test decides it, and the site needs no
+  separate Gamemaster list. Escape twice still opens Skyrim's own menu. 15
+  Dec 2026, Patrick's answer in the Claude Code session.
 - **A new character is guided by both a short guide on the K panel and a
   short NPC quest in the start town.** 22 Oct 2026,
   [#3166](https://github.com/EvilPatrick06/Thornswood/issues/3166#issuecomment-6335272144).
