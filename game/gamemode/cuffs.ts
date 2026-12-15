@@ -64,7 +64,7 @@
   world, and at no other time: they arrive (the per-session hook in the
   chargen tick, cameIn()), their join pass is shown (passShown(), for
   somebody who arrived still waiting on it), and they take a guard office on
-  the Office page of K (guardOffice()). Not a timer looking at everybody:
+  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
   nothing changes in between. Cuffing moves the pair to the prisoner and
   freeing gives it back, so the issue only covers a pair that went away, and
   a guard whose pair went away is issued the next one when they next arrive
@@ -385,7 +385,7 @@
     }
     return false;
   }
-  /* They took a guard office on the Office page of K (the property block's office hold). */
+  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
   function guardOffice(actorId) {
     return issue(actorId);
   }

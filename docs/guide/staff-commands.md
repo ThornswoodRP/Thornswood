@@ -110,7 +110,7 @@ Staff, on a proven connection with a join pass (#7471).
 | `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
 A profile number reaches somebody who is not in the world. At a door, Evict
-on the Office page of K still ends the claim on that building, as before.
+on the Office tab of the Esc menu still ends the claim on that building, as before.
 
 ## Spawned creatures
 
@@ -148,14 +148,14 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 
 | Command | What it does |
 | --- | --- |
-| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office page of K send them |
+| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
-| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office page of K opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office page of K opens them (#2700, #4686, #4885) |
+| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
 
 ## The world and the company
 
-Two cards on the Office page of K are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
+Two cards on the Office tab of the Esc menu are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
 
 | Command | What it does |
 | --- | --- |
@@ -180,7 +180,7 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office page of K (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
 
 ## Somebody down
 
@@ -188,7 +188,7 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office page of K (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
 
 ## Keeping order
 

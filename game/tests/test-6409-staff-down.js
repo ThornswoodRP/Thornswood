@@ -2,7 +2,8 @@
 /*
   test-6409-staff-down.js
 
-  #6409, staff see who is down and settle it, on the Office page of K
+  #6409, staff see who is down and settle it, on the Office tab of the Esc menu
+  (the K panel's Office page until Patrick's 14 Dec 2026 answer)
   (buttons, not commands: docs/GAME-SYSTEMS.md). What it holds to:
     - /downstaff is a staff word: somebody who is not staff is told "That one
       is not yours to run.", staff need the proven chat, and the Office page
@@ -38,6 +39,8 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
 const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
+// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
+const menuUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-menu.js'));
 const treatUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-treat.js'));
 
 let pass = 0, fail = 0;
@@ -243,7 +246,7 @@ w.writes.length = 0;
 w.H.goDown(A_SERA, A_BJORN);
 yes('V2 Bjorn putting Sera down tells the staff in the world at once, where she is and who did it, and nobody else (' +
     to(w.said, STAFFER) + ')',
-    /^Sera is down at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. This is when the question is asked: Who is down, on the Office page of K/.test(to(w.said, STAFFER)) &&
+    /^Sera is down at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. This is when the question is asked: Who is down, on the Office tab of the Esc menu/.test(to(w.said, STAFFER)) &&
     /Silence is the temple in 1 minute\./.test(to(w.said, OTHER)) &&
     to(w.said, BJORN) === '' && to(w.said, SERA) === '' && to(w.said, NOBODY) === '');
 yes('V2 and the staff in the world have their K panel drawn again, nobody else',
@@ -377,6 +380,8 @@ w.refuseWrites = false;
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
+    n.addEventListener = function () { };
+    n.focus = function () { };
     return n;
   }
   const docu = {
@@ -390,7 +395,8 @@ w.refuseWrites = false;
       } });
       return n;
     },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
+    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
+    addEventListener: function () { }
   };
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function () { } },
@@ -399,18 +405,24 @@ w.refuseWrites = false;
   vm.createContext(box);
   let ran = true;
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
+  try { vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' }); } catch (e) { ran = false; console.log(e); }
+  const menu = win.thornswoodMenu;
   const api = win.thornswoodSkills;
   yes('K0 the K panel runs in a stand-in document', ran && !!api);
   if (api) {
-    const root = docu.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], status = root._q['.status'];
+    // The Esc menu, built the first time it opens; goOffice opens it again as Escape would.
+    menu.setOffice({ staff: true });
+    menu.open();
+    const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
+    const nav = mroot.children[1], body = mroot.children[2], status = mroot.children[3].children[0];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
     const goOffice = function () {
-      const r = nav.children.filter(function (x) { return /navrow/.test(x.className) && x.children[0].textContent === 'Office'; })[0];
+      if (!menu.isOpen()) { menu.open(); }
+      const r = nav.children.filter(function (x) { return x._text === 'Office'; })[0];
       if (r) { r.onclick(); }
-      return r;
+      return nav.children.filter(function (x) { return x._text === 'Office'; })[0];
     };
     const show = function (down) {
       api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,

@@ -703,7 +703,7 @@ makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
 account: the one the Jarl named there, or the one its holder chooses on the
-Office page of K.
+Office tab of the Esc menu.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
 panel: Add and Remove beside the Court, the Steward and the Guard. They work
@@ -712,7 +712,7 @@ who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is
 said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
+change from the game's Office tab is made by the site with the bot's token
 and comes to the same channel through the site's `moderation.log`, and so do
 two accounts holding one Jarl role and the end of that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door

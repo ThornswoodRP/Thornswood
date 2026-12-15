@@ -84,6 +84,7 @@
     "staff-heal.ts",
     "staff-crafting.ts",
     "staff-down.ts",
+    "server-menu.ts",
     "staff-needs.ts",
     "shared-resource-stock.ts",
     "staff-inspect.ts",

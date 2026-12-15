@@ -51,7 +51,7 @@
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff see who is down on the Office page of K and settle it there
+  #7705). Staff see who is down on the Office tab of the Esc menu and settle it there
   (#6409, the staff down block): stand them up, let the wake happen now, or
   hold the clock while the question is asked (holdDown, runDown), and set
   DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
@@ -232,7 +232,7 @@
   /*
     THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
     server keeps, changed from the panel without a release". 1 above is what
-    a server with no setting uses. Staff set it on the Office page of K
+    a server with no setting uses. Staff set it on the Office tab of the Esc menu
     (setDownMinutes, from the staff down block), it is written whole to
     down-minutes.json in the server's private folder, beside the staff log,
     and read back here at every load, so a restart and a hot reload keep it.

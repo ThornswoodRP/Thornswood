@@ -31,6 +31,7 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
+- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, and staff's XP and Rest settings (`thornswood-menu.js`, the Server Mechanics package's admin panels),
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
@@ -75,9 +76,11 @@ box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
 gold after a send) sets that field's value itself after the patch. The K
 panel builds its pages itself and rebuilds the open one only when what that
-page is drawn from moves: the Office and Contracts pages, which have fields
-to type in, are keyed on their own part of the view (`PAGE_READS` in
-`thornswood-skills.js`). The character section rows and
+page is drawn from moves: the Contracts page, which has fields to type in,
+is keyed on its own part of the view (`PAGE_READS` in
+`thornswood-skills.js`). The Esc menu does the same for its tabs: the
+Office tab is drawn again only when the office part of the view moves, and
+a settings tab keeps what was typed in it until it is saved. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.

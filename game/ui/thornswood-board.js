@@ -654,7 +654,7 @@
   /*
     The pick of who a letter or a parcel is for (#4834): the server's
     letterTo, your friends by name, each sending its profile id. Two friends
-    with the same name show their profile, the way the Office page does.
+    with the same name show their profile, the way the Office tab does.
   */
   function pickAddressee(id, label, list) {
     var out = '<select id="' + ID + '-' + id + '" aria-label="' + esc(label) + '">' +
