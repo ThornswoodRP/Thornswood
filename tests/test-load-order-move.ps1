@@ -81,7 +81,10 @@ New-Item -ItemType Directory -Force -Path $Scratch | Out-Null
 $fixtureRecord = Join-Path $Scratch 'creation-plugins.json'
 [IO.File]::WriteAllText($fixtureRecord, ([ordered]@{ version = 1; what = 'a harness fixture'
     plugins = @([ordered]@{ name = 'ccBGSSSE001-Fish.esm'; size = 1425176; sha256 = '0036c3bb38754d1681529f6f828987506efbecc97fe6008753ac05e7c6738fff'; sha1 = '3bb605c3f110702790838c9d13a6490e5d5096a8' }) } | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
-$repoRecord = Test-Path -LiteralPath (Join-Path $Repo 'records\creation-plugins.json')
+# The record is in git before any plugin is named in it; the Fish.esm checks
+# below run once it names one.
+$repoFile = Test-Path -LiteralPath (Join-Path $Repo 'records\creation-plugins.json')
+$repoRecord = $repoFile -and @(([IO.File]::ReadAllText((Join-Path $Repo 'records\creation-plugins.json')) | ConvertFrom-Json).plugins).Count -gt 0
 
 try {
     # ---- A. the one rule -----------------------------------------------------
@@ -230,7 +233,7 @@ try {
         } else { Skip 'C7 the record is in Skyrim.ccc''s order (this machine has no C:\Thornswood\Game\Skyrim.ccc)' }
     } else {
         # Before the pull request that names the plugins: nothing moves.
-        Yes 'C0 with no records\creation-plugins.json yet, nothing goes in ahead: load-order.json''s sixth is _ResourcePack.esl' ($lo[5] -eq '_ResourcePack.esl' -and -not @($lo | Where-Object { $_ -match '^cc[a-z]{3}sse\d{3}-' }).Count)
+        Yes 'C0 with no plugin in records\creation-plugins.json yet, nothing goes in ahead: load-order.json''s sixth is _ResourcePack.esl' ($lo[5] -eq '_ResourcePack.esl' -and -not @($lo | Where-Object { $_ -match '^cc[a-z]{3}sse\d{3}-' }).Count)
         $chk = @(& pwsh -NoProfile -File (Join-Path $Repo 'scripts\mods\Set-LoadOrder.ps1') -Check 2>&1 | ForEach-Object { "$_" })
         Yes 'C0   and it is the order Set-LoadOrder.ps1 gives' ($LASTEXITCODE -eq 0)
     }
@@ -409,7 +412,7 @@ console.log(out.join('\n'));
     Yes 'F2 the world check runs on the restored copy before node starts on the new order, and must pass' ($iCheck -gt $iMove -and $iStart -gt $iCheck -and $rt.IndexOf('KEEP-THE-WORLD CHECK PASSED', $iMove) -gt 0)
     Yes 'F3 the new order is made by the one rule, -Insert of the record''s plugins' ($rt -match 'Get-ThornswoodServerOrder \(@\(\$names\) \+ \$new\) \(@\(\$creation\) \+ ''_ResourcePack\.esl''\) \$kinds \$names \$creation')
     $verb = ([IO.File]::ReadAllText((Join-Path $Repo 'scripts\vps\gate\verbs.json')) | ConvertFrom-Json).verbs.'Rehearse-Restore'
-    $needs = @('scripts/deploy/Test-WorldByPlugin.js', 'scripts/mods/CreationPlugins.ps1') + @(if ($repoRecord) { 'records/creation-plugins.json' })
+    $needs = @('scripts/deploy/Test-WorldByPlugin.js', 'scripts/mods/CreationPlugins.ps1') + @(if ($repoFile) { 'records/creation-plugins.json' })
     $lacks = @($needs | Where-Object { $verb.reads -notcontains $_ })
     Yes 'F4 the gate''s Rehearse-Restore takes -KeepWorldMove and sends what it reads' ($verb.params.KeepWorldMove -eq 'switch' -and -not $lacks.Count)
     $rx = [string]$verb.params.Insert

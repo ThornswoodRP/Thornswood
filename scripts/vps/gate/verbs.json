@@ -1457,6 +1457,7 @@
     "Rehearse-Restore": {
       "script": "scripts/vps/Rehearse-OnBox.ps1",
       "reads": [
+        "records/creation-plugins.json",
         "records/mongodb.json",
         "scripts/bot/Check-Character.js",
         "scripts/bot/bot.js",
