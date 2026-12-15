@@ -21,6 +21,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $pass = 0; $fail = 0
 function Yes([string]$what, [bool]$ok) {
     if ($ok) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" }
@@ -58,20 +59,20 @@ if (/\/compare\//.test(p) && args.indexOf('GET') !== -1 && field('per_page') && 
   process.stdout.write(JSON.stringify({ number: n, title: 'Change ' + n, body: body, user: { login: 'someone' } }));
 } else {
   process.stderr.write('not stood in for: ' + p + '\n');
-  process.exit(1);
+  process.exitCode = 1;
 }
 '@
     [IO.File]::WriteAllText((Join-Path $tmp 'gh.js'), $js)
     [IO.File]::WriteAllText((Join-Path $tmp 'gh.cmd'), "@node `"%~dp0gh.js`" %*`r`n")
     [IO.File]::WriteAllText((Join-Path $tmp 'gh'), "#!/bin/sh`nexec node `"`$(dirname `"`$0`")/gh.js`" `"`$@`"`n")
-    if (-not $IsWindows) { & chmod +x (Join-Path $tmp 'gh') }
+    if (-not $OnWindows) { & chmod +x (Join-Path $tmp 'gh') }
 
     $out = Join-Path $tmp 'notes.md'
     $env:NOTES_PAGING_LOG = $log
     $oldPath = $env:PATH
     $env:PATH = $tmp + [IO.Path]::PathSeparator + $env:PATH
     try {
-        $said = @(& pwsh -NoProfile -File (Join-Path $Repo 'scripts\release\Collect-ReleaseNotes.ps1') -Since 'from-here' -Until 'to-here' -Repo 'owner/repo' -OutFile $out 2>&1 | ForEach-Object { "$_" })
+        $said = @(& (Get-BoxPowerShell) -NoProfile -File (Join-Path $Repo 'scripts\release\Collect-ReleaseNotes.ps1') -Since 'from-here' -Until 'to-here' -Repo 'owner/repo' -OutFile $out 2>&1 | ForEach-Object { "$_" })
         $code = $LASTEXITCODE
     } finally { $env:PATH = $oldPath; Remove-Item Env:NOTES_PAGING_LOG -ErrorAction SilentlyContinue }
 

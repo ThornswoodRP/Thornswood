@@ -76,7 +76,7 @@ function Read-Api([string]$path, [string[]]$query = @()) {
 
 # The files a pull request changed: PullsFile gives them, GitHub otherwise.
 function Get-PullFiles($p) {
-    if ($null -ne $p.files) { return @($p.files) }
+    if ($PullsFile -or $null -ne $p.files) { return @($p.files | Where-Object { $_ }) }
     $files = @()
     for ($page = 1; $page -le 30; $page++) {
         $got = @(Read-Api "repos/$Repo/pulls/$($p.number)/files" @('per_page=100', "page=$page"))
