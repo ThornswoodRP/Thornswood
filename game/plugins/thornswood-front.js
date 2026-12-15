@@ -9468,8 +9468,8 @@
     Not while a panel of ours holds the keyboard (it has Escape itself), the
     cursor was handed over with F6, or the page has focus.
 
-    game/tests/test-mechanics-admin-esc-menu.js runs this block against a
-    pretend game. Moving the markers moves the test.
+    This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
+    which runs it against a pretend game. Moving the markers moves the test.
   */
   // >>> esc menu: begin >>>
   const ESC_PASS_MS = 5000;

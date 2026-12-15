@@ -58,7 +58,7 @@
   }
   function net(line) {
     try {
-      if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line, { quiet: true }); return true; }
+      if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line); return true; }
     } catch (e) { /* the line is not sent; false says so */ }
     return false;
   }
@@ -111,7 +111,7 @@
     '#' + ID + ' .nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
     '  background:none;color:#d9cfb4;padding:8px 16px;font-family:inherit;font-size:15px;cursor:pointer}',
     '#' + ID + ' .nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
-    '#' + ID + ' .nav button .later{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#' + ID + ' .nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
     '#' + ID + ' .nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
     '#' + ID + ' .lead{margin:0 0 12px;color:rgba(217,207,180,.85)}',

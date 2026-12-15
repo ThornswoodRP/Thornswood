@@ -293,7 +293,7 @@
       return;
     }
     var doc = null;
-    try { doc = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e2) { doc = null; }
+    try { doc = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { doc = null; }
     var why = '';
     if (!doc || typeof doc !== 'object') { why = 'it is not JSON'; }
     else if (doc.version !== 1) { why = 'its version is not 1'; }

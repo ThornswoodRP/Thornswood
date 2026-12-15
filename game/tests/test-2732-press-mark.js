@@ -176,6 +176,7 @@ const PANELS = {
   'thornswood-bridge.js': { typed: 2 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
+  'thornswood-menu.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },
@@ -183,7 +184,7 @@ const PANELS = {
   'thornswood-ride.js': { say: 1 },
   'thornswood-dungeon.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 5 },
+  'thornswood-skills.js': { say: 4 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
