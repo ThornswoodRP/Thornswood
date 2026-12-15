@@ -195,6 +195,15 @@ const TOOLS = {
 };
 
 /*
+  THE BENCH TRADES THAT NEED NO TOOL. Patrick, 15 Dec 2026: the Mage, whose
+  bench is the writing desk (tomes, #8434), needs no tool; #3162's rule that
+  each bench trade has its own tool holds for every other one. A row its
+  owner has no TOOLS entry for asks for nothing (benchToolKey), so this list
+  only says which trades are meant to be that way.
+*/
+const NO_TOOL_TRADES = ['mage'];
+
+/*
   NO TOOL IS HANDED OUT AGAIN. Until 21 September a seam, a block, a kiln or a
   plot handed a free tool to anybody with none, once every TOOL_AGAIN_HOURS
   (twelve), through offerTool. Patrick, that day: tools come from a smith, and
