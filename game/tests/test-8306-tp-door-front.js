@@ -91,9 +91,10 @@ function rig() {
   const b = src.indexOf('\n  function round1(', a);
   if (a < 0 || b < 0) { return null; }
   const fn = new Function(
-    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',
+    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',
     src.slice(a, b) + '\nreturn { findPlace: findPlace };');
-  return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, { cellToHold: {}, capitals: {} },
+  // No site in this fixture has a code (#8931), so none goes after a name.
+  return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, {}, { cellToHold: {}, capitals: {} },
     {}, function (d) { return IDS[d] || 0; },
     {
       lookupEspmRecordById: function (id) {
