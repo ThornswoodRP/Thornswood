@@ -907,7 +907,8 @@ def main():
     # Last's verified door edits retain the placement and may disable an old
     # bar. Measure the world as if the original obstacles were still present.
     # Floor items and hold-only resources switched off by Last are counted
-    # separately. Any unaccounted placement stops the measurement.
+    # separately, and the Elysium Estate's displays it switches off are named
+    # one by one. Any unaccounted placement stops the measurement.
     door_fields = ('gatesUnlocked', 'riftwealdUnlocked', 'claimableDoorsUnlocked',
                    'authoredDoorsUnlocked', 'authoredDoorsDirectActivation')
     door_edits = {ref for key in door_fields for ref in (lo_doc.get(key) or [])}
@@ -915,6 +916,8 @@ def main():
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
     floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+    # The Elysium Estate's display controls, switched off by name (#8804).
+    displays_off = set((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or [])
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
@@ -933,6 +936,7 @@ def main():
         seen_live = set()
         gate_off = lo_doc.get('ysgramorGateOff')
         seen_gate = False
+        seen_displays = set()
         for fid, flags in placed:
             i = fid >> 24
             desc = '%x:%s' % (fid & 0xFFFFFF, pl.masters[i]) if i < len(pl.masters) else None
@@ -954,6 +958,9 @@ def main():
                 if desc == gate_off and not seen_gate:
                     seen_gate = True
                     continue
+                if desc in displays_off and desc not in seen_displays:
+                    seen_displays.add(desc)
+                    continue
                 off += 1
                 continue
             named.append(desc or '%08X (its own)' % fid)
@@ -970,6 +977,10 @@ def main():
             return 1
         if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
             print('STOP. %s is missing the disabled Ysgramor gate.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and seen_displays != displays_off:
+            print('STOP. %s does not switch off the recorded Elysium Estate displays (%s); rebuild it first.'
+                  % (n, ', '.join(sorted(displays_off - seen_displays)[:6])))
             return 1
         if n == 'Thornswood-Last.esp' and seen_live != other_live:
             print('STOP. %s is missing active placements (%s).' % (n, ', '.join(sorted(other_live - seen_live))))
