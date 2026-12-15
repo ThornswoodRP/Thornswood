@@ -211,7 +211,7 @@ makes them on your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and
-`animationsetdatasinglefile.txt` are Skyrim's own, by Bethesda Game Studios,
+`animationsetdatasinglefile.txt` are Skyrim's own, from the game itself,
 with the animation patches of Precision and True Directional Movement, both by
 Ersh, merged in by Pandora Behaviour Engine+, by the Pandora Behaviour Engine
 Team. Thornswood runs the collection's Pandora once to make them and they come
@@ -228,7 +228,7 @@ and so are these two files.
 
 **The outfits** fitted to those bodies are built the same way, from the
 collection's BodySlide projects, each with underwear: Skyrim's, Dawnguard's
-and Dragonborn's own armour and clothes, by Bethesda Game Studios, as CBBE, by
+and Dragonborn's own armour and clothes, from the game itself, as CBBE, by
 Ousnius, Caliente and Jeir, refits them, four of them as the Unofficial Skyrim
 Special Edition Patch, by the Unofficial Patch Project, fixed them; the 3BA
 refits and Common Clothes and Armors, by Franklin Zunge and thetrader, in

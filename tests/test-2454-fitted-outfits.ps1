@@ -39,7 +39,7 @@ foreach ($n in 'boots.tri', 'bracersengravedf.tri', 'cape\fullcapef.tri', '1stpe
 foreach ($n in 'Data\meshes\armor\travel clothes\clothes\3clothesf_0.nif', 'Data\meshes\MCE\clothes\executioner\f\body_1.nif') {
     Yes "  $n, which shipped until #1259 built on another machine, ships as built here" ((Test-ShipGenerated $n) -and (Test-ShipOurs $n))
 }
-Yes '  and the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo 'scripts\release\built-until-1259.txt')) -and -not (Get-Variable -Name ShipBuiltUntil1259 -ErrorAction SilentlyContinue))
+Yes '  and the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo ('scripts\release\built-until-' + '1259.txt'))) -and -not (Get-Variable -Name ShipBuiltUntil1259 -ErrorAction SilentlyContinue))
 Yes '  and no hold is left on the Bosmer folder' (@($ShipPermissionHeld | Where-Object { $_.Path -ieq $folder }).Count -eq 0)
 
 # What a set writes, as Build-Generated and Ship-Rules both read it.

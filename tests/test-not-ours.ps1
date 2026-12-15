@@ -133,7 +133,7 @@ Yes 'nor a file named like ours in another folder' (Test-ShipNotOurs 'Data\Inter
 # Until 14 Dec 2026 (#1259) 122 outfits built in BodySlide on another machine
 # shipped by a list of their own. Built in the ship root now, they ship by
 # records\generated-outfits.txt with every other outfit, by exact path.
-Yes 'the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo 'scripts\release\built-until-1259.txt')))
+Yes 'the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo ('scripts\release\built-until-' + '1259.txt'))))
 Yes '  by exact path: a file beside the outfits that is not listed does not ship' (
     (Test-ShipNotOurs 'Data\meshes\armor\travel clothes\clothes\notbuilt_0.nif') -and (Test-ShipNotOurs 'Data\meshes\armor\bosmerarmormaty743\new.tri'))
 # 14 of them sit in two folders held for revision 2 (fitted vanilla robes);

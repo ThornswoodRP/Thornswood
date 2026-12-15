@@ -696,7 +696,7 @@ if ($FromFeed -and $revMoveFrom) {
     }
     Say '  the last release''s, unchanged, as the collection is' 'DarkGray'
 } elseif ($GameDir) {
-    $outfitsHere = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-outfits-' + [guid]::NewGuid().ToString('N') + '.txt')
+    $outfitsHere = & (Join-Path $Here 'Get-ScratchDir.ps1') ('thornswood-outfits-' + [guid]::NewGuid().ToString('N') + '.txt')
     try {
         $global:LASTEXITCODE = 0
         & (Join-Path $Here '..\mods\Build-Generated.ps1') -Root $Root -DryRun -OutfitList $outfitsHere -NoPause
