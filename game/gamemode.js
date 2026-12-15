@@ -76514,6 +76514,9 @@ module.exports = {
   var DONE_KEPT = 200;
   var NAME_EVERY_MS = 10000;
   var PACK_MOST = 400;
+  // Gold, Skyrim.esm's 0xF, by its base id as the other blocks count it, so
+  // no gold descriptor is named outside the one mint (tests/test-one-mint.js).
+  var GOLD_BASE = 0x0000000F;
 
   function llog() {
     var a = ['[thornswood staff live]'];
@@ -76593,7 +76596,10 @@ module.exports = {
     }
     if (!pid || !actor) { return { ok: false, said: 'Profile ' + pid + ' is not in the world.' }; }
     var prop = g.__thornswoodProperty;
-    var inv = read(actor, 'inventory') || { entries: [] };
+    // Read through mp.get by name, as every pack is (tests/test-one-mint.js).
+    var inv = null;
+    try { inv = mp.get(actor, 'inventory'); } catch (errInv) { inv = null; }
+    inv = inv || { entries: [] };
     var entries = Array.isArray(inv.entries) ? inv.entries : [];
     var pack = [];
     var gold = 0;
@@ -76604,7 +76610,7 @@ module.exports = {
       var base = Number(e.baseId) || 0;
       var record = '';
       try { record = String(mp.getDescFromId(base) || ''); } catch (err) { record = ''; }
-      if (record.toLowerCase() === 'f:skyrim.esm') { gold += count; }
+      if (base === GOLD_BASE) { gold += count; }
       var name = '';
       try { name = prop && typeof prop.itemName === 'function' ? String(prop.itemName(e) || '') : ''; } catch (err2) { name = ''; }
       pack.push({ name: name || record || 'something', record: record, count: count, worn: !!(e.worn || e.wornLeft) });
