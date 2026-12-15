@@ -436,6 +436,9 @@ link, and the old line goes.
 - **Each bench trade needs its own tool**, which wears out after 50 uses
   like a gathering tool. 22 Oct 2026,
   [#3162](https://github.com/EvilPatrick06/Thornswood/issues/3162#issuecomment-6335273122).
+- **The Mage needs no tool** for its bench, the writing desk: the one bench
+  trade the rule above leaves out. 15 Dec 2026, Patrick's answer in the
+  Claude Code session.
 - **Crafting takes small 1 s, medium 5 s, large 15 s**, with an animation;
   moving away stops it. 22 Oct 2026,
   [#3161](https://github.com/EvilPatrick06/Thornswood/issues/3161#issuecomment-6335273338).
