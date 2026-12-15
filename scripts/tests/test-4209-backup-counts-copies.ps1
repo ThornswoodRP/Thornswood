@@ -93,7 +93,7 @@ try {
     . (Join-Path (Split-Path -Parent $script) 'Protect-BackupZip.ps1')
     $made = Join-Path $work 'made'
     $null = New-Item -ItemType Directory -Force -Path (Join-Path $made 'game\world\changeForms')
-    [IO.File]::WriteAllText((Join-Path $made 'game\world\changeForms\0.json'), '{"formDesc":"ff000a01","profileId":5001,"isDeleted":false}')
+    [IO.File]::WriteAllText((Join-Path $made 'game\world\changeForms\0.json'), '{"formDesc":"a01","profileId":5001,"isDeleted":false}')
     $madeZip = Join-Path $work 'made.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($made, $madeZip)
