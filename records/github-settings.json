@@ -21,6 +21,7 @@
     "AZURE_SIGNING_CLIENT_ID",
     "AZURE_SIGNING_TENANT_ID",
     "BUILD_RUNNER",
+    "CONTENT_DEV_NEWEST",
     "WATCH_OUTSIDE"
   ],
   "environments": {
