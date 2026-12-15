@@ -69,7 +69,7 @@ function Get-ThornswoodOnBoxHoldScript { param($Run) '' }
     $stage = Join-Path $work 'stage'
     $forms = Join-Path $stage 'game\world\changeForms'
     $null = New-Item -ItemType Directory -Force -Path $forms
-    [IO.File]::WriteAllText((Join-Path $forms '0.json'), '{"formDesc":"ff000a01","profileId":5001,"isDeleted":false}')
+    [IO.File]::WriteAllText((Join-Path $forms '0.json'), '{"formDesc":"a01","profileId":5001,"isDeleted":false}')
     $zip = Join-Path $work 'made.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
