@@ -243,8 +243,7 @@ namespace Thornswood
         ///
         /// A folder that is behind and cannot be brought up to date stops
         /// Play with WhyNot's sentence (29 November). It used to read as not
-        /// behind at all, so Play went on from the old folder and the build
-        /// of the animation and body files read the old folder's record.
+        /// behind at all, so Play went on from the old folder.
         /// </summary>
         static async Task<bool> OwnGameRefreshIfDue()
         {
@@ -279,9 +278,7 @@ namespace Thornswood
             {
                 // Behind, and nothing here can bring it up to date: the game
                 // would start from what Vortex deployed before, or into
-                // another folder, and the animation and body files would be
-                // judged on that folder's record (OwnGame.Behind, 29
-                // November). Said with what stops it, as Scan says it.
+                // another folder (OwnGame.Behind, 29 November). Said with what stops it, as Scan says it.
                 Log("Not starting: " + OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot);
                 return true;
             }

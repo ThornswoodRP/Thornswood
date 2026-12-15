@@ -922,6 +922,27 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **Thornswood's animation, body and outfit files are built once, on the
+  machine that ships, and every release carries them; no person's computer
+  builds them.** Pandora's behaviour files, the six covered bodies, and every
+  outfit of the collection's BodySlide projects fitted to them
+  (records\generated.json). "every pc does not keep building, we do it". This
+  replaces the choice of 27 Oct 2026 that every launcher builds them before
+  Play ([#3715](https://github.com/ThornswoodRP/Thornswood/issues/3715)).
+  The body and outfit authors (CBBE, CBBE 3BA, Common Clothes and Armors,
+  Immersive Armours) said yes to Patrick, by word or in messages, not yet in
+  writing. 14 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **The built files made from Bethesda's own files ship anyway, on Patrick's
+  decision as owner, with no leave from Bethesda:** the behaviour files
+  (Skyrim's graphs with Precision's and True Directional Movement's patches
+  merged in, which Ersh did not give leave for either) and the refits of
+  Skyrim's, Dawnguard's and Dragonborn's own armour and clothes. Only in the
+  packs the launcher downloads, for people whose own Skyrim it has already
+  checked; never in the repository, never on Nexus, never on the site. This is
+  the one exception to CONTRIBUTING's "Bethesda's files" rule
+  (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,

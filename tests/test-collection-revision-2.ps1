@@ -200,9 +200,11 @@ Yes 'every held folder or file is named on a Held row of the loose files table' 
     $leaf = $leaf.Substring($leaf.LastIndexOf('\') + 1)
     -not @($heldRows | Where-Object { $_.Contains($leaf) }).Count }).Count -eq 0)
 $builtRows = 0
-foreach ($r in @($loose | Where-Object { $_ -match '\*\*Ours for now \(#1259\)\*\*' })) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $builtRows += [int]$c } }
-Yes ('the rows kept as ours until #1259 count the BodySlide builds Ship-Rules lists ({0} and {1})' -f $builtRows, $ShipBuiltUntil1259.Count) (
-    $builtRows -gt 0 -and $builtRows -eq $ShipBuiltUntil1259.Count)
+foreach ($r in @($loose | Where-Object { $_ -match '\*\*Built and shipped \(#4571\)\*\*' })) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $builtRows += [int]$c } }
+# The 122 kept as ours until #1259 are built and shipped since 14 Dec 2026, among
+# the outfits records\generated-outfits.txt lists.
+Yes ('the rows built and shipped since #4571 are the 122 kept as ours until #1259, among {0} outfits Ship-Rules ships' -f $ShipGeneratedOutfitFiles.Count) (
+    $builtRows -eq 122 -and $ShipGeneratedOutfitFiles.Count -gt $builtRows -and $loose -notmatch 'Ours for now \(#1259\)')
 $counted = 0
 foreach ($r in $loose) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $counted += [int]$c } }
 Yes ('the loose files table counts the 424 files measured on 29 September ({0})' -f $counted) ($counted -eq 424)

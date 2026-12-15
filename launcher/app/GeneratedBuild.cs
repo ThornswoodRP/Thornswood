@@ -14,14 +14,16 @@ using Microsoft.Win32.SafeHandles;
 namespace Thornswood
 {
     /// <summary>
-    /// Builds Thornswood's animation and body files (Pandora Behaviour Engine+'s
-    /// behavior files and BodySlide's bodies) in a Thornswood game folder, and
-    /// records them (Generated.cs). Issue #1247, and since 27 Oct 2026 #3715:
-    /// the launcher runs this on each computer (GeneratedHere.cs) instead of a
-    /// release carrying what the shipping machine built, because what Pandora
-    /// and BodySlide make is the game's graphs and other people's bodies, which
-    /// Thornswood has no right to hand on (THIRD-PARTY.md). Never writes into
-    /// the Steam copy.
+    /// Builds Thornswood's animation, body and outfit files (Pandora Behaviour
+    /// Engine+'s behavior files, BodySlide's bodies and the outfits fitted to
+    /// them) in a Thornswood game folder, and records them (Generated.cs).
+    /// Issue #1247. From 27 Oct 2026 (#3715) every launcher ran this before
+    /// Play; Patrick, 14 Dec 2026: "every pc does not keep building, we do
+    /// it". So it runs once, on the machine that ships, in the ship root
+    /// (Ship.ps1, through scripts\mods\Build-Generated.ps1 -OnlyIfStale), and
+    /// every release carries what it built (Ship-Rules.ps1
+    /// Test-ShipGenerated). No launcher runs it. Never writes into the Steam
+    /// copy.
     ///
     /// WHY PANDORA AND NOT NEMESIS. Measured 29 Sep on the shipping machine:
     /// Nemesis -generate sat for seven minutes on 0.09 s of processor time,
@@ -39,9 +41,12 @@ namespace Thornswood
     ///      is not one the launcher made, and when it could be the Steam copy
     ///      or any folder Vortex deploys into.
     ///   2. Checks the build list: Pandora and the patches are in this folder,
-    ///      and every BodySlide set it names keeps to the body rules. Each set
-    ///      is built at its own slider defaults, written out as a preset that
-    ///      names every slider, and nothing that shapes the breasts, the seat,
+    ///      and every BodySlide set it names, or every set of the outfit
+    ///      projects it names (one set for each file, Generated.Outfits),
+    ///      keeps to the body rules. Each set is built at its own slider
+    ///      defaults: a body from a preset that names every slider, the
+    ///      outfits from one preset that names only their underwear zaps, at
+    ///      0. Nothing that shapes the breasts, the seat,
     ///      the genitals or the nipples may do anything (issue #1004), no zap
     ///      may take the underwear off (issue #405), and no RaceMenu morph file
     ///      is built (BodySlide is never given --trimorphs).
@@ -76,8 +81,8 @@ namespace Thornswood
     ///      brought, and records nothing while one is nude (#405).
     ///   9. Writes Profile\OwnGame\generated.txt: each file it made, with its
     ///      sha256, and what it was built from. The launcher keeps those files
-    ///      as Thornswood's (OwnGameKinds.cs), and nothing ships them
-    ///      (Ship-Rules.ps1 $ShipGeneratedPatterns).
+    ///      as Thornswood's (OwnGameKinds.cs), and Ship packs them
+    ///      (Ship-Rules.ps1 Test-ShipGenerated).
     ///
     /// Every refusal is a GeneratedStop with the sentence to show: Code 1, or 3
     /// when the folder is in use. scripts\mods\Build-Generated.ps1 runs this
@@ -94,6 +99,15 @@ namespace Thornswood
         public GeneratedList List;
         /// <summary>Checks everything and says what it would run, and writes nothing.</summary>
         public bool DryRun;
+        /// <summary>
+        /// Where to write every file the outfit sets build (records\generated-outfits.txt),
+        /// once they are planned, or empty for nowhere. Ship-Rules.ps1 ships
+        /// what that list names as Thornswood's (Test-ShipGenerated), and Ship
+        /// stops when a build made a different list.
+        /// </summary>
+        public string OutfitListPath = "";
+        /// <summary>Builds only when the record is missing or stale (Generated.State); a current folder is left as it is. Ship asks this way.</summary>
+        public bool OnlyIfStale;
         /// <summary>How long each tool may run before it is stopped and the build refused.</summary>
         public int Minutes = 30;
         /// <summary>
@@ -111,8 +125,7 @@ namespace Thornswood
         /// <summary>
         /// What has the folder open, one line each; none or null when nothing
         /// does. Asked before anything is written and again before the record.
-        /// Null asks nothing: the launcher builds only from Play and Fix, with
-        /// the game closed and the folder to itself (OwnGame.Alone).
+        /// Null asks nothing: a caller that already holds the folder to itself.
         /// </summary>
         public Func<string[]> InUse;
 
@@ -129,6 +142,8 @@ namespace Thornswood
             public List<BodySlideValue> Values;
             public bool Outfit;
             public List<string> Expect;
+            /// <summary>Built from a group and preset of its own, naming every slider: a body, or an outfit records\generated.json moves a slider of. Every other outfit is built in one group whose preset names only the underwear zaps, at 0, so each is at its own defaults.</summary>
+            public bool OwnPreset;
         }
 
         void Line(string m, string c) { if (Say != null) Say(m, c); }
@@ -196,8 +211,20 @@ namespace Thornswood
             Line("  " + List.Path, "DarkGray");
             if (List.Patches.Count > 0) FindPandora();
             PlanSets();
+            if (OutfitListPath.Length > 0)
+            {
+                List<string> l = OutfitOutputs();
+                var text = new StringBuilder();
+                text.Append("# Every file the outfit sets of records\\generated.json build, made by\r\n");
+                text.Append("# scripts\\mods\\Build-Generated.ps1 -WriteOutfitList from the collection's\r\n");
+                text.Append("# BodySlide projects. Ship-Rules.ps1 ships each as Thornswood's (Test-ShipGenerated),\r\n");
+                text.Append("# and Ship stops when the ship root built a different list. Patrick, 14 Dec 2026.\r\n");
+                foreach (string rel in l) text.Append(rel).Append("\r\n");
+                File.WriteAllText(OutfitListPath, text.ToString(), new UTF8Encoding(false));
+                Line(string.Format(CultureInfo.InvariantCulture, "  wrote the {0:n0} outfit files to {1}", l.Count, OutfitListPath), "Green");
+            }
             GeneratedInputs inputs = Generated.Inputs(Root, List);
-            Line(string.Format(CultureInfo.InvariantCulture, "  built from {0:n0} of Vortex's files for Pandora and {1:n0} for BodySlide, and the mod list",
+            Line(string.Format(CultureInfo.InvariantCulture, "  built from {0:n0} of Vortex's files for Pandora and {1:n0} for BodySlide",
                 inputs.BehaviorFiles, inputs.BodySlideFiles), "DarkGray");
 
             if (DryRun)
@@ -206,13 +233,29 @@ namespace Thornswood
                 if (List.Patches.Count > 0)
                     Line("  a copy of " + Path.GetDirectoryName(pandoraExe) + " in the work folder: " + Quote(Path.GetFileName(pandoraExe)) +
                          " --tesv " + Quote(game) + " -o <a folder of its own> --auto_run --auto_close, with the patches " + string.Join(" ", List.Patches.ToArray()), "White");
+                int outfitsShared = 0;
                 for (int i = 0; i < sets.Count; i++)
-                    Line("  " + Quote(bsExe) + " --groupbuild " + Quote(GroupOf(i)) + " --targetdir <a folder of its own> --preset " + Quote(GroupOf(i)), "White");
+                    if (sets[i].OwnPreset) Line("  " + Quote(bsExe) + " --groupbuild " + Quote(GroupOf(i)) + " --targetdir <a folder of its own> --preset " + Quote(GroupOf(i)), "White");
+                    else outfitsShared++;
+                if (outfitsShared > 0)
+                    Line("  " + Quote(bsExe) + " --groupbuild " + Quote(OutfitGroup) + " --targetdir <a folder of its own> --preset " + Quote(OutfitGroup) +
+                         ", for " + outfitsShared.ToString(CultureInfo.InvariantCulture) + " outfit sets", "White");
                 GeneratedState state = Generated.State(Root, List);
                 if (state.Current) Line("  the files in the folder are already current", "Green");
                 else foreach (string w in state.Why) Line("  out of date: " + w, "Yellow");
                 Line("  dry run: nothing was copied, set, started or recorded", "Yellow");
                 return 0;
+            }
+
+            if (OnlyIfStale)
+            {
+                GeneratedState now = Generated.State(Root, List);
+                if (now.Current)
+                {
+                    Line("  the files in the folder are already current, so nothing was built", "Green");
+                    return now.Record.Files.Count;
+                }
+                foreach (string w in now.Why) Line("  out of date: " + w, "Yellow");
             }
 
             workDir = Path.Combine(ownDir, "build-generated");
@@ -355,43 +398,93 @@ namespace Thornswood
 
         void PlanSets()
         {
-            // The bodies first, then the outfits fitted to them (#2454): one
-            // group each, every one at its defaults and under the same rules.
-            var wanted = new List<KeyValuePair<string, bool>>();
-            foreach (string s in List.Sets) wanted.Add(new KeyValuePair<string, bool>(s, false));
-            foreach (string s in List.Outfits) wanted.Add(new KeyValuePair<string, bool>(s, true));
-            if (wanted.Count == 0) return;
+            // The bodies first, each in a group of its own, then the outfits
+            // fitted to them (#2454): every one at its defaults and under the
+            // same rules.
+            if (List.Sets.Count == 0 && List.Outfits.Count == 0 && List.OutfitProjects.Count == 0) return;
             if (!File.Exists(bsExe))
                 throw new GeneratedStop("BodySlide is not in this folder (" + bsExe + "). It comes with the collection: deploy it in Vortex and bring the folder up to date in the launcher.");
+            string setsDir = Path.Combine(bsDir, "SliderSets");
             var bad = new List<string>();
-            foreach (var w in wanted)
+            foreach (string name in List.Sets)
             {
-                BodySlideSet set = Generated.Set(Path.Combine(bsDir, "SliderSets"), w.Key);
-                List<string> expect = Generated.SetOutputs(set);
-                if (w.Value)
-                    foreach (string e in expect)
-                        if (Generated.IsBodyPath(e))
-                            throw new GeneratedStop("The outfit set '" + w.Key + "' writes a body (" + e + "). Bodies are built from bodyslide.sets only. Nothing was built.");
-                Dictionary<string, Dictionary<string, double>> moves;
-                if (!List.Sliders.TryGetValue(w.Key, out moves)) moves = null;
-                List<BodySlideValue> values = Generated.Values(set, moves);
-                bad.AddRange(Generated.Rules(set, values, moves));
-                sets.Add(new Planned { Set = set, Values = values, Outfit = w.Value, Expect = expect });
+                BodySlideSet set = Generated.Set(setsDir, name);
+                Plan(set, false, bad);
                 var zaps = new List<string>();
                 foreach (BodySlideSlider sl in set.Sliders) if (sl.Zap) zaps.Add(sl.Name);
                 Line(string.Format(CultureInfo.InvariantCulture, "  BodySlide, '{0}' ({1}): shapes {2}; {3} sliders at their defaults{4}",
-                    w.Key, Path.GetFileName(set.File), string.Join(", ", set.Shapes.ToArray()), set.Sliders.Count,
+                    name, Path.GetFileName(set.File), string.Join(", ", set.Shapes.ToArray()), set.Sliders.Count,
                     zaps.Count > 0 ? "; zaps " + string.Join(", ", zaps.ToArray()) + " as the set has them" : ""), "Green");
             }
+            // The outfits: Generated.Outfits says which, one set for each file.
+            var perProject = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var projectOrder = new List<string>();
+            int coverOn = 0;
+            foreach (BodySlideSet set in Generated.Outfits(setsDir, List))
+            {
+                if (Plan(set, true, bad)) coverOn++;
+                string f = Path.GetFileName(set.File);
+                if (!perProject.ContainsKey(f)) { perProject[f] = 0; projectOrder.Add(f); }
+                perProject[f]++;
+            }
+            foreach (string f in projectOrder)
+                Line(string.Format(CultureInfo.InvariantCulture, "  BodySlide, {0} outfit set(s) from {1}, each at its own slider defaults", perProject[f], f), "Green");
+            if (coverOn > 0)
+                Line(string.Format(CultureInfo.InvariantCulture, "  {0} of the outfit sets take the underwear off by default; the build keeps it on (issue #405)", coverOn), "Green");
             if (bad.Count > 0)
             {
-                foreach (string b in bad) Line("  " + b, "Red");
-                throw new GeneratedStop("A body would be built against the body rules (no shaping of the breasts, the seat, the genitals or the nipples, issue #1004; the underwear stays on, issue #405). Nothing was built. Change records\\generated.json.");
+                foreach (string b in bad.GetRange(0, Math.Min(20, bad.Count))) Line("  " + b, "Red");
+                if (bad.Count > 20) Line("  and " + (bad.Count - 20) + " more", "Red");
+                throw new GeneratedStop("A body or an outfit would be built against the body rules (no shaping of the breasts, the seat, the genitals or the nipples, issue #1004; the underwear stays on, issue #405). Nothing was built. Change records\\generated.json.");
             }
-            Line("  every body keeps to the rules: nothing shapes the breasts, the seat, the genitals or the nipples, the underwear stays on, and no morph file is built", "Green");
+            Line("  every body and outfit keeps to the rules: nothing shapes the breasts, the seat, the genitals or the nipples, the underwear stays on, and no morph file is built", "Green");
+        }
+
+        /// <summary>
+        /// One set planned at the values it is built with, its rule breaks
+        /// added to bad. An outfit keeps its underwear on: a zap named for it
+        /// (Generated.CoverRule) that a set takes off by default is built at
+        /// 0. Every outfit shares that value, so one preset says it for all of
+        /// them. True when that moved one.
+        /// </summary>
+        bool Plan(BodySlideSet set, bool outfit, List<string> bad)
+        {
+            List<string> expect = Generated.SetOutputs(set);
+            if (outfit)
+                foreach (string e in expect)
+                    if (Generated.IsBodyPath(e))
+                        throw new GeneratedStop("The outfit set '" + set.Name + "' writes a body (" + e + "). Bodies are built from bodyslide.sets only. Nothing was built.");
+            Dictionary<string, Dictionary<string, double>> listed;
+            if (!List.Sliders.TryGetValue(set.Name, out listed)) listed = null;
+            var moves = listed == null ? null : new Dictionary<string, Dictionary<string, double>>(listed, StringComparer.Ordinal);
+            bool cover = false;
+            if (outfit)
+                foreach (BodySlideSlider sl in set.Sliders)
+                    if (sl.Zap && Regex.IsMatch(sl.Name, Generated.CoverRule) && (sl.Big != 0 || sl.Small != 0))
+                    {
+                        if (moves == null) moves = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
+                        if (!moves.ContainsKey(sl.Name)) moves[sl.Name] = new Dictionary<string, double> { { "big", 0 }, { "small", 0 } };
+                        cover = true;
+                    }
+            List<BodySlideValue> values = Generated.Values(set, moves);
+            bad.AddRange(Generated.Rules(set, values, listed));
+            sets.Add(new Planned { Set = set, Values = values, Outfit = outfit, Expect = expect, OwnPreset = !outfit || listed != null });
+            return cover;
+        }
+
+        /// <summary>Every file the planned outfit sets build, sorted, under the game folder.</summary>
+        public List<string> OutfitOutputs()
+        {
+            var l = new List<string>();
+            foreach (Planned p in sets) if (p.Outfit) l.AddRange(p.Expect);
+            l.Sort(StringComparer.OrdinalIgnoreCase);
+            return l;
         }
 
         static string GroupOf(int i) { return "Thornswood " + (i + 1).ToString(CultureInfo.InvariantCulture); }
+
+        /// <summary>The group every outfit built at its own defaults is in.</summary>
+        const string OutfitGroup = "Thornswood outfits";
 
         static string Quote(string a)
         {
@@ -526,16 +619,41 @@ namespace Thornswood
             SetNode(paths, "SkyrimSpecialEdition", data + "\\");
             cfg.Save(cfgPath);
 
-            // One group and one preset for each set, named for Thornswood,
-            // naming every slider at the value it is built with.
+            // One group and one preset for each body (and each outfit with a
+            // slider moved), named for Thornswood, naming every slider at the
+            // value it is built with. Every other outfit goes in one more
+            // group, whose preset names only the underwear zaps, at 0: a preset
+            // that leaves a slider out builds it at that set's own default
+            // (measured 14 Dec 2026, byte for byte against presets naming every
+            // default), and one BodySlide run builds a thousand outfits in a
+            // couple of minutes where a run each took most of an hour.
             var groups = new XmlDocument();
             groups.AppendChild(groups.CreateXmlDeclaration("1.0", "UTF-8", null));
             XmlNode gRoot = groups.AppendChild(groups.CreateElement("SliderGroups"));
             var presets = new XmlDocument();
             presets.AppendChild(presets.CreateXmlDeclaration("1.0", "UTF-8", null));
             XmlNode pRoot = presets.AppendChild(presets.CreateElement("SliderPresets"));
+            var runs = new List<KeyValuePair<string, string>>();
+            XmlElement shared = null, sharedPreset = null;
+            var sharedZaps = new HashSet<string>(StringComparer.Ordinal);
+            int sharedCount = 0;
             for (int i = 0; i < sets.Count; i++)
             {
+                if (!sets[i].OwnPreset)
+                {
+                    if (shared == null)
+                    {
+                        shared = groups.CreateElement("Group"); shared.SetAttribute("name", OutfitGroup); gRoot.AppendChild(shared);
+                        sharedPreset = presets.CreateElement("Preset"); sharedPreset.SetAttribute("name", OutfitGroup); sharedPreset.SetAttribute("set", ""); pRoot.AppendChild(sharedPreset);
+                        XmlElement spg = presets.CreateElement("Group"); spg.SetAttribute("name", OutfitGroup); sharedPreset.AppendChild(spg);
+                        runs.Add(new KeyValuePair<string, string>(OutfitGroup, ""));
+                    }
+                    XmlElement sm = groups.CreateElement("Member"); sm.SetAttribute("name", sets[i].Set.Name); shared.AppendChild(sm);
+                    sharedCount++;
+                    foreach (BodySlideSlider sl in sets[i].Set.Sliders)
+                        if (sl.Zap && Regex.IsMatch(sl.Name, Generated.CoverRule)) sharedZaps.Add(sl.Name);
+                    continue;
+                }
                 string gname = GroupOf(i);
                 XmlElement g = groups.CreateElement("Group"); g.SetAttribute("name", gname); gRoot.AppendChild(g);
                 XmlElement mem = groups.CreateElement("Member"); mem.SetAttribute("name", sets[i].Set.Name); g.AppendChild(mem);
@@ -550,6 +668,21 @@ namespace Thornswood
                         ss.SetAttribute("value", (size == "big" ? v.Big : v.Small).ToString(CultureInfo.InvariantCulture));
                         p.AppendChild(ss);
                     }
+                runs.Add(new KeyValuePair<string, string>(gname, "'" + sets[i].Set.Name + "'"));
+            }
+            if (sharedPreset != null)
+            {
+                var zapNames = new List<string>(sharedZaps);
+                zapNames.Sort(StringComparer.Ordinal);
+                foreach (string z in zapNames)
+                    foreach (string size in new[] { "big", "small" })
+                    {
+                        XmlElement ss = presets.CreateElement("SetSlider");
+                        ss.SetAttribute("name", z);
+                        ss.SetAttribute("size", size);
+                        ss.SetAttribute("value", "0");
+                        sharedPreset.AppendChild(ss);
+                    }
             }
             Directory.CreateDirectory(Path.Combine(bsDir, "SliderGroups"));
             Directory.CreateDirectory(Path.Combine(bsDir, "SliderPresets"));
@@ -560,8 +693,9 @@ namespace Thornswood
             string stageData = Path.Combine(stageRoot, "Data");
             Directory.CreateDirectory(stageData);
             Dictionary<string, string> before = Snap();
-            for (int i = 0; i < sets.Count; i++)
-                RunTool(bsExe, new[] { "--groupbuild", GroupOf(i), "--targetdir", stageData, "--preset", GroupOf(i) }, "BodySlide ('" + sets[i].Set.Name + "')");
+            foreach (var run in runs)
+                RunTool(bsExe, new[] { "--groupbuild", run.Key, "--targetdir", stageData, "--preset", run.Key },
+                    "BodySlide (" + (run.Key == OutfitGroup ? sharedCount.ToString(CultureInfo.InvariantCulture) + " outfit sets" : run.Value) + ")");
             List<string> changed = Changed(before, Snap());
             NoWriteThrough(changed, "BodySlide");
             var stray = new List<string>();

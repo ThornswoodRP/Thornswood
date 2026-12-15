@@ -112,10 +112,8 @@ title, an animated WebP made from `launcher\launcher-header.mp4`, which stays
 in the repository as its source and is not built in), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
-depot manifests (no Bethesda file is in it), `ui-gone.json`, the Daedric
-menu set and unused fork assets a refresh must not copy back, and
-`generated.json`, the build list of the animation and body files the launcher
-makes on each computer (#3715). `logo-dev.png` is the emblem the dev
+depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
+menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
 build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
@@ -1137,15 +1135,12 @@ no licence this file can name.
   fix) shipped until collection revision 2 carried them
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
-  it (#2298), and 122
-  outfit meshes built in BodySlide on another machine (the travel clothes and
-  More Craftable Equipment's executioner) ship as ours for now, until
-  Thornswood builds them itself from the collection's BodySlide projects
-  (#1259, #2454, `scripts\release\built-until-1259.txt`). The 18 Bosmer
-  armour morphs leave in the next release, and nothing built from Immersive
-  Armors is handed on: it is used as-is through the collection (Patrick,
-  17 Oct, #2454). What each mod's page permits for that built output is in
-  `records\asset-provenance.json`. Packs
+  it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
+  travel clothes and More Craftable Equipment's executioner) that shipped as
+  ours until 14 Dec 2026 are built in the ship root now with the rest of the
+  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  armour morphs left in the release after 17 Oct (#2454). What each mod's page
+  permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
   rest until they are scrubbed.
 - Bethesda's `MarketplaceTextures.bsa` went out in every pack and in the
@@ -1155,23 +1150,37 @@ no licence this file can name.
 
 ## Built here from other people's work: behaviors and bodies
 
-The launcher builds 45 files on each computer, in Thornswood's own game
-folder, before Play and from Fix, with the collection's own Pandora and
-BodySlide, from the recipe in `records\generated.json`, which is compiled into
-it (`launcher\app\GeneratedBuild.cs` and `GeneratedHere.cs`, #1247, #3715).
-No pack and no installer carries them since 27 October 2026 (Patrick, option
-A on #3715: "The launcher makes all 45 files on each computer"): Ship-Rules.ps1
-names them (`$ShipGeneratedBodyFiles` and `$ShipGeneratedPatterns`,
-`Test-ShipGenerated`) as built on each computer, never shipped and never
-listed as removed. Until then every release carried them, as the shipping
-machine built them, and every one of them is made from somebody else's work.
-What follows is whose. Read on 27 October 2026 (#3715) from the installer on
-thornswood.net (76,735,000
-bytes, sha256 starting eefa15c5, payload built 26 October 18:24 UTC): the same
-45 files and 18,928,662 bytes the 18 October installer carried.
-`tests\fixtures\3715-generated.txt` lists each with its sha256. Which mod
-deploys each slider set, patch and Pandora was read from the collection's
-Vortex deployment record of 21 October.
+The machine that ships builds these files once, in the ship root, with the
+collection's own Pandora and BodySlide, from the recipe in
+`records\generated.json` (`launcher\app\GeneratedBuild.cs`, run by
+`scripts\mods\Build-Generated.ps1` from `Ship.ps1`, #1247), and every pack
+the launcher downloads carries them as Thornswood's (Ship-Rules.ps1
+`Test-ShipGenerated`; Patrick, 14 Dec 2026: "every pc does not keep building,
+we do it", #4571). They are the 45 behavior files and bodies below and the
+1,481 outfit files `records\generated-outfits.txt` lists. They are never in
+this repository and never on Nexus. From 27 October 2026 (option A on #3715)
+until then every launcher built the 45 on each computer and no release carried
+them; before that every release carried them as the shipping machine built
+them.
+
+Every one of them is made from somebody else's work. The body and outfit
+authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
+yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
+yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
+Craftable Equipment go out under their own open licences. The files made from
+Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
+decision as owner, with no leave from Bethesda, and only in the launcher's
+packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
+behavior files, and the Unofficial Skyrim Special Edition Patch's part of four
+outfit sets, whose makers were not asked.
+
+What follows is whose. The 45 were read on 27 October 2026 (#3715) from the
+installer on thornswood.net (76,735,000 bytes, sha256 starting eefa15c5,
+payload built 26 October 18:24 UTC), the same 45 files and 18,928,662 bytes the
+18 October installer carried. `tests\fixtures\3715-generated.txt` lists each
+with its sha256. Which mod deploys each slider set, patch and Pandora was read
+from the collection's Vortex deployment record of 21 October.
 
 - **Behavior files, 39 files, 10,543,930 bytes.** 18 behavior files in
   `Data\meshes\actors\character\behaviors`, 17 in
@@ -1223,15 +1232,26 @@ Vortex deployment record of 21 October.
   BodySlide, credited on the public credits page. LICENSE's all rights
   reserved does not cover them.
 
+- **The outfits, 1,481 files.** BodySlide builds every set of the
+  collection's outfit projects that `records\generated.json` names, at each
+  set's own slider defaults with the underwear kept on (#405), one set for
+  each file: CBBE's refits of Skyrim's, Dawnguard's and Dragonborn's own
+  armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
+  over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
+  Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
+  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
+  Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
+  BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
+
 The Permissions and credits sections of 30174, 198, 72347, 51614 and 133232
 were read on 27 October 2026 on One, in a signed-in browser, onto #3715 (Nexus
 answers a cloud session with a Cloudflare 403, and its API has no permissions
 field).
 `records\asset-provenance.json` has an entry for each group, and
-`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built on
-each computer, and every file in the stand-in record, to an entry there. Made
-on each computer, nothing of theirs leaves anybody's machine, the way the
-files below are made from the person's own game.
+`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built,
+every outfit file `records\generated-outfits.txt` lists, and every file in the
+stand-in record, to an entry there.
 
 ## Bethesda's own files, made on each machine
 
@@ -1748,12 +1768,16 @@ beside its `___systemPolyfill.js`.
 ## What is still missing
 
 - The packs and the installer published up to 27 October 2026 carry the 39
-  behavior files and the four women's body meshes, which nothing lets
+  behavior files and the four women's body meshes, which nothing then let
   Thornswood hand on ("Built here from other people's work: behaviors and
-  bodies"; CBBE's terms disallow distribution without permission). Since
-  #3715 the launcher makes them on each computer and no new release carries
-  them; the installer on thornswood.net carries them until the first main
-  release after #3715 replaces it.
+  bodies"; CBBE's terms disallow distribution without permission). From
+  #3715 the launcher made them on each computer; the installer on
+  thornswood.net carried them until the first main release after #3715
+  replaced it. Since 14 Dec 2026 every pack carries them again, on the
+  authors' word and Patrick's decision (#4571).
+- The authors' yes for the bodies and outfits (CBBE, CBBE 3BA, Common Clothes
+  and Armors, Immersive Armours) is not written down yet. Patrick keeps their
+  messages; `records\asset-provenance.json` cites them once he says where.
 - The client record (`595d2997`) was measured before #3751, so
   `records\client-licences.json` has no `libraries`, and the notices of
   npm-eventemitter3-5.0.1, papyrus-vm, tilted and viet ("The other

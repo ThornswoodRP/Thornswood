@@ -469,12 +469,26 @@ elseif ($null -ne $ownCollection) {
 # 3 October. Revision 2 supplies the baseline; our packs supply subsequent
 # fishing and crafting records. Updater unshares each destination before
 # extraction, preserving Vortex staging and the independently updated channel.
-# The behavior files and bodies are built on each computer by the launcher
-# since #3715 and never ship (Ship-Rules Test-ShipGenerated), so nothing here
-# reads the generated record any more.
+# The behavior files, bodies and outfits the ship root builds are ours and
+# ship (Ship-Rules Test-ShipGenerated, 14 Dec 2026), even where Vortex
+# deploys a file of the same name, as the collection's prebuilt CBBE 3BA body
+# and Skyrim's own behaviour graphs are: the folder's copy is the one built.
+# Only what the build's own record names (Profile\OwnGame\generated.txt, one
+# "file <sha256> <path>" line each), never a file that merely fits
+# Test-ShipGenerated's patterns: another mod's loose behaviour file that
+# Pandora did not make stays the collection's and never ships.
+$builtHere = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+$builtRecord = Join-Path $ProfileDir 'OwnGame\generated.txt'
+if (-not $FromFeed -and -not $IsCollection -and (Test-Path -LiteralPath $builtRecord)) {
+    foreach ($line in [IO.File]::ReadAllLines($builtRecord)) {
+        $bm = [regex]::Match($line, '^file [0-9a-f]{64} (.+)$')
+        if ($bm.Success -and (Test-ShipGenerated $bm.Groups[1].Value)) { [void]$builtHere.Add($bm.Groups[1].Value) }
+    }
+}
 function Test-FromCollection([string]$rel) {
     if ($null -eq $vortexFiles) { return $false }
     if (Test-ThornswoodRepoPlugin $rel) { return $false }
+    if ($null -ne $builtHere -and $builtHere.Contains($rel)) { return $false }
     return $vortexFiles.Contains($rel)
 }
 # Place plugins the load order names that Vortex does not deploy under that
@@ -1603,9 +1617,7 @@ foreach ($k in @($prev.Keys)) {
     if (-not (Test-ShipNotOurs $k)) { continue }
     # Bethesda's, one machine's and backups never become hash-gone: a delete
     # must not reach Steam copies of those (#1152, #1239, #1261). Nor what the
-    # launcher builds on each computer (#3715): an install whose build made
-    # the very bytes a release once carried would lose them at every update
-    # and build them again at the next Play.
+    # ship root builds (Test-ShipGenerated): ours, and gone only as ours is.
     # Nor Thornswood-Last.esp, which the launcher makes from the recipe on
     # each computer before every Play (#2791, Test-ShipMadeFromRecipe).
     if ((Test-ShipBethesda $k) -or (Test-ShipOneMachine $k) -or (Test-ShipBackup $k) -or (Test-ShipGenerated $k) -or (Test-ShipMadeFromRecipe $k)) { continue }
@@ -1631,7 +1643,7 @@ foreach ($k in @($shippedNotOurs.Keys)) {
 # ==== thornswood nothing made here is gone ====
 # tests\test-4798-made-here-not-gone.ps1 runs this block on its own.
 #
-# What the launcher makes or builds on each computer is never gone, however it
+# What the launcher makes on each computer is never gone, however it
 # came onto the list (#4798): carried from the record before, put there by the
 # #1261 loop, or named by records\shipped-not-ours.json (RaceMenu's menu, which
 # the launcher now makes from RaceMenu's own archive). An update would delete
