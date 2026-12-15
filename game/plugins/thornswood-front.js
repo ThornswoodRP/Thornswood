@@ -9498,6 +9498,7 @@
     const what = String(a[1] || '');
     if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; return; }
     if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); return; }
+    if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
     if (what === 'menu:has 1' || what === 'menu:has 0') {
       escMenuIn = true;
       escMenuHas = what === 'menu:has 1';
@@ -9517,7 +9518,7 @@
     escPassUntil = 0;
     if (anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
     try { if (sp.browser.isFocused()) { return false; } } catch (err) { return false; }
-    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){}');
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
     return true;
   }
   // <<< esc menu: end <<<
