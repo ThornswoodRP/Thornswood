@@ -622,10 +622,10 @@ $callAt = $shipText.IndexOf("& (Join-Path `$Here 'Update-ShipRoot.ps1') -Channel
 Yes '4. Ship.ps1 runs Update-ShipRoot.ps1 for the channel''s root' ($callAt -ge 0)
 $rootAt = $shipText.IndexOf("Where.ps1') `$(if (`$Dev) { 'ShipRootDev' } else { 'ShipRoot' })")
 $vortexAt = $shipText.IndexOf("is a folder Vortex deploys into (Game\Data\vortex.deployment.json is there), so a release is never built from it")
-$genAt = $shipText.IndexOf("Head 'Animation and body files'")
+$genAt = $shipText.IndexOf("Head 'Animation, body and outfit files'")
 $pubAt = $shipText.IndexOf("Head 'Publishing'")
 Yes '4.   after it knows the root and has refused a folder Vortex deploys into' ($rootAt -ge 0 -and $vortexAt -ge 0 -and $callAt -gt $rootAt -and $callAt -gt $vortexAt)
-Yes '4.   and before the collection is asked whether it builds the animation and body files, or anything is published (Ship builds no launcher since #4825)' ($genAt -gt $callAt -and $pubAt -gt $callAt)
+Yes '4.   and before it builds the animation, body and outfit files, or anything is published (Ship builds no launcher since #4825)' ($genAt -gt $callAt -and $pubAt -gt $callAt)
 $setupText = [IO.File]::ReadAllText($setup)
 Yes '4. Setup-ShipMachine.ps1 takes -SkyrimFrom and hands it to Update-ShipRoot.ps1, not with -Check (#2603)' (
     $setupText -match '\[string\]\$SkyrimFrom' -and $setupText -match "(?s)if \(\`$Check\) \{ \`$upArgs\['Check'\] = \`$true \}\s*elseif \(\`$SkyrimFrom\) \{ \`$upArgs\['SkyrimFrom'\] = \`$SkyrimFrom \}")

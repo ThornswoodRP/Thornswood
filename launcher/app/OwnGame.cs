@@ -489,11 +489,10 @@ namespace Thornswood
         /// first start in it has not run Fix yet (#5937). Everything the
         /// install leaves to do waits on the folder: Thornswood-Last.esp and
         /// the other files made from the game, the plugin list in the
-        /// server's order, and the animation and body files. All of it is
-        /// Fix's. The make's finish runs that Fix in the same run, so the
+        /// server's order. All of it is Fix's. The make's finish runs that Fix in the same run, so the
         /// setup restarts once, at the end. The note is for a launcher that
         /// closes before that Fix has finished: an update going in, or the
-        /// launcher shut by hand while Pandora or BodySlide is building. A
+        /// launcher shut by hand. A
         /// restart of the launcher's own (Shell.RestartLauncher) is not
         /// Velopack's, so Velo.Restarted does not say it happened; this file
         /// does, and the next start the person makes runs Fix for it.
