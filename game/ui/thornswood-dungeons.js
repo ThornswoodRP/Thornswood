@@ -150,11 +150,11 @@
     if (d.said) { out += '<div class="said' + (d.ok ? '' : ' bad') + '">' + esc(d.said) + '</div>'; }
     if (d.error) { out += '<div class="said bad">' + esc(d.error) + '</div>'; }
     out += '<h3>A new dungeon</h3><p>It starts where you stand. You may hold ' + (d.max ? d.max.own : 5) + '.</p>' +
-      '<div class="line"><select name="kind">' + (d.kinds || []).map(function (k) { return '<option value="' + esc(k.key) + '">' + esc(k.name) + '</option>'; }).join('') + '</select>' +
-      '<input name="newname" maxlength="80" placeholder="Its name" data-enter="create"><button data-do="create">Make it</button></div>';
+      '<div class="line"><select name="kind" aria-label="What kind of place">' + (d.kinds || []).map(function (k) { return '<option value="' + esc(k.key) + '">' + esc(k.name) + '</option>'; }).join('') + '</select>' +
+      '<input name="newname" aria-label="Its name" maxlength="80" placeholder="Its name" data-enter="create"><button data-do="create">Make it</button></div>';
     out += '<h3>' + (d.admin ? 'Every dungeon' : 'Your dungeons') + ' (' + d.total + ')</h3>';
     if (d.admin) {
-      out += '<div class="line"><input name="search" value="' + esc(d.search) + '" placeholder="Search" data-enter="search"><button data-do="search">Search</button></div>';
+      out += '<div class="line"><input name="search" aria-label="Search" value="' + esc(d.search) + '" placeholder="Search" data-enter="search"><button data-do="search">Search</button></div>';
     }
     var sel = d.detail ? d.detail.id : '';
     out += (d.rows || []).map(function (r) { return rowHtml(r, r.id === sel); }).join('') || '<p>None yet.</p>';
@@ -202,7 +202,7 @@
     }
     out += '<h3>Enemy points (' + x.points.length + ')</h3>';
     if (draft) {
-      out += '<div class="line"><select name="role"><option value="normal">An enemy</option><option value="elite">A stronger enemy</option>' +
+      out += '<div class="line"><select name="role" aria-label="Which enemy"><option value="normal">An enemy</option><option value="elite">A stronger enemy</option>' +
         '<option value="boss">The boss</option></select><button data-do="point">Add a point where I stand</button></div>';
     }
     out += x.points.map(function (p) {
@@ -215,7 +215,7 @@
       return '<div class="line" data-row-key="' + esc(c.id) + '">' + esc(c.kind === 'barrel' ? 'A barrel' : 'A chest') + ' (' + esc(c.id) + ')' +
         (draft ? ' <button data-do="unchest" data-id="' + esc(c.id) + '">Take out</button>' : '') + '</div>';
     }).join('');
-    out += '<h3>Its enemies</h3><div class="line"><select name="theme"' + (may ? '' : ' disabled') + '>' + (d.themes || []).map(function (t) {
+    out += '<h3>Its enemies</h3><div class="line"><select name="theme" aria-label="Theme"' + (may ? '' : ' disabled') + '>' + (d.themes || []).map(function (t) {
       return '<option value="' + esc(t.id) + '"' + (t.id === x.themeId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
     }).join('') + '</select>' + (may ? '<button data-do="theme">Use this theme</button>' : '') + '</div>' +
       '<p>' + esc(x.monsters.map(function (m) { return m.name; }).join(', ')) + '. No people and no Dragon Priest; Dwemer machines only in a Dwarven ruin.</p>';
@@ -230,7 +230,7 @@
     var out = '<h3>Themes</h3>' + (d.themes || []).map(function (t) {
       return '<p data-row-key="theme-' + esc(t.id) + '">' + esc(t.name) + (t.dwarvenOnly ? ' (Dwarven ruins only)' : '') + ': ' + esc(t.monsters.join(', ')) + '</p>';
     }).join('');
-    out += '<div class="line"><input name="themeId" placeholder="theme id" maxlength="80"><input name="themeName" placeholder="Its name" maxlength="100">' +
+    out += '<div class="line"><input name="themeId" aria-label="Theme id" placeholder="theme id" maxlength="80"><input name="themeName" aria-label="Theme name" placeholder="Its name" maxlength="100">' +
       '<label><input type="checkbox" name="themeDwarven"> Dwarven ruins only</label></div><div class="line">' +
       (d.monsterChoices || []).map(function (m) { return '<label><input type="checkbox" name="mon-' + esc(m.key) + '"> ' + esc(m.name) + '</label>'; }).join('') +
       '</div><div class="line"><button data-do="themesave">Save the theme</button><button data-do="themedelete">Delete the theme</button></div>';
@@ -238,10 +238,10 @@
       var p = function (k) { var x = t[k]; return k + ' ' + Math.round(x.fillChance * 100) + '% full, ' + x.items.length + ' items, else ' + x.fallback.count + ' of ' + x.fallback.baseId.toString(16); };
       return '<p data-row-key="tier-' + t.tier + '">Tier ' + t.tier + ': ' + esc(p('chest')) + '; ' + esc(p('barrel')) + '</p>';
     }).join('');
-    out += '<div class="line"><label>Tier <input type="number" name="ltTier" min="1" max="999" step="1"></label><select name="ltKind"><option value="chest">Chest</option>' +
+    out += '<div class="line"><label>Tier <input type="number" name="ltTier" min="1" max="999" step="1"></label><select name="ltKind" aria-label="Chest or barrel"><option value="chest">Chest</option>' +
       '<option value="barrel">Barrel</option></select><label>Full % <input type="number" name="ltFill" min="0" max="100" step="1" value="90"></label>' +
       '<label>Else <input name="ltFallback" value="6f993:1" maxlength="20"></label></div>' +
-      '<div class="line"><input name="ltItems" style="width:100%" placeholder="form id:least:most:chance %, ..." maxlength="600"></div>' +
+      '<div class="line"><input name="ltItems" aria-label="Loot items" style="width:100%" placeholder="form id:least:most:chance %, ..." maxlength="600"></div>' +
       '<div class="line"><button data-do="tiersave">Save the loot tier</button></div>';
     return out;
   }

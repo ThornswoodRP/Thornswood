@@ -245,11 +245,11 @@
   }
 
   // ------------------------------------------------------------ who may --
-  function roles() { return g.__thornswoodCommandRoles || null; }
-  function isAdmin(pid) { var r = roles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
-  function isStaff(pid) { var r = roles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
+  function commandRoles() { return g.__thornswoodCommandRoles || null; }
+  function isDungeonAdmin(pid) { var r = commandRoles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
+  function isDungeonStaff(pid) { var r = commandRoles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
   /* A builder runs their own dungeon, an admin anybody's. */
-  function mayManage(pid, d) { return !!d && !!pid && (isAdmin(pid) || (d.owner && d.owner.profile === pid)); }
+  function mayManage(pid, d) { return !!d && !!pid && (isDungeonAdmin(pid) || (d.owner && d.owner.profile === pid)); }
 
   // ------------------------------------------------------------ the monster policy (dungeonThemes) --
   function dungeonTheme(kind) {
@@ -472,7 +472,7 @@
       return s;
     }
     try {
-      var doc = JSON.parse(String(raw).replace(/^﻿/, ''));
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
       if (!doc || doc.version !== 1 || !int(doc.revision) || !Array.isArray(doc.definitions) || !Array.isArray(doc.runs)) { throw new Error('not version 1'); }
       validateContent(doc.content);
       doc.definitions.forEach(validateDefinition);
@@ -1104,7 +1104,7 @@
       name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (!name) { throw new Error('Give the dungeon a name.'); }
       var all = Array.from(engine.definitions.values());
-      if (all.filter(function (d) { return d.owner && d.owner.profile === pid; }).length >= MAX_OWN && !isAdmin(pid)) {
+      if (all.filter(function (d) { return d.owner && d.owner.profile === pid; }).length >= MAX_OWN && !isDungeonAdmin(pid)) {
         throw new Error('You already have ' + MAX_OWN + ' dungeons. Delete one first.');
       }
       if (all.length >= MAX_ALL) { throw new Error('The server holds as many dungeons as it may.'); }
@@ -1343,7 +1343,7 @@
   /* The package's unlockPool: a failed run, backed up whole, closed, with no reward. */
   function recover(pid, id, rev, yes) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
       if (yes !== 'yes') { throw new Error('Closing a failed run resets its progress with no reward. Say yes to go on.'); }
       var prev = definitionOf(id), run = engine.runs.get(id);
       checkRevision(prev, rev);
@@ -1362,7 +1362,7 @@
   }
   function bulk(pid, search, words) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can change many dungeons at once.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can change many dungeons at once.'); }
       var patch = {};
       words.forEach(function (w) {
         var m = /^([A-Za-z]+)=([0-9.]+)$/.exec(String(w));
@@ -1387,7 +1387,7 @@
   /* The scan, as Thornswood has it: a draft for every interior the dungeon loot block gives a tier. */
   function scan(pid) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can draft the dungeon places.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can draft the dungeon places.'); }
       var loot = g.__thornswoodDungeonLoot;
       var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
       var names = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
@@ -1417,7 +1417,7 @@
     });
   }
   function teleport(pid, actorId, id) {
-    if (!isStaff(pid)) { throw new Error('Only staff can go straight to a dungeon.'); }
+    if (!isDungeonStaff(pid)) { throw new Error('Only staff can go straight to a dungeon.'); }
     var d = definitionOf(id);
     var to = d.segments[0] ? { cell: d.segments[0].cell, pos: d.segments[0].center } : d.home && d.home.pos ? d.home : null;
     if (!to) { throw new Error('That dungeon has no point to go to yet.'); }
@@ -1429,7 +1429,7 @@
   // ------------------------------------------------------------ themes and loot tiers (admins) --
   function saveContent(pid, rev, op) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can change the themes and loot tiers.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can change the themes and loot tiers.'); }
       if (String(rev) !== String(store.content.revision)) { throw new Error('The themes and loot tiers changed since the panel was drawn. Look again, then save.'); }
       var next = clone(store.content); next.revision++;
       var changes = [];
@@ -1576,7 +1576,7 @@
   }
   function viewFor(pid, said, ok) {
     var f = focus[pid] || {};
-    var admin = isAdmin(pid);
+    var admin = isDungeonAdmin(pid);
     var needle = lower(f.search || '');
     var all = Array.from(engine.definitions.values());
     var list = all.filter(function (d) { return admin || (d.owner && d.owner.profile === pid); })
@@ -1584,7 +1584,7 @@
     var sel = f.id && engine.definitions.has(f.id) ? engine.definitions.get(f.id) : null;
     if (sel && !admin && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
     shownAt = Math.max(Date.now(), shownAt + 1);
-    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isStaff(pid),
+    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
       search: f.search || '', total: list.length, rows: list.slice(0, 50).map(row), detail: sel ? detail(sel, pid) : null,
       kinds: KINDS.filter(function (k) { return k !== 'unknown'; }).map(function (k) { return { key: k, name: KIND_WORDS[k] }; }),
       themes: store.content.themes.map(function (t) { return { id: t.id, name: t.name, dwarvenOnly: t.dwarvenOnly, monsters: t.monsters.slice() }; }),

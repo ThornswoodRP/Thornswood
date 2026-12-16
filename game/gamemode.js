@@ -39189,6 +39189,117 @@ module.exports = {
   plog('ready');
 })();
 // ==== end thornswood pressure plates ====
+// ==== thornswood start poses ====
+/*
+  GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
+
+  Skyrim stands every gate, pole and bridge that runs default2StateActivator
+  in its start pose from that script's OnLoad: "close", or its startOpenAnim
+  ("opened" for a gate) when the placement sets isOpen. The client blocks
+  Papyrus events (blockPapyrusEvents), and the server runs no world scripts,
+  so that never happened. A gate Skyrim places open therefore stood in its
+  model's own pose, which is shut: 70 gates and poles in Skyrim.esm, among
+  them Saarthal's, Mzinchaleft's and Japhet's Folly's, measured on One on
+  11 Dec 2026.
+
+  The server now plays that start pose for everybody, the first time anybody
+  comes near the gate. Once a second it looks at the placed things near each
+  player (getNeighborsByPosition), each thing once: a thing whose
+  default2StateActivator (its base's properties, then its own) has isOpen
+  plays its startOpenAnim. A thing the server made is not looked at. Every
+  copy of a room is covered the same way, as its placements carry the same
+  script data.
+
+  WHAT IS LEFT ALONE.
+  - Bridges. Their start animation raises them (startRaised), and raised is
+    shut. A bridge stands lowered, walkable, until the server runs the
+    lever that lowers it; the Daynas bridge in Folgunthur is run that way
+    (#8746).
+  - Anything a puzzle of the server's has already put in a pose
+    (globalThis.__thornswoodPosed, kept by the dungeon puzzles block). Its
+    puzzle knows better: Harmugstahl's last gate, which Skyrim places open
+    and shuts when you walk in, stands shut until its puzzle is solved.
+
+  Nothing is saved. A gate that stands open from its start pose was never
+  moved; a puzzle that moves one keeps its own state.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function plog() {
+    console.log('[thornswood start poses] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  var EVERY_MS = 1000;
+  var run = g.__thornswoodStartPoses || { seen: {}, stood: 0 };
+  g.__thornswoodStartPoses = run;
+  var posed = g.__thornswoodPosed || {};
+  g.__thornswoodPosed = posed;
+
+  function scriptsOf(R, res) {
+    var vm = res ? R.fieldsOf(res, 'VMAD') : [];
+    return vm.length ? R.readVmad(res, vm[0]) : {};
+  }
+
+  // The animation that stands this placement as Skyrim places it, or ''.
+  function startPose(id) {
+    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
+    if (!R) { return ''; }
+    var res = R.lookup(id);
+    if (!res || String(res.record.type) !== 'REFR') { return ''; }
+    var names = R.fieldsOf(res, 'NAME');
+    var base = names.length && names[0].length >= 4 ? R.globalOf(res, R.u32(names[0], 0)) : 0;
+    var onBase = base ? scriptsOf(R, R.lookup(base)).default2stateactivator : null;
+    var own = scriptsOf(R, res).default2stateactivator;
+    if (!onBase && !own) { return ''; }
+    var props = Object.assign({}, onBase || {}, own || {});
+    if (props.isopen !== true) { return ''; }
+    var animation = String(props.startopenanim || 'opened');
+    if (/raise/i.test(animation)) { return ''; }
+    return animation;
+  }
+
+  function look(id) {
+    if (run.seen[id]) { return; }
+    run.seen[id] = true;
+    if (posed[id]) { return; }
+    var animation = '';
+    try { animation = startPose(id); } catch (e) { plog('could not read', hex(id) + ':', e); return; }
+    if (!animation) { return; }
+    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
+      { type: 'form', desc: mp.getDescFromId(id) }, [animation]);
+    posed[id] = true;
+    run.stood++;
+    plog('stood', hex(id), animation);
+  }
+
+  function tick() {
+    if (!(g.__thornswoodPuzzles && g.__thornswoodPuzzles.records)) { return; }
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      var cell, pos;
+      try { cell = mp.get(online[i], 'worldOrCellDesc'); pos = mp.get(online[i], 'pos'); } catch (e) { continue; }
+      if (!cell || !pos) { continue; }
+      var near = mp.getNeighborsByPosition(cell, pos) || [];
+      for (var j = 0; j < near.length; j++) {
+        var id = Number(near[j]) >>> 0;
+        if (id && id < 0xff000000) { look(id); }
+      }
+    }
+  }
+
+  if (g.__thornswoodStartPoseTimer) { clearInterval(g.__thornswoodStartPoseTimer); }
+  g.__thornswoodStartPoseTimer = setInterval(function () {
+    try { tick(); } catch (e) { plog('tick failed:', e); }
+  }, EVERY_MS);
+  run.tick = tick;
+  run.startPose = startPose;
+  plog('ready');
+})();
+// ==== end thornswood start poses ====
 // ==== thornswood dungeons ====
 /*
   BUILT DUNGEONS: A PLACE ANYBODY MAY TURN INTO A DUNGEON, WITH ENEMIES THE
@@ -39436,11 +39547,11 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ who may --
-  function roles() { return g.__thornswoodCommandRoles || null; }
-  function isAdmin(pid) { var r = roles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
-  function isStaff(pid) { var r = roles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
+  function commandRoles() { return g.__thornswoodCommandRoles || null; }
+  function isDungeonAdmin(pid) { var r = commandRoles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
+  function isDungeonStaff(pid) { var r = commandRoles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
   /* A builder runs their own dungeon, an admin anybody's. */
-  function mayManage(pid, d) { return !!d && !!pid && (isAdmin(pid) || (d.owner && d.owner.profile === pid)); }
+  function mayManage(pid, d) { return !!d && !!pid && (isDungeonAdmin(pid) || (d.owner && d.owner.profile === pid)); }
 
   // ------------------------------------------------------------ the monster policy (dungeonThemes) --
   function dungeonTheme(kind) {
@@ -39663,7 +39774,7 @@ module.exports = {
       return s;
     }
     try {
-      var doc = JSON.parse(String(raw).replace(/^﻿/, ''));
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
       if (!doc || doc.version !== 1 || !int(doc.revision) || !Array.isArray(doc.definitions) || !Array.isArray(doc.runs)) { throw new Error('not version 1'); }
       validateContent(doc.content);
       doc.definitions.forEach(validateDefinition);
@@ -40295,7 +40406,7 @@ module.exports = {
       name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (!name) { throw new Error('Give the dungeon a name.'); }
       var all = Array.from(engine.definitions.values());
-      if (all.filter(function (d) { return d.owner && d.owner.profile === pid; }).length >= MAX_OWN && !isAdmin(pid)) {
+      if (all.filter(function (d) { return d.owner && d.owner.profile === pid; }).length >= MAX_OWN && !isDungeonAdmin(pid)) {
         throw new Error('You already have ' + MAX_OWN + ' dungeons. Delete one first.');
       }
       if (all.length >= MAX_ALL) { throw new Error('The server holds as many dungeons as it may.'); }
@@ -40534,7 +40645,7 @@ module.exports = {
   /* The package's unlockPool: a failed run, backed up whole, closed, with no reward. */
   function recover(pid, id, rev, yes) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
       if (yes !== 'yes') { throw new Error('Closing a failed run resets its progress with no reward. Say yes to go on.'); }
       var prev = definitionOf(id), run = engine.runs.get(id);
       checkRevision(prev, rev);
@@ -40553,7 +40664,7 @@ module.exports = {
   }
   function bulk(pid, search, words) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can change many dungeons at once.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can change many dungeons at once.'); }
       var patch = {};
       words.forEach(function (w) {
         var m = /^([A-Za-z]+)=([0-9.]+)$/.exec(String(w));
@@ -40578,7 +40689,7 @@ module.exports = {
   /* The scan, as Thornswood has it: a draft for every interior the dungeon loot block gives a tier. */
   function scan(pid) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can draft the dungeon places.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can draft the dungeon places.'); }
       var loot = g.__thornswoodDungeonLoot;
       var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
       var names = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
@@ -40608,7 +40719,7 @@ module.exports = {
     });
   }
   function teleport(pid, actorId, id) {
-    if (!isStaff(pid)) { throw new Error('Only staff can go straight to a dungeon.'); }
+    if (!isDungeonStaff(pid)) { throw new Error('Only staff can go straight to a dungeon.'); }
     var d = definitionOf(id);
     var to = d.segments[0] ? { cell: d.segments[0].cell, pos: d.segments[0].center } : d.home && d.home.pos ? d.home : null;
     if (!to) { throw new Error('That dungeon has no point to go to yet.'); }
@@ -40620,7 +40731,7 @@ module.exports = {
   // ------------------------------------------------------------ themes and loot tiers (admins) --
   function saveContent(pid, rev, op) {
     return mutate(function () {
-      if (!isAdmin(pid)) { throw new Error('Only an admin can change the themes and loot tiers.'); }
+      if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can change the themes and loot tiers.'); }
       if (String(rev) !== String(store.content.revision)) { throw new Error('The themes and loot tiers changed since the panel was drawn. Look again, then save.'); }
       var next = clone(store.content); next.revision++;
       var changes = [];
@@ -40767,7 +40878,7 @@ module.exports = {
   }
   function viewFor(pid, said, ok) {
     var f = focus[pid] || {};
-    var admin = isAdmin(pid);
+    var admin = isDungeonAdmin(pid);
     var needle = lower(f.search || '');
     var all = Array.from(engine.definitions.values());
     var list = all.filter(function (d) { return admin || (d.owner && d.owner.profile === pid); })
@@ -40775,7 +40886,7 @@ module.exports = {
     var sel = f.id && engine.definitions.has(f.id) ? engine.definitions.get(f.id) : null;
     if (sel && !admin && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
     shownAt = Math.max(Date.now(), shownAt + 1);
-    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isStaff(pid),
+    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
       search: f.search || '', total: list.length, rows: list.slice(0, 50).map(row), detail: sel ? detail(sel, pid) : null,
       kinds: KINDS.filter(function (k) { return k !== 'unknown'; }).map(function (k) { return { key: k, name: KIND_WORDS[k] }; }),
       themes: store.content.themes.map(function (t) { return { id: t.id, name: t.name, dwarvenOnly: t.dwarvenOnly, monsters: t.monsters.slice() }; }),
@@ -40929,117 +41040,6 @@ module.exports = {
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
 })();
 // ==== end thornswood dungeons ====
-// ==== thornswood start poses ====
-/*
-  GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
-
-  Skyrim stands every gate, pole and bridge that runs default2StateActivator
-  in its start pose from that script's OnLoad: "close", or its startOpenAnim
-  ("opened" for a gate) when the placement sets isOpen. The client blocks
-  Papyrus events (blockPapyrusEvents), and the server runs no world scripts,
-  so that never happened. A gate Skyrim places open therefore stood in its
-  model's own pose, which is shut: 70 gates and poles in Skyrim.esm, among
-  them Saarthal's, Mzinchaleft's and Japhet's Folly's, measured on One on
-  11 Dec 2026.
-
-  The server now plays that start pose for everybody, the first time anybody
-  comes near the gate. Once a second it looks at the placed things near each
-  player (getNeighborsByPosition), each thing once: a thing whose
-  default2StateActivator (its base's properties, then its own) has isOpen
-  plays its startOpenAnim. A thing the server made is not looked at. Every
-  copy of a room is covered the same way, as its placements carry the same
-  script data.
-
-  WHAT IS LEFT ALONE.
-  - Bridges. Their start animation raises them (startRaised), and raised is
-    shut. A bridge stands lowered, walkable, until the server runs the
-    lever that lowers it; the Daynas bridge in Folgunthur is run that way
-    (#8746).
-  - Anything a puzzle of the server's has already put in a pose
-    (globalThis.__thornswoodPosed, kept by the dungeon puzzles block). Its
-    puzzle knows better: Harmugstahl's last gate, which Skyrim places open
-    and shuts when you walk in, stands shut until its puzzle is solved.
-
-  Nothing is saved. A gate that stands open from its start pose was never
-  moved; a puzzle that moves one keeps its own state.
-*/
-(function () {
-  'use strict';
-  var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood start poses] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var EVERY_MS = 1000;
-  var run = g.__thornswoodStartPoses || { seen: {}, stood: 0 };
-  g.__thornswoodStartPoses = run;
-  var posed = g.__thornswoodPosed || {};
-  g.__thornswoodPosed = posed;
-
-  function scriptsOf(R, res) {
-    var vm = res ? R.fieldsOf(res, 'VMAD') : [];
-    return vm.length ? R.readVmad(res, vm[0]) : {};
-  }
-
-  // The animation that stands this placement as Skyrim places it, or ''.
-  function startPose(id) {
-    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
-    if (!R) { return ''; }
-    var res = R.lookup(id);
-    if (!res || String(res.record.type) !== 'REFR') { return ''; }
-    var names = R.fieldsOf(res, 'NAME');
-    var base = names.length && names[0].length >= 4 ? R.globalOf(res, R.u32(names[0], 0)) : 0;
-    var onBase = base ? scriptsOf(R, R.lookup(base)).default2stateactivator : null;
-    var own = scriptsOf(R, res).default2stateactivator;
-    if (!onBase && !own) { return ''; }
-    var props = Object.assign({}, onBase || {}, own || {});
-    if (props.isopen !== true) { return ''; }
-    var animation = String(props.startopenanim || 'opened');
-    if (/raise/i.test(animation)) { return ''; }
-    return animation;
-  }
-
-  function look(id) {
-    if (run.seen[id]) { return; }
-    run.seen[id] = true;
-    if (posed[id]) { return; }
-    var animation = '';
-    try { animation = startPose(id); } catch (e) { plog('could not read', hex(id) + ':', e); return; }
-    if (!animation) { return; }
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(id) }, [animation]);
-    posed[id] = true;
-    run.stood++;
-    plog('stood', hex(id), animation);
-  }
-
-  function tick() {
-    if (!(g.__thornswoodPuzzles && g.__thornswoodPuzzles.records)) { return; }
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      var cell, pos;
-      try { cell = mp.get(online[i], 'worldOrCellDesc'); pos = mp.get(online[i], 'pos'); } catch (e) { continue; }
-      if (!cell || !pos) { continue; }
-      var near = mp.getNeighborsByPosition(cell, pos) || [];
-      for (var j = 0; j < near.length; j++) {
-        var id = Number(near[j]) >>> 0;
-        if (id && id < 0xff000000) { look(id); }
-      }
-    }
-  }
-
-  if (g.__thornswoodStartPoseTimer) { clearInterval(g.__thornswoodStartPoseTimer); }
-  g.__thornswoodStartPoseTimer = setInterval(function () {
-    try { tick(); } catch (e) { plog('tick failed:', e); }
-  }, EVERY_MS);
-  run.tick = tick;
-  run.startPose = startPose;
-  plog('ready');
-})();
-// ==== end thornswood start poses ====
 // ==== thornswood trade ships ====
 /*
   TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
@@ -55675,7 +55675,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     /*
       Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
       /dungeons alone opens the dungeon panel; its buttons send the rest.
-      The dungeons block answers it, after the pressure plates block.
+      The dungeons block answers it, after the start poses block.
     */
     if (word === '/dungeons') {
       var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;

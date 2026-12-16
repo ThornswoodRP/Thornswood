@@ -486,7 +486,7 @@ if (r && r.D) {
 // ------------------------------------------------------------ W: the wiring
 {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
-  yes('W1 the part is built after the dungeon loot, doors, puzzles and plates', order.indexOf('dungeons.ts') === order.indexOf('pressure-plates.ts') + 1 &&
+  yes('W1 the part is built after the dungeon loot, doors, puzzles, plates and start poses', order.indexOf('dungeons.ts') === order.indexOf('start-poses.ts') + 1 &&
     order.indexOf('dungeon-loot.ts') < order.indexOf('dungeons.ts'));
   const tp = read('game/gamemode/teleport.ts');
   yes('W2 /dungeons is routed to the block', /if \(word === '\/dungeons'\) \{[\s\S]{0,400}__thornswoodDungeons[\s\S]{0,200}built\.command\(parts, actorId, profileId, toProfile\)/.test(tp));
@@ -542,4 +542,4 @@ if (r && r.D) {
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
