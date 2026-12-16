@@ -71517,6 +71517,10 @@ module.exports = {
       for (var b = 0; b < at.length; b++) {
         if (a === b) { continue; }
         var them = at[b];
+        // Staff on /invisible are on nobody's near list: no name tag, and no
+        // look prompt or its buttons when somebody's crosshair finds them.
+        // Hiding only the name (h) left the prompt opening on an empty spot.
+        if (them.invisible) { continue; }
         if (them.cell !== me.cell) { continue; }
         var dx = them.pos[0] - me.pos[0];
         var dy = them.pos[1] - me.pos[1];
@@ -71528,7 +71532,7 @@ module.exports = {
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
-          h: (them.invisible || s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
+          h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
           s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, me.cell) : 0
         };
@@ -71648,9 +71652,10 @@ module.exports = {
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
+          if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
           list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
-                      h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
+                      h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
