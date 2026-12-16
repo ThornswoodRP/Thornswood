@@ -71,6 +71,16 @@ function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pa
       mseen.push(mm[1]);
       if (made[1] !== 'button') mbad.push(mm[1] + ' is a ' + made[1]);
     }
+    // The Server Mechanics package's panels on it are drawn with h(tag, props): an onclick there is on the h() call before it.
+    // The one that is not a button is the package's own result line, which a click puts away.
+    const hre = /\bonclick:/g;
+    while ((mm = hre.exec(menuSource))) {
+      const before = menuSource.slice(Math.max(0, mm.index - 600), mm.index);
+      const made = [...before.matchAll(/\bh\('(\w+)', \{/g)].pop();
+      if (!made) { mbad.push('an onclick at ' + mm.index + ' (no h() found)'); continue; }
+      mseen.push('h ' + made[1]);
+      if (made[1] !== 'button' && !(made[1] === 'div' && /op-result/.test(before.slice(made.index)))) mbad.push('h(' + made[1] + ') at ' + mm.index);
+    }
     yes('S every action on the Esc menu is a button (' + mseen.length + ' read' + (mbad.length ? '; not: ' + mbad.join(', ') : '') + ')',
         mseen.length >= 7 && mbad.length === 0);
   }

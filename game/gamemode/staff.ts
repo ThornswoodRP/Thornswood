@@ -1671,7 +1671,7 @@
       }
       return downs.command(words, pid, actorId, me);
     }
-    // The Esc menu's XP and Rest tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
+    // The Esc menu's XP and Exhaustion tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
     if (word === '/menustaff') {
       var menu = g.__thornswoodServerMenu;
       if (!menu || !menu.command) {
