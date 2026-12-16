@@ -108,6 +108,8 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // The builders' dungeons panel (#9179): staff, one dungeon listed.
+  'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
   // The Esc menu (#9168): an Office page and an admin's view give it every tab, and open shows it, on the package's XP panel.
   'thornswood-menu.js': { name: 'thornswoodMenu', open(p) {
     p.win.thornswoodMenu.setOffice({ staff: true, door: null });

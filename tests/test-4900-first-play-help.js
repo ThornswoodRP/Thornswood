@@ -6,8 +6,9 @@
   #4900: from #3715 the first Play, and the first after the collection
   changed, built Thornswood's animation and body files on the person's own
   computer, and the site's pages said nothing of the wait. Since 14 Dec 2026
-  (#4571) nothing is built there: the files come with the launcher's
-  download, built once on the machine that ships. What can still stop Play is
+  (#4571) nothing is built there: they are built once on the machine that
+  ships, and since 15 Dec the launcher fetches them from thornswood.net once
+  the person is signed in with Discord (locked, never in the download). What can still stop Play is
   a body in the folder that is nude (#405): a box says so, and Fix puts
   Thornswood's own files back.
 
@@ -78,7 +79,7 @@ yes('Scan\'s card says Fix puts the release\'s files back', /IssueKind\.Generate
 // ------------------------------------------------------------------- pages --
 function says(name, f) {
   yes(name + ' says nothing is built on your computer', has(f, 'nothing is built on your computer'));
-  yes(name + ' says the files come with the launcher\'s download', has(f, 'come with the launcher\'s download'));
+  yes(name + ' says the files come from thornswood.net once you are signed in with Discord', /from (https:\/\/)?thornswood\.net once\s+you are signed in with Discord/.test(f));
   yes(name + ' says what the box says, a body that is nude', has(f, 'a body in Thornswood\'s game folder is nude'));
   yes(name + ' says the game does not start then', /game does not start/i.test(f));
   yes(name + ' sends people to Fix on Diagnostics', /Fix/.test(f) && /Diagnostics/.test(f));

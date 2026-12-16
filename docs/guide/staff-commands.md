@@ -153,6 +153,17 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
 | `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
 
+## Built dungeons
+
+Anybody builds their own dungeons on the dungeon panel, which typed `/dungeons` opens (the Server Mechanics package, 14 Dec 2026). Staff may also go straight to one, and admins see and change everybody's. The panel sends these lines rather than anybody typing them; [docs/systems/commands.md](../systems/commands.md) names each button.
+
+| Command | What it does |
+| --- | --- |
+| `/dungeons teleport <id>` | Staff: goes to a dungeon's first enemy point. Go there on the panel sends it |
+| `/dungeons recover <id> <revision> yes` | Admins: backs up a failed run whole in the server's private folder, closes it with no reward and turns the dungeon off, with everybody out of it. Back up and close the failed run on the panel sends it |
+| `/dungeons bulk <search> <setting>=<value> ...`, `/dungeons scan` | Admins: sets the tier, multipliers, loot tiers or on and off for every dungeon the search finds, for their next run; drafts every interior the dungeon loot gives a tier. Set them and Draft the dungeon places on the panel send them |
+| `/dungeons themesave`, `/dungeons themedelete`, `/dungeons tiersave` | Admins: the themes (which creatures a dungeon draws from) and the loot tiers (what its chests and barrels roll). The Themes and Loot tiers parts of the panel send them |
+
 ## The world and the company
 
 Two cards on the Office tab of the Esc menu are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.

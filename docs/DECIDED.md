@@ -417,6 +417,13 @@ link, and the old line goes.
   display settings that need a restart;** everything else moves into the
   game. 22 Oct 2026,
   [#3146](https://github.com/EvilPatrick06/Thornswood/issues/3146#issuecomment-6335269896).
+- **Dungeons are built in game, as in the Server Mechanics package: anybody
+  may build one, the server spawns its enemies, and its panels are plain
+  HTML in game\ui.** A builder stands where each enemy should wait, picks
+  the chests that pay, walks it once, and turns it on; admins keep the
+  themes and loot tiers and may change anybody's. It sits beside the dungeon
+  doors and loot of #8088, which are unchanged. 14 Dec 2026, Patrick's
+  answers on the Server Mechanics package page.
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).
@@ -953,13 +960,10 @@ issue where the card did.
   (Skyrim's graphs with Precision's and True Directional Movement's patches
   merged in) and the refits of Skyrim's, Dawnguard's and Dragonborn's own
   armour and clothes, four sets of them over the Unofficial Skyrim Special
-  Edition Patch's fixed meshes. Ersh's leave for his two patches and the
-  Unofficial Patch team's leave for those four sets have been asked for and
-  are not recorded, so neither is given yet; until each is recorded, that part
-  goes out on this decision too. Only in the packs the launcher downloads,
-  for people whose own Skyrim it has already checked; never in the
-  repository, never on Nexus, never on the site. This is
-  the one exception to CONTRIBUTING's "Bethesda's files" rule
+  Edition Patch's fixed meshes. Ersh has given leave for his two patches and
+  the Unofficial Patch team for those four sets; Patrick holds their messages
+  (15 Dec 2026). Never in the repository, never on GitHub, never on Nexus.
+  This is the one exception to CONTRIBUTING's "Bethesda's files" rule
   (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
 - **Thornswood is Skyrim Special Edition plus its four free Creation Club
@@ -979,6 +983,18 @@ issue where the card did.
   plugin list names it, and says to verify the game files in Steam when that
   copy does not have it. It is never shipped, and never in the repository. 15 Dec 2026,
   Patrick's answer in the Claude Code session.
+- **The built animation, body and outfit files come only from thornswood.net,
+  locked, to a signed-in launcher the site would give a join pass to.** A
+  signed-in account that is allowed to play is enough: the launcher has
+  already checked that the person's Skyrim is the Steam copy before they can
+  play. They are not in the Velopack package, a merge release's game.zip or
+  any GitHub Release, and not at the site's open /feed/assets: each Ship sends
+  them to the channel's locked folder, the site serves it only at
+  /api/play/locked, and the launcher fetches them after Discord sign-in and
+  does not start the game until they are all in (Ship-Rules.ps1
+  Test-ShipLocked). Somebody new gets them after signing in, which they need
+  to play anyway. 15 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,

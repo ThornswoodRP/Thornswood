@@ -186,6 +186,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
                // block, after the durability block.
                '/furniture',
+               // Built dungeons (the Server Mechanics package, 14 Dec 2026):
+               // /dungeons alone opens the dungeon panel, and its buttons
+               // send the rest. Not in PLAYER_WORDS until Patrick says where
+               // the panel's own button goes. See the dungeons block.
+               '/dungeons',
                // Hair dye (#2675): the Hair dye page of K and Dye hair under
                // Near you on P send it, never typed, and so NOT in
                // PLAYER_WORDS. See the hair dye block.

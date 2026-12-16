@@ -1386,6 +1386,21 @@
     }
 
     /*
+      Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
+      /dungeons alone opens the dungeon panel; its buttons send the rest.
+      The dungeons block answers it, after the start poses block.
+    */
+    if (word === '/dungeons') {
+      var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;
+      if (!built) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { built.command(parts, actorId, profileId, toProfile); } catch (eBuilt) {
+        log('/dungeons threw:', eBuilt);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
       The embassy roll and the remnant roll (#1390). Staff commands: an admin
       writes both, and nobody else is told to type them. The embassy and
       remnant block, after the property block, answers.
