@@ -39544,11 +39544,15 @@ module.exports = {
   };
   var BULK_KEYS = ['tier', 'healthMultiplier', 'damageMultiplier', 'chestLootTier', 'barrelLootTier', 'enabled'];
 
-  /* The engine natives the package needs and the fork does not have yet. */
+  /* The engine natives the package needs and the fork does not have yet.
+     Asked with `in`, which does not read the method: the stand-in server
+     (tests/stand-in-server.js) counts every read of a name the engine
+     lacks as a call the gamemode would make on it. */
+  function hasNative(name) { return (name in mp) && typeof mp[name] === 'function'; }
   var ENGINE = {
-    reward: function () { return typeof mp.configureDungeonReward === 'function'; },
-    combat: function () { return typeof mp.setNpcCombatStats === 'function'; },
-    fences: function () { return typeof mp.getPersistenceCapabilities === 'function'; },
+    reward: function () { return hasNative('configureDungeonReward'); },
+    combat: function () { return hasNative('setNpcCombatStats'); },
+    fences: function () { return hasNative('getPersistenceCapabilities'); },
     geometry: function () { return false; } // sp.checkDungeonGeometry is a client native; see the header
   };
 
