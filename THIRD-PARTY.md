@@ -1349,7 +1349,8 @@ the book Escape opens, is made the same way with six entries taken off its
 System page that Thornswood does not use (#3127): Quick Save, Save and Load,
 because a character lives on the server and not in a save; Help, Skyrim's own,
 which Thornswood's help panel replaced; and Creations and Installed Content,
-the Creation Club, since Thornswood is Special Edition only. It ships no more
+the Creation Club, since Thornswood is Special Edition plus the four free
+Creation Club plugins every copy has, and takes nothing from its store. It ships no more
 than the five above do, and `$ShipMadeFromMods` keeps it out the same way.
 
 The SkyUI Team's inventory menu (`interface\inventorymenu.swf` in

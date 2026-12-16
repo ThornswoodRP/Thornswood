@@ -771,7 +771,10 @@ namespace Thornswood
                 {
                     string n = raw.Trim();
                     if (n.Length == 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (wanted.Contains(n) || l.Contains(n)) continue;
+                    // A paid one is stray even when a list names it: only the
+                    // four free ones are allowed (LoadOrder.FreeCreation).
+                    bool paid = LoadOrder.IsCreation(n) && !LoadOrder.IsFreeCreation(n);
+                    if ((wanted.Contains(n) && !paid) || l.Contains(n)) continue;
                     if (!File.Exists(Path.Combine(data, n))) continue;
                     if (TakesNoPlace(n) && (!lightCounts || theirs.Contains(n))) continue;
                     l.Add(n);

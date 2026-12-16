@@ -56,7 +56,9 @@ it can be merged.
   music, fonts or code. Say whose it is and where the leave is written.
   [THIRD-PARTY.md](THIRD-PARTY.md) lists what is here already.
 - Bethesda's files, and anything from the Creation Club. Thornswood is Skyrim
-  Special Edition only, and its files are never ours to share. The one
+  Special Edition plus its four free Creation Club plugins, which every copy
+  has (Fish, Survival Mode, Rare Curios and Saints and Seducers); every paid
+  Creation Club file is refused. Those files are never ours to share. The one
   exception is Patrick's, as owner: the animation and outfit files the
   machine that ships builds from the game go out in the launcher's packs, and
   nowhere else ([docs/DECIDED.md](docs/DECIDED.md), 14 Dec 2026). Never commit
