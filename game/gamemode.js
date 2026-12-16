@@ -77706,7 +77706,7 @@ module.exports = {
       }
       return downs.command(words, pid, actorId, me);
     }
-    // The Esc menu's XP and Rest tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
+    // The Esc menu's XP and Exhaustion tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
     if (word === '/menustaff') {
       var menu = g.__thornswoodServerMenu;
       if (!menu || !menu.command) {
@@ -79443,7 +79443,7 @@ module.exports = {
       (the offices of the holds and every staff tool) is the menu's Office
       tab now, drawn by game/ui/thornswood-menu.js from the same officeView;
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
-      and fishing panels; Admins get the recipe and damage panels;
+      and fishing panels; Admins get the recipe, damage and dungeon panels;
     - recipes: staff edits are laid over the generated recipe table every
       time it is rebuilt (that panel waits for the engine).
 
@@ -79472,15 +79472,18 @@ module.exports = {
   staff member's numbers. A save names the revision it was drawn from, and
   a save drawn from an older one is refused ("Settings have changed").
 
-  THE TABS, and what each needs before it does anything:
+  THE TABS, and what each needs before it does anything. The page draws
+  each as the package's own panel (game/ui/thornswood-menu.js, in the
+  package's look, Patrick, 16 Dec 2026):
     office       the offices and the staff tools of the old Office page,
                  sent with the K view (officePage); the page draws it.
     gameplay     XP: a multiplier for each class and profession, the work
                  each rank needs, and what study counts. Laid over
-                 TUNING in the progression block.
-    exhaustion   Rest: rest lost each hour, the rest a piece of work costs
-                 by rank and by class or profession, and what each place
-                 gives back. Laid over NEEDS in the needs block.
+                 TUNING in the progression block. Answered here.
+    exhaustion   Exhaustion: rest lost each hour, the rest a piece of work
+                 costs by rank and by class or profession, and what each
+                 place gives back. Laid over NEEDS in the needs block.
+                 Answered here.
     fishing      the package's fishing settings (catch rates, the catch
                  limit, renewal), which come with the fishing part of the
                  port. Shown, not yet usable.
@@ -79488,10 +79491,17 @@ module.exports = {
                  the recipe editor, weapon and ammunition damage, and spell
                  damage (with the package's damage over time fix). Each needs
                  the engine update first. Shown to admins, not yet usable.
+    dungeons, dungeonContent
+                 the package's dungeon catalogue and its themes and loot, for
+                 admins. No server part answers their requests yet.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
     /menustaff save <gameplay|exhaustion> <session> <revision> <key>=<number> ...
+    /menustaff packet <ownerPanelGameplayQuery|ownerPanelGameplaySave> <payload>
+  The last is the package's own request, its payload as URI-encoded JSON, for
+  the XP and Exhaustion tabs; its answer, the package's
+  ownerPanelGameplayState, goes back in the next view (view.packets).
 */
 (function () {
   'use strict';
@@ -79506,12 +79516,13 @@ module.exports = {
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
-    'panel.spellDamage': ROLE_HIERARCHY.admin
+    'panel.spellDamage': ROLE_HIERARCHY.admin,
+    'panel.dungeons': ROLE_HIERARCHY.admin
   };
   var ENGINE = 'Needs the engine update first. Nothing here changes the game yet.';
   var TABS = [
     { key: 'gameplay', label: 'XP', permission: 'panel.gameplay', ready: true },
-    { key: 'exhaustion', label: 'Rest', permission: 'panel.exhaustion', ready: true },
+    { key: 'exhaustion', label: 'Exhaustion', permission: 'panel.exhaustion', ready: true },
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
@@ -79519,8 +79530,26 @@ module.exports = {
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
       needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' },
+    // The package's two dungeon panels (AI_INSTALL.md: admin or owner). Their requests are the package's
+    // ownerPanelDungeonQuery and ownerPanelDungeonManage, which no server block answers yet.
+    { key: 'dungeons', label: 'Dungeons', permission: 'panel.dungeons', ready: false,
+      needs: 'No server part answers the dungeon catalogue yet (the package\'s ownerPanelDungeonQuery and ownerPanelDungeonManage). ' +
+             'Nothing here changes the game yet.' },
+    { key: 'dungeonContent', label: 'Dungeon themes and loot', permission: 'panel.dungeons', ready: false,
+      needs: 'No server part answers the dungeon themes and loot yet (the package\'s ownerPanelDungeonManage). ' +
+             'Nothing here changes the game yet.' }
   ];
+  /*
+    The package's requests this block answers itself, by scope (the page
+    sends each as /menustaff packet <type> <the payload as URI-encoded JSON>,
+    and the answer goes back in the next view, as one of view.packets). The
+    rest of the package's requests go the package's own way, to the client's
+    OwnerPanelService, for the server systems the engine port brings.
+  */
+  var ANSWERS = { ownerPanelGameplayQuery: ['gameplay', 'exhaustion'], ownerPanelGameplaySave: ['gameplay', 'exhaustion'] };
+  var PACKETS_KEPT = 4;
+  var PACKET_CHARS = 7000;
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
               '0.5 twice it. A save counts from the next piece of work; nobody\'s count is changed.',
@@ -79795,7 +79824,10 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
-      pages: pages, said: said || '', ok: ok !== false
+      pages: pages, said: said || '', ok: ok !== false,
+      // The package's requests this block answers, the answers waiting, and whether the dungeon scan is
+      // offered (the package keeps it for the owner; Thornswood's top tier is admin).
+      answers: ANSWERS, packets: (packetsBy[pid] || []).slice(), canMigrate: roleLevel(pid) <= ROLE_HIERARCHY.admin
     };
   }
   function show(actorId, pid, said, ok) {
@@ -79820,6 +79852,7 @@ module.exports = {
   */
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
+    if (verb === 'packet') { return packet(words, pid, actorId, me); }
     if (verb === 'view') {
       if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
       show(actorId, pid, '', true);
@@ -79842,20 +79875,30 @@ module.exports = {
       mlog('refused a', scope, 'save from profile', pid + ', whose role does not give', tab.permission);
       return true;
     }
-    var fail = function (why) { show(actorId, pid, why + ' Nothing changed.', false); };
-    if (state.error) { fail(state.error); return true; }
-    if (String(words[2] || '') !== state.session || String(words[3] || '') !== String(state.revision)) {
-      fail('The settings have changed since this page was drawn. It is drawn again now: look, then save.');
-      return true;
-    }
-    var value = {};
+    var parsed = {};
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
-      if (!m) { fail('The line from the page did not read.'); return true; }
-      value[m[1]] = Number(m[2]);
+      if (!m) { show(actorId, pid, 'The line from the page did not read. Nothing changed.', false); return true; }
+      parsed[m[1]] = Number(m[2]);
+    }
+    var r = saveScope(tab, String(words[2] || ''), String(words[3] || ''), parsed, pid, me);
+    show(actorId, pid, r.ok ? r.said : r.why + ' Nothing changed.', r.ok);
+    if (r.saved) { showStaff(actorId); }
+    return true;
+  }
+
+  /*
+    One save of a settings tab, from either line: { ok, said } or { ok: false, why }, and saved when the
+    file was written. value holds the keys sent; a key not sent keeps what the game runs on now.
+  */
+  function saveScope(tab, session, revision, value, pid, me) {
+    var scope = tab.key;
+    if (state.error) { return { ok: false, why: state.error }; }
+    if (session !== state.session || revision !== String(state.revision)) {
+      return { ok: false, why: 'The settings have changed since this page was drawn. It is drawn again now: look, then save.' };
     }
     var why = pageError(scope, value);
-    if (why) { fail(why); return true; }
+    if (why) { return { ok: false, why: why }; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};
     var changes = [];
@@ -79865,18 +79908,83 @@ module.exports = {
       if (v !== f.def) { keep[f.key] = v; }
       if (v !== before[f.key]) { changes.push(f.key + ' ' + before[f.key] + ' to ' + v); }
     });
-    if (!changes.length) { show(actorId, pid, 'Those are the settings already. Nothing changed.', true); return true; }
+    if (!changes.length) { return { ok: true, said: 'Those are the settings already. Nothing changed.' }; }
     var done = save(scope, keep, me, pid);
-    if (!done.ok) { fail(done.why); return true; }
+    if (!done.ok) { return { ok: false, why: done.why }; }
     var st = g.__thornswoodStaff;
     if (st && st.record) {
       try { st.record('settings', pid, me, 0, '', tab.label + ': ' + changes.join(', '), 0, { tab: scope, revision: state.revision }); }
       catch (e) { mlog('could not write the staff log:', e); }
     }
     mlog(me, '(profile ' + pid + ') saved', scope, 'revision', state.revision + ':', changes.join(', '));
-    show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
-         ', from the next piece of work and the next minute of rest. It is in the staff log.', true);
-    showStaff(actorId);
+    return { ok: true, saved: true, said: 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
+             ', from the next piece of work and the next minute of rest. It is in the staff log.' };
+  }
+
+  // ------------------------------------------------------------ the package's requests --
+  /* The answers waiting for each profile, newest last, each with its own number; a view carries them. */
+  var packetSeq = 0;
+  var packetsBy = {};
+  function answer(pid, type, detail) {
+    var list = packetsBy[pid] || (packetsBy[pid] = []);
+    list.push({ seq: ++packetSeq, type: type, detail: detail });
+    while (list.length > PACKETS_KEPT) { list.shift(); }
+  }
+  /* The package's settings page, as its GameplaySettingsPanel reads it: every value, and the fields that name them. */
+  function gameplayState(scope, requestId, message) {
+    return {
+      ok: true, requestId: requestId, session: state.session, revision: state.revision, value: pageValues(scope),
+      fields: (FIELDS[scope] || []).map(function (f) {
+        return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
+                 integer: f.integer, scale: 1 };
+      }),
+      lead: LEADS[scope], message: message || ''
+    };
+  }
+  /*
+    /menustaff packet <type> <payload>: the package's ownerPanelGameplayQuery and ownerPanelGameplaySave for
+    the XP and Exhaustion tabs, answered as the package's ServerGameplaySettings answers them
+    (ownerPanelGameplayState). As there, a request from somebody the tab is not for has no answer.
+  */
+  function packet(words, pid, actorId, me) {
+    var type = String(words[1] || '');
+    if (!own(ANSWERS, type)) {
+      tell(pid, 'The Esc menu does not answer that one here, so nothing changed.');
+      mlog('refused an unknown request from profile', pid + ':', type || '(nothing)');
+      return true;
+    }
+    var raw = String(words.slice(2).join(' '));
+    var content = null;
+    if (raw.length <= PACKET_CHARS) {
+      try { content = JSON.parse(decodeURIComponent(raw)); } catch (e) { content = null; }
+    }
+    if (!content || typeof content !== 'object' || Array.isArray(content)) {
+      mlog('a', type, 'from profile', pid, 'did not read');
+      return true;
+    }
+    var scope = content.scope === undefined ? 'gameplay' : String(content.scope);
+    var tab = null;
+    for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
+    if (!tab || ANSWERS[type].indexOf(scope) < 0 || !allows(pid, tab.permission)) {
+      mlog('no answer to a', type, 'for', scope, 'from profile', pid);
+      return true;
+    }
+    var requestId = typeof content.requestId === 'string' ? content.requestId.slice(0, 100) : '';
+    var saved = false;
+    if (type === 'ownerPanelGameplaySave') {
+      var value = content.value;
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        answer(pid, 'ownerPanelGameplayState', { ok: false, requestId: requestId, message: 'The settings sent did not read. Nothing changed.' });
+      } else {
+        var r = saveScope(tab, String(content.session || ''), String(content.expectedRevision), value, pid, me);
+        if (!r.ok) answer(pid, 'ownerPanelGameplayState', { ok: false, requestId: requestId, message: r.why + ' Nothing changed.' });
+        else { answer(pid, 'ownerPanelGameplayState', gameplayState(scope, requestId, r.saved ? 'Server settings saved.' : r.said)); saved = !!r.saved; }
+      }
+    } else {
+      answer(pid, 'ownerPanelGameplayState', state.error ? { ok: false, requestId: requestId, message: state.error } : gameplayState(scope, requestId, ''));
+    }
+    show(actorId, pid, '', true);
+    if (saved) { showStaff(actorId); }
     return true;
   }
 
@@ -79913,7 +80021,7 @@ module.exports = {
   g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
-    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    command: command, packet: packet, ANSWERS: ANSWERS, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));

@@ -32,7 +32,8 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
-- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, and staff's XP and Rest settings (`thornswood-menu.js`, the Server Mechanics package's admin panels),
+- the Esc menu, which Escape opens for anybody holding an office or on staff: the Server Mechanics package's own panels, each a tab of its own (XP, Exhaustion, Fishing, Recipes, Item damage, Spell damage, Dungeons, and Dungeon themes and loot, by role), and the Office tab (`thornswood-menu.js`),
+- the package's look for any page, its stylesheet with every colour one of Thornswood's (`thornswood-package-theme.js`, which the Esc menu puts in the page; a page drawn with its `op-*` classes takes it the same way),
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
@@ -81,7 +82,8 @@ page is drawn from moves: the Contracts page, which has fields to type in,
 is keyed on its own part of the view (`PAGE_READS` in
 `thornswood-skills.js`). The Esc menu does the same for its tabs: the
 Office tab is drawn again only when the office part of the view moves, and
-a settings tab keeps what was typed in it until it is saved. The character section rows and
+the package's panels are laid over the page node for node, the way React
+does it, so a box being typed in keeps its focus and what was typed. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.

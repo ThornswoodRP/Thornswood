@@ -5,12 +5,14 @@
   The Esc menu: the Server Mechanics package's admin panels, adapted onto
   Thornswood (Patrick, 14 Dec 2026: "A new Esc menu, as in the package",
   replacing the K panel's Office page; Gamemasters get the gameplay, rest
-  and fishing panels, Admins the recipe and damage panels). What it holds to:
+  and fishing panels, Admins the recipe, damage and dungeon panels; 16 Dec:
+  the package's own panels, each its own tab, in the package's look with
+  Thornswood's colours). What it holds to:
 
     R  roles. Admin is level 2, staff (the Gamemaster tier) level 3, anybody
        else or anybody the chat block does not prove has no level; an unknown
        permission is refused whoever asks; each person sees only their tabs.
-    S  the settings. The XP and Rest tabs carry the progression and needs
+    S  the settings. The XP and Exhaustion tabs carry the progression and needs
        tables' own numbers; a save is checked (range, whole numbers, known
        keys, the session and revision it was drawn from), written whole to
        private/gameplay-settings.json and laid over the tables at once; a
@@ -19,11 +21,21 @@
     X  the XP multiplier divides the work a rank needs, by class or
        profession, a half and a school counting as theirs, and the rest
        multiplier scales what a piece of work costs.
+    P  the package's requests: ownerPanelGameplayQuery and
+       ownerPanelGameplaySave, sent as /menustaff packet, are answered as the
+       package's ServerGameplaySettings answers them (ownerPanelGameplayState,
+       in the next view), and nobody else's is answered at all.
     W  the wiring: /menustaff is a staff word routed to this block, the part
        is in the build order, and the staff log has a sentence for a save.
-    M  the menu page: the Office tab is the old Office page's cards, the
-       settings tabs draw and send a save line, the later tabs say what they
-       wait for, Escape closes it and asks for Skyrim's menu next.
+    M  the menu page: the package's MechanicsPanel (op-tabs, op-result, one
+       panel per tab, the package's labels and order), its XP panel asking
+       and saving through the server menu block, the other panels sending
+       the package's own requests, a not-ready tab saying the server's words,
+       the Office tab the old Office page's cards in the package's look, and
+       Escape closing it and asking for Skyrim's menu next.
+    T  the look: thornswood-package-theme.js is the package's stylesheet
+       with every colour a Thornswood custom property, and the menu puts it
+       in the page.
     K  the K panel no longer has an Office page, and hands officePage on.
     F  thornswood-front.js: Escape opens the menu only for somebody it has a
        tab for, the game's menu opener does not see that Escape, and the next
@@ -123,16 +135,20 @@ if (r0 && r0.M) {
     yes('R3 Gamemasters get gameplay, rest and fishing; admins also recipes, weapon damage and spell damage',
       ['panel.gameplay', 'panel.exhaustion', 'panel.fishing'].every((p) => M.allows(STAFF, p) && M.allows(ADMIN, p)) &&
       ['panel.crafting', 'panel.equipment', 'panel.spellDamage'].every((p) => !M.allows(STAFF, p) && M.allows(ADMIN, p)));
-    yes('R4 an unknown permission is refused, even to an admin', !M.allows(ADMIN, 'panel.dungeons') && !M.allows(ADMIN, 'toString'));
+    yes('R4 an unknown permission is refused, even to an admin; the dungeon panels are admins\' only',
+      !M.allows(ADMIN, 'panel.nothing') && !M.allows(ADMIN, 'toString') && M.allows(ADMIN, 'panel.dungeons') && !M.allows(STAFF, 'panel.dungeons'));
     yes('R5 nobody else gets any tab', M.tabsFor(NOBODY).length === 0 && M.tabsFor(UNPROVEN).length === 0);
     const staffTabs = M.tabsFor(STAFF).map((t) => t.key).join(',');
     const adminTabs = M.tabsFor(ADMIN).map((t) => t.key).join(',');
-    yes('R6 staff see XP, Rest and Fishing, admins all six (' + staffTabs + ' / ' + adminTabs + ')',
-      staffTabs === 'gameplay,exhaustion,fishing' && adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage');
+    yes('R6 staff see XP, Exhaustion and Fishing, admins all eight (' + staffTabs + ' / ' + adminTabs + ')',
+      staffTabs === 'gameplay,exhaustion,fishing' &&
+      adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,dungeons,dungeonContent' &&
+      M.TABS.find((t) => t.key === 'exhaustion').label === 'Exhaustion');
     const later = M.TABS.filter((t) => !t.ready).map((t) => t.key).join(',');
-    yes('R7 fishing, recipes, weapon damage and spell damage are shown as not ready, saying why',
-      later === 'fishing,crafting,equipment,spellDamage' &&
-      M.TABS.filter((t) => !t.ready && t.key !== 'fishing').every((t) => /engine update/.test(t.needs)) &&
+    yes('R7 fishing, recipes, item damage, spell damage and the dungeon panels are shown as not ready, saying why',
+      later === 'fishing,crafting,equipment,spellDamage,dungeons,dungeonContent' &&
+      M.TABS.filter((t) => /^dungeon/.test(t.key)).every((t) => /ownerPanelDungeon/.test(t.needs)) &&
+      M.TABS.filter((t) => !t.ready && ['crafting', 'equipment', 'spellDamage'].indexOf(t.key) >= 0).every((t) => /engine update/.test(t.needs)) &&
       /laid over the generated recipe table every time it is rebuilt/.test(M.TABS.find((t) => t.key === 'crafting').needs) &&
       /damage over time/.test(M.TABS.find((t) => t.key === 'spellDamage').needs));
     const sv = r0.view(STAFF);
@@ -150,7 +166,7 @@ if (r0 && r0.M) {
       f(gp, 'xp.miner').value === 1 && f(gp, 'xp.smith').value === 1 && f(gp, 'xp.mage').value === 1 &&
       f(gp, 'work.advanced').def === r.P.TUNING.workPerRank.advanced && f(gp, 'work.master').def === r.P.TUNING.workPerRank.master &&
       f(gp, 'study.perSpell').def === r.P.TUNING.study.perSpell);
-    yes('S2 the Rest tab carries the rest clock, the cost by rank and by class or profession, and every place\'s rest',
+    yes('S2 the Exhaustion tab carries the rest clock, the cost by rank and by class or profession, and every place\'s rest',
       f(ex, 'rest.drain').def === r.N.NEEDS.drain.rest && f(ex, 'rest.work.novice').def === r.N.NEEDS.work.novice &&
       f(ex, 'rest.workBy.miner').def === 1 && f(ex, 'rest.recover.bed').def === r.N.NEEDS.recover.bed &&
       Object.keys(r.N.NEEDS.recover).every((k) => !!f(ex, 'rest.recover.' + k)) && f(ex, 'rest.bard').def === r.N.NEEDS.bard);
@@ -200,7 +216,7 @@ if (r0 && r0.M) {
     yes('S15 a save the disk refuses changes nothing in the game', r.N.NEEDS.drain.rest === 12.5 &&
       /could not keep/.test(r.view(STAFF).said));
     save(ADMIN, 'exhaustion', ['rest.drain=20', 'rest.workBy.smith=0', 'rest.recover.bed=90']);
-    yes('S16 the Rest tab lays over NEEDS at once', r.N.NEEDS.drain.rest === 20 && r.N.NEEDS.workBy.smith === 0 && r.N.NEEDS.recover.bed === 90);
+    yes('S16 the Exhaustion tab lays over NEEDS at once', r.N.NEEDS.drain.rest === 20 && r.N.NEEDS.workBy.smith === 0 && r.N.NEEDS.recover.bed === 90);
 
     // The next load reads the file back.
     const again = rig(r.files);
@@ -250,6 +266,51 @@ if (r0 && r0.M) {
         [r1, r2, r3, r4].map((x) => Math.round(x * 100) / 100).join(', ') + ')',
       Math.abs((r1 - r2) - N.NEEDS.work.novice) < 0.01 && Math.abs((r2 - r3) - 2 * N.NEEDS.work.novice) < 0.01 && Math.abs(r3 - r4) < 0.01);
   }
+}
+
+// ------------------------------------------------------------ P: the package's requests
+if (r0) {
+  const r = rig();
+  const ask = (pid, type, payload) => r.M.command(['packet', type, encodeURIComponent(JSON.stringify(payload))], pid, ACTOR[pid], 'Name' + pid);
+  const last = (pid) => { const v = r.view(pid); const list = (v && v.packets) || []; return list[list.length - 1] || null; };
+  const v0 = r.view(STAFF);
+  yes('P1 the view says which of the package\'s requests this block answers, by scope',
+    JSON.stringify(v0.answers) === JSON.stringify({ ownerPanelGameplayQuery: ['gameplay', 'exhaustion'], ownerPanelGameplaySave: ['gameplay', 'exhaustion'] }) &&
+    Array.isArray(v0.packets) && v0.canMigrate === false && r.view(ADMIN).canMigrate === true);
+  ask(STAFF, 'ownerPanelGameplayQuery', { requestId: 'q1' });
+  const a1 = last(STAFF);
+  const fields = r.M.FIELDS.gameplay;
+  yes('P2 a query is answered with the package\'s ownerPanelGameplayState: every value, the fields that name them, the session and revision',
+    !!a1 && a1.type === 'ownerPanelGameplayState' && a1.detail.ok === true && a1.detail.requestId === 'q1' &&
+    a1.detail.session === r.M.state.session && a1.detail.revision === 0 &&
+    Object.keys(a1.detail.value).length === fields.length && a1.detail.value['xp.miner'] === 1 &&
+    a1.detail.fields.length === fields.length && a1.detail.fields.every((f) => f.scale === 1 && typeof f.min === 'number'));
+  ask(STAFF, 'ownerPanelGameplayQuery', { scope: 'exhaustion', requestId: 'q2' });
+  yes('P3 the exhaustion scope answers with the Exhaustion tab\'s values',
+    last(STAFF).detail.requestId === 'q2' && last(STAFF).detail.value['rest.drain'] === r.N.NEEDS.drain.rest);
+  const value = Object.assign({}, a1.detail.value, { 'xp.miner': 2.5 });
+  ask(STAFF, 'ownerPanelGameplaySave', { session: r.M.state.session, expectedRevision: 0, value: value, requestId: 's1' });
+  const a2 = last(STAFF);
+  yes('P4 a save is checked, written, laid over the tables and logged, and answered "Server settings saved." with the new revision',
+    r.P.TUNING.xp.miner === 2.5 && a2.detail.ok === true && a2.detail.message === 'Server settings saved.' && a2.detail.revision === 1 &&
+    r.records.length === 1 && JSON.parse(r.files['private/gameplay-settings.json']).gameplay['xp.miner'] === 2.5 &&
+    r.view(ADMIN).revision === 1);
+  ask(STAFF, 'ownerPanelGameplaySave', { session: r.M.state.session, expectedRevision: 0, value: value, requestId: 's2' });
+  yes('P5 a save from an older revision is answered ok false, saying so, and changes nothing',
+    last(STAFF).detail.ok === false && last(STAFF).detail.requestId === 's2' && /have changed/.test(last(STAFF).detail.message) && r.M.state.revision === 1);
+  ask(STAFF, 'ownerPanelGameplaySave', { session: r.M.state.session, expectedRevision: 1, value: { 'xp.miner': 5000 }, requestId: 's3' });
+  yes('P6 a value out of range is answered ok false and changes nothing', last(STAFF).detail.ok === false && r.P.TUNING.xp.miner === 2.5);
+  const seqs = r.view(STAFF).packets.map((x) => x.seq);
+  yes('P7 the answers waiting are the last four, numbered in order', seqs.length === 4 && seqs.every((x, i) => i === 0 || x > seqs[i - 1]));
+  const nobodyWas = r.view(NOBODY);
+  ask(NOBODY, 'ownerPanelGameplayQuery', { requestId: 'n1' });
+  ask(STAFF, 'ownerPanelGameplayQuery', { scope: 'fishing', requestId: 'f1' });
+  yes('P8 as in the package, a request the person may not make, or for a tab this block does not answer, has no answer',
+    r.view(NOBODY) === nobodyWas && last(STAFF).detail.requestId !== 'f1');
+  r.M.command(['packet', 'ownerPanelCraftingSave', '%7B%7D'], STAFF, ACTOR[STAFF], 'Name2');
+  r.M.command(['packet', 'ownerPanelGameplayQuery', '%7Bbroken'], STAFF, ACTOR[STAFF], 'Name2');
+  yes('P9 a request this block does not answer is refused, and one that does not read has no answer',
+    /does not answer that one/.test(r.told.filter((t) => t.pid === STAFF).pop().text) && last(STAFF).detail.requestId !== undefined);
 }
 
 // ------------------------------------------------------------ W: wiring
@@ -310,45 +371,100 @@ function menuPage() {
   p.api.setOffice({ staff: true, door: null });
   p.api.setData(view);
   p.api.open();
-  yes('M8 staff get Office, XP, Rest and Fishing, in that order, and the view is asked for',
-    p.tabs().join(',') === 'office,gameplay,exhaustion,fishing' && p.sent.indexOf('/menustaff view') >= 0);
-  p.tab('gameplay');
-  const boxes = p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number');
-  yes('M9 the XP tab draws a named number field for every setting',
-    !!view && boxes.length === view.pages.gameplay.fields.length && boxes.every((n) => !!n.getAttribute('aria-label')));
-  const miner = boxes.find((n) => /^Miner XP/.test(n.getAttribute('aria-label')));
-  miner.value = '1.5';
-  if (miner.oninput) miner.oninput();
-  p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
-  const line = p.sent.filter((l) => /^\/menustaff save /.test(l)).pop() || '';
-  yes('M10 Save sends one line with the tab, the session, the revision and every value',
-    line.indexOf('/menustaff save gameplay ' + view.session + ' ' + view.revision + ' ') === 0 && / xp\.miner=1\.5( |$)/.test(line) &&
-    line.split(' ').length === 5 + view.pages.gameplay.fields.length);
+  yes('M8 staff get the package\'s XP, Exhaustion and Fishing, then Office, as op-tabs, and the view is asked for',
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing,office' && p.sent.indexOf('/menustaff view') >= 0 &&
+    p.doc.querySelectorAll('[data-tab]').map((n) => String(n._text || '')).join(',') === 'XP,Exhaustion,Fishing,Office' &&
+    p.doc.querySelectorAll('.op-tab.active').length === 1 && !!p.doc.querySelector('.op-root .op-tabs'));
+  const query = p.sent.filter((l) => /^\/menustaff packet ownerPanelGameplayQuery /.test(l)).pop() || '';
+  yes('M9 the XP panel asks the server menu block with the package\'s own request', !!query &&
+    typeof JSON.parse(decodeURIComponent(query.split(' ')[3])).requestId === 'string');
   if (r) {
-    const words = line.split(' ').slice(1);
-    r.M.command(words, STAFF, ACTOR[STAFF], 'Name2');
-    yes('M11 that line, run on the server, saves the change', r.P.TUNING.xp.miner === 1.5);
+    r.M.command(query.split(' ').slice(1), STAFF, ACTOR[STAFF], 'Name2');
+    p.api.setData(r.view(STAFF));
   }
-  miner.value = '0';
-  if (miner.oninput) miner.oninput();
-  const sentWas = p.sent.length;
+  const boxes = p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number');
+  yes('M10 the answer draws the package\'s Setting, Value and Unit table with a named number field for every setting',
+    !!r && boxes.length === r.M.FIELDS.gameplay.length && boxes.every((n) => !!n.getAttribute('aria-label')) &&
+    p.doc.querySelectorAll('.gameplay-settings th').map((n) => n.textContent).join(',') === 'Setting,Value,Unit');
+  const miner = boxes.find((n) => /^Miner XP/.test(n.getAttribute('aria-label')));
+  if (miner) { miner.value = '1.5'; miner.oninput({ target: miner }); }
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
-  yes('M12 a value out of range is said on the page and nothing is sent', p.sent.length === sentWas);
+  const line = p.sent.filter((l) => /^\/menustaff packet ownerPanelGameplaySave /.test(l)).pop() || '';
+  const sent = line ? JSON.parse(decodeURIComponent(line.split(' ')[3])) : {};
+  yes('M11 Save sends the package\'s ownerPanelGameplaySave: the session, the revision and every value',
+    !!view && sent.session === view.session && sent.expectedRevision === 0 && sent.value && sent.value['xp.miner'] === 1.5 &&
+    Object.keys(sent.value).length === (r ? r.M.FIELDS.gameplay.length : -1));
+  if (r) {
+    r.M.command(line.split(' ').slice(1), STAFF, ACTOR[STAFF], 'Name2');
+    p.api.setData(r.view(STAFF));
+    yes('M12 that request, run on the server, saves the change, and the panel says the server\'s answer',
+      r.P.TUNING.xp.miner === 1.5 && /Server settings saved\./.test(p.doc.querySelector('.gameplay-settings').textContent));
+  }
+  if (miner) { miner.value = '0'; miner.oninput({ target: miner }); }
+  const save = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save');
+  yes('M13 a value out of range keeps Save from being pressed, as the package\'s panel does', !!save && save.disabled === true);
   p.tab('fishing');
-  yes('M13 the Fishing tab says it waits for the fishing part, with nothing to type',
-    /fishing part of the port/.test(p.doc.querySelector('.body').textContent) &&
-    p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
+  const sentFish = p.told.filter((x) => /^ownerPanelGameplayQuery /.test(x)).length;
+  yes('M14 the Fishing tab is the package\'s panel sending its own request the package\'s way, the server\'s words on the result line',
+    sentFish === 1 && /fishing part of the port/.test(p.doc.querySelector('.op-result.bad').textContent) &&
+    /Rates apply to new catches/.test(p.doc.querySelector('.body').textContent));
+  p.tab('office');
+  yes('M15 the Office tab is its cards in the package\'s look', !!p.doc.querySelector('.cards.op-office') && !!p.doc.querySelector('.op-office .card'));
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Skyrim\'s menu').click();
-  yes('M14 Skyrim\'s menu closes it and lets the next Escape through', !p.api.isOpen() && p.told.indexOf('thornswood-front menu:skyrim') >= 0);
+  yes('M16 Skyrim\'s menu closes it and lets the next Escape through', !p.api.isOpen() && p.told.indexOf('thornswood-front menu:skyrim') >= 0);
 }
 if (r0) {
   const p = menuPage();
   p.api.setData(r0.box.__thornswoodServerMenu.viewFor(ADMIN));
   p.api.open();
+  yes('M17 an admin has the package\'s eight tabs, in its order, with its names',
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,dungeons,dungeonContent' &&
+    p.doc.querySelectorAll('[data-tab]').map((n) => n.textContent).join(',') ===
+      'XP,Exhaustion,Fishing,Recipes,Item damage,Spell damage,Dungeons,Dungeon themes and loot');
   p.tab('crafting');
-  yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
-    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage' &&
-    /engine update/.test(p.doc.querySelector('.body').textContent));
+  yes('M18 Recipes is the package\'s recipe editor, with the server\'s words that it needs the engine update',
+    !!p.doc.querySelector('.crafting-editor .ce-filters') && /engine update/.test(p.doc.querySelector('.op-result.bad').textContent));
+  p.tab('equipment');
+  yes('M19 Item damage is the package\'s item damage editor', !!p.doc.querySelector('.equipment-balance .eb-layout'));
+  p.tab('spellDamage');
+  yes('M20 Spell damage is the package\'s panel, and asks the package\'s way',
+    !!p.doc.querySelector('input.op-search') && p.told.some((x) => /^ownerPanelSpellDamageQuery /.test(x)));
+  p.tab('dungeons');
+  yes('M21 Dungeons is the package\'s catalogue, asking with ownerPanelDungeonQuery, and offers the scan to an admin',
+    !!p.doc.querySelector('.op-dungeon-pane') && p.told.some((x) => /^ownerPanelDungeonQuery /.test(x)) &&
+    p.doc.querySelectorAll('button').some((n) => n.textContent === 'Scan server files and merge dungeons'));
+  p.tab('dungeonContent');
+  yes('M22 Dungeon themes and loot is the package\'s panel, asking with ownerPanelDungeonManage',
+    p.told.some((x) => /^ownerPanelDungeonManage /.test(x)) && /Loading themes and loot settings/.test(p.doc.querySelector('.body').textContent));
+  // An answer the package's way, as the client's OwnerPanelService would hand it on.
+  const ls = p.win._ls.filter((l) => l.type === 'ownerPanelDungeonContentState');
+  ls.forEach((l) => l.fn({ detail: { version: 1, revision: 3, themes: [{ id: 't1', name: 'Crypt dead', monsters: ['draugr'], dwarvenOnly: false }],
+    lootTiers: [{ tier: 1, chest: { fillChance: 0.9, items: [], fallback: { baseId: 0x6f993, count: 1 } }, barrel: { fillChance: 0.5, items: [], fallback: { baseId: 0x6f993, count: 1 } } }],
+    monsterChoices: [{ key: 'draugr', name: 'Draugr', dwarvenOnly: false }] } }));
+  yes('M23 its answer, heard as a window event, draws the package\'s theme list',
+    p.doc.querySelectorAll('.op-list-item').some((n) => n.textContent === 'Crypt dead'));
+  const dl = p.win._ls.filter((l) => l.type === 'ownerPanelResult');
+  dl.forEach((l) => l.fn({ detail: { ok: false, message: 'Settings changed. Refresh.' } }));
+  yes('M24 a dungeon result is said on the package\'s result line', /Settings changed/.test((p.doc.querySelector('.op-result') || { textContent: '' }).textContent));
+}
+
+// ------------------------------------------------------------ T: the look
+{
+  const theme = read('game/ui/thornswood-package-theme.js');
+  const p = menuPage();
+  p.run('theme', theme);
+  p.api.setOffice({ staff: true, door: null });
+  p.api.open();
+  const css = (p.win.thornswoodPackageTheme && p.win.thornswoodPackageTheme.css) || '';
+  const rules = css.replace(/:root\{[^}]*\}/, '');
+  yes('T1 the menu puts the package\'s stylesheet in the page once', p.doc.querySelectorAll('style').filter((n) => n.id === 'ts-package-theme').length === 1);
+  yes('T2 it has the package\'s rules: the tabs, the result line, the fields, the recipe and item damage editors, the dungeon panels',
+    ['.op-root .op-tabs{', '.op-root .op-tab.active{', '.op-root .op-result.bad{', '.op-root .op-fields-grid{', '.crafting-editor .ce-layout{',
+      '.equipment-balance .eb-layout{', '.op-loot-profile{', '.op-root .op-fishing-rates{'].every((x) => css.indexOf(x) >= 0));
+  yes('T3 every colour in its rules is a Thornswood custom property, set once in :root',
+    !/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(rules) && /:root\{[^}]*--tw-accent:/.test(css) && /var\(--tw-ok\)/.test(css) && /var\(--tw-bad\)/.test(css));
+  const front = read('game/plugins/thornswood-front.js');
+  yes('T4 the front plugin loads the stylesheet before the menu', /'thornswood-package-theme\.js', 'thornswood-menu\.js'\]/.test(front));
 }
 
 // ------------------------------------------------------------ K: the K panel

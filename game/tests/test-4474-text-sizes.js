@@ -61,8 +61,22 @@ const SCRIPTS = fs.readdirSync(UI).filter((f) => /^thornswood-.*\.js$/.test(f)).
 const SMALLEST = 12;
 
 // ------------------------------------------------------------- A. the sizes
+/*
+  The one place that keeps smaller text: the Server Mechanics package's own
+  stylesheet, compiled into thornswood-package-theme.js between the two
+  markers below. Patrick, 16 Dec 2026: the package's panels keep its
+  formatting, sizes included, and only its colours become ours. What that
+  file adds of ours (the window round the panels, the Office tab) is read
+  here like any other page.
+*/
+const PACKAGE_RULES = { file: 'thornswood-package-theme.js', from: '// MechanicsPanel.scss, compiled.', to: '// The Office tab and any page of ours' };
 for (const f of SCRIPTS) {
-  const src = read(path.join(UI, f));
+  let src = read(path.join(UI, f));
+  if (f === PACKAGE_RULES.file) {
+    const a = src.indexOf(PACKAGE_RULES.from), b = src.indexOf(PACKAGE_RULES.to);
+    yes('A ' + f + ' has the package\'s compiled rules between its two markers', a > 0 && b > a);
+    if (a > 0 && b > a) { src = src.slice(0, a) + src.slice(a, b).replace(/[^\n]/g, ' ') + src.slice(b); }
+  }
   const small = [];
   const re = /font(?:-size)?\s*:[^;'"}]*?(\d+(?:\.\d+)?)px/g;
   let m;
