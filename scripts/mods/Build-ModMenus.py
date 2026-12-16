@@ -59,8 +59,8 @@ do nothing on Thornswood and two are worse than nothing: a character lives on
 the server, not in a save, so Quick Save and Save write a file nothing reads
 and Load leaves the world for a save the server never heard of; Help is
 Skyrim's own help, which the help panel (F7) replaced (#1633); Creations and
-Installed Content are the Creation Club, and Thornswood is Special Edition
-only. Settings, Mod Configuration, Controls and Quit stay. The page finds each
+Installed Content are the Creation Club's store, and Thornswood is Special
+Edition plus the four free Creation Club plugins every copy has. Settings, Mod Configuration, Controls and Quit stay. The page finds each
 entry by its text (UpdateIndices), so an entry that is never put in has no
 index, and no press can reach its action. The game itself still asks for
 those entries: each time the journal opens, UpdateSystemButtons hands it

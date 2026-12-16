@@ -969,6 +969,23 @@ issue where the card did.
   the one exception to CONTRIBUTING's "Bethesda's files" rule
   (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
   [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **Thornswood is Skyrim Special Edition plus its four free Creation Club
+  plugins**, which every 1.6.1170 copy has: ccBGSSSE001-Fish.esm,
+  ccQDRSSE001-SurvivalMode.esl, ccBGSSSE037-Curios.esl and
+  ccBGSSSE025-AdvDSGS.esm. Only Fish.esm loads. Survival Mode's data is read
+  when building and its plugin is not loaded; the other two are allowed and
+  not loaded. Every paid Creation Club file stays refused. This overturns the
+  "base only" of
+  [#479](https://github.com/EvilPatrick06/Thornswood/issues/479) (28 Sep
+  2026) for these four, and only these four (FREE_CREATION in
+  scripts\mods\Check-CreationForms.js). 14 Dec 2026, Patrick's answer in the
+  Claude Code session.
+- **Thornswood supplies Fish.esm.** The launcher checks that Steam says the
+  person who plays owns Skyrim Special Edition, so it copies Fish.esm from
+  their own Steam copy into Thornswood's game folder when the release's
+  plugin list names it, and says to verify the game files in Steam when that
+  copy does not have it. It is never shipped, and never in the repository. 15 Dec 2026,
+  Patrick's answer in the Claude Code session.
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,

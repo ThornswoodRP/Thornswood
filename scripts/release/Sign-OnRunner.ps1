@@ -188,15 +188,26 @@ else { Write-Host "the job's sign in to Azure lasts until $untilText; GitHub is 
 # The signing client's credential chain then finds the az sign in and nothing
 # else, as in the fork's signing job: the job's client and tenant were for
 # the sign in only.
+# They go back once the files are signed: the workflow runs this inside its
+# own step's PowerShell too (the move program, then vpk in the same step),
+# and a later call in that step needs them. On 16 Dec 2026 the merge release
+# signed the move program, then vpk's call found neither and stopped the
+# first Dev release in twelve days (run 49714448430).
+$signClient = $env:AZURE_CLIENT_ID
+$signTenant = $env:AZURE_TENANT_ID
 Remove-Item Env:\AZURE_CLIENT_ID, Env:\AZURE_TENANT_ID -ErrorAction SilentlyContinue
 
 . (Join-Path $repo 'scripts\release\Assert-PublishSigned.ps1')
 $expected = Get-ExpectedSignerFragment -RepoRoot $repo
 
+$failed = ''
 foreach ($p in $Path) {
   & (Join-Path $repo 'scripts\release\Sign-Artifact.ps1') -Path $p -Required -ConfigPath $cfg
-  if ($LASTEXITCODE -ne 0) { Write-Host "::error::signing $p failed"; exit 1 }
+  if ($LASTEXITCODE -ne 0) { $failed = $p; break }
 }
+$env:AZURE_CLIENT_ID = $signClient
+$env:AZURE_TENANT_ID = $signTenant
+if ($failed) { Write-Host "::error::signing $failed failed"; exit 1 }
 
 foreach ($p in $Path) {
   $refusal = Get-PublishSignRefusal -Path $p -ExpectedSigner $expected
