@@ -499,7 +499,7 @@ if (r && r.D) {
   yes('W5 the spoils block pays no pile in a built dungeon\'s chest', sp.indexOf('built.ownsChest(refrId)') > 0 && sp.indexOf('built.ownsChest(refrId)') < sp.indexOf('dungeonLoot.onChest('));
   const front = read('game/plugins/thornswood-front.js');
   yes('W6 the front loads the page, caps its claim and answers its lines',
-    /'thornswood-dungeons\.js'\]/.test(front) && /dungeons: 'thornswoodDungeons'/.test(front) &&
+    /'thornswood-dungeons\.js'[,\]]/.test(front) && /^\s*const OVERLAYS = \[[^\]]*'thornswood-dungeons\.js'/m.test(front) && /dungeons: 'thornswoodDungeons'/.test(front) &&
     /'dungeons:opened'\) \{ T\.claimFocus\('dungeons', true\)/.test(front) && /'dungeons:closed'\) \{ T\.claimFocus\('dungeons', false\)/.test(front));
   yes('W7 the ui README lists the page', /`thornswood-dungeons\.js`/.test(read('game/ui/README.md')));
   yes('W8 no custom packets: owner-only properties to the page', !!BLOCK && !/customPacket|sendCustomPacket/.test(BLOCK) &&
