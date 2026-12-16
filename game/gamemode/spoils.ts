@@ -125,6 +125,9 @@
     if (!baseId) { return null; }
     if (kindOf(baseId) === 'CONT') {
       try {
+        // A built dungeon's reward chest pays its run's grant, not the pile too.
+        var built = g.__thornswoodDungeons;
+        if (built && built.ownsChest && built.ownsChest(refrId)) { return null; }
         var dungeonLoot = g.__thornswoodDungeonLoot;
         if (dungeonLoot && dungeonLoot.onChest) { dungeonLoot.onChest(actorId, refrId); }
       } catch (eLoot) {

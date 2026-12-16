@@ -37,6 +37,7 @@
     "dungeon-loot.ts",
     "dungeon-entry.ts",
     "dungeon-puzzles.ts",
+    "dungeons.ts",
     "pressure-plates.ts",
     "start-poses.ts",
     "trade-ships.ts",
