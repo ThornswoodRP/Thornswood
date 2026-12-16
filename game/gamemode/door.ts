@@ -435,6 +435,28 @@
     return Array.isArray(all) ? all.slice() : null;
   };
   /*
+    The rank a Discord account holds on this server, by the list's dev and
+    admin profiles of its characters: 'admin', 'staff', or '' for neither,
+    and null when the list names no such account, so the caller cannot tell.
+    For the site's live page (#9079), whose asks come from a staff member
+    known by their Discord account and not by a character in the world: the
+    game server checks the rank the site read against this list before it
+    gives, heals, moves or freezes anybody. No join pass is asked: nothing
+    here takes a profile number on a client's word.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountRank = function (account) {
+    var l = load();
+    var a = String(account || '');
+    if (!l || !l.kin || !/^\d{5,25}$/.test(a) || !Object.prototype.hasOwnProperty.call(l.kin, a)) return null;
+    var all = l.kin[a] || [];
+    var staff = false;
+    for (var i = 0; i < all.length; i++) {
+      if (l.adminIds && l.adminIds[all[i]]) return 'admin';
+      if (l.devIds && l.devIds[all[i]]) staff = true;
+    }
+    return staff ? 'staff' : '';
+  };
+  /*
     How many character slots the account a profile is on has (#8982), as the
     site counts them from its roles, or null when the list names no account
     or no count for it.

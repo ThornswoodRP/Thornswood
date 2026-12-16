@@ -47,6 +47,8 @@
     "Deploy-DevGamemode": {
       "script": "scripts/deploy/Deploy-DevGamemode.ps1",
       "reads": [
+        "records/creation-plugins.json",
+        "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -751,6 +753,8 @@
     "Deploy-Server": {
       "script": "scripts/deploy/Deploy-Server.ps1",
       "reads": [
+        "records/creation-plugins.json",
+        "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -1459,14 +1463,17 @@
       "reads": [
         "records/creation-plugins.json",
         "records/mongodb.json",
+        "records/skyrim-files.json",
         "scripts/bot/Check-Character.js",
         "scripts/bot/bot.js",
         "scripts/bot/character.js",
         "scripts/deploy/Mongo.ps1",
         "scripts/deploy/ServerOrder.ps1",
+        "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/Test-WorldByPlugin.js",
         "scripts/deploy/World.ps1",
         "scripts/mods/CreationPlugins.ps1",
+        "scripts/mods/OnBox.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/vps/Restore-Backup.ps1",
         "scripts/vps/Restore-Server.ps1",

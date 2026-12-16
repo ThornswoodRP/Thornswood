@@ -14595,6 +14595,28 @@ log('gamemode loaded:',
     return Array.isArray(all) ? all.slice() : null;
   };
   /*
+    The rank a Discord account holds on this server, by the list's dev and
+    admin profiles of its characters: 'admin', 'staff', or '' for neither,
+    and null when the list names no such account, so the caller cannot tell.
+    For the site's live page (#9079), whose asks come from a staff member
+    known by their Discord account and not by a character in the world: the
+    game server checks the rank the site read against this list before it
+    gives, heals, moves or freezes anybody. No join pass is asked: nothing
+    here takes a profile number on a client's word.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountRank = function (account) {
+    var l = load();
+    var a = String(account || '');
+    if (!l || !l.kin || !/^\d{5,25}$/.test(a) || !Object.prototype.hasOwnProperty.call(l.kin, a)) return null;
+    var all = l.kin[a] || [];
+    var staff = false;
+    for (var i = 0; i < all.length; i++) {
+      if (l.adminIds && l.adminIds[all[i]]) return 'admin';
+      if (l.devIds && l.devIds[all[i]]) staff = true;
+    }
+    return staff ? 'staff' : '';
+  };
+  /*
     How many character slots the account a profile is on has (#8982), as the
     site counts them from its roles, or null when the list names no account
     or no count for it.
@@ -57120,6 +57142,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   */
   g.__thornswoodIsStaff = isStaff;
   g.__thornswoodCommandRoles = {playtester:isPlaytester,staff:isStaff,admin:isAdmin};
+  /*
+    /give's, /spawn's and /tp's lookups, the same ones handle() hands the
+    staff block, for the site's live page (#9079): a give or a teleport
+    asked there finds the item or the place by the same names, and answers
+    the same "Which one" and "No place called that".
+  */
+  g.__thornswoodLookups = { findThing: findThing, findBeast: findBeast, byFormId: byFormId,
+                            findPlace: findPlace, beastName: beastName };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -76142,11 +76172,15 @@ module.exports = {
   function profileKey(k) { return /^[1-9][0-9]*$/.test(k) && Number.isSafeInteger(Number(k)); }
   function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && Number.isFinite(n); }); }
   function anchor(v) {
+    // By a staff member's profile in the game, or from the site's live page
+    // by their Discord account, which has no profile: by 0 and byAccount.
+    var bySite = object(v) && v.by === 0 && typeof v.byAccount === 'string' && /^\d{5,25}$/.test(v.byAccount);
     if (!object(v) || typeof v.desc !== 'string' || !v.desc || v.desc.length > 512 ||
-        !vector(v.pos) || !vector(v.rot) || !Number.isSafeInteger(v.by) || v.by <= 0) {
+        !vector(v.pos) || !vector(v.rot) || !(bySite || (Number.isSafeInteger(v.by) && v.by > 0))) {
       throw new Error('invalid freeze anchor');
     }
     var out = { desc: v.desc, pos: v.pos.slice(), rot: v.rot.slice(), by: v.by };
+    if (bySite) { out.byAccount = v.byAccount; }
     if (v.pending !== undefined) {
       if (!object(v.pending) || typeof v.pending.desc !== 'string' || !v.pending.desc ||
           v.pending.desc.length > 512 || !vector(v.pending.pos) || !vector(v.pending.rot)) {
@@ -76254,7 +76288,7 @@ module.exports = {
   function requireRestraintSave(pid, change) {
     var why = restraintSaveWhy(change);
     if (!why) { return true; }
-    tell(pid, why);
+    sayTo(pid, why);
     return false;
   }
   loadRestraints();
@@ -76342,6 +76376,15 @@ module.exports = {
     }
   }
 
+  /*
+    The answer to whoever asked: a staff member's profile in the game, told
+    in their chat, or, for an ask from the site's live page (#9079), a
+    function that keeps the sentence for the page.
+  */
+  function sayTo(caller, text) {
+    if (typeof caller === 'function') { caller(String(text)); return; }
+    tell(caller, text);
+  }
   function online() {
     try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
   }
@@ -76560,7 +76603,93 @@ module.exports = {
     kick, warn, silence, unsilence, message or announce. A profile names
     the person: silence and unsilence reach somebody who has left, the
     others need them in the world. Answers { ok, said } and never throws.
+
+    GIVE, HEAL, TELEPORT, FREEZE AND UNFREEZE (Patrick, 16 Dec 2026). Each
+    is checked again here before it is done (SITE_RANK, siteRankWhy): the
+    rank the site read from Discord for the staff member (byRank) and the
+    rank this server's own list gives their Discord account (the door's
+    __thornswoodAccountRank) must both be the one the in-game word needs:
+    staff for /give and /tp at a person, /freeze and /unfreeze; an admin
+    for /heal for somebody. Never on a character of their own account, and
+    the person must be in the world, except to unfreeze, which reaches
+    somebody who has left as /unfreeze does. Each is then that word's own
+    doer, with its refusals: the /give lookup and its count, teleport.ts's
+    findPlace with its "Which one" and "No place called that", the frozen
+    and Soul Cairn rules a staff move keeps.
   */
+  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff' };
+  function siteRankWhy(ask, need) {
+    var account = oneLine(ask.byId, 25);
+    if (!/^\d{5,25}$/.test(account)) { return 'The site did not say who asked, so nothing was done.'; }
+    var listed = null;
+    try { listed = typeof g.__thornswoodAccountRank === 'function' ? g.__thornswoodAccountRank(account) : null; }
+    catch (e) { listed = null; }
+    if (listed === null) {
+      return 'This game server\'s list of roles does not name your Discord account, so it cannot check that you are staff here. Nothing was done.';
+    }
+    var holds = function (rank) { return need === 'admin' ? rank === 'admin' : (rank === 'staff' || rank === 'admin'); };
+    if (!holds(String(ask.byRank || '')) || !holds(listed)) {
+      return need === 'admin' ? 'Only an admin can heal somebody, the same as /heal for in the game. Nothing was done.' : REFUSED;
+    }
+    return '';
+  }
+  /* Keeps what a doer says, for the page. */
+  function keeper() {
+    var heard = [];
+    var keep = function (text) { if (text) { heard.push(String(text)); } };
+    keep.said = function () { return heard.join(' '); };
+    return keep;
+  }
+  function fromSiteMore(act, ask, them, byName, extra, reason) {
+    var own = '';
+    try { own = typeof g.__thornswoodAccountOf === 'function' ? String(g.__thornswoodAccountOf(them.pid) || '') : ''; }
+    catch (e) { own = ''; }
+    if (own && own === extra.byId) { return { ok: false, said: 'That is a character on your own account. Nothing was done.' }; }
+    var keep = keeper();
+    if (act === 'unfreeze' || act === 'freeze') {
+      if (!restraintReady()) {
+        return { ok: false, said: 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.' };
+      }
+      if (act === 'unfreeze') { return { ok: unfreezePerson(them, 0, byName, extra, keep), said: keep.said() }; }
+    }
+    if (!them.actorId) { return { ok: false, said: them.why || (them.name + ' is not in the world.') }; }
+    if (act === 'freeze') { return { ok: freezePerson(them, reason, 0, byName, extra, keep), said: keep.said() }; }
+    if (act === 'heal') {
+      var heal = g.__thornswoodHeal;
+      if (!heal || typeof heal.healPerson !== 'function') { return { ok: false, said: 'Healing is not running on this server.' }; }
+      return { ok: heal.healPerson(them, 0, byName, extra, keep), said: keep.said() };
+    }
+    var look = g.__thornswoodLookups;
+    if (act === 'give') {
+      if (!look || typeof look.findThing !== 'function') { return { ok: false, said: 'The server has no item list right now. Nothing was given.' }; }
+      var want = oneLine(ask.item, 100).toLowerCase();
+      if (!want) { return { ok: false, said: 'Give what? Name an item or its form id.' }; }
+      var count = Number(ask.count);
+      if (!Number.isInteger(count) || count < 1 || count > GIVE_MOST) {
+        return { ok: false, said: 'A give is 1 to ' + GIVE_MOST + '. Nothing was given.' };
+      }
+      return { ok: givePerson(them, want, count, 0, byName, look, extra, keep), said: keep.said() };
+    }
+    // teleport: to another person in the world, or to a place by /tp's names.
+    var dest = null, destName = '';
+    var toPid = Number(ask.toPid) || 0;
+    if (toPid) {
+      if (toPid === them.pid) { return { ok: false, said: 'That is the same person. Nothing was done.' }; }
+      var other = findCharacterNumber(toPid);
+      if (!other.actorId) { return { ok: false, said: other.why || ('Profile ' + toPid + ' is not in the world.') }; }
+      dest = placeOf(other.actorId);
+      destName = other.name;
+    } else {
+      var wanted = oneLine(ask.place, 120);
+      if (!wanted) { return { ok: false, said: 'Send them where? Name a place, or pick a person.' }; }
+      if (!look || typeof look.findPlace !== 'function') { return { ok: false, said: 'The server cannot look up places right now.' }; }
+      var fp = look.findPlace(wanted.toLowerCase());
+      if (!fp || !fp.where) { return { ok: false, said: (fp && fp.why) || 'No place called that.' }; }
+      dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
+      destName = fp.where.town;
+    }
+    return { ok: sendStaffPerson(them, dest, destName, 0, byName, 'tp', extra, keep), said: keep.said() };
+  }
   function oneLine(v, most) {
     return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, most);
   }
@@ -76571,6 +76700,11 @@ module.exports = {
     var extra = { from: 'site', byId: oneLine(ask.byId, 25) };
     var reason = oneLine(ask.why, 300);
     var text = oneLine(ask.text, 500);
+    var more = Object.prototype.hasOwnProperty.call(SITE_RANK, act);
+    if (more) {
+      var rankWhy = siteRankWhy(ask, SITE_RANK[act]);
+      if (rankWhy) { return { ok: false, said: rankWhy }; }
+    }
     if (act === 'announce') {
       if (!text) { return { ok: false, said: 'An announcement needs something to say.' }; }
       var all = online(), told = 0;
@@ -76584,6 +76718,7 @@ module.exports = {
     var them = findCharacterNumber(Number(ask.pid) || 0);
     if (!them.pid) { return { ok: false, said: them.why }; }
     if (!them.actorId && ask.name) { them.name = oneLine(ask.name, 80); }
+    if (more) { return fromSiteMore(act, ask, them, byName, extra, reason); }
     if (act === 'unsilence') { return unsilencePerson(them, 0, byName, extra); }
     if (act === 'silence') {
       var mins = Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN);
@@ -76635,7 +76770,7 @@ module.exports = {
     } catch (e) { return false; }
   }
   function holdPendingMovement(who, caller) {
-    tell(caller, 'Movement may already have occurred, but its frozen position could not be confirmed and saved. The character is held out until staff check the problem and explicitly /unfreeze ' + who.pid + '.');
+    sayTo(caller, 'Movement may already have occurred, but its frozen position could not be confirmed and saved. The character is held out until staff check the problem and explicitly /unfreeze ' + who.pid + '.');
     log('staff restraints: profile ' + who.pid + ' has pending movement; no teleport retry or rollback was requested');
     var sentence = 'A staff move could not be confirmed and saved. Staff must resolve your frozen character before you return.';
     if (!sameMovementIdentity(who)) { return; }
@@ -76652,17 +76787,17 @@ module.exports = {
   }
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
-    if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
     // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
     var cairn = g.__thornswoodSoulCairn;
     var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
-    if (dead) { tell(caller, dead + ' No movement was requested.'); return false; }
-    if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
+    if (dead) { sayTo(caller, dead + ' No movement was requested.'); return false; }
+    if (!restraintReady()) { sayTo(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
-      if (frozen.pending) { tell(caller, 'That frozen character already has unresolved movement. Check the problem and explicitly /unfreeze ' + movedPid + '.'); return false; }
+      if (frozen.pending) { sayTo(caller, 'That frozen character already has unresolved movement. Check the problem and explicitly /unfreeze ' + movedPid + '.'); return false; }
       try { who = movementIdentity(movedPid, mover); }
-      catch (e) { tell(caller, 'The server could not verify that character. No movement was requested.'); return false; }
+      catch (e) { sayTo(caller, 'The server could not verify that character. No movement was requested.'); return false; }
       if (!requireRestraintSave(caller, function (doc) {
         doc.frozen[movedPid].pending = { desc: dest.desc, pos: dest.pos.slice(), rot: dest.rot.slice() };
       })) { return false; }
@@ -76673,11 +76808,13 @@ module.exports = {
     var observed = placeOf(mover);
     if (frozen) {
       if (!observed || !sameMovementIdentity(who) || !saveRestraints(function (doc) {
-        observed.by = frozen.by; doc.frozen[movedPid] = observed;
+        observed.by = frozen.by;
+        if (frozen.byAccount) { observed.byAccount = frozen.byAccount; }
+        doc.frozen[movedPid] = observed;
       })) { holdPendingMovement(who, caller); return false; }
     }
     if (!samePlace(observed, dest)) {
-      tell(caller, 'The requested destination was not confirmed. No successful move was recorded.'); return false;
+      sayTo(caller, 'The requested destination was not confirmed. No successful move was recorded.'); return false;
     }
     // A post-move trail publication failure cannot turn a confirmed move and
     // saved anchor into an apparent refusal that invites duplicate movement.
@@ -76879,20 +77016,7 @@ module.exports = {
       return true;
     }
 
-    if (a.kind === 'give') {
-      var hit = look.findThing(a.want);
-      if (!hit.desc && look.byFormId) { hit = look.byFormId(a.want) || hit; }
-      if (!hit.desc) { tell(pid, hit.why); return true; }
-      var n = Math.min(a.count, GIVE_MOST);
-      if (!addItem(them.actorId, hit.desc, n)) {
-        tell(pid, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
-        return true;
-      }
-      tell(pid, 'Gave ' + them.name + ' ' + n + ' ' + hit.name + '.');
-      if (them.pid !== pid) { tell(them.pid, 'Staff gave you ' + n + ' ' + hit.name + '.'); }
-      record('give', pid, me, them.pid, them.name, n + ' ' + hit.name, 0);
-      return true;
-    }
+    if (a.kind === 'give') { givePerson(them, a.want, a.count, pid, me, look, undefined, pid); return true; }
 
     if (a.kind === 'spawn') {
       if (!a.want) {
@@ -76935,15 +77059,67 @@ module.exports = {
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
     }
-    return sendStaffPerson(them, dest, destName, pid, me, 'tp');
+    sendStaffPerson(them, dest, destName, pid, me, 'tp');
+    return true;
   }
 
-  function sendStaffPerson(them, dest, destName, pid, me, word) {
-    if (!dest || !dest.desc) { tell(pid, 'The server cannot tell where that is right now. Try again.'); return true; }
-    if (!moveStaffPerson(them.actorId, them.pid, dest, pid)) { return true; }
-    tell(pid, (word === 'to' && them.pid === pid ? 'Sent' : 'Sent ' + them.name) + ' to ' + destName + '.');
+  /*
+    THE DOERS /give, /tp, /freeze AND /unfreeze SHARE WITH THE SITE (#9079).
+    Patrick, 16 Dec 2026: give, heal and teleport from the live page, and
+    "probably more". pid is the staff member's profile in the game, or 0
+    from the site; caller is who hears the answer (sayTo); extra goes on the
+    moderation.log row as it is, from 'site' with their Discord account.
+    Each answers whether it was done.
+  */
+  function givePerson(them, want, count, pid, me, look, extra, caller) {
+    var hit = look.findThing(want);
+    if (!hit.desc && look.byFormId) { hit = look.byFormId(want) || hit; }
+    if (!hit.desc) { sayTo(caller, hit.why); return false; }
+    var n = Math.min(count, GIVE_MOST);
+    if (!addItem(them.actorId, hit.desc, n)) {
+      sayTo(caller, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
+      return false;
+    }
+    sayTo(caller, 'Gave ' + them.name + ' ' + n + ' ' + hit.name + '.');
+    if (them.pid !== pid) { tell(them.pid, 'Staff gave you ' + n + ' ' + hit.name + '.'); }
+    record('give', pid, me, them.pid, them.name, n + ' ' + hit.name, 0, extra);
+    return true;
+  }
+
+  function sendStaffPerson(them, dest, destName, pid, me, word, extra, caller) {
+    if (caller === undefined) { caller = pid; }
+    if (!dest || !dest.desc) { sayTo(caller, 'The server cannot tell where that is right now. Try again.'); return false; }
+    if (!moveStaffPerson(them.actorId, them.pid, dest, caller)) { return false; }
+    sayTo(caller, (word === 'to' && them.pid === pid ? 'Sent' : 'Sent ' + them.name) + ' to ' + destName + '.');
     if (them.pid !== pid) { tell(them.pid, 'Staff sent you to ' + destName + '.'); }
-    record(word, pid, me, them.pid, them.name, 'to ' + destName, 0);
+    record(word, pid, me, them.pid, them.name, 'to ' + destName, 0, extra);
+    return true;
+  }
+
+  function freezePerson(them, reason, pid, me, extra, caller) {
+    if (state.frozen[them.pid] && state.frozen[them.pid].pending) {
+      sayTo(caller, 'That frozen character has unresolved movement. Check the problem and explicitly /unfreeze ' + them.pid + ' first.'); return false;
+    }
+    var spot = placeOf(them.actorId);
+    if (!spot || !spot.desc) { sayTo(caller, 'The server cannot tell where ' + them.name + ' is right now. Try again.'); return false; }
+    spot.by = pid;
+    if (!pid) { spot.byAccount = String((extra && extra.byId) || ''); }
+    if (!requireRestraintSave(caller, function (doc) { doc.frozen[them.pid] = spot; })) { return false; }
+    tell(them.pid, 'Staff have frozen you in place' + (reason ? ': ' + reason + '.' : '.') +
+                   ' Wait here and somebody will talk to you.');
+    sayTo(caller, 'Froze ' + them.name + '. Their other characters cannot play until ' +
+                  (pid ? '/unfreeze ' + them.name : 'Unfreeze on the Live page') + ' lets them go.');
+    record('freeze', pid, me, them.pid, them.name, reason, 0, extra);
+    return true;
+  }
+
+  function unfreezePerson(them, pid, me, extra, caller) {
+    var held = coveringOf(state.frozen, them.pid);
+    if (!held.length) { sayTo(caller, them.name + ' is not frozen.'); return false; }
+    if (!requireRestraintSave(caller, function (doc) { held.forEach(function (k) { delete doc.frozen[k]; }); })) { return false; }
+    tell(them.pid, 'Staff have let you go. You can move again.');
+    sayTo(caller, them.name + ' can move again.');
+    record('unfreeze', pid, me, them.pid, them.name, '', 0, extra);
     return true;
   }
 
@@ -77004,7 +77180,8 @@ module.exports = {
     }
     var destination = chosen.dest.place;
     if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
-    return sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
+    sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
+    return true;
   }
 
   // ------------------------------------------------------ bans and notes --
@@ -77605,12 +77782,7 @@ module.exports = {
     if (word === '/unfreeze') {
       if (!them.pid) { tell(pid, them.why); return true; }
       if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
-      var held = coveringOf(state.frozen, them.pid);
-      if (!held.length) { tell(pid, them.name + ' is not frozen.'); return true; }
-      if (!requireRestraintSave(pid, function (doc) { held.forEach(function (k) { delete doc.frozen[k]; }); })) { return true; }
-      tell(them.pid, 'Staff have let you go. You can move again.');
-      tell(pid, them.name + ' can move again.');
-      record('unfreeze', pid, me, them.pid, them.name, '', 0);
+      unfreezePerson(them, pid, me, undefined, pid);
       return true;
     }
     if (word === '/silence') {
@@ -77658,17 +77830,7 @@ module.exports = {
     }
     if (word === '/freeze') {
       if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
-      if (state.frozen[them.pid] && state.frozen[them.pid].pending) {
-        tell(pid, 'That frozen character has unresolved movement. Check the problem and explicitly /unfreeze ' + them.pid + ' first.'); return true;
-      }
-      var spot = placeOf(them.actorId);
-      if (!spot || !spot.desc) { tell(pid, 'The server cannot tell where ' + them.name + ' is right now. Try again.'); return true; }
-      spot.by = pid;
-      if (!requireRestraintSave(pid, function (doc) { doc.frozen[them.pid] = spot; })) { return true; }
-      tell(them.pid, 'Staff have frozen you in place' + (reason ? ': ' + reason + '.' : '.') +
-                     ' Wait here and somebody will talk to you.');
-      tell(pid, 'Froze ' + them.name + '. Their other characters cannot play until /unfreeze ' + them.name + ' lets them go.');
-      record('freeze', pid, me, them.pid, them.name, reason, 0);
+      freezePerson(them, reason, pid, me, undefined, pid);
       return true;
     }
     if (word === '/bring' || word === '/goto') {
@@ -78616,14 +78778,31 @@ module.exports = {
         if (refused) { staff.tell(pid, refused); return true; }
       }
     }
+    healPerson(target, pid, staff.nameOf(actorId), undefined, pid);
+    return true;
+  }
+
+  /*
+    The heal itself, for /heal and for the site's live page (#9079, Patrick,
+    16 Dec 2026: "I need to be able to give, heal, and telport players"),
+    which the staff block hands an admin's ask with by 0 and extra marking
+    it from the site. caller hears the answer (the staff block's sayTo: a
+    profile, or a function keeping it for the page). Answers whether the
+    bars and the body were both seen healed.
+  */
+  function healPerson(target, by, byName, extra, caller) {
+    var staff = g.__thornswoodStaff;
+    var say = function (text) {
+      if (typeof caller === 'function') { caller(String(text)); } else { staff.tell(caller, text); }
+    };
     var dead, current;
     try { dead = mp.get(target.actorId, 'isDead'); current = mp.get(target.actorId, 'percentages'); }
-    catch (e) { staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true; }
-    if (dead === true) { staff.tell(pid, 'That character is dead. Healing cannot undo death; use the normal wake or the appropriate admin process.'); return true; }
+    catch (e) { say('The server could not read those vitals. Nothing was requested.'); return false; }
+    if (dead === true) { say('That character is dead. Healing cannot undo death; use the normal wake or the appropriate admin process.'); return false; }
     if (dead !== false || !current || ['health', 'magicka', 'stamina'].some(function (key) {
       return typeof current[key] !== 'number' || !Number.isFinite(current[key]);
     })) {
-      staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
+      say('The server could not read those vitals. Nothing was requested.'); return false;
     }
     var full = current.health === 1 && current.magicka === 1 && current.stamina === 1;
     if (!full) {
@@ -78636,8 +78815,8 @@ module.exports = {
         }
       } catch (e) {
         log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
-        staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
-        return true;
+        say('Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
+        return false;
       }
     }
     var hurt = g.__thornswoodHurt;
@@ -78648,25 +78827,24 @@ module.exports = {
     }
     if (!body.ok) {
       log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
-      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'vitals confirmed, wound care failed', 0);
-      staff.tell(pid, 'Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
-      return true;
+      staff.record('heal', by, byName, target.pid, target.name, 'vitals confirmed, wound care failed', 0, extra);
+      say('Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
+      return false;
     }
     var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
     if (full) {
-      if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
-      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
-      staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
-      if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+      if (!cleared) { say(target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
+      staff.record('heal', by, byName, target.pid, target.name, 'cleared ' + body.did.join(', '), 0, extra);
+      say('Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
+      if (target.pid !== by) { staff.tell(target.pid, 'An admin healed you.'); }
       return true;
     }
-    var byName = staff.nameOf(actorId);
-    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0);
-    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + cleared + '.');
-    if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+    staff.record('heal', by, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0, extra);
+    say('Restored health, magicka and stamina for ' + target.name + cleared + '.');
+    if (target.pid !== by) { staff.tell(target.pid, 'An admin healed you.'); }
     return true;
   }
-  g.__thornswoodHeal = { command: command };
+  g.__thornswoodHeal = { command: command, healPerson: healPerson };
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [

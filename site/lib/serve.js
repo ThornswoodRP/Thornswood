@@ -57,7 +57,7 @@ const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
-const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
+const { ADMIN_ACTS, askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -3624,8 +3624,9 @@ async function handle(req, res) {
 
     /*
       The live page (#9079): every staff role, the same as the in-game words
-      it stands in for (/kick, /warn, /silence, /unsilence), and as the
-      in-game /inspect for a pack and a profile. The server log is the
+      it stands in for (/kick, /warn, /silence, /unsilence, /freeze,
+      /unfreeze, and /give and /tp at a person), and as the in-game /inspect
+      for a pack and a profile. A heal is the admins', as /heal for is. The server log is the
       admins', as on the Play sessions page that reads the same file: it
       names addresses. GET ?server=main|dev&log=<next> reads, POST asks.
     */
@@ -3657,14 +3658,19 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const ask = cleanLiveAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
+      // A heal for somebody else is the admins' in the game (/heal for), so
+      // it is here; the game server checks the rank again.
+      if (ADMIN_ACTS.indexOf(ask.act) >= 0 && !w.admin) {
+        return sendJson(res, 403, { error: 'admins only', message: 'only an admin can heal somebody, the same as /heal for in the game' });
+      }
       // Not on your own account, the way a ban is refused there: staff do
-      // not warn, silence or lift a silence on themselves (#4932).
+      // not warn, silence, give to, heal or move themselves from here (#4932).
       if (ask.pid && ask.act !== 'look' && accountOf(ask.pid) === String(w.id)) {
         return sendJson(res, 400, { error: 'that is a character on your own account' });
       }
-      if (ask.pid && !ask.name) {
-        ask.name = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 80);
-      }
+      const rosterName = (pid) => String(((jsonFile(ROSTER, { who: {} }).who || {})[String(pid)] || {}).name || '').slice(0, 80);
+      if (ask.pid && !ask.name) ask.name = rosterName(ask.pid);
+      if (ask.toPid && !ask.toName) ask.toName = rosterName(ask.toPid);
       const row = askLive(ask, w, Date.now());
       return sendJson(res, 200, { ok: true, row: { id: row.id, act: row.act, pid: row.pid, state: row.state } });
     }

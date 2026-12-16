@@ -25,14 +25,31 @@
         if (refused) { staff.tell(pid, refused); return true; }
       }
     }
+    healPerson(target, pid, staff.nameOf(actorId), undefined, pid);
+    return true;
+  }
+
+  /*
+    The heal itself, for /heal and for the site's live page (#9079, Patrick,
+    16 Dec 2026: "I need to be able to give, heal, and telport players"),
+    which the staff block hands an admin's ask with by 0 and extra marking
+    it from the site. caller hears the answer (the staff block's sayTo: a
+    profile, or a function keeping it for the page). Answers whether the
+    bars and the body were both seen healed.
+  */
+  function healPerson(target, by, byName, extra, caller) {
+    var staff = g.__thornswoodStaff;
+    var say = function (text) {
+      if (typeof caller === 'function') { caller(String(text)); } else { staff.tell(caller, text); }
+    };
     var dead, current;
     try { dead = mp.get(target.actorId, 'isDead'); current = mp.get(target.actorId, 'percentages'); }
-    catch (e) { staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true; }
-    if (dead === true) { staff.tell(pid, 'That character is dead. Healing cannot undo death; use the normal wake or the appropriate admin process.'); return true; }
+    catch (e) { say('The server could not read those vitals. Nothing was requested.'); return false; }
+    if (dead === true) { say('That character is dead. Healing cannot undo death; use the normal wake or the appropriate admin process.'); return false; }
     if (dead !== false || !current || ['health', 'magicka', 'stamina'].some(function (key) {
       return typeof current[key] !== 'number' || !Number.isFinite(current[key]);
     })) {
-      staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
+      say('The server could not read those vitals. Nothing was requested.'); return false;
     }
     var full = current.health === 1 && current.magicka === 1 && current.stamina === 1;
     if (!full) {
@@ -45,8 +62,8 @@
         }
       } catch (e) {
         log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
-        staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
-        return true;
+        say('Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
+        return false;
       }
     }
     var hurt = g.__thornswoodHurt;
@@ -57,25 +74,24 @@
     }
     if (!body.ok) {
       log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
-      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'vitals confirmed, wound care failed', 0);
-      staff.tell(pid, 'Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
-      return true;
+      staff.record('heal', by, byName, target.pid, target.name, 'vitals confirmed, wound care failed', 0, extra);
+      say('Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
+      return false;
     }
     var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
     if (full) {
-      if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
-      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
-      staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
-      if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+      if (!cleared) { say(target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
+      staff.record('heal', by, byName, target.pid, target.name, 'cleared ' + body.did.join(', '), 0, extra);
+      say('Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
+      if (target.pid !== by) { staff.tell(target.pid, 'An admin healed you.'); }
       return true;
     }
-    var byName = staff.nameOf(actorId);
-    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0);
-    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + cleared + '.');
-    if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+    staff.record('heal', by, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0, extra);
+    say('Restored health, magicka and stamina for ' + target.name + cleared + '.');
+    if (target.pid !== by) { staff.tell(target.pid, 'An admin healed you.'); }
     return true;
   }
-  g.__thornswoodHeal = { command: command };
+  g.__thornswoodHeal = { command: command, healPerson: healPerson };
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [

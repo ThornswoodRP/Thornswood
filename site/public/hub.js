@@ -43,7 +43,7 @@ var ABOUT = {
                'what they said in it.',
   economy:     'What each hold gathers, makes and trades, counted in pieces, so a hold out of balance shows.',
   ledger:      'Every trade and every move of gold between people, by Discord account and character. Big moves are flagged.',
-  live:        'Who is in the world right now, who is speaking, and the server log. Kick, warn, silence, message and announce from here.'
+  live:        'Who is in the world right now, who is speaking, and the server log. Kick, warn, silence, freeze, give, heal, teleport, message and announce from here.'
 };
 
 /* Hub trimmed (#433): Gallery, Sessions, Linked Accounts, Inbox. Issue
@@ -1981,6 +1981,13 @@ function wireEconomy() {
   announcement goes to everybody in the world. Each is the same act as the
   in-game word, done by the game server and said in the staff channel.
 
+  Give, heal, teleport, freeze and unfreeze (Patrick, 16 Dec 2026: "I need
+  to be able to give, heal, and telport players to palces and probably more
+  from this panel aswell"): an item by name or form id and a count; full
+  health, magicka and stamina and up from down, the admins' as /heal for is;
+  to a place by /tp's names or to another person in the world; held where
+  they stand, and let go. The fields an act does not use are hidden.
+
   Asked every LIVE_EVERY_MS while this page is open and the tab is shown,
   and not at all otherwise. The frame (the server, the forms) is drawn once
   and the parts that change are drawn into their own boxes, so a reason
@@ -1991,7 +1998,12 @@ var LIVE_LOG_KEPT = 1000;
 var LIVE = { srv: 'main', data: null, failed: '', log: [], logNext: -1, logWhy: '', timer: 0,
              pid: 0, name: '', act: 'warn', said: '', lookId: '' };
 var LIVE_ACTS = [['warn', 'Warn'], ['kick', 'Kick'], ['silence', 'Silence'], ['unsilence', 'Lift a silence'],
-                 ['message', 'Message']];
+                 ['message', 'Message'], ['give', 'Give'], ['heal', 'Heal'], ['teleport', 'Teleport'],
+                 ['freeze', 'Freeze'], ['unfreeze', 'Unfreeze']];
+// Which fields each act uses; the rest are hidden while it is picked.
+var LIVE_FIELDS = { warn: ['why'], kick: ['why'], silence: ['min', 'why'], unsilence: [], message: ['why'],
+                    give: ['item', 'count'], heal: [], teleport: ['place', 'to'], freeze: ['why'], unfreeze: [] };
+var LIVE_GIVE_MOST = 100000;
 var LIVE_STATE = { waiting: 'Waiting for the game server', done: 'Done', failed: 'Not done', late: 'Not answered' };
 
 function liveWhen(ms) {
@@ -2052,12 +2064,16 @@ function drawLive() {
     '<div class="bar bar-mb-16">' +
       '<span id="livewho" class="said">Nobody picked.</span>' +
       '<select id="liveact" aria-label="What to do">' +
-        LIVE_ACTS.map(function (o) {
+        LIVE_ACTS.filter(function (o) { return o[0] !== 'heal' || S.me.admin; }).map(function (o) {
           return '<option value="' + o[0] + '"' + (LIVE.act === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
         }).join('') +
       '</select>' +
       '<input id="livemin" inputmode="numeric" aria-label="Minutes of silence" placeholder="Minutes, for a silence" value="30">' +
       '<input id="livewhy" aria-label="Why, or the message" placeholder="Why, or the message: the person reads it">' +
+      '<input id="liveitem" maxlength="100" aria-label="Item to give" placeholder="Item, by name or form id: iron ingot">' +
+      '<input id="livecount" inputmode="numeric" aria-label="How many to give" placeholder="How many" value="1">' +
+      '<input id="liveplace" maxlength="120" aria-label="Place to send them" placeholder="A place: whiterun, bannered, hall of valor">' +
+      '<select id="liveto" aria-label="Or to a person"><option value="">or to a person in the world</option></select>' +
       '<button class="btn" id="livego">Send</button>' +
     '</div>' +
     '<div class="bar bar-mb-16">' +
@@ -2105,7 +2121,7 @@ function wireLive() {
     liveParts();
     liveTick();
   };
-  el('liveact').onchange = function () { LIVE.act = this.value; };
+  el('liveact').onchange = function () { LIVE.act = this.value; liveFields(); };
   el('livego').onclick = function () {
     if (!LIVE.pid) { liveSay('Pick somebody first, with Act in their row.'); return; }
     var act = el('liveact').value;
@@ -2113,9 +2129,31 @@ function wireLive() {
     var body = { act: act, pid: LIVE.pid, name: LIVE.name };
     if (act === 'message') body.text = why; else body.why = why;
     if (act === 'silence') body.minutes = Number(el('livemin').value);
+    if (act === 'give') {
+      body.item = el('liveitem').value.trim();
+      body.count = Number(el('livecount').value);
+      if (!body.item) { liveSay('Say what to give, by name or form id.'); return; }
+      if (!(body.count >= 1 && body.count <= LIVE_GIVE_MOST && Math.floor(body.count) === body.count)) {
+        liveSay('How many is a whole number, 1 to ' + LIVE_GIVE_MOST + '.'); return;
+      }
+    }
+    if (act === 'teleport') {
+      var to = Number(el('liveto').value) || 0;
+      var place = el('liveplace').value.trim();
+      if (to && place) { liveSay('Send them to a place or to a person, not both.'); return; }
+      if (!to && !place) { liveSay('Say where to send them: a place, or a person in the world.'); return; }
+      if (to) {
+        body.toPid = to;
+        var opt = el('liveto').options[el('liveto').selectedIndex];
+        body.toName = opt ? opt.getAttribute('data-name') || '' : '';
+      } else body.place = place;
+    }
     liveSay('Sending.');
     liveAsk(body).then(function () {
       el('livewhy').value = '';
+      el('liveitem').value = '';
+      el('liveplace').value = '';
+      el('liveto').value = '';
       liveSay('Asked. The game server takes it within a few seconds; it shows below.');
       liveTick();
     }).catch(function (e) { liveSay('Not asked: ' + String((e && e.message) || e) + '.'); });
@@ -2132,6 +2170,35 @@ function wireLive() {
   };
   livePick(LIVE.pid, LIVE.name);
   liveSay(LIVE.said);
+  liveFields();
+}
+
+/* Shows the fields the act picked uses, and hides the rest. */
+function liveFields() {
+  var act = el('liveact') ? el('liveact').value : LIVE.act;
+  var uses = LIVE_FIELDS[act] || ['why'];
+  [['min', 'livemin'], ['why', 'livewhy'], ['item', 'liveitem'], ['count', 'livecount'], ['place', 'liveplace'], ['to', 'liveto']]
+    .forEach(function (f) { var b = el(f[1]); if (b) b.hidden = uses.indexOf(f[0]) < 0; });
+}
+
+/* The people in the world to send somebody to, kept picked across answers. */
+function liveToList(people) {
+  var box = el('liveto');
+  if (!box) return;
+  var was = box.value;
+  box.innerHTML = '<option value="">or to a person in the world</option>' + people.map(function (p) {
+    return '<option value="' + esc(String(p.pid)) + '" data-name="' + esc(p.name || '') + '">' + esc((p.name || 'somebody') + ', profile ' + p.pid) + '</option>';
+  }).join('');
+  box.value = people.some(function (p) { return String(p.pid) === was; }) ? was : '';
+}
+
+/* What an ask was, in words, for the table of asks. */
+function liveWhat(a) {
+  var named = (LIVE_ACTS.filter(function (o) { return o[0] === a.act; })[0] || [a.act, a.act === 'announce' ? 'Announce' : a.act])[1];
+  if (a.act === 'silence') return named + ' ' + a.minutes + ' min';
+  if (a.act === 'give') return named + ' ' + a.count + ' ' + (a.item || '');
+  if (a.act === 'teleport') return named + ' to ' + (a.place || a.toName || ('profile ' + a.toPid));
+  return named;
 }
 
 function liveParts() {
@@ -2144,6 +2211,7 @@ function liveParts() {
       : !d.at ? 'The ' + LIVE.srv + ' server has not told the site who is on since the site started.'
       : (d.fresh ? 'As of ' : 'The game server has not told the site anything for a while: last ') + liveWhen(d.at) + '.';
   }
+  liveToList(d && d.people ? d.people : []);
   var people = el('livepeople');
   if (people) {
     if (!d) people.innerHTML = '<div class="empty">Asking the site.</div>';
@@ -2193,8 +2261,7 @@ function liveParts() {
       : '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Asked</th><th>What</th><th>Who</th>' +
         '<th>By</th><th>Why or what</th><th>Done</th></tr></thead><tbody>' +
         shown.map(function (a) {
-          var what = (LIVE_ACTS.filter(function (o) { return o[0] === a.act; })[0] || [a.act, a.act === 'announce' ? 'Announce' : a.act])[1] +
-            (a.act === 'silence' ? ' ' + a.minutes + ' min' : '');
+          var what = liveWhat(a);
           return '<tr><td data-label="Asked"><div class="cell">' + esc(liveWhen(a.at)) + '</div></td>' +
             '<td data-label="What"><div class="cell">' + esc(what) + '</div></td>' +
             '<td data-label="Who"><div class="cell">' + (a.pid ? esc(a.name || 'somebody') + ' <span class="faint">profile ' + esc(String(a.pid)) + '</span>' : 'everybody') + '</div></td>' +
