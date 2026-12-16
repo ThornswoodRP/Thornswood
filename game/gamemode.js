@@ -10436,6 +10436,13 @@ const BUILDING_BY_DOOR = table('BUILDING_BY_DOOR');
    this, so an editor id here is an editor id in somebody's pack. */
 const BUILDING_NAME = table('BUILDING_NAME');
 
+/* Building -> the code its key, mold and deed carry after the name (#8931),
+   for each site issued after the set frozen at build-1.3.138. Written by
+   scripts\dev\Build-DoorTable.py into its table file; claim_sites.py says
+   why a newer site needs one. Never part of the name: until #8931 it was,
+   and the claim prompt over a gate said "Claim A gate, site 68BC83C4AF". */
+const BUILDING_CODE = table('BUILDING_CODE');
+
 /* Placed door -> 1 when it is a way out rather than a way in. Written
    by scripts\dev\Build-DoorTable.py into its table file. A door that stands
    inside the building it belongs to, or in a room whose only road to open
@@ -26472,10 +26479,18 @@ module.exports = {
     '965b3:Skyrim.esm': 2
   };
 
+  /*
+    A site issued after the set frozen at build-1.3.138 carries its code
+    straight after its name (BUILDING_CODE, #8931): 591 of those sites are
+    gates the plugins never named, so name, hold and number would not tell
+    them apart. It sits where the builder used to write it into the name
+    itself, so the labels of keys already cut are what they were.
+  */
   /** The building as a key, a mold and a deed name it: unique, see above. */
   function placeOf(building) {
     var hold = holdOfBuilding(building);
     var place = nameOf(building);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_CODE, building)) { place += ', site ' + BUILDING_CODE[building]; }
     // The shipped town gate titles already name the town. Preserve the
     // wording on their keys when the hold table starts mapping them.
     var townGate = building === 'gate:whiterun-main' || building === 'gate:riften-main';
@@ -53020,17 +53035,28 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
       }
 
+      /*
+        A site issued after the frozen set goes by its name and its code, as
+        its key does (#8931): 591 of them are gates the plugins never named,
+        and the code is what tells one from the next. It was part of the
+        name itself until the claim prompt showed it to everybody.
+      */
+      var tpName = function (bld) {
+        var n = String(BUILDING_NAME[bld]);
+        return Object.prototype.hasOwnProperty.call(BUILDING_CODE, bld) ? n + ', site ' + BUILDING_CODE[bld] : n;
+      };
+
       // How many buildings share each name.
       var shared = {};
       for (var b1 in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b1)) { continue; }
-        var n1 = String(BUILDING_NAME[b1]).toLowerCase();
+        var n1 = tpName(b1).toLowerCase();
         shared[n1] = (shared[n1] || 0) + 1;
       }
 
       for (var b in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b)) { continue; }
-        var name = String(BUILDING_NAME[b]);
+        var name = tpName(b);
         var base = name.toLowerCase();
         var key = base;
         var shown = name;

@@ -151,7 +151,7 @@ function makeBlock() {
   box = {
     console: { log: function () { } },
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
     WAY_OUT: {}, BENCH_BY_BASE: {},
     NPC_POPULATION_DATA: { keep: [], dungeonCells: [EMPTY_ROOM] },
     ITEM_NAMES: {}, idOf: idOf,

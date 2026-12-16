@@ -29,6 +29,13 @@ const BUILDING_BY_DOOR = table('BUILDING_BY_DOOR');
    this, so an editor id here is an editor id in somebody's pack. */
 const BUILDING_NAME = table('BUILDING_NAME');
 
+/* Building -> the code its key, mold and deed carry after the name (#8931),
+   for each site issued after the set frozen at build-1.3.138. Written by
+   scripts\dev\Build-DoorTable.py into its table file; claim_sites.py says
+   why a newer site needs one. Never part of the name: until #8931 it was,
+   and the claim prompt over a gate said "Claim A gate, site 68BC83C4AF". */
+const BUILDING_CODE = table('BUILDING_CODE');
+
 /* Placed door -> 1 when it is a way out rather than a way in. Written
    by scripts\dev\Build-DoorTable.py into its table file. A door that stands
    inside the building it belongs to, or in a room whose only road to open
