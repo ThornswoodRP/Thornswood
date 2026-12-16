@@ -319,8 +319,10 @@ function Set-RehearsalMove([string]$Folder) {
   if (-not $sky) { Fail ($file + '''s loadOrder names no Skyrim.esm, so there is no telling where the copy keeps its plugins.') }
   $skyPath = & $pathOf $sky
   $pluginDir = [IO.Path]::GetFullPath((Split-Path -Parent $skyPath))
-  $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\') + '\'
-  if (-not ($pluginDir.TrimEnd('\') + '\').StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) {
+  # The separator this machine's paths use: the harness runs this on Linux.
+  $sep = [IO.Path]::DirectorySeparatorChar
+  $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\', '/') + $sep
+  if (-not ($pluginDir.TrimEnd('\', '/') + $sep).StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) {
     Fail ('the copy''s Skyrim.esm is in ' + $pluginDir + ', outside ' + $Folder + ', so a plugin put beside it would go into a server''s folder. Nothing was copied.')
   }
   $entryOf = { param($n) if ([IO.Path]::IsPathRooted($sky)) { $sky.Substring(0, $sky.Length - 'Skyrim.esm'.Length) + $n } else { $n } }

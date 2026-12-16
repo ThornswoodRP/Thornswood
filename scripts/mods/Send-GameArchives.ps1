@@ -164,7 +164,7 @@ foreach ($n in $want.Keys) {
     $h = Get-FileHashText $p $want[$n].Algo
     if ($h -ne $want[$n].Hash) { $bad += "$n has $($want[$n].Algo) $h, the record says $($want[$n].Hash)"; continue }
     $dir = Split-Path -Parent $p
-    Say ("  ok    {0}  {1:N0} bytes{2}" -f $n, $len, $(if ($n.StartsWith($ThornswoodCreationFolder + '\') -and $dir -ne $Data.TrimEnd('\')) { ', from ' + $dir } else { '' }))
+    Say ("  ok    {0}  {1:N0} bytes{2}" -f $n, $len, $(if ($n.StartsWith($ThornswoodCreationFolder + '\') -and $dir -ne $Data.TrimEnd('\', '/')) { ', from ' + $dir } else { '' }))
 }
 if ($bad.Count) {
     foreach ($b in $bad) { Write-Output "  STOP  $b" }

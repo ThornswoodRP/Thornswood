@@ -77,7 +77,7 @@ function Get-ThornswoodCreationFiles([string]$Repo, [string[]]$Names = @()) {
     if (-not $Names.Count) { return @() }
     $filesPath = Join-Path $Repo 'records\skyrim-files.json'
     if (-not (Test-Path -LiteralPath $filesPath -PathType Leaf)) { throw "there is no $filesPath, so a Creation Club plugin has no recorded bytes to be held to" }
-    $files = ([IO.File]::ReadAllText($filesPath) -replace '^﻿', '' | ConvertFrom-Json).files
+    $files = ([IO.File]::ReadAllText($filesPath) -replace ('^' + [char]0xFEFF), '' | ConvertFrom-Json).files
     $out = @()
     foreach ($n in $Names) {
         if ($n -notmatch '^cc[a-z]{3}sse\d{3}-[A-Za-z0-9_-]+\.es[ml]$') { throw "$n is not a Creation Club plugin's name" }
