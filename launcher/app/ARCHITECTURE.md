@@ -589,12 +589,13 @@ of those entries every time the journal opens (SetSaveDisabled), so the edit
 hands it an empty object of its own in each one's place; handing it the
 missing entry crashed the game on Escape (31 Oct 2026).
 
-**LockedFiles** (LockedFiles.cs, #4571). The animation, body and outfit
-files are locked (Patrick, 15 Dec 2026): only thornswood.net sends them, to a
-launcher it would give a join pass to, so no Velopack package carries them.
-The signed game-files.json names each under "locked"; a sync lists them among
-the release's own files and keeps the list in Profile\locked-files.txt; and
-Play fetches whatever is missing or changed (Discord.LockedFile, POST
+**LockedFiles and LockedList** (LockedFiles.cs, LockedList.cs, #4571). The
+animation, body and outfit files are locked (Patrick, 15 Dec 2026): only
+thornswood.net sends them, to a launcher it would give a join pass to, so no
+Velopack package carries them. The signed game-files.json names each under
+"locked"; a sync lists them among the release's own files and keeps the list
+in Profile\locked-files.txt (LockedList, which ShipRoot builds with Sync.cs);
+and Play fetches whatever is missing or changed (Discord.LockedFile, POST
 /api/play/locked), checks each against its sha256, and does not start the game
 while any is still missing.
 
@@ -602,12 +603,14 @@ while any is still missing.
 Generated.cs, CoveredBodies.cs, #1247, #4571). The behavior files Pandora
 Behaviour Engine+ makes, the bodies BodySlide builds and the outfits fitted
 to them are built once, on the machine that ships, in the ship root, and
-every release carries them (Patrick, 14 Dec 2026: "every pc does not keep
-building, we do it"). From 27 Oct 2026 (#3715) until then every launcher
+every release names them (Patrick, 14 Dec 2026: "every pc does not keep
+building, we do it"); since 15 Dec they come from thornswood.net, not the
+package (LockedFiles, above). From 27 Oct 2026 (#3715) until then every launcher
 built them before Play. No launcher builds them now: GeneratedHere only asks
 CoveredBodies whether a body in the folder is nude or cannot be read, which
 stops Play (step 18a) and shows on Scan as the Generated card, whose Fix puts
-the release's files back from the installed package (#405). GeneratedBuild
+the release's files back from the installed package (#405); a locked body
+that is not its sha256 is fetched again at the next Play, before this check. GeneratedBuild
 is the build, run by `scripts\mods\Build-Generated.ps1` (which compiles it
 with Generated.cs and CoveredBodies.cs through `Generated.ps1`) from Ship:
 Pandora from a copy in `Profile\OwnGame\build-generated` with its own

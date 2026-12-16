@@ -101,7 +101,7 @@ folder here is named below, under the heading it belongs to.
   scripts\mods\Check-CreationForms.js --write records\update-creation-club.json`
   writes it; run it again when the Skyrim pin moves.
 - `generated.json`: what the machine that ships builds in the ship root, once,
-  and every release carries (issues #1247 and #4571,
+  and every release names, sent only from thornswood.net (issues #1247 and #4571,
   `launcher\app\GeneratedBuild.cs`, run by `scripts\mods\Build-Generated.ps1`
   from Ship): the behavior patch codes Pandora Behaviour Engine+ generates the
   behavior files with, the BodySlide slider sets built into the bodies, and

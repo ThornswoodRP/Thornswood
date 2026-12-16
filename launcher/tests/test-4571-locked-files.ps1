@@ -16,7 +16,7 @@
        a list from before #4571 reads with none.
     2. LockedFiles, run for real in a scratch install with stand-ins for the
        site and the sign-in (LockedFiles.Get and SignedIn):
-       - Record keeps the list; a path that would leave the game folder, or a
+       - Record keeps the list (LockedList.cs); a path that would leave the game folder, or a
          sha256 that is not one, is dropped.
        - not signed in: nothing is fetched, nothing written, and the reason
          says to sign in with Discord;
@@ -68,11 +68,13 @@ $pkg = Read 'launcher\app\SyncPackage.cs'
 $play = Read 'launcher\app\ShellPlay.cs'
 $discord = Read 'launcher\app\Discord.cs'
 $locked = Read 'launcher\app\LockedFiles.cs'
+$shipRoot = Read 'scripts\release\ShipRoot\ShipRoot.csproj'
 
-Yes 'the sync counts the locked files among the release''s own' ($sync.Contains('LockedFiles.Rels(plan.Locked)'))
-Yes '  and keeps their list with the release it wrote' ($sync -match 'LockedFiles\.Record\(r\.sha256, r\.id, plan\.Locked\)')
+Yes 'the sync counts the locked files among the release''s own' ($sync.Contains('LockedList.Rels(plan.Locked)'))
+Yes '  and keeps their list before the release''s own files' ($sync -match 'LockedList\.Record\(r\.sha256, r\.id, plan\.Locked\);\s*WriteReleaseFiles\(r, listed\);')
+Yes 'the list is LockedList.cs, apart from the sign-in, so ShipRoot builds Sync.cs with it' ($shipRoot.Contains('$(ThornswoodApp)LockedList.cs') -and -not $shipRoot.Contains('LockedFiles.cs'))
 Yes 'every way a package is read passes the list on' (([regex]::Matches($pkg, 'plan\.Locked = (?:game|u\.Game)\.Locked;')).Count -eq 3 -and
-    $pkg.Contains('LockedFiles.Rels('))
+    $pkg.Contains('LockedList.Rels('))
 $at = $play.IndexOf('lockedWhy = LockedFiles.Fetch(lockedLog)')
 $body = $play.IndexOf('GeneratedHere.Problem(')
 Yes 'Play fetches them under OwnGame.Alone, before the body check' ($at -gt 0 -and $body -gt $at -and
@@ -123,7 +125,7 @@ namespace Thornswood
             Yes("game-files.json's locked list reads, path, size and sha256", g != null && g.Locked != null && g.Locked.Length == 1 &&
                 g.Locked[0].Size == 3 && g.Locked[0].Path.EndsWith("femalebody_0.nif") && g.Locked[0].Sha256 == new string('a', 64));
             VeloRecord.GameList old = JsonSerializer.Deserialize("{\"schema\":1,\"files\":[]}", VeloJson.Default.GameList);
-            Yes("  and a list from before #4571 reads with none", old != null && old.Locked == null && LockedFiles.Rels(old.Locked).Count() == 0);
+            Yes("  and a list from before #4571 reads with none", old != null && old.Locked == null && LockedList.Rels(old.Locked).Count() == 0);
 
             // ---- 2: a scratch install, set by hand: never Paths.Init
             Paths.Root = root;
@@ -143,12 +145,12 @@ namespace Thornswood
                 new VeloRecord.GameFile { Path = graphRel.Replace('\\', '/'), Size = graph.Length, Sha256 = Sha(graph) },
                 new VeloRecord.GameFile { Path = "../outside.nif", Size = 1, Sha256 = new string('b', 64) },
                 new VeloRecord.GameFile { Path = "Data/x.nif", Size = 1, Sha256 = "nope" } };
-            LockedFiles.Record(new string('c', 64), "20261215-120000-dev", files);
-            List<LockedFiles.Entry> listed = LockedFiles.Listed();
+            LockedList.Record(new string('c', 64), "20261215-120000-dev", files);
+            List<LockedList.Entry> listed = LockedList.Listed();
             Yes("Record keeps the list, in the game folder's own paths", listed.Count == 2 && listed[0].Rel == bodyRel && listed[1].Rel == graphRel &&
                 listed[0].Sha == Sha(body) && listed[0].Bytes == body.Length);
             Yes("  and drops a path that leaves the game folder and a sha256 that is not one", !listed.Any(e => e.Rel.Contains("outside") || e.Rel.EndsWith("x.nif")));
-            Yes("  and Rels gives the sync only the paths inside the game folder", LockedFiles.Rels(files).Count() == 3 && !LockedFiles.Rels(files).Any(r => r.Contains("outside")));
+            Yes("  and Rels gives the sync only the paths inside the game folder", LockedList.Rels(files).Count() == 3 && !LockedList.Rels(files).Any(r => r.Contains("outside")));
             Yes("Missing names both while neither is in the folder", LockedFiles.Missing().Count == 2);
 
             int asked = 0;
@@ -210,8 +212,8 @@ namespace Thornswood
             Paths.Collection = false;
             Yes("  and once it is Thornswood's own folder again, the graph comes in", LockedFiles.Fetch(log) == "" && File.Exists(Path.Combine(Paths.Game, graphRel)));
 
-            LockedFiles.Record(new string('d', 64), "20261216-120000-dev", null);
-            Yes("a release with none keeps an empty list, and Play has nothing to fetch", LockedFiles.Listed().Count == 0 && LockedFiles.Fetch(log) == "");
+            LockedList.Record(new string('d', 64), "20261216-120000-dev", null);
+            Yes("a release with none keeps an empty list, and Play has nothing to fetch", LockedList.Listed().Count == 0 && LockedFiles.Fetch(log) == "");
         }
     }
 }

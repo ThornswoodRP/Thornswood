@@ -23,22 +23,14 @@ namespace Thornswood
     /// the bodies are the collection's nude ones and the animations miss the
     /// behaviour patches. The sync lists them among the release's own files
     /// (release-files.txt), so the folder counts them as Thornswood's own.
+    /// The list itself is LockedList's, which the sync writes.
     ///
-    /// Profile\locked-files.txt: "release &lt;sha256&gt; &lt;id&gt;", then a
-    /// line a file, "&lt;size&gt; &lt;sha256&gt; &lt;path&gt;".
     /// Profile\locked-seen.txt: "&lt;sha256&gt; &lt;identity&gt; &lt;path&gt;"
     /// for each file found or put right, so Play does not read every one
     /// again while nothing has touched it (OwnGame.Identity).
     /// </summary>
     static class LockedFiles
     {
-        internal sealed class Entry
-        {
-            public string Rel;
-            public long Bytes;
-            public string Sha;
-        }
-
         static readonly object gate = new object();
 
         /// <summary>One file from the site, as Discord.LockedFile fetches it.</summary>
@@ -52,78 +44,8 @@ namespace Thornswood
         internal static Getter Get = Discord.LockedFile;
         internal static Func<bool> SignedIn = () => Discord.Linked;
 
-        static string ListFile { get { return Path.Combine(Paths.ProfileDir, "locked-files.txt"); } }
         static string SeenFile { get { return Path.Combine(Paths.ProfileDir, "locked-seen.txt"); } }
         static string Stage { get { return Path.Combine(Paths.ProfileDir, "Locked"); } }
-
-        /// <summary>
-        /// A path from a signed list as one under the game folder, with
-        /// backslashes, or null when it would leave the folder.
-        /// </summary>
-        internal static string RelOf(string path)
-        {
-            if (string.IsNullOrEmpty(path)) return null;
-            string full;
-            try { full = Path.GetFullPath(Path.Combine(Paths.Game, path.Replace('/', '\\'))); }
-            catch { return null; }
-            if (!PathFence.Inside(full, Paths.Game)) return null;
-            return full.Substring(Paths.Game.TrimEnd('\\', '/').Length).TrimStart('\\', '/');
-        }
-
-        /// <summary>
-        /// Keeps the list of the release a sync wrote (Updater.WriteSync), or
-        /// an empty one for a release that has none.
-        /// </summary>
-        internal static void Record(string releaseSha, string releaseId, IEnumerable<VeloRecord.GameFile> files)
-        {
-            var lines = new List<string>();
-            lines.Add("release " + releaseSha + " " + releaseId);
-            if (files != null)
-            {
-                foreach (VeloRecord.GameFile f in files)
-                {
-                    string rel = f == null ? null : RelOf(f.Path);
-                    string sha = f == null ? "" : (f.Sha256 ?? "").ToLowerInvariant();
-                    if (rel == null || !Updater.IsSha(sha) || f.Size < 0) continue;
-                    lines.Add(f.Size.ToString(CultureInfo.InvariantCulture) + " " + sha + " " + rel);
-                }
-            }
-            lock (gate) OwnGame.WriteRecord(ListFile, lines);
-        }
-
-        /// <summary>The paths the kept list names, for the sync's list of the release's own files.</summary>
-        internal static IEnumerable<string> Rels(IEnumerable<VeloRecord.GameFile> files)
-        {
-            if (files == null) yield break;
-            foreach (VeloRecord.GameFile f in files)
-            {
-                string rel = f == null ? null : RelOf(f.Path);
-                if (rel != null) yield return rel;
-            }
-        }
-
-        /// <summary>Every file the kept list names; none when there is no list.</summary>
-        public static List<Entry> Listed()
-        {
-            var list = new List<Entry>();
-            try
-            {
-                if (!File.Exists(ListFile)) return list;
-                foreach (string raw in File.ReadAllLines(ListFile))
-                {
-                    string[] w = raw.Split(new[] { ' ' }, 3);
-                    if (w.Length < 3 || w[0] == "release") continue;
-                    long bytes;
-                    if (!long.TryParse(w[0], NumberStyles.None, CultureInfo.InvariantCulture, out bytes)) continue;
-                    string sha = w[1].ToLowerInvariant();
-                    string rel = RelOf(w[2]);
-                    if (!Updater.IsSha(sha) || rel == null) continue;
-                    list.Add(new Entry { Rel = rel, Bytes = bytes, Sha = sha });
-                }
-            }
-            catch (Exception ex) { Swallow.Note("LockedFiles.Listed", ex); }
-            return list;
-        }
 
         static Dictionary<string, string> ReadSeen()
         {
@@ -154,7 +76,7 @@ namespace Thornswood
         /// by what was seen last while nothing has touched it, otherwise by
         /// its size and sha256, which then become what was seen.
         /// </summary>
-        static bool InPlace(Entry e, Dictionary<string, string> seen, ref bool changed)
+        static bool InPlace(LockedList.Entry e, Dictionary<string, string> seen, ref bool changed)
         {
             string full = Path.Combine(Paths.Game, e.Rel);
             try
@@ -172,14 +94,14 @@ namespace Thornswood
         }
 
         /// <summary>Every listed file that is not in the game folder with the bytes the list names.</summary>
-        public static List<Entry> Missing()
+        public static List<LockedList.Entry> Missing()
         {
             lock (gate)
             {
-                var need = new List<Entry>();
+                var need = new List<LockedList.Entry>();
                 Dictionary<string, string> seen = ReadSeen();
                 bool changed = false;
-                foreach (Entry e in Listed()) if (!InPlace(e, seen, ref changed)) need.Add(e);
+                foreach (LockedList.Entry e in LockedList.Listed()) if (!InPlace(e, seen, ref changed)) need.Add(e);
                 if (changed) WriteSeen(seen);
                 return need;
             }
@@ -195,10 +117,10 @@ namespace Thornswood
         {
             lock (gate)
             {
-                var need = new List<Entry>();
+                var need = new List<LockedList.Entry>();
                 Dictionary<string, string> seen = ReadSeen();
                 bool changed = false;
-                foreach (Entry e in Listed()) if (!InPlace(e, seen, ref changed)) need.Add(e);
+                foreach (LockedList.Entry e in LockedList.Listed()) if (!InPlace(e, seen, ref changed)) need.Add(e);
                 if (need.Count == 0)
                 {
                     if (changed) WriteSeen(seen);
@@ -218,7 +140,7 @@ namespace Thornswood
                 }
 
                 long total = 0;
-                foreach (Entry e in need) total += e.Bytes;
+                foreach (LockedList.Entry e in need) total += e.Bytes;
                 log("Fetching " + need.Count + " of Thornswood's animation, body and outfit files" +
                     " (" + (total / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB) from thornswood.net...");
                 Directory.CreateDirectory(Stage);
@@ -226,7 +148,7 @@ namespace Thornswood
                 PlayProgress.Bytes("Fetching", 0, total);
                 try
                 {
-                    foreach (Entry e in need)
+                    foreach (LockedList.Entry e in need)
                     {
                         string part = Path.Combine(Stage, e.Sha + ".part");
                         string why;

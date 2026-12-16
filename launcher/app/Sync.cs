@@ -355,7 +355,7 @@ namespace Thornswood
             PlayProgress.Plan("Updating", 0, "files");
             // The locked files are the release's own too (#4571): never gone,
             // and listed with the rest. The site sends them at the next Play.
-            foreach (string rel in LockedFiles.Rels(plan.Locked)) listed.Add(rel);
+            foreach (string rel in LockedList.Rels(plan.Locked)) listed.Add(rel);
 
             var wanted = new HashSet<SyncItem>(need);
             int again = 0;
@@ -496,8 +496,10 @@ namespace Thornswood
 
             // The list first, so an install that says it is on this release
             // always has the list of its files (#1232).
+            // The locked files' list first (#4571), so a release this says
+            // it is on never lacks it.
+            LockedList.Record(r.sha256, r.id, plan.Locked);
             WriteReleaseFiles(r, listed);
-            LockedFiles.Record(r.sha256, r.id, plan.Locked);
             SyncState state = ReadSyncState();
             state.Synced = r.sha256;
             state.SyncedId = r.id;

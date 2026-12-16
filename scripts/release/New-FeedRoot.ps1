@@ -33,7 +33,7 @@
   Test-ShipLocked) are not at the open /feed[-dev]/assets/: Publish-Update.ps1
   sent them to /feed[-dev]/locked/ on the box, which the site serves only to a
   launcher it lets in. -Locked Box (the default, Ship -FromFeed) takes each
-  from there over ssh (Feed-Store.ps1 Copy-FeedStoreFile), or from -SiteDir's
+  from there over ssh (Feed-Store.ps1 Get-FeedStoreLocked), or from -SiteDir's
   locked folder, held to its sha256 the same way. -Locked Skip (the merge
   release, Build-GameFiles.ps1, which has no way onto the box) fetches none
   and takes any copy out of Game. Either way <Root>\record\locked.json lists
@@ -102,7 +102,7 @@ function Get-LockedFile([string]$Sha, [string]$Dest) {
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     $part = $Dest + '.part'
     Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
-    try { Copy-FeedStoreFile $Channel ('locked/' + $Sha) $part -SiteDir $sd }
+    try { Get-FeedStoreLocked $Channel $Sha $part -SiteDir $sd }
     catch { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue; throw ("/$(Get-FeedStorePrefix $Channel)/locked/$Sha could not be fetched from the box: " + $_.Exception.Message) }
     if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "The box has no /$(Get-FeedStorePrefix $Channel)/locked/$Sha." }
     $got = Get-BaselineFileSha $part

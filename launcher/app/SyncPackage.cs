@@ -86,7 +86,7 @@ namespace Thornswood
             }
             // And the locked ones (#4571): the package does not carry them,
             // and they are its release's own files all the same.
-            foreach (string rel in LockedFiles.Rels(game.Locked)) files.Add(rel);
+            foreach (string rel in LockedList.Rels(game.Locked)) files.Add(rel);
             return new List<string>(files);
         }
 
