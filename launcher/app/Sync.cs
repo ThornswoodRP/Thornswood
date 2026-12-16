@@ -208,6 +208,10 @@ namespace Thornswood
             internal List<SyncItem> Items, Need;
             internal List<KeyValuePair<string, string>> Gone;
             internal HashSet<string> Listed, Client;
+            // The release's locked files (#4571, LockedFiles.cs): named by
+            // its signed list, carried by no package. Null for a release
+            // from before #4571.
+            internal VeloRecord.GameFile[] Locked;
             internal long Total;
             internal int Fetched;
         }
@@ -349,6 +353,9 @@ namespace Thornswood
             long total = plan.Total;
             int fetched = plan.Fetched;
             PlayProgress.Plan("Updating", 0, "files");
+            // The locked files are the release's own too (#4571): never gone,
+            // and listed with the rest. The site sends them at the next Play.
+            foreach (string rel in LockedFiles.Rels(plan.Locked)) listed.Add(rel);
 
             var wanted = new HashSet<SyncItem>(need);
             int again = 0;
@@ -490,6 +497,7 @@ namespace Thornswood
             // The list first, so an install that says it is on this release
             // always has the list of its files (#1232).
             WriteReleaseFiles(r, listed);
+            LockedFiles.Record(r.sha256, r.id, plan.Locked);
             SyncState state = ReadSyncState();
             state.Synced = r.sha256;
             state.SyncedId = r.id;

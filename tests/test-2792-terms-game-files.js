@@ -20,8 +20,9 @@
 //
 // On 14 Dec 2026 Patrick decided that the animation, body and outfit files,
 // built once on the machine that ships, go out although part of them is
-// Bethesda's (#4571, docs\DECIDED.md): only through the launcher, to people
-// whose own Skyrim it has checked, never on GitHub or Nexus Mods. So the
+// Bethesda's (#4571, docs\DECIDED.md), and on 15 Dec that they come only
+// from thornswood.net, through the launcher, to people signed in whose own
+// Skyrim it has checked, never on GitHub or Nexus Mods. So the
 // page no longer says that Thornswood ships no game files, and says that
 // instead. This holds:
 //
@@ -34,9 +35,10 @@
 //      in their game folder as one Thornswood handed them, and no longer
 //      says that Thornswood ships no game files;
 //   4. the page says the built animation, body and outfit files are the
-//      one kind it sends that is made partly from the game's own, only
-//      through the launcher, to people whose Skyrim it has checked, and
-//      never on GitHub or Nexus Mods; and every register entry for a built
+//      one kind it sends that is made partly from the game's own, only from
+//      thornswood.net through the launcher, to people signed in whose Skyrim
+//      it has checked, and never on GitHub or Nexus Mods (locked since
+//      15 Dec 2026); and every register entry for a built
 //      file Bethesda made part of is Patrick's decision as owner and says
 //      it is never in the repository and never on Nexus;
 //   5. the page and the credits page carry the line Bethesda's terms for
@@ -77,8 +79,8 @@ const NONE = 'Thornswood ships no game files.';
 const BUILT = [
   'animation, body and outfit files',
   'made partly from the game\'s own',
-  'only through the launcher',
-  'whose own copy of Skyrim it has checked',
+  'only from thornswood.net, through the launcher',
+  'who are signed in and whose own copy of Skyrim it has checked',
   'never put on GitHub or Nexus Mods'
 ];
 function flat(t) { return (t || '').replace(/\s+/g, ' '); }
@@ -142,8 +144,8 @@ r = audit(reg, ships.concat([made[0]]), made, terms);
 yes('a file made from the game that ships again is caught', r.some((b) => /still ships it/.test(b)));
 r = audit(reg, ships, made, flat(terms) + ' ' + NONE + ' Thornswood hands on one of the game\'s own files.');
 yes('a page that says none ships again is caught', r.some((b) => /still says "Thornswood ships no game files/.test(b)) && r.some((b) => /still says it hands on/.test(b)));
-r = audit(reg, ships, made, flat(terms).replace('only through the launcher', 'from anywhere'));
-yes('a page that stops saying the built files come only through the launcher is caught', r.some((b) => /does not say "only through the launcher"/.test(b)));
+r = audit(reg, ships, made, flat(terms).replace('only from thornswood.net, through the launcher', 'from anywhere'));
+yes('a page that stops saying the built files come only from thornswood.net is caught', r.some((b) => /does not say "only from thornswood\.net, through the launcher"/.test(b)));
 const cleared = JSON.parse(JSON.stringify(reg));
 cleared.notInRepo.filter((a) => /Bethesda/.test(a.creator || '') && /Build-Generated\.ps1/.test(a.source || ''))[0].status = 'cleared';
 r = audit(cleared, ships, made, terms);

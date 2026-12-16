@@ -429,6 +429,37 @@ namespace Thornswood
                 }
                 catch (Exception ex) { Swallow.Note("Shell.Play, Mics.Apply", ex); }
 
+                // THE LOCKED FILES (#4571, LockedFiles.cs): the animation,
+                // body and outfit files come only from thornswood.net, to a
+                // launcher it lets in, never in the update package. Whatever
+                // of them is missing is fetched now, and the game does not
+                // start while any is still missing.
+                string lockedWhy = null;
+                Action<string> lockedLog = delegate (string m)
+                {
+                    try { Dispatcher.UIThread.Post((Action)delegate { Log(m); }); }
+                    catch (Exception ex) { Swallow.Note("Shell.Play, saying what the locked files did", ex); }
+                };
+                await OffThread(delegate
+                {
+                    try
+                    {
+                        OwnGame.Alone(delegate { lockedWhy = LockedFiles.Fetch(lockedLog); },
+                                      delegate { lockedLog("Waiting for Thornswood's own Skyrim folder to be brought up to date..."); });
+                    }
+                    catch (Exception ex)
+                    {
+                        lockedWhy = "Thornswood's animation, body and outfit files could not be fetched (" + Failure.Why("Shell.Play, the locked files", ex) + ").";
+                    }
+                });
+                if (!string.IsNullOrEmpty(lockedWhy))
+                {
+                    Log("Not launching. " + lockedWhy);
+                    DrawStatus();
+                    Ask.Tell(lockedWhy + "\n\nThe launcher log on the Diagnostics page has each step it took.", "Thornswood", Ask.Icon.Warning);
+                    return;
+                }
+
                 // The animation, body and outfit files come with the release,
                 // built once on the machine that ships (Patrick, 14 Dec 2026;
                 // GeneratedHere): nothing is built here. A nude body in the

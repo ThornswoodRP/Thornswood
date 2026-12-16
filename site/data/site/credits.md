@@ -214,8 +214,8 @@ and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and
 `animationsetdatasinglefile.txt` are Skyrim's own, from the game itself,
 with the animation patches of Precision and True Directional Movement, both by
 Ersh, merged in by Pandora Behaviour Engine+, by the Pandora Behaviour Engine
-Team. Thornswood runs the collection's Pandora once to make them and they come
-with the launcher's download; Thornswood wrote none of them.
+Team. Thornswood runs the collection's Pandora once to make them, and the
+launcher fetches them from thornswood.net; Thornswood wrote none of them.
 
 **The bodies** are built once by Thornswood in the collection's BodySlide,
 each with underwear, at its own slider defaults, and come with the launcher's

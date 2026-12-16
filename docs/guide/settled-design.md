@@ -54,10 +54,10 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
   Decided by Patrick on 29 Sep (#1247), changed on 27 Oct (#3715) and again
   on 14 Dec 2026 (#4571): the behavior files, the BodySlide bodies and the
   outfits fitted to them are made in Thornswood's own folder, never in the
-  Steam copy, once, on the machine that ships, and every release carries
+  Steam copy, once, on the machine that ships, and every release names
   them; no person's computer builds them. The authors said yes, and the files
-  made from Bethesda's go out on Patrick's decision, only in the launcher's
-  packs (docs\DECIDED.md). What is built is `records\generated.json`
+  made from Bethesda's go out on Patrick's decision, only from thornswood.net
+  to a launcher the site lets in, never from GitHub (docs\DECIDED.md). What is built is `records\generated.json`
   (`launcher\app\GeneratedBuild.cs`, run by `scripts\mods\Build-Generated.ps1`
   from Ship). The behavior files come from Pandora Behaviour Engine+, which
   the collection carries from revision 2, because Nemesis cannot generate

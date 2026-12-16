@@ -186,6 +186,67 @@ process.on('uncaughtException', (e) => {
   the error of the answer as it comes, so every refusal on those routes is a
   sentence that says what happened and what to do, never a short code.
 */
+/*
+  WHETHER A LAUNCHER IS LET IN (#937, #4571): the launcher's own version, and
+  the account, as /api/play/pass checks them before it signs a pass, so
+  /api/play/locked asks exactly the same. { st } for a launcher let in, with
+  the account's standing, or { refuse: [status, answer] } with the answer
+  that route sends, every refusal a sentence the launcher shows as it is.
+  t is a ticket readTicket accepted, server 'main' or 'dev', said the
+  version the launcher gave, by when the answer is due.
+
+  THE VERSION IS THE LAUNCHER'S OWN WORD, checked against what the channel
+  published: a Velopack number only when its Release is out on GitHub with
+  the channel's Velopack feed on it (nativePublished, #4825), and a launcher
+  from before Velopack only while the channel has no Velopack setup program
+  out, inside the update feed's minLauncher to launcherVersion as before.
+  So an old launcher cannot get in, and neither can a request that simply
+  claims to be a new one. THE ACCOUNT is one in the Thornswood Discord, not
+  banned, with a role that plays, and on dev one of the dev build's roles.
+*/
+async function launcherLetIn(t, server, said, by) {
+  const have = versionParts(said);
+  const setup = newestSetup(server);
+  if (nativeTag(server, said)) {
+    const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
+    if (out === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
+      'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' }] };
+    if (out !== 'yes') return { refuse: [403, { ok: false, why: 'unknown launcher', message:
+      'This launcher says it is ' + said + ', which Thornswood never published. ' +
+      'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
+  } else if (setup) {
+    return { refuse: [403, { ok: false, why: 'update', message:
+      'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
+      'Install it once from thornswood.net/downloads, then press Play again.' }] };
+  } else {
+    const feed = feedLaunchers(server);
+    if (!feed) return { refuse: [503, { ok: false, why: 'feed', message:
+      'Thornswood could not read its own update feed just now. Try again in a minute.' }] };
+    if (!have || versionCompare(have, versionParts(feed.min)) < 0) {
+      return { refuse: [403, { ok: false, why: 'update', need: feed.min, message:
+        'This launcher is ' + (said || 'too old to say') + ' and Thornswood needs ' + feed.min +
+        ' or newer. Update the launcher, then press Play again.' }] };
+    }
+    if (versionCompare(have, versionParts(feed.current)) > 0) {
+      return { refuse: [403, { ok: false, why: 'unknown launcher', need: feed.current, message:
+        'This launcher says it is ' + said + ', which Thornswood never published. ' +
+        'Install the launcher from thornswood.net, then press Play again.' }] };
+    }
+  }
+
+  const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
+  if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
+  // Banned before the guild, as at /api/play/join (#1010).
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st) }] };
+  if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
+    'That Discord account is not in the Thornswood Discord.' }] };
+  if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
+    notAcceptedYet() }] };
+  if (server === 'dev' && !st.devBuild) return { refuse: [403, { ok: false, why: 'dev', message:
+    'The dev build is for the ' + andList(cfg.access.devBuild) + ' roles. Play on the main build.' }] };
+  return { st: st };
+}
+
 const REPORT_UNREAD = 'The site could not read that report, so nothing was sent. Reload the page and send it again.';
 const REPORT_UNSAVED = 'The site could not save that report, so it was not sent. Try again in a minute, ' +
   'and if it keeps happening, tell staff in the Discord.';
@@ -3323,45 +3384,10 @@ async function handle(req, res) {
       'Thornswood cannot let anybody into the game right now. Tell Patrick.' });
 
     const said = String(o.version == null ? '' : o.version).trim().slice(0, 40);
-    const have = versionParts(said);
-    const setup = newestSetup(server);
-    if (nativeTag(server, said)) {
-      const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
-      if (out === 'unknown') return sendJson(res, 503, { ok: false, why: 'releases', message:
-        'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' });
-      if (out !== 'yes') return sendJson(res, 403, { ok: false, why: 'unknown launcher', message:
-        'This launcher says it is ' + said + ', which Thornswood never published. ' +
-        'Install the launcher from thornswood.net/downloads, then press Play again.' });
-    } else if (setup) {
-      return sendJson(res, 403, { ok: false, why: 'update', message:
-        'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
-        'Install it once from thornswood.net/downloads, then press Play again.' });
-    } else {
-      const feed = feedLaunchers(server);
-      if (!feed) return sendJson(res, 503, { ok: false, why: 'feed', message:
-        'Thornswood could not read its own update feed just now. Try again in a minute.' });
-      if (!have || versionCompare(have, versionParts(feed.min)) < 0) {
-        return sendJson(res, 403, { ok: false, why: 'update', need: feed.min, message:
-          'This launcher is ' + (said || 'too old to say') + ' and Thornswood needs ' + feed.min +
-          ' or newer. Update the launcher, then press Play again.' });
-      }
-      if (versionCompare(have, versionParts(feed.current)) > 0) {
-        return sendJson(res, 403, { ok: false, why: 'unknown launcher', need: feed.current, message:
-          'This launcher says it is ' + said + ', which Thornswood never published. ' +
-          'Install the launcher from thornswood.net, then press Play again.' });
-      }
-    }
-
-    const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
-    if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    // Banned before the guild, as at /api/play/join (#1010).
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
-    if (!st.inGuild) return sendJson(res, 403, { ok: false, why: 'guild', message:
-      'That Discord account is not in the Thornswood Discord.' });
-    if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message:
-      notAcceptedYet() });
-    if (server === 'dev' && !st.devBuild) return sendJson(res, 403, { ok: false, why: 'dev', message:
-      'The dev build is for the ' + andList(cfg.access.devBuild) + ' roles. Play on the main build.' });
+    // The launcher and the account (launcherLetIn, which /api/play/locked
+    // asks too).
+    const door = await launcherLetIn(t, server, said, by);
+    if (door.refuse) return sendJson(res, door.refuse[0], door.refuse[1]);
 
     const linked = jsonFile(LINKED, {});
     const mine = (linked[t.d] && Array.isArray(linked[t.d].profiles))
@@ -3394,6 +3420,52 @@ async function handle(req, res) {
       (ban.why ? ': ' + ban.why : '') + '. Pick another character at the menu.' });
     const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS });
     return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
+  }
+
+  /*
+    THE LOCKED FILES (#4571, Patrick, 15 Dec 2026). The files the ship root
+    builds (the behaviour files, the bodies and the outfits, Ship-Rules.ps1
+    Test-ShipLocked) are part Bethesda's, and go out only from here, to a
+    signed-in launcher this site would give a join pass to: the same launcher
+    version and account checks (launcherLetIn). They are never on GitHub, and
+    never at /feed[-dev]/assets/: Publish-Update.ps1 puts them in each
+    channel's locked folder, which nothing else here serves. "A signed-in
+    account that is allowed to play is enough": the launcher has already
+    checked that this PC's Skyrim is the Steam copy before it can play.
+
+    The launcher asks for one file at a time, by the sha256 its signed
+    game-files.json names under "locked", and checks the bytes against it
+    (launcher\app\LockedFiles.cs). Either channel's folder answers: main's
+    package names the files a dev Ship sent. 404 when neither has it.
+  */
+  if (p === '/api/play/locked' && req.method === 'POST') {
+    const by = Date.now() + PLAY_ANSWER_MS;
+    let o = {};
+    try { o = await bodyObject(req, 8192, PLAY_BODY_MS); } catch (e) { passBodyFailure(e); }
+    const t = readTicket(o.ticket);
+    if (!t) return sendJson(res, 401, { ok: false, why: 'link', message:
+      'This copy is not linked to a Discord account yet.' });
+    const sha = String(o.sha256 == null ? '' : o.sha256).trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(sha)) return sendJson(res, 400, { ok: false, why: 'sha256', message:
+      'The launcher did not say which file it wants.' });
+    const server = String(o.channel || '') === 'dev' ? 'dev' : 'main';
+    const said = String(o.version == null ? '' : o.version).trim().slice(0, 40);
+    const door = await launcherLetIn(t, server, said, by);
+    if (door.refuse) return sendJson(res, door.refuse[0], door.refuse[1]);
+    for (const ch of ['feed', 'feed-dev']) {
+      const dir = path.join(ROOT, ch, 'locked');
+      const file = path.join(dir, sha);
+      if (!file.startsWith(dir + path.sep) || !isFile(file)) continue;
+      const size = fs.statSync(file).size;
+      return streamFile(res, file, 200, {
+        'content-type': 'application/octet-stream',
+        'content-length': size,
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff'
+      });
+    }
+    return sendJson(res, 404, { ok: false, why: 'missing', message:
+      'thornswood.net does not have one of the animation, body or outfit files this launcher needs. Tell staff in the Discord.' });
   }
 
   // The same question without asking for the password, for the launcher to

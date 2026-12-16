@@ -589,6 +589,15 @@ of those entries every time the journal opens (SetSaveDisabled), so the edit
 hands it an empty object of its own in each one's place; handing it the
 missing entry crashed the game on Escape (31 Oct 2026).
 
+**LockedFiles** (LockedFiles.cs, #4571). The animation, body and outfit
+files are locked (Patrick, 15 Dec 2026): only thornswood.net sends them, to a
+launcher it would give a join pass to, so no Velopack package carries them.
+The signed game-files.json names each under "locked"; a sync lists them among
+the release's own files and keeps the list in Profile\locked-files.txt; and
+Play fetches whatever is missing or changed (Discord.LockedFile, POST
+/api/play/locked), checks each against its sha256, and does not start the game
+while any is still missing.
+
 **GeneratedHere and GeneratedBuild** (GeneratedHere.cs, GeneratedBuild.cs,
 Generated.cs, CoveredBodies.cs, #1247, #4571). The behavior files Pandora
 Behaviour Engine+ makes, the bodies BodySlide builds and the outfits fitted
