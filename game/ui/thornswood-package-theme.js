@@ -38,10 +38,11 @@
             .op-refresh's for a button, .op-search's for a box.
     OFFICE  the Office tab's cards and rows (.op-office), drawn with the
             sizes of .op-fields-grid, .op-list-item, .op-hint and .op-refresh.
-  Text in these two of ours is never under 12 pixels, the floor every page
-  of ours keeps (#4474); where the package's own rule is 10 or 11 pixels,
-  ours is 12. The package's compiled rules keep the package's sizes, as
-  Patrick asked, and game/tests/test-4474-text-sizes.js reads them apart.
+  No text in this file is under 12 pixels, the floor every page of ours
+  keeps (#4474). Where the package's own rule is 11 pixels, it is 12 here,
+  and the panels grow to fit (Patrick, 16 Dec 2026: "Raise to 12px",
+  everywhere, the package's own panels included). That and the colours are
+  the only changes to the package's rules.
 
   THE CONTRACT: window.thornswoodPackageTheme = { css, apply() }. apply()
   puts the one stylesheet in the page once (style#ts-package-theme), and any
@@ -122,10 +123,10 @@
   var MECHANICS = [
     '.op-root{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;color:var(--tw-text);font-size:13px;}',
     '.op-root .op-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid var(--tw-line);padding-bottom:8px;}',
-    '.op-root .op-tab{background:transparent;border:1px solid transparent;color:var(--tw-text-muted);padding:6px 14px;cursor:pointer;letter-spacing:0.08em;text-transform:uppercase;font-size:11px;}',
+    '.op-root .op-tab{background:transparent;border:1px solid transparent;color:var(--tw-text-muted);padding:6px 14px;cursor:pointer;letter-spacing:0.08em;text-transform:uppercase;font-size:12px;}',
     '.op-root .op-tab:hover{color:var(--tw-text);}',
     '.op-root .op-tab.active{color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft);}',
-    '.op-root .op-refresh{margin-left:auto;background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;font-size:11px;}',
+    '.op-root .op-refresh{margin-left:auto;background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;font-size:12px;}',
     '.op-root .op-refresh:hover{background:var(--tw-hover);}',
     '.op-root .op-result{padding:8px 12px;border-left:3px solid;cursor:pointer;}',
     '.op-root .op-result.ok{border-color:var(--tw-ok);background:var(--tw-ok-soft);}',
@@ -137,7 +138,7 @@
     '.op-root .op-list-item:hover{background:var(--tw-hover-soft);}',
     '.op-root .op-list-item.active{border-left-color:var(--tw-accent);background:var(--tw-accent-soft);color:var(--tw-text-bright);}',
     '.op-root .op-list-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-    '.op-root .op-list-meta{color:var(--tw-text-dim);font-size:11px;}',
+    '.op-root .op-list-meta{color:var(--tw-text-dim);font-size:12px;}',
     '.op-root .op-dot{width:7px;height:7px;border-radius:50%;flex:none;}',
     '.op-root .op-dot.on{background:var(--tw-ok);}',
     '.op-root .op-dot.off{background:var(--tw-off);}',
@@ -158,18 +159,18 @@
     '.op-root .op-clear:hover{color:var(--tw-bad);}',
     '.op-root .op-searchbar .op-hint{flex:none;white-space:nowrap;}',
     '.op-root .op-table{width:100%;border-collapse:collapse;}',
-    '.op-root .op-table th{text-align:left;color:var(--tw-text-dim);font-weight:400;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;padding:6px 8px;border-bottom:1px solid var(--tw-line);}',
+    '.op-root .op-table th{text-align:left;color:var(--tw-text-dim);font-weight:400;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;padding:6px 8px;border-bottom:1px solid var(--tw-line);}',
     '.op-root .op-table td{padding:7px 8px;border-bottom:1px solid var(--tw-line-faint);vertical-align:middle;}',
     '.op-root .op-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;}',
     '.op-root .op-custom-select{position:relative;z-index:1;min-width:150px;}',
     '.op-root .op-custom-select.open{z-index:80;}',
-    '.op-root .op-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:29px;padding:4px 9px;background:var(--tw-field-strong);border:1px solid var(--tw-button-line);color:var(--tw-link);font-size:11px;cursor:pointer;}',
+    '.op-root .op-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:29px;padding:4px 9px;background:var(--tw-field-strong);border:1px solid var(--tw-button-line);color:var(--tw-link);font-size:12px;cursor:pointer;}',
     '.op-root .op-select-trigger:hover{border-color:var(--tw-focus);color:var(--tw-accent);}',
     '.op-root .op-select-arrow{color:var(--tw-accent);}',
     '.op-root .op-select-options{position:absolute;top:calc(100% - 1px);right:0;left:0;z-index:90;max-height:210px;overflow-y:auto;border:1px solid var(--tw-accent-line);background:var(--tw-ground-deep);box-shadow:0 12px 28px var(--tw-shadow);}',
-    '.op-root .op-select-options button{display:block;width:100%;padding:8px 10px;overflow:hidden;border:0;background:transparent;color:var(--tw-text);font-size:11px;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}',
+    '.op-root .op-select-options button{display:block;width:100%;padding:8px 10px;overflow:hidden;border:0;background:transparent;color:var(--tw-text);font-size:12px;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}',
     '.op-root .op-select-options button:hover,.op-root .op-select-options button.active{color:var(--tw-accent);background:var(--tw-accent-soft);}',
-    '.op-root .op-mono{font-family:ui-monospace, Consolas, monospace;font-size:11px;color:var(--tw-mono);}',
+    '.op-root .op-mono{font-family:ui-monospace, Consolas, monospace;font-size:12px;color:var(--tw-mono);}',
     '.op-root .op-empty{color:var(--tw-text-dim);padding:10px 4px;}',
     '.op-root .op-hint{color:var(--tw-text-muted);font-size:12px;line-height:1.5;}',
     '.op-root .op-hint strong{color:var(--tw-accent);}',
