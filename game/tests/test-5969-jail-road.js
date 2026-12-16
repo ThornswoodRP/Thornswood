@@ -174,7 +174,7 @@ const mp = {
 const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
   require: require, mp: mp, Date: FakeDate,
-  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, BUILDING_CODE: T.table('BUILDING_CODE'), WAY_OUT: WAY_OUT,
   BENCH_BY_BASE: {}, idOf: idOf,
   notify: function () { }, say: function () { },
   guard: function (n, f) { return f; },
