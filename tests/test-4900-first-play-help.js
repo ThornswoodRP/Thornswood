@@ -79,7 +79,7 @@ yes('Scan\'s card says Fix puts the release\'s files back', /IssueKind\.Generate
 // ------------------------------------------------------------------- pages --
 function says(name, f) {
   yes(name + ' says nothing is built on your computer', has(f, 'nothing is built on your computer'));
-  yes(name + ' says the files come from thornswood.net once you are signed in with Discord', has(f, 'from thornswood.net once you are signed in with Discord'));
+  yes(name + ' says the files come from thornswood.net once you are signed in with Discord', /from (https:\/\/)?thornswood\.net once\s+you are signed in with Discord/.test(f));
   yes(name + ' says what the box says, a body that is nude', has(f, 'a body in Thornswood\'s game folder is nude'));
   yes(name + ' says the game does not start then', /game does not start/i.test(f));
   yes(name + ' sends people to Fix on Diagnostics', /Fix/.test(f) && /Diagnostics/.test(f));

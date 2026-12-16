@@ -145,9 +145,9 @@ copy; for another author's mod it names the mod to update or reinstall in
 Vortex.
 
 Thornswood's animation, body and outfit files are built once by the team, so
-nothing is built on your computer. They come from thornswood.net once you are
-signed in with Discord: the first Play fetches them, and the first Play after an
-update fetches any that changed, before the game starts. If a box says a body in
+nothing is built on your computer. They come from https://thornswood.net once
+you are signed in with Discord: the first Play fetches them, and the first Play
+after an update fetches any that changed, before the game starts. If a box says a body in
 Thornswood's game folder is nude, the game does not start: press **Fix** on the
 Diagnostics page, which puts Thornswood's own files back, and the
 [help](/help) page says more.
