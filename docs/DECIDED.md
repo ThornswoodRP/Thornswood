@@ -417,6 +417,13 @@ link, and the old line goes.
   display settings that need a restart;** everything else moves into the
   game. 22 Oct 2026,
   [#3146](https://github.com/EvilPatrick06/Thornswood/issues/3146#issuecomment-6335269896).
+- **Dungeons are built in game, as in the Server Mechanics package: anybody
+  may build one, the server spawns its enemies, and its panels are plain
+  HTML in game\ui.** A builder stands where each enemy should wait, picks
+  the chests that pay, walks it once, and turns it on; admins keep the
+  themes and loot tiers and may change anybody's. It sits beside the dungeon
+  doors and loot of #8088, which are unchanged. 14 Dec 2026, Patrick's
+  answers on the Server Mechanics package page.
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).
