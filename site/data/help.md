@@ -63,9 +63,11 @@ Skyrim the way it was.
    your account has not been accepted into the alpha yet, and applying is the
    fix.
 <!-- /alpha -->
-5. Press **Play**. Thornswood's animation, body and outfit files come with
-   the launcher's download, built once by the team, so nothing is built on
-   your computer and Play goes straight to the game.
+5. Press **Play**. Thornswood's animation, body and outfit files are built
+   once by the team, so nothing is built on your computer. Play fetches them
+   from thornswood.net once you are signed in with Discord, before the game
+   starts: all of them the first time, and after an update only those that
+   changed.
 
 ## When the mods need updating
 
@@ -272,7 +274,8 @@ using it to get out of a fight or to travel can mean a warning or a ban.
 
 If a box says a body in Thornswood's game folder is nude, the game does not
 start. Open **Diagnostics**, press **Scan** and then **Fix**, which puts
-Thornswood's own files back from the launcher's download, and press Play. If
+Thornswood's own files back, and press Play, which fetches the animation, body
+and outfit files from thornswood.net again where they are not right. If
 it stops again, press **Build the report** on Diagnostics and drag the zip
 into a ticket in the Discord, or [report it](/report).
 

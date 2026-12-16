@@ -60,9 +60,10 @@ it can be merged.
   has (Fish, Survival Mode, Rare Curios and Saints and Seducers); every paid
   Creation Club file is refused. Those files are never ours to share. The one
   exception is Patrick's, as owner: the animation and outfit files the
-  machine that ships builds from the game go out in the launcher's packs, and
-  nowhere else ([docs/DECIDED.md](docs/DECIDED.md), 14 Dec 2026). Never commit
-  them here.
+  machine that ships builds from the game go out only from thornswood.net, to
+  a launcher the site lets in, and nowhere else: never on GitHub
+  ([docs/DECIDED.md](docs/DECIDED.md), 14 and 15 Dec 2026). Never commit them
+  here.
 - Secrets of any kind: keys, tokens, passwords, addresses that are not public.
 
 ## The licence

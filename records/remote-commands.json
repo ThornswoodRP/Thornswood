@@ -1286,7 +1286,7 @@
                       "script":  "scripts/deploy/Remirror-Site-Feed.ps1",
                       "scope":  "Send-Asset",
                       "via":  "scp",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/assets/$sha.part\" }",
+                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/$box/$sha.part\" }",
                       "does":  "writes the feed, news or files store",
                       "class":  "feed-send",
                       "reason":  "writes the feed, news or files store"

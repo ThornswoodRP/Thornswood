@@ -187,12 +187,16 @@ other people's work: Precision's and True Directional Movement's patches
 merged into the game's graphs, CBBE 3BA's, CBBE's and HIMBO's bodies, and the
 collection's outfit projects. Decided by Patrick on 14 Dec 2026 (#4571,
 changing #3715): "every pc does not keep building, we do it". The machine that
-ships builds them in the ship root, and every release carries them; no
-launcher builds them. From 27 October until then every launcher built them in
+ships builds them in the ship root, and every release names them; no
+launcher builds them. They are locked (15 Dec 2026, Ship-Rules.ps1
+Test-ShipLocked): only thornswood.net sends them, to a signed-in launcher it
+would give a join pass to, which fetches them before Play
+(launcher\app\LockedFiles.cs); they are in no Velopack package and on no
+GitHub Release. From 27 October until then every launcher built them in
 its own folder before Play, minutes each time, and again after every change to
 the mod list. They are never built in the Steam copy, which stays the person's
 own. The authors said yes to Patrick, and the files made from Bethesda's own
-go out on his decision, only in the launcher's packs (docs\DECIDED.md).
+go out on his decision, only from thornswood.net (docs\DECIDED.md).
 
 The launcher only checks: Play does not start on a body in the folder that is
 not covered (`GeneratedHere.Problem`, launcher\app\GeneratedHere.cs), and
@@ -274,7 +278,8 @@ engine build (`engine\README.md` "One engine"), and the Ship stops with a
 sentence, before anything is built or published, when either step cannot be
 done. Main has its own root (`local\release-main` on One), so no Ship packs
 `C:\Thornswood`. The animation, body and outfit files are built in the ship
-root when they are stale, and every release carries them (#1247, #4571).
+root when they are stale, and every release names them; the site sends them
+from the channel's locked folder (#1247, #4571).
 `tests\test-2019-ship-roots.ps1` holds it.
 
 A new root takes the game's own files from the Steam copy only when that copy

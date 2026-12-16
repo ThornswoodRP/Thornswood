@@ -1708,6 +1708,25 @@ function Test-ShipGenerated([string]$rel) {
     return $false
 }
 
+# LOCKED: ONLY FROM THORNSWOOD.NET, ONLY TO A LAUNCHER LET IN (#4571, Patrick,
+# 15 Dec 2026). Every file the ship root builds (Test-ShipGenerated): part of
+# each is Bethesda's or built over it, and they go out on Patrick's decision as
+# owner only to people the site would give a join pass to. So none of them is
+# ever on GitHub, in the Velopack package or a merge release's game.zip, or at
+# the site's open /feed[-dev]/assets/<sha256>. Publish-Update.ps1 sends them to
+# /feed[-dev]/locked/<sha256> on the box (Remirror-Site-Feed.ps1 -Locked), which
+# the site serves only at POST /api/play/locked, to a signed-in launcher that
+# would get a join pass (site\lib\serve.js); New-FeedRoot.ps1 takes them from
+# there over ssh, or leaves them for the list (-Locked Skip, the merge
+# release); Build-GameFiles.ps1 lists them as "locked" in game-files.json
+# instead of zipping them; Publish-ReleaseFiles.ps1 never copies one to a
+# Release; and the launcher fetches each after sign-in and holds Play until
+# all are in (launcher\app\LockedFiles.cs). Either slash.
+function Test-ShipLocked([string]$rel) {
+    if (-not $rel) { return $false }
+    return (Test-ShipGenerated $rel.Replace('/', '\'))
+}
+
 # MADE ON EACH COMPUTER, SO NEVER GONE (#4798). The launcher makes these on
 # every install before every Play: the menus from the game and from the
 # collection's mods, and Thornswood-Last.esp from the recipe. (The animation,

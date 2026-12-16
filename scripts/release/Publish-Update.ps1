@@ -1231,8 +1231,10 @@ if ($changed.Count -or $removed.Count -or $profileChanged.Count) {
     Head 'Building the pack'
 
     # One part, whatever the release contains. The site takes the zip as a
-    # file and has no asset cap this used to split on.
-    $groups = @(,$changed)
+    # file and has no asset cap this used to split on. Never a file the ship
+    # root builds (#4571, Test-ShipLocked): a pack goes to the open assets
+    # folder, and those go only to the locked one, file by file, below.
+    $groups = @(,@($changed | Where-Object { -not (Test-ShipLocked $_) }))
 
     for ($g = 0; $g -lt $groups.Count; $g++) {
         $part   = $g + 1
@@ -1711,10 +1713,17 @@ if ($machineInRecord.Count) {
 # ==== end thornswood no one machine's files in the record ====
 
 if (-not $NoUpload) {
+    # The files the ship root builds go to /feed[-dev]/locked/ instead
+    # (#4571, Ship-Rules.ps1 Test-ShipLocked): the site serves that folder
+    # only to a launcher it would give a join pass to, never at the open
+    # assets route, and no release copy is made of them on GitHub. The record
+    # names them like any file, so the next release is diffed against them.
     $recordFiles = @()
+    $lockedFiles = @()
     foreach ($k in @($now.Keys)) {
         if ($k.StartsWith(':')) { continue }
-        $recordFiles += (Join-Path $GameDir $k)
+        if (Test-ShipLocked $k) { $lockedFiles += (Join-Path $GameDir $k) }
+        else { $recordFiles += (Join-Path $GameDir $k) }
     }
     $recordFiles += @($recordSend.Values)
     # Nothing that must never ship goes up loose either (Check-Secrets, entry
@@ -1746,14 +1755,28 @@ if (-not $NoUpload) {
     try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @sendArgs }
     catch { $sendWhy = $_.Exception.Message }
     if (-not $sendWhy -and $LASTEXITCODE -ne 0) { $sendWhy = "Remirror-Site-Feed.ps1 -Send exited $LASTEXITCODE" }
+    if (-not $sendWhy -and $lockedFiles.Count) {
+        $lockArgs = @{ Dev = $Dev; Send = $lockedFiles; Quiet = $true; WorkDir = $DistDir; Locked = $true }
+        if ($SiteDir) { $lockArgs['SiteDir'] = $SiteDir }
+        $global:LASTEXITCODE = 0
+        try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @lockArgs }
+        catch { $sendWhy = $_.Exception.Message }
+        if (-not $sendWhy -and $LASTEXITCODE -ne 0) { $sendWhy = "Remirror-Site-Feed.ps1 -Send -Locked exited $LASTEXITCODE" }
+        if (-not $sendWhy) { Say ("  {0:n0} built file(s) in the locked folder, for launchers the site lets in" -f $lockedFiles.Count) 'DarkGray' }
+    }
     # And every one of them is there under the sha256 the record names: a file
     # rewritten between the scan and the send would be up under another name.
+    # The locked ones in the locked folder, the rest in the assets folder.
     if (-not $sendWhy) {
         $haveArgs = @{ Dev = $Dev; Have = $true }
         if ($SiteDir) { $haveArgs['SiteDir'] = $SiteDir }
         try {
             $there = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
             foreach ($h in @(& (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @haveArgs)) { [void]$there.Add([string]$h) }
+            if ($lockedFiles.Count) {
+                $haveArgs['Locked'] = $true
+                foreach ($h in @(& (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @haveArgs)) { [void]$there.Add([string]$h) }
+            }
             $wanted = Get-RecordFileShas $now
             $absent = @($wanted.Keys | Where-Object { -not $there.Contains($_) })
             if ($absent.Count) { $sendWhy = ("{0} file(s) of this release are not on the site under the sha256 the record names; one changed while this ran?" -f $absent.Count) }
