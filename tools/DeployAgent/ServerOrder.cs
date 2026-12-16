@@ -48,6 +48,63 @@ public static class ServerOrder
     public const string Settings = "server-settings.json";
     /// <summary>The plugins a collection revision takes out, and why.</summary>
     public const string DroppedRecord = "records/collection-dropped.json";
+    /// <summary>The Skyrim.ccc plugins the servers load (docs/LOAD-ORDER-MOVE.md):
+    /// files of Skyrim itself, which no collection store holds.</summary>
+    public const string CreationRecord = "records/creation-plugins.json";
+    /// <summary>The game's own bytes, which holds a Skyrim.ccc plugin's archive.</summary>
+    public const string SkyrimFiles = "records/skyrim-files.json";
+    /// <summary>The folder of the box's game archive store (OnBox.ps1,
+    /// $ThornswoodCreationFolder) Send-GameArchives.ps1 puts them in.</summary>
+    public const string CreationFolder = "Creation";
+
+    /// <summary>One file of Skyrim's own: its name, size and hash, a sha256
+    /// when Sha256 and a sha1 otherwise.</summary>
+    public sealed record GameFile(string Name, long Size, string Hash, bool Sha256);
+
+    /// <summary>A Skyrim.ccc plugin the record names, held to the record's
+    /// sha256, and the archive of the same name records/skyrim-files.json
+    /// holds, to its sha1, or null when there is none.</summary>
+    public sealed record Creation(GameFile Plugin, GameFile? Archive);
+
+    /// <summary>The Release commit's Skyrim.ccc plugins by name: none when it
+    /// has no records/creation-plugins.json (null) or that names none. Throws
+    /// InvalidDataException when the record is not one, or names a plugin
+    /// records/skyrim-files.json does not give the same bytes.</summary>
+    public static Dictionary<string, Creation> ReadCreation(byte[]? creation, byte[]? skyrimFiles)
+    {
+        var o = new Dictionary<string, Creation>(StringComparer.OrdinalIgnoreCase);
+        if (creation == null) return o;
+        using var d = JsonDocument.Parse(creation);
+        var r = d.RootElement;
+        if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("version", out var v) || v.ValueKind != JsonValueKind.Number || v.GetInt32() != 1)
+            throw new InvalidDataException($"{CreationRecord} is not a version 1 record");
+        if (!r.TryGetProperty("plugins", out var ps) || ps.ValueKind != JsonValueKind.Array) throw new InvalidDataException($"{CreationRecord} has no plugins list");
+        if (ps.GetArrayLength() == 0) return o;
+        if (skyrimFiles == null) throw new InvalidDataException($"{CreationRecord} names a plugin, and the Release commit has no {SkyrimFiles} to hold its archive to");
+        using var fd = JsonDocument.Parse(skyrimFiles);
+        if (!fd.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{SkyrimFiles} has no files");
+        foreach (var p in ps.EnumerateArray())
+        {
+            string S(string k) => p.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.String ? (x.GetString() ?? "") : "";
+            var name = S("name");
+            var size = p.TryGetProperty("size", out var sv) && sv.ValueKind == JsonValueKind.Number ? sv.GetInt64() : -1;
+            var sha256 = S("sha256").ToLowerInvariant();
+            var sha1 = S("sha1").ToLowerInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^cc[a-z]{3}sse\d{3}-[A-Za-z0-9_-]+\.es[ml]$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
+                size <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(sha256, "^[0-9a-f]{64}$") || !System.Text.RegularExpressions.Regex.IsMatch(sha1, "^[0-9a-f]{40}$"))
+                throw new InvalidDataException($"{CreationRecord} has a row without a Creation Club plugin's name, a size, a sha256 and a sha1");
+            GameFile? Of(string file) =>
+                files.TryGetProperty("Data\\" + file, out var f) && f.ValueKind == JsonValueKind.Object &&
+                f.TryGetProperty("bytes", out var b) && b.ValueKind == JsonValueKind.Number && f.TryGetProperty("sha1", out var h) && h.ValueKind == JsonValueKind.String
+                    ? new GameFile(file, b.GetInt64(), (h.GetString() ?? "").ToLowerInvariant(), false) : null;
+            var game = Of(name);
+            if (game == null || game.Size != size || game.Hash != sha1)
+                throw new InvalidDataException($"{CreationRecord} gives {name} other bytes than {SkyrimFiles} does");
+            var archive = Of(Path.GetFileNameWithoutExtension(name) + ".bsa");
+            if (!o.TryAdd(name, new Creation(new GameFile(name, size, sha256, true), archive))) throw new InvalidDataException($"{CreationRecord} names {name} twice");
+        }
+        return o;
+    }
 
     /// <summary>The order the Release's tables name, or null when they carry
     /// no catalogue (a Release from before #6182 had it in gamemode.js, made
@@ -160,8 +217,14 @@ public static class ServerOrder
     /// plugins the Release itself puts in (ServerPlugins), which the record
     /// does not hold. Throws InvalidDataException with the reason when the
     /// order cannot be the server's, having touched nothing of the server.
-    /// mayDrop are the plugins the order may leave out (MayDrop).</summary>
-    public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null)
+    /// mayDrop are the plugins the order may leave out (MayDrop). creation are
+    /// the Release commit's Skyrim.ccc plugins (ReadCreation): one the order
+    /// adds is a file of Skyrim itself, so it and its archive come from the
+    /// Creation folder of gameData, the box's game archive store, which
+    /// Send-GameArchives.ps1 fills, each held to its record there and again
+    /// once staged, and never from the collection's store.</summary>
+    public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null,
+        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "")
     {
         // Every name is joined to a folder below, so each has to be a plain
         // file name: Of holds a Release's to that, and so does any caller.
@@ -200,6 +263,27 @@ public static class ServerOrder
             if (ours.Contains(n, StringComparer.OrdinalIgnoreCase))
             {
                 if (!File.Exists(Path.Combine(plugins, n))) throw new InvalidDataException($"the Release's order names {n}, which neither the server nor the Release has");
+                continue;
+            }
+            if (creation != null && creation.TryGetValue(n, out var cc))
+            {
+                var gameStore = Path.Combine(gameData, CreationFolder);
+                var gs = new List<GameFile> { cc.Plugin };
+                if (cc.Archive != null) gs.Add(cc.Archive);
+                foreach (var g in gs)
+                {
+                    var at = Path.Combine(plugins, g.Name);
+                    if (IsGame(at, g)) { log($"load order: {g.Name} is on the server already, the recorded bytes of Skyrim's own"); continue; }
+                    var src = Path.Combine(gameStore, g.Name);
+                    if (!IsGame(src, g))
+                        throw new InvalidDataException($"the Release's order adds {n}, a file of Skyrim itself, and {g.Name} is not on the server or in the box's store of the game's own files ({gameStore}) at the recorded {(g.Sha256 ? "sha256" : "sha1")} {g.Hash[..12]}; send it from Patrick's PC with scripts/mods/Send-GameArchives.ps1 (docs/LOAD-ORDER-MOVE.md)");
+                    var dst = Path.Combine(stage, ServerPlugins.Dir, g.Name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                    Files.Copy(src, dst);
+                    if (!IsGame(dst, g)) throw new InvalidDataException($"{g.Name} copied from the box's store of the game's own files is not the recorded bytes");
+                    files[ServerPlugins.Dir + "/" + g.Name] = dst;
+                    log($"load order: {g.Name} from the box's store of the game's own files, {g.Size:N0} bytes, {(g.Sha256 ? "sha256" : "sha1")} {g.Hash[..12]}");
+                }
                 continue;
             }
             if (!record.Rows.TryGetValue(n, out var row))
@@ -246,6 +330,14 @@ public static class ServerOrder
         Files.WriteWhole(staged, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));
         files[Settings] = staged;
         return new Move(files, newEntries, added, store);
+    }
+
+    static bool IsGame(string path, GameFile g)
+    {
+        var f = new FileInfo(path);
+        if (!f.Exists || f.Length != g.Size) return false;
+        using var s = Files.OpenShared(path);
+        return (g.Sha256 ? Convert.ToHexStringLower(SHA256.HashData(s)) : Convert.ToHexStringLower(SHA1.HashData(s))) == g.Hash;
     }
 
     static bool Is(string path, Row row)
