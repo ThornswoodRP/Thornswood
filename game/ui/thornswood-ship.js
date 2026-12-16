@@ -5,7 +5,7 @@
   a cart stop, a raid on a cart on the road, and the staff side that keeps
   the stops and roads.
 
-  E on a port's crate opens the dock side; Ports and routes on the Office page
+  E on a port's crate opens the dock side; Ports and routes on the Office tab
   of K opens the staff side. The server answers on thornswoodShipView, and
   setData with open draws this panel; open false closes it.
 

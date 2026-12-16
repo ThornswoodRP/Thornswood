@@ -97,7 +97,8 @@
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim'];
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
+                     '/menustaff'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -1505,7 +1506,7 @@
       record('despawn', pid, me, 0, '', (best.keep ? 'kept ' : '') + what + ' ' + best.id.toString(16), 0);
       return true;
     }
-    // The crafting card on the Office page of K (#3167): the staff crafting block answers it.
+    // The crafting card on the Office tab of the Esc menu (#3167): the staff crafting block answers it.
     if (word === '/craftstaff') {
       var craft = g.__thornswoodStaffCraft;
       if (!craft || !craft.command) {
@@ -1514,7 +1515,7 @@
       }
       return craft.command(words, pid, actorId, me, look);
     }
-    // Who is down, on the Office page of K (#6409): the staff down block answers it.
+    // Who is down, on the Office tab of the Esc menu (#6409): the staff down block answers it.
     if (word === '/downstaff') {
       var downs = g.__thornswoodStaffDown;
       if (!downs || !downs.command) {
@@ -1522,6 +1523,15 @@
         return true;
       }
       return downs.command(words, pid, actorId, me);
+    }
+    // The Esc menu's XP and Rest tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
+    if (word === '/menustaff') {
+      var menu = g.__thornswoodServerMenu;
+      if (!menu || !menu.command) {
+        tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return menu.command(words, pid, actorId, me);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');

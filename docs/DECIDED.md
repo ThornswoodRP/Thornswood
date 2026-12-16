@@ -420,9 +420,21 @@ link, and the old line goes.
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).
-- **The staff crafting tools live on the K panel's Office page**, in game.
-  22 Oct 2026,
-  [#3167](https://github.com/EvilPatrick06/Thornswood/issues/3167#issuecomment-6335271892).
+- **The admin panels and every staff tool are in a new Esc menu, as in the
+  Server Mechanics package; the K panel's Office page is retired.** This
+  overturns the 22 Oct 2026 rule that the staff crafting tools live on the K
+  panel's Office page
+  ([#3167](https://github.com/EvilPatrick06/Thornswood/issues/3167#issuecomment-6335271892)).
+  Escape opens the menu for anybody holding an office or on staff. Its
+  Office tab holds what the Office page held; Gamemasters get the XP, Rest
+  and Fishing tabs, Admins also Recipes, Weapon damage and Spell damage. A
+  recipe edit is laid over the generated recipe table every time it is
+  rebuilt. The menu is a web page until the Scaleform work. 14 Dec 2026,
+  Patrick's answer on the Server Mechanics package page.
+- **Every staff member gets the Esc menu's Gamemaster tabs** (XP, Rest and
+  Fishing): the gamemode's one staff test decides it, and the site needs no
+  separate Gamemaster list. Escape twice still opens Skyrim's own menu. 15
+  Dec 2026, Patrick's answer in the Claude Code session.
 - **A new character is guided by both a short guide on the K panel and a
   short NPC quest in the start town.** 22 Oct 2026,
   [#3166](https://github.com/EvilPatrick06/Thornswood/issues/3166#issuecomment-6335272144).

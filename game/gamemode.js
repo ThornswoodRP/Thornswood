@@ -14548,7 +14548,7 @@ log('gamemode loaded:',
     return officesIn(load(), n);
   };
   /*
-    Everybody who holds one office of one hold, for the Jarl's Office page:
+    Everybody who holds one office of one hold, for the Jarl's Office tab:
     one row per Discord account, with every profile of it the list knows, so
     the page can name whichever of its characters is in the world.
   */
@@ -18017,6 +18017,20 @@ log('gamemode loaded:',
     study: { perSpell: 5, perRank: 10 },
 
     /*
+      THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
+      package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
+      multiplier is 1 until staff set one on the XP tab of the Esc menu,
+      which the server menu block lays over this from
+      private/gameplay-settings.json at every load. Thornswood counts pieces
+      of work, never XP, so a multiplier divides the work a rank needs
+      (workNeeded) rather than multiplying a count: 2 is half the work, 0.5
+      twice it, and the saved work on every character keeps its shape. A key
+      is a class or a profession; a half and a school count as their
+      profession (xpGroupOf).
+    */
+    xp: {},
+
+    /*
       THE STARTING ALLOCATION. NOT IN THE RULEBOOK. Patrick, 20 September:
       'you should start off with points into specific things based on the
       profession/sub/class you choose'.
@@ -18980,13 +18994,39 @@ log('gamemode loaded:',
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
 
+  /*
+    The class or profession a key's work counts under, for the XP and rest
+    multipliers staff set on the Esc menu: a class is itself, a profession
+    is itself, a half is its profession and a school is the mage's. Null for
+    anything else.
+  */
+  function xpGroupOf(key) {
+    var k = classFor(key) || key;
+    if (own(CLASSES, k) || own(PROFESSIONS, k)) { return k; }
+    if (SCHOOLS.indexOf(k) !== -1) { return 'mage'; }
+    for (var p in PROFESSIONS) {
+      if (own(PROFESSIONS, p) && PROFESSIONS[p].halves && own(PROFESSIONS[p].halves, k)) { return p; }
+    }
+    return null;
+  }
+
+  /* The XP multiplier staff set for a key's class or profession, 1 when none is set. */
+  function xpMultiplier(key) {
+    var grp = xpGroupOf(key);
+    var m = (grp && TUNING.xp && own(TUNING.xp, grp)) ? Number(TUNING.xp[grp]) : 1;
+    return (isFinite(m) && m > 0) ? m : 1;
+  }
+
   /** Yields still to hand out before the next rank, 0 for a Master. */
   function workNeeded(state, key) {
     var cur = rankOf(state, key);
     if (!cur) { return 0; }
     var next = RANKS[rankIndex(cur) + 1];
     if (!next) { return 0; }
-    return own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var base = own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var mult = xpMultiplier(key);
+    // Never under one piece, so a very high multiplier still asks for work.
+    return (!base || mult === 1) ? base : Math.max(1, Math.ceil(base / mult));
   }
 
   /** Yields handed out since the last rank in that key. */
@@ -19777,6 +19817,7 @@ log('gamemode loaded:',
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
+    xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
@@ -20673,7 +20714,7 @@ log('gamemode loaded:',
   a move by whoever confirmed it, and clears it. dropWorldStageProposal(by) clears it without a move. A direct
   setWorldStage clears it too, because it no longer says where the world
   goes from here. pendingWorldStage() reads it. Staff propose, confirm and
-  drop on the Office page of K: THE STAFF CARD, below. Nothing proposes by
+  drop on the Office tab of the Esc menu: THE STAFF CARD, below. Nothing proposes by
   itself yet.
 
   proclaim(holds, office, title, body) puts one notice on the board of each
@@ -20964,7 +21005,7 @@ log('gamemode loaded:',
   /*
     THE STAFF CARD ON THE OFFICE PAGE (#513, Patrick, 17 Oct): server
     proposes, staff confirm, and nothing is typed. Staff see a card on the
-    Office page of K: where the world is, its force when the stage names one,
+    Office tab of the Esc menu: where the world is, its force when the stage names one,
     and any proposal waiting, with the stage it moves to, who proposed it and
     when. They propose a move to any other stage in the list, and confirm or
     drop the one waiting. The card's buttons send /world, which nobody is
@@ -21016,7 +21057,7 @@ log('gamemode loaded:',
     return out;
   }
 
-  /** What the staff card on the Office page draws, or null for anybody who is not staff. */
+  /** What the staff card on the Office tab draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var st = worldStage();
@@ -21138,7 +21179,7 @@ log('gamemode loaded:',
       return true;
     }
 
-    toProfile(profileId, 'The world\'s card on the Office page of K proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'The world\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -21151,7 +21192,7 @@ log('gamemode loaded:',
     dropWorldStageProposal: dropWorldStageProposal,
     pendingWorldStage: pendingWorldStage,
     proclaim: proclaim,
-    // The staff card on the Office page of K: what it draws, and its lines.
+    // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
     command: command,
     stages: function () { return JSON.parse(JSON.stringify(stageList())); }
@@ -23925,7 +23966,7 @@ module.exports = {
     return changes.map(function (c) { return labelOf(c.term) + ' from ' + c.from + ' to ' + c.to; }).join('; ');
   }
 
-  /** What the staff card on the Office page draws, or null for anybody who is not staff. */
+  /** What the staff card on the Office tab draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var t = state.terms;
@@ -24043,7 +24084,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office page of K proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'The company\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -24060,7 +24101,7 @@ module.exports = {
     propose: propose,
     confirm: confirm,
     drop: drop,
-    // The staff card on the Office page of K: what it draws, and its lines.
+    // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
     command: command,
     FIELDS: copy(FIELDS)
@@ -24500,7 +24541,7 @@ module.exports = {
     holder owed moves here, beside the claims rather than inside one,
     because a claim can end or be written again and a debt is a person's.
     The drop box pays it (boxPutGold) and so does a steward's Rent paid
-    (rentPaid), and the steward sees it at the door on the Office page.
+    (rentPaid), and the steward sees it at the door on the Office tab.
 
     Rebuilt row by row the way the claims are: a row that is not a debt is
     dropped and counted.
@@ -24692,7 +24733,7 @@ module.exports = {
     (__thornswoodOffices), this block keeps only which character of the
     account holds it (below), and officeOf is the one place anything asks.
     The seat each hold's Jarl had in law.json (#2508), the hold chosen on the
-    Office page (#2476), the stewards in property.json and the guards in
+    Office tab (#2476), the stewards in property.json and the guards in
     law.json are gone; a law.json or property.json written before still
     carries them, nothing reads them, and the next write leaves them out.
 
@@ -24703,7 +24744,7 @@ module.exports = {
     (law.held: office and hold, then account, to { pid, name, at }). Only
     that character acts in the office; every other character on the
     account is ordinary. The character is set in the game, never typed:
-      - the Jarl names a character on the Office page (officeCmd), and the
+      - the Jarl names a character on the Office tab (officeCmd), and the
         site sets the role on that character's account;
       - a role given anywhere else (the bot's office panel, staff) names
         only an account, and its holder presses Hold it on the character
@@ -24867,7 +24908,7 @@ module.exports = {
 
     WHO IS A GUARD. Patrick, 15 October (#2551): a guard holds that hold's
     "Guard of <Hold>" Discord role, which the hold's Jarl gives and takes,
-    from the bot's office panel or the Office page of K (officeCmd). The role
+    from the bot's office panel or the Office tab of the Esc menu (officeCmd). The role
     is the one truth, so the register keeps no guards (it did from #502 to
     #2551); isGuard reads the role through officesOfProfile.
 
@@ -25506,7 +25547,7 @@ module.exports = {
 
   /*
     THE DOOR THEY ARE AT, written on them with the ground it stands on: what
-    /claim, the lock key and the Office page read back (here, groundHere).
+    /claim, the lock key and the Office tab read back (here, groundHere).
     Opening a door writes it, and so does standing at one and looking at it
     (lookedAtDoor), which is the only way it is written from the outside.
 
@@ -26005,7 +26046,7 @@ module.exports = {
 
   /*
     A STEWARD GRANTS A BUILDING (#6894). At the door of a building nobody
-    holds in their own hold, the Office page of K lists who is in the world
+    holds in their own hold, the Office tab of the Esc menu lists who is in the world
     with Grant beside each, which sends /office grant <profile>. The
     building is claimed for that person as their own claim would claim it:
     a new deed number, the deed and the master key in their pack, the ground
@@ -26031,7 +26072,7 @@ module.exports = {
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
+      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -28693,7 +28734,7 @@ module.exports = {
     RENT HANDED TO A STEWARD IN PERSON (#3895, Patrick, 27 Oct: A, a Rent
     paid button). The gold changes hands between two people, as the rent
     comment above says it does; the steward then presses Rent paid beside
-    the tenant on the Office page, and this counts it. What they owe from
+    the tenant on the Office tab, and this counts it. What they owe from
     before goes first, then what is owed now. It never moves the rent clock
     (#3891): the next rent falls due when it would have. It goes in the
     building's hold's drop box record beside the box's own payments, and a
@@ -28751,13 +28792,13 @@ module.exports = {
     /rent -               a steward waives it
     /rent paid <pid> <n>  a steward was handed n gold of it in person (#3895)
 
-    Sent by Set rent, No rent and Rent paid on the Office page of the K panel (#1638),
+    Sent by Set rent, No rent and Rent paid on the Office tab of the Esc menu (#1638),
     never typed; the page shows a steward what is owed at the door they just
     opened. See officeView. Only a steward of the building's hold sets or
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office page of K within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId);
@@ -29985,7 +30026,7 @@ module.exports = {
       - Falkreath, Morthal and Winterhold have NPCs in Tamriel, and Dawnstar
         is an open town, so those four stay Tamriel.
     A steward standing where a board should be and pressing Move it here on
-    the Office page still moves it anywhere in one press: moveBoard records
+    the Office tab still moves it anywhere in one press: moveBoard records
     the cell or worldspace, the point and the facing where they stand.
 
     EACH SPOT OUTSIDE TAMRIEL CARRIES AN ANCHOR (#2516, 15 Oct). The server
@@ -30479,7 +30520,7 @@ module.exports = {
 
   /*
     A steward moves a hold's board to where they stand. Move it here, beside
-    each board on the Office page of the K panel, sends /board move <hold>
+    each board on the Office tab of the Esc menu, sends /board move <hold>
     (#1638); nobody types it. Only that hold's board (#2551): a steward is the
     Steward of one hold, so they move its board and no other, and its Jarl
     keeps the hold too.
@@ -31665,7 +31706,7 @@ module.exports = {
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office page of K, standing where you want it.');
+        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile);
@@ -33576,10 +33617,10 @@ module.exports = {
       }
       return claimAway(parts, actorId, profileId, toProfile);
     }
-    // A Jarl gives or takes an office of their hold (#2551): the Office page sends it.
+    // A Jarl gives or takes an office of their hold (#2551): the Office tab sends it.
     if (word === '/office') { return officeCmd(parts, actorId, profileId, toProfile, cmd); }
     if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }
-    // The world's card on the Office page, for staff (#513): the world stage block answers it.
+    // The world's card on the Office tab, for staff (#513): the world stage block answers it.
     if (word === '/world') {
       var worldStage = g['__thornswoodWorldStage'];
       if (worldStage && typeof worldStage.command === 'function') {
@@ -33590,7 +33631,7 @@ module.exports = {
     }
     if (word === '/dropbox') { return dropboxCmd(parts, actorId, profileId, toProfile); }
     if (word === '/rent') { return rentCmd(parts, actorId, profileId, toProfile, cmd); }
-    // The company's terms card on the Office page, for staff (#512, #2695): the company terms block answers it.
+    // The company's terms card on the Office tab, for staff (#512, #2695): the company terms block answers it.
     if (word === '/companyterms') {
       var companyTerms = g['__thornswoodCompany'];
       if (companyTerms && typeof companyTerms.command === 'function') {
@@ -33639,7 +33680,7 @@ module.exports = {
         /office hold <office> <hold>                    this character holds an office
                                                         its account's role gives
 
-    Sent by the Office page of K, never typed (Patrick, 4 Oct: no chat
+    Sent by the Office tab of the Esc menu, never typed (Patrick, 4 Oct: no chat
     commands for what people do): Name beside a person in the world, Remove
     beside a holder, and Hold it here beside an office the account holds.
     Patrick, 15 October: that hold's Jarl gives and takes its Court, Steward
@@ -33660,7 +33701,7 @@ module.exports = {
 
     HOLDING IT HERE. A role given in Discord (the bot's panel, or staff for a
     Jarl) names an account and no character, so its holder chooses: the
-    Office page offers it on each of the account's characters, and pressing
+    Office tab offers it on each of the account's characters, and pressing
     Hold it here makes this one the one that holds it, moving it off another.
 
     NOTHING IS RETRIED. A change the site or Discord refused is said to the
@@ -33678,7 +33719,7 @@ module.exports = {
   function officeDoes(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
     if (office === 'jarl') {
-      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office page of K, ' +
+      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office tab of the Esc menu, ' +
              'keep it as its steward, and take anything out of its drop box.';
     }
     if (office === 'court') {
@@ -33708,7 +33749,7 @@ module.exports = {
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office page of K.');
+      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -33747,7 +33788,7 @@ module.exports = {
     var arg = String((parts && parts[3]) || '').trim();
     if (!Object.prototype.hasOwnProperty.call(OFFICE_GIVEN, office) ||
         !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on the Office page of K.');
+      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on the Office tab of the Esc menu.');
       return true;
     }
     var town = HOLD_TOWN[hold];
@@ -33761,7 +33802,7 @@ module.exports = {
     var take = arg.charAt(0) === '-';
     var pid = Number(take ? arg.slice(1) : arg) || 0;
     if (!(pid > 0) || Math.floor(pid) !== pid) {
-      toProfile(profileId, 'Pick somebody on the Office page of K.');
+      toProfile(profileId, 'Pick somebody on the Office tab of the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -33828,7 +33869,7 @@ module.exports = {
   }
 
   /*
-    The Office page again (#1638): the K panel of whoever pressed, and of the
+    The Office tab again (#1638): the K panel of whoever pressed, and of the
     person an office was given or taken from, when they are in the world, so
     the page in front of each of them says what is true now.
   */
@@ -44710,7 +44751,7 @@ return module.exports;
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
-        The Office page (#1638), for anybody who holds an office or is staff
+        The Office tab (#1638), for anybody who holds an office or is staff
         (#2551), and left off for everybody else. The property block owns the offices, which
         are Discord roles on the account since #2551, so it needs only the
         actor and the profile; it never asks stateOf, which from inside
@@ -52331,13 +52372,13 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // /mold are still answered, and no help names any of them:
                // what you hold is on K, and the mold key presses a mold.
                '/deed', '/deeds', '/lock', '/unlock', '/mold', '/key',
-               // The offices' powers (#1638). Sent by the Office page of the
+               // The offices' powers (#1638). Sent by the Office tab of the
                // K panel, never typed, and so deliberately NOT in
                // PLAYER_WORDS: Patrick, 4 October, no chat commands for
                // anything people do, and a Jarl and a steward are people.
                '/evict', '/rent',
                // A Jarl gives or takes their hold's Court, Steward and Guard
-               // (#2551): Name and Remove on the Office page send it, never
+               // (#2551): Name and Remove on the Office tab send it, never
                // typed. It replaced /jarl, /steward and /guard.
                '/office',
                // The hold's drop box on the board (#2298). E on the box sends
@@ -52355,7 +52396,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // sends /deliver. Never typed, and not in PLAYER_WORDS either.
                // Write a letter goes through /board-submit-v1 (#4834).
                '/deliver',
-               // The company's terms card on the Office page of K, for staff
+               // The company's terms card on the Office tab of the Esc menu, for staff
                // (#512, #2695): propose, confirm and drop. Sent by the page,
                // never typed, and so NOT in PLAYER_WORDS.
                '/companyterms',
@@ -52363,7 +52404,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Confirm buttons, never typed, and so deliberately NOT in
                // PLAYER_WORDS. See the property block.
                '/haul',
-               // The world's card on the Office page of K, for staff (#513):
+               // The world's card on the Office tab of the Esc menu, for staff (#513):
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
@@ -52393,16 +52434,21 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A creature a spawn command made, taken out for good by
                // staff, kept or not (#2623). See the staff block.
                '/despawn',
-               // The crafting card on the Office page of K, for staff
+               // The crafting card on the Office tab of the Esc menu, for staff
                // (#3167): pick somebody, raise a rank, check a recipe, give
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
-               // Who is down, on the Office page of K, for staff (#6409):
+               // Who is down, on the Office tab of the Esc menu, for staff (#6409):
                // stand them up, let the wake happen, hold or run the clock,
                // and the downed minutes. Sent by the page, never typed. See
                // the staff down block, after the staff crafting block.
                '/downstaff',
+               // The Esc menu's XP and Rest tabs, for staff (the Server
+               // Mechanics package, 14 Dec 2026): look at and save the
+               // settings. Sent by the menu, never typed. See the server
+               // menu block, after the staff down block.
+               '/menustaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -52497,7 +52543,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
-               // The trade ships' panel, at a dock crate or on the Office page
+               // The trade ships' panel, at a dock crate or on the Office tab
                // for staff (#2700). Never typed, so not in PLAYER_WORDS.
                '/ship',
                // A market stall's panel (#3160): the lock key at a stall sends
@@ -52508,7 +52554,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // (#4655). Never typed, so not in PLAYER_WORDS.
                '/trap',
                // The trade carts' panel, at a cart stop's crate, from Raid
-               // cart on P, or on the Office page for staff (#3158). Never typed.
+               // cart on P, or on the Office tab for staff (#3158). Never typed.
                '/cart',
                '/yes', '/no', '/request-answer-v1',
                // The dice. Rolled here now rather than on the roller's own
@@ -52533,7 +52579,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
 // Not /plot, /plant or /claim: a farm is worked and claimed at the plot, and
 // a building at its door, with the line under the crosshair (#1636, #1637).
 // Not /office, /evict or /rent: the offices' powers are buttons
-// on the Office page of K (#1638), and the board panel says what the hold
+// on the Office tab of the Esc menu (#1638), and the board panel says what the hold
 // has been paid. Not /rest: sitting or lying down is how you rest (#1603). Not /eat,
 // /drink or /bard (#1631): eating or drinking the item is the meal, and
 // playing an instrument or Sing on the emote wheel is the bard. Not /party: P on somebody asks and
@@ -56029,7 +56075,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   world, and at no other time: they arrive (the per-session hook in the
   chargen tick, cameIn()), their join pass is shown (passShown(), for
   somebody who arrived still waiting on it), and they take a guard office on
-  the Office page of K (guardOffice()). Not a timer looking at everybody:
+  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
   nothing changes in between. Cuffing moves the pair to the prisoner and
   freeing gives it back, so the issue only covers a pair that went away, and
   a guard whose pair went away is issued the next one when they next arrive
@@ -56350,7 +56396,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
     return false;
   }
-  /* They took a guard office on the Office page of K (the property block's office hold). */
+  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
   function guardOffice(actorId) {
     return issue(actorId);
   }
@@ -61233,6 +61279,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     work: { novice: 1.5, advanced: 1.2, expert: 0.9, master: 0.6 },
     workRest: { novice: 1.0, advanced: 1.0, expert: 1.0, master: 1.0 },
     workFor: 120000,   // how long one swing counts as still working
+    /*
+      THE REST A PIECE OF WORK COSTS, BY CLASS AND PROFESSION (the Server
+      Mechanics package's exhaustion panel, adapted; Patrick, 14 Dec 2026).
+      The package charges energy per activity: a mining round, a smithing
+      craft, a fishing attempt. Here a swing costs by its rank (work above),
+      so staff set a multiplier on that cost for each class and profession
+      on the Rest tab of the Esc menu: 1 is the cost as it is, 0 makes that
+      work free, 2 doubles it. Empty here; the server menu block lays the
+      saved ones over it at every load. The key is the progression block's
+      xpGroupOf: a half and a school count as their profession.
+    */
+    workBy: {},
 
     /*
       Recovery, per real hour, by where somebody is resting.
@@ -64782,6 +64840,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     var cost = NEEDS.work[rank];
     if (typeof cost !== 'number') { cost = NEEDS.work.novice; }
+    var grp = (P && P.xpGroupOf && key) ? P.xpGroupOf(key) : null;
+    var by = (grp && NEEDS.workBy && Object.prototype.hasOwnProperty.call(NEEDS.workBy, grp)) ? Number(NEEDS.workBy[grp]) : 1;
+    if (isFinite(by) && by >= 0) { cost = cost * by; }
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
@@ -66713,7 +66774,7 @@ module.exports = {
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff see who is down on the Office page of K and settle it there
+  #7705). Staff see who is down on the Office tab of the Esc menu and settle it there
   (#6409, the staff down block): stand them up, let the wake happen now, or
   hold the clock while the question is asked (holdDown, runDown), and set
   DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
@@ -66894,7 +66955,7 @@ module.exports = {
   /*
     THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
     server keeps, changed from the panel without a release". 1 above is what
-    a server with no setting uses. Staff set it on the Office page of K
+    a server with no setting uses. Staff set it on the Office tab of the Esc menu
     (setDownMinutes, from the staff down block), it is written whole to
     down-minutes.json in the server's private folder, beside the staff log,
     and read back here at every load, so a restart and a hot reload keep it.
@@ -71146,7 +71207,7 @@ module.exports = {
   fee.
 
   READING. Each signer reads their own on K; staff (__thornswoodIsStaff, the
-  same check as the Office page's staff views) read every signed one there
+  same check as the Office tab's staff views) read every signed one there
   too. Nobody else reads one, and the view for anybody else holds none.
 
   THE FILE. contracts.json in the server's private folder, read once at the
@@ -74259,7 +74320,8 @@ module.exports = {
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim'];
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
+                     '/menustaff'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -75667,7 +75729,7 @@ module.exports = {
       record('despawn', pid, me, 0, '', (best.keep ? 'kept ' : '') + what + ' ' + best.id.toString(16), 0);
       return true;
     }
-    // The crafting card on the Office page of K (#3167): the staff crafting block answers it.
+    // The crafting card on the Office tab of the Esc menu (#3167): the staff crafting block answers it.
     if (word === '/craftstaff') {
       var craft = g.__thornswoodStaffCraft;
       if (!craft || !craft.command) {
@@ -75676,7 +75738,7 @@ module.exports = {
       }
       return craft.command(words, pid, actorId, me, look);
     }
-    // Who is down, on the Office page of K (#6409): the staff down block answers it.
+    // Who is down, on the Office tab of the Esc menu (#6409): the staff down block answers it.
     if (word === '/downstaff') {
       var downs = g.__thornswoodStaffDown;
       if (!downs || !downs.command) {
@@ -75684,6 +75746,15 @@ module.exports = {
         return true;
       }
       return downs.command(words, pid, actorId, me);
+    }
+    // The Esc menu's XP and Rest tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
+    if (word === '/menustaff') {
+      var menu = g.__thornswoodServerMenu;
+      if (!menu || !menu.command) {
+        tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return menu.command(words, pid, actorId, me);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -76829,7 +76900,7 @@ module.exports = {
 // ==== thornswood staff crafting ====
 /*
   STAFF CRAFTING TOOLS, ON THE OFFICE PAGE OF K (#3167). Patrick, 22 Oct
-  2026, on his report page: in game, on the K panel's Office page, and not
+  2026, on his report page: in game, on the Esc menu's Office tab, and not
   commands. Three tools, for one person in the world that the staff member
   picks on the card:
 
@@ -77008,7 +77079,7 @@ module.exports = {
   }
 
   // ------------------------------------------------------------- the card --
-  /** The Office page's crafting card for this staff member, or null when the tools are not running. */
+  /** The Office tab's crafting card for this staff member, or null when the tools are not running. */
   function staffView(staffPid) {
     var pid = Number(staffPid) || 0;
     var r = rules();
@@ -77149,7 +77220,7 @@ module.exports = {
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office page of K picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
     return true;
   }
 
@@ -77275,7 +77346,7 @@ module.exports = {
     return out;
   }
 
-  /* The card on the Office page, for staff: officeView asks this only for staff. */
+  /* The card on the Office tab, for staff: officeView asks this only for staff. */
   function staffView(pid) {
     var H = hurt();
     if (!H) { return null; }
@@ -77291,7 +77362,7 @@ module.exports = {
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
       if (!pid || !isStaff(pid)) { continue; }
-      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office page of', pid, 'could not be drawn again:', e); }
+      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office tab of', pid, 'could not be drawn again:', e); }
     }
   }
 
@@ -77305,7 +77376,7 @@ module.exports = {
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office page of K, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -77348,7 +77419,7 @@ module.exports = {
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office page of K, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }
@@ -77399,6 +77470,495 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
+// ==== thornswood server menu ====
+/*
+  THE ESC MENU'S SERVER SIDE: WHO SEES WHICH TAB, AND THE XP AND REST
+  SETTINGS STAFF CHANGE ON IT.
+
+  The bought Server Mechanics package (14 Dec 2026) opens its admin panels
+  from an Esc menu, with the tabs a person may use and the same checks again
+  on the server. Patrick's answers for Thornswood, 14 Dec 2026:
+    - where: "A new Esc menu, as in the package", replacing the K panel's
+      Office page, which is retired. Everything that was on the Office page
+      (the offices of the holds and every staff tool) is the menu's Office
+      tab now, drawn by game/ui/thornswood-menu.js from the same officeView;
+    - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
+      and fishing panels; Admins get the recipe and damage panels;
+    - recipes: staff edits are laid over the generated recipe table every
+      time it is rebuilt (that panel waits for the engine).
+
+  ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
+  1, admin 2, everybody else above 2; unknown commands and unverified people
+  are refused). The gamemode knows two staff tiers, both from the chat
+  block (g.__thornswoodCommandRoles): admin (isAdmin: thornswoodAdmins or
+  the site's access.admin roles, Owner, Co-Owner, Lead Dev and Dev) and
+  staff (isStaff, which is isDev: the site's access.dev roles, which hold
+  the Gamemaster ranks and the Loremasters, with the admins folded in). So:
+      admin  -> level 2, every panel
+      staff  -> level 3, the Gamemaster tier: XP, Rest and Fishing
+      anybody else, or a profile whose join pass is not on hand (isAdmin and
+      isDev both ask passTrusts) -> no level at all, no tab.
+  The gamemode has no Owner tier apart from admin, so level 1 is never
+  handed out: the package keeps it for the dungeon scan, which is another
+  part of the port. Every line the menu sends goes through the staff block
+  as /menustaff, which also asks for the proven chat and the join pass before
+  this block hears it, and this block asks the panel's own level again.
+
+  THE SETTINGS are private/gameplay-settings.json, written whole with
+  mp.writeFileWhole (the way down-minutes.json is), with a revision and who
+  changed it last, and laid over the progression and needs tables at every
+  load. A file that does not read is left as it is, said in the log and on
+  the tabs, and saving is off until it is fixed, so nothing guesses over a
+  staff member's numbers. A save names the revision it was drawn from, and
+  a save drawn from an older one is refused ("Settings have changed").
+
+  THE TABS, and what each needs before it does anything:
+    office       the offices and the staff tools of the old Office page,
+                 sent with the K view (officePage); the page draws it.
+    gameplay     XP: a multiplier for each class and profession, the work
+                 each rank needs, and what study counts. Laid over
+                 TUNING in the progression block.
+    exhaustion   Rest: rest lost each hour, the rest a piece of work costs
+                 by rank and by class or profession, and what each place
+                 gives back. Laid over NEEDS in the needs block.
+    fishing      the package's fishing settings (catch rates, the catch
+                 limit, renewal), which come with the fishing part of the
+                 port. Shown, not yet usable.
+    crafting, equipment, spellDamage
+                 the recipe editor, weapon and ammunition damage, and spell
+                 damage (with the package's damage over time fix). Each needs
+                 the engine update first. Shown to admins, not yet usable.
+
+  The page sends, never anybody typing them (Patrick, 4 Oct):
+    /menustaff view
+    /menustaff save <gameplay|exhaustion> <session> <revision> <key>=<number> ...
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var MENU_PROPERTY = 'thornswoodMenu';
+  var FILE = 'gameplay-settings.json';
+  var ROLE_HIERARCHY = { owner: 1, admin: 2, gamemaster: 3 };
+  var PERMISSIONS = {
+    'panel.gameplay': ROLE_HIERARCHY.gamemaster,
+    'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
+    'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.crafting': ROLE_HIERARCHY.admin,
+    'panel.equipment': ROLE_HIERARCHY.admin,
+    'panel.spellDamage': ROLE_HIERARCHY.admin
+  };
+  var ENGINE = 'Needs the engine update first. Nothing here changes the game yet.';
+  var TABS = [
+    { key: 'gameplay', label: 'XP', permission: 'panel.gameplay', ready: true },
+    { key: 'exhaustion', label: 'Rest', permission: 'panel.exhaustion', ready: true },
+    { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
+      needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
+    { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+    { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+    { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+  ];
+  var LEADS = {
+    gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
+              '0.5 twice it. A save counts from the next piece of work; nobody\'s count is changed.',
+    exhaustion: 'How tiring the world is. A save counts from the next swing and the next minute of rest. Set a class or ' +
+                'profession to 0 to make its work free.'
+  };
+  var RECOVER_WORDS = {
+    sit: 'A seat', rough: 'A bed on the road', campfire: 'A seat by a fire', camp: 'A bed on the road, by a fire',
+    inn: 'A bed you are allowed in', bed: 'Your own bed', common: 'An inn or temple bed nobody holds',
+    commonfire: 'An inn or temple bed nobody holds, by a fire', rollrough: 'A bedroll on the road',
+    rollcamp: 'A bedroll by a fire', rollcommon: 'A bedroll in an inn or temple nobody holds',
+    rollcommonfire: 'A bedroll in an inn or temple nobody holds, by a fire', rollinn: 'A bedroll where you are allowed',
+    rollbed: 'A bedroll in your own place'
+  };
+  var RANK_WORDS = { novice: 'Novice', advanced: 'Advanced', expert: 'Expert', master: 'Master' };
+
+  function mlog() {
+    var a = ['[thornswood server menu]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    try { console.log(a.join(' ')); } catch (e) { /* no console: nothing else to say it on */ }
+  }
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) { try { t(pid, text); } catch (e) { mlog('could not tell profile', pid + ':', e); } }
+  }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function online() {
+    try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+  }
+  function profileOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+
+  // ------------------------------------------------------------ who may --
+  /* The addendum's getRoleLevel: 2 an admin, 3 staff, Infinity anybody else or anybody unproven. */
+  function roleLevel(pid) {
+    pid = Number(pid) || 0;
+    var roles = g.__thornswoodCommandRoles;
+    if (!pid || !roles) { return Infinity; }
+    try { if (typeof roles.admin === 'function' && roles.admin(pid)) { return ROLE_HIERARCHY.admin; } } catch (e) { return Infinity; }
+    try { if (typeof roles.staff === 'function' && roles.staff(pid)) { return ROLE_HIERARCHY.gamemaster; } } catch (e2) { return Infinity; }
+    return Infinity;
+  }
+  /* The addendum's hasStaffCommandPermission: an unknown permission is refused, whoever asks. */
+  function allows(pid, permission) {
+    if (!own(PERMISSIONS, permission)) { return false; }
+    return roleLevel(pid) <= PERMISSIONS[permission];
+  }
+  function tabsFor(pid) {
+    return TABS.filter(function (t) { return allows(pid, t.permission); });
+  }
+
+  // ------------------------------------------------------------ the fields --
+  /*
+    Each field: key, label, group, unit, min, max, step, integer, def (the
+    table's own number at this load, before anything is laid over it), and
+    set, which writes it into the table the game reads.
+  */
+  function prog() { var P = g.__thornswoodProgression; return (P && P.TUNING) ? P : null; }
+  function needs() { var N = g.__thornswoodNeeds; return (N && N.NEEDS) ? N : null; }
+
+  function gameplayFields() {
+    var P = prog();
+    if (!P) { return []; }
+    var T = P.TUNING;
+    if (!T.xp || typeof T.xp !== 'object') { T.xp = {}; }
+    var out = [];
+    var mult = function (key, name, group) {
+      out.push({ key: 'xp.' + key, label: name + ' XP', group: group, unit: 'times', min: 0.1, max: 100, step: 0.1,
+                 integer: false, def: own(T.xp, key) ? Number(T.xp[key]) : 1,
+                 set: function (v) { T.xp[key] = v; } });
+    };
+    Object.keys(P.CLASSES || {}).forEach(function (k) { mult(k, P.CLASSES[k].name, 'Classes'); });
+    Object.keys(P.PROFESSIONS || {}).forEach(function (k) { mult(k, P.PROFESSIONS[k].name, 'Professions'); });
+    ['advanced', 'expert', 'master'].forEach(function (r) {
+      if (!own(T.workPerRank, r)) { return; }
+      out.push({ key: 'work.' + r, label: 'Work to reach ' + RANK_WORDS[r] + ', from the rank below', group: 'Ranks',
+                 unit: 'pieces of work', min: 1, max: 100000, step: 1, integer: true, def: Number(T.workPerRank[r]),
+                 set: function (v) { T.workPerRank[r] = v; } });
+    });
+    if (T.study) {
+      out.push({ key: 'study.perSpell', label: 'Work a spell learned counts in its school', group: 'Study',
+                 unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perSpell),
+                 set: function (v) { T.study.perSpell = v; } });
+      out.push({ key: 'study.perRank', label: 'Work a rank gained elsewhere counts in each of a mage\'s schools', group: 'Study',
+                 unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
+                 set: function (v) { T.study.perRank = v; } });
+    }
+    return out;
+  }
+
+  function exhaustionFields() {
+    var N = needs();
+    var P = prog();
+    if (!N) { return []; }
+    var NE = N.NEEDS;
+    if (!NE.workBy || typeof NE.workBy !== 'object') { NE.workBy = {}; }
+    var out = [];
+    if (NE.drain && typeof NE.drain.rest === 'number') {
+      out.push({ key: 'rest.drain', label: 'Rest lost each real hour, awake', group: 'The clock', unit: 'points an hour',
+                 min: 0, max: 100, step: 0.1, integer: false, def: NE.drain.rest,
+                 set: function (v) { NE.drain.rest = v; } });
+    }
+    ['novice', 'advanced', 'expert', 'master'].forEach(function (r) {
+      if (!NE.work || typeof NE.work[r] !== 'number') { return; }
+      out.push({ key: 'rest.work.' + r, label: 'A piece of ' + RANK_WORDS[r] + ' work costs', group: 'Work, by rank',
+                 unit: 'points', min: 0, max: 100, step: 0.1, integer: false, def: NE.work[r],
+                 set: function (v) { NE.work[r] = v; } });
+    });
+    var by = function (key, name, group) {
+      out.push({ key: 'rest.workBy.' + key, label: name + ' work costs', group: group, unit: 'times', min: 0, max: 10,
+                 step: 0.1, integer: false, def: own(NE.workBy, key) ? Number(NE.workBy[key]) : 1,
+                 set: function (v) { NE.workBy[key] = v; } });
+    };
+    if (P) {
+      Object.keys(P.CLASSES || {}).forEach(function (k) { by(k, P.CLASSES[k].name, 'Work, by class'); });
+      Object.keys(P.PROFESSIONS || {}).forEach(function (k) { by(k, P.PROFESSIONS[k].name, 'Work, by profession'); });
+    }
+    Object.keys(NE.recover || {}).forEach(function (k) {
+      if (typeof NE.recover[k] !== 'number') { return; }
+      out.push({ key: 'rest.recover.' + k, label: RECOVER_WORDS[k] || k, group: 'Rest given back, each real hour',
+                 unit: 'points an hour', min: 0, max: 200, step: 1, integer: false, def: NE.recover[k],
+                 set: function (v) { NE.recover[k] = v; } });
+    });
+    if (typeof NE.bard === 'number') {
+      out.push({ key: 'rest.bard', label: 'A bard playing nearby adds', group: 'Rest given back, each real hour',
+                 unit: 'points an hour', min: 0, max: 200, step: 1, integer: false, def: NE.bard,
+                 set: function (v) { NE.bard = v; } });
+    }
+    return out;
+  }
+
+  /* The fields of each page, read from the tables as this load found them. */
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  function fieldOf(scope, key) {
+    var list = FIELDS[scope] || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
+    return null;
+  }
+  function fieldError(f, v) {
+    if (typeof v !== 'number' || !isFinite(v)) { return f.label + ' is not a number.'; }
+    if (v < f.min || v > f.max) { return f.label + ' is from ' + f.min + ' to ' + f.max + ' ' + f.unit + '.'; }
+    if (f.integer && Math.floor(v) !== v) { return f.label + ' is a whole number.'; }
+    return '';
+  }
+  /* A page's values as a whole: every key known, every value in range. '' when it holds. */
+  function pageError(scope, value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) { return 'The ' + scope + ' settings are not a list of values.'; }
+    for (var k in value) {
+      if (!own(value, k)) { continue; }
+      var f = fieldOf(scope, k);
+      if (!f) { return 'There is no setting called ' + k + ' on that tab.'; }
+      var why = fieldError(f, value[k]);
+      if (why) { return why; }
+    }
+    return '';
+  }
+
+  // ------------------------------------------------------------ the file --
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
+
+  function settingsFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private' */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+
+  /* Every field of one page as the game should run it: the saved value, else the table's own. */
+  function pageValues(scope) {
+    var out = {};
+    (FIELDS[scope] || []).forEach(function (f) {
+      out[f.key] = own(state.values[scope], f.key) ? state.values[scope][f.key] : f.def;
+    });
+    return out;
+  }
+  function applyAll() {
+    ['gameplay', 'exhaustion'].forEach(function (scope) {
+      var v = pageValues(scope);
+      (FIELDS[scope] || []).forEach(function (f) {
+        try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
+      });
+    });
+  }
+
+  function load() {
+    var fs = fsOf();
+    var file = settingsFile();
+    if (!fs) { return; }
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) {
+        state.error = 'The settings file could not be read, so saving is off until it is fixed. The server log says why.';
+        mlog('could not read', file + ':', (e && e.message) || e);
+      }
+      return;
+    }
+    var doc = null;
+    try { doc = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { doc = null; }
+    var why = '';
+    if (!doc || typeof doc !== 'object') { why = 'it is not JSON'; }
+    else if (doc.version !== 1) { why = 'its version is not 1'; }
+    else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
+    else {
+      var pages = ['gameplay', 'exhaustion'];
+      for (var i = 0; i < pages.length && !why; i++) {
+        if (doc[pages[i]] === undefined) { continue; }
+        why = pageError(pages[i], doc[pages[i]]);
+      }
+    }
+    if (why) {
+      state.error = 'The settings file is refused (' + why + '), and kept as it was. Saving is off until it is fixed; ' +
+                    'the game runs on the tables\' own numbers.';
+      mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
+      return;
+    }
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.revision = doc.revision;
+    state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
+    mlog('settings revision', state.revision, 'from', file);
+  }
+
+  /* Writes the whole file with one page changed; false and the reason when it could not. */
+  function save(scope, value, by, byPid) {
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    next[scope] = value;
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+                changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
+                changedAt: new Date().toISOString() };
+    var file = settingsFile();
+    try {
+      var fs = fsOf();
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify(doc, null, 2));
+    } catch (e) {
+      mlog('could not write', file + ':', (e && e.message) || e);
+      return { ok: false, why: 'The server could not keep the settings, so nothing changed. The server log says why.' };
+    }
+    state.values = next;
+    state.revision = doc.revision;
+    state.changed = { at: doc.changedAt, by: doc.changedBy };
+    applyAll();
+    return { ok: true };
+  }
+
+  // ------------------------------------------------------------ the view --
+  function pageView(scope) {
+    var v = pageValues(scope);
+    return {
+      lead: LEADS[scope],
+      fields: (FIELDS[scope] || []).map(function (f) {
+        return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
+                 integer: f.integer, def: f.def, value: v[f.key] };
+      })
+    };
+  }
+  var shownAt = 0;
+  function viewFor(pid, said, ok) {
+    var tabs = tabsFor(pid);
+    var pages = {};
+    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    shownAt = Math.max(Date.now(), shownAt + 1);
+    return {
+      at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
+      pages: pages, said: said || '', ok: ok !== false
+    };
+  }
+  function show(actorId, pid, said, ok) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+      mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
+    }
+  }
+  /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
+  function showStaff(exceptActor) {
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] === exceptActor) { continue; }
+      var pid = profileOf(all[i]);
+      if (pid && tabsFor(pid).length) { show(all[i], pid, '', true); }
+    }
+  }
+
+  // ------------------------------------------------------------ the lines --
+  /*
+    From the staff block's command, once it has said this is staff with the
+    proven chat and the join pass. words is the line after /menustaff.
+  */
+  function command(words, pid, actorId, me) {
+    var verb = String(words[0] || '').toLowerCase();
+    if (verb === 'view') {
+      if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
+      show(actorId, pid, '', true);
+      return true;
+    }
+    if (verb !== 'save') {
+      tell(pid, 'The Esc menu does not know that one, so nothing changed.');
+      mlog('refused an unknown line from profile', pid + ':', verb || '(nothing)');
+      return true;
+    }
+    var scope = String(words[1] || '');
+    var tab = null;
+    for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
+    if (!tab || !tab.ready) {
+      tell(pid, 'That tab saves nothing yet, so nothing changed.');
+      return true;
+    }
+    if (!allows(pid, tab.permission)) {
+      tell(pid, 'That one is not yours to run.');
+      mlog('refused a', scope, 'save from profile', pid + ', whose role does not give', tab.permission);
+      return true;
+    }
+    var fail = function (why) { show(actorId, pid, why + ' Nothing changed.', false); };
+    if (state.error) { fail(state.error); return true; }
+    if (String(words[2] || '') !== state.session || String(words[3] || '') !== String(state.revision)) {
+      fail('The settings have changed since this page was drawn. It is drawn again now: look, then save.');
+      return true;
+    }
+    var value = {};
+    for (var i = 4; i < words.length; i++) {
+      var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
+      if (!m) { fail('The line from the page did not read.'); return true; }
+      value[m[1]] = Number(m[2]);
+    }
+    var why = pageError(scope, value);
+    if (why) { fail(why); return true; }
+    // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
+    var keep = {};
+    var changes = [];
+    var before = pageValues(scope);
+    (FIELDS[scope] || []).forEach(function (f) {
+      var v = own(value, f.key) ? value[f.key] : before[f.key];
+      if (v !== f.def) { keep[f.key] = v; }
+      if (v !== before[f.key]) { changes.push(f.key + ' ' + before[f.key] + ' to ' + v); }
+    });
+    if (!changes.length) { show(actorId, pid, 'Those are the settings already. Nothing changed.', true); return true; }
+    var done = save(scope, keep, me, pid);
+    if (!done.ok) { fail(done.why); return true; }
+    var st = g.__thornswoodStaff;
+    if (st && st.record) {
+      try { st.record('settings', pid, me, 0, '', tab.label + ': ' + changes.join(', '), 0, { tab: scope, revision: state.revision }); }
+      catch (e) { mlog('could not write the staff log:', e); }
+    }
+    mlog(me, '(profile ' + pid + ') saved', scope, 'revision', state.revision + ':', changes.join(', '));
+    show(actorId, pid, 'Saved. ' + changes.length + (changes.length === 1 ? ' setting changed' : ' settings changed') +
+         ', from the next piece of work and the next minute of rest. It is in the staff log.', true);
+    showStaff(actorId);
+    return true;
+  }
+
+  // ------------------------------------------------------------ start --
+  try {
+    mp.makeProperty(MENU_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  try {',
+        '    var v = ctx.value;',
+        '    if (!v || typeof v !== "object") { return; }',
+        '    var st = ctx.state;',
+        '    if (!st) { return; }',
+        '    if (st.thornswoodMenuAt === v.at) { return; }',
+        '    st.thornswoodMenuAt = v.at;',
+        '    var body = JSON.stringify(v);',
+        '    var src = "(function(){try{" +',
+        '      "var d=" + body + ";" +',
+        '      "if(window.thornswoodMenu&&window.thornswoodMenu.setData){window.thornswoodMenu.setData(d);}" +',
+        '      "}catch(e){/* no menu on the page yet: the next send draws it */}})();";',
+        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+
+  load();
+  applyAll();
+  showStaff(0);
+
+  g.__thornswoodServerMenu = {
+    ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
+    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
+    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+  };
+  mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
+       (state.error ? ', saving off: ' + state.error : ''));
+})();
+// ==== end thornswood server menu ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';

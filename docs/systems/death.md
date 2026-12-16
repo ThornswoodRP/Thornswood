@@ -42,7 +42,7 @@ on Solstheim wakes in Raven Rock, which is not one of them.
 ## While you are down
 
 The downed clock is 1 real minute, on the injury page, unless staff
-set it otherwise on the Office page of K (#6409). Anybody near can help
+set it otherwise on the Office tab of the Esc menu (#6409). Anybody near can help
 you up in it.
 
 If the world did it, and nobody stabilizes you, the wake is the

@@ -17,7 +17,7 @@ from bot_reports import report_say
 # they are Discord roles ("<Hold> Court", "Steward of <Hold>", "Guard of
 # <Hold>", made by Apply-Discord.py and never hoisted). That hold's Jarl gives
 # and takes them, two ways, for their own hold only: here, with Add and Remove
-# buttons, and in the game on the Office page of K, where the site sets the
+# buttons, and in the game on the Office tab of the Esc menu, where the site sets the
 # same roles with this bot's token. The role is the one truth either way, so
 # nothing here or in the game keeps a list of who holds what.
 #
@@ -37,9 +37,9 @@ OFFICE_PANEL = ('**Hold offices**\n\n'
                 'its Guards here, for their own hold only. Press Add or Remove '
                 'beside the office, then pick the person. The roles are the '
                 'same ones the game reads, and a Jarl can change them there '
-                'too, on the Office page of K. In the game the office is held '
+                'too, on the Office tab of the Esc menu. In the game the office is held '
                 'by one character: the one the Jarl named there, or the one '
-                'its holder chooses on the Office page of K. Every change is '
+                'its holder chooses on the Office tab of the Esc menu. Every change is '
                 'said to staff.')
 
 
@@ -220,7 +220,7 @@ async def office_change(interaction, office, town, member, add):
     log('office: Discord id %s, Jarl of %s, %s Discord id %s the %s role'
         % (who.id, town, 'gave' if add else 'took from', member.id, name))
     await _say(interaction, ('%s holds the %s role now. In the game they choose which '
-                             'character holds it, on the Office page of K.' if add
+                             'character holds it, on the Office tab of the Esc menu.' if add
                              else '%s no longer holds the %s role.') % (shown, name))
     await report_say(office_text({
         'did': 'office', 'from': 'panel', 'give': bool(add), 'office': office,

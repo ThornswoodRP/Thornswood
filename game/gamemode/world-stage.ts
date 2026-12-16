@@ -67,7 +67,7 @@
   a move by whoever confirmed it, and clears it. dropWorldStageProposal(by) clears it without a move. A direct
   setWorldStage clears it too, because it no longer says where the world
   goes from here. pendingWorldStage() reads it. Staff propose, confirm and
-  drop on the Office page of K: THE STAFF CARD, below. Nothing proposes by
+  drop on the Office tab of the Esc menu: THE STAFF CARD, below. Nothing proposes by
   itself yet.
 
   proclaim(holds, office, title, body) puts one notice on the board of each
@@ -358,7 +358,7 @@
   /*
     THE STAFF CARD ON THE OFFICE PAGE (#513, Patrick, 17 Oct): server
     proposes, staff confirm, and nothing is typed. Staff see a card on the
-    Office page of K: where the world is, its force when the stage names one,
+    Office tab of the Esc menu: where the world is, its force when the stage names one,
     and any proposal waiting, with the stage it moves to, who proposed it and
     when. They propose a move to any other stage in the list, and confirm or
     drop the one waiting. The card's buttons send /world, which nobody is
@@ -410,7 +410,7 @@
     return out;
   }
 
-  /** What the staff card on the Office page draws, or null for anybody who is not staff. */
+  /** What the staff card on the Office tab draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var st = worldStage();
@@ -532,7 +532,7 @@
       return true;
     }
 
-    toProfile(profileId, 'The world\'s card on the Office page of K proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'The world\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -545,7 +545,7 @@
     dropWorldStageProposal: dropWorldStageProposal,
     pendingWorldStage: pendingWorldStage,
     proclaim: proclaim,
-    // The staff card on the Office page of K: what it draws, and its lines.
+    // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
     command: command,
     stages: function () { return JSON.parse(JSON.stringify(stageList())); }

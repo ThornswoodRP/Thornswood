@@ -352,7 +352,7 @@ attempt('C', function () {
   const texts = {};
   nav.forEach(function (b) { b.onclick.call(b); texts[b.getAttribute('data-topic')] = body(); });
   yes('C3 a topic\'s button shows that topic',
-      /Office page on K/.test(texts.land) && /\/stuck/.test(texts.help) && /maneuvers open on 9/.test(texts.work));
+      /Office tab on the Esc menu, which Escape opens/.test(texts.land) && /\/stuck/.test(texts.help) && /maneuvers open on 9/.test(texts.work));
   allText = Object.keys(texts).map(function (t) { return texts[t]; }).join(' ');
   const currentTopic = nav.filter(function (b) { return b.getAttribute('aria-current') === 'page'; });
   yes('C3 and the one shown is marked visually and as current', currentTopic.length === 1 &&
@@ -387,7 +387,7 @@ attempt('C', function () {
   help.setKeys({ help: 'F9', skills: 'Q', lock: 'Z', nonsense: 'x' });
   help.open('land');
   yes('C7 a rebind is what it says: Q for K and Z for X',
-      /Office page on Q\./.test(body()) && /a line names Z:/.test(body()) && !/ on K\b/.test(body()));
+      /Q lists what you hold/.test(body()) && /a line names Z:/.test(body()) && !/ on K\b/.test(body()));
   yes('C7 and the foot names the help key as bound',
       root.querySelector('#ts-help-foot').textContent === 'Escape or F9 closes this.');
   help.setKeys({ stop: 'Z', voiceLock: 'M' });

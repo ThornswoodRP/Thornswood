@@ -541,7 +541,7 @@ try:
         and '<@&111111111111111111>' not in profession_escaped
         and '\\[x](http://e.invalid)' in profession_escaped and len(profession_escaped) <= 1900)
 
-    # M15: staff on the world's card, the Office page of K (#513, Patrick,
+    # M15: staff on the world's card, the Office tab of the Esc menu (#513, Patrick,
     # 17 Oct): each press comes through the staff block's record with the
     # stage as the who, and reads as who did what to the world.
     yes('M15 the world stage block records each staff press on the card, and each has a sentence here',
@@ -590,7 +590,7 @@ try:
         and '<@&111111111111111111>' not in repair_escaped
         and '\\[x](http://e.invalid)' in repair_escaped and len(repair_escaped) <= 1900)
 
-    # M16: staff on the crafting card, the Office page of K (#3167): each
+    # M16: staff on the crafting card, the Office tab of the Esc menu (#3167): each
     # press comes through the staff block's record, and reads as who did what
     # to whom, with the why the gamemode writes.
     yes('M16 the staff crafting block records each change on the card, and each has a sentence here',
