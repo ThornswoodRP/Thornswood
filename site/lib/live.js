@@ -52,8 +52,24 @@ const ASK_SHOWN_MS = 30 * 60000;
 const ASKS_KEPT = 100;
 // A report older than this says the game server is not telling the site.
 const STALE_MS = 30000;
-const ACTS = ['kick', 'warn', 'silence', 'unsilence', 'message', 'announce', 'look'];
+/*
+  GIVE, HEAL, TELEPORT, FREEZE AND UNFREEZE. Patrick, 16 Dec 2026: "I need
+  to be able to give, heal, and telport players to palces and probably more
+  from this panel aswell". Each is the in-game word's own doer on the game
+  server (/give at a person, /heal for, /tp at a person, /freeze,
+  /unfreeze), which checks the rank again there. Held to its shape here: an
+  item is a name or a form id of at most ITEM_MOST characters and a count of
+  1 to GIVE_MOST, the most /give hands over; a place is at most PLACE_MOST
+  characters, or another person by profile.
+*/
+const ACTS = ['kick', 'warn', 'silence', 'unsilence', 'message', 'announce', 'look',
+              'give', 'heal', 'teleport', 'freeze', 'unfreeze'];
+// heal for somebody else is the admins' in the game (staff-heal.ts), so here too.
+const ADMIN_ACTS = ['heal'];
 const SILENCE_MOST_MIN = 24 * 60;
+const GIVE_MOST = 100000;
+const ITEM_MOST = 100;
+const PLACE_MOST = 120;
 
 const servers = {
   main: { at: 0, people: [], watched: 0, asks: [] },
@@ -139,14 +155,16 @@ function liveTurn(server, o, now) {
   age(s, now);
   const waiting = s.asks.filter((a) => a.state === 'waiting').map((a) => ({
     id: a.id, act: a.act, pid: a.pid, name: a.name, why: a.why, minutes: a.minutes, text: a.text,
-    byName: a.byName, byId: a.by
+    item: a.item, count: a.count, place: a.place, toPid: a.toPid, toName: a.toName,
+    byName: a.byName, byId: a.by, byRank: a.byRank
   }));
   return { waiting, next: now - s.watched <= WATCHED_FOR_MS ? WATCHED_MS : IDLE_MS };
 }
 
 /*
   A staff member's ask, held to its shape, or { error } in words for the
-  page. o: { server, act, pid, name, why, minutes, text }.
+  page. o: { server, act, pid, name, why, minutes, text, item, count,
+  place, toPid }.
 */
 function cleanLiveAsk(o) {
   if (!o || typeof o !== 'object') return { error: 'nothing was asked' };
@@ -154,7 +172,8 @@ function cleanLiveAsk(o) {
   if (!server) return { error: 'say which server: main or dev' };
   const act = String(o.act || '');
   if (ACTS.indexOf(act) < 0) return { error: 'the page asked for something the site does not know' };
-  const ask = { server, act, pid: 0, name: line(o.name, 80), why: line(o.why, 300), minutes: 0, text: line(o.text, 500) };
+  const ask = { server, act, pid: 0, name: line(o.name, 80), why: line(o.why, 300), minutes: 0, text: line(o.text, 500),
+                item: '', count: 0, place: '', toPid: 0, toName: '' };
   if (act !== 'announce') {
     const pid = Number(o.pid);
     if (!Number.isSafeInteger(pid) || pid <= 0) return { error: 'a profile number names the person' };
@@ -167,6 +186,31 @@ function cleanLiveAsk(o) {
     if (!Number.isInteger(m) || m < 1 || m > SILENCE_MOST_MIN) return { error: 'a silence is 1 to ' + SILENCE_MOST_MIN + ' minutes' };
     ask.minutes = m;
   }
+  if (act === 'give') {
+    const item = line(o.item, ITEM_MOST + 1);
+    if (!item) return { error: 'say what to give: an item\'s name or its form id' };
+    if (item.length > ITEM_MOST) return { error: 'an item is named in at most ' + ITEM_MOST + ' characters' };
+    const n = Number(o.count);
+    if (!Number.isInteger(n) || n < 1 || n > GIVE_MOST) return { error: 'a give is 1 to ' + GIVE_MOST };
+    ask.item = item;
+    ask.count = n;
+  }
+  if (act === 'teleport') {
+    const place = line(o.place, PLACE_MOST + 1);
+    const hasTo = o.toPid !== undefined && o.toPid !== null && o.toPid !== '' && o.toPid !== 0;
+    if (place && hasTo) return { error: 'send them to a place or to a person, not both' };
+    if (hasTo) {
+      const to = Number(o.toPid);
+      if (!Number.isSafeInteger(to) || to <= 0) return { error: 'a profile number names the person to send them to' };
+      if (to === ask.pid) return { error: 'that is the same person' };
+      ask.toPid = to;
+      ask.toName = line(o.toName, 80);
+    } else {
+      if (!place) return { error: 'say where to send them: a place, or a person' };
+      if (place.length > PLACE_MOST) return { error: 'a place is named in at most ' + PLACE_MOST + ' characters' };
+      ask.place = place;
+    }
+  }
   return ask;
 }
 
@@ -176,7 +220,10 @@ function askLive(ask, w, now) {
   age(s, now);
   const row = Object.assign({}, ask, {
     id: crypto.randomBytes(8).toString('hex'), at: now, state: 'waiting', said: '',
-    by: String(w.id || ''), byName: line(w.name, 60) || 'staff'
+    by: String(w.id || ''), byName: line(w.name, 60) || 'staff',
+    // The rank the site read from Discord for this sign in, never the page's
+    // word; the game server checks it against its own list again.
+    byRank: w.admin ? 'admin' : (w.dev ? 'staff' : '')
   });
   s.asks.push(row);
   s.asks = s.asks.slice(-ASKS_KEPT);
@@ -191,6 +238,7 @@ function liveAsksFor(server, w, now) {
   age(s, now);
   return s.asks.slice().reverse().map((a) => {
     const out = { id: a.id, act: a.act, pid: a.pid, name: a.name, why: a.why, minutes: a.minutes, text: a.text,
+                  item: a.item || '', count: a.count || 0, place: a.place || '', toPid: a.toPid || 0, toName: a.toName || '',
                   byName: a.byName, at: a.at, state: a.state, said: a.said, doneAt: a.doneAt || 0 };
     if (a.look && a.by === String(w.id || '')) out.look = a.look;
     return out;
@@ -248,4 +296,5 @@ function voiceSpeakers(server) {
   });
 }
 
-Object.assign(module.exports, { ASK_LATE_MS, IDLE_MS, STALE_MS, WATCHED_FOR_MS, WATCHED_MS, voicePortFor });
+Object.assign(module.exports, { ACTS, ADMIN_ACTS, ASK_LATE_MS, GIVE_MOST, IDLE_MS, ITEM_MOST, PLACE_MOST, STALE_MS,
+                                WATCHED_FOR_MS, WATCHED_MS, voicePortFor });
