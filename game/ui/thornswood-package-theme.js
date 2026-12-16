@@ -38,6 +38,10 @@
             .op-refresh's for a button, .op-search's for a box.
     OFFICE  the Office tab's cards and rows (.op-office), drawn with the
             sizes of .op-fields-grid, .op-list-item, .op-hint and .op-refresh.
+  Text in these two of ours is never under 12 pixels, the floor every page
+  of ours keeps (#4474); where the package's own rule is 10 or 11 pixels,
+  ours is 12. The package's compiled rules keep the package's sizes, as
+  Patrick asked, and game/tests/test-4474-text-sizes.js reads them apart.
 
   THE CONTRACT: window.thornswoodPackageTheme = { css, apply() }. apply()
   puts the one stylesheet in the page once (style#ts-package-theme), and any
@@ -101,10 +105,10 @@
     '#ts-menu .foot .status{flex:1;color:var(--tw-text-muted);font-size:12px;line-height:1.5;}',
     '#ts-menu .foot .status.ok{color:var(--tw-ok);}',
     '#ts-menu .foot .status.no{color:var(--tw-bad);}',
-    '#ts-menu .op-tab .sum{display:block;margin-top:2px;color:var(--tw-text-dim);font-size:10px;letter-spacing:0.04em;text-transform:none;}',
+    '#ts-menu .op-tab .sum{display:block;margin-top:2px;color:var(--tw-text-dim);font-size:12px;letter-spacing:0.04em;text-transform:none;}',
     // Plain controls inside the panels, before the package's rules so each of theirs wins: .op-refresh's and .op-search's sizes.
     '.op-root button{background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;',
-    '  cursor:pointer;font-size:11px;font-family:inherit;}',
+    '  cursor:pointer;font-size:12px;font-family:inherit;}',
     '.op-root button:hover{background:var(--tw-hover);}',
     '.op-root button:disabled{opacity:0.45;cursor:default;}',
     '.op-root input,.op-root select{background:var(--tw-field);border:1px solid var(--tw-field-line);color:var(--tw-text-bright);',
@@ -299,10 +303,10 @@
     '.op-office .card .guest{display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid var(--tw-line-faint);color:var(--tw-text);}',
     '.op-office .card .guest.wrap{flex-wrap:wrap;}',
     '.op-office .card .guest .who{flex:1;min-width:160px;}',
-    '.op-office .card .guest .dim{color:var(--tw-text-dim);font-size:11px;}',
+    '.op-office .card .guest .dim{color:var(--tw-text-dim);font-size:12px;}',
     '.op-office .tag{margin-left:auto;color:var(--tw-accent);border:1px solid var(--tw-accent-line);background:var(--tw-accent-soft);',
-    '  padding:2px 8px;font-size:11px;font-weight:400;letter-spacing:0.08em;text-transform:uppercase;}',
-    '.op-office .stop{background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;font-size:11px;}',
+    '  padding:2px 8px;font-size:12px;font-weight:400;letter-spacing:0.08em;text-transform:uppercase;}',
+    '.op-office .stop{background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;font-size:12px;}',
     '.op-office .stop:hover{background:var(--tw-hover);}',
     '.op-office input,.op-office select{width:auto;min-width:80px;background:var(--tw-field);border:1px solid var(--tw-field-line);',
     '  color:var(--tw-text-bright);padding:6px 9px;font-size:12px;}',

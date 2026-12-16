@@ -182,9 +182,29 @@
       net('/menustaff packet ' + type + ' ' + encodeURIComponent(JSON.stringify(payload)));
       return;
     }
-    try { window.skyrimPlatform.sendMessage(type, payload); }
+    var carry = PACKAGE_REQUESTS[type];
+    if (!carry) { try { console.log('[menu] no such request: ' + type); } catch (e) { /* no console */ } return; }
+    try { carry(payload); }
     catch (e) { /* no client to carry it, outside the game: the panel's own wait says no answer came */ }
   }
+  /*
+    The package's requests, each on its own channel as the package's
+    OwnerPanelService hears them (its REQUESTS list), written out one by one
+    so game/tests/test-4768-ui-channels.js reads every channel the page
+    speaks on.
+  */
+  var PACKAGE_REQUESTS = {
+    ownerPanelGameplayQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelGameplayQuery', p); },
+    ownerPanelGameplaySave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelGameplaySave', p); },
+    ownerPanelSpellDamageQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelSpellDamageQuery', p); },
+    ownerPanelSpellDamageSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelSpellDamageSave', p); },
+    ownerPanelDungeonQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelDungeonQuery', p); },
+    ownerPanelDungeonManage: function (p) { window.skyrimPlatform.sendMessage('ownerPanelDungeonManage', p); },
+    ownerPanelEquipmentQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelEquipmentQuery', p); },
+    ownerPanelEquipmentSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelEquipmentSave', p); },
+    ownerPanelCraftingQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelCraftingQuery', p); },
+    ownerPanelCraftingSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelCraftingSave', p); }
+  };
 
   // ------------------------------------------------------------ drawing the panels --
   /*
