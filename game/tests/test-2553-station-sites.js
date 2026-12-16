@@ -212,6 +212,8 @@ if (lastMade.buf) {
   const doorEdits = doorReferenceOverrides(last);
   const floorOff = last.counts.floorItemsOff || 0;
   const holdOff = (last.holdOnly?.off || []).length;
+  // Elysium Estate's displays, switched off since #8759.
+  const elysiumOff = (last.elysiumEstate?.displaysOff || []).length;
   const oreSwaps = new Set([...(last.holdOnly?.swapped || []), ...(last.onePlace?.swapped || [])].map(row => row.ref));
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
   const extra = (last.hallDoors || []).length + (last.questSatchels || []).length +
@@ -219,7 +221,7 @@ if (lastMade.buf) {
     Number(!!last.harmugstahlCollision);
   yes('B3 Last changes only the recorded placements',
       last.counts.gatesUnlocked === 3 &&
-      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + oreSwaps.size + newSeams.length + extra);
+      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + elysiumOff + oreSwaps.size + newSeams.length + extra);
 } else {
   console.log('SKIP  B3: ' + lastMade.why);
 }
