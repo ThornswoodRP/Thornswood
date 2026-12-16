@@ -268,7 +268,9 @@ public static class ServerOrder
             if (creation != null && creation.TryGetValue(n, out var cc))
             {
                 var gameStore = Path.Combine(gameData, CreationFolder);
-                foreach (var g in cc.Archive == null ? [cc.Plugin] : new[] { cc.Plugin, cc.Archive })
+                var gs = new List<GameFile> { cc.Plugin };
+                if (cc.Archive != null) gs.Add(cc.Archive);
+                foreach (var g in gs)
                 {
                     var at = Path.Combine(plugins, g.Name);
                     if (IsGame(at, g)) { log($"load order: {g.Name} is on the server already, the recorded bytes of Skyrim's own"); continue; }

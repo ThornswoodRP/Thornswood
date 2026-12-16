@@ -65,7 +65,43 @@ they read by the order they were written under.
 - `scripts\vps\Rehearse-OnBox.ps1 -KeepWorldMove` (the gate's
   `Rehearse-Restore -KeepWorldMove`): on a restored copy of the live or dev
   world, it makes the new order, runs the world check, starts node on the new
-  order and runs the character check again.
+  order and runs the character check again. A plugin the copy does not hold
+  it copies into the copy's plugins folder, and nowhere else, from the box's
+  store (below).
+
+### Where the box gets the plugin
+
+The box has no Skyrim. Skyrim's own files reach it from Patrick's PC by
+`scripts\mods\Send-GameArchives.ps1`, into `C:\Thornswood-GameData`, each
+held to `records\skyrim-files.json` before it goes and again when it lands.
+It sends every plugin `records\creation-plugins.json` names, and those
+`-Insert` names before the record does, each with the archive of the same
+name (`ccBGSSSE001-Fish.bsa` holds the plugin's strings), into that store's
+`Creation` folder. It takes them from Thornswood's game folder, or, for a
+file that folder does not have, from the Steam copy: Thornswood's folder
+keeps no Creation Club plugin its release does not enable yet.
+
+Everything that puts the plugin in a server folder takes it from there and
+checks it again first: the plugin against the record's sha256 (or
+`records\skyrim-files.json`'s sha1 while only `-Insert` names it), and the
+archive against `records\skyrim-files.json`'s sha1
+(`scripts\mods\CreationPlugins.ps1`). Each one stops, saying which file is
+missing or wrong and to run Send-GameArchives, when the store does not hold
+them:
+
+- the rehearsal, into the restored copy;
+- the deploy agent, when a Release's order adds the plugin
+  (`tools\DeployAgent\ServerOrder.cs`), into that server's `plugins` folder
+  in the same stop, swap and start as the order;
+- `Deploy-DevGamemode -LoadOrder -FromRecord` and
+  `Deploy-Server -FromStore -FromRecord`, the gate's order moves, the same
+  way;
+- the box's content build of a commit whose recorded order names it, which
+  links it into its run's data folder (`scripts\mods\OnBox.ps1`).
+
+`Deploy-Gamemode.ps1 -KeepWorldMove` only writes an order into a build on
+the machine that runs it, from that machine's game folder, and puts no file
+on a server.
 
 The deploy agent and `Deploy-DevGamemode -LoadOrder -FromRecord` move a
 server to the order the records name the way they move any order: they hold
@@ -75,33 +111,49 @@ rehearsal has to pass before it.
 
 ## Before anything live changes
 
-The gate runs a verb from main, so the move lands in two pull requests: the
-first brings the scripts and changes no order, and the second names the
+The gate runs a verb from main, so the move lands in pull requests of its
+own: the first ones bring the scripts and change no order (#9167, and the
+one that places the plugin from the box's store), and the last names the
 plugins in the records, which moves dev when it merges.
 
 1. The live server runs a gamemode with #8005 under the old order, so its
    registers are packed by plugin.
-2. The first pull request: everything but `records\creation-plugins.json`
+2. The first pull requests: everything but `records\creation-plugins.json`
    and the plugin's lines in `records\load-order.json` and
-   `records\collection-plugins.json`.
-3. Copy `ccBGSSSE001-Fish.esm` and `ccBGSSSE001-Fish.bsa` (its strings are
-   in the archive) from the box's own Skyrim install into
-   `C:\Thornswood-GameData\Data` and into each server's own plugin folder,
-   beside its Skyrim.esm. The collection store does not hold a game file,
-   so the deploy agent and `Deploy-DevGamemode -LoadOrder -FromRecord` take
-   it from there, and stop when it is not there. A server ignores a plugin
-   its order does not name.
+   `records\collection-plugins.json`. The deploy agent updates itself from
+   main (`docs\DEPLOY-AGENT.md`), so it takes the plugin from the store once
+   its build of them is in.
+3. From Patrick's PC:
+   `.\scripts\mods\Send-GameArchives.ps1 -Insert ccBGSSSE001-Fish.esm`. It
+   sends `ccBGSSSE001-Fish.esm` and `ccBGSSSE001-Fish.bsa` into
+   `C:\Thornswood-GameData\Creation` on the box, each held to
+   `records\skyrim-files.json` here and there, and leaves every server
+   folder alone. Once the records name the plugin, a run without `-Insert`
+   sends it too. `-Check` says what the box holds and sends nothing.
 4. `Start-Backup`, then
    `Rehearse-Restore -Which live -KeepWorldMove -Insert ccBGSSSE001-Fish.esm`,
    then the same with `-Which dev`. Both must end
    `KEEP-THE-WORLD MOVE PASSED`.
-5. The second pull request, the records. Its content build makes
-   Thornswood-Last.esp and the tables for the new order.
+   The rehearsal copies the plugin and its archive from the store into the
+   restored copy only.
+5. The last pull request, the records. Its content build makes
+   Thornswood-Last.esp and the tables for the new order, with the plugin
+   from the store.
 6. The dev Deployment moves dev's order (the deploy agent, as for any order
-   change: `docs\DEPLOY-AGENT.md`), with its bot pass.
-7. Ship the release. Each person's launcher keeps Fish.esm from their own
-   Steam copy; one without it cannot join until it is back.
-8. The live Deployment.
+   change: `docs\DEPLOY-AGENT.md`), with its bot pass, and puts the plugin
+   and its archive in dev's `plugins` folder from the store.
+7. Ship the release. Patrick, 15 Dec 2026: "we supply Fish.esm". No
+   Thornswood download carries it, or any file of Bethesda's: the launcher
+   checks that the person owns Skyrim Special Edition on Steam, every
+   1.6.1170 copy has the file, and the release's plugins.txt enables it, so
+   the launcher keeps it in Thornswood's folder from the person's own Steam
+   copy, as it keeps the five masters. Nobody is turned away. If a person's
+   Steam copy has lost it, the launcher's check says the file is part of
+   Skyrim itself and to verify the game files in Steam, then press Fix.
+   That launcher side is the free Creation Club rule's (#9182:
+   `launcher\app\OwnGame.cs` and `launcher\app\Verify.cs`).
+8. The live Deployment puts the plugin and its archive in the live
+   server's `plugins` folder from the store the same way.
 
 ## Undoing it
 

@@ -787,7 +787,6 @@ if ($LoadOrder) {
   }
 
   foreach ($n in $pluginNames) {
-    if (@($creationSend.Names) -contains $n) { continue }
     # -OrderOnly (#6166, #6175): our own plugins, Thornswood-Content.esp and
     # Thornswood-Last.esp, are the Release's, which the deploy agent puts on
     # the server from the Release's game part. This moves the order and the
@@ -806,6 +805,8 @@ if ($LoadOrder) {
       }
       continue
     }
+    # A Skyrim.ccc plugin comes from the box's store, above, never from -Data.
+    if (@($creationSend.Names) -contains $n) { continue }
     # Combine, not Join-Path: a machine with no game folder (a cloud one, #2903)
     # has no C: drive, and Join-Path refuses a path on a drive that is not
     # there. The path then just is not there, which is the case handled below.

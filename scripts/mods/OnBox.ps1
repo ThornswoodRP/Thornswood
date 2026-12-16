@@ -21,7 +21,9 @@
   $ThornswoodLimitedMinutes, its time limit, and $ThornswoodLimitedNeverReach,
   what its fail-safe reads besides the services' own list.
   Dot-sourced by Run-OnBox.ps1 and Send-GameArchives.ps1 in scripts\mods,
-  Backup-Server.ps1 in scripts\vps and LastPluginOnBox.ps1 in scripts\deploy.
+  Backup-Server.ps1 and Rehearse-OnBox.ps1 in scripts\vps, and
+  LastPluginOnBox.ps1, Deploy-DevGamemode.ps1 and Deploy-Server.ps1 in
+  scripts\deploy.
 
   The keeper's folder is the one way a script here lands files on the box or
   makes them there to bring back (#3035): Open-ThornswoodOnBoxFolder and

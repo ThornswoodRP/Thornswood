@@ -42,7 +42,30 @@
        the restored copy before node starts on the new order (read), and its
        order step, lifted out of the script, writes the one rule's order on a
        server folder, keeps the order before, and stops when the plugin is
-       not in the folder or is loaded already.
+       loaded already. A plugin the restored copy does not hold comes with
+       its archive from a planted store of the game's own files, into the
+       copy's plugins folder beside its Skyrim.esm and nowhere else, each
+       checked first: a store without them, or with other bytes, stops it
+       naming Send-GameArchives.ps1, and a Skyrim.esm outside the copy stops
+       it with nothing copied.
+    G. Send-GameArchives.ps1 -Insert: the plugin and its archive are wanted
+       in the store's Creation folder, held to records\skyrim-files.json,
+       and missing or wrong ones stop it before it asks the box anything; a
+       name that is not a Creation Club plugin's is refused.
+    H. CreationPlugins.ps1 over planted records and a planted store: the rows
+       a plugin brings, and what a deploy that moves a server's order from
+       the record sends (Get-ThornswoodCreationSend): both files when the
+       server lacks them, none when it holds them, a refusal naming
+       Send-GameArchives.ps1 when the store lacks them.
+    I. The deploys that place them: Deploy-DevGamemode.ps1 -FromRecord and
+       Deploy-Server.ps1 -FromRecord take them from the store and send them
+       after the collection check, the box's content build links them, the
+       deploy agent takes them from its game data store (its own tests run
+       them), and the gate verbs send the records and scripts they read.
+    J. docs\LOAD-ORDER-MOVE.md steps 3 and 7 say how the box and the players
+       get the plugin. The launcher's own side, which copies it from the
+       player's Steam copy, is the free Creation Club rule's (#9182) and its
+       tests.
 
   Nothing leaves this machine. Windows PowerShell 5.1 is not needed.
 #>
@@ -427,24 +450,159 @@ console.log(out.join('\n'));
         $def = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true) | Select-Object -First 1
         . ([scriptblock]::Create($def.Extent.Text))
     }
+    # The store of the game's own files and the records the files are held
+    # to, planted: the plugin and its archive at bytes of the harness's own,
+    # the records naming those bytes, in a scratch repository the lifted
+    # function reads as its $Repo.
+    . (Join-Path $Repo 'scripts\mods\OnBox.ps1')
+    . (Join-Path $Repo 'scripts\mods\CreationPlugins.ps1')
+    $bsa = 'ccBGSSSE001-Fish.bsa'
+    $gameStore = Join-Path $Scratch 'gamedata'
+    $ThornswoodGameArchiveStore = $gameStore
+    $cre = Join-Path $gameStore $ThornswoodCreationFolder
+    $good = Join-Path $Scratch 'good-fish'
+    New-Plugin $good $fish 0x81 $masters5
+    Put (Join-Path $good $bsa) 'the fish archive, strings and meshes'
+    function New-FakeRepo([string]$dir, [bool]$named) {
+        $esm = Join-Path $good $fish; $arc = Join-Path $good $bsa
+        $files = [ordered]@{}
+        $files["Data\$fish"] = [ordered]@{ bytes = (Get-Item $esm).Length; sha1 = (Get-ThornswoodCreationHash $esm 'sha1') }
+        $files["Data\$bsa"] = [ordered]@{ bytes = (Get-Item $arc).Length; sha1 = (Get-ThornswoodCreationHash $arc 'sha1') }
+        Put (Join-Path $dir 'records\skyrim-files.json') ([ordered]@{ build = '1.6.1170'; files = $files } | ConvertTo-Json -Depth 5)
+        $rows = @(if ($named) { [ordered]@{ name = $fish; size = (Get-Item $esm).Length; sha256 = (Get-ThornswoodCreationHash $esm 'sha256'); sha1 = (Get-ThornswoodCreationHash $esm 'sha1') } })
+        Put (Join-Path $dir 'records\creation-plugins.json') ([ordered]@{ version = 1; what = 'a harness fixture'; plugins = $rows } | ConvertTo-Json -Depth 5)
+        return $dir
+    }
+    $fakeInsert = New-FakeRepo (Join-Path $Scratch 'repo-insert') $false
+    $fakeNamed = New-FakeRepo (Join-Path $Scratch 'repo-named') $true
+    function Invoke-Move([string]$folder, [string]$repoAt, [string]$insertAs) {
+        $Repo = $repoAt; $Insert = $insertAs
+        try { return @(Set-RehearsalMove $folder) } catch { return @('THREW ' + "$_") }
+    }
     $srv = Join-Path $Scratch 'rehearsal'
     $sd = Join-Path $srv 'data'
     foreach ($m in $masters5) { New-Plugin $sd $m 0x1 }
     New-Plugin $sd '_ResourcePack.esl' 0x201; New-Plugin $sd 'A.esm' 0x1; New-Plugin $sd 'B.esp' 0x0; New-Plugin $sd 'Light.esp' 0x200
     $before = @($masters5 + @('_ResourcePack.esl', 'A.esm', 'B.esp', 'Light.esp') | ForEach-Object { $_ })
     Put (Join-Path $srv 'server-settings.json') ([ordered]@{ dataDir = 'data'; loadOrder = $before; forgetPlugins = @() } | ConvertTo-Json)
-    $Insert = $fish
-    $said = $null
-    try { $said = @(Set-RehearsalMove $srv) } catch { $said = @("$_") }
-    Yes 'F6 the rehearsal stops when the plugin is not in the server''s data folder' (($said -join ' ') -match 'is not in .*Copy it into the server''s data folder' -and -not (Test-Path -LiteralPath (Join-Path $srv 'server-settings.json.before-reorder')))
-    New-Plugin $sd $fish 0x81 $masters5
-    $said = @(Set-RehearsalMove $srv)
+    $noFish = { -not (Test-Path -LiteralPath (Join-Path $sd $fish)) -and -not (Test-Path -LiteralPath (Join-Path $sd $bsa)) -and -not (Test-Path -LiteralPath (Join-Path $srv 'server-settings.json.before-reorder')) }
+    $said = Invoke-Move $srv $fakeInsert $fish
+    Yes 'F6 a plugin the restored copy does not hold, and the store does not either, stops the rehearsal naming both files and Send-GameArchives.ps1' (
+        ($said -join ' ') -match "ccBGSSSE001-Fish\.esm is not in the restored copy's .*does not hold ccBGSSSE001-Fish\.esm is not there; ccBGSSSE001-Fish\.bsa is not there\. Send them from Patrick's PC with scripts\\mods\\Send-GameArchives\.ps1" -and (& $noFish))
+    New-Item -ItemType Directory -Force -Path $cre | Out-Null
+    Put (Join-Path $cre $fish) 'another fish'
+    Copy-Item -LiteralPath (Join-Path $good $bsa) -Destination $cre
+    $said = Invoke-Move $srv $fakeInsert $fish
+    Yes 'F6   and so does a store with other bytes, before either file is copied' (($said -join ' ') -match 'does not hold ccBGSSSE001-Fish\.esm is 12 bytes, the record says' -and (& $noFish))
+    Copy-Item -LiteralPath (Join-Path $good $fish) -Destination $cre -Force
+    $said = Invoke-Move $srv $fakeInsert $fish
     $afterOrder = @(([IO.File]::ReadAllText((Join-Path $srv 'server-settings.json')) | ConvertFrom-Json).loadOrder)
-    Same 'F7 with it there, the rehearsal writes the order the one rule gives, Fish.esm after the masters' $afterOrder ($masters5 + @($fish, '_ResourcePack.esl', 'A.esm', 'B.esp', 'Light.esp'))
-    Same 'F7   keeping the order before for the world check, and saying what moved' (@(([IO.File]::ReadAllText((Join-Path $srv 'server-settings.json.before-reorder')) | ConvertFrom-Json).loadOrder) + $said) ($before + @('MOVED A.esm full 0x05 to 0x06', 'MOVED B.esp full 0x06 to 0x07'))
-    $said = $null
-    try { $said = @(Set-RehearsalMove $srv) } catch { $said = @("$_") }
+    Yes 'F7 from the store, the plugin and its archive go into the copy''s plugins folder, beside its Skyrim.esm, at the recorded bytes' (
+        @($said | Where-Object { $_ -like "PLACED $fish from *sha1 *" }).Count -eq 1 -and @($said | Where-Object { $_ -like "PLACED $bsa from *" }).Count -eq 1 -and
+        (Get-ThornswoodCreationHash (Join-Path $sd $fish) 'sha1') -eq (Get-ThornswoodCreationHash (Join-Path $good $fish) 'sha1') -and
+        (Get-ThornswoodCreationHash (Join-Path $sd $bsa) 'sha1') -eq (Get-ThornswoodCreationHash (Join-Path $good $bsa) 'sha1'))
+    Same 'F7   and the rehearsal writes the order the one rule gives, Fish.esm after the masters' $afterOrder ($masters5 + @($fish, '_ResourcePack.esl', 'A.esm', 'B.esp', 'Light.esp'))
+    Same 'F7   keeping the order before for the world check, and saying what moved' (@(([IO.File]::ReadAllText((Join-Path $srv 'server-settings.json.before-reorder')) | ConvertFrom-Json).loadOrder) + @($said | Where-Object { $_ -like 'MOVED *' })) ($before + @('MOVED A.esm full 0x05 to 0x06', 'MOVED B.esp full 0x06 to 0x07'))
+    $said = Invoke-Move $srv $fakeInsert $fish
     Yes 'F8 and on a server that already loads it, there is nothing to rehearse' (($said -join ' ') -match 'already loads ccBGSSSE001-Fish\.esm')
+    # The copy as Restore-Server.ps1 leaves it: every entry a full path into
+    # its own plugins folder, and the record naming the plugin.
+    $srv2 = Join-Path $Scratch 'rehearsal-full'
+    $pd2 = Join-Path $srv2 'plugins'
+    foreach ($m in $masters5) { New-Plugin $pd2 $m 0x1 }
+    New-Plugin $pd2 'A.esm' 0x1
+    $fwd2 = $pd2.Replace('\', '/')
+    Put (Join-Path $srv2 'server-settings.json') ([ordered]@{ dataDir = 'data'; loadOrder = @($masters5 + 'A.esm' | ForEach-Object { $fwd2 + '/' + $_ }) } | ConvertTo-Json)
+    $said = Invoke-Move $srv2 $fakeNamed ''
+    $order2 = @(([IO.File]::ReadAllText((Join-Path $srv2 'server-settings.json')) | ConvertFrom-Json).loadOrder)
+    Yes 'F9 named by the record, it is held to the record''s sha256 and goes beside the copy''s Skyrim.esm, its entry written the way that one''s is' (
+        @($said | Where-Object { $_ -like "PLACED $fish from *sha256 *" }).Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $pd2 $fish)) -and (Test-Path -LiteralPath (Join-Path $pd2 $bsa)) -and
+        -not (Test-Path -LiteralPath (Join-Path $srv2 "data\$fish")) -and $order2[5] -ceq ($fwd2 + '/' + $fish))
+    # A copy whose Skyrim.esm is a server's: nothing goes there.
+    $srv3 = Join-Path $Scratch 'rehearsal-pointing-out'
+    $live = Join-Path $Scratch 'Thornswood-Server\plugins'
+    foreach ($m in $masters5) { New-Plugin $live $m 0x1 }
+    Put (Join-Path $srv3 'server-settings.json') ([ordered]@{ dataDir = 'data'; loadOrder = @($masters5 | ForEach-Object { $live.Replace('\', '/') + '/' + $_ }) } | ConvertTo-Json)
+    $said = Invoke-Move $srv3 $fakeInsert $fish
+    Yes 'F10 a copy whose Skyrim.esm is outside it stops, and nothing is copied into that server''s folder' (
+        ($said -join ' ') -match 'outside .*a plugin put beside it would go into a server''s folder\. Nothing was copied' -and -not (Test-Path -LiteralPath (Join-Path $live $fish)) -and -not (Test-Path -LiteralPath (Join-Path $live $bsa)))
+
+    # ---- G. Send-GameArchives.ps1 -Insert --------------------------------------------
+    Write-Host ''
+    Write-Host 'G. Send-GameArchives.ps1'
+    $send = Join-Path $Repo 'scripts\mods\Send-GameArchives.ps1'
+    $empty = Join-Path $Scratch 'empty-data'
+    New-Item -ItemType Directory -Force -Path $empty | Out-Null
+    $out = (& pwsh -NoProfile -File $send -Data $empty -Creations $empty -Insert $fish -VpsHost 127.0.0.1 -VpsUser nobody 2>&1 | Out-String)
+    Yes 'G1 -Insert wants the plugin and its archive in the store''s Creation folder, and stops before the box when they are not there' (
+        $LASTEXITCODE -ne 0 -and $out -match 'STOP  Creation\\ccBGSSSE001-Fish\.esm is not there' -and $out -match 'STOP  Creation\\ccBGSSSE001-Fish\.bsa is not there' -and $out -match 'nothing was sent' -and $out -notmatch 'On the box')
+    Put (Join-Path $empty $fish) 'not the fish'
+    $out = (& pwsh -NoProfile -File $send -Data $empty -Creations $empty -Insert $fish -VpsHost 127.0.0.1 -VpsUser nobody 2>&1 | Out-String)
+    Yes 'G2 held to records\skyrim-files.json''s size and sha1, as the archives are' ($LASTEXITCODE -ne 0 -and $out -match 'STOP  Creation\\ccBGSSSE001-Fish\.esm is 12 bytes, the record says 1,425,176' -and $out -notmatch 'On the box')
+    $out = (& pwsh -NoProfile -File $send -Data $empty -Insert 'Other.esm' -VpsHost 127.0.0.1 -VpsUser nobody 2>&1 | Out-String)
+    Yes 'G3 a name that is not a Creation Club plugin''s is refused, nothing sent' ($LASTEXITCODE -ne 0 -and $out -match 'Other\.esm is not a Creation Club plugin''s name\. Nothing was sent' -and $out -notmatch 'On the box')
+    $out = (& pwsh -NoProfile -File $send -Data $empty -Creations $empty -VpsHost 127.0.0.1 -VpsUser nobody 2>&1 | Out-String)
+    if ($repoRecord) { Yes 'G4 without -Insert it sends the plugins the record names' ($out -match 'STOP  Creation\\ccBGSSSE001-Fish\.esm') }
+    else { Yes 'G4 without -Insert, and with no plugin in the record, it wants no Creation Club file' ($out -notmatch 'Creation\\cc') }
+    $sendText = [IO.File]::ReadAllText($send)
+    Yes 'G5 they come from -Creations, else -Data, else the Steam copy''s Data' ($sendText.Contains('Get-SteamSkyrim') -and $sendText.Contains("`$want[`$ThornswoodCreationFolder + '\' + `$r.File]") -and $sendText.Contains("Algo = 'sha1'; Hash = `$r.Sha1"))
+
+    # ---- H. CreationPlugins.ps1 ---------------------------------------------------------
+    Write-Host ''
+    Write-Host 'H. CreationPlugins.ps1'
+    $rows = @(Get-ThornswoodCreationFiles $Repo @($fish))
+    Yes 'H1 Fish.esm brings its archive, each at the bytes records\skyrim-files.json gives' (
+        $rows.Count -eq 2 -and $rows[0].File -eq $fish -and $rows[0].Bytes -eq 1425176 -and $rows[0].Sha1 -eq '3bb605c3f110702790838c9d13a6490e5d5096a8' -and
+        $rows[1].File -eq $bsa -and $rows[1].Bytes -eq 377675522 -and $rows[1].Sha1 -eq '2435b2895c8d60350306e5aa8af8c1521f9ea506')
+    $threw = ''
+    try { Get-ThornswoodCreationFiles $Repo @('ccXYZSSE999-None.esm') | Out-Null } catch { $threw = "$_" }
+    Yes 'H2 a plugin records\skyrim-files.json does not have is refused' ($threw -match 'records\\skyrim-files\.json has no size and sha1 for Data\\ccXYZSSE999-None\.esm')
+    $order = $masters5 + @($fish, 'A.esm')
+    $s1 = Get-ThornswoodCreationSend $fakeNamed $order @{ 'Skyrim.esm' = 1 } $cre
+    Yes 'H3 a server that lacks them is sent both, from the store' ((@($s1.Names) -join '|') -eq $fish -and (@($s1.Send | ForEach-Object { Split-Path -Leaf $_ }) -join '|') -eq "$fish|$bsa" -and @($s1.Changed).Count -eq 2)
+    $there = @{ $fish = (Get-Item (Join-Path $good $fish)).Length; $bsa = (Get-Item (Join-Path $good $bsa)).Length }
+    $s2 = Get-ThornswoodCreationSend $fakeNamed $order $there $cre
+    Yes 'H4 a server that holds them at those sizes is sent nothing, and the plugin is still the record''s' ((@($s2.Names) -join '|') -eq $fish -and -not @($s2.Send).Count)
+    $s3 = Get-ThornswoodCreationSend $fakeNamed ($masters5 + 'A.esm') @{} $cre
+    Yes 'H5 an order that does not name it sends nothing' (-not @($s3.Names).Count -and -not @($s3.Send).Count)
+    $threw = ''
+    try { Get-ThornswoodCreationSend $fakeNamed $order @{} (Join-Path $Scratch 'no-store') | Out-Null } catch { $threw = "$_" }
+    Yes 'H6 a store without them is refused, naming the files and Send-GameArchives.ps1' ($threw -match 'ccBGSSSE001-Fish\.esm is not there; ccBGSSSE001-Fish\.bsa is not there\. Send it from Patrick''s PC with scripts\\mods\\Send-GameArchives\.ps1')
+
+    # ---- I. the deploys that place them -------------------------------------------------
+    Write-Host ''
+    Write-Host 'I. the deploys'
+    foreach ($d in @(@{ F = 'scripts\deploy\Deploy-DevGamemode.ps1'; O = '$pluginNames' }, @{ F = 'scripts\deploy\Deploy-Server.ps1'; O = '$recordOrder' })) {
+        $t = [IO.File]::ReadAllText((Join-Path $Repo $d.F))
+        $iSend = $t.IndexOf('Get-ThornswoodCreationSend $repoRoot ' + $d.O + ' $thereAll (Join-Path $ThornswoodGameArchiveStore $ThornswoodCreationFolder)')
+        $iFrom = $t.IndexOf('if ($FromRecord) {')
+        $iAssert = $t.IndexOf('Assert-ThornswoodCollectionPlugins', $iSend)
+        $iAdd = $t.IndexOf('$sendPlugins += @($creationSend.Send)')
+        Yes ('I1 ' + (Split-Path -Leaf $d.F) + ' -FromRecord takes them from the store, held to their records, and sends them after the collection''s check') (
+            $iFrom -gt 0 -and $iSend -gt $iFrom -and $iAssert -gt $iSend -and $iAdd -gt $iAssert -and $t.Contains('if (@($creationSend.Names) -contains $n) { continue }'))
+    }
+    $onBox = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\mods\OnBox.ps1'))
+    Yes 'I2 the box''s content build links them from the store''s Creation folder when the recorded order names them (tests\test-2899-run-on-box.ps1 runs it)' ($onBox.Contains('`$storeCreation = Join-Path `$store ''$ThornswoodCreationFolder''') -and $ThornswoodCreationFolder -eq 'Creation')
+    $so = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\ServerOrder.cs')); $ag = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\Agent.cs'))
+    Yes 'I3 the deploy agent takes them from its game data store, held to the commit''s records (tools\DeployAgent.Tests runs it)' (
+        $so.Contains('public const string CreationFolder = "Creation";') -and $so.Contains('static bool IsGame(string path, GameFile g)') -and $ag.Contains('ServerOrder.ReadCreation(creationDoc, skyrimDoc)') -and $ag.Contains('mayDrop, creation, srv.Env.GameData)'))
+    $verbs = ([IO.File]::ReadAllText((Join-Path $Repo 'scripts\vps\gate\verbs.json')) | ConvertFrom-Json).verbs
+    $lack = @()
+    foreach ($v in 'Rehearse-Restore', 'Deploy-DevGamemode', 'Deploy-Server') {
+        foreach ($f in 'records/creation-plugins.json', 'records/skyrim-files.json', 'scripts/mods/CreationPlugins.ps1', 'scripts/mods/OnBox.ps1') { if (@($verbs.$v.reads) -notcontains $f) { $lack += "$v $f" } }
+    }
+    Yes ('I4 the gate verbs that place them read the records and scripts they are held by' + $(if ($lack.Count) { ': not ' + ($lack -join ', ') } else { '' })) (-not $lack.Count)
+
+    # ---- J. the page ---------------------------------------------------
+    Write-Host ''
+    Write-Host 'J. docs\LOAD-ORDER-MOVE.md'
+    $page = [IO.File]::ReadAllText((Join-Path $Repo 'docs\LOAD-ORDER-MOVE.md'))
+    $s3at = $page.IndexOf("`n3. "); $s4at = $page.IndexOf("`n4. "); $s7at = $page.IndexOf("`n7. "); $s8at = $page.IndexOf("`n8. ")
+    $step3 = $page.Substring($s3at, $s4at - $s3at); $step7 = $page.Substring($s7at, $s8at - $s7at)
+    Yes 'J1 step 3 sends them from Patrick''s PC with Send-GameArchives.ps1, into the store''s Creation folder' (
+        $step3 -match 'From Patrick''s PC' -and $step3.Contains('Send-GameArchives.ps1 -Insert ccBGSSSE001-Fish.esm') -and $step3.Contains('C:\Thornswood-GameData\Creation') -and $page -notmatch 'own Skyrim install')
+    Yes 'J2 step 7: "we supply Fish.esm" from each player''s own Steam copy, and no download carries it' (
+        $step7.Contains('"we supply Fish.esm"') -and $step7 -match 'No\s+Thornswood download carries it' -and $step7 -match 'own Steam\s+copy' -and $step7 -match 'Nobody is turned away')
 }
 finally {
     Remove-Item -LiteralPath $Scratch -Recurse -Force -ErrorAction SilentlyContinue
