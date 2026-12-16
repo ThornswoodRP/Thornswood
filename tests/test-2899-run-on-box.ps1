@@ -653,6 +653,29 @@ exit 0
         Yes 'and a plugin of the order in neither stops the run before the tool' (
             @($lines | Where-Object { $_ -match '^STOP\. 1 plugin\(s\) of the load order this commit records are in neither .* Mod C\.esp$' }).Count -eq 1 -and -not ($lines -match '^EXIT '))
         $gone = Stop-Keeper $runKeeper
+        # A Skyrim.ccc plugin the recorded order names (docs\LOAD-ORDER-MOVE.md)
+        # is in neither the server's plugins nor the collection's store: it and
+        # its archive come from the store's Creation folder, linked, and only
+        # when the order names it.
+        $cre = Join-Path $store 'Creation'
+        New-Item -ItemType Directory -Force -Path $cre | Out-Null
+        [IO.File]::WriteAllText((Join-Path $cre 'ccBGSSSE001-Fish.esm'), 'the game''s fish')
+        [IO.File]::WriteAllText((Join-Path $cre 'ccBGSSSE001-Fish.bsa'), 'its archive')
+        [IO.File]::WriteAllText((Join-Path $cre 'ccQDRSSE001-SurvivalMode.esl'), 'not in the order')
+        $run5 = Join-Path $work 'thornswood-onbox-ea9876543210'
+        $runKeeper = Start-Keeper $run5
+        [IO.Compression.ZipFile]::CreateFromDirectory($src2, (Join-Path $run5 'tools.zip'))
+        $text = Get-ThornswoodOnBoxScript -Run $run5 -ServerRoot $server -Tool 'scripts/mods/t.ps1' -Arguments @('-Data', '{data}', '-PluginsTxt', '{plugins}') -ArchiveStore $store -Order @('Skyrim.esm', 'ccBGSSSE001-Fish.esm', 'Mod A.esp') -Collection $coll
+        [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($true)))
+        $lines = @(& $boxPs -NoProfile -ExecutionPolicy Bypass -File $file 2>&1 | ForEach-Object { "$_" })
+        foreach ($l in $lines) { Write-Host ('    ' + $l) }
+        $data5 = Join-Path $run5 'data'
+        Yes 'from the record, a Skyrim.ccc plugin the order names comes from the store''s Creation folder with its archive, linked (docs\LOAD-ORDER-MOVE.md)' (
+            ($lines -contains 'PLUGINS *ccBGSSSE001-Fish.esm|*Mod A.esp') -and ($lines -contains 'EXIT 0') -and
+            @($lines | Where-Object { $_ -match '^creation\s+ccBGSSSE001-Fish\.(esm|bsa), ccBGSSSE001-Fish\.(esm|bsa) from ' }).Count -eq 1 -and
+            [IO.File]::ReadAllText((Join-Path $data5 'ccBGSSSE001-Fish.esm')) -eq 'the game''s fish' -and [IO.File]::ReadAllText((Join-Path $data5 'ccBGSSSE001-Fish.bsa')) -eq 'its archive' -and
+            -not (Test-Path -LiteralPath (Join-Path $data5 'ccQDRSSE001-SurvivalMode.esl')))
+        $gone = Stop-Keeper $runKeeper
     } finally {
         if ($runKeeper -and -not $runKeeper.P.HasExited) { $runKeeper.P.Kill() }
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
