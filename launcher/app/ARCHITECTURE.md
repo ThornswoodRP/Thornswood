@@ -590,30 +590,29 @@ hands it an empty object of its own in each one's place; handing it the
 missing entry crashed the game on Escape (31 Oct 2026).
 
 **GeneratedHere and GeneratedBuild** (GeneratedHere.cs, GeneratedBuild.cs,
-Generated.cs, CoveredBodies.cs, #1247, #3715). The behavior files Pandora
-Behaviour Engine+ makes and the bodies BodySlide builds are the game's graphs
-with Precision's and True Directional Movement's patches merged in, and CBBE
-3BA's, CBBE's and HIMBO's bodies: other people's work, so no release carries
-them (Patrick, 27 Oct 2026, option A on #3715). The launcher builds them on
-each computer, in the own folder, with the collection's own Pandora and
-BodySlide, from `records\generated.json`, which is compiled into it
-(`generated.json`). Generated reads `Profile\OwnGame\generated.txt`, the
-record of the last build, and says whether the files are current: the mod
-list, the files each tool reads (by files.txt), the build list and every
-built file's sha256. GeneratedHere builds them before every Play (step 18a)
-and from Fix (the Generated card, Upkeep) only when they are not, inside
-`OwnGame.Alone`. GeneratedBuild is the build: Pandora from a copy in
-`Profile\OwnGame\build-generated` with its own Settings.json naming this
-folder's Data, BodySlide into folders of its own at each set's slider
-defaults under the body rules (#1004, #405), each file put in place as a new
-file of the folder's own so nothing is written through a link into Vortex's
-staging or the Steam copy, and CoveredBodies reading every body in the folder
-for its underwear before the record is written. A build that stops, or a nude
-body, stops Play. `scripts\mods\Build-Generated.ps1` and
-`Check-CoveredBodies.ps1` compile the same files (`Generated.ps1`) to run
-them by hand, and Ship runs a dry run to ask whether the collection installed
-there can build them. `Ship-Rules.ps1 Test-ShipGenerated` keeps them out of
-every pack and off every list of removed files.
+Generated.cs, CoveredBodies.cs, #1247, #4571). The behavior files Pandora
+Behaviour Engine+ makes, the bodies BodySlide builds and the outfits fitted
+to them are built once, on the machine that ships, in the ship root, and
+every release carries them (Patrick, 14 Dec 2026: "every pc does not keep
+building, we do it"). From 27 Oct 2026 (#3715) until then every launcher
+built them before Play. No launcher builds them now: GeneratedHere only asks
+CoveredBodies whether a body in the folder is nude or cannot be read, which
+stops Play (step 18a) and shows on Scan as the Generated card, whose Fix puts
+the release's files back from the installed package (#405). GeneratedBuild
+is the build, run by `scripts\mods\Build-Generated.ps1` (which compiles it
+with Generated.cs and CoveredBodies.cs through `Generated.ps1`) from Ship:
+Pandora from a copy in `Profile\OwnGame\build-generated` with its own
+Settings.json naming this folder's Data, BodySlide into folders of its own at
+each set's slider defaults under the body rules (#1004, #405), the bodies one
+run each and every outfit set of `records\generated.json`'s outfit projects
+in one run (Generated.Outfits picks one set for each file), each file put in
+place as a new file of the folder's own so nothing is written through a link
+into Vortex's staging or the Steam copy, and CoveredBodies reading every body
+in the folder for its underwear before the record is written. Generated reads
+`Profile\OwnGame\generated.txt`, the record of the last build, and says
+whether the files are current: the files each tool reads (by files.txt), the
+build list and every built file's sha256. `Ship-Rules.ps1 Test-ShipGenerated`
+ships them as Thornswood's.
 
 **LastPlugin** (LastPlugin.cs, #2791). `Data\Thornswood-Last.esp` copies
 other authors' records out of the load order, so a release carries only its
@@ -766,8 +765,9 @@ The records are in `Profile\OwnGame`: `files.txt` (every file, linked
 or copied, and which kind it is, V Vortex's, O Skyrim's own, T Thornswood's;
 Publish-Update reads the V lines), `installed-kept.txt` (the installer's list,
 kept by the clean up before it empties it), `generated.txt` (what
-GeneratedBuild made in the folder, the behavior files Pandora makes and the
-BodySlide bodies, #1247, #3715: Thornswood's own, kept as made by a refresh even where Vortex deploys a file of the same
+GeneratedBuild made in the folder, the behavior files Pandora makes, the
+BodySlide bodies and outfits, #1247: on the machine that ships since 14 Dec
+2026, and left from the launcher's own builds of #3715 elsewhere; Thornswood's own, kept as made by a refresh even where Vortex deploys a file of the same
 name (`Owned`), and forgotten when the folder is made anew),
 `shared.txt`, `differs.txt` and `changed.txt` (the archives, OwnGameShare.cs),
 `made.txt`, `left-out.txt`, `declined.txt`, and Vortex's `plugins.txt` and
@@ -1046,7 +1046,7 @@ cleared at once.
 | 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
-| 18a | `ShellPlay.cs:428 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |
+| 18a | `ShellPlay.cs:441 GeneratedHere.Problem` | Off the window's thread, awaited. Reads the six bodies in the folder; one that is nude or cannot be read stops Play with a message box saying why and that Fix puts Thornswood's own files back (#405). The behavior files, bodies and outfits come with the release, built on the machine that ships (14 Dec 2026); nothing is built here. | nothing |
 | 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up` connects to the resources port. A server elsewhere that does not answer is asked about; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
 | 20 | `ShellPlay.cs:462 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
 | 21 | `ShellPlay.cs:463 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |
@@ -1090,8 +1090,8 @@ Written or rewritten, when anything needed changing:
   `SSEDisplayTweaks.ini`, `OpenAnimationReplacer.ini`,
   `Thornswood.ini`.
 - The files made from the game and the collection's mods (MadeFromGame),
-  the behavior files and bodies built with the collection's Pandora and
-  BodySlide (GeneratedHere), and anything from `<Root>\Your Mods`.
+  the behavior files, bodies and outfits the release carries, built on the
+  machine that ships (GeneratedBuild), and anything from `<Root>\Your Mods`.
 - Windows' `Documents\My Games\Skyrim Special Edition` and
   `%LOCALAPPDATA%\Skyrim Special Edition` are junctions into Profile, with the
   real folders beside them as `.st-backup`.

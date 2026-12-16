@@ -298,8 +298,9 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // lesson goes out under a new stamp so the game is taught it again at each
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
 // and counts none of the time away (#4978). The down state is republished so
-// it does not inherit another character's controls.
-const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown'];
+// it does not inherit another character's controls. The found map markers go
+// out under a new stamp so the map is shown them again at each arrival (#9059).
+const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;

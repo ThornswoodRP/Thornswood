@@ -429,24 +429,22 @@ namespace Thornswood
                 }
                 catch (Exception ex) { Swallow.Note("Shell.Play, Mics.Apply", ex); }
 
-                // The behavior files and the covered bodies are built here, on
-                // this computer, from the collection's Pandora and BodySlide
-                // (#3715, GeneratedHere): no release carries them. Only when
-                // the record of the last build is missing or stale, which an
-                // ordinary Play reads and runs nothing for. A build that fails
-                // or a nude body stops Play: the animations would be missing
-                // and the bodies would have no underwear (#405).
-                string notBuilt = null, built = null;
+                // The animation, body and outfit files come with the release,
+                // built once on the machine that ships (Patrick, 14 Dec 2026;
+                // GeneratedHere): nothing is built here. A nude body in the
+                // folder still stops Play: without the release's covered
+                // bodies the collection's prebuilt one, with no underwear, is
+                // what every woman wears (#405).
+                string notBuilt = null;
                 await OffThread(delegate
                 {
-                    try { built = GeneratedHere.Ensure(SafeLog); }
-                    catch (GeneratedStop ex) { notBuilt = Failure.Say("ShellPlay, the generated files", ex); }
+                    try { notBuilt = GeneratedHere.Problem(); }
                     catch (Exception ex)
                     {
-                        notBuilt = "Thornswood's animation and body files could not be built (" + Failure.Why("Shell.Play, the animation and body files", ex) + ").";
+                        notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
                     }
+                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
                 });
-                if (built != null) Log(built);
                 if (notBuilt != null)
                 {
                     Log("Not launching. " + notBuilt);

@@ -541,12 +541,14 @@ try {
     $rc5 = $LASTEXITCODE
     $g5 = if ($rc5 -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'g5/game-files.json')) | ConvertFrom-Json } else { $null }
     $gone = if ($null -ne $g5) { @($g5.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
+    # The built behavior file ships in every release since #4571, so the gone
+    # before's sha256 for it is carried like any file of ours.
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
-        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/named.esp=removed,Data/old.esp=always"))
-    # Nor anything the launcher makes or builds on each computer (#4798),
-    # whichever list named it: the record, the files before or the gone before.
-    Yes '  and none of the menus, Thornswood-Last.esp or the built files the launcher makes on each computer' ($rc5 -eq 0 -and
-        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last|0_master')
+        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/meshes/actors/character/behaviors/0_master.hkx=$shaD,Data/named.esp=removed,Data/old.esp=always"))
+    # Nor anything the launcher makes on each computer (#4798), whichever list
+    # named it: the record, the files before or the gone before.
+    Yes '  and none of the menus or Thornswood-Last.esp, which the launcher makes on each computer' ($rc5 -eq 0 -and
+        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)

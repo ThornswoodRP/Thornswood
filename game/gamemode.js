@@ -2427,6 +2427,15 @@ const TOOLS = {
 };
 
 /*
+  THE BENCH TRADES THAT NEED NO TOOL. Patrick, 15 Dec 2026: the Mage, whose
+  bench is the writing desk (tomes, #8434), needs no tool; #3162's rule that
+  each bench trade has its own tool holds for every other one. A row its
+  owner has no TOOLS entry for asks for nothing (benchToolKey), so this list
+  only says which trades are meant to be that way.
+*/
+const NO_TOOL_TRADES = ['mage'];
+
+/*
   NO TOOL IS HANDED OUT AGAIN. Until 21 September a seam, a block, a kiln or a
   plot handed a free tool to anybody with none, once every TOOL_AGAIN_HOURS
   (twelve), through offerTool. Patrick, that day: tools come from a smith, and
@@ -12564,6 +12573,10 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
+  // The cookpot's ale and white wine (#8422): their outputs carry Skyrim's
+  // MAG_FoodTypeAle and MAG_FoodTypeWine, which Build-RecipeTable.ps1 names
+  // families of their own. A drink is a meal's size.
+  'Ale': 'small', 'Wine': 'small',
   'Daggers': 'medium', 'Swords': 'medium', 'War axes': 'medium', 'Maces': 'medium', 'Bows': 'medium',
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',
@@ -76581,6 +76594,9 @@ module.exports = {
   var DONE_KEPT = 200;
   var NAME_EVERY_MS = 10000;
   var PACK_MOST = 400;
+  // Gold, Skyrim.esm's 0xF, by its base id as the other blocks count it, so
+  // no gold descriptor is named outside the one mint (tests/test-one-mint.js).
+  var GOLD_BASE = 0x0000000F;
 
   function llog() {
     var a = ['[thornswood staff live]'];
@@ -76660,7 +76676,10 @@ module.exports = {
     }
     if (!pid || !actor) { return { ok: false, said: 'Profile ' + pid + ' is not in the world.' }; }
     var prop = g.__thornswoodProperty;
-    var inv = read(actor, 'inventory') || { entries: [] };
+    // Read through mp.get by name, as every pack is (tests/test-one-mint.js).
+    var inv = null;
+    try { inv = mp.get(actor, 'inventory'); } catch (errInv) { inv = null; }
+    inv = inv || { entries: [] };
     var entries = Array.isArray(inv.entries) ? inv.entries : [];
     var pack = [];
     var gold = 0;
@@ -76671,7 +76690,7 @@ module.exports = {
       var base = Number(e.baseId) || 0;
       var record = '';
       try { record = String(mp.getDescFromId(base) || ''); } catch (err) { record = ''; }
-      if (record.toLowerCase() === 'f:skyrim.esm') { gold += count; }
+      if (base === GOLD_BASE) { gold += count; }
       var name = '';
       try { name = prop && typeof prop.itemName === 'function' ? String(prop.itemName(e) || '') : ''; } catch (err2) { name = ''; }
       pack.push({ name: name || record || 'something', record: record, count: count, worn: !!(e.worn || e.wornLeft) });

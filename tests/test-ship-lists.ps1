@@ -326,9 +326,10 @@ $rows = @(
     # The client runtime is ours only when its bytes are the recorded build
     # now (entry 128), which a made up file cannot be, so they have their own
     # checks below the removal side.
-    # Generated on each computer (#3715, #3919); packs carried them before.
-    @('Data\meshes\actors\character\behaviors\0_master.hkx', 'ship', 'out'),
-    @('Data\Scripts\FNIS.pex',                                'ship', 'out'),
+    # Built in the ship root and carried by every release since 14 Dec 2026
+    # (#4571); from #3715 until then each computer built them.
+    @('Data\meshes\actors\character\behaviors\0_master.hkx', 'ship', 'ship'),
+    @('Data\Scripts\FNIS.pex',                                'ship', 'ship'),
     # The folder names count only straight under Data, and BStarData only at
     # the top: a folder of the same name deeper down is not those rules'. Until
     # #1178 that made these three ours; they are loose files of somebody's

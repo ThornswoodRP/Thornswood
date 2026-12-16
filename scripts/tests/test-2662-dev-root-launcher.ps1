@@ -149,7 +149,7 @@ try {
         Yes '  after the folder is worked out, and before the Vortex refusal' ($rootAt -gt 0 -and $at -gt $rootAt -and $vortex -gt $at)
         # Ship builds no launcher since #4825; the first thing it builds from
         # the root is the animation and body files.
-        $version = $shipText.IndexOf("Head 'Animation and body files'")
+        $version = $shipText.IndexOf("Head 'Animation, body and outfit files'")
         Yes '  and before anything is built from the root, and no launcher is built at all' (
             $version -gt 0 -and $at -lt $version -and $shipText.IndexOf("'Build-Launcher.ps1')") -lt 0)
         Yes '  and the old refusal of every folder is gone from it' ($block.Extent.Text -notmatch 'if \(-not \(Test-Path \(Join-Path \$Root ''Launcher''\)\)\)')

@@ -203,6 +203,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/PluginRuleLoops.ps1",
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
