@@ -153,7 +153,7 @@
           'holds, and locks or unlocks one you hold. At a crop the same key claims the farm ' +
           'around it.',
         k.skills + ' lists what you hold and the rent owed. A Jarl, a steward, a guard or ' +
-          'somebody on a Court has an Office page on ' + k.skills + '. The offices are Discord ' +
+          'somebody on a Court has an Office tab on the Esc menu, which Escape opens. The offices are Discord ' +
           'roles, and the Jarl of a hold names its Court, its Steward and its Guards there.',
         'To let somebody sleep in a building you hold, look at them inside it and press ' +
           k.mold + '.',

@@ -370,7 +370,7 @@ ok('the card is drawn for staff only, with every term but the version', () => {
   deq(s.c.staffView(7).pending.changes, [{ term: 'charter', label: 'Who charters a ship hold', from: 'company', to: 'anyone' }]);
 });
 
-ok('the wiring: the Office page carries the card for staff, and its word is never a player\'s', () => {
+ok('the wiring: the Esc menu\'s Office tab carries the card for staff, and its word is never a player\'s', () => {
   function arrayOf(name) {
     const m = new RegExp('^const ' + name + ' = (\\[[\\s\\S]*?\\]);$', 'm').exec(modeLf);
     return m ? new Function('return ' + m[1])() : null;
@@ -380,7 +380,7 @@ ok('the wiring: the Office page carries the card for staff, and its word is neve
   assert.ok(/word === '\/companyterms' \|\|/.test(modeLf), 'the character block hands it to the property block');
   assert.ok(/if \(word === '\/companyterms'\) \{\s*\n\s*var companyTerms = g\['__thornswoodCompany'\];/.test(prop));
   assert.ok(/view\.company = \(staff && companyApi && companyApi\.staffView\) \? companyApi\.staffView\(pid\) : null;/.test(prop));
-  const ui = fs.readFileSync(path.join(__dirname, '../ui/thornswood-skills.js'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '../ui/thornswood-menu.js'), 'utf8');
   assert.ok(/if \(o\.company\) wrap\.appendChild\(officeCompany\(o\.company\)\);/.test(ui));
   assert.ok(/officeButton\('Confirm', '\/companyterms confirm ' \+ String\(Number\(p\.at\) \|\| 0\), 'Press again/.test(ui), 'confirm asks twice');
   assert.ok(/return '\/companyterms propose ' \+ pairs\.join\(' '\);/.test(ui));

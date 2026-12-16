@@ -88,7 +88,7 @@ _MOD_DID = {
     'inboxreopen': 'reopened inbox report %s',
     'inboxdelete': 'deleted inbox report %s',
     'uploaddelete': 'deleted upload %s',
-    # Staff at a building's door, from the Office page of K (#2551, Patrick,
+    # Staff at a building's door, from the Office tab of the Esc menu (#2551, Patrick,
     # 17 Oct): the why names the building and its hold, and the rent set.
     'evict': 'ended the claim of %s',
     # Staff ending one claim somebody holds with /unclaim (#7471): the why
@@ -101,9 +101,9 @@ _MOD_DID = {
     'roadbedroll': 'picked up a bedroll %s laid on the road',
     # A free building granted to somebody (#6894): the who is who got it.
     'grant': 'granted a building to %s',
-    # Rent handed over in person, marked paid on the Office page (#3895).
+    # Rent handed over in person, marked paid on the Office tab (#3895).
     'rentpaid': 'marked rent paid by %s',
-    # Staff on the world's card, the Office page of K (#513): the stage is
+    # Staff on the world's card, the Office tab of the Esc menu (#513): the stage is
     # the who, and the why says from where, to where, and the force.
     'worldpropose': 'proposed moving the world to %s',
     'worldconfirm': 'confirmed moving the world to %s',
@@ -112,12 +112,12 @@ _MOD_DID = {
     'companypropose': 'proposed changes to %s',
     'companydrop': 'dropped proposed changes to %s',
     'companyconfirm': 'confirmed changes to %s',
-    # Staff on the crafting card, the Office page of K (#3167): the why says
+    # Staff on the crafting card, the Office tab of the Esc menu (#3167): the why says
     # which rank from what to what, or what was given back and why.
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
-    # Staff on Who is down, the Office page of K (#6409): the why says where
+    # Staff on Who is down, the Office tab of the Esc menu (#6409): the why says where
     # the person lay, and for a held or run clock the time it had; the
     # downed minutes name nobody, and the why says from what to what.
     'downup': 'stood up %s, who was down',
@@ -125,6 +125,9 @@ _MOD_DID = {
     'downhold': 'held the downed clock of %s',
     'downrun': 'let the downed clock of %s run again',
     'downminutes': 'changed the downed clock',
+    # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
+    # package, 14 Dec 2026): names nobody, and the why lists each change.
+    'settings': 'changed the game settings',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',

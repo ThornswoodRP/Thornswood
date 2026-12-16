@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js'];
+                    'thornswood-menu.js', 'thornswood-dungeons.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -2778,7 +2778,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', dungeons: 'thornswoodDungeons'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
   };
 
   T.claimFocus = function (who, on) {
@@ -9440,6 +9440,89 @@
     */
   }));
 
+  // ------------------------------------------------------- the Esc menu --
+  /*
+    ESCAPE OPENS THE ESC MENU (the Server Mechanics package's admin panels;
+    Patrick, 14 Dec 2026: "A new Esc menu, as in the package", replacing the
+    K panel's Office page). thornswood-menu.js is the menu; this is how
+    Escape reaches it.
+
+    ONLY FOR SOMEBODY IT HAS A TAB FOR. The page says 'menu:has 1' when it
+    holds a tab (an office of a hold, or staff's) and 'menu:has 0' when not.
+    Everybody else's Escape is Skyrim's, untouched.
+
+    THE GAME NEVER SEES THAT ESCAPE. Escape goes down as the game's 'Pause',
+    which its menu opener turns into the Journal Menu's System page before
+    any plugin hears the key. So while the menu has a tab, Escape as 'Pause'
+    is on the client's list of keys the menu opener does not see
+    (setMenuOpenKeyBlocked, the fork's MenuOpenKeyBlocks, #1016), the same
+    list J is on, and never while one of the game's own menus is up
+    (KEYBOARD_MENUS): there Escape closes that menu as always.
+
+    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it,
+    and so does its Skyrim's menu button; either says so ('menu:escape',
+    'menu:skyrim'), and for ESC_PASS_MS after it the key is let go, so the
+    next Escape opens the System page (settings, quit) the game's own way.
+    The press that uses the pass ends it.
+
+    Not while a panel of ours holds the keyboard (it has Escape itself), the
+    cursor was handed over with F6, or the page has focus.
+
+    This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
+    which runs it against a pretend game. Moving the markers moves the test.
+  */
+  // >>> esc menu: begin >>>
+  const ESC_PASS_MS = 5000;
+  let escMenuIn = false;     // the menu page said ready
+  let escMenuHas = false;    // and that it has a tab for this person
+  let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escKeyKept = null;
+  let escKeySaid = false;
+
+  function keepEscKey(on) {
+    if (escKeyKept === on) { return; }
+    escKeyKept = on;
+    try { sp.setMenuOpenKeyBlocked('Pause', ESC, on, KEYBOARD_MENUS); }
+    catch (err) {
+      if (!escKeySaid) { escKeySaid = true; say('Esc menu: the client could not keep Escape from the game: ' + err); }
+    }
+  }
+
+  sp.on('update', guard('esc menu key kept', () => {
+    keepEscKey(escMenuIn && escMenuHas && !!T.ready && Date.now() >= escPassUntil);
+  }));
+
+  sp.on('browserMessage', guard('esc menu', (event) => {
+    const a = event && event.arguments;
+    if (!a || a[0] !== 'thornswood-front') { return; }
+    const what = String(a[1] || '');
+    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); return; }
+    if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
+    if (what === 'menu:has 1' || what === 'menu:has 0') {
+      escMenuIn = true;
+      escMenuHas = what === 'menu:has 1';
+      log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
+      return;
+    }
+    if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+  }));
+
+  // From the key handler, for Escape: true when it opened the menu.
+  function escMenuPress(e) {
+    if (!escMenuIn || !escMenuHas) { return false; }
+    if (e.userEventName && e.userEventName !== 'Pause') { return false; }
+    if (escPassUntil && Date.now() < escPassUntil) { escPassUntil = 0; return false; }
+    escPassUntil = 0;
+    if (anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    try { if (sp.browser.isFocused()) { return false; } } catch (err) { return false; }
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
+    return true;
+  }
+  // <<< esc menu: end <<<
+
   // ------------------------------------------------ J is our journal alone --
   /*
     J OPENS OUR JOURNAL AND NOTHING ELSE.
@@ -10469,6 +10552,8 @@
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
+    // Escape in the world opens the Esc menu for somebody it has a tab for (escMenuPress).
+    if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
 

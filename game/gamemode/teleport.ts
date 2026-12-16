@@ -485,17 +485,28 @@
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
       }
 
+      /*
+        A site issued after the frozen set goes by its name and its code, as
+        its key does (#8931): 591 of them are gates the plugins never named,
+        and the code is what tells one from the next. It was part of the
+        name itself until the claim prompt showed it to everybody.
+      */
+      var tpName = function (bld) {
+        var n = String(BUILDING_NAME[bld]);
+        return Object.prototype.hasOwnProperty.call(BUILDING_CODE, bld) ? n + ', site ' + BUILDING_CODE[bld] : n;
+      };
+
       // How many buildings share each name.
       var shared = {};
       for (var b1 in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b1)) { continue; }
-        var n1 = String(BUILDING_NAME[b1]).toLowerCase();
+        var n1 = tpName(b1).toLowerCase();
         shared[n1] = (shared[n1] || 0) + 1;
       }
 
       for (var b in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b)) { continue; }
-        var name = String(BUILDING_NAME[b]);
+        var name = tpName(b);
         var base = name.toLowerCase();
         var key = base;
         var shown = name;

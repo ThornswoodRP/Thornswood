@@ -347,7 +347,7 @@ function give(a, desc, n) { box.addItem(a, desc, n); }
   fs.writeFileSync(path.join(pdir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
   const pbox = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {},
     idOf: idOf, notify: function () { }, say: function () { }, guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { }, log: function () { },
     addItem: box.addItem, takeItem: box.takeItem

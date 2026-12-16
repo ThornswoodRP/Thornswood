@@ -403,7 +403,7 @@
     return officesIn(load(), n);
   };
   /*
-    Everybody who holds one office of one hold, for the Jarl's Office page:
+    Everybody who holds one office of one hold, for the Jarl's Office tab:
     one row per Discord account, with every profile of it the list knows, so
     the page can name whichever of its characters is in the world.
   */

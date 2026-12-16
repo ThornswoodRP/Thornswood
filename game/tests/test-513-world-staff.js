@@ -41,6 +41,8 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
 const ui = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
+// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
+const menuUi = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-menu.js'));
 const stagesFile = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'war-stages.json')));
 
 let pass = 0, fail = 0;
@@ -101,7 +103,7 @@ attempt('the wiring', function () {
       /if \(word === '\/world'\) \{[\s\S]{0,200}worldStage\.command\(parts, actorId, profileId, toProfile, cmd\)/.test(propBlock));
   const cmdSrc = slice(worldBlock, '  function command(parts, actorId, profileId, toProfile, cmd) {', '\n  }\n') || '';
   const strings = (cmdSrc.match(/'(?:[^'\\]|\\.)*'/g) || []).join(' ');
-  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /Office page of K/.test(strings));
+  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /Office tab of the Esc menu/.test(strings));
   yes('R4 it asks the staff block for proof and writes the staff log, like the #2551 buttons',
       /log\.unproven\(cmd, pid\)/.test(cmdSrc) && /__thornswoodIsStaff/.test(worldBlock) &&
       ['worldpropose', 'worldconfirm', 'worlddrop'].every(function (d) { return cmdSrc.indexOf("log.record('" + d + "'") >= 0; }));
@@ -346,7 +348,7 @@ attempt('the server', function () {
   yes('W18 a new proposal takes the place of the one waiting, and the log says which',
       pending(s).id === 'peace' && /in place of the proposal to test-landing/.test(rrec[5]));
   press(s, ALICE, '/world');
-  yes('W19 a line with nothing after it says where to go, not what to type', /Office page of K/.test(said()) && !/\/world/.test(said()));
+  yes('W19 a line with nothing after it says where to go, not what to type', /Office tab of the Esc menu/.test(said()) && !/\/world/.test(said()));
 
   // It all survives a restart, but who proposed: the file never had it.
   s = boot(true);
@@ -386,6 +388,8 @@ attempt('the K panel', function () {
     n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
     n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
+    n.addEventListener = function () { };
+    n.focus = function () { };
     return n;
   }
   const docu = {
@@ -399,7 +403,8 @@ attempt('the K panel', function () {
       } });
       return n;
     },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
+    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
+    addEventListener: function () { }
   };
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function () { } },
@@ -407,16 +412,22 @@ attempt('the K panel', function () {
   const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
   vm.createContext(box);
   vm.runInContext(ui, box, { filename: 'thornswood-skills.js' });
+  vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' });
+  const menu = win.thornswoodMenu;
   const api = win.thornswoodSkills;
   yes('K0 the K panel runs in a stand-in document', !!api);
-  const root = docu.body.children[0];
-  const nav = root._q['.nav'], body = root._q['.body'];
+  // The Esc menu, built the first time it opens; goOffice opens it again as Escape would.
+  menu.setOffice({ staff: true });
+  menu.open();
+  const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
+  const nav = mroot.children[1], body = mroot.children[2];
   const all = function (n, out) { out = out || []; out.push(n); (n.children || []).forEach(function (c) { all(c, out); }); return out; };
   const buttons = function (text) { return all(body).filter(function (n) { return n.className === 'stop' && n.textContent === text; }); };
   const goOffice = function () {
-    const r = nav.children.filter(function (x) { return /navrow/.test(x.className) && x.children[0].textContent === 'Office'; })[0];
+    if (!menu.isOpen()) { menu.open(); }
+    const r = nav.children.filter(function (x) { return x._text === 'Office'; })[0];
     if (r) { r.onclick(); }
-    return r;
+    return nav.children.filter(function (x) { return x._text === 'Office'; })[0];
   };
   const base = { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0 };
   const show = function (v) { api.setData(null, { panel: Object.assign({}, base, { officePage: v }) }); };

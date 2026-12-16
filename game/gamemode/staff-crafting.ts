@@ -1,7 +1,7 @@
 // ==== thornswood staff crafting ====
 /*
   STAFF CRAFTING TOOLS, ON THE OFFICE PAGE OF K (#3167). Patrick, 22 Oct
-  2026, on his report page: in game, on the K panel's Office page, and not
+  2026, on his report page: in game, on the Esc menu's Office tab, and not
   commands. Three tools, for one person in the world that the staff member
   picks on the card:
 
@@ -180,7 +180,7 @@
   }
 
   // ------------------------------------------------------------- the card --
-  /** The Office page's crafting card for this staff member, or null when the tools are not running. */
+  /** The Office tab's crafting card for this staff member, or null when the tools are not running. */
   function staffView(staffPid) {
     var pid = Number(staffPid) || 0;
     var r = rules();
@@ -321,7 +321,7 @@
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office page of K picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
     return true;
   }
 

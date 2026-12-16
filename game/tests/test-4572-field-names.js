@@ -53,11 +53,13 @@ function audit(p,label,minimum){
   yes('the real board exposes its post form action',!!make);if(make){make.click();audit(p,'notice board post form',3);}
 }
 {
-  const p=page('skills'),api=p.win.thornswoodSkills;
+  // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
+  const p=page('skills'),api=p.win.thornswoodSkills;p.run('menu',fs.readFileSync(path.join(uiRoot,'thornswood-menu.js'),'utf8'));const menu=p.win.thornswoodMenu;
   api.setData(null,{panel:{class:'hunter',profession:'smith',half:'edgewright',ranks:{},tree:{},points:0,
     officePage:{staff:true,door:{name:'A house',by:'Brenna',ours:true,staff:true,owing:[{pid:12,name:'Corvin',owed:20}]},
       company:{fields:[{key:'fee',label:'Haul fee',kind:'percent',value:10}]},craft:{them:{pid:12,name:'Corvin',ranks:[]}}}}});api.open();
-  const office=p.doc.querySelectorAll('.navrow').find(n=>n.textContent.includes('Office'));yes('the real K navigation exposes Office',!!office);if(office){office.click();audit(p,'Office staff forms',7);}
+  menu.open();const office=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='office');yes('the real Esc menu exposes the Office tab',!!office);if(office){office.click();audit(p,'Office staff forms',7);}
+  menu.close();
   api.contractWith({id:12,name:'Brenna'});audit(p,'contract terms',1);
 }
 for(const name of ['box','stall']){

@@ -124,7 +124,7 @@ const mp = {
 };
 const ctx = {
   console: { log: function () { }, error: function () { } }, require: require, mp: mp, Date: FakeDate,
-  BUILDING_BY_DOOR: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {}, idOf: idOf,
+  BUILDING_BY_DOOR: {}, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {}, idOf: idOf,
   guard: function (n, f) { return f; },
   setInterval: function () { return 1; }, clearInterval: function () { },
   notify: function () { }, say: function () { }, log: function () { },
