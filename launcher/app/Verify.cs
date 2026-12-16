@@ -259,11 +259,20 @@ namespace Thornswood
             }
             HashSet<string> restorable = OwnGame.RestorablePlugins(cfg, missingOnDisk);
             var missingSet = new HashSet<string>(missingOnDisk, StringComparer.OrdinalIgnoreCase);
+            // The free Creation Club plugins the list names (LoadOrder.FreeCreation,
+            // Patrick, 14 and 15 Dec 2026) are Skyrim's own files: never Vortex's
+            // or the release's, so they come from the Steam copy or from Steam.
+            Dictionary<string, string> freeFrom = OwnGame.FreeCreationSources(missingOnDisk);
 
             foreach (string p in want)
             {
                 if (haveSet.Contains(p)) continue;
                 if (NotMadeYet(p, issues)) continue;
+                if (missingSet.Contains(p) && LoadOrder.IsFreeCreation(p))
+                {
+                    issues.Add(FreeCreationMissing(p, freeFrom));
+                    continue;
+                }
                 bool onDisk = !missingSet.Contains(p);
                 string fixDoes = null;
                 if (onDisk)
@@ -301,6 +310,11 @@ namespace Thornswood
             {
                 if (!haveSet.Contains(p) || !missingSet.Contains(p)) continue;
                 if (NotMadeYet(p, issues)) continue;
+                if (LoadOrder.IsFreeCreation(p))
+                {
+                    issues.Add(FreeCreationMissing(p, freeFrom));
+                    continue;
+                }
                 string fixDoes = restorable.Contains(p)
                     ? "Fix puts it back from Vortex's copy."
                     : ServedByServer(cfg, p)
@@ -314,7 +328,8 @@ namespace Thornswood
             }
 
             // An Anniversary owner's Creation Club plugins that take no place in
-            // the order are not counted here (#479, LoadOrder.NotInBuild). Nor
+            // the order are not counted here (#479, LoadOrder.NotInBuild), and
+            // a free one this build's list names is part of the build. Nor
             // is a plugin the server's served list names, which is ours: a server ahead
             // of this build's list names it, Fix put it in the server's place
             // (PutInServerOrder), and the next release's list carries it.
@@ -1036,6 +1051,28 @@ namespace Thornswood
             catch (LastPlugin.CannotMake ex) { why = Failure.Plain(ex, null); notEnglish = ex.NotEnglish; return false; }
             catch (IOException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
             catch (UnauthorizedAccessException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
+        }
+
+        /// <summary>
+        /// One of the four free Creation Club plugins (LoadOrder.FreeCreation)
+        /// that this build's list names and Thornswood's folder does not have.
+        /// It is Skyrim's own file, so Fix copies it from the Steam copy when
+        /// that holds it as 1.6.1170's own (OwnGame.PlaceFreeCreations), and
+        /// otherwise only Steam can put it back, which the issue says plainly.
+        /// </summary>
+        static Issue FreeCreationMissing(string p, Dictionary<string, string> from)
+        {
+            string at;
+            bool fixable = OwnGame.Active && from != null && from.TryGetValue(p, out at) && at != null;
+            Issue i = Issue.Of(IssueKind.Plugins,
+                p + " is one of Skyrim's own free Creation Club files, and it is not in Thornswood's game folder" +
+                (fixable ? "." : ", and your Steam copy of Skyrim does not have Skyrim 1.6.1170's own copy of it."),
+                fixable ? "Fix copies it from your Steam copy of Skyrim." : null,
+                OwnGame.VerifyInSteam, true);
+            i.Absent = true;
+            i.FileMissing = true;
+            i.Plugin = p;
+            return i;
         }
 
         static bool NotMadeYet(string p, List<Issue> issues)
