@@ -39530,12 +39530,12 @@ module.exports = {
     geometry: function () { return false; } // sp.checkDungeonGeometry is a client native; see the header
   };
 
-  if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { } }
+  if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { try { log('[dungeons] the last load did not stop cleanly:', e); } catch (eLog) { /* no log to say it in */ } } }
 
   function dlog() {
     var a = ['[dungeons]'];
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
-    try { log.apply(null, a); } catch (e) { try { console.log(a.join(' ')); } catch (e2) { } }
+    try { log.apply(null, a); } catch (e) { try { console.log(a.join(' ')); } catch (e2) { /* neither log takes it: nowhere left to say it */ } }
   }
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
@@ -39813,7 +39813,7 @@ module.exports = {
   var store = g.__thornswoodDungeonStore || null;
   function privFile(name) {
     var priv = 'private';
-    try { var st = mp.getServerSettings(); if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; } } catch (e) { }
+    try { var st = mp.getServerSettings(); if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; } } catch (e) { dlog('the server settings did not read, so the file is in private:', e); }
     return priv.replace(/[\\/]+$/, '') + '/' + name;
   }
   function fsOf() { try { return typeof require === 'function' ? require('fs') : null; } catch (e) { return null; } }
@@ -39848,7 +39848,7 @@ module.exports = {
     var doc = { version: 1, revision: store.revision + 1, savedAt: new Date().toISOString(), content: store.content,
       definitions: Array.from(engine.definitions.values()), runs: Array.from(engine.runs.values()) };
     var file = privFile(FILE), fs = fsOf();
-    if (fs) { var dir = file.slice(0, file.lastIndexOf('/')); if (dir) { try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { } } }
+    if (fs) { var dir = file.slice(0, file.lastIndexOf('/')); if (dir) { try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { dlog('the private folder could not be made, so the write below says why:', e); } } }
     mp.writeFileWhole(file, JSON.stringify(doc));
     store.revision = doc.revision;
   }
@@ -39883,11 +39883,11 @@ module.exports = {
         try { if (typeof mp.setNpcDifficultyTier === 'function') { mp.setNpcDifficultyTier(ref, state.tier || 1); } } catch (eT) { dlog('tier not set on', ref.toString(16) + ':', eT); }
         if (ENGINE.combat()) { mp.setNpcCombatStats(ref, JSON.stringify(state.stats)); }
         if (state.healthRatio < 1) {
-          try { mp.set(ref, 'percentages', { health: Math.max(0.05, state.healthRatio), magicka: 1, stamina: 1 }); } catch (eH) { }
+          try { mp.set(ref, 'percentages', { health: Math.max(0.05, state.healthRatio), magicka: 1, stamina: 1 }); } catch (eH) { dlog('the health kept for', ref.toString(16), 'was not set, so it comes back whole:', eH); }
         }
         return { id: ref, instance: instance };
       } catch (e) {
-        try { mp.destroyActor(ref); } catch (e2) { }
+        try { mp.destroyActor(ref); } catch (e2) { dlog('a spawn that failed could not be taken away:', Number(ref).toString(16), e2); }
         throw e;
       }
     },
@@ -39900,7 +39900,7 @@ module.exports = {
     },
     destroy: function (id, instance, expected) {
       if (!id || !matches(id, instance, expected)) { return; }
-      if (typeof removeSpawned === 'function') { removeSpawned(id); } else { try { mp.destroyActor(id); } catch (e) { } }
+      if (typeof removeSpawned === 'function') { removeSpawned(id); } else { try { mp.destroyActor(id); } catch (e) { dlog('could not take away the dungeon enemy', Number(id).toString(16) + ':', e); } }
     }
   };
 
@@ -39991,7 +39991,7 @@ module.exports = {
       var cur = null;
       try { cur = mp.get(id, SUPPRESSED_MARK) || null; } catch (e) { cur = null; }
       if (cur && (cur.dungeonId !== d.id || cur.sourceHash !== d.sourceHash)) { throw new Error('A placed actor belongs to a different dungeon'); }
-      if (!cur) { var was = false; try { was = !!mp.get(id, 'isDisabled'); } catch (e2) { } mp.set(id, SUPPRESSED_MARK, { version: 1, dungeonId: d.id, sourceHash: d.sourceHash, disabled: was }); }
+      if (!cur) { var was = false; try { was = !!mp.get(id, 'isDisabled'); } catch (e2) { dlog('could not read whether', Number(id).toString(16), 'was off; it comes back on:', e2); } mp.set(id, SUPPRESSED_MARK, { version: 1, dungeonId: d.id, sourceHash: d.sourceHash, disabled: was }); }
       mp.set(id, 'isDisabled', true);
     });
   }
@@ -40292,7 +40292,7 @@ module.exports = {
           run.error = String(e && e.message || e).slice(0, 1000);
           run.status = 'faulted';
           this.report(e, id);
-          try { persist(); } catch (e2) { }
+          try { persist(); } catch (e2) { dlog('the failed run was not written; it is failed in memory until the next write:', e2); }
         }
       }
       deaths.forEach(function (k) { self.deaths.delete(k); });
@@ -40447,7 +40447,7 @@ module.exports = {
   function where(actorId) {
     var cell = cellOf(actorId), pos = posOf(actorId);
     if (!cell || !pos) { throw new Error('The server cannot read where you stand.'); }
-    var rot = [0, 0, 0]; try { var r = mp.get(actorId, 'angle'); if (vector(r)) { rot = [0, 0, r[2]]; } } catch (e) { }
+    var rot = [0, 0, 0]; try { var r = mp.get(actorId, 'angle'); if (vector(r)) { rot = [0, 0, r[2]]; } } catch (e) { dlog('could not read which way', Number(actorId).toString(16), 'faces; the point faces north:', e); }
     return { cell: cell, pos: pos, rot: rot };
   }
   function themeOf(d) {
@@ -40900,7 +40900,7 @@ module.exports = {
       var sig = v ? JSON.stringify([v.dungeonId, v.tier, v.defeated, v.total, v.status, v.cooldownEndsAt]) : '';
       if ((zone.sig[p.id] || '') === sig) { return; }
       zone.sig[p.id] = sig;
-      try { mp.set(p.id, ZONE_PROPERTY, { sequence: ++zone.seq, payload: payload }); } catch (e) { }
+      try { mp.set(p.id, ZONE_PROPERTY, { sequence: ++zone.seq, payload: payload }); } catch (e) { zone.sig[p.id] = ''; dlog('the zone title was not sent to', Number(p.id).toString(16) + '; it is sent again next tick:', e); }
     });
     Object.keys(zone.sig).forEach(function (k) { if (!seen[k]) { delete zone.sig[k]; } });
   }
@@ -41052,8 +41052,8 @@ module.exports = {
       '})();'
     ].join('\n');
   }
-  try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { }
-  try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { }
+  try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
+  try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
   var alive = true;
   function tickOnce(now) {
@@ -41071,7 +41071,7 @@ module.exports = {
     }
     pushZones(players, now);
   }
-  if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { } }
+  if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the last load\'s clock did not stop:', e); } }
   g.__thornswoodDungeonsTimer = setInterval(function () {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
@@ -41086,7 +41086,7 @@ module.exports = {
     ACTOR_MARK: ACTOR_MARK, TOP_TIER: TOP_TIER, MAX_OWN: MAX_OWN,
     shutdown: function () {
       alive = false;
-      if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { } g.__thornswoodDungeonsTimer = null; }
+      if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the clock did not stop:', e); } g.__thornswoodDungeonsTimer = null; }
       engine.detach();
       g.__thornswoodDungeonStore = null;
     }
