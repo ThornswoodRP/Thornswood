@@ -57,6 +57,23 @@ try {
     Yes 'a file the build does not make is named (a stale zip''s font, #1317)' (@($bad | Where-Object { $_ -eq 'DINPro.ttf is not in the recorded build' }).Count -eq 1)
     Yes 'a file the build makes that is missing is named' (@($bad | Where-Object { $_ -eq 'a1b2.svg, which the build makes, is missing' }).Count -eq 1)
 
+    # ---- the npm packages a development build names (#3751), in both of
+    # webpack's ways of naming a module: 5.94 put a colon after the name, and
+    # 5.113 leaves it out where the target has method shorthand (#5015)
+    $colon = Join-Path $tmp 'colon.js'
+    $short = Join-Path $tmp 'short.js'
+    Put $colon ("(() => {`n/***/ ""./node_modules/react/index.js"":`n/***/ ((module) => {`n`n/***/ }),`n`n/***/ ""./node_modules/css-loader/dist/cjs.js!./src/a.scss"":`n/***/ ((module) => {`n`n/***/ }),`n`n/***/ ""./src/index.tsx"":`n/***/ ((module) => {`n`n/***/ })`n})();")
+    Put $short ("(() => {`n/***/ ""./node_modules/react/index.js""`n(module) {`n`n/***/ },`n`n/***/ ""./node_modules/css-loader/dist/cjs.js!./src/a.scss""`n(module) {`n`n/***/ },`n`n/***/ ""./src/index.tsx""`n(module) {`n`n/***/ }`n})();")
+    $fromColon = Get-ThornswoodBundlePackages $colon
+    $fromShort = Get-ThornswoodBundlePackages $short
+    Yes 'a build that names its modules with a colon gives its packages' (($fromColon -join '|') -eq 'node_modules/react')
+    Yes 'and one that names them without (webpack 5.113, #5015) gives the same' (($fromShort -join '|') -eq ($fromColon -join '|'))
+    $prod = Join-Path $tmp 'prod.js'
+    Put $prod '(()=>{var e={1:e=>{}};})();'
+    $threw = $false
+    try { $null = Get-ThornswoodBundlePackages $prod } catch { $threw = $true }
+    Yes 'a production build, which names no module, still stops it' $threw
+
     # ---- the committed record
     $rec = Read-ThornswoodFrontRecord
     $pin = ((& git -C $repo ls-tree HEAD engine/skymp) -split '\s+')[2]

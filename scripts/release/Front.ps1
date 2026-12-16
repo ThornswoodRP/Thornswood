@@ -132,8 +132,11 @@ function Get-ThornswoodFrontProblems($Files, $Record) {
 # which: the @license comments some of them leave in it were the only notice,
 # and a minifier setting drops those. The front is webpack's development
 # build, which names every module it holds on a line of its own,
-# /***/ "<loaders>!<path>":, so the packages are read from build.js itself,
-# and each one's licence from the folder webpack took it from.
+# /***/ "<loaders>!<path>", so the packages are read from build.js itself,
+# and each one's licence from the folder webpack took it from. The colon
+# after the name is there only where the target has no object method
+# shorthand: webpack 5.94 always wrote it, and 5.113, which the fork's
+# front builds with since #5015, leaves it out for a web target.
 
 # The folders, under the folder the front was built in, of the npm packages
 # in a development build. A bundle that names no module (a production build)
@@ -142,7 +145,7 @@ function Get-ThornswoodBundlePackages([string]$Bundle) {
     $dirs = New-Object 'System.Collections.Generic.SortedSet[string]' ([StringComparer]::Ordinal)
     $modules = 0
     foreach ($line in [IO.File]::ReadLines($Bundle)) {
-        if ($line -notmatch '^/\*\*\*/ "(.+)":\s*$') { continue }
+        if ($line -notmatch '^/\*\*\*/ "(.+)":?\s*$') { continue }
         $modules++
         $id = $Matches[1]
         $res = $id.Substring($id.LastIndexOf('!') + 1)
