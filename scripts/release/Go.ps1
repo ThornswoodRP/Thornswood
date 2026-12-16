@@ -203,11 +203,17 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
 # otherwise stay in the game folder Ship packs from, and every release would
 # keep it on every install. The game's browser has no H.264, so the .mp4 copy
 # of the loop never played and is no longer copied (#4732).
+#
+# Only pictures and video: the Esc menu's page is
+# thornswood-menu.js (#9168), and taking every thornswood-menu.* file took
+# it out of build-1.3.214, so Escape never found its menu on Dev.
 function Remove-RetiredMenuArt([string]$UiDir, [string[]]$Keep) {
   $out = New-Object System.Collections.Generic.List[string]
+  $artKinds = @('.mp4', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif')
   if (-not (Test-Path -LiteralPath $UiDir -PathType Container)) { return @($out) }
   foreach ($s in @(Get-ChildItem -LiteralPath $UiDir -File -Filter 'thornswood-menu.*' -EA SilentlyContinue)) {
     if ($Keep -contains $s.Name) { continue }
+    if ($artKinds -notcontains $s.Extension.ToLowerInvariant()) { continue }
     Remove-Item -LiteralPath $s.FullName -Force
     $out.Add($s.FullName)
   }
