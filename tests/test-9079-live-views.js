@@ -32,6 +32,19 @@
        refused, a look's pack goes only to whoever asked, the turn is told to
        come back sooner while the page is open, and who is speaking comes
        from the voice service on this machine.
+    D  give, heal, teleport, freeze and unfreeze from the page (Patrick, 16
+       Dec 2026), against the whole of game\gamemode.js in the stand-in
+       server: each done by the in-game word's own doer (the /give lookup,
+       /heal's whole body and the down, /tp's findPlace or another person,
+       the restraint book), telling the person the same words and writing
+       the same moderation.log row marked from the site; and each refused
+       in words: a rank the site or this server's own list does not give
+       (an admin for a heal), an account the list does not name, a
+       character of your own account, somebody not in the world, an item
+       or a place that names nothing or several things, a count out of
+       range, the same person as the destination, and unfreezing somebody
+       not frozen. B and C hold the new asks to their shape and gate a heal
+       to admins on the site as well.
 
   Nothing leaves the machine and every copy is under the temp folder.
 */
@@ -276,6 +289,197 @@ if (loaded && L && S) {
       !!live.cleanLiveAsk({ server: 'x', act: 'kick', pid: 1 }).error &&
       !!live.cleanLiveAsk({ server: 'main', act: 'announce', text: '' }).error &&
       !live.cleanLiveAsk({ server: 'main', act: 'announce', text: 'hello' }).error);
+
+  // Give, heal, teleport, freeze and unfreeze (Patrick, 16 Dec 2026).
+  const c = (o) => live.cleanLiveAsk(Object.assign({ server: 'main', pid: 2002 }, o));
+  yes('B the new acts are known, and a heal is the admins\'', ['give', 'heal', 'teleport', 'freeze', 'unfreeze'].every((a) => live.ACTS.indexOf(a) >= 0) &&
+      live.ADMIN_ACTS.join() === 'heal');
+  const g1 = c({ act: 'give', item: '  Iron Ingot ', count: 5 });
+  yes('B a give keeps its item and count', !g1.error && g1.item === 'Iron Ingot' && g1.count === 5 && g1.place === '' && g1.toPid === 0);
+  yes('B a give with no item, an item past 100 characters, or a count that is not 1 to 100000 is refused in words',
+      /what to give/.test(c({ act: 'give', item: ' ', count: 1 }).error || '') &&
+      /at most 100/.test(c({ act: 'give', item: 'x'.repeat(101), count: 1 }).error || '') &&
+      !c({ act: 'give', item: 'x'.repeat(100), count: 1 }).error &&
+      [0, -1, 1.5, 100001, 'five', undefined].every((n) => /1 to 100000/.test(c({ act: 'give', item: 'iron ingot', count: n }).error || '')) &&
+      !c({ act: 'give', item: 'iron ingot', count: 100000 }).error);
+  const t1 = c({ act: 'teleport', place: 'hall of valor' });
+  const t2 = c({ act: 'teleport', toPid: 555, toName: 'Lore\'s own' });
+  yes('B a teleport keeps a place, or another person', !t1.error && t1.place === 'hall of valor' && t1.toPid === 0 &&
+      !t2.error && t2.toPid === 555 && t2.toName === 'Lore\'s own' && t2.place === '');
+  yes('B a teleport with nowhere, a place past 120 characters, both, the same person, or a bad profile is refused in words',
+      /where to send/.test(c({ act: 'teleport' }).error || '') &&
+      /at most 120/.test(c({ act: 'teleport', place: 'p'.repeat(121) }).error || '') &&
+      !c({ act: 'teleport', place: 'p'.repeat(120) }).error &&
+      /not both/.test(c({ act: 'teleport', place: 'whiterun', toPid: 555 }).error || '') &&
+      /same person/.test(c({ act: 'teleport', toPid: 2002 }).error || '') &&
+      /profile number/.test(c({ act: 'teleport', toPid: -3 }).error || ''));
+  yes('B a heal, a freeze and an unfreeze need only the person', ['heal', 'freeze', 'unfreeze'].every((a) => !c({ act: a }).error) &&
+      ['heal', 'freeze', 'unfreeze', 'give', 'teleport'].every((a) => /profile number/.test(c({ act: a, pid: 0 }).error || '')));
+  const t3 = 2000000;
+  const gRow = live.askLive(g1, { id: '522222222222222222', name: 'Lore', dev: true, admin: false }, t3);
+  const hRow = live.askLive(c({ act: 'heal' }), { id: '511111111111111111', name: 'Owner', dev: true, admin: true }, t3);
+  const tRow = live.askLive(t2, { id: '511111111111111111', name: 'Owner', dev: true, admin: true }, t3);
+  const handedNew = live.liveTurn('main', { people: [], done: [] }, t3 + 10).waiting;
+  const hg = handedNew.find((a) => a.id === gRow.id), hh = handedNew.find((a) => a.id === hRow.id), ht = handedNew.find((a) => a.id === tRow.id);
+  yes('B the game server is handed the item, the count, the place or person, and the rank the site read, never the page\'s',
+      !!hg && hg.item === 'Iron Ingot' && hg.count === 5 && hg.byRank === 'staff' &&
+      !!hh && hh.byRank === 'admin' && !!ht && ht.toPid === 555 && ht.toName === 'Lore\'s own' &&
+      live.askLive(Object.assign({}, g1, { byRank: 'admin' }), { id: '5', name: 'x', dev: true }, t3).byRank === 'staff');
+  live.liveTurn('main', { people: [], done: handedNew.map((a) => ({ id: a.id, ok: true, said: 'done' })) }, t3 + 20);
+}
+
+// ---- D: give, heal, teleport, freeze and unfreeze, in the whole gamemode -------
+{
+  const standIn = require('./stand-in-server.js');
+  const sw = standIn.world({ name: '9079-live-acts', settings: { thornswoodServer: 'main' } });
+  const AELA = 9101, BJ = 9102, SE = 9103;
+  const OWNER = '599999999999999999', STAFFONLY = '588888888888888888', PLAYER = '544444444444444444';
+  const A1 = sw.person(0xff009101, { profileId: AELA, name: 'Aela', cell: '3c:Skyrim.esm', pos: [1000, 0, 0] });
+  const B1 = sw.person(0xff009102, { profileId: BJ, name: 'Bjorn', cell: '3c:Skyrim.esm', pos: [5000, 0, 0] });
+  yes('D the whole gamemode loads in the stand-in server', sw.boot());
+  if (sw.loaded()) {
+    [A1, B1].forEach(sw.arrive);
+    // The door's list as the site writes it: Owner's account is an admin's,
+    // the staff member's is staff but not an admin, Bjorn's is a player's.
+    sw.writePrivate('allowed.json', { enforce: false, profiles: [AELA, BJ, SE], devProfiles: [AELA, SE], adminProfiles: [AELA],
+      people: [{ id: OWNER, profiles: [AELA] }, { id: STAFFONLY, profiles: [SE] }, { id: PLAYER, profiles: [BJ] }] });
+    sw.run(31000);
+    const G = sw.box();
+    const LV = G.__thornswoodStaffLive;
+    const MOD = path.join(sw.dir, 'for-bot', 'moderation.log');
+    const rows = () => { try { return fs.readFileSync(MOD, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (e) { return []; } };
+    const AS_OWNER = { byName: 'Patrick', byId: OWNER, byRank: 'admin' };
+    const AS_STAFF = { byName: 'Lore', byId: STAFFONLY, byRank: 'staff' };
+    let n = 0;
+    const doIt = (o, by) => LV.doAsk(Object.assign({ id: 'd' + (++n) }, by || AS_OWNER, o));
+    const at = (a) => JSON.stringify([sw.row(a).worldOrCellDesc, sw.row(a).pos]);
+    yes('D the door\'s list gives each account its rank, and none for an account it does not name',
+        G.__thornswoodAccountRank(OWNER) === 'admin' && G.__thornswoodAccountRank(STAFFONLY) === 'staff' &&
+        G.__thornswoodAccountRank(PLAYER) === '' && G.__thornswoodAccountRank('500000000000000000') === null);
+
+    // give
+    let r0 = rows().length, h0 = sw.heard(B1).length;
+    const ingots = sw.count(B1, 0x5ace4);
+    let r = doIt({ act: 'give', pid: BJ, item: 'iron ingot', count: 5 }, AS_STAFF);
+    let got = rows().slice(r0);
+    yes('D a give from a staff member puts the item in their pack, by the /give names', r.ok === true && r.said === 'Gave Bjorn 5 Iron Ingot.' &&
+        sw.count(B1, 0x5ace4) === ingots + 5);
+    yes('D and tells them the in-game words, and writes the in-game row from the site',
+        sw.heardSince(B1, h0).indexOf('Staff gave you 5 Iron Ingot.') >= 0 && got.length === 1 && got[0].did === 'give' &&
+        got[0].by === 0 && got[0].byName === 'Lore' && got[0].from === 'site' && got[0].byId === STAFFONLY &&
+        got[0].who === BJ && got[0].whoName === 'Bjorn' && got[0].why === '5 Iron Ingot');
+    r = doIt({ act: 'give', pid: BJ, item: '5ace4', count: 2 });
+    yes('D a give by form id is the /give lookup too', r.ok === true && sw.count(B1, 0x5ace4) === ingots + 7);
+    r0 = rows().length;
+    const refusedGive = [
+      [{ item: 'iron', count: 1 }, /^Which one: Iron Ore, Iron Ingot/],
+      [{ item: 'zzqq nothing at all', count: 1 }, /^Nothing called that/],
+      [{ item: 'iron ingot', count: 0 }, /1 to 100000/],
+      [{ item: 'iron ingot', count: 100001 }, /1 to 100000/],
+      [{ item: '', count: 1 }, /Give what/]
+    ].map((x) => { const a = doIt(Object.assign({ act: 'give', pid: BJ }, x[0])); return a.ok === false && x[1].test(a.said); });
+    yes('D a give that names several things, nothing, or a count out of range is refused with /give\'s answer, and nothing is given or written',
+        refusedGive.every(Boolean) && sw.count(B1, 0x5ace4) === ingots + 7 && rows().length === r0);
+
+    // the rank, the account and the person, checked again here
+    r = doIt({ act: 'give', pid: BJ, item: 'iron ingot', count: 1 }, { byName: 'Bjorn\'s owner', byId: PLAYER, byRank: 'staff' });
+    yes('D a give asked as staff by an account the list gives no staff rank is refused', r.ok === false && r.said === 'That one is not yours to run.');
+    r = doIt({ act: 'give', pid: BJ, item: 'iron ingot', count: 1 }, { byName: 'Owner', byId: OWNER, byRank: '' });
+    yes('D and one the site read no staff rank for, whatever the list says', r.ok === false && r.said === 'That one is not yours to run.');
+    r = doIt({ act: 'give', pid: BJ, item: 'iron ingot', count: 1 }, { byName: 'Nobody', byId: '500000000000000000', byRank: 'admin' });
+    yes('D an account this server\'s list does not name is refused, saying why', r.ok === false && /does not name your Discord account/.test(r.said));
+    r = doIt({ act: 'give', pid: BJ, item: 'iron ingot', count: 1 }, { byName: 'Nobody', byId: '', byRank: 'admin' });
+    yes('D and an ask that does not say who asked', r.ok === false && /did not say who asked/.test(r.said));
+    r = doIt({ act: 'give', pid: AELA, item: 'iron ingot', count: 1 });
+    yes('D a character of your own account is refused', r.ok === false && /your own account/.test(r.said));
+    r = doIt({ act: 'give', pid: 7007, item: 'iron ingot', count: 1 });
+    yes('D somebody not in the world is refused, saying so', r.ok === false && /7007/.test(r.said));
+    yes('D none of those gave or wrote anything', sw.count(B1, 0x5ace4) === ingots + 7 && rows().length === r0);
+
+    // heal
+    const H = G.__thornswoodHurt;
+    sw.row(B1).percentages = { health: 0.2, magicka: 0.3, stamina: 0.1 };
+    H.goDown(B1, 0);
+    const wasDown = !!H.read(B1).down;
+    r = doIt({ act: 'heal', pid: BJ }, AS_STAFF);
+    yes('D a heal asked by staff who are not an admin is refused, as /heal for is', wasDown && r.ok === false && /Only an admin/.test(r.said) && !!H.read(B1).down);
+    r = doIt({ act: 'heal', pid: BJ }, { byName: 'Lore', byId: STAFFONLY, byRank: 'admin' });
+    yes('D and so is one the site called an admin\'s when the list does not', r.ok === false && /Only an admin/.test(r.said) && !!H.read(B1).down);
+    r0 = rows().length; h0 = sw.heard(B1).length;
+    r = doIt({ act: 'heal', pid: BJ });
+    got = rows().slice(r0);
+    const bars = sw.row(B1).percentages;
+    yes('D an admin\'s heal fills health, magicka and stamina and stands somebody down back up',
+        r.ok === true && /^Restored health, magicka and stamina for Bjorn and cleared the down/.test(r.said) &&
+        bars.health === 1 && bars.magicka === 1 && bars.stamina === 1 && !H.read(B1).down);
+    yes('D and tells them, and writes /heal\'s row from the site', sw.heardSince(B1, h0).indexOf('An admin healed you.') >= 0 &&
+        got.length === 1 && got[0].did === 'heal' && got[0].from === 'site' && got[0].byId === OWNER && got[0].by === 0 && got[0].who === BJ);
+    r = doIt({ act: 'heal', pid: BJ });
+    yes('D a heal of somebody with nothing to heal says so', r.ok === true && /already has full health/.test(r.said) && rows().length === r0 + 1);
+    sw.row(B1).isDead = true;
+    r = doIt({ act: 'heal', pid: BJ });
+    yes('D a heal cannot undo death', r.ok === false && /dead/.test(r.said));
+    sw.row(B1).isDead = false;
+
+    // teleport
+    r0 = rows().length; h0 = sw.heard(B1).length;
+    r = doIt({ act: 'teleport', pid: BJ, place: 'Whiterun' }, AS_STAFF);
+    got = rows().slice(r0);
+    yes('D a teleport to a place by /tp\'s names moves them there', r.ok === true && r.said === 'Sent Bjorn to Whiterun.' &&
+        at(B1) === JSON.stringify(['3c:Skyrim.esm', [19189.1, -12006.5, -4558.4]]));
+    yes('D and tells them, and writes /tp\'s row from the site', sw.heardSince(B1, h0).indexOf('Staff sent you to Whiterun.') >= 0 &&
+        got.length === 1 && got[0].did === 'tp' && got[0].why === 'to Whiterun' && got[0].from === 'site' && got[0].byId === STAFFONLY);
+    r = doIt({ act: 'teleport', pid: BJ, toPid: AELA });
+    yes('D a teleport to another person moves them to where that person stands', r.ok === true && r.said === 'Sent Bjorn to Aela.' && at(B1) === at(A1));
+    r0 = rows().length;
+    const before = at(B1);
+    const refusedTp = [
+      [{ place: 'temple' }, /^Which one: /],
+      [{ place: 'qqq no such place' }, /^No place called that/],
+      [{ place: 'dragonsreach' }, /cannot find a door into it/],
+      [{ toPid: BJ }, /same person/],
+      [{ toPid: 7007 }, /7007/],
+      [{}, /Send them where/]
+    ].map((x) => { const a = doIt(Object.assign({ act: 'teleport', pid: BJ }, x[0])); return a.ok === false && x[1].test(a.said); });
+    yes('D a teleport to several places, no place, a place with nowhere to stand, the same person or somebody not in the world is refused with /tp\'s answer',
+        refusedTp.every(Boolean) && at(B1) === before && rows().length === r0);
+    r = doIt({ act: 'teleport', pid: BJ, place: 'whiterun' }, { byName: 'x', byId: PLAYER, byRank: 'staff' });
+    yes('D a teleport asked by an account with no staff rank is refused', r.ok === false && r.said === 'That one is not yours to run.' && at(B1) === before);
+
+    // freeze and unfreeze
+    const staffBlock = G.__thornswoodStaff;
+    r0 = rows().length; h0 = sw.heard(B1).length;
+    r = doIt({ act: 'freeze', pid: BJ, why: 'checking a report' }, AS_STAFF);
+    got = rows().slice(r0);
+    const book = sw.readPrivate('staff-restraints.json') || {};
+    yes('D a freeze holds them where they stand, kept in the restraint book by the staff member\'s account',
+        r.ok === true && /^Froze Bjorn\./.test(r.said) && !!staffBlock.state.frozen[BJ] && staffBlock.state.frozen[BJ].by === 0 &&
+        staffBlock.state.frozen[BJ].byAccount === STAFFONLY && !!book.frozen && !!book.frozen[BJ] && book.frozen[BJ].byAccount === STAFFONLY);
+    yes('D and tells them the in-game words, and writes /freeze\'s row from the site',
+        sw.heardSince(B1, h0).indexOf('Staff have frozen you in place: checking a report. Wait here and somebody will talk to you.') >= 0 &&
+        got.length === 1 && got[0].did === 'freeze' && got[0].why === 'checking a report' && got[0].from === 'site');
+    yes('D the next turn shows them frozen', LV.people(Date.now()).find((p) => p.pid === BJ).frozen === true);
+    r = doIt({ act: 'teleport', pid: BJ, place: 'riften' });
+    yes('D a frozen person sent somewhere stays frozen there, still by the same account',
+        r.ok === true && staffBlock.state.frozen[BJ].byAccount === STAFFONLY && staffBlock.state.frozen[BJ].pos[0] === sw.row(B1).pos[0]);
+    r = doIt({ act: 'freeze', pid: BJ }, { byName: 'x', byId: PLAYER, byRank: 'staff' });
+    const u0 = doIt({ act: 'unfreeze', pid: BJ }, { byName: 'x', byId: PLAYER, byRank: 'staff' });
+    yes('D a freeze or an unfreeze asked by an account with no staff rank is refused', r.ok === false && u0.ok === false && !!staffBlock.state.frozen[BJ]);
+    r0 = rows().length; h0 = sw.heard(B1).length;
+    r = doIt({ act: 'unfreeze', pid: BJ }, AS_STAFF);
+    got = rows().slice(r0);
+    yes('D an unfreeze lets them go, and writes /unfreeze\'s row from the site', r.ok === true && r.said === 'Bjorn can move again.' &&
+        !staffBlock.state.frozen[BJ] && sw.heardSince(B1, h0).indexOf('Staff have let you go. You can move again.') >= 0 &&
+        got.length === 1 && got[0].did === 'unfreeze' && got[0].from === 'site');
+    r = doIt({ act: 'unfreeze', pid: BJ });
+    yes('D unfreezing somebody not frozen is refused, saying so', r.ok === false && r.said === 'Bjorn is not frozen.');
+    r = doIt({ act: 'freeze', pid: 7007 });
+    yes('D a freeze of somebody not in the world is refused', r.ok === false && /7007/.test(r.said));
+    yes('D the stand-in heard of no engine method it does not have', Object.keys(sw.missing).length === 0);
+  } else {
+    console.log('      ' + String(sw.loadError()).split('\n')[0]);
+  }
+  sw.done();
 }
 
 // ---- C: a copy of the site ------------------------------------------------------
@@ -493,8 +697,45 @@ function ask(method, where, headers, bodyText) {
     r = await ask('GET', '/api/staff/live?server=main', { cookie: cookieFor(OWNER_ID, 'Owner') });
     const theirLook = r.json && r.json.asks.find((a) => a.id === lookId);
     yes('C and to nobody else', !!theirLook && theirLook.look === undefined && theirLook.state === 'done');
+
+    // Give, heal and teleport from the page (Patrick, 16 Dec 2026).
+    r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'heal', pid: 2002 }));
+    yes('C a heal from staff who are not an admin is refused, saying why (' + r.status + ')',
+        r.status === 403 && /only an admin can heal/.test(r.json && r.json.message));
+    r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'give', pid: 2002, item: 'iron ingot', count: 0 }));
+    yes('C a give with a count out of range is refused in words (' + r.status + ')', r.status === 400 && /1 to 100000/.test(r.json.error));
+    r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'teleport', pid: 2002, place: 'x'.repeat(121) }));
+    yes('C a teleport to a place named past 120 characters is refused (' + r.status + ')', r.status === 400 && /at most 120/.test(r.json.error));
+    r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'give', pid: 555, item: 'iron ingot', count: 1 }));
+    yes('C a give to a character of your own account is refused (' + r.status + ')', r.status === 400 && /your own account/.test(r.json.error));
+    r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'give', pid: 2002, item: 'iron ingot', count: 5, byRank: 'admin' }));
+    const giveId = r.json && r.json.row && r.json.row.id;
+    yes('C a Loremaster\'s give is kept, waiting', r.status === 200 && r.json.row.act === 'give' && r.json.row.state === 'waiting');
+    r = await ask('POST', '/api/staff/live', asAdmin, JSON.stringify({ server: 'main', act: 'heal', pid: 2002 }));
+    const healId = r.json && r.json.row && r.json.row.id;
+    yes('C an admin\'s heal is kept', r.status === 200 && r.json.row.act === 'heal');
+    r = await ask('POST', '/api/staff/live', asAdmin, JSON.stringify({ server: 'main', act: 'teleport', pid: 555, toPid: 2002 }));
+    const tpId = r.json && r.json.row && r.json.row.id;
+    r = await ask('POST', '/api/live', key, JSON.stringify({ people: [], done: [] }));
+    const handedNew = (r.json && r.json.waiting) || [];
+    const hg = handedNew.find((a) => a.id === giveId), hh = handedNew.find((a) => a.id === healId), ht = handedNew.find((a) => a.id === tpId);
+    yes('C the game server is handed the give with its item, count and the rank the site read, not the page\'s word',
+        !!hg && hg.item === 'iron ingot' && hg.count === 5 && hg.byRank === 'staff' && hg.byId === LORE_ID);
+    yes('C and the heal as an admin\'s, and the teleport with the person\'s name from the roster',
+        !!hh && hh.byRank === 'admin' && !!ht && ht.toPid === 2002 && ht.toName === 'Bjorn' && ht.pid === 555);
+    r = await ask('POST', '/api/live', key, JSON.stringify({ people: [], done: [
+      { id: giveId, ok: true, said: 'Gave Bjorn 5 Iron Ingot.' }, { id: healId, ok: false, said: 'Only an admin can heal somebody.' },
+      { id: tpId, ok: true, said: 'Sent Lore\'s own to Bjorn.' }] }));
+    r = await ask('GET', '/api/staff/live?server=main', { cookie: cookieFor(LORE_ID, 'Lore') });
+    const shownGive = r.json && r.json.asks.find((a) => a.id === giveId);
+    const shownTp = r.json && r.json.asks.find((a) => a.id === tpId);
+    yes('C the page shows the give done, with its item and count, and the teleport with where to',
+        !!shownGive && shownGive.state === 'done' && shownGive.item === 'iron ingot' && shownGive.count === 5 &&
+        shownGive.said === 'Gave Bjorn 5 Iron Ingot.' && !!shownTp && shownTp.toName === 'Bjorn' && shownTp.state === 'done');
+
     yes('C no em dash in anything this change wrote', ![
-      'site/lib/live.js', 'game/gamemode/staff-live.ts', 'site/public/hub.js', 'voice/voice-server.js', 'bot/bot_moderation.py'
+      'site/lib/live.js', 'game/gamemode/staff-live.ts', 'site/public/hub.js', 'voice/voice-server.js', 'bot/bot_moderation.py',
+      'game/gamemode/staff.ts', 'game/gamemode/staff-heal.ts', 'game/gamemode/door.ts', 'site/lib/serve.js'
     ].some((f) => /—/.test(read(path.join(ROOT, f)))));
   } finally {
     if (srv.exitCode === null && srv.signalCode === null) { await new Promise((ok) => { srv.once('exit', ok); srv.kill(); }); }

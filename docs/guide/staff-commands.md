@@ -262,6 +262,20 @@ Admins only.
 | `/embassy remove <person>` | Off the roll |
 | `/remnant`, `/remnant add <person>`, `/remnant remove <person>` | The Thalmor remnant roll, once an application is accepted |
 
+## From the site's Live page
+
+Staff can do some of these without being in the game, on the Live page of the staff hub at https://thornswood.net/hub: pick somebody in the world with Act in their row, pick what to do, and send it. The game server does it within a few seconds with the same code as the command, tells the person the same words, writes the same line in the staff log, and the page shows whether it was done or why not.
+
+| On the page | The same as | Who |
+| --- | --- | --- |
+| Warn, Kick, Silence, Lift a silence, Message | `/warn`, `/kick`, `/silence`, `/unsilence`, and a private line | Staff |
+| Give | `/give <person> <item> [count]`: an item by the names `/give` knows or a form id, 1 to 100000 | Staff |
+| Teleport | `/tp <person> <place or person>`: a town, a stop or a building by the names `/tp` knows, such as `whiterun`, `bannered` or `hall of valor`, or another person in the world | Staff |
+| Freeze, Unfreeze | `/freeze` and `/unfreeze` | Staff |
+| Heal | `/heal for <person>`: full health, magicka and stamina, up from down, wounds and diseases cleared | Admins |
+
+The game server checks each one again: the rank the site read from Discord and the rank its own list gives your Discord account must both allow it, the person must still be in the world (an unfreeze also reaches somebody who has left), and a character on your own account is refused. When a name matches several things, the page shows the same "Which one" answer the command gives.
+
 ## Restarts
 
 Not from the chat: `/restart` and `/shutdown` answer that restarts are not run from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
