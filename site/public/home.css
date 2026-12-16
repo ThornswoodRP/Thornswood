@@ -633,3 +633,147 @@ footer .base{margin-top:44px;padding-top:24px;border-top:1px solid var(--edge);
 /* Turnstile's widget on the report form (#3216): its own height held, so the
    button under it does not jump when Cloudflare draws it. */
 .ts-check { min-height: 65px; }
+
+/* ===================================================================
+   THE SERVER MECHANICS PACKAGE'S LOOK, IN THORNSWOOD'S COLOURS
+   (preview for Patrick, 16 Dec 2026). The same look the Esc menu's
+   panels take from game/ui/thornswood-package-theme.js: flat ground,
+   gold hairlines, square corners, uppercase letterspaced tabs and
+   headings, outlined buttons, dark fields with a gold edge, and the
+   op-table's quiet rows. Every colour is one of the --tw-* values that
+   file sets, made opaque on the ground where a solid colour is needed.
+   The banner art, the slideshow and every page and link stay; this
+   layer comes last and wins, so taking it out puts the old look back.
+   No text is under 12 pixels (#4474).
+   =================================================================== */
+:root{
+  --tw-ground:#0B0A08; --tw-text:#D9CFB4; --tw-text-bright:#F6E9C8;
+  --tw-text-muted:#A69E89; --tw-text-dim:#938C7A;
+  --tw-accent:#E9D19B; --tw-accent-line:#726240; --tw-accent-soft:rgba(201,162,75,.14);
+  --tw-button-line:#726240; --tw-hover:rgba(198,170,109,.14); --tw-hover-soft:rgba(198,170,109,.08);
+  --tw-line:#342D1E; --tw-line-soft:#252016; --tw-line-faint:#1A1710;
+  --tw-card:rgba(0,0,0,.22); --tw-field:rgba(0,0,0,.25); --tw-field-line:#5A4D32;
+  --tw-ok:#9FCF92; --tw-bad:#E9A27A;
+  --tw-font:"Segoe UI",Tahoma,Arial,sans-serif;
+  /* the old names, pointed at the package's values */
+  --night:var(--tw-ground); --stone:#0F0D0A; --iron:#1A1710; --edge:var(--tw-line); --edge2:var(--tw-field-line);
+  --page:var(--tw-text); --quiet:var(--tw-text-muted); --faint:var(--tw-text-dim);
+  --gold:var(--tw-accent); --gold-hot:var(--tw-text-bright);
+  --serif:var(--tw-font); --carve:var(--tw-font); --sans:var(--tw-font);
+}
+body{font:400 15px/1.65 var(--tw-font)}
+:focus-visible{outline:1px solid var(--tw-accent)}
+
+/* the bar: the brand is the panel's title, the links are .op-tab */
+header{background:var(--tw-ground);border-bottom:1px solid var(--tw-line)}
+header .mark{font:600 14px/1 var(--tw-font);letter-spacing:.08em;color:var(--tw-accent)}
+.mark img{border-radius:0}
+nav.top{gap:6px}
+nav.top a{font:400 12px/1 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tw-text-muted);padding:7px 14px;border:1px solid transparent}
+nav.top a:hover{color:var(--tw-text)}
+nav.top a[aria-current=page]{color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft)}
+.enter,nav.top a.enter{border:1px solid var(--tw-button-line);border-radius:0;color:var(--tw-accent);
+  background:transparent;margin-left:8px}
+.enter:hover,nav.top a.enter:hover{background:var(--tw-hover);color:var(--tw-accent)}
+.burger{border-radius:0;border-color:var(--tw-button-line);color:var(--tw-accent)}
+.mobile-cta{border-radius:0}
+.notice{background:var(--tw-accent-soft);border-bottom:1px solid var(--tw-line);font-size:13px}
+.notice b{color:var(--tw-accent)}
+.signin-said{border-left:3px solid var(--tw-accent);background:var(--tw-hover-soft);font-size:13px}
+.breadcrumbs{font-size:12px;color:var(--tw-text-dim)}
+@media(max-width:1080px){
+  nav.top{background:var(--tw-ground);border-bottom:1px solid var(--tw-line)}
+  nav.top a{padding:12px 24px;border:0;border-left:2px solid transparent;font-size:13px}
+  nav.top a[aria-current=page]{border-left-color:var(--tw-accent)}
+}
+
+/* the front: the art stays, the words take the package's type */
+h1{font:600 clamp(36px,6vw,64px)/1.05 var(--tw-font);letter-spacing:.12em;color:var(--tw-accent);
+  background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:currentColor}
+.era{font:400 12px/1 var(--tw-font);letter-spacing:.28em;color:var(--tw-text-muted)}
+.pitch{font:400 clamp(16px,1.8vw,19px)/1.6 var(--tw-font);color:var(--tw-text)}
+.btn{border-radius:0;padding:9px 22px;font:600 13px/1.2 var(--tw-font);letter-spacing:.08em;text-transform:uppercase}
+.btn.first{background:var(--tw-accent-soft);color:var(--tw-accent);border:1px solid var(--tw-accent-line)}
+.btn.first:hover{background:var(--tw-hover);color:var(--tw-accent)}
+.btn.ghost{border:1px solid var(--tw-button-line);color:var(--tw-accent)}
+.btn.ghost:hover{background:var(--tw-hover);border-color:var(--tw-button-line);color:var(--tw-accent)}
+.hero-motion{border-radius:0;border:1px solid var(--tw-button-line);font:13px var(--tw-font)}
+.live{font:400 12px/1 var(--tw-font);letter-spacing:.08em;color:var(--tw-text-muted)}
+.dot.on{background:var(--tw-ok);box-shadow:none}
+.figures{background:var(--tw-card)}
+.figures b{font:600 22px/1.1 var(--tw-font);letter-spacing:.04em;color:var(--tw-accent)}
+.figures span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tw-text-dim)}
+
+/* sections: the panel's title over a gold rule */
+section{padding:64px 0}
+.eyebrow{font:400 12px/1 var(--tw-font);letter-spacing:.08em;color:var(--tw-text-dim)}
+h2{font:600 clamp(16px,1.8vw,20px)/1.3 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tw-accent);padding-bottom:8px;border-bottom:1px solid var(--tw-line)}
+h3{font:600 14px/1.35 var(--tw-font);letter-spacing:.02em;color:var(--tw-accent)}
+.lede{font-size:15px;color:var(--tw-text-muted)}
+.lede strong{color:var(--tw-text-bright)}
+.three .num{font:400 12px/1 var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim)}
+.three p,.feat p,.step p,.being-built .built-lead,.play-box > p,.card-row .r span{font-size:14px;color:var(--tw-text-muted)}
+blockquote.chron{border-left:3px solid var(--tw-accent-line);background:var(--tw-hover-soft);font:400 15px/1.6 var(--tw-font)}
+blockquote.chron cite{font-size:12px;letter-spacing:.06em;color:var(--tw-text-dim)}
+.feats{gap:1px;background:var(--tw-line-soft);border-color:var(--tw-line-soft)}
+.feat{background:var(--tw-ground);padding:22px 22px 20px}
+.feat:hover{background:var(--tw-hover-soft)}
+.step{border-color:var(--tw-line)}
+.step::before{font-family:var(--tw-font);color:var(--tw-accent)}
+.grab .also{font:400 14px/1.6 var(--tw-font)}
+.play-box,.gal-box,.age-gate{border:1px solid var(--tw-line-soft);background:var(--tw-card);border-radius:0}
+.gal-box h2,.age-gate h1{font:600 14px/1.3 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tw-accent);border:0;padding:0}
+.gal-box .hint,.age-gate p{font:400 14px/1.6 var(--tw-font)}
+
+/* forms: .op-field and .op-search */
+.form label,.gal-box .form .gal-label{font:400 12px/1.5 var(--tw-font);letter-spacing:.06em;color:var(--tw-text-muted)}
+.form .hint,.gal-box .form .gal-label .gal-opt{font:400 12px/1.6 var(--tw-font)}
+.form input[type=text],.form textarea,.gal-box .form input[type=text]{background:var(--tw-field);
+  border:1px solid var(--tw-field-line);border-radius:0;color:var(--tw-text-bright);padding:6px 9px;font:13px var(--tw-font)}
+.form input[type=text]:focus,.form textarea:focus,.gal-box .form input[type=text]:focus{border-color:var(--tw-accent);box-shadow:none}
+.said{font:400 13px/1.6 var(--tw-font)}
+.gal-box .form .gal-drop{border-radius:0;border-color:var(--tw-button-line);background:var(--tw-hover-soft)}
+.gal-box .form .gal-drop-lead,.gal-box .form .file-name,.gal-box .form .gal-chosen-size{font-family:var(--tw-font)}
+.gal-box .form .btn.gal-pick{background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-accent)}
+.gal-box .form .btn.gal-pick:hover{background:var(--tw-hover);color:var(--tw-accent)}
+.gal-box .form .gal-chosen-item,.gal-box .form .gal-chosen-thumb{border-radius:0}
+.shot,.gal-show{border-radius:0;border-color:var(--tw-line-soft)}
+.gal-show .gal-cap{font:400 13px/1.4 var(--tw-font)}
+.gal-show .gal-nav,.gal-show .gal-pause{border-radius:0;border:1px solid var(--tw-button-line);
+  background:rgba(11,10,8,.86);color:var(--tw-accent)}
+.gal-dots button::before{border-radius:0}
+.release .when,.rel .when{font:400 12px/1 var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim)}
+.call{background:var(--tw-card)}
+
+/* written pages: title, rule, op-table */
+.page h1{font:600 clamp(20px,2.4vw,26px)/1.2 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tw-accent);background:none;-webkit-background-clip:border-box;background-clip:border-box;
+  -webkit-text-fill-color:currentColor;padding-bottom:10px;border-bottom:1px solid var(--tw-line);margin-bottom:22px}
+.page h2{font:600 clamp(15px,1.6vw,17px)/1.3 var(--tw-font);letter-spacing:.08em;margin:40px 0 12px;
+  border-bottom:1px solid var(--tw-line)}
+.page h3{font:600 14px/1.35 var(--tw-font);letter-spacing:.02em;color:var(--tw-accent)}
+.page p,.page li{color:var(--tw-text);font-size:15px}
+.page strong{color:var(--tw-text-bright)}
+.page hr{border-top-color:var(--tw-line);margin:36px 0}
+.page blockquote{border-left:3px solid var(--tw-accent-line);background:var(--tw-hover-soft);padding:8px 12px;font-style:normal}
+.page code{border-radius:0;font-size:13px;background:var(--tw-field);border:1px solid var(--tw-line-soft)}
+.page pre{border-radius:0;background:var(--tw-field);border-color:var(--tw-line-soft)}
+.page th{background:transparent;color:var(--tw-text-dim);font:400 12px var(--tw-font);letter-spacing:.06em;
+  padding:6px 8px;border-bottom:1px solid var(--tw-line)}
+.page td{padding:7px 8px;border-bottom:1px solid var(--tw-line-faint);font-size:14px;color:var(--tw-text)}
+.card-row{gap:1px;background:var(--tw-line-soft);border-color:var(--tw-line-soft)}
+.card-row .r{background:var(--tw-ground);padding:14px 16px}
+.card-row .r b{font:600 14px/1.35 var(--tw-font);color:var(--tw-text-bright)}
+.rel h2,.rel h3{font-size:15px;border:0;padding:0;color:var(--tw-text-bright)}
+.rel ul{font-size:14px}
+
+footer{font:400 13px/1.9 var(--tw-font);background:var(--tw-ground)}
+footer h2{font:400 12px/1 var(--tw-font);letter-spacing:.08em;color:var(--tw-text-muted);border:0;padding:0}
+footer .base{font-size:12px}
+input:not([type]),input[type=search],input[type=email],select{background:var(--tw-field);color:var(--tw-text-bright);
+  border:1px solid var(--tw-field-line);border-radius:0;padding:6px 9px;font:13px var(--tw-font)}
+input[type=checkbox]{accent-color:var(--tw-accent)}
+.btn.first,.btn.first:hover{box-shadow:none}

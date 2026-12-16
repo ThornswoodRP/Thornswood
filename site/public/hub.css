@@ -611,3 +611,178 @@ table.econ .share{font-size:12px;color:var(--dim);margin-left:4px}
 @media(max-width:640px){
   table.econ th.num,table.econ td.num{text-align:left}
 }
+
+/* ===================================================================
+   THE SERVER MECHANICS PACKAGE'S LOOK, IN THORNSWOOD'S COLOURS
+   (preview for Patrick, 16 Dec 2026). The same look the Esc menu's
+   panels take from game/ui/thornswood-package-theme.js: flat ground,
+   gold hairlines, square corners, uppercase letterspaced tabs and
+   headings, outlined buttons, dark fields with a gold edge, and the
+   op-table's quiet rows. Every colour is one of the --tw-* values that
+   file sets, made opaque on the ground where a solid colour is needed.
+   Nothing above is removed: this layer comes last and wins, so taking
+   it out puts the old look back. No text is under 12 pixels (#4474).
+   =================================================================== */
+:root{
+  --tw-ground:#0B0A08; --tw-text:#D9CFB4; --tw-text-bright:#F6E9C8;
+  --tw-text-muted:#A69E89; --tw-text-dim:#938C7A;
+  --tw-accent:#E9D19B; --tw-accent-line:#726240; --tw-accent-soft:rgba(201,162,75,.14);
+  --tw-button-line:#726240; --tw-hover:rgba(198,170,109,.14); --tw-hover-soft:rgba(198,170,109,.08);
+  --tw-line:#342D1E; --tw-line-soft:#252016; --tw-line-faint:#1A1710;
+  --tw-card:rgba(0,0,0,.22); --tw-field:rgba(0,0,0,.25); --tw-field-strong:rgba(0,0,0,.45);
+  --tw-field-line:#5A4D32; --tw-ok:#9FCF92; --tw-ok-soft:rgba(159,207,146,.08);
+  --tw-bad:#E9A27A; --tw-bad-soft:rgba(233,162,122,.08);
+  --tw-font:"Segoe UI",Tahoma,Arial,sans-serif;
+  /* the old names, pointed at the package's values */
+  --ink:var(--tw-ground); --panel:#0F0D0A; --raised:#1A1710; --line:var(--tw-line); --line2:var(--tw-field-line);
+  --text:var(--tw-text); --dim:var(--tw-text-muted); --faint:var(--tw-text-dim);
+  --gold:var(--tw-accent); --gold-dim:var(--tw-accent-line);
+  --pass:var(--tw-ok); --fail:var(--tw-bad);
+  --sans:var(--tw-font); --carve:var(--tw-font);
+}
+body{font:13px/1.55 var(--tw-font);background:var(--tw-ground)}
+:focus-visible{outline:1px solid var(--tw-accent);outline-offset:2px}
+
+/* the sign in: the package's host panel, a title like MENU's */
+#gate .box{width:min(92vw,400px);padding:22px 22px 18px;border:1px solid var(--tw-line);
+  background:var(--tw-ground);box-shadow:0 12px 28px rgba(0,0,0,.7);text-align:left}
+#gate h1{font:600 14px/1.3 var(--tw-font);letter-spacing:.08em;color:var(--tw-accent);margin:10px 0 8px}
+#gate p{font-size:13px;color:var(--tw-text-muted)}
+#gate .gate-logo{margin:0}
+#gate input{background:var(--tw-field);border:1px solid var(--tw-field-line);border-radius:0;
+  color:var(--tw-text-bright);padding:6px 9px;font:13px var(--tw-font)}
+#gate input:focus{border-color:var(--tw-accent)}
+#gate button.enter{background:transparent;color:var(--tw-accent);border:1px solid var(--tw-button-line);
+  border-radius:0;padding:6px 12px;font:13px var(--tw-font)}
+#gate button.enter:hover{background:var(--tw-hover)}
+#gate label{font:400 12px var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim)}
+#gate .backhome{border-top:1px solid var(--tw-line);padding-top:10px;margin-top:20px;font-size:12px}
+.discord,.discord.big{border-radius:0;font:600 13px var(--tw-font)}
+.discord.big{padding:9px 12px}
+.discord.ghost{border-color:var(--tw-button-line);color:var(--tw-accent)}
+
+/* the shell: the rail is the package's .op-list, the brand its panel title */
+nav{background:var(--panel);border-right:1px solid var(--tw-line)}
+nav .brand{font:600 14px/1 var(--tw-font);letter-spacing:.08em;color:var(--tw-accent)}
+nav .brand img{border-radius:0}
+nav .backout{font-size:12px;color:var(--tw-text-dim)}
+nav .group{font:400 12px var(--tw-font);letter-spacing:.08em;color:var(--tw-text-dim);
+  padding:16px 20px 6px;margin:0 10px;border-bottom:1px solid var(--tw-line-soft)}
+nav a.tab{border-radius:0;margin:0 10px;padding:7px 10px;font-size:13px;color:var(--tw-text);
+  border-left:2px solid transparent}
+nav a.tab:hover{background:var(--tw-hover-soft);color:var(--tw-text)}
+nav a.tab.on{border-left-color:var(--tw-accent);background:var(--tw-accent-soft);
+  color:var(--tw-text-bright);font-weight:400}
+nav a.tab .key{font:400 12px var(--tw-font);letter-spacing:.04em;text-transform:none;
+  color:var(--tw-text-dim);border:0;border-radius:0;padding:0}
+nav .sep{border-top:1px solid var(--tw-line)}
+nav .me{font-size:12px;color:var(--tw-text-muted)}
+nav .me b{color:var(--tw-accent)}
+nav .out{font-size:12px;color:var(--tw-accent);border:1px solid var(--tw-button-line);padding:3px 10px}
+nav .out:hover{background:var(--tw-hover)}
+.skip{border-radius:0}
+@media(max-width:900px){
+  nav a.tab{border-left:0;border:1px solid transparent;margin:6px 3px;padding:6px 14px;
+    text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--tw-text-muted)}
+  nav a.tab.on{border-color:var(--tw-accent-line);background:var(--tw-accent-soft);color:var(--tw-accent)}
+  #tabs{border-top:1px solid var(--tw-line)}
+}
+
+/* headings: the panel's title (uppercase, letterspaced, gold) */
+.hero img{border-radius:0}
+.hero h1{font:600 22px/1.2 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;color:var(--tw-accent)}
+.hero .sub{font-size:13px;color:var(--tw-text-muted)}
+.bar h1{font:600 18px/1.25 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;color:var(--tw-accent)}
+.bar{border-bottom:1px solid var(--tw-line);padding-bottom:8px}
+.rule{background:var(--tw-line)}
+.crumb{font-size:12px}
+.crumb a{color:var(--tw-text-muted)}
+.lede{font-size:13px;color:var(--tw-text-muted)}
+.section-label{font:400 12px var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim);
+  padding-bottom:6px;border-bottom:1px solid var(--tw-line)}
+.tagline,.card .t .mark{font:400 12px var(--tw-font);letter-spacing:.08em;border-radius:0;
+  color:var(--tw-accent);border:1px solid var(--tw-accent-line);background:var(--tw-accent-soft);padding:1px 6px}
+
+/* buttons: .op-refresh, outlined gold on nothing */
+.btn{background:transparent;color:var(--tw-accent);border:1px solid var(--tw-button-line);border-radius:0;
+  padding:5px 12px;font:13px var(--tw-font);min-height:30px}
+.btn:hover{background:var(--tw-hover);border-color:var(--tw-button-line)}
+.btn.key{background:var(--tw-accent-soft);color:var(--tw-accent);border-color:var(--tw-accent-line);font-weight:600}
+.btn.key:hover{background:var(--tw-hover)}
+.btn.small{font-size:12px;padding:3px 9px}
+.btn.on{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);color:var(--tw-accent)}
+.btn:disabled{opacity:.45}
+
+/* fields: .op-search */
+input:not([type]),input[type=search],input[type=text],input[type=date],input[type=number],input[type=password],select,textarea{
+  background:var(--tw-field);color:var(--tw-text-bright);border:1px solid var(--tw-field-line);
+  border-radius:0;padding:6px 9px;font:13px var(--tw-font);min-height:30px}
+input[type=search]:hover,input[type=text]:hover,input[type=date]:hover,select:hover{border-color:var(--tw-accent-line)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--tw-accent)}
+input::placeholder,textarea::placeholder{color:var(--tw-text-dim)}
+select{background-color:#0A0907;color:var(--tw-accent)}
+input[type=checkbox],input[type=radio]{accent-color:var(--tw-accent)}
+textarea.md{border-radius:0;background:var(--tw-field);border-color:var(--tw-field-line)}
+.said{font-size:13px}
+
+/* panels: .op-fields-grid's box (line-soft edge on the card colour) */
+.card,.person,.entry,.file,.note,.latest,.issues,.form,.res,.prov,.logf,.tablewrap,.cmd{
+  border-radius:0;background:var(--tw-card);border-color:var(--tw-line-soft)}
+.card:hover{transform:none;border-color:var(--tw-accent-line);background:var(--tw-hover-soft)}
+.card .t{font:600 13px var(--tw-font);letter-spacing:.06em;text-transform:uppercase;color:var(--tw-text-bright)}
+.card .d{font-size:13px}
+.card .n{font:400 12px var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim)}
+.card.lead{background:var(--tw-accent-soft);border-color:var(--tw-accent-line)}
+.card.lead .t{color:var(--tw-accent)}
+.latest{border-left:3px solid var(--tw-accent)}
+.latest .when,.entry .when,.pf .lab,.issues .ihead{font:400 12px var(--tw-font);letter-spacing:.06em;color:var(--tw-text-dim)}
+.person[open],.person:hover,.logf[open]{border-color:var(--tw-accent-line)}
+.pf .val.nm{font:600 14px/1.3 var(--tw-font);letter-spacing:.02em;color:var(--tw-text-bright)}
+.pf .val.hrs{color:var(--tw-accent);font:600 13px var(--tw-font)}
+.pbody,.logf pre{background:var(--tw-field)}
+.entry h3{font:600 14px/1.3 var(--tw-font);letter-spacing:.02em;color:var(--tw-text-bright)}
+.file .nm,.note .t{font:600 13px var(--tw-font);color:var(--tw-text-bright)}
+.file .meta,.note .d,.entry .det,.card .d{font-size:13px}
+.file a.get{background:var(--tw-accent-soft);color:var(--tw-accent);border:1px solid var(--tw-accent-line);
+  border-radius:0;font:600 13px var(--tw-font);padding:6px 14px}
+.file a.get:hover{background:var(--tw-hover)}
+.file a.get.ghost{background:transparent;border-color:var(--tw-button-line);color:var(--tw-accent)}
+.thumb,.thumb.sm{border-radius:0;border-color:var(--tw-line-soft)}
+.empty{border-radius:0;border:1px solid var(--tw-line-soft);background:var(--tw-card);
+  color:var(--tw-text-dim);padding:10px 4px;text-align:center}
+.logs .none{border-radius:0}
+.form label{font:400 12px var(--tw-font);letter-spacing:.06em;color:var(--tw-text-muted)}
+.form input,.form textarea{background:var(--tw-field);border:1px solid var(--tw-field-line);border-radius:0;
+  color:var(--tw-text-bright);font:13px var(--tw-font)}
+.pick button{border-radius:0;background:transparent;border:1px solid var(--tw-line);color:var(--tw-text-muted);
+  font:400 12px var(--tw-font);letter-spacing:.08em;text-transform:uppercase;padding:8px 14px}
+.pick button.on{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);color:var(--tw-accent)}
+.res .mark{border-radius:0;font:400 12px var(--tw-font);letter-spacing:.08em;text-transform:uppercase}
+.res input{border-radius:0}
+.res .when{font-size:12px}
+.note .kind{font:400 12px var(--tw-font);letter-spacing:.06em;border-radius:0}
+.cmd .copy{border-radius:0;font:12px var(--tw-font);color:var(--tw-accent);border-color:var(--tw-button-line);background:transparent}
+.doc code,.mdc code,.cmd{border-radius:0}
+.pill{border-radius:0;font:400 12px var(--tw-font);letter-spacing:.04em;padding:1px 8px}
+.pill.pass{background:var(--tw-ok-soft);color:var(--tw-ok);box-shadow:inset 0 0 0 1px rgba(159,207,146,.35)}
+.pill.fail{background:var(--tw-bad-soft);color:var(--tw-bad);box-shadow:inset 0 0 0 1px rgba(233,162,122,.35)}
+.keptBy,.logf .sz,.entry details ul,.issues .i .d{font-size:12px}
+
+/* the op-table: quiet uppercase heads on a gold rule, faint row lines */
+.tablewrap{background:transparent;border:0}
+table.board{font-size:13px}
+table.board th,.doc th{background:transparent;color:var(--tw-text-dim);font:400 12px var(--tw-font);
+  text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--tw-line)}
+table.board td,.doc td{border-bottom:1px solid var(--tw-line-faint)}
+table.board tr:hover td{background:var(--tw-hover-soft)}
+.cell{padding:7px 8px;min-height:32px;border-radius:0}
+table.board th span.nm{border-radius:0}
+@media(max-width:640px){ table.board tr{border-radius:0;background:var(--tw-card);border-color:var(--tw-line-soft)} }
+
+/* written pages */
+.doc h1{font:600 18px/1.25 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;color:var(--tw-accent)}
+.doc h2{font:600 14px/1.3 var(--tw-font);letter-spacing:.08em;text-transform:uppercase;color:var(--tw-accent);
+  border-bottom:1px solid var(--tw-line)}
+.doc h3{font:600 14px var(--tw-font);color:var(--tw-accent)}
+.doc blockquote{border-left:3px solid var(--tw-accent-line);background:var(--tw-hover-soft);padding:8px 12px}
+.mdc h1,.mdc h2,.mdc h3{font:600 13px var(--tw-font);letter-spacing:.06em;text-transform:uppercase}
