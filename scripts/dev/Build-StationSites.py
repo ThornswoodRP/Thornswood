@@ -914,7 +914,9 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
-    floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+    # Elysium Estate's displays are switched off too since #8759.
+    floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+                 + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
