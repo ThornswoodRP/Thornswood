@@ -2113,8 +2113,16 @@ public static class StallLayout {
 '@
 if ([StallLayout]::Okay()) { 'LAYOUT OK' } else { 'LAYOUT WRONG' }
 `;
-    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(block, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
-    const said = (r.stdout || '') + (r.stderr || '');
+    // From a file, not -EncodedCommand: the helper is over 11,000 characters
+    // (#8901), and encoded it does not fit Windows' 32,767-character command
+    // line, so spawnSync failed there with ENAMETOOLONG and said nothing.
+    const os = require('os');
+    const blockDir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5197-stall-'));
+    const blockFile = path.join(blockDir, 'stall-layout.ps1');
+    fs.writeFileSync(blockFile, '﻿' + block, 'utf8');
+    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', blockFile], { encoding: 'utf8', timeout: 120000 });
+    fs.rmSync(blockDir, { recursive: true, force: true });
+    const said = (r.stdout || '') + (r.stderr || '') + (r.error ? String(r.error.message) : '');
     yes('the stall helper compiles, and its native offsets match the Windows structures (x64)', /LAYOUT OK/.test(said));
     if (!/LAYOUT OK/.test(said)) { console.log(said.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
   }

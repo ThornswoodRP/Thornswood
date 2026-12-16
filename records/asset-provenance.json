@@ -601,10 +601,10 @@
     },
     {
       "path": "game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json",
-      "sha256": "975ff49aecd246172497d90facb353ba455688c5787dd69a67a8b3640ab89d06",
+      "sha256": "3db37b5461e655d2cd5cc0908370fe5834a9c69e4ba24afb36cd4322f701d964",
       "what": "Thornswood's config for the collection's crafting menu, Constructible Object Custom Keyword System (#3133): three headers by item type, weapons, armour and arrows and bolts, each with its material groups inside, made of keyword names and Thornswood's own label keys. Named for Thornswood-Content.esp, so the menu reads it after the collection's own configs and it moves weapons, armour and arrows out of the one shared WEAPONS & ARMOR header. Hash as git stores it, with LF line endings.",
       "published": "Every pack and the installer (Data\\SKSE\\Plugins\\CraftingCategories)",
-      "source": "Written for Thornswood on 26 Oct 2026. The keyword names are the records' own: Skyrim's and its add-ons', and the ones Immersive Armors and More Craftable Equipment add to the load order, read from the collection's revision 4 plugins; the layout follows the mod's own schema",
+      "source": "Written for Thornswood on 26 Oct 2026. The keyword names are the records' own: Skyrim's and its add-ons', and the ones Immersive Armors and More Craftable Equipment add to the load order, read from the collection's revision 4 plugins; the layout follows the mod's own schema. On 13 Dec 2026 (#8441, Refs #4650) six more material keywords the load order's own armour already carries were named in the groups their materials belong to, read from the whole load order with List-ArmourMaterials.py",
       "creator": "Thornswood",
       "licence": "Thornswood's own",
       "attribution": "None asked",

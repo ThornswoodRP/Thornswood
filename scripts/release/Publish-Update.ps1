@@ -919,7 +919,9 @@ if ($FromFeed) {
     if (-not $feedBox.OrderRead) {
         Die ("The $Channel server's load order could not be read off the box, so nothing was built. It said: " + (@($feedBox.Said | Select-Object -First 5) -join ' | '))
     }
-    $feedOrder = Get-ShipFeedOrderProblem $feedBox.Order $feedEnabled
+    $feedFirst = @()
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) { $feedFirst = @(Read-ThornswoodCreationPlugins $RepoDir | ForEach-Object { $_.Name }) }
+    $feedOrder = Get-ShipFeedOrderProblem $feedBox.Order $feedEnabled $feedFirst
     if ($feedOrder.Problem) { Die ('Nothing was published, posted or told to a server: ' + $feedOrder.Problem) }
     Say ("  {0} plugins enabled, the {1} server's order: the masters, {2}, then the list" -f $feedEnabled.Count, $Channel, $(if ($feedOrder.Ccc.Count) { $feedOrder.Ccc -join ', ' } else { 'no Creation Club plugin' })) 'Green'
     if (Test-ShipLastPluginHeld $RepoDir) {
