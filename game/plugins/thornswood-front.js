@@ -11038,8 +11038,7 @@
     checkServer(now);
     askServerBases(now);
 
-    // Five seconds between saying so and doing it, so the line is readable and
-    // so a server that comes straight back up is not made into an outage.
+    // Five seconds between saying so and doing it, so the line is readable.
     /*
       AND THE LINE IS ON THE SCREEN, WITH THE COUNTDOWN.
 
@@ -11048,8 +11047,8 @@
       game does this." Until now the five seconds were a bare delay with
       nothing drawn, and the one sentence explaining them went to the log.
 
-      Drawn here, in update, and not where the outage is noticed: onStrike
-      says why a note there never reaches the screen.
+      Drawn here, in update, and in one place: checkServer's last lines say
+      why a note from a tick callback never reaches the screen.
 
       One line for each whole second, not one per frame, because
       Debug.notification queues every call and a frame's worth would still be
@@ -11155,62 +11154,44 @@
   //
   // When the server stops, which it does on purpose every time an update is
   // published, the client does not say so and does not put anybody back
-  // anywhere. It sits there, and after a moment the screen goes black, and the
-  // only way out is the task manager.
+  // anywhere. It sits there, trying to connect again, and after a moment the
+  // screen goes black, and the only way out is the task manager.
   //
-  // There is nothing in the client to hook for this, so it is asked directly.
-  // The server's resources folder (RESOURCE_URL: 3000 on the main server, 7788
-  // on dev) is the same HTTP the load order manifest comes from: if it answers, the server is up; if it stops answering several times
-  // in a row, it is not. Several, because one slow reply is not an outage and
-  // throwing somebody out of Windhelm over a dropped packet is worse than the
-  // thing being fixed.
-  const PROBE_MS = 10000;
   /*
-    Twelve, not four.
+    THE ENGINE'S CONNECTION EVENTS ARE WHAT IS WATCHED (#8956).
 
-    Four strikes is forty seconds, and a server deploy takes longer than that.
-    So did a restart people had been told to sit through: the countdown said
-    stay, the process went down for a minute, and everybody who did as they
-    were told was dropped to the main menu anyway. Two minutes is longer than
-    any restart this server has taken and still short enough that a real
-    outage is not a black screen forever.
+    This used to ask the server's resources folder for online.json every ten
+    seconds (RESOURCE_URL: 3000 on the main server, 7788 on dev) and quit to
+    the main menu after twelve asks in a row went unanswered. That is a
+    different connection from the game's: a new TCP connection to another
+    port each time, with its own name lookup, while the game talks to the
+    server over its one UDP connection. On 13 Dec 2026, on main, one tester's
+    PC could not open those reads for minutes at a time (its launcher's reads
+    of 3000 and 7788 timed out in the same minutes) while its game connection
+    stayed whole: the server measured a 29 ms ping, no loss and nothing
+    waiting to send. Twelve unanswered reads put testers back at the main
+    menu from a server that was up and a game that was still connected to
+    it, one of them a few seconds into a restart's five minute countdown
+    (#8999), which read as a restart with no warning.
 
-    And a countdown is not an outage at all. The gamemode writes "restarting"
-    into online.json while one is running, so the answer that arrives just
-    before the process stops says what is about to happen, and the strikes
-    that follow are ignored until it comes back.
+    So the outage is read from the game connection's own events, which the
+    fork's networkingService.ts leaves in storage.thornswoodConnection
+    ({ state, error, at, seq }) as they happen:
+      lost      the server closed the connection, or was not heard from for
+                the client's 60 s timeout (MpClientPlugin.cpp); skymp5-client
+                asks for a new connection at once.
+      failed    a new connection was asked for and nothing at the server's
+                address answered RakNet's handshake: the server is not there.
+      accepted  the server took the connection.
+    A failed connection while in a world is the outage, and the way back to
+    the menu starts on it. A lost connection the server takes again carries
+    on. There is no clock in this: every decision is one of those events.
+
+    A restart is the same. Restart mode puts everybody out at the end of its
+    countdown ("Get somewhere safe and log out"), and update mode's server
+    stops for the deploy; the countdown in chat and on screen is the warning,
+    and nothing more is read from online.json.
   */
-  const PROBE_STRIKES = 12;
-  /* How long a "restarting" seen in online.json keeps the probe patient.
-     Longer than any restart so far, and it only ever delays a quit. */
-  const RESTART_GRACE_MS = 600000;
-  /*
-    How long one probe may go unanswered before it counts as a strike.
-
-    The flag that says a probe is out used to be cleared only by that probe's
-    own answer, so one request that never came back switched this watchdog
-    off for the rest of the session. And a request can take a long time to
-    come back: the fork's HttpClient.cpp gives its httplib client no timeouts,
-    and cpp-httplib 0.40.0 defaults both the connect and the read timeout to
-    300 seconds. A server that accepts the connection and then says nothing
-    held each probe for five minutes, so twelve strikes took an hour. And a
-    request that throws on its worker thread never calls back at all: the
-    pool keeps the error in a future HttpClient.cpp never reads, so the flag
-    stayed set for good.
-
-    So a probe that has not answered in fifteen seconds is a probe that did
-    not answer: it counts as a strike and the next one goes out. Twelve of
-    those is three minutes, against two for a server that refuses outright.
-    Only clearing the flag was not enough, because the stuck requests would
-    still take five minutes each to fail. An answer that arrives after its
-    deadline still resets the count when it says the server is up, so a slow
-    reply is not an outage.
-
-    Never shorter than PROBE_MS. Every request waits on one pool of three
-    threads shared with every other plugin, and a shorter deadline stacks
-    more of them behind a server that has stopped answering.
-  */
-  const PROBE_DEADLINE_MS = 15000;
 
   let probe = null;
   try { probe = RESOURCE_URL ? new sp.HttpClient(RESOURCE_URL) : null; } catch (e) { probe = null; }
@@ -11237,12 +11218,23 @@
     } catch (e) { }
   }
 
-  let strikes = 0;
-  let probing = false;
-  let lastProbe = 0;
-  /* When the probe now out was sent, and which one it is. See PROBE_DEADLINE_MS. */
-  let probeStartedAt = 0;
-  let probeSeq = 0;
+  /*
+    The last connection event of the engine's (#8956), as networkingService.ts
+    left it, or null. By type: an unset key in storage is a function, not
+    undefined (#3333).
+  */
+  function connectionInStorage() {
+    try {
+      const c = sp.storage.thornswoodConnection;
+      return (c && typeof c === 'object') ? c : null;
+    } catch (e) { return null; }
+  }
+  /* The newest event already acted on. A hot reload does not act on an old
+     one again. */
+  let connectionSeen = Number((connectionInStorage() || {}).seq) || 0;
+  /* When the connection was lost in this world, 0 while it is whole. For the
+     log only: how long it was gone. */
+  let lostAt = 0;
   let leaving = 0;
   /* The game connection was closed for this outage, so a reconnect cannot
      put them back where they were standing. See the countdown above. */
@@ -11250,8 +11242,6 @@
   /* The last whole second the way-out countdown put on screen, 0 before the
      first. See the quit in the tick above, the only place that can draw it. */
   let leavingSaid = 0;
-  /* When the server last said a countdown was running. See PROBE_STRIKES. */
-  let toldRestarting = 0;
   /* The quit for an outage has run, and nothing is watched until the person
      is in a world again: there is no game connection left to lose (#4774).
      The world flag is set by the first arrival in the tick above; coming
@@ -11260,102 +11250,60 @@
   let quitFor = false;
 
   function checkServer(now) {
-    if (!probe || leaving) return;
+    const c = connectionInStorage();
+    const seq = c ? (Number(c.seq) || 0) : 0;
+    const fresh = seq > connectionSeen;
+    if (fresh) { connectionSeen = seq; }
+    if (leaving) return;
+    let here = false;
+    try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (quitFor) {
-      let here = false;
-      try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
       if (!here) return;
       // A new world, so a new watch: none of the last outage carries over.
       quitFor = false;
-      strikes = 0;
-      probing = false;
-      lastProbe = 0;
+      lostAt = 0;
       leftClosed = false;
       leavingSaid = 0;
-      toldRestarting = 0;
       log('in a world again, watching the server again');
     }
-    if (probing && now - probeStartedAt > PROBE_DEADLINE_MS) {
-      probing = false;
-      log('the server has not answered in', PROBE_DEADLINE_MS / 1000, 'seconds');
-      strikes++;
-      onStrike();
-    }
-    if (probing || leaving) return;
-    if (now - lastProbe < PROBE_MS) return;
-    lastProbe = now;
-    probeStartedAt = now;
-    probing = true;
-    const seq = ++probeSeq;
-    try {
-      probe.get('/online.json', undefined, guard('probe', (res) => {
-        // An answer to a probe the deadline already counted. If it says the
-        // server is up that still counts; if not, the strike is already in,
-        // and the flag belongs to the probe that went out after it.
-        const late = seq !== probeSeq || !probing;
-        if (!late) { probing = false; }
-        const ok = res && res.status >= 200 && res.status < 500;
-        if (ok) {
-          // The server said it is going down on purpose. Remember that, so
-          // the silence that follows is read as a restart and not an outage.
-          try {
-            const body = JSON.parse(String(res.body || '{}'));
-            if (body && body.restarting) {
-              if (!toldRestarting) {
-                log('the server says it is restarting, staying put');
-              }
-              toldRestarting = Date.now();
-            } else {
-              toldRestarting = 0;
-            }
-          } catch (e) { }
-          if (strikes) { log('the server is answering again'); }
-          strikes = 0;
-          return;
-        }
-        if (late) { return; }
-        strikes++;
-        onStrike();
-      }));
-    } catch (e) {
-      probing = false;
-      strikes++;
-      onStrike();
-    }
-  }
-
-  function onStrike() {
-    if (leaving) return;
-    // Told to expect this. A restart is not an outage, and the whole point of
-    // warning people was so they would not be thrown out for it.
-    if (toldRestarting && Date.now() - toldRestarting < RESTART_GRACE_MS) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES +
-          ', but it said it was restarting, so waiting');
+    if (!fresh) return;
+    const state = String(c.state || '');
+    const why = String(c.error || '');
+    if (state === 'accepted') {
+      if (lostAt) {
+        log('the game connection is back after', Math.round((now - lostAt) / 1000), 's');
+      }
+      lostAt = 0;
       return;
     }
-    if (strikes < PROBE_STRIKES) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES);
+    // Out of a world there is no game connection to watch: the choice, the
+    // menus and every way this file closes the connection on purpose clear
+    // the world flag first.
+    if (!here) {
+      lostAt = 0;
       return;
     }
+    if (state === 'lost') {
+      lostAt = now;
+      log('the game connection was lost (' + (why || 'no reason given') +
+          '); the engine is asking the server for a new one');
+      return;
+    }
+    if (state !== 'failed') return;
     leaving = Date.now();
     /*
       A LOG LINE, NOT A NOTE, AND ON PURPOSE.
 
-      This runs inside the probe's HttpClient callback, and SkyrimPlatform
-      delivers those from its tick (TickImpl in SkyrimPlatform.cpp, in the
-      fork), where there is no Papyrus VM. CallNativeApi.cpp throws "can't be
-      called in this context" for any game call without one, and note()
-      swallows that throw, so a note here would only ever reach the log again,
-      which is the bug entry 159 was about. The quit in the update tick above
-      draws the message and the countdown, where game calls work.
-
-      The other way in is a probe that passed PROBE_DEADLINE_MS, which
-      checkServer counts from the update tick, where a note would work. It is
-      left to the same place anyway, so there is one message and one
-      countdown however the outage was noticed.
+      The quit in the update tick above draws the message and the countdown,
+      where game calls work, so there is one message and one countdown however
+      the outage was noticed. A note from a tick callback would only ever reach
+      the log: SkyrimPlatform delivers those where there is no Papyrus VM, and
+      CallNativeApi.cpp throws "can't be called in this context" (entry 159).
     */
     say('the server has gone down, going back to the menu');
-    log('server unreachable', PROBE_STRIKES, 'times running, quitting to the main menu');
+    log('server unreachable: ' + (lostAt ? 'the game connection was lost ' +
+        Math.round((now - lostAt) / 1000) + ' s ago and ' : '') +
+        'nothing at the server\'s address answered a new connection, quitting to the main menu');
   }
 
   /*

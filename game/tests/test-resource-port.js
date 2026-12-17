@@ -7,8 +7,8 @@
 // WHAT WAS WRONG. 29 Sep, evening: the dev server went down three times
 // (19:24, 19:37, 19:38) with people in the world. Nobody was taken back to
 // the menu. They stood in a world with no server behind it until they closed
-// the game. The way out was there (test-server-down.js holds it: twelve
-// strikes, a countdown, the main menu), but the probe that counts the strikes
+// the game. The way out was there (test-server-down.js holds it: a
+// countdown, then the main menu), but the probe that counted the strikes
 // asked http://<server>:3000/online.json whatever server the game was on, and
 // 3000 is the LIVE server's resource port. The dev server's is 7788
 // (SkyMp.ResourcePortFor: 3000 for 7777, the game port plus one for any
@@ -17,9 +17,15 @@
 // "the server answers for 732 more bases", live's number, while the dev
 // server had published 728.
 //
+// Since #8956 the outage is read from the game connection's own events, which
+// are about the server the game is on by construction, and online.json is not
+// read for it at all. The bases ask and the line's client must still go to
+// the server the game is on.
+//
 // So this runs the real code, lifted out of thornswood-front.js: the client
-// settings read, the probe, the bases ask, the line's client and the quit in
-// the update tick, against a stand-in HttpClient that answers by address.
+// settings read, the probe, the bases ask, the line's client, the watch and
+// the quit in the update tick, against a stand-in HttpClient that answers by
+// address and an engine whose connection is to the server in the settings.
 // Live is up and dev is down, the way it was that evening.
 //
 // FRONT=<file> runs it against another copy of the plugin, which is how the
@@ -60,19 +66,18 @@ function lift(first) {
 const settings = between('  const client = (function () {', '\n  /*\n    The token that says which profile');
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
-const consts = between('  const PROBE_MS = ', '  let probe = null;');
-const probeAndBases = between('  let probe = null;', '  let strikes = 0;');
-const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
+const probeAndBases = between('  let probe = null;', '  /*\n    The last connection event of the engine');
+const server = between('  /*\n    The last connection event of the engine', "  sp.on('browserMessage'");
 const tick = between('    checkServer(now);', '\n    // The name is a guess');
 const lineClient = between('  let lineHttp = null;', '  let lineAsk = null;');
 
 yes('the client settings read is in the plugin', settings !== null);
 yes('say() and note() are in the plugin', sayFn !== null && noteFn !== null);
-yes('the probe, its settings and the bases ask are in the plugin', consts !== null && probeAndBases !== null);
-yes('checkServer and onStrike are in the plugin', server !== null);
+yes('the probe and the bases ask are in the plugin', probeAndBases !== null);
+yes('checkServer and its state are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 yes("the line's client is in the plugin", lineClient !== null);
-if (!(settings && sayFn && noteFn && consts && probeAndBases && server && tick && lineClient)) { done(); } else {
+if (!(settings && sayFn && noteFn && probeAndBases && server && tick && lineClient)) { done(); } else {
 
 const LIVE = 'http://server.invalid:3000';
 const DEV = 'http://server.invalid:7788';
@@ -80,7 +85,10 @@ const DEV = 'http://server.invalid:7788';
 /*
   The real code with a clock, a game that refuses calls outside update the
   way the fork does, and an HttpClient whose answer depends on its address.
-  up[base] says whether that server answers.
+  up[base] says whether that server answers. The engine's connection is to
+  the server the game is on: when that one is down it reports the connection
+  lost, and the new connection it asks for failed, as networkingService.ts
+  leaves them in storage.
 */
 function harness(port, up) {
   const clock = { t: 1000000 };
@@ -98,10 +106,19 @@ function harness(port, up) {
     asked.push(this.base + p);
     pending.push({ base: this.base, cb: cb });
   };
+  const own = Number(port) === 7777 ? LIVE : DEV;
+  const storage = {};
+  let seq = 0;
+  function event(state) { seq++; storage.thornswoodConnection = { state: state, error: '', at: clock.t, seq: seq }; }
   const sp = {
     HttpClient: HttpClient,
+    storage: storage,
     Debug: { notification: function (t) { if (ctx.where !== 'update') { refuse('Debug.notification'); } screen.push({ at: clock.t, text: String(t) }); } },
-    Game: { quitToMainMenu: function () { if (ctx.where !== 'update') { refuse('Game.quitToMainMenu'); } quits.push(clock.t); } }
+    Game: { quitToMainMenu: function () { if (ctx.where !== 'update') { refuse('Game.quitToMainMenu'); } quits.push(clock.t); } },
+    mpClientPlugin: {
+      closed: false,
+      destroyClient: function () { this.closed = true; }
+    }
   };
   const settingsText = port === null ? '{}' :
     JSON.stringify({ 'server-ip': 'server.invalid', 'server-port': port, profileId: 4242 });
@@ -111,15 +128,22 @@ function harness(port, up) {
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'globalThis', 'Date', 'readText', 'CLIENT_SETTINGS',
     'let serverBasesAsked = 0; const serverBases = {};\n' +
-    settings + '\n' + sayFn + '\n' + noteFn + '\n' + consts + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
+    settings + '\n' + sayFn + '\n' + noteFn + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, strikes: PROBE_STRIKES, every: PROBE_MS, bases: askServerBases, line: lineClient,' +
+    'return { frame: frame, down: 6000, every: 1000, bases: askServerBases, line: lineClient,' +
     ' url: typeof RESOURCE_URL === "undefined" ? null : RESOURCE_URL };');
   const api = fn(sp, log, guard, world, clockDate, readText, 'settings');
   return {
     api: api, made: made, asked: asked, quits: quits, screen: screen, logs: logs, world: world, clock: clock,
     run: function (ms) {
       const until = clock.t + ms;
+      // The connection to the game's own server, lost and asked for again
+      // when that server is down, before the first frame.
+      if (port !== null && !up[own] && !seq) {
+        event('lost');
+        clock.t += 6000;
+        event('failed');
+      }
       while (clock.t < until) {
         clock.t += 50;
         ctx.where = 'update';
@@ -140,7 +164,7 @@ function harness(port, up) {
 {
   const up = {}; up[LIVE] = true; up[DEV] = false;
   const h = harness(7787, up);
-  h.run(h.api.every * (h.api.strikes + 2) + 7000);
+  h.run(h.api.down + h.api.every * 2 + 7000);
   yes('D1 on the dev server the probe asks the dev server (' + (h.asked[0] || 'nothing') + ')',
       h.asked.length > 0 && h.asked.every(function (a) { return a.indexOf(DEV + '/') === 0; }));
   yes('D1 it never asks the live server', !h.asked.some(function (a) { return a.indexOf(LIVE) === 0; }));
@@ -154,7 +178,7 @@ function harness(port, up) {
 {
   const up = {}; up[LIVE] = false; up[DEV] = true;
   const h = harness(7787, up);
-  h.run(h.api.every * (h.api.strikes + 2) + 7000);
+  h.run(h.api.down + h.api.every * 2 + 7000);
   yes('D2 on dev, live being down does not take anybody out of the dev world', h.quits.length === 0);
 }
 
@@ -162,7 +186,7 @@ function harness(port, up) {
 {
   const up = {}; up[LIVE] = false; up[DEV] = true;
   const h = harness(7777, up);
-  h.run(h.api.every * (h.api.strikes + 2) + 7000);
+  h.run(h.api.down + h.api.every * 2 + 7000);
   yes('M1 on the main server the probe asks port 3000', h.asked.length > 0 &&
       h.asked.every(function (a) { return a.indexOf(LIVE + '/') === 0; }));
   yes('M1 and the main server down takes the game back to the menu', h.quits.length === 1);
@@ -170,7 +194,7 @@ function harness(port, up) {
 {
   const up = {}; up[LIVE] = true; up[DEV] = false;
   const h = harness(7777, up);
-  h.run(h.api.every * (h.api.strikes + 2) + 7000);
+  h.run(h.api.down + h.api.every * 2 + 7000);
   yes('M2 the main server up keeps the game in the world', h.quits.length === 0);
 }
 {
