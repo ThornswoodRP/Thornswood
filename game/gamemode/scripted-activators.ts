@@ -2723,6 +2723,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     log('came in: the press by', casterRefrId.toString(16), 'was not written:', e);
   }
   /*
+    A BUILT DUNGEON'S CHEST (the dungeons block, the Server Mechanics
+    package). Before the spoils block: a chest picked for a draft is taken
+    by the press, and a reward chest stays shut until its run is cleared.
+    Only for a person; a press it cannot read goes on.
+  */
+  const builtDungeons = globalThis.__thornswoodDungeons;
+  if (builtDungeons && builtDungeons.pressed && casterRefrId) {
+    let heldBy = '';
+    try { heldBy = builtDungeons.pressed(casterRefrId, refrId); } catch (e) {
+      log('the built dungeon chest at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      heldBy = '';
+    }
+    if (heldBy) return false;
+  }
+  /*
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press

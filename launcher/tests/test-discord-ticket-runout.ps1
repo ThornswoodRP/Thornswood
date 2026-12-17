@@ -95,6 +95,8 @@ $cs = @(
 '            { Content = new StringContent(Reply) };',
 '        }',
 '        public static byte[] Body(HttpResponseMessage response, int readMs) { return response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(); }',
+'        // Discord.LockedFile streams a file to disk (#4571); never asked here.',
+'        public static void CopyBody(HttpResponseMessage response, System.IO.Stream to, int readMs, Action<long> onBytes) { response.Content.CopyToAsync(to).GetAwaiter().GetResult(); }',
 '    }',
 '    // Since #2380 the crash log line finds its snapshot by CrashDump.Beside.',
 '    // CrashDump.cs needs Enforce and a full Config, so its rule is stood in',

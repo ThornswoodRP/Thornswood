@@ -36,11 +36,11 @@ you play, and none of them is sent to you.
 
 Thornswood does send you one kind of file made partly from the game's own: the
 animation, body and outfit files, which the team builds once from Skyrim's own
-files and the collection's mods. They come only through the launcher, to people
-whose own copy of Skyrim it has checked, and are never put on GitHub or Nexus
-Mods. Everything else Thornswood ships is its own, or other people's work that
-the [credits](/credits) page names, and none of it can be played without the
-game.
+files and the collection's mods. They come only from thornswood.net, through
+the launcher, to people who are signed in and whose own copy of Skyrim it has
+checked, and are never put on GitHub or Nexus Mods. Everything else Thornswood
+ships is its own, or other people's work that the [credits](/credits) page
+names, and none of it can be played without the game.
 
 ## The rules of the world are part of this
 

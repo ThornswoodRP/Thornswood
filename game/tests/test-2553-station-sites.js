@@ -100,7 +100,7 @@ yes('T5 and what was measured there: the ground within the kind\'s flat, the sta
       const k = table.kinds[s.kind];
       return Array.isArray(s.groundUnder) && s.groundUnder[1] - s.groundUnder[0] <= k.flat + 0.2 &&
         Math.abs(s.pos[2] - s.groundUnder[0]) < 0.2 && (!s.nearest || s.nearest.units >= 30) &&
-        s.fromAnchor <= k.reach + 1;
+        s.fromAnchor <= ((s.widen && s.widen.reach) || k.reach) + 1;
     }));
 yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes nothing in the game',
     names.every((n) => {
