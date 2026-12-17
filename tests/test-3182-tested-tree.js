@@ -255,6 +255,17 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  but a pull request\'s own run like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
   yes('  nor a queue run with any share of what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  // #5961: the queue's run given a map runs only what its change from that
+  // map reaches, and counts as the whole gate; a pull request's does not.
+  const mapLeft = g => Object.assign(g, { name: g.name.replace(')', T.MAP_LEFT + ')') });
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(mapLeft)) } }));
+  yes('  a queue run of what its change from the map reaches counts (#5961): ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? mapLeft(g) : contentLeft(g))) } }));
+  yes('  and so does one with content checks left out beside it: ' + r.why, r.run.endsWith('/31'));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(mapLeft)) } }));
+  yes('  but a pull request\'s own run named like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? mapLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a queue run with any share of what a pull request\'s change reaches', r.run === '' && /only what its change can reach/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', null) } }));
   yes('  nor one whose launcher job never reached the note', r.run === '' && /no Launcher builds job passed/.test(r.why));
   r = await ask(Object.assign(world(11), { groups: [group(31, { head_commit: { id: COMMIT, tree_id: OTHER }, head_sha: 'f'.repeat(40) })] }));
@@ -336,7 +347,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   const linuxJob = glj < 0 ? '' : build.slice(glj, cj > glj ? cj : undefined);
   const gateStep = (gateJob.split(/\n(?=      - )/).find(x => /^      - name: Run the gate harnesses\n/.test(x)) || '');
   const rg = read(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'));
-  const part = "${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
+  const part = "${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
   yes('the gate is a job of its own before the launcher job, in shares the script reads by name, a part saying so',
       gj > 0 && gj < lj && gateJob.indexOf('\n    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}' + part + ')\n') >= 0 &&
       T.GATE.test('Gate harnesses (1 of 5)') && T.GATE.exec('Gate harnesses (1 of 5, what the change reaches)')[3] && /\n      fail-fast: false\n/.test(gateJob));
@@ -385,11 +396,14 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // The gate's reports are what a build keeps (#5295, public since 30 Oct
   // 2026): the Windows shares', the Linux shares' (#5293) and the merged
   // one; and the content build the pick laid, handed to the shares for a
-  // day so they lay the same one and hold no token (#5191, stage 4). The
+  // day so they lay the same one and hold no token (#5191, stage 4); and,
+  // for the merge queue's map (#5961), the map the pick measured from and
+  // each share's traces, for a day, and the map the job "map" keeps. The
   // note is never one (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
-  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid');
-  yes('no step of either build uploads an artifact but the gate\'s reports and the content build the pick laid, and the note is never one (#3399, #5295, #5191)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
+  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' ||
+    n === 'gate-map-base' || n === 'gate-trace-${{ matrix.shard }}' || n === 'gate-map');
+  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queue\'s map, and the note is never one (#3399, #5295, #5191, #5961)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 7 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));

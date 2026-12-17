@@ -159,6 +159,11 @@ function build(src) {
     Main card for its head (#6392), judging by main's verb lists and
     records/remote-commands.json, so it checks those out at the queue's base
     with the script and Auto-Merge.js, whose rules it uses.
+
+    THE QUEUE'S MAP (#5961). It also waits for the job "map", whose result
+    it never reads: main's "tested" job takes only a run that has ended
+    and passed, and the queue lands its pull requests when this job passes,
+    so a run still keeping its map would cost main a whole build.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -168,7 +173,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, bot]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
