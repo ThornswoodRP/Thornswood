@@ -118,10 +118,17 @@ jobs:
   # whole gate again after every merge: 4 to 5 minutes of six Windows
   # runners each time (run 41337524625, 1 Nov 2026). In the queue,
   # build-pr.yml runs again on GitHub's merge of the pull request onto the
-  # newest main (the merge_group event) and runs the whole gate there,
-  # because the pick narrows only a pull_request run. That merge is what
-  # lands on main, so this job finds that run by HEAD's commit and tree and
-  # main builds nothing again.
+  # newest main (the merge_group event). That merge is what lands on main,
+  # so this job finds that run by HEAD's commit and tree and main builds
+  # nothing again.
+  #
+  # Since #5961 (7 Dec 2026) the queue's run picks what its change reaches,
+  # as a pull request's does, measured from main's traced tree to that very
+  # commit, so it holds everything main changed since the trace; the whole
+  # gate runs each night. Until then every queue entry ran the whole gate,
+  # 15 jobs each, and with the org's 60 hosted runners full its builds
+  # passed the ruleset's 30 minute limit and were built again (1306 runner
+  # minutes from 08:00 to 10:15 UTC on 7 Dec, every one timed out).
   tested:
     name: Already tested in its pull request
     if: ${{ github.event_name == 'push' }}
@@ -194,8 +201,9 @@ jobs:
   # (scripts\dev\Build-PrWorkflow.js).
   #
   # THE PICK (#5183). One job first, on Linux, picks what the shares run and
-  # splits it (scripts\dev\Run-Gate.ps1 -Pick): on a pull request the
-  # harnesses its change can reach, from main's newest nightly map
+  # splits it (scripts\dev\Run-Gate.ps1 -Pick): on a pull request and in
+  # the merge queue the harnesses its change can reach, from main's newest
+  # nightly map
   # (gate-map.yml traces the whole gate on GitHub's Windows runner and keeps
   # it as an artifact; Gate-Map.ps1 -Fetch reads it with this job's token,
   # actions: read), each with why in its log; on main the whole gate. The

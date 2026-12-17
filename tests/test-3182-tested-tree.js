@@ -242,8 +242,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  nor a run of another workflow', r.run === '' && /not \.github\/workflows\/build-pr\.yml/.test(r.why));
   r = await ask(queueWorld(31, { groups: [group(31, { head_repository: { full_name: 'someone/Thornswood' } })] }));
   yes('  nor a fork\'s', r.run === '' && /not this repository/.test(r.why));
+  // 7 Dec 2026 (#5961): the queue's run picks what its change reaches, from
+  // main's traced tree to the very commit that lands, which is what main's
+  // own build would run, so it is main's build early; a pull request's own
+  // run like that is of an older main and is not (above).
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(g => Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
-  yes('  nor one whose gate ran only what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  yes('  one whose gate ran only what its change reaches counts: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', []) } }));
+  yes('  and one whose change reached no gate harness, with Build check result passed: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i === 1 ? Object.assign(g, { name: g.name.replace(')', ', what the change reaches)'), conclusion: 'failure' }) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  but not one with a share of it that failed: ' + r.why, r.run === '' && /gate share 2 of 5 did not pass/.test(r.why));
   // 29 Nov 2026: main built all 15 jobs again after 21 of 24 merges, because
   // the queue's run left out the content checks the newest content build
   // cannot check, and main's own build left out the same ones. A queue run
@@ -253,8 +261,8 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  one whose gate left out only the content checks a release runs counts: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
   r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
   yes('  but a pull request\'s own run like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
-  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
-  yes('  nor a queue run with any share of what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a pull request\'s run with shares of what a change reaches and content left', r.run === '');
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', null) } }));
   yes('  nor one whose launcher job never reached the note', r.run === '' && /no Launcher builds job passed/.test(r.why));
   r = await ask(Object.assign(world(11), { groups: [group(31, { head_commit: { id: COMMIT, tree_id: OTHER }, head_sha: 'f'.repeat(40) })] }));

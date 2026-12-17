@@ -21,15 +21,17 @@
   (#3860), and anywhere else one: no build has gone to the box since 31 Oct
   2026 (#5119, #7528).
 
-  ON A PULL REQUEST (#4009, #5183). It takes main's newest nightly map,
+  ON A PULL REQUEST AND IN THE MERGE QUEUE (#4009, #5183, #5961). It takes
+  main's newest nightly map,
   which .github\workflows\gate-map.yml traces on GitHub's Windows runner
   and keeps as an artifact, through scripts\dev\Gate-Map.ps1 -Fetch, with
   the job's token in GATE_MAP_TOKEN. The token is taken out of the
   environment here, before any harness starts, and put back only around
   that call (#4079). Affected-Harnesses.js pick builds the map and measures
   the change from the traced tree to this checkout's HEAD, GitHub's merge
-  of the pull request into main, and this runs only what that change can
-  reach, printing why each one runs. Anything that goes wrong on the way
+  of the pull request into main (in the queue, its merge onto the newest
+  main and the entries ahead of it), and this runs only what that change
+  can reach, printing why each one runs. Anything that goes wrong on the way
   (no map, a map that does not read, pick failing) runs the whole gate and
   says why; so does any change to the scripts that list, choose and run the
   harnesses.
@@ -40,14 +42,27 @@
   since #5119.
 
   THE NOTE. It writes whole=true to the step's outputs only when every gate
-  harness ran (with shares, when the pick's plan holds every one). Main's
-  build skips (#3182, the job "tested") only a tree whose pull request ran
-  the whole gate: scripts\dev\Tested-Tree.js counts a run's note only when
-  every gate share's name says it was a share of the whole gate, and a
-  share of what a change can reach says so in its name (build.yml). So a
-  pull request that ran only what it reaches leaves main to run the whole
-  gate, and the nightly runs it every night, so whatever a harness left out
-  would have caught is still caught there.
+  harness ran (with shares, when the pick's plan holds every one). A share
+  of what a change can reach says so in its name (build.yml). Main's build
+  skips (#3182, the job "tested") a tree the merge queue's run passed,
+  whole or what its change reaches, since that run's change is measured
+  from the traced tree to the very commit that lands, so it holds
+  everything main changed since the trace; a pull request's own run is of
+  an older main, so after one that ran only what it reaches main still
+  runs the whole gate (scripts\dev\Tested-Tree.js). The nightly runs every
+  harness every night, so whatever a harness left out would have caught is
+  still caught there.
+
+  WHY THE QUEUE NARROWS TOO (#5961, 7 Dec 2026). Until then the queue's run
+  was the whole gate, 15 jobs for every entry: GitHub builds each entry of
+  a group by itself. With ten fix threads pushing (pull request builds per
+  four hours went from 31-34 on 4 and 5 Dec to 79-129 from 6 Dec 10 PM
+  UTC) the org's 60 hosted runners were full, a queue build waited for a
+  runner at each of its three stages, passed the ruleset's 30 minute
+  limit, and was thrown away and built again: 1306 runner minutes of queue
+  builds from 08:00 to 10:15 UTC on 7 Dec, every one timed out, and one
+  merge in three and a half hours. The queue's run now picks the way a
+  pull request's does, and the whole gate runs each night.
 
   How the map is traced: .github\workflows\gate-map.yml. Why a map is
   enough: scripts\dev\Affected-Harnesses.js. tests\test-3114-run-gate.ps1 holds
@@ -259,7 +274,15 @@ function Read-MapOnce([string]$maps) {
     }
 }
 
-# The harnesses a pull request's change can reach, or $null for the whole gate.
+# Whether this run picks what its change can reach: a pull request's run and
+# the merge queue's (#5961; THE NOTE above says why the queue's may). Main's
+# own build and a run by hand run the whole gate.
+function Test-Narrows {
+    return @('pull_request', 'merge_group') -contains [string]$env:GITHUB_EVENT_NAME
+}
+
+# The harnesses a pull request's or a queue entry's change can reach, or
+# $null for the whole gate.
 function Select-Affected {
     $maps = Find-Map
     if (-not $maps) { Say ('The whole gate runs: ' + $script:MapWhy + '.'); return $null }
@@ -385,13 +408,11 @@ if ($Pick -gt 0) {
     # or one could fail to fetch, and then a harness would run twice or in
     # no share at all.
     $list = $gate
-    if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+    if (Test-Narrows) {
         $picked = Select-Affected
         if ($null -ne $picked) { $list = $picked; $whole = $false; $left = 'change' }
     } else {
-        # Main, the merge queue's run and a run by hand run the whole gate;
-        # the map only times it. The queue's commit is the one that lands on
-        # main (#5296), so its run is main's build, early.
+        # Main and a run by hand run the whole gate; the map only times it.
         $maps = Find-Map
         if ($maps) { $null = Read-Map $maps }
     }
@@ -491,7 +512,7 @@ if ($Of -gt 1 -or $planText) {
         $run = (Split-Shares $gate $Of)[$Shard - 1]
         Say ('Share {0} of {1} of the whole gate: {2} of its {3} harnesses.' -f $Shard, $Of, $run.Count, $gate.Count)
     }
-} elseif ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+} elseif (Test-Narrows) {
     $picked = Select-Affected
     if ($null -ne $picked) { $run = $picked; $whole = $false }
 }

@@ -50,8 +50,10 @@ function build(src) {
     every check the ruleset requires has passed on the queue's own merge of
     it onto the newest main, a merge_group event. Without this trigger
     "Build check result" is never reported there and nothing merges. The
-    pick runs the whole gate on it (it narrows only a pull_request run), and
-    build.yml's tested job finds this run when that merge lands on main.
+    pick runs what the queue's merge can reach there, as on a pull request
+    (#5961, 7 Dec 2026: the whole gate for every entry filled the org's 60
+    hosted runners and the queue's builds timed out), and build.yml's tested
+    job finds this run when that merge lands on main.
   */
   body = body.replace(on[0], '\non:\n  pull_request:\n  merge_group:\n    types: [checks_requested]\n  workflow_dispatch:\n');
   body = swap(body, 'group: build-${{ github.ref }}', 'group: build-pr-${{ github.ref }}', 'its concurrency group');

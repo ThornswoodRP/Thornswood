@@ -47,8 +47,9 @@ jobs:
   # (scripts\dev\Build-PrWorkflow.js).
   #
   # THE PICK (#5183). One job first, on Linux, picks what the shares run and
-  # splits it (scripts\dev\Run-Gate.ps1 -Pick): on a pull request the
-  # harnesses its change can reach, from main's newest nightly map
+  # splits it (scripts\dev\Run-Gate.ps1 -Pick): on a pull request and in
+  # the merge queue the harnesses its change can reach, from main's newest
+  # nightly map
   # (gate-map.yml traces the whole gate on GitHub's Windows runner and keeps
   # it as an artifact; Gate-Map.ps1 -Fetch reads it with this job's token,
   # actions: read), each with why in its log; on main the whole gate. The
