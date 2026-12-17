@@ -143,8 +143,9 @@ function expression() {
 function near(a, b, slack) { return Math.abs(a - b) <= (slack || 2); }
 
 async function main() {
+  // The look's stylesheet (thornswood-package-theme.js) may sit between them: it scales nothing.
   yes('thornswood-scale.js is in the game\'s page, after the bridge',
-      /thornswood-bridge\.js"><\/script><script src="thornswood-scale\.js">/.test(read(path.join(UI, 'index.html'))));
+      /thornswood-bridge\.js"><\/script>(<script src="thornswood-package-theme\.js"><\/script>)?<script src="thornswood-scale\.js">/.test(read(path.join(UI, 'index.html'))));
   const exe = C.find() || (fs.existsSync('/opt/pw-browsers/chromium/chrome-linux/chrome') ? '/opt/pw-browsers/chromium/chrome-linux/chrome' : null);
   if (!exe) {
     ['A', 'B', 'C', 'D'].forEach((s) => skipped(s + ': no Chrome on this machine (CHROME names one)'));

@@ -6,7 +6,9 @@ What the game's browser shows: the page Skyrim Platform opens over the game
 and the overlays drawn into it, plain JavaScript and HTML with nothing built.
 `index.html` is the page. It is the front's own page, whose `build.js` comes
 from `local\thornswood-front.zip`, plus `thornswood-bridge.js`, which supplies
-what that page expects from a browser this one is not, and the character
+what that page expects from a browser this one is not, the look every page of
+ours is drawn in (`thornswood-package-theme.js`, straight after the bridge),
+and the character
 choice at the main menu, `thornswood-select.js`, which draws itself before any
 plugin runs. `thornswood-front.js` in `game\plugins` then fetches the
 overlays into that one page:
@@ -33,7 +35,7 @@ overlays into that one page:
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Server Mechanics package's own panels, each a tab of its own (XP, Exhaustion, Fishing, Recipes, Item damage, Spell damage, Dungeons, and Dungeon themes and loot, by role), and the Office tab (`thornswood-menu.js`),
-- the package's look for any page, its stylesheet with every colour one of Thornswood's (`thornswood-package-theme.js`, which the Esc menu puts in the page; a page drawn with its `op-*` classes takes it the same way),
+- the package's look for any page, its stylesheet with every colour one of Thornswood's (`thornswood-package-theme.js`, which `index.html` loads straight after the bridge and which puts itself in the page as it loads; a page draws in it by using its `op-*` classes and `--tw-*` colour names: the character choice, the notice board and the trade window do, and `game\tests\test-package-look.js` holds them to it),
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
@@ -76,7 +78,12 @@ the focused control is gone, focus goes to the dialog. `subject` names what
 the controls are for (a trade, a trader's session, a journal page, a hold's
 box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
-gold after a send) sets that field's value itself after the patch. The K
+gold after a send) sets that field's value itself after the patch. A page
+that builds its nodes instead of writing markup hands `patch` the detached
+element it built: each node kept takes the new node's handlers, a button is
+kept only for one with the same words, a box nobody typed in takes the new
+value, and what `patch` gives back finds the node now on the page for one the
+page built (the character choice draws its slots this way). The K
 panel builds its pages itself and rebuilds the open one only when what that
 page is drawn from moves: the Contracts page, which has fields to type in,
 is keyed on its own part of the view (`PAGE_READS` in

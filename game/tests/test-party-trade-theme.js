@@ -1,7 +1,19 @@
 // test-party-trade-theme.js
 //
-// The party window behind P and the trade window wear the K panel's theme, as
-// the journal does, and still do what they did.
+// The party window behind P wears the K panel's theme, as the journal does,
+// and the trade window the Esc menu's (the Server Mechanics package's look in
+// Thornswood's colours, thornswood-package-theme.js), and both still do what
+// they did.
+//
+// Patrick, 16 Dec 2026: every menu of ours in the package's look. The trade
+// window moved to it; the party window is to become an Esc menu tab (menus
+// question H1) and keeps the K panel's theme until then, so it is still held
+// to the K panel here. The trade window is held to the menu's look: its
+// type, every colour a --tw-* name the stylesheet sets, its window, title,
+// lines, section heads and buttons; and, as before, to no control smaller
+// than the old file gave it.
+//
+// What was said before, about the K panel's theme:
 //
 // Patrick, 23 September, about the journal: "the journal menu works but is
 // ugly asf and doesn't match the theme we use with our other menus". The
@@ -305,6 +317,64 @@ function theme(name, ID, W, page, drawn) {
       (hides.length ? ' (' + hides.join('; ') + ')' : ''), hides.length === 0);
 }
 
+// ============================================= the Esc menu's look, per window
+const themeSrc = read('game', 'ui', 'thornswood-package-theme.js');
+const NAMES = {};
+(themeSrc.match(/--tw-[a-z-]+(?=:)/g) || []).forEach(function (v) { NAMES[v] = true; });
+yes('the look\'s colour names were read out of thornswood-package-theme.js', Object.keys(NAMES).length >= 20);
+const MENU_TYPE = '"Segoe UI",Tahoma,Arial,sans-serif';
+function look(name, ID, W, page, drawn) {
+  function w(sel, prop) { return (W['#' + ID + sel] || {})[prop]; }
+  const said = 'the ' + name + ' window';
+  const all = page.css + '\n' + drawn;
+  yes(said + ': its stylesheet is in the page', page.css.length > 0);
+  yes(said + ' is set in the Esc menu\'s type', w('', 'font-family') === MENU_TYPE);
+  const faces = [];
+  Object.keys(W).forEach(function (s) {
+    const f = W[s]['font-family'];
+    if (f && f !== MENU_TYPE && f !== 'inherit') { faces.push(s + ' ' + f); }
+  });
+  yes(said + ': nothing inside it picks another type' + (faces.length ? ' (' + faces.join('; ') + ')' : ''), !faces.length);
+  yes(said + ': no font off the network, the game\'s browser has only the machine\'s',
+      !/@font-face|@import|url\(/.test(page.css));
+  const literal = all.match(COLOUR) || [];
+  yes(said + ': no colour is written out, in its stylesheet or its markup; each is a name of the look\'s' +
+      (literal.length ? ' (' + literal.join(' ') + ')' : ''), literal.length === 0);
+  const unknown = (all.match(/var\(--tw-[a-z-]+\)/g) || []).map(function (v) { return v.slice(4, -1); })
+    .filter(function (v) { return !NAMES[v]; });
+  yes(said + ': every name it uses is one the look sets' + (unknown.length ? ' (not: ' + unknown.join(' ') + ')' : ''), unknown.length === 0);
+  yes(said + ': the screen behind is the menu\'s veil', w('', 'background') === 'var(--tw-veil)');
+  yes(said + ': the window is the menu\'s', w(' .panel', 'background') === 'var(--tw-ground-deep)' &&
+      w(' .panel', 'border') === '1px solid var(--tw-line)' && /var\(--tw-shadow\)/.test(w(' .panel', 'box-shadow') || '') &&
+      !w(' .panel', 'outline'));
+  const rounded = Object.keys(W).filter(function (s) { return !!W[s]['border-radius']; });
+  yes(said + ': square corners' + (rounded.length ? ' (' + rounded.join('; ') + ')' : ''), rounded.length === 0 && !/border-radius/.test(drawn));
+  yes(said + ': the title is the menu\'s, 14 pixels, gold, in capitals',
+      w(' h2', 'font-size') === '14px' && w(' h2', 'color') === 'var(--tw-accent)' && w(' h2', 'text-transform') === 'uppercase');
+  yes(said + ': the lines across it are the menu\'s',
+      w(' h2', 'border-bottom') === '1px solid var(--tw-line)' && w(' .foot', 'border-top') === '1px solid var(--tw-line)');
+  yes(said + ': its section heads are the menu\'s table heads',
+      w(' h3', 'font-size') === '12px' && w(' h3', 'color') === 'var(--tw-text-dim)' && w(' h3', 'text-transform') === 'uppercase');
+  yes(said + ': a button is the menu\'s', w(' button', 'border') === '1px solid var(--tw-button-line)' &&
+      w(' button', 'color') === 'var(--tw-link)' && w(' button', 'background') === 'transparent');
+  yes(said + ': and the primary is the menu\'s lit one', w(' button.go', 'background') === 'var(--tw-accent-soft)' &&
+      w(' button.go', 'border-color') === 'var(--tw-accent-line)' && w(' button.go', 'color') === 'var(--tw-accent)');
+  const small = [];
+  Object.keys(W).forEach(function (s) { const f = px(W[s]['font-size']); if (f != null && f < 12) { small.push(s + ' ' + f + 'px'); } });
+  yes(said + ': no words under 12 pixels' + (small.length ? ' (' + small.join('; ') + ')' : ''), small.length === 0);
+  const hides = [];
+  Object.keys(W).forEach(function (s) {
+    const d = W[s];
+    if (s === '#' + ID && d.display === 'none') { return; }     // closed until it opens, as before
+    if (d.display === 'none' || d.visibility === 'hidden' || d['font-size'] === '0' ||
+        d.color === 'transparent' || (d.opacity != null && !(s === '#' + ID + ' button.off' && Number(d.opacity) >= 0.55))) {
+      hides.push(s);
+    }
+  });
+  yes(said + ': no rule hides or fades a control, beyond Agree\'s own .55 once agreed' +
+      (hides.length ? ' (' + hides.join('; ') + ')' : ''), hides.length === 0);
+}
+
 // ------------------------------------------------ no control got any smaller
 /*
   What the old files gave each control, measured in Edge at 1920 by 1080
@@ -470,18 +540,16 @@ const T = rules(trade.css);
   yes('a trade opens the window by itself and tells the plugin', tr.className === 'on' &&
       trade.told.indexOf('thornswood-front trade:opened') >= 0);
 
-  theme('trade', 'ts-trade', T, trade, allHtml(tr));
+  look('trade', 'ts-trade', T, trade, allHtml(tr));
 
   yes('the trade window is still 1020 by 640', (T['#ts-trade .panel'] || {}).width === '1020px' &&
       (T['#ts-trade .panel'] || {}).height === '640px');
   yes('with its three columns', (T['#ts-trade .cols'] || {})['grid-template-columns'] === '1fr 1fr 1fr');
   yes('and the gold box still 110px', (T['#ts-trade .gold input'] || {}).width === '110px');
   const field = T['#ts-trade input'] || {};
-  yes('a text box has a gold hairline and square corners, as the journal\'s does',
-      /^1px solid rgba\(198,170,109,/.test(field.border || '') && !field['border-radius'] &&
-      field.border === (JR['#ts-journal input,#ts-journal textarea,#ts-journal select'] || {}).border &&
-      field.background === (JR['#ts-journal input,#ts-journal textarea,#ts-journal select'] || {}).background);
-  yes('agreed reads in the K panel\'s green', (T['#ts-trade .ok'] || {}).color === '#9fcf92');
+  yes('a text box is the menu\'s, with square corners', field.border === '1px solid var(--tw-field-line)' &&
+      field.background === 'var(--tw-field)' && !field['border-radius']);
+  yes('agreed reads in the look\'s green', (T['#ts-trade .ok'] || {}).color === 'var(--tw-ok)');
 
   sizes('the trade window', T, [
     { what: 'a button in a row (+1, all, take back, Set)', from: ['#ts-trade button'], size: 12.5, pad: [3, 9], height: 24 },
