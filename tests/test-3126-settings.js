@@ -191,10 +191,10 @@ attempt('A', function () {
   yes('A2 every row says what its key does', s.KEYS.every(function (r) { return r.label && r.what && r.what.length > 30; }));
   const modIds = [];
   (between(front, 'const MOD_KEYS = [', '];') || '').replace(/\['(\w+)', '/g, function (all, id) { modIds.push(id); return all; });
-  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and the mod settings window\'s',
-      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.concat(['menu']).sort().join());
-  yes('A2 and each says where it is changed instead, since MCM Helper writes its own files back on the way out',
-      s.MODS.every(function (m) { return /Changed on .*Mod Configuration|changed in that window/.test(m.what); }));
+  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and no row for the mod settings window',
+      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.slice().sort().join());
+  yes('A2 and none sends anybody to a mod settings menu: the server sets them, and none opens (#9209)',
+      s.MODS.every(function (m) { return m.what && !/Mod Configuration|changed in that window|Changed on/i.test(m.what); }));
 
   s.open();
   yes('A3 opening shows it and tells the plugin, which takes the keyboard for it',
@@ -202,15 +202,15 @@ attempt('A', function () {
   const tabs = root.querySelector('#' + ID + '-nav').querySelectorAll('button[data-tab]').map(function (b) { return b.textContent; });
   yes('A3 two tabs, Keys and Screen and chat (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Screen and chat');
 
-  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57, menu: 'F4' },
+  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57 },
                fov: { value: 90, min: 60, max: 140, def: 65 }, chatFade: 5, chatChoices: [5, 10, 15, 20, 0],
                needsBars: false, said: 'The emote wheel is now F.' });
   const html = body().html;
   yes('A4 it draws the keys as the front says they are: the wheel on F', /<div class="key">F<\/div><div><div class="label">The emote wheel</.test(html));
   yes('A4 and the line the front said goes at the foot', foot() === 'The emote wheel is now F.');
   yes('A4 a mod whose files are here is shown, with its key, and one that is not is left off',
-      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html) &&
-      /<div class="key">F4<\/div>/.test(html));
+      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html));
+  yes('A4 and nothing on the page names a mod settings menu', !/Mod Configuration|mod settings window/i.test(html));
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
