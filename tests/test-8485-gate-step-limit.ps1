@@ -16,8 +16,11 @@
     2. it is under its job's, so the step's limit comes first;
     3. it is over the budget the step hands Run-Gate.ps1, so a share that
        keeps to its budget is never cut short by it;
-    4. the step after it, which keeps the share's report, still runs when
-       the gate step fails (if: !cancelled()).
+    4. the step later in its job that keeps the share's report still runs
+       when the gate step fails (if: !cancelled()). Other steps may come
+       between them, like the Windows share's trace steps (#5961); each of
+       those is skipped or run on its own condition, and none holds the
+       report step back.
 
   scripts\dev\Nightly-Harnesses.ps1 says when each harness starts, so the
   kept log names what was still running; tests\test-nightly-harnesses.ps1
@@ -65,13 +68,21 @@ foreach ($wf in 'build-pr.yml', 'build.yml') {
         Yes "1. $at has a limit of its own ($stepMinutes minutes)" ($stepMinutes -gt 0)
         Yes "2.   under its job's ($jobMinutes minutes)" ($jobMinutes -gt 0 -and $stepMinutes -lt $jobMinutes)
         Yes "3.   over the $budget s budget it hands Run-Gate.ps1" ($budget -gt 0 -and $stepMinutes * 60 -gt $budget)
+        # The report step: the later step in the same job (to the next job
+        # line) named for the share's report, and its lines.
         $next = @()
-        if ($end -lt $lines.Count -and $lines[$end] -match '^      - name: ') {
-            $n = $end + 1
-            while ($n -lt $lines.Count -and $lines[$n] -notmatch '^      - name: ' -and $lines[$n] -notmatch '^  \S') { $next += $lines[$n]; $n++ }
+        $keeps = $false
+        $n = $end
+        while ($n -lt $lines.Count -and $lines[$n] -notmatch '^  \S') {
+            if ($lines[$n] -match "^      - name: Keep this share's report") {
+                $keeps = $true
+                $n++
+                while ($n -lt $lines.Count -and $lines[$n] -notmatch '^      - name: ' -and $lines[$n] -notmatch '^  \S') { $next += $lines[$n]; $n++ }
+                break
+            }
+            $n++
         }
-        $keeps = $end -lt $lines.Count -and $lines[$end] -match "Keep this share's report"
-        Yes '4.   the step after it keeps the share''s report and runs when the gate step fails' ($keeps -and @($next | Where-Object { $_ -match '^        if: \$\{\{ !cancelled\(\) \}\}\s*$' }).Count -eq 1)
+        Yes '4.   a later step in its job keeps the share''s report and runs when the gate step fails' ($keeps -and @($next | Where-Object { $_ -match '^        if: \$\{\{ !cancelled\(\) \}\}\s*$' }).Count -eq 1)
     }
 }
 Yes "the gate steps are found: two in each workflow ($found)" ($found -eq 4)
