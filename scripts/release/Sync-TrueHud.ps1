@@ -28,6 +28,12 @@
 .PARAMETER Record
   The record. Defaults to records\truehud-build.json.
 
+.PARAMETER Patches
+  The folder of patches the build must be made from. Defaults to game\truehud.
+  A record of other patches stops the run before anything is fetched or
+  copied: a patch on main waits for main's build to be recorded
+  (New-TrueHudRecord.ps1), and until then nothing older ships in its place.
+
 .PARAMETER Source
   A TrueHUD.dll already on this machine to take instead of the Release (a
   harness's, or a build just downloaded). It is held to the record the same
@@ -45,12 +51,14 @@
 param(
   [string]$Game = ((& (Join-Path $PSScriptRoot 'Where.ps1') Install) + '\Game'),
   [string]$Record,
+  [string]$Patches,
   [string]$Source,
   [switch]$Check,
   [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Record) { $Record = Join-Path $PSScriptRoot '..\..\records\truehud-build.json' }
+if (-not $Patches) { $Patches = Join-Path $PSScriptRoot '..\..\game\truehud' }
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Stop-Here($m) {
@@ -63,6 +71,21 @@ function Sha256([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).H
 if (-not (Test-Path -LiteralPath $Record)) { Stop-Here "no record at $Record." }
 if (-not (Test-Path -LiteralPath $Game)) { Stop-Here "game folder not found: $Game" }
 try { $rec = Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json } catch { Stop-Here ("$Record is not valid JSON: " + $_.Exception.Message) }
+
+# The record must be the build of the patches the repository holds now, each
+# as git stores it (LF; a Windows checkout may have made CRLF).
+function PatchSha([string]$p) {
+  $b = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p)).Replace("`r`n", "`n"))
+  ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($b))).Replace('-', '').ToLowerInvariant()
+}
+if (-not (Test-Path -LiteralPath $Patches -PathType Container)) { Stop-Here "no patch folder at $Patches." }
+$have = @(Get-ChildItem -LiteralPath $Patches -Filter *.patch | Sort-Object Name | ForEach-Object { [pscustomobject]@{ name = $_.Name; sha256 = (PatchSha $_.FullName) } })
+$built = @($rec.patches)
+$same = ($built.Count -eq $have.Count)
+for ($i = 0; $same -and $i -lt $have.Count; $i++) { $same = ([string]$built[$i].name -eq $have[$i].name -and ([string]$built[$i].sha256).ToLowerInvariant() -eq $have[$i].sha256) }
+if (-not $same) {
+  Stop-Here ("the record is the build of " + ((@($built | ForEach-Object { $_.name }) -join ', ') -replace '^$', 'no patch') + "; $Patches now holds " + ((@($have | ForEach-Object { $_.name }) -join ', ') -replace '^$', 'no patch') + ". Record main's build of them first: pwsh scripts/release/New-TrueHudRecord.ps1 -Tag truehud-<commit 12> -Verify. Nothing was put in the game folder.")
+}
 
 $rel = 'Data\SKSE\Plugins\TrueHUD.dll'
 $want = $rec.files.$rel
