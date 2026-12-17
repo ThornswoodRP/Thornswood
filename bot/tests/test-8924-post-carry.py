@@ -23,6 +23,9 @@ Checked here, against the real carry_posts and the record it writes to disk:
     nothing twice, and GitHub refusing loses nothing;
   - an archived post, a post not filed yet, and a pass with nothing new ask
     GitHub for nothing.
+  - each file on a carried message is kept on the box under its issue,
+    named by the message's mark (#8937), and a file Discord refuses is tried
+    again on the next pass.
 
 Nothing leaves this machine. GitHub, Discord and the staff channel are
 stand-ins; the record is a file in a scratch folder.
@@ -59,6 +62,7 @@ def yes(what, cond):
 
 scratch = tempfile.mkdtemp(prefix='thornswood-8924-')
 bot.POSTS_FILE = os.path.join(scratch, 'forum-posts.json')
+bot.POST_FILES = os.path.join(scratch, 'post-files')
 logged, staff = [], []
 bot.log = lambda *a: logged.append(' '.join(str(x) for x in a))
 
@@ -82,7 +86,18 @@ BOT = types.SimpleNamespace(id=ME, bot=True, display_name='Thornswood')
 
 
 def msg(mid, text, author, files=0):
-    return types.SimpleNamespace(id=mid, content=text, author=author, attachments=[object()] * files)
+    return types.SimpleNamespace(id=mid, content=text, author=author,
+                                 attachments=[Att('shot %d.png' % k) for k in range(files)])
+
+
+
+class Att(object):
+    """An attachment as discord.py gives it: a name, a size, and read()."""
+    def __init__(self, filename, data=b'picture bytes'):
+        self.filename, self.data, self.size = filename, data, len(data)
+
+    async def read(self):
+        return self.data
 
 
 class Thread(object):
@@ -262,6 +277,15 @@ r = read()['posts']
 yes('the record holds the last message carried and the first message\'s hash',
     r[str(play.id)]['carried'] == POST + 3 * step and r[str(play.id)]['first']
     and 'carrying' not in r[str(play.id)])
+kept = sorted(os.listdir(os.path.join(scratch, 'post-files', '8907')))
+yes('the bot keeps a copy of each file on a carried message, under its issue (#8937)',
+    kept == [bot.file_name(bot.carry_mark(POST + 3 * step), k, 'shot %d.png' % (k - 1)) for k in (1, 2)])
+yes('a kept file is named by the message\'s mark, never a Discord id',
+    all(not re.search(r'\d{17}', n) for n in kept))
+yes('the comment says the copies can be brought down',
+    c and "'Read-PostFiles -Issue <this issue>'" in c[0])
+yes('a name from outside never becomes a path',
+    bot.file_name('m', 1, '..\\..\\evil/x.png') == 'm-1-_.._evil_x.png' and bot.file_name('m', 2, '') == 'm-2-file')
 yes('a post put on the board by hand carries nothing from before this began',
     7175 not in comments and r[str(kaltec.id)]['carried'] == bot.snowflake_at('2026-12-13T21:00:00Z'))
 yes('an archived post and a post not filed yet are not read', old.reads == 0 and fresh.reads == 0
@@ -329,6 +353,42 @@ async def answer():
 asyncio.run(answer())
 yes('the answer names the new issue', play.sent and ('#%d' % new[0]) in play.sent[-1])
 
+print('Discord refusing a file, then giving it')
+
+
+class Refused(discord.HTTPException):
+    def __init__(self):
+        Exception.__init__(self, 'Forbidden')
+        self.status, self.code, self.text = 403, 0, 'Forbidden'
+
+
+rec = read()
+rec['posts'][str(play.id)]['issues'] = {'8907': 'open'}
+save(rec)
+late = msg(POST + 8 * step, '8) see picture', person(11), files=1)
+late.attachments[0].filename = 'late.png'
+fails = [1]
+
+
+async def flaky():
+    if fails[0]:
+        fails[0] -= 1
+        raise Refused()
+    return b'late bytes'
+late.attachments[0].read = flaky
+play.messages.append(late)
+staff.clear()
+got = carry([findings], '2026-12-13T21:50:00Z')
+yes('the message is carried, the refused file is said once and kept to try again',
+    got == [8907] and '8) see picture' in comments[8907][-1]
+    and any('could not be kept on the box' in x for x in staff)
+    and read()['posts'][str(play.id)].get('unkept') == [[8907, POST + 8 * step]])
+got = carry([findings], '2026-12-13T21:55:00Z')
+yes('the next pass keeps it, and carries nothing again',
+    got == [] and read()['posts'][str(play.id)].get('unkept') is None
+    and bot.file_name(bot.carry_mark(POST + 8 * step), 1, 'late.png')
+    in os.listdir(os.path.join(scratch, 'post-files', '8907')))
+
 print('Pieces')
 yes('a carried mark holds no run of digits a Discord id could be',
     all(not re.search(r'\d{17}', bot.carry_mark(n)) for n in (1, 10 ** 18, POST)))
@@ -337,7 +397,7 @@ yes('snowflake_at gives the id Discord makes for that second',
 yes('filed_words reads back what an issue holds of the first message',
     bot.filed_words(body12) == bot._issue_text('1) sounds for 3 mins', 3000))
 yes('a long run of messages is split so each comment fits GitHub',
-    len(bot._carry_runs([(i, 'x' * 40000) for i in range(3)])) == 3)
+    len(bot._carry_runs([(i, 'x' * 40000, None) for i in range(3)])) == 3)
 src = harness_bot.source()
 yes('the watch carries each pass, between filing and answering',
     re.search(r'await file_posts\(.*\n\s*await carry_posts\(.*\n\s*await answer_posts\(', src) is not None)
