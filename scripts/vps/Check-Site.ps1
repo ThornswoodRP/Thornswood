@@ -16,9 +16,14 @@
   the Discord invite the site hands out ever expires. Discord's public invite
   endpoint answers that without a token.
 
-  From the box, over ssh: the Discord configuration the site holds, whether
-  the bot can read the server, and whether every role the config names
-  exists. Same check as before.
+  From the box, over ssh: whether the site's GitHub token (the one the box
+  admin service writes for it) is there and current, and whether GitHub lets
+  it read the Releases and the Deployments the site reads (#8474: the
+  Downloads page takes each channel's setup program from the Release its
+  Deployment names, so a token without Deployments read leaves it offering
+  none); then the Discord configuration the site holds, whether the bot can
+  read the server, and whether every role the config names exists. Only
+  GitHub's answer codes are printed, never the token.
 
   It ends 1 when it found anything wrong, outside or on the box, and 0 only
   when it found nothing. On the box that counts a setting that is missing or
@@ -48,6 +53,9 @@ param(
   # The ssh user. vps.json's (Vps.ps1) when not given.
   [string]$User,
   [string]$Root = 'C:/Thornswood-Docs',
+  # The box admin service's folder, whose for-site holds the site's GitHub
+  # token (Install-AdminService.ps1; site\lib\feed.js reads the same file).
+  [string]$AdminRoot = 'C:/Thornswood-Admin',
   # Check one person: their Discord id. Right click them, Copy User ID.
   [string]$Who,
   # Skip the ssh half entirely.
@@ -252,7 +260,7 @@ else {
 const https=require('https'),fs=require('fs');
 const cfg=JSON.parse(fs.readFileSync('ROOTWIN\\config.json','utf8').replace(/^\uFEFF/,''));
 const who=process.argv[2]||'';
-// A line that says something is wrong with the site's Discord set up ends the
+// A line that says something is wrong with the site's set up ends the
 // check 1, so the PowerShell that runs it counts it (#4859). A person's own
 // standing under -Who (not in the server, banned, no play role) is an answer,
 // not a problem with the site.
@@ -294,7 +302,36 @@ const tokenLooks=(v,cid)=>{
   if(cid&&a!==cid)return 'set, but it belongs to application '+a+', NOT '+cid;
   return 'set, and it belongs to this application';
 };
+// The site's GitHub token (#8474), read where site\lib\feed.js reads it.
+// GitHub is asked for one Release and one Dev Deployment with it, the two
+// lists the site reads; only the answer codes are printed.
+const SITE_TOKEN=require('path').join('ADMINROOT','for-site','github-token.json');
+const REPO='ThornswoodRP/Thornswood';
+const gh=(p,t)=>new Promise(r=>{
+  const q=https.get({hostname:'api.github.com',path:'/repos/'+REPO+p,
+    headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json','User-Agent':'thornswood-check-site'}},(s)=>{
+    s.on('data',()=>{});s.on('end',()=>r(s.statusCode));
+  });
+  q.setTimeout(10000,()=>{try{q.destroy()}catch(e){}});
+  q.on('error',()=>r(0));
+});
+const siteGitHub=async()=>{
+  let doc=null;
+  try{doc=JSON.parse(fs.readFileSync(SITE_TOKEN,'utf8').replace(/^\uFEFF/,''))}
+  catch(e){bad('site GitHub token  '+SITE_TOKEN+' did not read ('+(e.code||e.message)+'); Install-AdminService makes it');return;}
+  const t=doc&&typeof doc.token==='string'?doc.token:'';
+  if(!t){bad('site GitHub token  '+SITE_TOKEN+' holds none; the admin service writes one every half hour');return;}
+  const left=Math.floor((Date.parse(String(doc.expires_at||''))-Date.now())/60000);
+  if(!(left>2)){bad('site GitHub token  expired or within two minutes of it; the admin service writes one every half hour');return;}
+  console.log('site GitHub token  held, '+left+' minutes left');
+  const rel=await gh('/releases?per_page=1',t);
+  say('  Releases         GitHub answered ',String(rel),rel===200);
+  const dep=await gh('/deployments?environment=Dev&per_page=1',t);
+  say('  Deployments      GitHub answered ',String(dep)+(dep===403?', so the token lacks Deployments read and the Downloads page offers no setup program (Install-AdminService at main asks for it)':''),dep===200);
+  console.log('');
+};
 (async()=>{
+  await siteGitHub();
   say('client id     ',cfg.discord.clientId||'MISSING',!!cfg.discord.clientId);
   const sec=secretLooks(cfg.discord.clientSecret);
   say('client secret ',sec,sec==='set');
@@ -347,7 +384,7 @@ const tokenLooks=(v,cid)=>{
   }
 })();
 '@
-  $js = $js.Replace('ROOTWIN', $rootWin.Replace('\','\\'))
+  $js = $js.Replace('ROOTWIN', $rootWin.Replace('\','\\')).Replace('ADMINROOT', $AdminRoot.Replace('\','/'))
   $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($js))
 
   # node's own exit code is the far side's, so a problem it found comes back.
@@ -379,7 +416,7 @@ exit `$rc
   Write-Host ''
   if (-not $sent) { Bad "the check was not sent to $Vps, so the box was not asked." }
   elseif ($boxCode -eq 255) { Bad "ssh could not reach $Vps (exit 255), so the box was not asked." }
-  elseif ($boxCode -ne 0) { Bad "the box found something wrong with the site's Discord set up (exit $boxCode): the lines above say what." }
+  elseif ($boxCode -ne 0) { Bad "the box found something wrong with the site's GitHub token or Discord set up (exit $boxCode): the lines above say what." }
   if ($problems -gt $boxBefore) { Write-Host "  $($problems - $boxBefore) problem$(if ($problems - $boxBefore -ne 1) { 's' }) on the box." -ForegroundColor Yellow }
   else { Write-Host '  Nothing wrong on the box.' -ForegroundColor Green }
 }
