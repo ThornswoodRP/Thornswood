@@ -6,16 +6,17 @@
         Title="Thornswood" Width="1220" Height="800" MinWidth="1020" MinHeight="670"
         WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True"
         CanResize="True" WindowStartupLocation="Manual"
-        Background="#100D0A" FontFamily="Segoe UI">
+        Background="#0B0A08" FontFamily="Segoe UI">
 
   <!-- ===========================================================
        Everything visual lives here. Themes.cs replaces these
        brushes by name at runtime, so nothing below holds a literal
        colour and a theme can change while the window is open.
 
-       Type: Constantia for display, with small caps where the font
-       has them (the smcp font feature). Segoe UI for everything read
-       in sentences. Cascadia Mono, falling back to Consolas, for
+       Type: Segoe UI throughout, the Server Mechanics package's panels'
+       face (game/ui/thornswood-package-theme.js). Their uppercase,
+       letterspaced titles and tabs are Segoe UI's own small capitals
+       here (c2sc and smcp), since Avalonia has no text-transform. Cascadia Mono, falling back to Consolas, for
        anything that lines up in a column. All three ship with Windows,
        so a friend's machine never falls back to something ugly.
 
@@ -32,22 +33,22 @@
        went with the window.
        =========================================================== -->
   <Window.Resources>
-    <SolidColorBrush x:Key="Bg"         Color="#100D0A"/>
-    <SolidColorBrush x:Key="Panel"      Color="#171310"/>
-    <SolidColorBrush x:Key="Card"       Color="#1D1813"/>
-    <SolidColorBrush x:Key="CardHover"  Color="#262019"/>
-    <SolidColorBrush x:Key="Deep"       Color="#0A0807"/>
-    <SolidColorBrush x:Key="Line"       Color="#2C251D"/>
-    <SolidColorBrush x:Key="Edge"       Color="#3A3126"/>
-    <SolidColorBrush x:Key="Ink"        Color="#EDE5D8"/>
-    <SolidColorBrush x:Key="Muted"      Color="#A79A88"/>
-    <SolidColorBrush x:Key="Faint"      Color="#998772"/>
-    <SolidColorBrush x:Key="Accent"     Color="#D9892A"/>
-    <SolidColorBrush x:Key="AccentSoft" Color="#3CD9892A"/>
+    <SolidColorBrush x:Key="Bg"         Color="#0B0A08"/>
+    <SolidColorBrush x:Key="Panel"      Color="#0E0D0A"/>
+    <SolidColorBrush x:Key="Card"       Color="#110F0C"/>
+    <SolidColorBrush x:Key="CardHover"  Color="#1A1710"/>
+    <SolidColorBrush x:Key="Deep"       Color="#080806"/>
+    <SolidColorBrush x:Key="Line"       Color="#342D1E"/>
+    <SolidColorBrush x:Key="Edge"       Color="#726240"/>
+    <SolidColorBrush x:Key="Ink"        Color="#D9CFB4"/>
+    <SolidColorBrush x:Key="Muted"      Color="#A69E89"/>
+    <SolidColorBrush x:Key="Faint"      Color="#938C7A"/>
+    <SolidColorBrush x:Key="Accent"     Color="#E9D19B"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#24C9A24B"/>
     <SolidColorBrush x:Key="AccentInk"  Color="#1B1205"/>
-    <SolidColorBrush x:Key="Ok"         Color="#7A9A55"/>
-    <SolidColorBrush x:Key="Warn"       Color="#C79A3E"/>
-    <SolidColorBrush x:Key="Bad"        Color="#CD6F5B"/>
+    <SolidColorBrush x:Key="Ok"         Color="#9FCF92"/>
+    <SolidColorBrush x:Key="Warn"       Color="#D9A84E"/>
+    <SolidColorBrush x:Key="Bad"        Color="#E9A27A"/>
 
     <!-- A forged surface, not a flat one. Neutral grey at low alpha so it
          reads the same amount on a dark theme and a light one. -->
@@ -85,7 +86,7 @@
               <Thumb Name="thumb">
                 <Thumb.Template>
                   <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="5" Margin="3,0"/>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="0" Margin="3,0"/>
                   </ControlTemplate>
                 </Thumb.Template>
               </Thumb>
@@ -109,15 +110,19 @@
 
     <!-- ================================================ type -->
     <ControlTheme x:Key="Display" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Constantia, Georgia, Times New Roman"/>
-      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-      <Setter Property="FontSize" Value="27"/>
-      <Setter Property="FontFeatures" Value="+smcp"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontSize" Value="30"/>
+      <Setter Property="LetterSpacing" Value="3"/>
+      <Setter Property="FontFeatures" Value="+c2sc,+smcp"/>
     </ControlTheme>
     <ControlTheme x:Key="H1" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Constantia, Georgia, Times New Roman"/>
-      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="LetterSpacing" Value="1"/>
       <Setter Property="Margin" Value="0,0,0,3"/>
     </ControlTheme>
     <ControlTheme x:Key="H2" TargetType="TextBlock">
@@ -127,28 +132,29 @@
       <Setter Property="Margin" Value="0,0,0,4"/>
     </ControlTheme>
     <ControlTheme x:Key="Eyebrow" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Constantia, Georgia, Times New Roman"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="Foreground" Value="{DynamicResource Faint}"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="FontFeatures" Value="+smcp"/>
-      <Setter Property="Margin" Value="0,0,0,11"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="LetterSpacing" Value="0.9"/>
+      <Setter Property="FontFeatures" Value="+c2sc,+smcp"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
     </ControlTheme>
     <ControlTheme x:Key="Body" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="LineHeight" Value="19.5"/>
+      <Setter Property="LineHeight" Value="20"/>
     </ControlTheme>
     <ControlTheme x:Key="Small" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Faint}"/>
-      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontSize" Value="12"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="LineHeight" Value="17"/>
+      <Setter Property="LineHeight" Value="18"/>
     </ControlTheme>
     <ControlTheme x:Key="Mono" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New"/>
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontSize" Value="12"/>
     </ControlTheme>
 
     <!-- ================================================ chrome -->
@@ -172,7 +178,7 @@
           </Grid>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+      <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{DynamicResource CardHover}"/></Style>
       <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
       <!-- Keyboard focus is the dashed ring in Ink, the launcher's one focus
            mark (#4725). Until then focus was drawn the same as hover (#602),
@@ -182,31 +188,30 @@
 
     <ControlTheme x:Key="Nav" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-      <Setter Property="Height" Value="36"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid Name="g" Background="Transparent">
-            <Rectangle Name="bar" Width="3" HorizontalAlignment="Left" Fill="Transparent"/>
+            <Rectangle Name="bar" Width="2" HorizontalAlignment="Left" Fill="Transparent"/>
             <ContentPresenter Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
-                              VerticalAlignment="Center" Margin="22,0,14,0"/>
+                              VerticalAlignment="Center" Margin="20,0,14,0"/>
             <Rectangle Name="ring" RadiusX="2" RadiusY="2" Margin="6,3" IsVisible="False" IsHitTestVisible="False"
                        Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
           </Grid>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^:pointerover /template/ Grid#g"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+      <Style Selector="^:pointerover /template/ Grid#g"><Setter Property="Background" Value="{DynamicResource CardHover}"/></Style>
       <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
       <!-- The page that is open: Shell.ShowPage sets its button's Tag to on. -->
       <Style Selector="^[Tag=on] /template/ Grid#g"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/></Style>
       <Style Selector="^[Tag=on] /template/ Rectangle#bar"><Setter Property="Fill" Value="{DynamicResource Accent}"/></Style>
       <Style Selector="^[Tag=on]">
-        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
       </Style>
       <!-- Keyboard focus is the dashed ring in Ink (#4725). It lit the
            accent bar until then (#602), which is exactly how the page that
@@ -215,25 +220,26 @@
     </ControlTheme>
 
     <ControlTheme x:Key="NavGroup" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Constantia, Georgia, Times New Roman"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="Foreground" Value="{DynamicResource Faint}"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontFeatures" Value="+smcp"/>
-      <Setter Property="Margin" Value="25,16,0,6"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="LetterSpacing" Value="0.9"/>
+      <Setter Property="FontFeatures" Value="+c2sc,+smcp"/>
+      <Setter Property="Margin" Value="20,16,0,6"/>
     </ControlTheme>
 
     <ControlTheme x:Key="Ghost" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="15,8"/>
+      <Setter Property="Padding" Value="12,6"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
             <Border Name="b" Background="{TemplateBinding Background}"
-                    BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="2">
+                    BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="0">
               <ContentPresenter Name="PART_ContentPresenter"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -246,14 +252,14 @@
         </ControlTemplate>
       </Setter>
       <Style Selector="^:pointerover /template/ Border#b">
-        <Setter Property="Background" Value="{DynamicResource CardHover}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
       </Style>
       <!-- Keyboard focus is the dashed ring in Ink (#4725), inside the
            edge. Until then it lit the accent edge, the same edge hover
            gives (#602), so it could not be told from hover. -->
       <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
-      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
     </ControlTheme>
 
     <ControlTheme x:Key="Link" TargetType="Button">
@@ -282,31 +288,32 @@
     </ControlTheme>
 
     <ControlTheme x:Key="Primary" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
-      <Setter Property="FontFamily" Value="Constantia, Georgia, Times New Roman"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="FontSize" Value="19"/>
-      <Setter Property="FontFeatures" Value="+smcp"/>
+      <Setter Property="LetterSpacing" Value="2.5"/>
+      <Setter Property="FontFeatures" Value="+c2sc,+smcp"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Height" Value="56"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border Name="b" Background="{DynamicResource Accent}" CornerRadius="2"/>
+            <Border Name="b" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="0"/>
             <!-- The Play button as a progress bar (#1145): how far an update,
                  the game folder or a file check has got, left to right, the
                  accent faded with a solid accent line along the bottom.
                  Hidden unless ShellProgress.cs shows it; it sets the width,
                  and slides a quarter width band while the total is unknown. -->
             <Grid Name="fill" HorizontalAlignment="Left" Width="0" IsVisible="False" IsHitTestVisible="False">
-              <Border Background="{DynamicResource Accent}" Opacity="0.4" CornerRadius="2"/>
-              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource Accent}" CornerRadius="0,0,2,2"/>
+              <Border Background="{DynamicResource Accent}" Opacity="0.22" CornerRadius="0"/>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource Accent}" CornerRadius="0"/>
             </Grid>
-            <Rectangle Height="1" VerticalAlignment="Top" Margin="1,1,1,0" Fill="#33FFFFFF"/>
             <!-- The focus ring sits on top of the accent fill, drawn in the
                  ink that reads on it, and shows only when the button is
                  reached by keyboard (#602). -->
             <Rectangle Name="ring" RadiusX="2" RadiusY="2" Margin="3" IsVisible="False"
-                       Stroke="{DynamicResource AccentInk}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
+                       Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
             <ContentPresenter Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -314,22 +321,22 @@
           </Grid>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Opacity" Value="0.88"/></Style>
+      <Style Selector="^:pointerover /template/ Border#b"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
       <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
-      <Style Selector="^:disabled /template/ Border#b"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+      <Style Selector="^:disabled /template/ Border#b"><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/></Style>
       <Style Selector="^:disabled"><Setter Property="Foreground" Value="{DynamicResource Faint}"/></Style>
     </ControlTheme>
 
     <ControlTheme x:Key="Solid" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="20,9"/>
+      <Setter Property="Padding" Value="16,7"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border Name="sb" Background="{DynamicResource Accent}" CornerRadius="2">
+            <Border Name="sb" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="0">
               <ContentPresenter Name="PART_ContentPresenter"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -338,13 +345,13 @@
             <!-- Shown only on keyboard focus, in the ink that reads on the
                  accent fill, so Tab lands somewhere visible (#602). -->
             <Rectangle Name="ring" RadiusX="2" RadiusY="2" Margin="3" IsVisible="False"
-                       Stroke="{DynamicResource AccentInk}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
+                       Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
           </Grid>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^:pointerover /template/ Border#sb"><Setter Property="Opacity" Value="0.86"/></Style>
+      <Style Selector="^:pointerover /template/ Border#sb"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
       <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
-      <Style Selector="^:disabled /template/ Border#sb"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+      <Style Selector="^:disabled /template/ Border#sb"><Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/></Style>
       <Style Selector="^:disabled"><Setter Property="Foreground" Value="{DynamicResource Faint}"/></Style>
     </ControlTheme>
 
@@ -356,19 +363,19 @@
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
       <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="2"/>
-      <Setter Property="Padding" Value="11,8"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="9,6"/>
       <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Style Selector="^:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       </Style>
       <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource Deep}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
       </Style>
       <Style Selector="^:focus">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -382,13 +389,13 @@
 
     <ControlTheme x:Key="SelectField" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
       <Setter Property="Background" Value="{DynamicResource Deep}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="2"/>
-      <Setter Property="Padding" Value="11,8"/>
-      <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="9,6"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="MinHeight" Value="32"/>
       <Style Selector="^:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
     </ControlTheme>
 
@@ -403,7 +410,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border Height="3" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
+            <Border Height="2" CornerRadius="0" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
             <Track Name="PART_Track"
                    Minimum="{TemplateBinding Minimum}"
                    Maximum="{TemplateBinding Maximum}"
@@ -414,7 +421,7 @@
                 <RepeatButton Name="PART_DecreaseButton" Focusable="False">
                   <RepeatButton.Template>
                     <ControlTemplate>
-                      <Border Height="3" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Accent}"/>
+                      <Border Height="2" CornerRadius="0" VerticalAlignment="Center" Background="{DynamicResource Accent}"/>
                     </ControlTemplate>
                   </RepeatButton.Template>
                 </RepeatButton>
@@ -428,10 +435,10 @@
                   </RepeatButton.Template>
                 </RepeatButton>
               </Track.IncreaseButton>
-              <Thumb Width="14" Height="14" Focusable="False">
+              <Thumb Width="10" Height="16" Focusable="False">
                 <Thumb.Template>
                   <ControlTemplate>
-                    <Ellipse Fill="{DynamicResource Ink}" Stroke="{DynamicResource Accent}" StrokeThickness="1.5"/>
+                    <Rectangle Fill="{DynamicResource Deep}" Stroke="{DynamicResource Accent}" StrokeThickness="1"/>
                   </ControlTemplate>
                 </Thumb.Template>
               </Thumb>
@@ -458,8 +465,8 @@
         <ControlTemplate>
           <Grid>
             <StackPanel Orientation="Horizontal" Background="Transparent">
-              <Border Name="box" Width="17" Height="17" Margin="0,0,11,0" VerticalAlignment="Center" CornerRadius="2"
-                      Background="{DynamicResource Deep}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+              <Border Name="box" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center" CornerRadius="0"
+                      Background="{DynamicResource Deep}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                 <Path Name="tick" Data="M 3.4,8 L 6.6,11.3 L 12.8,4.2" Stroke="{DynamicResource AccentInk}"
                       StrokeThickness="1.9" IsVisible="False"/>
               </Border>
@@ -490,16 +497,16 @@
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="2"/>
-      <Setter Property="Padding" Value="18,16"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="14"/>
     </ControlTheme>
 
     <ControlTheme x:Key="Well" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Deep}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="2"/>
-      <Setter Property="Padding" Value="15,13"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="12,10"/>
     </ControlTheme>
   </Window.Resources>
 
@@ -531,8 +538,8 @@
         <Rectangle Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Line}"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
           <Rectangle Width="3" Height="15" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-          <TextBlock x:Name="TxtPageTitle" Theme="{StaticResource Eyebrow}" FontSize="15"
-                     Foreground="{DynamicResource Ink}" Margin="0" VerticalAlignment="Center" Text="Play"/>
+          <TextBlock x:Name="TxtPageTitle" Theme="{StaticResource Eyebrow}" FontSize="16" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Accent}" Margin="0" VerticalAlignment="Center" Text="Play"/>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -543,7 +550,7 @@
               <Ellipse x:Name="DotServer" Width="7" Height="7" Fill="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,9,0"/>
               <TextBlock x:Name="TxtServer" Theme="{StaticResource Mono}" Foreground="{DynamicResource Ink}" FontSize="12" VerticalAlignment="Center"/>
               <TextBlock Text="   " />
-              <TextBlock x:Name="TxtPing" Theme="{StaticResource Mono}" FontSize="11" VerticalAlignment="Center"/>
+              <TextBlock x:Name="TxtPing" Theme="{StaticResource Mono}" FontSize="12" VerticalAlignment="Center"/>
             </StackPanel>
           </Border>
           <Button x:Name="BtnMin"  Theme="{StaticResource Chrome}" Content="&#x2013;" AutomationProperties.Name="Minimise" WindowDecorationProperties.ElementRole="User"/>
@@ -592,11 +599,11 @@
                 </StackPanel>
               </tw:NavButton>
               <StackPanel Margin="25,12,18,0">
-                <TextBlock x:Name="TxtVersion" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="10.5"/>
-                <TextBlock x:Name="TxtBuildLine" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="10.5" Margin="0,3,0,0"/>
+                <TextBlock x:Name="TxtVersion" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="12"/>
+                <TextBlock x:Name="TxtBuildLine" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="12" Margin="0,3,0,0"/>
                 <!-- The SkyMP source offer, where everybody who connects
                      starts (#421, AGPL section 13). -->
-                <Button x:Name="BtnSource" Theme="{StaticResource Link}" FontSize="10.5"
+                <Button x:Name="BtnSource" Theme="{StaticResource Link}" FontSize="12"
                         Content="Source code" HorizontalAlignment="Left" Margin="0,3,0,0"/>
               </StackPanel>
             </StackPanel>
@@ -606,10 +613,10 @@
                 <StackPanel Orientation="Horizontal" Margin="22,16,18,0">
                   <Image x:Name="EmblemSmall" Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Center"
                          RenderOptions.BitmapInterpolationMode="HighQuality" IsVisible="False"/>
-                  <TextBlock x:Name="TxtBrandSmall" Text="Thornswood" FontFamily="Constantia, Georgia" FontSize="17"
-                             FontFeatures="+smcp"
+                  <TextBlock x:Name="TxtBrandSmall" Text="Thornswood" FontFamily="Segoe UI" FontSize="16" FontWeight="SemiBold"
+                             FontFeatures="+c2sc,+smcp" LetterSpacing="1.3"
                              TextWrapping="Wrap" TextAlignment="Center"
-                             Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
+                             Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="22,16,18,0"/>
                 <TextBlock Text="Session" Theme="{StaticResource NavGroup}"/>
@@ -748,7 +755,7 @@
                      while paused and leaves the frame it stopped on. Shown only
                      while the strip is (ShellPlayPause.cs). -->
                 <Button x:Name="BtnHeaderVideoPause" Theme="{StaticResource Ghost}" Content="Pause" IsVisible="False"
-                        AutomationProperties.Name="Pause the moving picture" Padding="10,2" FontSize="11.5"
+                        AutomationProperties.Name="Pause the moving picture" Padding="10,2" FontSize="12"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6"/>
               </Grid>
             </Border>
@@ -780,7 +787,7 @@
                   <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="From the world" Theme="{StaticResource Eyebrow}"/>
                     <Button x:Name="BtnGalleryPause" Grid.Column="1" Theme="{StaticResource Ghost}" Content="Pause"
-                            AutomationProperties.Name="Pause the pictures" Padding="10,2" FontSize="11.5"
+                            AutomationProperties.Name="Pause the pictures" Padding="10,2" FontSize="12"
                             VerticalAlignment="Top" Margin="8,0,0,4"/>
                   </Grid>
                   <Border Grid.Row="1" Theme="{StaticResource Slab}" Padding="0" ClipToBounds="True"
@@ -859,7 +866,7 @@
             </Grid>
 
             <Border x:Name="UpdateBar" Grid.Row="2" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Accent}"
-                    BorderThickness="1" CornerRadius="2" Padding="20,16" Margin="36,0,36,16" IsVisible="False">
+                    BorderThickness="1" CornerRadius="0" Padding="20,16" Margin="36,0,36,16" IsVisible="False">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
@@ -875,7 +882,7 @@
                  menu now, so Play starts the game. -->
 
             <Border x:Name="DowngradeBar" Grid.Row="2" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Accent}"
-                    BorderThickness="1" CornerRadius="2" Padding="20,16" Margin="36,0,36,16" IsVisible="False">
+                    BorderThickness="1" CornerRadius="0" Padding="20,16" Margin="36,0,36,16" IsVisible="False">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
@@ -928,7 +935,7 @@
                       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtServerPick" Text="Main" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TxtServerPickMeta" Margin="10,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Muted}" FontSize="11"/>
+                                   Foreground="{DynamicResource Muted}" FontSize="12"/>
                       </StackPanel>
                       <TextBlock Grid.Column="2" Text="▾" Margin="12,0,0,0"
                                  VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
@@ -940,7 +947,7 @@
                          IsLightDismissEnabled="True">
                     <Border x:Name="ServerPickPanel"
                             Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}"
-                            BorderThickness="1" CornerRadius="2" Padding="4">
+                            BorderThickness="1" CornerRadius="0" Padding="4">
                       <StackPanel>
                         <Button x:Name="BtnServerMain" Theme="{StaticResource Ghost}" AutomationProperties.Name="Main server"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,2"
@@ -950,7 +957,7 @@
                                      Fill="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                             <TextBlock Text="Main" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtServerMainMeta" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Muted}" FontSize="11"/>
+                                       Foreground="{DynamicResource Muted}" FontSize="12"/>
                           </StackPanel>
                         </Button>
                         <Button x:Name="BtnServerDev" Theme="{StaticResource Ghost}" AutomationProperties.Name="Dev server"
@@ -961,7 +968,7 @@
                                      Fill="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                             <TextBlock Text="Dev" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtServerDevMeta" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Muted}" FontSize="11"/>
+                                       Foreground="{DynamicResource Muted}" FontSize="12"/>
                           </StackPanel>
                         </Button>
                       </StackPanel>
@@ -1067,7 +1074,7 @@
                                Text="PNG, JPG, JPEG, WebP or GIF up to 25 MB. MP4 or WebM up to 100 MB. Gallery submissions go live after staff approval."/>
                     <Border x:Name="GalleryDrop" DragDrop.AllowDrop="True" Padding="26,22" Margin="0,0,0,14"
                             BorderBrush="{DynamicResource Edge}" BorderThickness="1.5" Background="#8C0B0E0A"
-                            CornerRadius="2" Cursor="Hand">
+                            CornerRadius="0" Cursor="Hand">
                       <StackPanel HorizontalAlignment="Center">
                         <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures or videos here"
                                    Theme="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,0,0,14"
@@ -1284,8 +1291,8 @@
       <!-- ================= status bar ================= -->
       <Border Grid.Row="2" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
         <Grid Margin="20,0">
-          <TextBlock x:Name="TxtStatus" Theme="{StaticResource Mono}" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0"/>
-          <TextBlock x:Name="TxtStatusRight" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="11"
+          <TextBlock x:Name="TxtStatus" Theme="{StaticResource Mono}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0"/>
+          <TextBlock x:Name="TxtStatusRight" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="12"
                      VerticalAlignment="Center" HorizontalAlignment="Right"/>
         </Grid>
       </Border>

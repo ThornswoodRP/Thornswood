@@ -80,13 +80,21 @@ namespace Thornswood
 
         public static readonly Theme[] All = new Theme[]
         {
+            // Forge is Thornswood's own colours since the Server Mechanics
+            // package's look (preview, 16 Dec 2026): the --tw-* values of
+            // game/ui/thornswood-package-theme.js, the K panel's and the Esc
+            // menu's gold on near black, each made opaque on the ground.
+            // Line is --tw-line, Edge --tw-accent-line (the package's button
+            // and field edge), Muted --tw-text-muted, and AccentSoft
+            // --tw-accent-soft. Faint is a step above --tw-text-dim so it
+            // still reads at 4.5 to 1 on CardHover (#2771).
             Make("Forge", "Warm iron and ember. The default.", false, new string[] {
-                "Bg","#100D0A", "Panel","#171310", "Card","#1D1813",
-                "CardHover","#262019", "Deep","#0A0807", "Line","#2C251D",
-                "Edge","#3A3126", "Ink","#EDE5D8", "Muted","#A79A88",
-                "Faint","#998772", "Accent","#D9892A", "AccentSoft","#3CD9892A",
-                "AccentInk","#1B1205", "Ok","#7A9A55", "Warn","#C79A3E",
-                "Bad","#CD6F5B" }),
+                "Bg","#0B0A08", "Panel","#0E0D0A", "Card","#110F0C",
+                "CardHover","#1A1710", "Deep","#080806", "Line","#342D1E",
+                "Edge","#726240", "Ink","#D9CFB4", "Muted","#A69E89",
+                "Faint","#938C7A", "Accent","#E9D19B", "AccentSoft","#24C9A24B",
+                "AccentInk","#1B1205", "Ok","#9FCF92", "Warn","#D9A84E",
+                "Bad","#E9A27A" }),
 
             Make("Nightfall", "Blue grey, the launcher's first look.", false, new string[] {
                 "Bg","#0E1216", "Panel","#141A20", "Card","#182028",

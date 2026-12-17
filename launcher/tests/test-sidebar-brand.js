@@ -130,11 +130,15 @@ yes('the name still has ' + inner + ' of the 208 column after the emblem and the
 // ---- live TxtBrandSmall stays one line, Thornswood -------------------------
 yes('TxtBrandSmall\'s live text is still the one-line word Thornswood',
     attr(brandTag[0], 'Text') === 'Thornswood');
-yes('and it still uses Constantia at 17 with small capitals and the ink brush',
-    attr(brandTag[0], 'FontFamily') === 'Constantia, Georgia' &&
-    attr(brandTag[0], 'FontSize') === '17' &&
-    attr(brandTag[0], 'FontFeatures') === '+smcp' &&
-    attr(brandTag[0], 'Foreground') === '{DynamicResource Ink}');
+// Segoe UI semibold in small capitals and the accent since the Server
+// Mechanics package's look (preview, 16 Dec 2026): its panels' title. The
+// renders of that preview show Thornswood in one line beside the emblem.
+yes('and it uses Segoe UI at 16, semibold, in small capitals and the accent brush',
+    attr(brandTag[0], 'FontFamily') === 'Segoe UI' &&
+    attr(brandTag[0], 'FontSize') === '16' &&
+    attr(brandTag[0], 'FontWeight') === 'SemiBold' &&
+    attr(brandTag[0], 'FontFeatures') === '+c2sc,+smcp' &&
+    attr(brandTag[0], 'Foreground') === '{DynamicResource Accent}');
 yes('it wraps, so a newline can put Dev under the name, and it has no width that would break Thornswood',
     attr(brandTag[0], 'TextWrapping') === 'Wrap' &&
     !/\bWidth=/.test(brandTag[0]) && !/\bMinWidth=/.test(brandTag[0]) && !/\bMaxWidth=/.test(brandTag[0]));

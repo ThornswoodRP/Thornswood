@@ -190,7 +190,7 @@ namespace Thornswood
             {
                 Text = who == null ? "Not signed in to Nexus: each file is downloaded by hand."
                      : "Signed in to Nexus as " + who.Name + (who.Premium ? ", Premium: the files download by themselves." : ": each file is downloaded by hand, as a free account's are."),
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = Res("Faint"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 10, 0),
@@ -254,7 +254,7 @@ namespace Thornswood
                 rows.Children.Add(new TextBlock
                 {
                     Text = "Nexus review build: paste a personal API key from the API Access page of your Nexus Mods account.",
-                    FontSize = 11.5,
+                    FontSize = 12,
                     Foreground = Res("Faint"),
                     TextWrapping = Avalonia.Media.TextWrapping.Wrap,
                 });

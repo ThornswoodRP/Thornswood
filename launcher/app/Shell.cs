@@ -3183,7 +3183,7 @@ namespace Thornswood
             Grid.SetColumn(t1, 1); row.Children.Add(t1);
 
             var t2 = new TextBlock();
-            t2.FontSize = 11.5;
+            t2.FontSize = 12;
             t2.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(t2, 2); row.Children.Add(t2);
 
@@ -3475,7 +3475,7 @@ namespace Thornswood
 
             var sw = new Border();
             sw.Width = 15; sw.Height = 15;
-            sw.CornerRadius = new CornerRadius(2);
+            sw.CornerRadius = new CornerRadius(0);
             sw.Background = new SolidColorBrush(Color.Parse(t.Swatch));
             sw.Margin = new Thickness(0, 0, 10, 0);
             sw.VerticalAlignment = VerticalAlignment.Center;
@@ -3525,7 +3525,7 @@ namespace Thornswood
 
             var sw = new Border();
             sw.Width = 15; sw.Height = 15;
-            sw.CornerRadius = new CornerRadius(2);
+            sw.CornerRadius = new CornerRadius(0);
             sw.Background = new SolidColorBrush(Color.Parse(swatchHex));
             sw.Margin = new Thickness(0, 0, 10, 0);
             sw.VerticalAlignment = VerticalAlignment.Center;
@@ -3594,7 +3594,7 @@ namespace Thornswood
 
             var head = new TextBlock();
             head.Text = "Make your own";
-            head.FontFamily = new FontFamily("Constantia, Georgia");
+            head.FontFamily = new FontFamily("Segoe UI");
             head.FontSize = 13;
             head.Foreground = Res("Faint");
             head.Margin = new Thickness(0, 2, 0, 8);
@@ -3604,7 +3604,7 @@ namespace Thornswood
             blurb.Text = "Start from the colours on screen, change any to a hex value like #C8763A, "
                        + "then press Use these colours. The two soft ones put the opacity first, so "
                        + "#3CC8763A is that accent at low opacity. Pick a preset above to leave DIY.";
-            blurb.FontSize = 11.5; blurb.Foreground = Res("Faint");
+            blurb.FontSize = 12; blurb.Foreground = Res("Faint");
             blurb.TextWrapping = TextWrapping.Wrap; blurb.LineHeight = 17;
             blurb.Margin = new Thickness(0, 0, 0, 12);
             themeEditor.Children.Add(blurb);
@@ -3621,7 +3621,7 @@ namespace Thornswood
 
                 var l = new TextBlock();
                 l.Text = name;
-                l.FontSize = 11.5; l.Foreground = Res("Muted");
+                l.FontSize = 12; l.Foreground = Res("Muted");
                 l.Margin = new Thickness(2, 0, 0, 4);
                 col.Children.Add(l);
 
@@ -3647,7 +3647,7 @@ namespace Thornswood
                 warn.Text = "Some text would be hard to read with these colours: " + string.Join(", ", low.ToArray())
                           + ". Text needs at least 4.5 to 1 against what it sits on, so people with low vision can read it. "
                           + "Make that text lighter or the surface darker, the other way round for a light theme.";
-                warn.FontSize = 11.5; warn.Foreground = Res("Ink");
+                warn.FontSize = 12; warn.Foreground = Res("Ink");
                 warn.TextWrapping = TextWrapping.Wrap; warn.LineHeight = 17;
 
                 var bar = new Border();
@@ -3742,7 +3742,7 @@ namespace Thornswood
             Grid.SetColumn(l, 0); g.Children.Add(l);
 
             var v = new TextBlock();
-            v.Text = value; v.FontSize = 11.5; v.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+            v.Text = value; v.FontSize = 12; v.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             v.Foreground = Res("Muted"); v.TextTrimming = TextTrimming.CharacterEllipsis;
             Grid.SetColumn(v, 1); g.Children.Add(v);
 
@@ -3815,7 +3815,7 @@ namespace Thornswood
             g.ColumnDefinitions.Add(c1);
 
             var k = new TextBlock();
-            k.Text = key; k.FontSize = 11.5; k.FontWeight = FontWeight.SemiBold;
+            k.Text = key; k.FontSize = 12; k.FontWeight = FontWeight.SemiBold;
             k.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             k.Foreground = Res("Accent");
             k.MinWidth = 52;
@@ -3840,15 +3840,15 @@ namespace Thornswood
             sp.VerticalAlignment = VerticalAlignment.Center;
 
             var l = new TextBlock();
-            l.Text = label; l.FontSize = 11.5;
-            l.FontFamily = new FontFamily("Constantia, Georgia");
+            l.Text = label; l.FontSize = 12;
+            l.FontFamily = new FontFamily("Segoe UI");
             // Ink a little dimmed, not Faint: over the banner art Faint could not be read (#596).
             l.Foreground = Res("Ink"); l.Opacity = 0.78;
             sp.Children.Add(l);
 
             var v = new TextBlock();
-            v.Text = value; v.FontSize = 16; v.Foreground = Res("Ink");
-            v.FontFamily = new FontFamily("Constantia, Georgia");
+            v.Text = value; v.FontSize = 16; v.FontWeight = FontWeight.SemiBold; v.Foreground = Res("Accent");
+            v.FontFamily = new FontFamily("Segoe UI");
             v.Margin = new Thickness(0, 3, 0, 0);
             sp.Children.Add(v);
 

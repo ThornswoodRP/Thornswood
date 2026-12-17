@@ -211,7 +211,7 @@ namespace Thornswood.Tests
             Check("with no contrast theme on, the window is Forge as before", () =>
             {
                 Window w = Open(Look(false, 1.0), 700, 800);
-                try { Expect(Hex(w.Background), "#FF100D0A", "its ground"); }
+                try { Expect(Hex(w.Background), "#FF0B0A08", "its ground"); }
                 finally { w.Close(); }
             });
         }

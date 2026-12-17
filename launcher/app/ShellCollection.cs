@@ -86,7 +86,7 @@ namespace Thornswood
 
             var note = new TextBlock();
             note.Text = body;
-            note.FontSize = 11.5;
+            note.FontSize = 12;
             note.Foreground = Res("Faint");
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 3, 12, 0);

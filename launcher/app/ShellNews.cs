@@ -163,7 +163,7 @@ namespace Thornswood
                     {
                         var d = new TextBlock();
                         d.Text = n.DateText.ToUpperInvariant();
-                        d.FontSize = 9.5; d.FontWeight = FontWeight.SemiBold;
+                        d.FontSize = 12; d.FontWeight = FontWeight.SemiBold;
                         d.Foreground = Res("Accent");
                         d.VerticalAlignment = VerticalAlignment.Center;
                         stamp.Children.Add(d);
@@ -175,13 +175,13 @@ namespace Thornswood
                     {
                         var ct = new TextBlock();
                         ct.Text = "DEV";
-                        ct.FontSize = 8.5; ct.FontWeight = FontWeight.Bold;
+                        ct.FontSize = 12; ct.FontWeight = FontWeight.Bold;
                         ct.Foreground = Res("Warn");
 
                         var chip = new Border();
                         chip.BorderBrush = Res("Warn");
                         chip.BorderThickness = new Thickness(1);
-                        chip.CornerRadius = new CornerRadius(3);
+                        chip.CornerRadius = new CornerRadius(0);
                         chip.Padding = new Thickness(5, 1, 5, 1);
                         chip.Margin = new Thickness(string.IsNullOrEmpty(n.DateText) ? 0 : 8, 0, 0, 0);
                         chip.VerticalAlignment = VerticalAlignment.Center;
@@ -228,7 +228,7 @@ namespace Thornswood
 
                         var dt = new TextBlock();
                         dt.Text = line;
-                        dt.FontSize = 11.5;
+                        dt.FontSize = 12;
                         dt.Foreground = Res("Faint");
                         dt.TextWrapping = TextWrapping.Wrap;
                         dt.MaxWidth = 520;
