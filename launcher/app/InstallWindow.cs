@@ -177,6 +177,19 @@ namespace Thornswood
                 // they picked dark (#6390). Ink is the launcher's focus colour
                 // (#4725). The contrast theme names its own (Themes.Contrast).
                 Resources["TextControlBorderBrushFocused"] = B("Ink");
+                // The tick boxes in the package's look (preview, 16 Dec 2026):
+                // square, with the gold edge, filled with the accent when
+                // ticked, as the launcher's own CheckBox theme draws them.
+                // Fluent drew them in Windows' accent colour, blue on most PCs.
+                foreach (string state in new[] { "", "PointerOver", "Pressed" })
+                {
+                    Resources["CheckBoxCheckBackgroundFillChecked" + state] = B("Accent");
+                    Resources["CheckBoxCheckBackgroundStrokeChecked" + state] = B("Accent");
+                    Resources["CheckBoxCheckGlyphForegroundChecked" + state] = B("AccentInk");
+                    Resources["CheckBoxCheckBackgroundFillUnchecked" + state] = B("Deep");
+                    Resources["CheckBoxCheckBackgroundStrokeUnchecked" + state] = B("Edge");
+                }
+                Resources["ControlCornerRadius"] = new CornerRadius(0);
             }
 
             steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
@@ -326,8 +339,11 @@ namespace Thornswood
             Bitmap logo = Emblem();
             if (logo != null) headRow.Children.Add(new Image { Source = logo, Width = 78, Height = 78, Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center });
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(new TextBlock { Text = "Setup", Foreground = B("Faint"), FontSize = S(13), FontFamily = new FontFamily("Constantia, Georgia"), Margin = new Thickness(1, 0, 0, 4) });
-            names.Children.Add(new TextBlock { Text = "Thornswood", Foreground = B("Ink"), FontSize = S(30), FontFamily = new FontFamily("Constantia, Georgia"), TextWrapping = TextWrapping.Wrap });
+            // The Server Mechanics package's look (preview, 16 Dec 2026): its
+            // panels' face, Segoe UI, and their title, semibold and
+            // letterspaced in the accent, in place of Constantia.
+            names.Children.Add(new TextBlock { Text = "Setup", Foreground = B("Faint"), FontSize = S(13), LetterSpacing = 1, Margin = new Thickness(1, 0, 0, 4) });
+            names.Children.Add(new TextBlock { Text = "Thornswood", Foreground = B("Accent"), FontSize = S(26), FontWeight = FontWeight.SemiBold, LetterSpacing = 2, TextWrapping = TextWrapping.Wrap });
             names.Children.Add(new Border { Height = 2, Width = 42, Background = B("Accent"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 12, 0, 0) });
             headRow.Children.Add(names);
             head.Child = headRow;
@@ -388,7 +404,7 @@ namespace Thornswood
             ownStack.Children.Add(Caption("Thornswood's own Skyrim folder"));
             ownStack.Children.Add(new TextBlock
             {
-                Foreground = B("Muted"), FontSize = S(11.5), LineHeight = S(18), TextWrapping = TextWrapping.Wrap,
+                Foreground = B("Muted"), FontSize = S(12), LineHeight = S(18), TextWrapping = TextWrapping.Wrap,
                 Text = "Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on. Any other Vortex profile can then use the Steam copy without reaching Thornswood, and switching profiles in Vortex no longer takes Thornswood's mods away. The big files are links to Vortex's copies, so the collection is not on the disk twice. When Vortex deploys a newer Thornswood collection, the launcher brings it in by itself the next time it starts.",
             });
             chkOwn = Box("Give Thornswood a Skyrim folder of its own", new Thickness(0, 12, 0, 0));
@@ -428,8 +444,8 @@ namespace Thornswood
             txtLog = new TextBox
             {
                 Margin = new Thickness(0, 16, 0, 0), IsVisible = false, IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(11.5),
-                Padding = new Thickness(10, 8), Background = B("Deep"), Foreground = B("Muted"), BorderBrush = B("Line"), BorderThickness = new Thickness(1),
+                TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(12),
+                Padding = new Thickness(9, 6), Background = B("Deep"), Foreground = B("Muted"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0),
             };
             // A screen reader names the log by what it is, not by nothing
             // (#4693).
@@ -448,10 +464,10 @@ namespace Thornswood
             // The bar has an edge in Line, so its empty track shows in a
             // contrast theme too, where Deep is the window's own colour, and
             // grows with the text (#4409).
-            bar = new ProgressBar { Height = S(7), MinHeight = S(7), Minimum = 0, Maximum = 1000, Foreground = B("Accent"), Background = B("Deep"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 20, 0, 0), IsVisible = false };
+            bar = new ProgressBar { Height = S(7), MinHeight = S(7), Minimum = 0, Maximum = 1000, Foreground = B("Accent"), Background = B("Deep"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0), Margin = new Thickness(0, 20, 0, 0), IsVisible = false };
             statStack.Children.Add(bar);
             AutomationProperties.SetName(bar, "Install progress");
-            txtStat = new TextBlock { Foreground = B("Faint"), FontSize = S(11.5), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 11, 0, 0), TextWrapping = TextWrapping.Wrap };
+            txtStat = new TextBlock { Foreground = B("Faint"), FontSize = S(12), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 11, 0, 0), TextWrapping = TextWrapping.Wrap };
             statStack.Children.Add(txtStat);
             // The status line is a live region: each new line of the install
             // is said when it comes, without moving focus. With it off, as
@@ -497,9 +513,11 @@ namespace Thornswood
             }
             footStack.Children.Add(boxes);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-            btnClose = new Button { Content = "Not now", Background = B("Card"), BorderBrush = B("Line"), Foreground = B("Ink"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(26, 11), FontSize = S(13) };
+            // Not now is the package's outlined button (.op-refresh), Install its
+            // active tab: the accent at low alpha behind gold words, square.
+            btnClose = new Button { Content = "Not now", Background = Brushes.Transparent, BorderBrush = B("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0), Foreground = B("Accent"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(24, 9), FontSize = S(13) };
             btnClose.Click += delegate { if (installing) AskStop(); else Close(); };
-            btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("Accent"), BorderBrush = B("Accent"), Foreground = B("AccentInk"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
+            btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("AccentSoft"), BorderBrush = B("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0), Foreground = B("Accent"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(24, 9), FontSize = S(13) };
             btnGo.Click += delegate { Start(); };
             buttons.Children.Add(btnClose);
             buttons.Children.Add(btnGo);
@@ -520,22 +538,22 @@ namespace Thornswood
 
         TextBlock Caption(string text)
         {
-            return new TextBlock { Text = text, Foreground = B("Faint"), FontSize = S(12), FontFamily = new FontFamily("Constantia, Georgia"), Margin = new Thickness(0, 0, 0, 6) };
+            return new TextBlock { Text = text, Foreground = B("Faint"), FontSize = S(12), FontWeight = FontWeight.SemiBold, LetterSpacing = 0.8, Margin = new Thickness(0, 0, 0, 6) };
         }
 
         TextBlock Small(Thickness margin)
         {
-            return new TextBlock { Foreground = B("Faint"), FontSize = S(11.5), TextWrapping = TextWrapping.Wrap, Margin = margin };
+            return new TextBlock { Foreground = B("Faint"), FontSize = S(12), TextWrapping = TextWrapping.Wrap, Margin = margin };
         }
 
         Border Card(Control child, Thickness margin)
         {
-            return new Border { Margin = margin, Padding = new Thickness(17, 14), CornerRadius = new CornerRadius(2), Background = B("Card"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), Child = child };
+            return new Border { Margin = margin, Padding = new Thickness(14), CornerRadius = new CornerRadius(0), Background = B("Card"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), Child = child };
         }
 
         Button SmallButton(string text)
         {
-            return new Button { Content = text, Padding = new Thickness(16, 7), FontSize = S(12), Background = B("Deep"), BorderBrush = B("Line"), Foreground = B("Ink") };
+            return new Button { Content = text, Padding = new Thickness(12, 6), FontSize = S(12), Background = Brushes.Transparent, BorderBrush = B("Edge"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0), Foreground = B("Accent") };
         }
 
         CheckBox Box(string words, Thickness margin)
@@ -593,20 +611,20 @@ namespace Thornswood
         {
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = driveName.TrimEnd('\\'), FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(14), Foreground = B("Ink") });
-            sp.Children.Add(new TextBlock { Text = InstallPlace.Gb(free) + " free", FontSize = S(11), Foreground = B("Muted"), Margin = new Thickness(0, 3, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = InstallPlace.Gb(free) + " free", FontSize = S(12), Foreground = B("Muted"), Margin = new Thickness(0, 3, 0, 0) });
             // The one drive this install can work on gets said so on the
             // button itself, not only in the line underneath, because the
             // buttons are what a person reads before pressing one.
             bool skyrimHere = InstallPlace.SameDrive(driveName, skyrimDrive);
             if (skyrimHere)
-                sp.Children.Add(new TextBlock { Text = "Skyrim is here", FontSize = S(11), Foreground = B("Accent"), Margin = new Thickness(0, 2, 0, 0) });
+                sp.Children.Add(new TextBlock { Text = "Skyrim is here", FontSize = S(12), Foreground = B("Accent"), Margin = new Thickness(0, 2, 0, 0) });
 
             string name = driveName;
             var b = new DriveButton
             {
                 Content = sp, Padding = new Thickness(15, 9), Margin = new Thickness(0, 0, 8, 8), MinWidth = 104,
                 HorizontalContentAlignment = HorizontalAlignment.Left, Tag = name,
-                BorderBrush = B("Line"), Background = B("Deep"), Foreground = B("Ink"),
+                BorderBrush = B("Line"), Background = B("Deep"), Foreground = B("Ink"), CornerRadius = new CornerRadius(0),
             };
             // What a screen reader says for it: the same words the button
             // shows. Without this Avalonia names a button whose content is a
