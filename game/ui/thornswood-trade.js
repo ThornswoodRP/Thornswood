@@ -59,85 +59,73 @@
   }
 
   /*
-    THE LOOK IS THE K PANEL'S, as the journal's and the party panel's are.
-    Patrick, 23 September, about the journal: "the journal menu works but is
-    ugly asf and doesn't match the theme we use with our other menus". This
-    window was drawn from the same old template: system-ui sans serif, a
-    rounded 12px panel, flat grey #1b1f26 and #212630 and a brass #d9ab52.
-    It now carries thornswood-skills.js's values, the way the head of
-    thornswood-party.js describes, and tools/test-party-trade-theme.js fails
-    on a colour here that the K panel does not use.
+    THE LOOK IS THE ESC MENU'S (16 Dec 2026, Patrick: every menu of ours in
+    the Server Mechanics package's look, in Thornswood's colours). Every
+    colour is a --tw-* name from thornswood-package-theme.js, which the page
+    loads before this file, and the type and sizes are the menu's. The
+    scrollbars are that file's, for the whole page.
 
-    THIS IS WHERE ITEMS CHANGE HANDS, so no control got smaller. Every button
-    keeps the font size and padding it had, Agree and Walk away keep their
-    larger ones, and the buttons and the two boxes carry the line height the
-    old type gave them, so each is the height it was whichever font of the
-    stack the machine has. Uppercase and spaced, every button is wider than
-    it was. Measured in Edge at 1920 by 1080 under the front's reset on
-    24 September: the row buttons 24px tall as before, Agree and Walk away
-    35px, the find and gold boxes 32px, and all of them inside their rows.
-    Agree, once you have agreed, is drawn at the same opacity it was.
+    THIS IS WHERE ITEMS CHANGE HANDS, so no control got smaller than it was:
+    a row's buttons are the menu's but keep 13 pixel words on a 20 pixel
+    line (32 pixels tall, from 24), Agree and Walk away keep their 14 pixel
+    words and larger padding, and the find, count and gold boxes keep the
+    line height that made them 32 pixels. Agree, once you have agreed, is
+    drawn at the same opacity it was. game/tests/test-party-trade-theme.js
+    holds each size.
 
-    No :hover, for the reason the K panel has none (see the head of
-    thornswood-skills.js). The front's stylesheet in this same document sets
-    margin, padding, border and background to nothing on every element, so
-    each rule sets what it needs.
+    The front's stylesheet in this same document sets margin, padding,
+    border and background to nothing on every element, so each rule sets
+    what it needs.
   */
   var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483100;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
+    '#' + ID + '{position:fixed;inset:0;z-index:2147483100;display:none;background:var(--tw-veil);',
+    '  font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:13px;color:var(--tw-text)}',
     '#' + ID + '.on{display:grid;place-items:center}',
     '#' + ID + ' .panel{width:1020px;max-width:calc(100vw - 48px);height:640px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '  background:var(--tw-ground-deep);border:1px solid var(--tw-line);',
+    '  box-shadow:0 12px 28px var(--tw-shadow);overflow:hidden}',
+    '#' + ID + ' h2{margin:0;padding:16px 22px 12px;font-size:14px;font-weight:600;line-height:1.3;letter-spacing:.08em;',
+    '  text-transform:uppercase;color:var(--tw-accent);border-bottom:1px solid var(--tw-line)}',
     '#' + ID + ' .cols{display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden}',
-    '#' + ID + ' .col{overflow:auto;padding:14px 16px;border-right:1px solid rgba(198,170,109,.22);',
-    '  font-size:16px}',
+    '#' + ID + ' .col{overflow:auto;padding:12px 14px;border-right:1px solid var(--tw-line-soft);',
+    '  font-size:13px}',
     '#' + ID + ' .col:last-child{border-right:none}',
-    '#' + ID + ' h3{margin:0 0 9px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .line{display:flex;align-items:stretch;gap:8px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
+    '#' + ID + ' h3{margin:0 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;',
+    '  color:var(--tw-text-dim);font-weight:400;border-bottom:1px solid var(--tw-line)}',
+    '#' + ID + ' .line{display:flex;align-items:stretch;gap:8px;padding:8px 10px;flex-wrap:wrap;',
+    '  border:1px solid var(--tw-line-soft);background:var(--tw-card);margin-bottom:6px}',
     '#' + ID + ' .top{display:flex;align-items:center;gap:10px;flex:1 1 100%;min-width:0}',
-    '#' + ID + ' .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}',
-    '#' + ID + ' .line .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
-    '#' + ID + ' .line .c{color:rgba(217,207,180,.7);font-variant-numeric:tabular-nums;font-size:16px}',
+    '#' + ID + ' .acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}',
+    '#' + ID + ' .line .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--tw-text-bright)}',
+    '#' + ID + ' .line .c{color:var(--tw-text-dim);font-variant-numeric:tabular-nums;font-size:12px}',
     '#' + ID + ' .qty{width:88px;margin:0;flex:none}',
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:5px 10px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' .foot button{padding:8px 18px;font-size:16px;line-height:22px}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '  border:1px solid var(--tw-button-line);background:transparent;color:var(--tw-link);',
+    '  padding:5px 12px;font-size:13px;line-height:20px;white-space:nowrap}',
+    '#' + ID + ' button:hover{background:var(--tw-hover)}',
+    '#' + ID + ' button:focus-visible{outline:2px solid var(--tw-focus);outline-offset:2px}',
+    '#' + ID + ' .foot button{padding:8px 18px;font-size:14px;line-height:20px}',
+    '#' + ID + ' button.go{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);color:var(--tw-accent)}',
     '#' + ID + ' button.off{opacity:.55}',
-    '#' + ID + ' input{font-family:inherit;font-size:16px;line-height:22px;color:#f6e9c8;background:rgba(0,0,0,.35);',
-    '  border:1px solid rgba(198,170,109,.30);padding:8px 10px;width:100%;margin-bottom:9px}',
-    '#' + ID + ' input:focus{border-color:rgba(198,170,109,.55)}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px;line-height:1.5}',
+    '#' + ID + ' input{font-family:inherit;font-size:13px;line-height:20px;color:var(--tw-text-bright);background:var(--tw-field);',
+    '  border:1px solid var(--tw-field-line);padding:6px 9px;width:100%;margin-bottom:8px}',
+    '#' + ID + ' input::placeholder{color:var(--tw-text-faint)}',
+    '#' + ID + ' input:focus{outline:none;border-color:var(--tw-focus)}',
+    '#' + ID + ' .none{color:var(--tw-text-dim);padding:10px 4px;line-height:1.5}',
     '#' + ID + ' .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}',
-    '#' + ID + ' .chips button.on{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .cat{margin:12px 0 6px;font-size:15px;letter-spacing:.16em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal}',
+    '#' + ID + ' .chips button{color:var(--tw-text-muted);border-color:transparent;letter-spacing:.08em;text-transform:uppercase}',
+    '#' + ID + ' .chips button.on{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);color:var(--tw-accent)}',
+    '#' + ID + ' .cat{margin:12px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;',
+    '  color:var(--tw-text-dim);font-weight:400}',
     '#' + ID + ' .gold{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}',
     '#' + ID + ' .gold input{width:110px;margin:0}',
-    '#' + ID + ' .ok{color:#9fcf92}',
-    '#' + ID + ' .sale{padding:10px 12px;margin-bottom:10px;line-height:1.5;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.20)}',
-    '#' + ID + ' .wait{color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .foot{padding:12px 20px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:12px;',
-    '  align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
-    // The K panel's scrollbars, the same rules scoped to this window, so it
-    // has them whether or not the K panel's page loaded first.
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
+    '#' + ID + ' .ok{color:var(--tw-ok)}',
+    '#' + ID + ' .sale{padding:8px 12px;margin-bottom:10px;line-height:1.5;',
+    '  border:1px solid var(--tw-accent-line);background:var(--tw-accent-soft)}',
+    '#' + ID + ' .wait{color:var(--tw-text-muted)}',
+    '#' + ID + ' .foot{padding:10px 22px;border-top:1px solid var(--tw-line);display:flex;gap:10px;',
+    '  align-items:center;font-size:12px;color:var(--tw-text-muted)}'
   ].join('\n');
 
   function build() {

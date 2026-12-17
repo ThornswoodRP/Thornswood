@@ -38,6 +38,10 @@
             .op-refresh's for a button, .op-search's for a box.
     OFFICE  the Office tab's cards and rows (.op-office), drawn with the
             sizes of .op-fields-grid, .op-list-item, .op-hint and .op-refresh.
+    PAGES   every other page of ours, in the same look: the op-* classes
+            again without .op-root in front, for any page's own markup, and
+            the scrollbars of the whole page.
+
   No text in this file is under 12 pixels, the floor every page of ours
   keeps (#4474). Where the package's own rule is 11 pixels, it is 12 here,
   and the panels grow to fit (Patrick, 16 Dec 2026: "Raise to 12px",
@@ -45,8 +49,9 @@
   the only changes to the package's rules.
 
   THE CONTRACT: window.thornswoodPackageTheme = { css, apply() }. apply()
-  puts the one stylesheet in the page once (style#ts-package-theme), and any
-  page may call it before it draws. The Esc menu calls it as it is built.
+  puts the one stylesheet in the page once (style#ts-package-theme). This
+  file calls it as it loads, from index.html's head straight after the
+  bridge; any page may call it again before it draws, and the Esc menu does.
 */
 (function () {
   if (window.thornswoodPackageTheme) { return; }
@@ -315,7 +320,75 @@
     '.op-office input:focus,.op-office select:focus{outline:none;border-color:var(--tw-focus);}'
   ];
 
-  var css = PALETTE.concat(HOST, MECHANICS, FISHING, DUNGEONS, SELECT, CRAFTING, EQUIPMENT, OFFICE).join('\n');
+  /*
+    EVERY OTHER PAGE OF OURS IN THE SAME LOOK (Patrick, 16 Dec 2026: "redo all
+    of our menus with that"). The same values as the package's own rules
+    above, without .op-root in front, so any page can wear them on its own
+    markup: the window is #ts-menu .panel's, the title its h2's, a tab
+    .op-tab's, a button .op-refresh's, a box .op-search's, a card the Office
+    tab's, a row in a list .op-list-item's, a line of small print .op-hint's.
+    A page keeps its own rules for where things go; what they look like is
+    here. The type is the menu's.
+  */
+  var PAGES = [
+    '.op-window{background:var(--tw-ground-deep);border:1px solid var(--tw-line);box-shadow:0 12px 28px var(--tw-shadow);',
+    '  color:var(--tw-text);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:13px;line-height:1.4;}',
+    '.op-veil{background:var(--tw-veil);font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--tw-text);}',
+    '.op-title{margin:0;color:var(--tw-accent);font-size:14px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;}',
+    '.op-sub{color:var(--tw-text-dim);font-size:12px;font-weight:400;letter-spacing:0.04em;text-transform:none;}',
+    '.op-head{border-bottom:1px solid var(--tw-line);}',
+    '.op-foot{border-top:1px solid var(--tw-line);}',
+    '.op-section{color:var(--tw-text-dim);font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:0.06em;',
+    '  border-bottom:1px solid var(--tw-line);}',
+    '.op-tab{background:transparent;border:1px solid transparent;color:var(--tw-text-muted);cursor:pointer;letter-spacing:0.08em;',
+    '  text-transform:uppercase;font-size:12px;font-family:inherit;}',
+    '.op-tab:hover{color:var(--tw-text);}',
+    '.op-tab.active,.op-tab.on{color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft);}',
+    '.op-row{display:block;width:100%;background:transparent;border:none;border-left:2px solid transparent;color:var(--tw-text);',
+    '  padding:7px 10px;cursor:pointer;text-align:left;font-family:inherit;}',
+    '.op-row:hover{background:var(--tw-hover-soft);}',
+    '.op-row.active,.op-row.on{border-left-color:var(--tw-accent);background:var(--tw-accent-soft);color:var(--tw-text-bright);}',
+    '.op-meta{color:var(--tw-text-dim);font-size:12px;}',
+    '.op-btn{background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;',
+    '  font-size:12px;font-family:inherit;line-height:1.4;text-transform:none;letter-spacing:normal;}',
+    '.op-btn:hover{background:var(--tw-hover);}',
+    '.op-btn:disabled,.op-btn.off{opacity:0.45;cursor:default;}',
+    '.op-btn.primary{color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft);}',
+    '.op-btn.primary:hover{background:var(--tw-hover);}',
+    '.op-btn.danger{color:var(--tw-bad-text);border-color:var(--tw-bad);background:var(--tw-bad-soft);}',
+    '.op-btn:focus-visible,.op-tab:focus-visible,.op-row:focus-visible{outline:2px solid var(--tw-focus);outline-offset:2px;}',
+    '.op-input{background:var(--tw-field);border:1px solid var(--tw-field-line);color:var(--tw-text-bright);padding:6px 9px;',
+    '  font-size:12px;font-family:inherit;}',
+    '.op-input::placeholder{color:var(--tw-text-faint);}',
+    '.op-input:focus{outline:none;border-color:var(--tw-focus);}',
+    '.op-input:disabled{color:var(--tw-text-faint);}',
+    'select.op-input option{background:var(--tw-ground-deep);color:var(--tw-text);}',
+    '.op-card{border:1px solid var(--tw-line-soft);background:var(--tw-card);padding:12px 14px;}',
+    '.op-card.active,.op-card.on{border-left:2px solid var(--tw-accent);background:var(--tw-accent-soft);}',
+    '.op-card.mine{border-left:2px solid var(--tw-ok);background:var(--tw-ok-soft);}',
+    '.op-name{color:var(--tw-accent);font-size:14px;font-weight:600;}',
+    '.op-desc{color:var(--tw-text-muted);font-size:12px;line-height:1.5;}',
+    '.op-tag{color:var(--tw-accent);border:1px solid var(--tw-accent-line);background:var(--tw-accent-soft);padding:2px 8px;',
+    '  font-size:12px;font-weight:400;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;}',
+    '.op-tag.ok{color:var(--tw-ok-text);border-color:var(--tw-ok);background:var(--tw-ok-soft);}',
+    '.op-tag.dim{color:var(--tw-text-dim);border-color:var(--tw-line);background:transparent;}',
+    '.op-hint{color:var(--tw-text-muted);font-size:12px;line-height:1.5;}',
+    '.op-ok{color:var(--tw-ok);}',
+    '.op-bad{color:var(--tw-bad);}',
+    '.op-strong{color:var(--tw-text-bright);}',
+    '.op-gold{color:var(--tw-accent);}',
+    '.op-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;',
+    '  border:1px solid var(--tw-accent-line);border-bottom-width:2px;background:var(--tw-field-strong);font-size:12px;',
+    '  letter-spacing:0;line-height:1;color:var(--tw-accent);}',
+    // Scrollbars, everywhere in the page: every page of ours is drawn in one document.
+    '::-webkit-scrollbar{width:10px;height:10px;}',
+    '::-webkit-scrollbar-track{background:var(--tw-card);}',
+    '::-webkit-scrollbar-thumb{background:var(--tw-accent-line);border:2px solid transparent;background-clip:padding-box;border-radius:6px;}',
+    '::-webkit-scrollbar-thumb:active{background:var(--tw-accent);background-clip:padding-box;}',
+    '::-webkit-scrollbar-corner{background:transparent;}'
+  ];
+
+  var css = PALETTE.concat(HOST, MECHANICS, FISHING, DUNGEONS, SELECT, CRAFTING, EQUIPMENT, OFFICE, PAGES).join('\n');
 
   function apply() {
     try {
@@ -329,4 +402,8 @@
   }
 
   window.thornswoodPackageTheme = { css: css, apply: apply };
+  // In the page from its start (index.html loads this straight after the
+  // bridge), so every page, the character choice and the loading screen
+  // included, draws in it from its first frame.
+  apply();
 })();

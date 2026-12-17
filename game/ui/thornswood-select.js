@@ -42,7 +42,8 @@
   dev only until 22 September, when the final track arrived and went to main.
 
   Same rule as every overlay: nothing calls loadUrl, this mounts itself and
-  hides itself. Same look as the K panel next door.
+  hides itself. It is drawn in the Esc menu's look, in Thornswood's colours
+  (thornswood-package-theme.js, which index.html loads before this page).
 */
 
 (function () {
@@ -80,104 +81,89 @@
   */
   var css = [
     '#ts-select{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;',
-    'background:#0b0907;',
-    'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
+    'background:var(--tw-ground-deep);',
+    'font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:13px;color:var(--tw-text);user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
     // so the art is never cropped or rescaled and the scroll on the ledge
     // lines up with the painting (undoes the zoom added for #609).
-    '#ts-select .bg{position:absolute;inset:0;z-index:0;background:#0b0907 center/cover no-repeat}',
+    '#ts-select .bg{position:absolute;inset:0;z-index:0;background:var(--tw-ground-deep) center/cover no-repeat}',
     '#ts-select .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
-    '#ts-select .shade{position:absolute;inset:0;z-index:0;',
-    'background:radial-gradient(ellipse at center,rgba(0,0,0,.40) 0%,rgba(0,0,0,.76) 100%)}',
+    '#ts-select .shade{position:absolute;inset:0;z-index:0;background:var(--tw-veil)}',
+    // The window is the Esc menu's (op-window in thornswood-package-theme.js), at this page's size.
     '#ts-select .panel{position:relative;z-index:1;width:960px;max-height:92vh;display:flex;flex-direction:column;transform-origin:center center;',
-    'background:rgba(9,8,6,.96);border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px;',
-    'box-shadow:0 30px 90px rgba(0,0,0,.8),inset 0 0 0 1px rgba(0,0,0,.6)}',
-    '#ts-select .head{padding:32px 44px 20px;border-bottom:1px solid rgba(198,170,109,.3);display:flex;align-items:flex-end;justify-content:space-between}',
-    '#ts-select .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:#c6aa6d;margin-bottom:10px}',
-    '#ts-select .title{font-size:42px;color:#f6e9c8;line-height:1.05}',
-    '#ts-select .count{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85);padding-bottom:8px}',
-    '#ts-select .list{padding:22px 44px 8px;overflow:auto;display:grid;gap:14px}',
-    /*
-      Scrollbars, for this page and for the window it sits in. The browser's
-      own is a white strip against a dark page, which reads as a fault rather
-      than as a control. Written without a page in front of them on purpose:
-      this page is up at the main menu before any other is loaded, and the K
-      panel carries the same rules for the world.
-    */
-    '::-webkit-scrollbar{width:10px;height:10px}',
-    '::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    'background-clip:padding-box;border-radius:6px}',
-    '::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
-    '::-webkit-scrollbar-corner{background:transparent}',
-    // a slot
-    '#ts-select .slot{position:relative;border:1px solid rgba(198,170,109,.34);background:rgba(255,255,255,.025);padding:20px 26px 20px 30px;',
-    'min-height:132px}',
-    '#ts-select .slot::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:transparent}',
-    '#ts-select .slot.at{border-color:#e9d19b;background:rgba(120,94,44,.30)}',
-    '#ts-select .slot.at::before{background:#e9d19b}',
-    '#ts-select .slot.empty{border-style:dashed;background:rgba(0,0,0,.18)}',
-    '#ts-select .slot.empty.at{background:rgba(120,94,44,.22)}',
-    '#ts-select .slotno{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:8px;display:flex;gap:14px}',
-    '#ts-select .slotno .tag{color:#e9d19b}',
-    '#ts-select .slotno .tag.gone{color:#f6c9b0}',
+    'background:var(--tw-ground-deep);border:1px solid var(--tw-line);box-shadow:0 12px 28px var(--tw-shadow)}',
+    '#ts-select .head{padding:18px 22px 12px;border-bottom:1px solid var(--tw-line);display:flex;align-items:flex-end;justify-content:space-between;gap:18px}',
+    '#ts-select .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tw-text-dim);margin-bottom:4px}',
+    '#ts-select .title{font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tw-accent);line-height:1.3}',
+    '#ts-select .count{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tw-text-dim)}',
+    '#ts-select .list{padding:14px 22px 6px;overflow:auto;display:grid;gap:8px}',
+    // The scrollbars are thornswood-package-theme.js's, for the whole page, which loads before this one.
+    // a slot: a card of the Esc menu's Office tab, lit the way its list lights a row
+    '#ts-select .slot{position:relative;border:1px solid var(--tw-line-soft);background:var(--tw-card);padding:12px 14px 12px 16px}',
+    '#ts-select .slot::before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:2px;background:transparent}',
+    '#ts-select .slot.at{background:var(--tw-accent-soft)}',
+    '#ts-select .slot.at::before{background:var(--tw-accent)}',
+    '#ts-select .slot.empty{border-style:dashed;border-color:var(--tw-line)}',
+    '#ts-select .slot.empty.at{background:var(--tw-accent-soft)}',
+    '#ts-select .slotno{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tw-text-dim);margin-bottom:4px;display:flex;gap:10px}',
+    '#ts-select .slotno .tag{color:var(--tw-accent)}',
+    '#ts-select .slotno .tag.gone{color:var(--tw-bad-text)}',
     '#ts-select .slot.gone{border-style:dashed}',
-    '#ts-select .slotno .tag.dead,#ts-select .slotno .tag.barred{color:#f0a89a}',
+    '#ts-select .slotno .tag.dead,#ts-select .slotno .tag.barred{color:var(--tw-bad)}',
     '#ts-select .slot.dead,#ts-select .slot.barred{border-style:dotted;opacity:.72}',
-    '#ts-select .name{font-size:32px;color:#f6e9c8;line-height:1.1;padding-right:56px}',
-    '#ts-select .name.faint{color:rgba(246,233,200,.62);font-style:italic}',
-    '#ts-select .stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:14px}',
-    '#ts-select .stat .k{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:4px}',
-    '#ts-select .stat .v{font-size:17px;color:#e4d9bf}',
-    '#ts-select .stat .v.dim{color:rgba(228,217,191,.7)}',
-    '#ts-select .make{font-size:26px;color:#e9d19b;margin-top:2px}',
-    '#ts-select .sub{font-size:15px;line-height:1.5;color:rgba(228,217,191,.7);margin-top:8px;max-width:720px}',
+    '#ts-select .name{font-size:16px;font-weight:600;color:var(--tw-text-bright);line-height:1.3;padding-right:44px}',
+    '#ts-select .name.faint{color:var(--tw-text-dim)}',
+    '#ts-select .stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;margin-top:8px}',
+    '#ts-select .stat .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tw-text-dim);margin-bottom:2px}',
+    '#ts-select .stat .v{font-size:13px;color:var(--tw-text)}',
+    '#ts-select .stat .v.dim{color:var(--tw-text-muted)}',
+    '#ts-select .make{font-size:14px;font-weight:600;color:var(--tw-accent);margin-top:2px}',
+    '#ts-select .sub{font-size:12px;line-height:1.5;color:var(--tw-text-muted);margin-top:4px;max-width:720px}',
     // the delete icon and the confirm strip
-    '#ts-select .bin{position:absolute;right:16px;top:16px;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);',
-    'color:rgba(228,217,191,.7)}',
-    '#ts-select .bin svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
-    '#ts-select .confirm{position:absolute;inset:0;background:rgba(40,12,10,.96);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 30px}',
-    '#ts-select .confirm .q{font-size:18px;color:#f6e9c8;line-height:1.4}',
-    '#ts-select .confirm .q small{display:block;font-size:13.5px;color:rgba(228,217,191,.7);margin-top:4px}',
-    '#ts-select .confirm .b{display:flex;gap:10px}',
-    '#ts-select .btn2{border:1px solid rgba(198,170,109,.6);padding:10px 22px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;',
-    'color:#e9d19b;background:rgba(0,0,0,.3);white-space:nowrap}',
-    '#ts-select .btn2.danger{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
+    '#ts-select .bin{position:absolute;right:12px;top:12px;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--tw-button-line);',
+    'color:var(--tw-link)}',
+    '#ts-select .bin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+    '#ts-select .confirm{position:absolute;inset:0;background:linear-gradient(var(--tw-ground-deep),var(--tw-ground-deep)),var(--tw-ground-deep);box-shadow:inset 3px 0 0 var(--tw-bad);',
+    'display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 16px 0 19px}',
+    '#ts-select .confirm .q{font-size:14px;font-weight:600;color:var(--tw-text-bright);line-height:1.4}',
+    '#ts-select .confirm .q small{display:block;font-size:12px;font-weight:400;color:var(--tw-text-muted);margin-top:2px}',
+    '#ts-select .confirm .b{display:flex;gap:6px}',
+    // A button is the Esc menu's (op-btn), without its hover: see the note above this list.
+    '#ts-select .btn2{border:1px solid var(--tw-button-line);padding:5px 12px;font-size:12px;line-height:1.4;',
+    'color:var(--tw-link);background:transparent;white-space:nowrap}',
+    '#ts-select .btn2.danger{border-color:var(--tw-bad);color:var(--tw-bad-text);background:var(--tw-bad-soft)}',
     // the foot
-    '#ts-select .foot{padding:16px 44px 30px}',
-    '#ts-select .status{font-size:15px;color:rgba(228,217,191,.7);min-height:1.5em;margin-bottom:12px;text-align:center}',
-    '#ts-select .hint{font-size:13px;color:rgba(228,217,191,.7);margin-top:4px;text-align:center;letter-spacing:.06em}',
+    '#ts-select .foot{padding:10px 22px 18px}',
+    '#ts-select .status{font-size:12px;line-height:1.5;color:var(--tw-text-muted);min-height:1.5em;margin-bottom:6px;text-align:center}',
+    '#ts-select .hint{font-size:12px;line-height:1.5;color:var(--tw-text-muted);margin-top:2px;text-align:center}',
     // The line at the menu while the world is full (#481): the place, big, in
     // place of the slots, which cannot be played until it is their turn.
-    '#ts-select .line{display:none;text-align:center;padding:34px 44px 10px}',
-    '#ts-select .line .place{font-size:40px;color:#f6e9c8;line-height:1.15}',
-    '#ts-select .line .why{font-size:16px;line-height:1.55;color:rgba(228,217,191,.72);margin:14px auto 0;max-width:680px}',
+    '#ts-select .line{display:none;text-align:center;padding:26px 22px 8px}',
+    '#ts-select .line .place{font-size:16px;font-weight:600;color:var(--tw-text-bright);line-height:1.3}',
+    '#ts-select .line .why{font-size:13px;line-height:1.5;color:var(--tw-text-muted);margin:8px auto 0;max-width:680px}',
     '#ts-select.waiting .line{display:block}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
-    '#ts-select .line .turnrow{display:none;justify-content:center;margin-top:20px}',
+    '#ts-select .line .turnrow{display:none;justify-content:center;margin-top:16px}',
     '#ts-select.turn .line .turnrow{display:flex}',
-    '#ts-select .line .turn{font-size:20px;padding:10px 30px}',
+    '#ts-select .line .turn{font-size:14px;padding:7px 22px;color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft)}',
     // Back from being idle (#1142): why they are here, and a way to the slots.
-    '#ts-select .line .away{font-size:16px;line-height:1.55;color:#c6aa6d;margin:0 auto 16px;max-width:680px}',
-    '#ts-select .line .otherrow{justify-content:center;margin-top:18px}',
+    '#ts-select .line .away{font-size:13px;line-height:1.5;color:var(--tw-accent);margin:0 auto 12px;max-width:680px}',
+    '#ts-select .line .otherrow{justify-content:center;margin-top:14px}',
     // The server ended the last session (#1157): its sentence, over the slots, until a pick.
-    '#ts-select .ended{display:none;font-size:16px;line-height:1.55;color:#c6aa6d;text-align:center;margin:0 auto;padding:22px 44px 0;max-width:760px}',
+    '#ts-select .ended{display:none;font-size:13px;line-height:1.5;color:var(--tw-accent);text-align:center;margin:0 auto;padding:14px 22px 0;max-width:760px}',
     '#ts-select.waiting .list,#ts-select.waiting .hint{display:none}',
     // Well below the hint and centred, so it is nowhere near the characters.
-    '#ts-select .quitrow{display:flex;justify-content:center;margin-top:18px}',
+    '#ts-select .quitrow{display:flex;justify-content:center;margin-top:12px}',
     '#ts-select .quit{opacity:.72}',
-    // Show the sealed scroll next time: an inked tick box, quieter than Close the game.
-    '#ts-select .backrow{display:flex;justify-content:center;margin-top:16px;margin-bottom:4px}',
-    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;padding:5px 13px 5px 10px;background:rgba(0,0,0,.88);',
-    'border:1px solid rgba(150,82,64,.32);font-style:italic;font-size:14px;letter-spacing:.02em;color:#cc7864;',
-    'text-shadow:0 1px 0 rgba(0,0,0,.8)}',
-    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;',
-    'border:1.5px solid rgba(162,88,74,.7);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
-    '#ts-select .backbox input:checked{background:rgba(0,0,0,.45) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%23b0604f\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/140% no-repeat}',
+    // Show the sealed scroll next time: a tick box of the Esc menu's, quieter than Close the game.
+    '#ts-select .backrow{display:flex;justify-content:center;margin-top:10px;margin-bottom:2px}',
+    '#ts-select .backbox{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;font-size:12px;color:var(--tw-text-muted)}',
+    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:14px;height:14px;margin:0;border:1px solid var(--tw-field-line);background:var(--tw-field)}',
+    '#ts-select .backbox input:checked{background:var(--tw-accent);box-shadow:inset 0 0 0 2px var(--tw-ground-deep)}',
     '#ts-select .quit:hover{opacity:1}',
     /*
       The scroll in front of the choice, Djinn, 24 September. The painting
@@ -235,7 +221,7 @@
     '#ts-select .intro .go::before,#ts-select .intro .go::after{content:"";width:2.6vw;height:.12vw;',
     'background:linear-gradient(90deg,transparent,rgba(44,30,16,.8))}',
     '#ts-select .intro .go::after{background:linear-gradient(270deg,transparent,rgba(44,30,16,.8))}',
-    '#ts-select .intro .closed:focus,#ts-select .intro .go:focus,#ts-select .intro .skipnext:focus{outline:2px solid #c6aa6d;outline-offset:5px}',
+    '#ts-select .intro .closed:focus,#ts-select .intro .go:focus,#ts-select .intro .skipnext:focus{outline:2px solid var(--tw-focus);outline-offset:5px}',
     '#ts-select .intro.opening .flash{animation:tsFlash .7s ease-out forwards}',
     '#ts-select .intro.opening .closed{animation:tsFade .5s ease .35s forwards}',
     '#ts-select .intro.opening .open{pointer-events:auto;animation:tsRise 1.1s cubic-bezier(.22,.9,.25,1) .35s forwards}',
@@ -637,8 +623,16 @@
     return false;
   }
 
+  /*
+    EACH DRAW CHANGES WHAT CHANGED (16 Dec 2026). A draw used to empty the
+    list and build every slot again, at every arrow key and every answer
+    from the front. Now it builds the slots apart from the page and the
+    bridge's thornswoodDialog.patch lays them over the ones there, keyed by
+    slot number: a slot that did not change is not touched, and the card a
+    press started on is still the card it ends on.
+  */
   function draw() {
-    elList.textContent = '';
+    var into = document.createElement('div');
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
@@ -736,8 +730,15 @@
         if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
-      elList.appendChild(card);
+      card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
+      into.appendChild(card);
     });
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) {
+      window.thornswoodDialog.patch(elList, into, 'slots');
+    } else {
+      elList.textContent = '';
+      while (into.firstChild) elList.appendChild(into.firstChild);
+    }
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
   }
 
