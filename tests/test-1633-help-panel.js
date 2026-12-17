@@ -125,14 +125,14 @@ attempt('A', function () {
     if (['HelpKey', 'VoicePort', 'Microphone'].indexOf(m[1]) === -1) { take(Number(m[2]), 'ini ' + m[1]); }
   }
   // Every row on Settings in the game, ours and the mods' (SkyUI's
-  // favourite groups are F1 to F4 there), and the mod settings window's F4.
+  // favourite groups are F1 to F4 there). The mod settings window has no
+  // key: no key opens it (#9209).
   let rows = 0;
   const rxOurs = /\{ ini: '(\w+)', def: (-?\d+),/g;
   while ((m = rxOurs.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'HelpKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   const modList = between(front, 'const MOD_KEYS = [', '];') || '';
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus. Skyrim's
   // controlmap.txt: F5, F9, F12, the console, Tab, Escape and the letters
   // and numbers it uses. RaceMenu: F5, F9, Tab, Enter, Shift, Alt, Space.

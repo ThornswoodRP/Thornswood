@@ -32,6 +32,7 @@
 const STAFF_DATA = {
 "furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT is off until a dev check shows the server keeps a placed static.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up and gone at the next server restart (#8129, Patrick, 6 Dec 2026: the bedroll)."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":false}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
+"mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"reach":400,"needLockpick":true,"everySeconds":30},
 "thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
 };
@@ -74327,40 +74328,30 @@ module.exports = {
 // ==== thornswood mod settings ====
 /*
   ============================================================================
-  MOD SETTINGS MENUS THAT WOULD OTHERWISE RESET EVERY SESSION. Issue #488.
+  MOD SETTINGS, SET BY THE SERVER FOR EVERYBODY. Issues #488 and #9209.
 
-  A classic SkyUI menu keeps what somebody chose in the save, and there is no
-  save here: the character lives on the server. So Apocalypse, AHZmoreHUD,
-  atlas map markers, Skyrim Unbound and chfshVariousActions started from the
-  plugin's own values every time the game started. Patrick decided on
-  28 September to keep them for all five. Atlas Map Markers leaves the
-  collection with revision 6, because its page does not allow it in a
-  collection (#3649), and its 98 globals are no longer kept, so four are.
+  Nobody opens a mod settings menu, staff included: Patrick, 16 December
+  2026, the server sets them. Mod Configuration is off the journal's System
+  page (scripts\mods\Build-ModMenus.py) and the launcher turns SKSE Menu
+  Framework's keys off before every Play (launcher\app\Enforce.cs). Until
+  then (#488, 28 September) each character's choices in five classic menus
+  were sent here as /modset lines and kept in private\mod-settings.json;
+  that file is no longer read or written, and a /modset line is refused.
 
-  WHAT CAN BE KEPT IS WHAT IS IN A GLOB RECORD, and nothing else. A classic
+  WHAT CAN BE SET IS WHAT IS IN A GLOB RECORD, and nothing else. A classic
   menu's own variables live in its script, which Skyrim Platform cannot write;
   a global variable it can. scripts\mods\Audit-ModMenus.js -v reads the
   plugins and lists the globals wired to those menus, and MOD_GLOBALS
   below is that list: plugin, editor id, and the id inside the plugin, which
-  does not move when the load order does. The MCM Helper menus need nothing,
-  because they keep their 421 settings in ini files on the machine, and
-  SkyUI_SE's three script values are out of reach.
+  does not move when the load order does.
 
-  THE CHANNEL IS THE ONE /place ALREADY USES. The front plugin reads
-  those globals when the game's journal (where the menus live) opens and
-  again when it closes, and sends what moved as /modset lines over the chat
-  socket. This block keeps them per character, by profile id, in
-  private\mod-settings.json, written to a temp copy and renamed over the old
-  one the same way characters.json is. When the character is in the world the
-  values go back through an owner-visible property whose updateOwner script
-  sets each global on that person's own machine, edge triggered on a stamp
-  like the swing and the alert, because updateOwner runs every frame.
-
-  WHAT A CLIENT CAN SEND IS BOUNDED. Only the 78 names below, only plain
-  numbers, at most MOD.pairs a line, each name and number short, and at most
-  MOD.profiles characters in the file. Anything else is refused and logged.
-  The profile id is the one the voice service stamped from the connection, so
-  the worst a modified client can do is set its own menus.
+  THE VALUES ARE STAFF DATA: game\data\mod-settings.json, carried inside
+  gamemode.js as STAFF_DATA. Only the names below with plain numbers are
+  taken; a name that is not set there is the mod's own default. Everybody in
+  the world gets the same values through an owner-visible property whose
+  updateOwner script sets each global on that person's own machine, edge
+  triggered on a stamp like the swing and the alert, because updateOwner
+  runs every frame.
   ============================================================================
 */
 (function () {
@@ -74380,24 +74371,16 @@ module.exports = {
   var MOD = {
     // How often the online list is walked for somebody who just came in.
     every: 3000,
-    // The most name=value pairs taken from one line. A line is cut at 400
-    // characters by the voice service, so a real one never comes near this.
-    pairs: 40,
     // The longest editor id in the list is 53 characters.
     name: 64,
-    // A float written out in full is under 25 characters.
-    number: 32,
     // Hotkeys, percentages, multipliers and switches, none near this.
-    most: 1e9,
-    // Characters kept in the file before a new one is refused.
-    profiles: 5000
+    most: 1e9
   };
 
   /*
     Written out of Audit-ModMenus.js on 28 September against the shipping
     load order: 31 + 40 + 98 + 6 + 1 = 176. Atlas Map Markers' 98 came out
-    with it (#3649): 31 + 40 + 6 + 1 = 78. test-mod-settings.js checks this
-    table and the one in thornswood-front.js are the same, name for name.
+    with it (#3649): 31 + 40 + 6 + 1 = 78.
   */
   var MOD_GLOBALS = {
     'Apocalypse - Magic of Skyrim.esp': {
@@ -74469,73 +74452,54 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(BY_NAME, name) ? BY_NAME[name] : null;
   }
 
-  var privDir = 'private';
-  try {
-    var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8'));
-    if (cfg && cfg.privDir) { privDir = String(cfg.privDir); }
-  } catch (e) { }
-  try { if (!fs.existsSync(privDir)) { fs.mkdirSync(privDir, { recursive: true }); } } catch (e) { }
-  var FILE = path.join(privDir, 'mod-settings.json');
+  /* A plain number and nothing else: no Infinity, no NaN, nothing huge. */
+  function usable(v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= MOD.most; }
 
   /*
-    The book: profile id -> { name: number }. Read at load, so a restart
-    starts from what was written. Anything in the file that is not a known
-    name with a finite number is dropped as it is read, so a hand edit or an
-    older table cannot put a stray value on anybody's machine.
+    The staff table: name -> number. Anything that is not a known name with a
+    usable number is dropped and logged, so a hand edit or an older table
+    cannot put a stray value on anybody's machine.
   */
-  var book = {};
-  try {
-    var had = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    var who = had && had.who;
-    if (who && typeof who === 'object') {
-      Object.keys(who).forEach(function (pid) {
-        if (!/^\d{1,12}$/.test(pid) || !who[pid] || typeof who[pid] !== 'object') { return; }
-        var row = {};
-        var n = 0;
-        Object.keys(who[pid]).forEach(function (name) {
-          var v = who[pid][name];
-          if (known(name) && typeof v === 'number' && isFinite(v) && Math.abs(v) <= MOD.most) {
-            row[name] = v; n++;
-          }
-        });
-        if (n) { book[pid] = row; }
+  function readTable(doc) {
+    var out = {};
+    var dropped = [];
+    var values = doc && doc.values;
+    if (values && typeof values === 'object') {
+      Object.keys(values).forEach(function (name) {
+        if (known(name) && usable(values[name])) { out[name] = values[name]; }
+        else { dropped.push(String(name).slice(0, MOD.name)); }
       });
     }
-  } catch (e) { book = {}; }
+    if (dropped.length) { mlog('dropped from mod-settings.json:', dropped.join(', ')); }
+    return out;
+  }
 
-  /* Whole, with the engine's mp.writeFileWhole (#2740); see the roster's write(). */
-  function write() {
+  function tableDoc() {
+    // #2873: on a server the file is not beside this one; STAFF_DATA carries it.
+    if (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['mod-settings.json']) { return STAFF_DATA['mod-settings.json']; }
     try {
-      mp.writeFileWhole(FILE, JSON.stringify({ at: Date.now(), who: book }));
-      return true;
-    } catch (e) {
-      mlog('could not write', FILE + ':', e);
-      return false;
-    }
+      var root = typeof __dirname === 'string' ? __dirname : path.dirname(__filename);
+      return JSON.parse(fs.readFileSync(path.join(root, 'data', 'mod-settings.json'), 'utf8').replace(/^\uFEFF/, ''));
+    } catch (e) { return null; }
   }
 
-  /* A plain decimal number and nothing else: no hex, no Infinity, no NaN. */
-  function numberOf(text) {
-    var s = String(text);
-    if (!s || s.length > MOD.number) { return NaN; }
-    if (!/^-?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(s)) { return NaN; }
-    var v = Number(s);
-    if (!isFinite(v) || Math.abs(v) > MOD.most) { return NaN; }
-    return v;
-  }
+  var table = readTable(tableDoc());
+  // One stamp for this load's values: a new load with other values is a new
+  // stamp, so everybody's machine sets them again.
+  var stamp = Date.now();
 
   /*
     What goes on the property: the values grouped by plugin, as the id inside
     the plugin and the number, so the script on the client needs no table.
+    The same for everybody. Nothing when the table names nothing.
   */
-  function payload(pid, at) {
-    var row = book[String(pid)];
-    if (!row) { return null; }
+  function payload(at, values) {
+    var row = values || table;
     var set = {};
     var n = 0;
     Object.keys(row).forEach(function (name) {
       var where = known(name);
-      if (!where) { return; }
+      if (!where || !usable(row[name])) { return; }
       (set[where[0]] = set[where[0]] || []).push([where[1], row[name]]);
       n++;
     });
@@ -74581,7 +74545,7 @@ module.exports = {
       '    }',
       '    if (put > 0 || st.thornswoodModsTries >= 30) {',
       '      st.thornswoodModsAt = v.at;',
-      '      try { sp.printConsole("[thornswood] mod settings put back: " + put + " set, " + miss + " not found"); } catch (e) { }',
+      '      try { sp.printConsole("[thornswood] mod settings set by the server: " + put + " set, " + miss + " not found"); } catch (e) { }',
       '    }',
       '  } catch (e) { }',
       '})();'
@@ -74589,20 +74553,25 @@ module.exports = {
   }
 
   /*
-    Who has been sent their values this session: actor id -> the stamp. Kept
-    on globalThis so a hot reload does not send everybody's again.
+    Who has been sent this load's values: actor id -> the stamp. Kept on
+    globalThis so a hot reload with the same values sends nobody's again, and
+    one with other values (a new stamp) sends everybody's.
   */
   if (!g.__thornswoodModSent) { g.__thornswoodModSent = {}; }
   var sent = g.__thornswoodModSent;
 
-  function send(actorId, pid, at) {
-    var v = payload(pid, at);
-    if (!v) { return false; }
-    try { mp.set(actorId, MOD_SETTINGS_PROPERTY, v); return true; }
+  /*
+    null when the table names nothing: a character still carrying the values
+    kept for them before #9209 (the property is saved with the actor) has
+    them taken off, so nothing of theirs is set again.
+  */
+  function send(actorId, at) {
+    var v = payload(at);
+    try { mp.set(actorId, MOD_SETTINGS_PROPERTY, v); return !!v; }
     catch (e) { mlog('could not set the property on', actorId.toString(16) + ':', e); return false; }
   }
 
-  /* Once every MOD.every: anybody newly in the world gets their values. */
+  /* Once every MOD.every: anybody newly in the world gets the values. */
   function tick() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -74610,61 +74579,22 @@ module.exports = {
     for (var i = 0; i < online.length; i++) {
       var actorId = online[i];
       here[actorId] = true;
-      if (sent[actorId]) { continue; }
-      var pid = 0;
-      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      if (!pid) { continue; }
-      var at = Date.now();
-      sent[actorId] = { at: at, pid: pid };
-      if (send(actorId, pid, at)) { mlog('put back the mod settings for profile', pid); }
+      if (sent[actorId] === stamp) { continue; }
+      sent[actorId] = stamp;
+      send(actorId, stamp);
     }
     Object.keys(sent).forEach(function (k) { if (!here[k]) { delete sent[k]; } });
   }
 
   /*
-    One /modset line: "/modset Name=value Name=value ...". Returns what was
-    taken and what was refused, for the log and for the test. Nothing is said
-    back in the chat: nobody typed it.
+    A /modset line, which a front plugin from before #9209 sends when a value
+    moves. Refused whole: the server sets these. Nothing is said back in the
+    chat: nobody typed it.
   */
-  function take(pid, parts) {
-    var out = { took: 0, refused: [] };
-    var key = String(Number(pid) || 0);
-    if (key === '0') { out.refused.push('no profile'); return out; }
-    var row = book[key];
-    if (!row && Object.keys(book).length >= MOD.profiles) {
-      out.refused.push('the file is full');
-      return out;
-    }
-    var fresh = row ? null : {};
-    var target = row || fresh;
-    var changed = false;
-    for (var i = 1; i < parts.length; i++) {
-      var pair = String(parts[i] || '');
-      if (!pair) { continue; }
-      if (i > MOD.pairs) { out.refused.push(pair.slice(0, 24) + ' (too many on one line)'); continue; }
-      var eq = pair.indexOf('=');
-      var name = eq > 0 ? pair.slice(0, eq) : '';
-      if (!name || name.length > MOD.name || !known(name)) {
-        out.refused.push(pair.slice(0, 24) + ' (not a setting this server keeps)');
-        continue;
-      }
-      var v = numberOf(pair.slice(eq + 1));
-      if (isNaN(v)) { out.refused.push(name + ' (not a number)'); continue; }
-      if (target[name] !== v) { target[name] = v; changed = true; }
-      out.took++;
-    }
-    if (fresh && out.took) { book[key] = fresh; }
-    if (changed) { write(); }
-    return out;
-  }
-
   function command(pid, actorId, parts) {
-    var r = take(pid, parts);
-    if (r.refused.length) { mlog('refused from profile', pid + ':', r.refused.join(', ')); }
-    // Keep the property current under the same stamp, so the next login
-    // carries the new values without this one setting them again.
-    if (r.took && actorId && sent[actorId]) { send(actorId, pid, sent[actorId].at); }
-    return r;
+    var n = Math.max(0, (parts || []).length - 1);
+    mlog('refused /modset from profile', (Number(pid) || 0) + ':', n, 'value(s); mod settings are set by the server');
+    return { took: 0, refused: ['mod settings are set by the server'] };
   }
 
   try {
@@ -74679,12 +74609,12 @@ module.exports = {
 
   g.__thornswoodModSettings = {
     MOD: MOD, MOD_GLOBALS: MOD_GLOBALS, MOD_SETTINGS_PROPERTY: MOD_SETTINGS_PROPERTY,
-    FILE: FILE, book: book, known: known, numberOf: numberOf, payload: payload,
-    putBackScript: putBackScript, take: take, command: command, tick: tick, sent: sent
+    table: table, readTable: readTable, known: known, usable: usable, payload: payload,
+    putBackScript: putBackScript, command: command, tick: tick, sent: sent
   };
 
   mlog('ready:', TOTAL, 'settings in', Object.keys(MOD_GLOBALS).length, 'menus,',
-       Object.keys(book).length, 'characters kept in', FILE);
+       Object.keys(table).length, 'set by the server');
 })();
 // ==== end thornswood mod settings ====
 
