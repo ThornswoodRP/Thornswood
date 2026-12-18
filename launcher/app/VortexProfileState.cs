@@ -520,6 +520,30 @@ namespace Thornswood
             ids.Sort(StringComparer.Ordinal);
             return ids.ToArray();
         }
+        // Whether Vortex has a Nexus Mods account signed in. Vortex keeps the
+        // account's details beside the sign-in (persistent.nexus.userInfo),
+        // empties them when the person logs out, and refuses to install a
+        // collection while they are empty: its own "Not logged in" box
+        // (#8936). Only that subtree is let through the read, so the
+        // confidential hive, which holds the sign-in itself, is never decoded.
+        // Unknown when there is no database to read.
+        public enum NexusSignIn { Unknown, SignedIn, SignedOut }
+        const string NexusUser = "persistent###nexus###userInfo";
+        public static NexusSignIn NexusAccount(string stateDir, out bool open)
+        {
+            open = false;
+            if (!File.Exists(Path.Combine(stateDir, "CURRENT"))) return NexusSignIn.Unknown;
+            var values = CurrentValues(stateDir, delegate(string key) {
+                return key == NexusUser || key.StartsWith(NexusUser + "###", StringComparison.Ordinal);
+            }, true, out open);
+            string id = Text(values, NexusUser + "###userId");
+            if (Positive(id) > 0) return NexusSignIn.SignedIn;
+            if (id != null && id.TrimStart().StartsWith("\"", StringComparison.Ordinal) && Positive(JsonString(id)) > 0) return NexusSignIn.SignedIn;
+            // A Vortex that stored the details as one value rather than a key each.
+            string whole = Text(values, NexusUser);
+            if (whole != null && System.Text.RegularExpressions.Regex.IsMatch(whole, "\"userId\"\\s*:\\s*\"?[1-9]")) return NexusSignIn.SignedIn;
+            return NexusSignIn.SignedOut;
+        }
         static string JsonString(string json) {
             json = json.Trim(' ', '\t', '\r', '\n');
             if (json.Length > 4096 || !System.Text.RegularExpressions.Regex.IsMatch(json,

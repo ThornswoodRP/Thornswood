@@ -4984,6 +4984,7 @@ namespace Thornswood
             string command = Checks.NxmCommand();
             try
             {
+                if (!NexusSignInReady(command)) return;
                 if (mine > 0 || Checks.CollectionStateLocked)
                 {
                     Log(Checks.CollectionStateLocked

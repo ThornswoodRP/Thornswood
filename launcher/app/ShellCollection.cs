@@ -19,6 +19,48 @@ namespace Thornswood
     static partial class Shell
     {
         /// <summary>
+        /// What to tell somebody before the collection is opened in Vortex
+        /// when Vortex has no Nexus Mods account signed in, or null when
+        /// nothing stops it. Vortex installs no collection without one and
+        /// says so only in its own "Not logged in" box, part way in (13 Dec
+        /// playtest, #8936). open: Vortex is running, so a sign-in since it
+        /// opened cannot be read yet, and the words ask rather than stop.
+        /// </summary>
+        internal static string NexusSignInStop(VortexProfileState.NexusSignIn account, bool open)
+        {
+            if (account != VortexProfileState.NexusSignIn.SignedOut) return null;
+            string how = "Vortex is not signed in to Nexus Mods, and it will not install the collection until it is.\n\n" +
+                "In Vortex, press Log in at the top right, then finish signing in on the Nexus Mods page it opens in your browser.";
+            if (open)
+                return how + "\n\nVortex is open, so the launcher can only see how it was when it opened. " +
+                    "If you have signed in since, press Yes to open the collection. Otherwise press No, sign in, and press the button again.";
+            return how + "\n\nThen press the button again. The launcher opens Vortex for you now.";
+        }
+
+        /// <summary>
+        /// True when the collection can be handed to Vortex. When Vortex is
+        /// signed out it says how to sign in, opens Vortex with no link, and
+        /// starts no install; with Vortex open it asks first (NexusSignInStop).
+        /// </summary>
+        static bool NexusSignInReady(string command)
+        {
+            bool open;
+            string stop = NexusSignInStop(Checks.VortexNexusSignIn(out open), open);
+            if (stop == null) return true;
+            if (open)
+            {
+                if (Ask.YesNo(stop, "Thornswood", Ask.Icon.Warning)) return true;
+                Log("The collection was not opened: Vortex is to be signed in to Nexus Mods first.");
+                return false;
+            }
+            Log("Vortex is not signed in to Nexus Mods, so the collection was not opened. Sign in to Vortex, then press the button again.");
+            Ask.Tell(stop, "Thornswood", Ask.Icon.Warning);
+            string exe = Checks.VortexExe(command);
+            if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+            else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
+            return false;
+        }
+        /// <summary>
         /// The collection card for the Diagnostics page (Djinn, 2 Oct): where
         /// the mods come from, a way to get there, and what the launcher found.
         /// Since #599 took the Mods page off the rail, the Mods page's card was
