@@ -18,7 +18,8 @@
      the rows the server is asked about.
   2b. PATRICK'S ANSWERS OF 28 SEPTEMBER ARE IN THE TABLES, with the Heart Stone
      moved back to master by the miner page (issue #1380): every Heart Stone
-     deposit is master mining and the miner has 24 master deposits; the 161
+     deposit is master mining and the miner has 30 master deposits (24, and
+     since #4674 the six garnet and diamond geodes); the 161
      Bladebinder staves sit on all four rungs and no half needs the second rule;
      every row held dear by something nobody gathers says in rankFrom that it
      is kept on purpose. With the stone on master, Patrick answered #1622 on
@@ -196,7 +197,7 @@ Yes 'and ores.json says why, under rankNamedOutright' (
     $ores.PSObject.Properties.Name -contains 'rankNamedOutright' -and
     ([string]$ores.rankNamedOutright.DLC2HeartStone).StartsWith('master'))
 $masters = @($ores.ores.PSObject.Properties | Where-Object { [string]$_.Value.rank -eq 'master' }).Count
-Yes ('the miner has 24 master deposits ({0})' -f $masters) ($masters -eq 24)
+Yes ('the miner has 30 master deposits, the six garnet and diamond geodes of #4674 among them ({0})' -f $masters) ($masters -eq 30)
 $bb = @($recipes.recipes.PSObject.Properties | Where-Object { [string]$_.Value.owner -eq 'Enchanter' -and [string]$_.Value.half -eq 'Bladebinder' } | ForEach-Object { $_.Value })
 $bbBy = @(0, 0, 0, 0); $bbFar = 0; $bbBook = 0
 foreach ($r in $bb) {

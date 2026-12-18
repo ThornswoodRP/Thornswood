@@ -35,7 +35,8 @@ const flat = (s) => s.replace(/\s+/g, ' ');
 // A: the server.
 const cq = read('game/gamemode/custom-quests.ts');
 const give = (/function giveRare\([\s\S]*?\n    \}/.exec(cq) || [''])[0];
-yes('A  giveRare keeps one ore of the seam and nothing else', /keep\(actor, b, \[\{item: seam\.ore, count: 1\}\]/.test(give) && !/extra/i.test(give));
+yes('A  giveRare keeps one ore of the seam, the flawless gem on the roll (#4674), and nothing else',
+  /keep\(actor, b, \[\{item: flawless \|\| seam\.ore, count: 1\}\]/.test(give) && !/extra/i.test(give));
 const refs = {};
 ((/var LEGACY_OFFER_REF = \{([\s\S]*?)\};/.exec(cq) || [])[1] || '').replace(/(\w+):'([^']+)'/g, (_, k, v) => { refs[k] = v; });
 yes('A  the ebony, stalhrim and heart stone quests share one specialist, and the gem quest has its own',
@@ -48,6 +49,10 @@ const miner = read('docs/systems/classes/miner.md');
 const rare = ['Amethyst', 'Ebony', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart stone'];
 rare.forEach((ore) => {
   yes('B  ' + ore + ' gives 1, with no extra', miner.includes('| ' + ore + ' | Master | One place | 1, with no extra |'));
+});
+['Diamond', 'Garnet'].forEach((ore) => {
+  yes('B  ' + ore + ' gives 1, with no extra, flawless one swing in five (#4674)',
+    miner.includes('| ' + ore + ' | Master | One place | 1, with no extra; flawless one swing in five |'));
 });
 yes('B  and the page says a rare place gives no extra', /A swing at a rare seam's one place gives 1 and never an extra\./.test(flat(miner)));
 

@@ -9,17 +9,19 @@
   scarce sources and scene places are specified in quest-locations.md.
   Seven retrievals use measured original sources and their appointed specialists;
   the mammoth ground and existing Farmer orchard use their verified source controllers. The miner offer requires an explicit
-  choice among the four gems on the miner page.
+  choice among the six gems on the miner page.
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
-  var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire'];
+  var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
     'Amethyst': 'gem',
     'Emerald': 'gem',
     'Ruby': 'gem',
     'Sapphire': 'gem',
+    'Garnet': 'gem',
+    'Diamond': 'gem',
     'Stalhrim': 'stalhrim',
     'Heart Stone': 'heartstone'
   };
@@ -35,6 +37,16 @@
     shut. The trader's scarce quest is the only way in. Once it is turned in
     the place is shut to that person until the quest's cooldown ends, which
     turnIn stamps below. No steward has any part in it.
+
+    Garnet and diamond (#4674, Patrick's A on 26 Oct: from the master
+    Miner's gem geodes like the other four): garnet Fort Frostmoth, diamond
+    White Ridge Barrow. Bethesda set three and four ruby geodes there, and
+    every one stood shut, because ruby is White Ridge Sanctum's. The content
+    plugin makes a garnet and a diamond geode of each ruby geode's shape
+    (scripts/mods/Add-ContentRecords.py), and Thornswood-Last.esp gives each
+    of those placed geodes the geode of the gem whose place it stands in
+    (scripts/mods/Build-LastPlugin.py, step 10b), so the rock, the spot and
+    the model are Bethesda's own.
   */
   var RARE_PLACES = {
     ebony: { cell: '142fc:Dragonborn.esm' },
@@ -45,10 +57,27 @@
         Ruby: '3c7f5:Dragonborn.esm',
         Sapphire: '184f0:Dragonborn.esm',
         Emerald: '142ee:Dragonborn.esm',
-        Amethyst: '184f0:Dragonborn.esm'
+        Amethyst: '184f0:Dragonborn.esm',
+        Garnet: '142f8:Dragonborn.esm',
+        Diamond: '142ed:Dragonborn.esm'
       }
     }
   };
+  /*
+    THE FLAWLESS ROLL (#4674). Done when: "a master Miner can mine garnets
+    and diamonds from their own geodes, with flawless as the rarer roll."
+    A swing at the garnet or the diamond place gives the flawless gem one
+    time in five, the master's 20% chance of one more at a common seam, and
+    the plain gem the other four. It is still one gem and one of the work's
+    draws. Only these two roll it: the world hands out flawless garnets and
+    flawless diamonds in its dungeon goods, and nothing made them; it hands
+    out no flawless ruby, sapphire, emerald or amethyst.
+  */
+  var FLAWLESS = {
+    'Garnet': '68521:Skyrim.esm',
+    'Diamond': '6851f:Skyrim.esm'
+  };
+  var FLAWLESS_PCT = 20;
   var SCARCE = [
     { gate: {classKey: 'miner', rank: 'master'}, id: 'ebony', name: 'The ebony', who: 'Miner, master', classKey: 'miner', rank: 'master', ask: 4, holds: 12, hours: 24, scarce: true },
     { gate: {classKey: 'miner', rank: 'master'}, id: 'gem', name: 'A gem', who: 'Miner, master', classKey: 'miner', rank: 'master', ask: 2, holds: 6, hours: 24, scarce: true, gems: GEMS },
@@ -266,6 +295,10 @@
           gem: (byId[id].gems && byId[id].gems.indexOf(o.gem) >= 0) ? o.gem : undefined,
           itemDesc: (typeof o.itemDesc === 'string' && o.itemDesc) ? o.itemDesc : null
         };
+        // How many of the draws were the flawless gem (#4674), never more
+        // than were drawn, and only for a gem that has one.
+        var flawless = Math.min(whole(o.flawless), out.open[id].drawn);
+        if (flawless > 0 && FLAWLESS[out.open[id].gem]) out.open[id].flawless = flawless;
       });
       var cool = (raw.cool && typeof raw.cool === 'object') ? raw.cool : {};
       var t = deps.now();
@@ -622,6 +655,12 @@
       if (open.drawn >= row.holds) return 'This place has nothing left until you turn the work in.';
       return null;
     }
+    /* The flawless gem a swing gives instead of the plain one, or null. */
+    function flawlessOf(seam, roll) {
+      var item = seam && FLAWLESS[seam.name];
+      var r = Number(roll) * 100;
+      return item && r >= 0 && r < FLAWLESS_PCT ? item : null;
+    }
     function giveRare(actor, refrId, seam, held) {
       var b = held || questsOf(actor);
       var shut = rareShut(actor, refrId, seam, b);
@@ -629,9 +668,11 @@
       var id = RARE[seam.name];
       var row = byId[id];
       var open = b.open[id];
+      var flawless = flawlessOf(seam, (deps.random || Math.random)());
       open.drawn += 1;
       open.itemDesc = seam.ore;
-      if (!keep(actor, b, [{item: seam.ore, count: 1}], function(){return qualify(actor,row,b,true).ok;}))
+      if (flawless) open.flawless = (open.flawless || 0) + 1;
+      if (!keep(actor, b, [{item: flawless || seam.ore, count: 1}], function(){return qualify(actor,row,b,true).ok;}))
         return { ok: false, text: UNWRITTEN };
       return { ok: true, text: open.drawn >= row.holds ? 'That is all this place will give you.' : '' };
     }
@@ -690,6 +731,16 @@
     function bakeryToken(open) {
       return open && Number.isSafeInteger(open.token) && open.token>0 ? open.token : null;
     }
+    /* What an open scarce work has drawn, as [{item, count}]: the plain
+       draws, then the flawless ones (#4674). */
+    function drawnGoods(open) {
+      var flawlessItem = open.flawless > 0 ? FLAWLESS[open.gem] : null;
+      var flawless = flawlessItem ? Math.min(open.flawless, open.drawn) : 0;
+      var out = [];
+      if (open.drawn - flawless > 0) out.push({item: open.itemDesc, count: open.drawn - flawless});
+      if (flawless > 0) out.push({item: flawlessItem, count: flawless});
+      return out;
+    }
     function walkAway(actor, id, held, token) {
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -742,7 +793,7 @@
         delete b.open[id];
         return keep(actor,b,changes,undefined,changes.length?abandoned:undefined) ? {ok:true} : {ok:false,why:'unwritten'};
       }
-      var changes = open.drawn > 0 ? [{item: open.itemDesc, count: -open.drawn, upTo: true}] : [];
+      var changes = drawnGoods(open).map(function (c) { return {item: c.item, count: -c.count, upTo: true}; });
       delete b.open[id];
       if (!keep(actor, b, changes, undefined, changes.length?abandoned:undefined)) return { ok: false, why: 'unwritten' };
       return { ok: true };
@@ -810,7 +861,15 @@
         changes=returned.changes;
       } else if (row.scarce) {
         if (open.drawn < row.ask) return { ok: false, why: 'short' };
-        changes.push({item: open.itemDesc, count: -row.ask});
+        // The plain gems first, and flawless ones only for what the plain
+        // draws fall short of (#4674).
+        var left = row.ask;
+        drawnGoods(open).forEach(function (c) {
+          var take = Math.min(left, c.count);
+          if (take > 0) changes.push({item: c.item, count: -take});
+          left -= take;
+        });
+        if (left > 0) return { ok: false, why: 'short' };
       } else if (row.kind === 'retrieval') {
         if (open.drawn < 1) return { ok: false, why: 'short' };
         var retrieval=retrievalByQuest[id];
@@ -891,7 +950,8 @@
     var mineNames = {
       ebony: 'Raven Rock Mine', stalhrim: 'Kolbjorn Barrow', heartstone: 'Coldcinder Cave',
       pearl: 'Raven Rock coast', orchard:'Chillfurrow Farm orchard outside Whiterun', mammoth:'Bleakwind Basin and its western tundra',
-      gem: {Ruby: 'White Ridge Sanctum', Sapphire: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Amethyst: 'Highpoint Tower'}
+      gem: {Ruby: 'White Ridge Sanctum', Sapphire: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Amethyst: 'Highpoint Tower',
+        Garnet: 'Fort Frostmoth', Diamond: 'White Ridge Barrow'}
     };
     function bound(row) {
       if(row.id==='orchard')return !!deps.orchardSources && !!deps.orchardPlots;
