@@ -74481,10 +74481,11 @@ module.exports = {
 
   function tableDoc() {
     // #2873: on a server the file is not beside this one; STAFF_DATA carries it.
-    if (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['mod-settings.json']) { return STAFF_DATA['mod-settings.json']; }
     try {
-      var root = typeof __dirname === 'string' ? __dirname : path.dirname(__filename);
-      return JSON.parse(fs.readFileSync(path.join(root, 'data', 'mod-settings.json'), 'utf8').replace(/^\uFEFF/, ''));
+      var root = typeof __dirname === 'string' ? __dirname : (typeof __filename === 'string' ? path.dirname(__filename) : '.');
+      return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['mod-settings.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['mod-settings.json']))
+        : JSON.parse(fs.readFileSync(path.join(root, 'data', 'mod-settings.json'), 'utf8').replace(/^\uFEFF/, ''));
     } catch (e) { return null; }
   }
 
