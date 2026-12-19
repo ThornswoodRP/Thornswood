@@ -1297,6 +1297,8 @@
     if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || text.length > SOCIAL.pageChars) {
       return 'That page is too long or invalid. Nothing was saved.';
     }
+    var shared=/^shared_([0-9]+)_(.+)$/.exec(journalId);
+    if(shared)return sharedJournalWrite(actorId,Number(shared[1]),shared[2],pageId,title,text);
     return writePage(actorId, journalId, pageId, title, text, true);
   }
 
@@ -1410,13 +1412,96 @@
     return { pid: profileOf(target.actorId), why: '' };
   }
 
-  function share(actorId, journalId, pageId, pid) {
+  function journalAccess(mode) {
+    return mode===true?'read':(['read','write','edit','share'].indexOf(mode)>=0?mode:'');
+  }
+  function mergedAccess(a,b) {
+    a=journalAccess(a);b=journalAccess(b);
+    if(a==='share'||b==='share')return 'share';
+    if(a==='edit'||b==='edit'||(a==='read'&&b==='write')||(a==='write'&&b==='read'))return 'edit';
+    return a||b;
+  }
+  function journalOffices(pid) {
+    var api=g.__thornswoodBooks;
+    try {return api&&api.journalOffices?api.journalOffices(pid):[];}catch(e){return [];}
+  }
+  function accessFrom(flags,pid,offices) {
+    var mode=journalAccess(flags&&flags[pid]);
+    (offices||journalOffices(pid)).forEach(function(o){mode=mergedAccess(mode,flags&&flags['office:'+o.id]);});
+    return mode;
+  }
+  function journalSharedAccess(book,page,pid,offices) {
+    return mergedAccess(accessFrom(book.shared,pid,offices),page&&accessFrom(page.shared,pid,offices));
+  }
+  function sharedJournalWrite(actorId,ownerPid,journalId,pageId,title,text) {
+    var owner=actorForProfile(ownerPid);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var receipt=journalSaveState(actorId,true);
+    if(!receipt)return 'The shared save cannot be confirmed right now.';
+    var current=readNow(owner);
+    if(!current)return 'The journal is unavailable.';
+    var s=JSON.parse(JSON.stringify(current)),book=findJournal(s,journalId),mine=profileOf(actorId);
+    if(!book)return 'No such shared journal.';
+    var page=book.pages.filter(function(p){return p.id===pageId;})[0]||null;
+    if(pageId&&!page)return 'No such shared page.';
+    var mode=journalSharedAccess(book,page,mine);
+    if(['write','edit','share'].indexOf(mode)<0)return 'You have no permission to write there.';
+    var same=receipt.result;
+    if(same&&same.status==='uncertain'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return 'The earlier shared save is uncertain. Check with its owner before repeating it.';
+    if(same&&same.status==='saved'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return '';
+    if(typeof text!=='string'||typeof title!=='string'||title.length>60||text.length>SOCIAL.pageChars)return 'That entry is invalid or too long.';
+    if(page&&mode==='write'){
+      var joined=String(page.text||'')+(page.text?'\n':'')+text;
+      if(joined.length>SOCIAL.pageChars)return 'The entry would exceed the page limit.';
+      page.text=joined;
+    } else {
+      if(!page){
+        if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
+        page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{}};
+        book.pages.push(page);
+      }
+      page.title=title||'Entry';page.text=text;
+    }
+    page.at=Date.now();
+    if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
+    if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
+    push(owner);
+    return '';
+  }
+
+  function delegateJournalShare(actorId,ownerPid,jid,pid,target,mode){
+    var owner=actorForProfile(ownerPid), mine=profileOf(actorId);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var current=readNow(owner), access=journalAccess(mode);
+    if(!current||!access)return 'The journal or access level is unavailable.';
+    var s=JSON.parse(JSON.stringify(current)),book=findJournal(s,jid);
+    if(!book)return 'No such journal.';
+    var page=pid?book.pages.filter(function(p){return p.id===pid;})[0]:null;
+    if(pid&&!page)return 'No such page.';
+    if(journalSharedAccess(book,page,mine)!=='share')return 'You cannot share that journal.';
+    // A delegate can share with a friend on the delegate's own list. The
+    // owner can revoke the resulting flag and remains the only owner.
+    var friend=stateOf(actorId).friends[target];
+    if(!friend||Number(target)===ownerPid)return 'Choose a friend to share with.';
+    var flags=page?page.shared:book.shared;
+    if(!flags){flags={};if(page)page.shared=flags;else book.shared=flags;}
+    flags[target]=access;
+    if(!write(owner,s))return 'The share could not be saved.';
+    push(owner);
+    return '';
+  }
+
+  function share(actorId, journalId, pageId, pid, mode) {
     var s = stateOf(actorId);
     var j = findJournal(s, journalId);
     if (!j) { return 'No such journal.'; }
-    if (!s.friends[pid]) { return 'You can only share with a friend.'; }
+    var access=mode===undefined?true:journalAccess(mode);
+    if(!access)return 'No such access level.';
+    if(String(pid).indexOf('office:')===0){
+      if(!journalOffices(profileOf(actorId)).some(function(o){return 'office:'+o.id===pid;})) return 'That office is unavailable to you.';
+    } else if (!s.friends[pid]) { return 'You can only share with a friend.'; }
     if (!pageId) {
-      j.shared[pid] = true;
+      j.shared[pid] = access;
     } else {
       var found = null;
       for (var i = 0; i < j.pages.length; i++) {
@@ -1424,7 +1509,7 @@
       }
       if (!found) { return 'No such page.'; }
       if (!found.shared) { found.shared = {}; }
-      found.shared[pid] = true;
+      found.shared[pid] = access;
     }
     write(actorId, s);
     return '';
@@ -1441,7 +1526,7 @@
   */
   function sharedWithMe(actorId) {
     var mine = profileOf(actorId);
-    var out = [];
+    var out = [], offices=journalOffices(mine);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId) { continue; }
@@ -1451,15 +1536,21 @@
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
         var pages = [];
-        var whole = !!(book.shared && book.shared[mine]);
+        var whole = accessFrom(book.shared,mine,offices);
         for (var p = 0; p < book.pages.length; p++) {
           var page = book.pages[p];
-          if (whole || (page.shared && page.shared[mine])) {
-            pages.push({ id: page.id, title: page.title, text: page.text, at: page.at });
+          var access=journalSharedAccess(book,page,mine,offices);
+          if(access) {
+            var row={id:page.id,title:access==='write'?'Write an entry':page.title};
+            if(access!=='write')row.at=page.at;
+            if(access!=='write')row.text=page.text;
+            if(access!=='read')row.access=access;
+            pages.push(row);
           }
         }
-        if (pages.length) {
-          out.push({ from: who, title: book.title, whole: whole, pages: pages });
+        if (pages.length || whole) {
+          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read',
+            owner:profileOf(all[i]),id:book.id,pages:pages });
         }
       }
     }
@@ -1514,9 +1605,12 @@
     var save = journalSaveState(actorId, false);
     var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
+    var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
+    parts.push(officeKeys.join(','));
     var all = online();
     for (var i = 0; i < all.length; i++) {
-      if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
+      var flags=sharesOf(all[i]);
+      if (all[i] === actorId || !(flags[mine] || officeKeys.some(function(k){return flags[k];}))) { continue; }
       var theirs = read(all[i]);
       parts.push(all[i] + ':' + (theirs ? theirs.at : 0) + ':' + (wrote[all[i]] || 0) + ':' + nameOfPerson(all[i]));
     }
@@ -1528,6 +1622,7 @@
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      offices: journalOffices(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
@@ -2002,7 +2097,7 @@
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
-    share: share, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    share: share, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };

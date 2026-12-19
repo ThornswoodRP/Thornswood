@@ -1036,7 +1036,11 @@
       return '';
     }
 
-    if (verb === 'share' || verb === 'unshare') {
+    if(verb==='delegate') {
+      if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
+      return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
+    }
+    if (verb === 'share' || verb === 'unshare' || verb === 'shareaccess') {
       var jid2 = String(parts[2] || '');
       var pid2 = String(parts[3] || '-');
       var who = parts.slice(4).join(' ').trim();
@@ -1055,6 +1059,11 @@
         return 'Not shared any more.';
       }
 
+      if(verb==='shareaccess') {
+        var mode=String(parts[4]||''), target=String(parts[5]||'');
+        if(parts.length!==6)return 'Choose one recipient and access level.';
+        return soc.share(actorId,jid2,pid2==='-'?'':pid2,target,mode)||'Share access saved.';
+      }
       var resolved = soc.resolveShare(actorId, who);
       if (!resolved.pid) { return resolved.why || 'Share with which friend?'; }
       var refused = soc.share(actorId, jid2, pid2 === '-' ? '' : pid2, resolved.pid);

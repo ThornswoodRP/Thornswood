@@ -62,6 +62,7 @@ function world() {
   const g = {};
 
   const mp = {
+    getActorRuntimeIdentity: function(id){return String(id);},
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -417,6 +418,30 @@ if (social && trade) {
     yes('with the page in it', mineB[0].pages.length === 1);
     yes('and it is not a copy: they read what it says now',
         mineB[0].pages[0].text === 'It rained all week.');
+
+    w.soc.share(A,jid,'',102,'write');
+    var blind=w.soc.sharedWithMe(B)[0];
+    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry');
+    yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
+    w.soc.share(A,jid,'',102,'edit');
+    yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');
+    w.soc.share(A,jid,'',102,'read');
+    yes('read-only shared edit is refused server side',/no permission/.test(w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day three','No')));
+    const C=w.person(0xff000003,'C',103,'town:X.esm',[200,0,0]);
+    w.soc.addFriend(B,C);
+    w.soc.share(A,jid,'',102,'share');
+    yes('delegate can grant a friend a read share',w.soc.delegateJournalShare(B,101,jid,pid,103,'read')===''&&w.soc.sharedWithMe(C).length===1);
+    w.soc.share(A,jid,'',102,'read');
+    yes('read access cannot re-share',/cannot share/.test(w.soc.delegateJournalShare(B,101,jid,pid,103,'edit')));
+
+    let officeMembers=[101,103];
+    w.g.__thornswoodBooks={journalOffices:pid=>officeMembers.includes(pid)?[{id:'guild1',name:'Guild'}]:[]};
+    let officeBook=w.soc.newJournal(A,'Office notes').journal;
+    w.soc.writePage(A,officeBook.id,'','Office','Group secret');
+    yes('share with a live office membership',w.soc.share(A,officeBook.id,'','office:guild1','read')==='');
+    yes('office member receives the share',w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id));
+    officeMembers=[101,102];
+    yes('office role removal and addition changes access without editing the journal',!w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id)&&w.soc.sharedWithMe(B).some(b=>b.id===officeBook.id));
 
     // One page rather than the whole book.
     const w2 = world();
