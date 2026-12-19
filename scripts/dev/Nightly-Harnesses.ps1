@@ -151,6 +151,14 @@
   (test-x.ps1, test-y.js, voice/test-z.js), started in the order given.
   Every one must be a harness here, or nothing runs and the exit is 2.
 
+.PARAMETER Unjudged
+  Harness names, split by spaces or commas, that run here but whose result
+  is not this run's (#8873): content checks over a content build that is not
+  of this checkout's inputs, which Run-Gate.ps1 names for gate-map.yml's
+  trace. Each still runs and is traced, and says what it said, but a failure
+  of one is a warning, not a failed harness, and does not make the exit 1.
+  Every one must be a harness here, or nothing runs and the exit is 2.
+
 .PARAMETER Throttle
   The most harnesses at once, 1 to 16. 1, one at a time, unless asked.
 
@@ -202,6 +210,7 @@ param(
     [int]$Of = 1,
     [int]$BudgetSeconds = 2400,
     [string]$Only = '',
+    [string]$Unjudged = '',
     [int]$Throttle = 1,
     [string]$Root = '',
     [string]$OutDir = '',
@@ -577,7 +586,10 @@ function Finish-One($r, [bool]$timedOut) {
     }
     Write-StartLog ([ordered]@{ name = $t.Name; end = [DateTime]::UtcNow.ToString('o'); code = $code; secs = $secs; skipped = $skipped; skips = @($skips); passes = $passes })
     $path = $t.File.FullName
-    if ($timedOut) { Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $path, $t.Clock) }
+    if ($code -ne 0 -and $notJudged -contains $t.Name) {
+        Write-Host ("::warning file={0}::harness {1} over a content build that is not of this checkout's inputs, so it is not judged here (Run-Gate.ps1 says why){2}" -f $path, $(if ($timedOut) { 'timed out after ' + $t.Clock + 's' } else { 'failed (exit ' + $code + ')' }), (Get-FailSaid $printed))
+    }
+    elseif ($timedOut) { Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $path, $t.Clock) }
     elseif ($code -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1}){2}" -f $path, $code, (Get-FailSaid $printed)) }
     if ($left.Count) { Write-Host ("::warning file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
     [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock }
@@ -650,6 +662,12 @@ function Write-Report($results, $notRun) {
 # and names them for the gate too.
 . (Join-Path $PSScriptRoot 'Harness-Files.ps1')
 $every = @(Get-Harnesses $Root)
+$notJudged = @($Unjudged -split '[\s,]+' | Where-Object { $_ } | Select-Object -Unique)
+if ($notJudged.Count) {
+    $known = @{}; foreach ($t in $every) { $known[$t.Name] = $true }
+    $unknown = @($notJudged | Where-Object { -not $known.ContainsKey($_) })
+    if ($unknown.Count) { Write-Host ("::error::-Unjudged names no such harness here, so nothing was run: " + ($unknown -join ', ')); exit 2 }
+}
 if ($Only.Trim()) {
     $asked = @($Only -split '[\s,]+' | Where-Object { $_ } | Select-Object -Unique)
     $known = @{}; foreach ($t in $every) { $known[$t.Name] = $true }
@@ -742,7 +760,8 @@ while ($next -lt $order.Count -or $running.Count) {
 $cpuAll = Busy-Between $cpuFirst (Read-Cpu)
 $cpuPeak = [Math]::Max($cpuPeak, $cpuAll)
 
-$failed = @($results | Where-Object { $_.Code -ne 0 } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
+$failed = @($results | Where-Object { $_.Code -ne 0 -and $notJudged -notcontains $_.Name } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
+$failedUnjudged = @($results | Where-Object { $_.Code -ne 0 -and $notJudged -contains $_.Name } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
 Write-Host ''
 Write-Host ('slowest: ' + ((@($results | Sort-Object Secs -Descending | Select-Object -First 10) | ForEach-Object { '{0} {1}s' -f $_.Name, $_.Secs }) -join ', '))
 if ($onWindows) {
@@ -760,6 +779,10 @@ if ($notRun.Count) {
     Write-Host ''
     if ($Only.Trim()) { Write-Host ("{0} harness(es) not run, out of the {1} s; name fewer in one run: {2}" -f $notRun.Count, $BudgetSeconds, ($notRun -join ', ')) }
     else { Write-Host ("{0} harness(es) not run, out of this share's {1} s; nightly.yml needs another share: {2}" -f $notRun.Count, $BudgetSeconds, ($notRun -join ', ')) }
+}
+if ($failedUnjudged.Count) {
+    Write-Host ''
+    Write-Host ("{0} content check(s) failed over a content build that is not of this checkout's inputs, not judged here: {1}" -f $failedUnjudged.Count, ($failedUnjudged -join ', '))
 }
 if ($failed.Count) {
     Write-Host ''
@@ -793,5 +816,5 @@ if ($Summary) {
     if ($LASTEXITCODE -ne 0) { $reportBad = $true; Write-Host '::error::the report could not be written to the run''s summary' }
 }
 if ($failed.Count -or $notRun.Count -or $reportBad -or $rootDirty.Count) { exit 1 }
-Write-Host 'every harness passed'
+if ($failedUnjudged.Count) { Write-Host 'every harness judged here passed' } else { Write-Host 'every harness passed' }
 exit 0

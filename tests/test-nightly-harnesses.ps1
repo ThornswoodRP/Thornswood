@@ -17,7 +17,10 @@
        timed out as such, the slowest, and exits 1. Each also says when it
        starts, with its clock, before the line it ends with (#8485). A
        lasting change at the checkout's root fails the share and keeps the
-       evidence;
+       evidence. A failure of one named in -Unjudged (#8873) is a warning,
+       not a failed harness: it still runs and the start log keeps its exit,
+       the run is green if nothing else failed, and a name that is no
+       harness is refused;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
        and the summary is still printed;
@@ -240,6 +243,19 @@ try {
     Yes "  a file that is not test-* cannot be named into a run (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
     $r = Run $b @('-Only', 'test-2-fail.ps1')
     Yes "  a named harness that fails turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$')
+    # -Unjudged (#8873): a content check over a content build that is not
+    # of this checkout's inputs runs, and is traced, but its failure is not
+    # this run's; any other failure still is.
+    $sl = Join-Path $work 'unjudged-starts.jsonl'
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-StartLog', $sl)
+    $ends = @(Get-Content -LiteralPath $sl | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties['end'] })
+    Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^:]*test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
+        $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
+    Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
+    Yes "  a failure of one not named still turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$' -and $r.Said -notmatch 'not judged here')
+    $r = Run $b @('-Only', 'test-1-pass.js', '-Unjudged', 'test-nope.js')
+    Yes "  a name that is no harness is refused and nothing runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count -and $r.Said -match '-Unjudged names no such harness here, so nothing was run: test-nope\.js')
 
 
     # ---- 6. the workflow that runs them on demand -----------------------------

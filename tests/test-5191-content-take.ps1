@@ -463,7 +463,7 @@ exit 1
     }
     # Checkout options may follow persist-credentials. They are still part of
     # checkout, not an intervening step that could read stale content tables.
-    $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n        uses: \./\.github/actions/lay-content\s*\n'
+    $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n(?:        id: [a-z]+\n)?        uses: \./\.github/actions/lay-content\s*\n'
     foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'prepare'), @('load-test.yml', 'load'))) {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$($w[0])")) -replace "`r`n", "`n")
         $at = $b.IndexOf("`n  $($w[1]):"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
@@ -484,6 +484,13 @@ exit 1
         Check "6 gate-map.yml: $j lays prepare's build before it runs the gate, with no token" ($at -ge 0 -and $body -match '(?m)^    needs: prepare$' -and
             $body -match '(?s)persist-credentials: false\n.*?name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 ' -and $body -notmatch 'github\.token|GH_TOKEN|actions: read|lay-content')
     }
+    # Over an older build (#8873): prepare names, from main's map, the
+    # content checks that build cannot judge, and each trace share runs them
+    # for their reads without judging them.
+    Check '6 gate-map.yml: prepare names the content checks its build cannot judge, from main''s map, and hands them on' (
+        $gm -match '(?s)  prepare:.*?outputs:.*?stale: \$\{\{ steps\.stale\.outputs\.stale \}\}.*?- name: Lay the newest content build\n        id: content\n.*?id: stale\n.*?CONTENT_SAME: \$\{\{ steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.content\.outputs\.commit \}\}\s+GATE_MAP_TOKEN: \$\{\{ github\.token \}\}.*?Run-Gate\.ps1 -Stale\s')
+    $at = $gm.IndexOf("`n  trace:"); $body = $gm.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
+    Check '6 gate-map.yml: each trace share runs them and does not judge them' ($body -match 'UNJUDGED: \$\{\{ needs\.prepare\.outputs\.stale \}\}' -and $body -match 'Run-Gate\.ps1 -Shard \$env:SHARE -Of \$env:OF -Unjudged "\$env:UNJUDGED" ')
     # 7. No job downloads the build itself (#6359): every lay in a workflow
     # is the action's, which names the build, has GitHub's download step take
     # it, and lays that folder.
