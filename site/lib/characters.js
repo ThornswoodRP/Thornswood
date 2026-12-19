@@ -373,13 +373,13 @@ function requestDeletion(linked, d, srv, pid, typed, name) {
   const list = listOf(rowOf(linked, d), srv);
   const id = num(pid);
   if (list.deleting.includes(id)) return null;
-  if (!list.chars.some((c) => c.id === id)) return 'that character is not this account’s';
+  if (!list.chars.some((c) => c.id === id)) return 'that character is not this accountâ€™s';
   // Older accounts may contain overlapping profile numbers. Deletion must
   // never clear another account's character even if the caller holds it too.
   if (Object.keys(linked).some((k) => k !== accountKey(d) && doorIds(linked[k], srv).includes(id)))
     return 'staff must resolve the conflicting character ownership first';
-  if (typeof name !== 'string') return 'the server could not confirm the character’s name yet';
-  if (typeof typed !== 'string' || typed !== (name || 'Unnamed character')) return 'type the character’s exact name to confirm';
+  if (typeof name !== 'string') return 'the server could not confirm the characterâ€™s name yet';
+  if (typeof typed !== 'string' || typed !== (name || 'Unnamed character')) return 'type the characterâ€™s exact name to confirm';
   const refused = forget(linked, d, srv, id);
   if (refused) return refused;
   list.deleting.push(id);
