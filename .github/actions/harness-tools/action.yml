@@ -58,6 +58,31 @@ runs:
       run: |
         "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
         "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
+    # MSVC'S TELEMETRY UPLOADER, MARKED SO THE COMPILERS NEVER START IT (#6056).
+    # cl.exe and link.exe start VCTIP.EXE, the VC++ Technology Improvement
+    # Program's uploader, whenever none is running and it is not marked
+    # unstable. It is a server of the runner's user that waits for the next
+    # build, so every harness that builds native code (the launcher's Native
+    # AOT link, test-2157-reconfigure's cmake build, test-build-vs-install)
+    # left it running: in 21 of 25 gate runs and every nightly to 14 Dec
+    # 2026. Its own mark, VCTIP.EXE -unstable:mark, is the one thing the
+    # compilers read; VSCMD_SKIP_SENDTELEMETRY and the SQM OptIn values do
+    # not stop it (each measured, Thornswood-Ops issues/6056.md). The mark is
+    # per user, so it is set here, on GitHub's runner, and never by a script
+    # a person runs on their own PC. Nightly-Harnesses.ps1 fails a harness
+    # that leaves anything running, so a toolset this misses is named.
+    - name: Keep MSVC's telemetry uploader from starting
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $roots = @(if (Test-Path -LiteralPath $vswhere) { & $vswhere -all -products * -property installationPath })
+        $tips = @(foreach ($root in $roots) { Get-ChildItem -Path (Join-Path $root 'VC\Tools\MSVC\*\bin\*\*\vctip.exe') -File -ErrorAction SilentlyContinue })
+        foreach ($tip in $tips) {
+          & $tip.FullName -unstable:mark
+          if ($LASTEXITCODE) { Write-Host ('::error::{0} -unstable:mark ended with exit {1}' -f $tip.FullName, $LASTEXITCODE); exit 1 }
+        }
+        Write-Host ('marked {0} VCTIP.EXE unstable, in {1} Visual Studio install(s)' -f $tips.Count, $roots.Count)
     - name: Take the .NET SDK from main's cache
       if: runner.os == 'Windows'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -25,7 +25,8 @@
        Install-HarnessTools.ps1 is named;
     2. the action: it sets up Node 24, Python 3.12 and .NET 10.0.x and runs
        Install-HarnessTools.ps1, and nothing else in .github runs that
-       script;
+       script; on Windows it first marks every VCTIP.EXE unstable, so no
+       harness that builds native code leaves it running (#6056);
     3. the real workflows: every harness job there passes, and the ones that
        exist today are named, so a reader that stopped matching cannot pass
        by finding none.
@@ -170,6 +171,13 @@ Yes 'on Windows it puts .NET under RUNNER_TEMP and takes the SDK from main''s ca
 $at = @{ dotnet = $act.IndexOf('DOTNET_INSTALL_DIR'); setup = $act.IndexOf('actions/setup-dotnet@'); install = $act.IndexOf('Install-HarnessTools.ps1''') }
 Yes 'it names the work drive before setup-dotnet, and installs last' ($at.dotnet -ge 0 -and $at.dotnet -lt $at.setup -and $at.setup -lt $at.install)
 Yes 'it runs Install-HarnessTools.ps1 and fails when that does' ($act -match "Install-HarnessTools\.ps1'\)\s*\n\s*exit \`$LASTEXITCODE")
+# #6056: MSVC's compilers start VCTIP.EXE, which waits for the next build,
+# unless it is marked unstable; marked here, no harness leaves it running.
+$tip = [regex]::Match($act, "(?s)- name: Keep MSVC's telemetry uploader from starting\s*\n\s*if: runner\.os == 'Windows'\s*\n.*?(?=\n    - name:|\z)").Value
+Yes 'on Windows it marks every VCTIP.EXE of every Visual Studio install unstable, and fails when one will not take it (#6056)' (
+    $tip -match 'vswhere\.exe' -and $tip -match '-all -products \*' -and $tip.Contains('VC\Tools\MSVC\*\bin\*\*\vctip.exe') -and
+    $tip -match '-unstable:mark' -and $tip -match 'if \(\$LASTEXITCODE\) \{.*; exit 1 \}')
+Yes '  before any harness tool is installed' ($act.IndexOf("Keep MSVC's telemetry uploader") -ge 0 -and $act.IndexOf("Keep MSVC's telemetry uploader") -lt $act.IndexOf('Install-HarnessTools.ps1'''))
 
 $elsewhere = @(Get-ChildItem -LiteralPath $GithubDir -Recurse -File | Where-Object { $_.Extension -in '.yml', '.yaml' -and $_.FullName -ne (Resolve-Path -LiteralPath $ActionFile).Path } |
         Where-Object { @(([IO.File]::ReadAllText($_.FullName) -split "`r?`n") | Where-Object { $_.TrimStart() -notmatch '^#' -and $_ -match 'Install-HarnessTools\.ps1' }).Count })
