@@ -178,7 +178,8 @@
       out += '<div class="utility"><b>Staff repair</b> ' + (data.staffOther ? '<input data-person placeholder="Person by name or #ID" aria-label="Person by name or ID">' : '') +
         '<button data-staff>Repair gear for testing</button></div>';
     }
-    body.innerHTML = out;
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(body, out, 'repair:'+category);
+    else body.innerHTML = out;
     var buttons = body.querySelectorAll('button[data-n]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onMend; }
     Array.prototype.forEach.call(body.querySelectorAll('[data-category]'), function (button) {
