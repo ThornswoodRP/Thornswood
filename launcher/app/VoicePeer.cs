@@ -102,10 +102,8 @@ namespace Thornswood
         string remoteSetup = "";
         ushort seq;
         bool spurt = true;
-        int lastSeq = -1;
         bool heardAudio;
-        readonly IOpusDecoder decoder;
-        readonly float[] pcm = new float[5760];
+        readonly VoiceOpusIn heard;
 
         /// <summary>A candidate line to send, an ICE state, the first audio heard, and launcher.log lines.</summary>
         public Action<string> OnCandidate = delegate { };
@@ -137,7 +135,7 @@ namespace Thornswood
             tsBase = BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4));
             seq = BinaryPrimitives.ReadUInt16BigEndian(r.Slice(8));
             session = (BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4)) & 0x7FFFFFFF).ToString(CultureInfo.InvariantCulture);
-            decoder = OpusCodecFactory.CreateDecoder(VoiceMix.Rate, 1);
+            heard = new VoiceOpusIn(id, mix);
 
             ice = new VoiceIce(offerer);
             ice.OnCandidate = delegate (string l) { OnCandidate(l); };
@@ -452,22 +450,7 @@ namespace Thornswood
         /// </summary>
         void Decode(ushort s, ReadOnlySpan<byte> opus)
         {
-            int gap = lastSeq < 0 ? 0 : (ushort)(s - (ushort)(lastSeq + 1));
-            if (gap >= 0x8000) return;   // late, or a repeat
-            lastSeq = s;
-            if (gap > 0 && gap <= 5)
-            {
-                for (int i = 0; i < gap - 1; i++)
-                {
-                    int k = decoder.Decode(ReadOnlySpan<byte>.Empty, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, false);
-                    if (k > 0) mix.Push(Id, pcm.AsSpan(0, k));
-                }
-                int f = decoder.Decode(opus, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, true);
-                if (f > 0) mix.Push(Id, pcm.AsSpan(0, f));
-            }
-            int got = decoder.Decode(opus, pcm, pcm.Length, false);
-            if (got <= 0) return;
-            mix.Push(Id, pcm.AsSpan(0, got));
+            if (!heard.Packet(s, opus)) return;
             if (!heardAudio) { heardAudio = true; OnAudio(); }
         }
 
@@ -519,7 +502,7 @@ namespace Thornswood
                 dtlsIn.CompleteAdding();
             }
             ice.Dispose();
-            lock (recvLock) decoder.Dispose();
+            lock (recvLock) heard.Dispose();
         }
     }
 }
