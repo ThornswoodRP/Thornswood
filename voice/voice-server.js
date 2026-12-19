@@ -3218,7 +3218,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {

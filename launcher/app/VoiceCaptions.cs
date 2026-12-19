@@ -179,20 +179,26 @@ try {
                     finally { Array.Clear(batch); }
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { Swallow.Say("VoiceCaptions.Recognize", "Recognition cancelled."); }
             catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is TimeoutException || ex is FormatException || ex is System.ComponentModel.Win32Exception)
             {
+                Swallow.Say("VoiceCaptions.Recognize", "Worker failed: " + ex.GetType().Name);
                 unavailable("Local speech recognition is unavailable.");
             }
             finally
             {
                 if (process != null)
                 {
-                    try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+                    try { if (!process.HasExited) process.Kill(); }
+                    catch (InvalidOperationException ex) { Swallow.Say("VoiceCaptions.Stop", ex.GetType().Name); }
+                    catch (System.ComponentModel.Win32Exception ex) { Swallow.Say("VoiceCaptions.Stop", ex.GetType().Name); }
                     process.Dispose();
                 }
-                Reset();
-                lock (input) dead = true;
+                lock (input)
+                {
+                    dead = true;
+                    Reset();
+                }
             }
         }
 

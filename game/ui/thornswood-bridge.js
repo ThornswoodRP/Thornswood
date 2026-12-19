@@ -242,7 +242,7 @@
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
   var allChatMessages = window.chatMessages.slice();
   var currentChatTab = 'all';
-  var chatTabs = [['all','All'],['plain','Local'],['faction','Faction'],['business','Business'],['staff','Staff']];
+  var chatTabs = [['all','All'],['plain','Local'],['party','Party'],['faction','Faction'],['business','Business'],['staff','Staff']];
   function visibleChatMessages() {
     return allChatMessages.filter(function (m) {
       return currentChatTab === 'all' || currentChatTab === m.category;

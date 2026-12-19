@@ -296,7 +296,7 @@
     drawLoot();
   }
 
-  var CHANNEL_COLOURS = { staff: '#f2a5a4', faction: '#9fcee9', business: '#b8d59b' };
+  var CHANNEL_COLOURS = { party: '#a6d6ad', staff: '#f2a5a4', faction: '#9fcee9', business: '#b8d59b' };
   function privateChannel(msg) {
     var name = String(msg.channel || '');
     return fromServer(msg) && Object.prototype.hasOwnProperty.call(CHANNEL_COLOURS, name) ? name : '';

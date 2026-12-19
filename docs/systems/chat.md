@@ -83,6 +83,7 @@ What floats:
 - `/me`, and what the character does.
 - `/do`, and what there is to see.
 - `/ooc` and `/o`.
+- `/p` sends a message to the current party across cells. It appears in Party chat and stays off overhead text.
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
 

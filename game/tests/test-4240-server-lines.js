@@ -97,7 +97,7 @@ yes('A2 and its name carries the server mark', marked(server));
 const notice = p.hear({ from: 0, profileId: 0, name: 'Thornswood', text: 'Nobody near enough to hear that.' });
 yes('A3 a notice from the server carries the mark too', marked(notice));
 
-for (const channel of ['faction', 'business', 'staff']) {
+for (const channel of ['faction', 'business', 'staff', 'party']) {
   const line = p.hear({from:0, profileId:0, name:'Thornswood', text:'Test', channel});
   yes(channel + ' server line has separate category and colour', p.category() === channel && marked(line) && line[1].color !== server[1].color);
   const forged = p.hear({from:4, profileId:9, name:'Stranger', text:'Test', channel});
