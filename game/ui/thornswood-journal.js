@@ -1191,15 +1191,15 @@
     var info=document.createElement('div');info.textContent=page.pin?'Saved location · '+String(page.pin.cell):'No location saved';panel.appendChild(info);
     function add(text,run){var b=document.createElement('button');b.textContent=text;b.onclick=run;panel.appendChild(b);}
     if(page.pin&&Array.isArray(page.pin.pos)){
-      var map=document.createElement('div');map.style.cssText='position:relative;width:190px;height:136px;border:1px solid #9c8450;background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(181,155,99,.22) 30px),repeating-linear-gradient(90deg,#171a15 0 29px,rgba(181,155,99,.22) 30px)';
+      var map=document.createElement('div');map.style.cssText='position:relative;width:190px;height:136px;border:1px solid rgba(198,170,109,.42);background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(198,170,109,.22) 30px),repeating-linear-gradient(90deg,rgba(11,10,8,.94) 0 29px,rgba(198,170,109,.22) 30px)';
       var here=jd()&&jd().myLocation;
       function dot(label,x,y,color){var d=document.createElement('div');d.textContent=label;d.style.cssText='position:absolute;top:'+y+'%;left:'+x+'%;transform:translate(-50%,-50%);color:'+color;map.appendChild(d);}
       if(here&&here.cell===page.pin.cell&&Array.isArray(here.pos)){
         var dx=page.pin.pos[0]-here.pos[0],dy=page.pin.pos[1]-here.pos[1];
         var scale=Math.max(Math.abs(dx),Math.abs(dy),70);
-        dot('◆',50+dx/scale*38,50-dy/scale*38,'#dab65f');dot('●',50,50,'#e6e4dd');
+        dot('◆',50+dx/scale*38,50-dy/scale*38,'#c6aa6d');dot('●',50,50,'#f6e9c8');
         info.textContent='Pin · '+Math.round(Math.hypot(dx,dy)/70)+' m from your last position';
-      }else{dot('◆',50,50,'#dab65f');info.textContent='Saved location · '+String(page.pin.cell);}
+      }else{dot('◆',50,50,'#c6aa6d');info.textContent='Saved location · '+String(page.pin.cell);}
       panel.appendChild(map);
       add('Open the world map here',function(){
         leavePage(function(){tell('map-pin '+JSON.stringify({title:page.title,cell:page.pin.cell,pos:page.pin.pos,openMap:true}));close();});

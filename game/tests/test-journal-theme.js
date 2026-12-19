@@ -328,7 +328,7 @@ yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-s
   yes('Rename sends the new title', sent[sent.length - 1] === '/journal title b1 Road book');
   root.querySelector('#ts-journal-who').value = 'Sera';
   press('sharebook');
-  yes('sharing the whole journal names the friend', sent[sent.length - 1] === '/journal share b1 - Sera');
+  yes('sharing the whole journal names the friend', sent[sent.length - 1] === '/journal shareaccess b1 - read Sera');
 
   const tab = root.querySelector('#ts-journal-main').querySelectorAll('button[data-page]')[0];
   tab.onclick.call(tab);
@@ -350,7 +350,7 @@ yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-s
   J.setData(view);
   root.querySelector('#ts-journal-who').value = 'Bjorn';
   press('sharepage');
-  yes('sharing one page names it and the friend', sent[sent.length - 1] === '/journal share b1 p1 Bjorn');
+  yes('sharing one page names it and the friend', sent[sent.length - 1] === '/journal shareaccess b1 p1 read Bjorn');
 
   const sh = root.querySelector('#ts-journal-side').querySelectorAll('button[data-shared]')[0];
   sh.onclick.call(sh);
