@@ -90936,7 +90936,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           try {
             var id=mp.getIdFromDesc(location.cell),record=mp.lookupEspmRecordById(id);
             if(record&&record.record&&record.record.type==='WRLD')candidates.push(location);
-          }catch(error){}
+          }catch(error){log('quest entrance world could not be read:',ref,String(error));}
         }
         return candidates;
       }
