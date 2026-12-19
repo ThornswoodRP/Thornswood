@@ -58857,6 +58857,11 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   // on the dropped reference and gives it back on the pickup (#1719).
 });
 
+// The native server publishes this event only once a container move was completed.
+mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
+  if (actorId !== sourceId && typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+});
+
 mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
