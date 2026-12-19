@@ -1151,6 +1151,7 @@
       var firstSteps = null;
       try { firstSteps = (FS && FS.view) ? FS.view(actorId, s) : null; } catch (eSteps) { firstSteps = null; }
       if (firstSteps) { view.firstSteps = firstSteps; }
+      view.firstStepsAvailable = !!(FS && FS.available && FS.available(actorId));
       // The Alchemy journal page (#3142): what was eaten and brewed, or nothing at all.
       var AJ = g.__thornswoodAlchemy;
       var alchemyPage = null;
@@ -2215,10 +2216,14 @@
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
         var hid = false;
-        try { hid = !!(FSH && FSH.hide && String(parts[2] || '').toLowerCase() === 'hide' && FSH.hide(actorId)); }
+        var firstAction = String(parts[2] || '').toLowerCase();
+        try {
+          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+        }
         catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, 'Put away. The first steps are off your panel.'); }
+        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {

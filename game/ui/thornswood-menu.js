@@ -440,8 +440,8 @@
       function add(key, label, group, section, source, sub) {
         out.push({key:key,label:label,group:group,section:section,source:source,sub:sub,ready:true});
       }
+      if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
       if (character.identity) add('identity','Character','You','You','identity','');
-      if (available.indexOf('start') >= 0) add('start','First steps','You','Work and land','skills','start');
       var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
@@ -2071,7 +2071,7 @@
     root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health') ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2103,7 +2103,10 @@
     var api = t && embeddedApi(t.source);
     if (api && api.attachEsc) {
       unmountEngine(); resetOfficeArm();
-      if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) { drawFoot(); return; }
+      if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) {
+        if (t.source === 'settings' && api.refresh) api.refresh();
+        drawFoot(); return;
+      }
       if (!currentEmbedded || currentEmbedded.api !== api) {
         detachEmbedded(); elBody.textContent = ''; elBody.className = 'body embedded-body';
       }
@@ -2187,12 +2190,16 @@
       if (shown) choose(key); else { tab = key; open(); }
       return true;
     },
+    firstStepsState: function () {
+      return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
+    },
+    firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
     requestClose: function () { requestClose(''); },
     setCharacter: function (c) {
       var had = character && !character.creating;
       character = c && typeof c === 'object' ? c : null;
-      if (!had && character && !character.creating) tab = character.identity ? 'identity' : '';
+      if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
       sayHas();
       if (shown) draw(false);
     },

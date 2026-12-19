@@ -423,6 +423,7 @@
   }
   function screenHtml() {
     var f = state.fov;
+    var first = escHost && window.thornswoodMenu && window.thornswoodMenu.firstStepsState();
     var out = '<div class="group">Field of view</div>' +
       '<div class="line"><input type="range" id="' + ID + '-fov" aria-label="Field of view" min="' + f.min + '" max="' + f.max +
       '" step="1" value="' + f.value + '"><span class="key" id="' + ID + '-fovnum">' + f.value + '</span>' +
@@ -455,6 +456,9 @@
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
+    if (first) out += '<div class="group">First steps</div><div class="line"><span class="key">' +
+      esc(first === 'shown' ? 'Shown' : 'Hidden') + '</span><button data-firststeps="' +
+      (first === 'shown' ? 'hide' : 'show') + '">' + (first === 'shown' ? 'Put away' : 'Show First steps') + '</button></div>';
     return out;
   }
 
@@ -491,6 +495,7 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-firststeps]', function () { window.thornswoodMenu.firstSteps(this.getAttribute('data-firststeps') === 'show'); });
     each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
     each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
@@ -553,6 +558,7 @@
       if (tab === 'panels') tab = 'keys';
       listening = '';
     },
+    refresh: function () { if (shown) draw(); },
     open: open, close: close, toggle: toggle, setState: setState,
     captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
