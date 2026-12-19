@@ -90,6 +90,9 @@ namespace Thornswood
             {
                 win.Closed += delegate { closed.Cancel(); };
                 win.Show();
+                // A linked copy fetched its settings first, with the start
+                // window up (#8483).
+                OwnWindowUp();
                 Dispatcher.UIThread.MainLoop(closed.Token);
             }
         }
