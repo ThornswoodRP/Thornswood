@@ -68,7 +68,8 @@ const GOLD = 0xF;
 const SWORD = 0x12eb7;
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };   // keeps the stall
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };       // buys
-const PEOPLE = [ALICE, BOB];
+const STEWARD = { a: 0xff000505, pid: 505, name: 'Steward' };
+const PEOPLE = [ALICE, BOB, STEWARD];
 
 // ------------------------------------------------------------ the engine
 function engine() {
@@ -150,7 +151,7 @@ function folder() {
   temps.push(dir);
   fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
   fs.mkdirSync(path.join(dir, 'private'));
-  fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {} }));
+  fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'steward:whiterun': { ['p:' + STEWARD.pid]: { pid: STEWARD.pid, name: STEWARD.name, at: clock.t } } } }));
   fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: {}, boards: {}, funds: {}, notices: {} }));
   return dir;
 }
@@ -170,7 +171,8 @@ function boot(dir, e) {
     guard: function (n, f) { return f; },
     setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
-    __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
+    __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: Number(pid) === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
+    __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name.toLowerCase() === String(name).toLowerCase()); return person && { actorId: person.a, pid: person.pid }; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodToProfile: function () { }
@@ -208,8 +210,9 @@ function owedTo(dir, p) {
 }
 function claimed(dir, e) {
   const W = boot(dir, e);
+  W.stall(STEWARD, ['open', 'whiterun-1']);
+  W.stall(STEWARD, ['give', ALICE.name]);
   W.stall(ALICE, ['open', 'whiterun-1']);
-  W.stall(ALICE, ['claim']);
   return W;
 }
 // The item a page sends back is its word by plugin (#6245).
