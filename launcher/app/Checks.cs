@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace Thornswood
 {
@@ -1319,6 +1320,10 @@ namespace Thornswood
 
         static bool stillAskRefused;
         static Process watchedSkyrim;
+        // Held from the moment the watch finds Skyrim until its exit code is
+        // read, because the Process object of a game this launcher did not
+        // start cannot give the code once the game has gone (#8889).
+        static SafeProcessHandle watchedSkyrimHandle;
         static string skyrimExceptionExit = "";
 
         static readonly Watched<Process> inPlay = WatchProcesses(WatchGameProcesses, RememberSkyrimExit);
@@ -1343,6 +1348,7 @@ namespace Thornswood
                     if (string.Equals(process.ProcessName, "SkyrimSE", StringComparison.OrdinalIgnoreCase) && Where(process) == true)
                     {
                         watchedSkyrim = process;
+                        HoldWatchedSkyrim(process.Id);
                         break;
                     }
                 }
@@ -1368,17 +1374,34 @@ namespace Thornswood
             }
         }
 
+        static void HoldWatchedSkyrim(int processId)
+        {
+            watchedSkyrimHandle?.Dispose();
+            watchedSkyrimHandle = ProcessExit.Hold(processId, out string why);
+            if (watchedSkyrimHandle == null) Swallow.Say("Checks.WatchGameProcesses, hold Skyrim", why);
+        }
+
         static void RememberSkyrimExit(Process process)
         {
             if (!ReferenceEquals(process, watchedSkyrim)) return;
             watchedSkyrim = null;
-            try
+            SafeProcessHandle handle = watchedSkyrimHandle;
+            watchedSkyrimHandle = null;
+            // No handle: the watch said why when Windows refused it.
+            if (handle == null) return;
+            using (handle)
             {
-                if (!process.HasExited) return;
-                string status = SkyrimExceptionExit(process.ExitCode);
+                // Null while Skyrim still runs (the watch let go of it early
+                // and finds it again on its next look), and then why is empty.
+                int? code = ProcessExit.Code(handle, out string why);
+                if (code == null)
+                {
+                    if (why.Length > 0) Swallow.Say("Checks.GameStillRunning, exit status", why);
+                    return;
+                }
+                string status = SkyrimExceptionExit(code.Value);
                 if (status.Length > 0) skyrimExceptionExit = status;
             }
-            catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, exit status", ex); }
         }
 
         static Watched<Process> WatchProcesses(Func<List<Process>> find, Action<Process> rememberExit = null)
