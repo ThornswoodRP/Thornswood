@@ -44,6 +44,9 @@
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var PLAYED_PROPERTY = 'thornswoodPlayTime';
+  var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
+  try { mp.makeProperty(PLAYED_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
   var SKIRMISH_SPEED = 15;
   var SKIRMISH_DURATION = 8000;
@@ -1091,6 +1094,62 @@
     return lastSent;
   }
 
+  /* Session time is a private field on the character. Each checkpoint counts only
+     a continuously observed, authenticated session. Missing historical time is unknown. */
+  function flushPlayed(actorId, session) {
+    if (!session.carry || playedIdentity(actorId) !== session.identity) return;
+    var total = Number(mp.get(actorId, PLAYED_PROPERTY));
+    if (!Number.isFinite(total) || total < 0) total = 0;
+    mp.set(actorId, PLAYED_PROPERTY, total + session.carry);
+    session.carry = 0;
+  }
+
+  function playedIdentity(actorId) {
+    var pid = Number(mp.get(actorId, 'profileId'));
+    if (!pid) return '';
+    return String(pid) + ':' + (typeof mp.getActorRuntimeIdentity === 'function' ? String(mp.getActorRuntimeIdentity(actorId)) : '');
+  }
+
+  function playedTick(online, now) {
+    for (var actor of playedSessions.keys()) {
+      if (!online.has(actor)) {
+        try { flushPlayed(actor, playedSessions.get(actor)); } catch (e) { /* actor was already removed */ }
+        playedSessions.delete(actor);
+      }
+    }
+    var cg = g.__thornswoodChargen;
+    for (var actorId of online) {
+      try {
+        var profile = Number(mp.get(actorId, 'profileId'));
+        var trust = g.__thornswoodPassTrusts;
+        if (!profile || (trust && !trust(profile)) || (cg && cg.inCreation && cg.inCreation(actorId))) {
+          playedSessions.delete(actorId);
+          continue;
+        }
+        var identity = playedIdentity(actorId);
+        var previous = playedSessions.get(actorId);
+        if (!previous || previous.identity !== identity) {
+          playedSessions.set(actorId, {identity: identity, at: now, carry: 0});
+          continue;
+        }
+        var step = now - previous.at;
+        previous.at = now;
+        if (step > 0 && step <= 5000) previous.carry += step;
+        if (previous.carry >= 30000) flushPlayed(actorId, previous);
+      } catch (e) { clog('could not checkpoint character play time', actorId, e); }
+    }
+  }
+
+  function identityTime(actorId) {
+    var played = Number(mp.get(actorId, PLAYED_PROPERTY));
+    var creation = mp.get(actorId, 'thornswoodChargen');
+    var session = playedSessions.get(actorId);
+    return {
+      created: creation && creation.stage === 'done' && Number.isFinite(creation.at) ? creation.at : null,
+      trackedMs: (Number.isFinite(played) && played > 0 ? played : 0) + (session && session.identity === playedIdentity(actorId) ? session.carry : 0)
+    };
+  }
+
   function writeState(actorId, s, redraw, nativeTome) {
     var expected = null;
     writeResults[actorId] = false;
@@ -1133,6 +1192,8 @@
         race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
       } catch (eIdentity) { race = ''; }
       view.identity = { profile: pid, name: personName(actorId), race: race };
+      try { var books=g.__thornswoodBooks; if(books&&books.membershipFacts)view.identity.memberships=books.membershipFacts(pid); }catch(eMembership){clog('could not read membership facts',eMembership);}
+      try { var facts=g.__thornswoodOwnRoleFacts; if(facts)view.identity.discord=facts(pid); }catch(eRoles){clog('could not read role facts',eRoles);}
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -1152,6 +1213,9 @@
           }
         } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
         view.officePage = desk;
+        var offices=[];
+        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
+        view.identity.offices=offices;
       }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
@@ -1198,6 +1262,7 @@
           }, 0);
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
+        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs; }catch(eTime){clog('could not read character time',eTime);}
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
@@ -2681,7 +2746,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,

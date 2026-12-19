@@ -2185,6 +2185,11 @@
       ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
       if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
     });
+    if(Number.isFinite(id.created)&&id.created>0) officeRow(card,'Days since creation',String(Math.max(0,Math.floor((Date.now()-id.created)/86400000))),[]);
+    if(Number.isFinite(id.trackedMs)) officeRow(card,'Time played (since tracking began)',(id.trackedMs/3600000).toFixed(1)+' h',[]);
+    (id.memberships||[]).forEach(function(row){officeRow(card,row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank,[]);});
+    if(Array.isArray(id.offices)&&id.offices.length)officeRow(card,'Offices',id.offices.join(', '),[]);
+    if(id.discord){officeRow(card,'Discord roles',(id.discord.roles||[]).join(', ')||'None',[]);officeRow(card,'Patron tier',id.discord.patron||'None',[]);}
     if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
       var row=officeRow(card,'Hair',id.hair.current.name,[]);
       var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;

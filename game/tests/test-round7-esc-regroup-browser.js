@@ -12,7 +12,7 @@ const expression = C.readText + ';(' + (function (sources) {
   sources.forEach(function (url) {(0,eval)(readText(url));});
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord'},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
   window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
     near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
@@ -23,6 +23,7 @@ const expression = C.readText + ';(' + (function (sources) {
   }
   var root = document.getElementById('ts-menu');
   yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
+  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','Days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
   click('[data-section=Skills]');
   yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
