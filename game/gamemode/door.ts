@@ -1104,6 +1104,8 @@
             }
             var menu=globalThis.__thornswoodServerMenu;
             if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
+            var events=globalThis.__thornswoodEvents;
+            if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);

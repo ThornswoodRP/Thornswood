@@ -1355,7 +1355,7 @@ function actorIdentity(mp,actor) {
   } catch(error) { return null; }
 }
 function createQuestTransactions(deps) {
-  var mp=deps.mp,active=true,property='thornswoodQuests';
+  var mp=deps.mp,active=true,property=deps.property || 'thornswoodQuests';
   var log=deps.log || function(){};
   function report(message,error) {try{log(message+String(error));}catch(ignored){}}
   function available() {

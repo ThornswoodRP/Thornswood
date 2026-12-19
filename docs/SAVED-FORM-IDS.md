@@ -65,6 +65,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
+| `thornswoodEventRewards` | events-register.ts | event ids, no form id | state |
+| `thornswoodEventsView` | events-register.ts | private owner view, no form id | view |
 | `thornswoodDull` | durability.ts | no form id | state |
 | `thornswoodRepairView` | durability.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPlot` | farming.ts | descriptor (the crop) | state |
