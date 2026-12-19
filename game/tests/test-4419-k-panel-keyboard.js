@@ -42,7 +42,7 @@ function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pa
     const name = m[1];
     if (/^el[A-Z]/.test(name)) continue;   // the footer: checked in its markup below
     const before = source.slice(Math.max(0, m.index - 4000), m.index);
-    const made = [...before.matchAll(new RegExp('var ' + name + " = el\\('(\\w+)',\\s*'([^']*)", 'g'))].pop();
+    const made = [...before.matchAll(new RegExp('var ' + name + "\\s*=\\s*el\\('(\\w+)',\\s*'([^']*)", 'g'))].pop();
     if (!made) { bad.push(name + ' (no el() found)'); continue; }
     const tag = made[1], cls = made[2];
     seen.push(name + ':' + tag + '.' + (cls.split(' ')[0] || ''));

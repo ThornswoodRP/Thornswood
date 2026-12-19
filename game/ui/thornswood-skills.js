@@ -2786,6 +2786,18 @@
       elBody.appendChild(bar);
     }
     var wrap = el('div', 'cards');
+    if (escHost) {
+      var canTeach = !!candidate || !!took.length || !!(v && v.mastered && v.mastered.length);
+      if (!canTeach) apprenticeTab='taken';
+      var tabs=el('div','guest');
+      ['taken'].concat(canTeach?['teaching']:[]).forEach(function(key){
+        var button = el('button', 'act'+(apprenticeTab===key?' primary':''),key==='taken'?'Taken on':'Teaching');
+        button.onclick=function(){apprenticeTab=key;drawnPage='';drawnKey='';draw();};
+        tabs.appendChild(button);
+      });
+      wrap.appendChild(tabs);
+      if(apprenticeTab==='teaching') by=[];else took=[];
+    }
     if (candidate) {
       var card = el('div', 'card chosen');
       var nm = el('div', 'name', candidate.name);
@@ -2850,7 +2862,7 @@
     card.appendChild(nm);
     var row = el('div', 'guest');
     row.appendChild(el('span', '', desc));
-    var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < END_ARM_MS);
+    var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < endArmMs());
     var end = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
     end.onclick = function (ev) { ev.stopPropagation(); endPress(key, line, String(name || 'them')); };
     row.appendChild(end);
@@ -3195,6 +3207,11 @@
       wrap.appendChild(card);
     });
     if (laterOffered('profession')) laterCard(wrap, 'profession', rows().length);
+    if (escHost && apprView()) {
+      var apprentices = el('button','act','Masters and apprentices');
+      apprentices.onclick=function(){window.thornswoodMenu.openTab('skill-apprentice');};
+      wrap.appendChild(apprentices);
+    }
     elBody.appendChild(wrap);
   }
 
@@ -3601,7 +3618,8 @@
     so a stray click ends nothing. Both send through the chat line the way
     the property page's Stop does, and the server answers in the chat.
   */
-  var END_ARM_MS = 5000;
+  var END_ARM_MS = 5000, apprenticeTab = 'taken';
+  function endArmMs(){return escHost?4000:END_ARM_MS;}
   function sayLine(line) {
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line); return true; }
@@ -3810,11 +3828,11 @@
   }
   function endPress(key, line, name) {
     var now = Date.now();
-    if (!(endArmed && endArmed.key === key && now - endArmed.at < END_ARM_MS)) {
+    if (!(endArmed && endArmed.key === key && now - endArmed.at < endArmMs())) {
       endArmed = { key: key, at: now };
       setTimeout(function () {
-        if (endArmed && endArmed.key === key && Date.now() - endArmed.at >= END_ARM_MS) { endArmed = null; draw(); }
-      }, END_ARM_MS + 50);
+        if (endArmed && endArmed.key === key && Date.now() - endArmed.at >= endArmMs()) { endArmed = null; draw(); }
+      }, endArmMs() + 50);
       draw();
       return;
     }
@@ -4398,6 +4416,7 @@
       var id = String(who.id || '');
       if (!/^[0-9a-f]+$/i.test(id) || !halves.length) return;
       candidate = { id: id, name: String(who.name || 'Somebody'), halves: halves };
+      apprenticeTab='teaching';
       endArmed = null;
       goTo('apprentice');
       if (root.className === 'gone' || escHost) api.open(); else draw();
