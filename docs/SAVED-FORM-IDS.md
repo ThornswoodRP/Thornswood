@@ -128,6 +128,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
+| `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
 
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and
