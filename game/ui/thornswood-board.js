@@ -664,7 +664,8 @@
       out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
         '<button class="go" data-do="letter">Post the letter</button></div>';
       out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">35 gold: 20 for the board, and 15 held for whoever carries it, paid to them ' +
+      var letterFee=b.fees&&Number.isInteger(b.fees.letter)?b.fees.letter:20;
+      out += '<div class="note">'+(letterFee+15)+' gold: '+letterFee+' for the board, and 15 held for whoever carries it, paid to them ' +
         'when they hand it to the friend you picked, and to nobody else. Up to 300 characters. Only that friend reads it. ' +
         'Taken down before then, the 15 comes back to you.</div>';
     }
@@ -694,7 +695,8 @@
       out += '<div class="line"><input class="pay" id="' + ID + '-p-pay" aria-label="Parcel courier pay in gold" placeholder="pay">' +
         '<button class="go" data-do="parcel">Send the parcel</button></div>';
       out += '<div class="said" id="' + ID + '-parcel-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">20 gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
+      var parcelFee=b.fees&&Number.isInteger(b.fees.parcel)?b.fees.parcel:20;
+      out += '<div class="note">'+parcelFee+' gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
         ' or more, held for whoever carries it. What you pick leaves your pack with the gold and goes into ' +
         'the pack of the friend you picked when the courier hands it to them, and to nobody else. Only they read the letter. ' +
         'Taken down before then, the pay comes back to you and what was in it waits in this hold\'s drop box for you.</div>';
@@ -717,10 +719,11 @@
       out += '<div class="line"><input id="' + ID + '-haul" aria-label="Haul cargo" placeholder="what it carries">' +
         '<button class="go" data-do="haul">Send a haul</button></div>';
       out += '<div class="said" id="' + ID + '-haul-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">30 gold for the board, and the pay, both held with this hold. ' +
+      var haulFee=b.fees&&Number.isInteger(b.fees.haul)?b.fees.haul:30;
+      out += '<div class="note">'+haulFee+' gold for the board, and the pay, both held with this hold. ' +
         'At the town it goes to, you or a steward confirm it on that board, and the hauler is paid. ' +
         'The company keeps a tenth of the pay, and nothing under 10. Handed back or taken down ' +
-        'before then, the pay comes back to you and the 30 stays.</div>';
+        'before then, the pay comes back to you and the '+haulFee+' stays.</div>';
     }
     var come = b.arrivals || [];
     if (come.length) {
@@ -745,9 +748,9 @@
     out += '</section>';
     if (b.steward) {
       out += '<section class="panel-section" data-board-section="fees"><h3>Board fees</h3>';
-      ['notice','job'].forEach(function (type) {
+      ['notice','job','letter','parcel','haul'].forEach(function (type) {
         var fee = b.fees && b.fees[type];
-        out += '<div class="line"><label for="' + ID + '-fee-' + type + '">' + (type === 'notice' ? 'Notice' : 'Job and wanted poster') + '</label>' +
+        out += '<div class="line"><label for="' + ID + '-fee-' + type + '">' + (type==='job'?'Job and wanted poster':type.charAt(0).toUpperCase()+type.slice(1)) + '</label>' +
           '<input class="pay" id="' + ID + '-fee-' + type + '" aria-label="' + esc(type) + ' board fee" value="' + esc(fee == null ? '' : fee) + '" inputmode="numeric"><button data-do="setfee" data-type="' + type + '">Set</button></div>';
       });
       out += '</section>';
