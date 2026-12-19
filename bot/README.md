@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |

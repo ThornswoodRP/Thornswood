@@ -97,16 +97,6 @@ PANEL = PANEL_ALPHA
 
 def desk_panel(desk):
     """A desk's words, for the world as it is now (OPEN); PANEL for None."""
-    if desk == 'get-help':
-        return ('**Get help**\n\n'
-                'It will not install, will not start or will not connect, or '
-                'something else is wrong that staff can fix. Pick **I need help** '
-                'below. ' + _PANEL_THREAD)
-    if desk == 'report-someone':
-        return ('**Report somebody**\n\n'
-                'Something happened and it should not have. Pick **Report '
-                'somebody** below. ' + _PANEL_THREAD + ' The person you report '
-                'never sees it.')
     if desk == 'apply-to-playtest':
         if OPEN:
             return '**Apply to play**\n\n' + _PANEL_PLAY_OPEN
