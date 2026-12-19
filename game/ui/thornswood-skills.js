@@ -3390,7 +3390,7 @@
   function drawFoot() {
     var cr = creating();
     var can = canConfirm();
-    var line = status || hint();
+    var line = (cr && quitArmed) ? 'Your accepted choices are saved for next time.' : status || hint();
     // The spell book's own button says Learn, because what it sends is not a
     // choice about who you are: it is the spells you marked, one pick each.
     var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' : 'Confirm');
@@ -4010,6 +4010,12 @@
   function closeButton() {
     if (!creating()) { closeByHand(); return; }
     if (quitSent) return;
+    if (pending.length) {
+      quitArmed = 0;
+      status = 'Wait for the server to confirm your choices before closing Skyrim.';
+      drawFoot();
+      return;
+    }
     var now = Date.now();
     if (quitArmed && now - quitArmed < QUIT_ARM_MS) {
       quitArmed = 0;
