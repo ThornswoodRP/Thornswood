@@ -1260,11 +1260,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd) {
-    var id = sessions[actorId].id, st = stalls[id];
+  function endBy(actorId, profileId, cmd, explicitId) {
+    var id = explicitId || sessions[actorId].id, st = stalls[id];
+    if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
     var as = officer(profileId, st);
+    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=typeof staffCheck==='function'&&staffCheck(profileId)?'staff':null;}
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -1287,6 +1289,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
     // The items come back as the words the view gave them (#6245).
+    if (Array.isArray(parts) && parts[1]==='endby') {
+      var id=String(parts[2]||'');
+      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id);
+        var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
+      } catch(e) {return String(e.message||e);}
+    }
     if (Array.isArray(parts)) {
       var verb = String(parts[1] || '').toLowerCase();
       var goodsAt = verb === 'lay' ? 5 : verb === 'price' ? 3 : -1;
@@ -1353,7 +1362,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     command: command,
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
-    keeperHere: keeperHere
+    keeperHere: keeperHere,
+    claimsView: function(pid) {
+      var check=g.__thornswoodIsStaff;
+      if(typeof check!=='function'||!check(pid))return [];
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id),st=stalls[id];
+        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;
+      }).filter(Boolean);
+    }
   };
 })();
 // ==== end thornswood market stalls ====

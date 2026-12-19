@@ -1583,6 +1583,7 @@
     var legacy = !(character && !character.creating);
     if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
     if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
+    if(o.steward&&o.buildings)wrap.appendChild(claimsList(o,false));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
     if (legacy && o.ships) wrap.appendChild(officeShips());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
@@ -2172,12 +2173,66 @@
     });
     wrap.appendChild(rewards);
   }
+  var claimFilter='All', claimHold='', claimSearch='';
+  function claimRows(x){return Array.isArray(x)?x:[];}
+  function claimsList(o,staff) {
+    var card=el('div','card'); card.appendChild(el('div','name',staff?'Building claims':'Buildings in your hold'));
+    var rows=claimRows(o.buildings), controls=el('div','row');
+    ['All','Rent','Debt'].forEach(function(label){
+      var chip=el('button','tsbtn '+(claimFilter===label?'primary':''),label);
+      chip.onclick=function(){claimFilter=label;draw(true);}; controls.appendChild(chip);
+    });
+    var pick=document.createElement('select');pick.setAttribute('aria-label','Hold');
+    var keys={};rows.forEach(function(r){if(r.hold)keys[r.hold]=r.where||r.hold;});
+    [['','Any hold']].concat(Object.keys(keys).sort().map(function(k){return [k,keys[k]];})).forEach(function(r){
+      var option=el('option','',r[1]);option.value=r[0];pick.appendChild(option);
+    });
+    pick.value=claimHold;pick.onchange=function(){claimHold=pick.value;draw(true);};
+    controls.appendChild(pick);
+    var search=document.createElement('input'); search.setAttribute('aria-label','Find building'); search.placeholder='Find building';search.value=claimSearch;
+    search.onchange=function(){claimSearch=search.value;draw(true);}; controls.appendChild(search);
+    card.appendChild(controls);
+    rows.filter(function(r){
+      return (!claimHold||r.hold===claimHold)&&(!claimSearch||(r.name+' '+(r.by||'')+' '+r.id).toLowerCase().indexOf(claimSearch.toLowerCase())>=0)&&
+        (claimFilter==='All'||(claimFilter==='Rent'&&r.rent)||(claimFilter==='Debt'&&claimRows(r.owing).length));
+    }).forEach(function(r){
+      var wrap=el('div','row');var words=el('div','');
+      words.appendChild(el('div','name',r.name));
+      words.appendChild(el('div','desc',(r.where||'')+' · '+(r.by||'Unclaimed')+(r.rent?' · Rent '+r.rent.amount+' gold':'')+
+        (claimRows(r.owing).length?' · Debt '+r.owing.reduce(function(n,x){return n+(Number(x.owed)||0);},0):'')+(r.current?' · Last opened':'')));
+      wrap.appendChild(words);
+      if(staff&&r.by){
+        wrap.appendChild(officeButton('End claim','/evict '+r.id,'Press again to end the claim on '+r.name));
+        var change=el('button','tsbtn','Set rent');
+        var amount=document.createElement('input'); amount.type='number';amount.min='0';amount.step='1';amount.value=r.rent?String(r.rent.amount):'0';amount.setAttribute('aria-label','Rent for '+r.name);
+        change.onclick=function(){var n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return;
+          reasonAction('Change rent for '+r.name,function(reason){officeSay('/rent building '+r.id+' '+(n||'-')+' '+reason);});};
+        wrap.appendChild(amount);wrap.appendChild(change);
+      }
+      if(staff&&r.furniture){
+        var cap=document.createElement('input');cap.type='number';cap.min='0';cap.step='1';cap.value=String(r.furniture.cap);cap.setAttribute('aria-label','Furniture cap for '+r.name);
+        var save=el('button','tsbtn','Save cap');save.onclick=function(){var n=Number(cap.value);if(Number.isSafeInteger(n)&&n>=0)officeSay('/furniture cap '+n+' '+r.id);};
+        wrap.appendChild(el('div','desc','Furniture '+r.furniture.here+'/'+r.furniture.cap));wrap.appendChild(cap);wrap.appendChild(save);
+      }
+      card.appendChild(wrap);
+    });
+    return card;
+  }
+
+  function stallsClaims(o) {
+    var card=el('div','card');card.appendChild(el('div','name','Stall claims'));
+    claimRows(o.stalls).forEach(function(r){
+      officeRow(card,r.place,r.name+' · #'+r.profile+' · '+r.hold,[officeButton('End claim','/stall endby '+r.id,'Press again to end '+r.name+'’s stall keeping')]);
+    });
+    if(!claimRows(o.stalls).length)card.appendChild(el('div','desc','No stalls held.'));
+    return card;
+  }
   function staffOfficeTool(tool) {
     var o = officePage();
     if (!o || !o.staff) return;
     var wrap = el('div', 'cards');
     downClocks = [];
-    if (tool === 'door') wrap.appendChild(officeDoor(o.door));
+    if (tool === 'door') { wrap.appendChild(officeDoor(o.door)); if(o.buildings)wrap.appendChild(claimsList(o,true)); if(o.stalls)wrap.appendChild(stallsClaims(o)); }
     else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
     else if (tool === 'ships') wrap.appendChild(officeShips());
     else if (tool === 'carts') wrap.appendChild(officeCarts());
