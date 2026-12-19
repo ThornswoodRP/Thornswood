@@ -110,6 +110,7 @@ function code(s) {
   yes('a party member two holds away is still on the list', mineA.length === 1);
   yes('with the form id the client needs to find their name tag',
       mineA[0].a === (0xff000002).toString(16));
+  yes('the party row has the exact profile id for the voice coordinates even when named Stranger', mineA[0].id === 102);
   // #7476: a name shows as Stranger until you are friends.
   yes('a name the marker can be called, Stranger while they are no friend', mineA[0].n === 'Stranger');
   yes('and where they actually are', mineA[0].p[0] === 90000);
@@ -240,6 +241,7 @@ function code(s) {
         f(bearing(0, 1000, 180)) === S);
   }
 
+  yes('the strip selects coordinates by profile rather than display name', /byProfile\[row\.id\]/.test(strip) && !/byProfile\[pid\]\.name/.test(strip));
   yes('the same room and somewhere else are told apart',
       /String\(them\.cell\) === String\(mine\.cell\)/.test(page));
   // #4474: and in words, not by colour alone.

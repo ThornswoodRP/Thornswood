@@ -71733,7 +71733,7 @@ module.exports = {
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
           if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
-          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
+          list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
@@ -71741,7 +71741,7 @@ module.exports = {
 
       var sig = list.map(function (r) {
         // The name too: a member who becomes a friend is named from then (#7476).
-        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        return r.a + ':' + r.id + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);

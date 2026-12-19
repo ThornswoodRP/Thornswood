@@ -250,25 +250,10 @@
       var row = where[i];
       var name = esc2(row.n || 'somebody');
 
-      /*
-        Match the server's row to the voice feed's by NAME, because the two
-        are keyed differently: the server's party list carries the form id the
-        plugin needs for the map marker, and the voice feed is keyed by
-        profile id. Names on this server are unique per character and the
-        alternative is a third table nobody needs.
-
-        Somebody the voice feed has not seen yet gets a name and no arrow,
-        which is honest: it says they are in your party and does not pretend
-        to know where.
-      */
-      var them = null;
-      for (var pid in byProfile) {
-        if (!Object.prototype.hasOwnProperty.call(byProfile, pid)) { continue; }
-        if (String(byProfile[pid].name || '') === String(row.n || '')) {
-          them = byProfile[pid];
-          break;
-        }
-      }
+      // The authenticated party row and position feed share the profile ID.
+      // Names are display strings and multiple members may be Stranger.
+      // An old server's row can still provide its own marker position.
+      var them = byProfile[row.id] || { pos: row.p, cell: row.c };
 
       if (!them || !them.pos || !mine || !mine.pos) {
         bits.push('<span style="margin:0 14px;color:' + STRIP_MUTED + '">' + name + '</span>');
