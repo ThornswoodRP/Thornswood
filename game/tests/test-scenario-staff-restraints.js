@@ -16,6 +16,18 @@ if (!w.loaded()) { t.done(w); } else {
   yes('staff can set precise minutes and seconds', /1 minute 30 seconds/.test(ask(staff, '/silence 2002 1m30s')) &&
       w.readPrivate('staff-restraints.json').silenced[2002].until > 0);
   yes('queued timed silence persists before confirmation', /Silenced/.test(ask(staff, '/silence 2002 30m')) && !!w.readPrivate('staff-restraints.json').silenced[2002]);
+  const staffMenu = () => w.mp().get(staff, 'thornswoodMenu');
+  const recordBefore = w.box().__thornswoodStaff.recentRecord(7);
+  yes('actual staff actions are read from the durable moderation record',recordBefore.rows.some(r=>r.did==='freeze'&&r.whoProfile===2002)&&recordBefore.rows.some(r=>r.did==='silence'&&r.whoProfile===2002));
+  ask(staff,'/menustaff record 7');
+  yes('proven staff can read records through the owner-only menu',staffMenu().record.rows.some(r=>r.did==='freeze')&&w.propertyDefinition('thornswoodMenu').isVisibleByNeighbors===false);
+  w.box().__thornswoodCharacter.recordActivity(target,'fish',3);ask(staff,'/menustaff characterrecord #2002');
+  yes('staff can read the actual online character record without sharing it by proximity',staffMenu().personalRecord.profile===2002&&staffMenu().personalRecord.data.fish===3);
+  ask(target,'/menustaff characterrecord #1001');
+  ask(target,'/menustaff record 7');
+  const otherView=w.mp().get(target,'thornswoodMenu');
+  yes('ordinary character cannot request a staff record',!otherView||(!otherView.record&&!otherView.personalRecord));
+  yes('invalid date ranges are bounded',!!w.box().__thornswoodStaff.recentRecord(10000).error);
   const book = w.readPrivate('staff-restraints.json'), until = book.silenced[2002].until;
   yes('hot reload retains the saved controls', w.reload() && !!w.box().__thornswoodStaff.state.frozen[2002] && w.box().__thornswoodStaff.state.silenced[2002].until === until);
   const before = w.toVoice.length;

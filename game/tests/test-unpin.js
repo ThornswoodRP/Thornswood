@@ -85,7 +85,7 @@ const PIECES = {
   // The line a post arrives on: a title and a body (#2554).
   postWords: 'function postWords(line) {',
   post: 'function post(parts, actorId, profileId, toProfile, isJob, exactWords) {',
-  board: 'function board(parts, actorId, profileId, toProfile) {',
+  board: 'function board(parts, actorId, profileId, toProfile, cmd) {',
   // What the wall shows, on the board's panel and on J (#1627).
   wallOf: 'function wallOf(hold, profileId) {',
   take: 'function take(parts, actorId, profileId, toProfile) {',
@@ -180,10 +180,14 @@ function boot(dir, eng) {
     // (#502) is game/tests/test-502-guard-board.js, the offices (#2551)
     // tests/test-2551-hold-offices.js.
     'function isGuard() { return false; }',
+    'function isStaffHere() { return false; }',
+    'function boardFee(hold, type, fallback) { return fallback; }',
+    'var boardFees = {};',
     'function isJarlOf() { return false; }',
     'function isStewardOf() { return false; }',
     'var boxes = loadPart(\'boxes\', {});',
     'var dropbox = loadPart(\'dropbox\', {});',
+    'var rideJourneys = loadPart(\'rideJourneys\', {});',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',
@@ -285,7 +289,7 @@ try {
       s.say(BOB, '/take', '2');
       const said = s.say(ALICE, '/unpin', '2');
       yes('U3 a job somebody has taken stays up', !s.notices().whiterun[1].down);
-      yes('U3 and the poster is told who has it', said.indexOf('Bob') !== -1);
+      yes('U3 and the poster is told it is taken', said.indexOf('taken') !== -1);
       yes('U3 and the taker still has it on their list',
           s.notices().whiterun[1].taken === BOB.pid);
     }
@@ -329,7 +333,7 @@ try {
           !shows(read, 'Clear the cellar') && !!s.notices().whiterun[1].down);
       yes('U6 and the list kept its gap rather than closing it',
           s.notices().whiterun.length === 3 && !!row(read, 3) && row(read, 3).name === 'Bob' &&
-          row(read, 3).taken === 'Cyrus' && row(read, 3).mine === true);
+          row(read, 3).taken === 'Taken' && row(read, 3).mine === true);
       yes('U6 and the register says who took it down',
           s.notices().whiterun[1].downBy === ALICE.pid);
     }
