@@ -7667,6 +7667,8 @@
       toProfile(profileId, 'That is your own job.');
       return true;
     }
+    var wait=n.questWait&&Number(n.questWait[profileId])||0;
+    if(wait>Date.now()){toProfile(profileId,'You can take it again in '+Math.ceil((wait-Date.now())/1000)+' seconds.');return true;}
     var who = 'somebody';
     try {
       var ap = mp.get(actorId, 'appearance');
@@ -7822,14 +7824,16 @@
     panel puts Put it back on the rows of the board you stand at, and J,
     which is read only, has none.
   */
-  function jobsOf(profileId) {
+  function jobsOf(profileId, includeWaiting) {
     var out = [];
     for (var hold in notices) {
       if (!Object.prototype.hasOwnProperty.call(notices, hold)) { continue; }
       var list = notices[hold];
       for (var i = 0; i < list.length; i++) {
         var n = list[i];
-        if (n.job && Number(n.taken) === Number(profileId) && !n.down) {
+        var active=n.job&&Number(n.taken)===Number(profileId)&&!n.down;
+        var waitUntil=includeWaiting&&n.job&&!n.down&&n.questWait&&Number(n.questWait[profileId])||0;
+        if (active || waitUntil>Date.now()) {
           // A job's title, reward and body (#2554); a letter and a haul keep their one line.
           var plain = !n.letter && !n.haul;
           out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1,
@@ -7837,7 +7841,9 @@
                      title: plain ? String(n.title || '') : '',
                      reward: plain ? (Math.floor(Number(n.pay)) || 0) : 0,
                      text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
-                     letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain) });
+                     letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain),
+                     position:boards[hold]&&boards[hold].pos,cell:boards[hold]&&boards[hold].cell,
+                     active:active,waitUntil:active?0:waitUntil });
         }
       }
     }
@@ -7847,6 +7853,7 @@
   /** Hand one back, so it does not sit dead on the board. */
   function dropJob(parts, actorId, profileId, toProfile) {
     var hold = boardHere(actorId);
+    if(parts[2] && parts[2]!==hold){toProfile(profileId,'Stand at the board you took it from.');return true;}
     if (!hold) {
       toProfile(profileId, 'Stand at the board you took it from.');
       return true;
@@ -7873,9 +7880,17 @@
       the board for somebody else, so it comes down.
     */
     if (n.haul) { return cancelHaul(hold, at, n, 'drop', actorId, profileId, toProfile); }
-    n.taken = 0;
-    n.takenName = null;
-    save();
+    var quests=g.__thornswoodQuests;
+    var seconds=quests&&quests.leaveSeconds?quests.leaveSeconds():0;
+    var previous={taken:n.taken,takenName:n.takenName,questWait:n.questWait};
+    n.taken=0;
+    n.takenName=null;
+    if(seconds>0){
+      var waits={},now=Date.now();
+      Object.keys(n.questWait||{}).forEach(function(pid){if(n.questWait[pid]>now)waits[pid]=n.questWait[pid];});
+      waits[profileId]=now+seconds*1000;n.questWait=waits;
+    }
+    if(save()===false){Object.assign(n,previous);toProfile(profileId,'Could not safely put that job back.');return true;}
     plog(profileId, 'gave a job back in', hold);
     toProfile(profileId, 'You put it back on the board.');
     refreshPanel(actorId);
@@ -10729,7 +10744,7 @@
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
-    boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
+    jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,

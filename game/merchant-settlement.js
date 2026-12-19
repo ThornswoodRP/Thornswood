@@ -669,7 +669,7 @@ function createSettlement(deps) {
         !Number.isSafeInteger(action.at)||action.at<=0||action.at>now())throw new Error('Commission metadata action cannot be verified.');
       var changed=action.kind==='reserve'?
         COMMISSION_STATE.reserve(state.commissions,human,action.job,action.terms,action.at):
-        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at);
+        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at,action.leaveSeconds);
       if(!changed.ok||!equal(canonical(changed.next),canonical(next.commissions)))
         throw new Error('Commission metadata transition cannot be verified.');
       return save(id,state,next,undefined,caller);

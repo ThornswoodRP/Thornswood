@@ -58,7 +58,7 @@ function createKillContracts(deps) {
           !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
       sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
-        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);if(!row.position)row.position=kept[3].slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -82,7 +82,7 @@ function createKillContracts(deps) {
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
       sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
+        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
