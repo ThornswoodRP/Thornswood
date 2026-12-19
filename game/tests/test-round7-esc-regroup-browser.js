@@ -200,4 +200,3 @@ C.evaluate(browser,expression,45000).then(function (rows) {
   rows.forEach(function (r) {console.log((r[1]?'PASS ':'FAIL ')+r[0]);});
   process.exitCode = rows.every(r=>r[1])?0:1;
 }).catch(function (e) {console.error(e); process.exitCode=1;});
-
