@@ -38,7 +38,7 @@ if (bannerVideo && bannerMotion) {
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1080px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:1320px)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -68,6 +68,29 @@ var here = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
 // cookie ageOk() reads (#4330, #5624). The same list as AGE_PAGES in
 // site/lib/pages.js, which site/tests/test-age-gate.js holds the same.
 var AGE_PAGES = { '/downloads': 1, '/join': 1 };
+
+/* The public header is cached. Ask for identity on this browser only. */
+(function publicSignIn() {
+  var box = document.getElementById('navAccount');
+  var link = document.getElementById('navSignIn');
+  if (!box || !link) return;
+  link.href = '/auth/discord?back=' + encodeURIComponent(here);
+  fetch('/api/hello', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (me) {
+    if (!me.name) return;
+    link.textContent = me.name;
+    if (me.admin || me.dev) link.href = '/hub';
+    else link.removeAttribute('href');
+    var out = document.createElement('button');
+    out.className = 'nav-sign-out';
+    out.type = 'button';
+    out.textContent = 'Sign out';
+    out.onclick = function () {
+      out.disabled = true;
+      fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); }, function () { out.disabled = false; });
+    };
+    box.appendChild(out);
+  }).catch(function () {});
+})();
 
 /* The open page's link in the top bar says so (#4127): aria-current="page"
    on the one link to where this is, and on no other. Only the breadcrumb
@@ -419,7 +442,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         '</div></div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galBy">By</label>' +
-        '<input type="text" id="galBy" maxlength="40" placeholder="a name for the caption" autocomplete="nickname" aria-describedby="galTerms">' +
+        '<select id="galBy" aria-describedby="galTerms">' + (who.credits || []).map(function (name) { return '<option value="' + esc(name) + '">' + esc(name) + '</option>'; }).join('') + '</select>' +
         '</div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galNote">Note<span class="gal-opt">optional</span></label>' +
@@ -1069,6 +1092,17 @@ window.addEventListener('pageshow', function (e) {
       if (dot) dot.className = 'dot';
     });
 });
+
+/* Refresh the status without reloading the gallery or news. */
+if (here === '/') {
+  var statusPending = false;
+  setInterval(function () {
+    if (document.hidden || statusPending) return;
+    statusPending = true;
+    request('/api/public/status').then(function (r) { return r.json(); })
+      .then(paintStatus).catch(function () {}).then(function () { statusPending = false; });
+  }, 5000);
+}
 
 /* The three live things on the front page, all of them honest about being
    empty rather than filled with something invented. */

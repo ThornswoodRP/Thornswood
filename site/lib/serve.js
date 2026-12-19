@@ -795,6 +795,10 @@ async function handle(req, res) {
   }
 
   // Everything the front page needs and nothing that is anybody's business.
+  if (route === '/api/public/status' && req.method === 'GET') {
+    return sendJson(res, 200, { status: { up: gameStatus.up, online: gameStatus.online, max: gameStatus.max || mostOnlineFallback(),
+      line: gameStatus.line, full: seatsFull(gameStatus) } });
+  }
   if (route === '/api/public' && req.method === 'GET') {
     const feed = publicJson(NEWS, { news: [] });
     // Installed launchers read the original full array. The website opts into
@@ -1815,6 +1819,15 @@ async function handle(req, res) {
     path and the single-file path stay the same. A short queue serialises the
     pending.json write so two rapid submits cannot drop an entry.
   */
+  function galleryCredits(id, name) {
+    if (!id) return [];
+    const row = jsonFile(LINKED, {})[id];
+    const roster = jsonFile(ROSTER, { who: {} }).who || {};
+    const ids = [...chars.doorIds(row, 'main'), ...chars.doorIds(row, 'dev')];
+    return [...new Set([name, ...ids.map((pid) => (roster[pid] || {}).name)]
+      .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
+  }
+
   if (p === '/api/gallery/submit' && req.method === 'POST') {
     // Who is asking. A hub member, or a launcher ticket verified the way the
     // door verifies it: read it, ask Discord for the standing, and hold it to
@@ -1847,7 +1860,15 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const by = (url.searchParams.get('by') || '').slice(0, 40);
+    let by = (url.searchParams.get('by') || '').slice(0, 80);
+    if (from === 'web' && discordId) {
+      const credits = galleryCredits(discordId, w.name);
+      if (!by) by = credits[0] || '';
+      if (!credits.includes(by)) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, why: 'credit', error: 'Choose your Discord name or one of your characters.' });
+      }
+    }
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
@@ -2102,6 +2123,7 @@ async function handle(req, res) {
       staff: !!w.dev,
       admin: !!w.admin,
       name: w.name || '',
+      credits: (w.play || w.member) ? galleryCredits(w.id, w.name) : [],
       asked: !(w.id && w.lookupFailed),
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
@@ -3617,8 +3639,8 @@ async function handle(req, res) {
         // nobody else's: a hub member without a staff role gets none.
         // With each account, the other accounts seen on one of its PCs in
         // the last 30 days (pcs.js), for staff only like the rest.
-        linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
-        records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
+        linked: w.admin ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
+        records: w.admin ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
         inbox: w.admin ? trimInbox(jsonFile(INBOX, []), Date.now()) : []
       });
@@ -3626,14 +3648,14 @@ async function handle(req, res) {
 
     /* The hub's Hold economy page (#3164): staff, the same as the page. */
     if (p === '/api/economy' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       return sendJson(res, 200, { keepDays: ECONOMY_KEEP_DAYS, servers: economyNow(Date.now()) });
     }
 
     /* The hub's Gold and trades page (#6270): staff, the same as the page.
        ?q= an account, a profile or a name; ?server= main or dev; ?flagged=1. */
     if (p === '/api/ledger' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       const u = new URL(req.url, 'http://x');
       const found = searchLedger(String(u.searchParams.get('q') || '').slice(0, 64),
         String(u.searchParams.get('server') || ''), u.searchParams.get('flagged') === '1', Date.now());
@@ -3690,6 +3712,8 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const ask = cleanTakeBackAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
+      if (!searchLedger(String(ask.pid), ask.server, false, Date.now()).rows.length)
+        return sendJson(res, 400, { error: 'This profile has no entries in the selected server ledger.' });
       const whoName = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 60);
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
@@ -3750,7 +3774,7 @@ async function handle(req, res) {
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       return sendJson(res, 200, staffRecords(Date.now()));
     }
 
@@ -3786,7 +3810,7 @@ async function handle(req, res) {
     */
     const staffHub = /^\/api\/staff\/(ban|unban|note|pk|unpk)$/.exec(p);
     if (staffHub && req.method === 'POST') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       // Undoing a PK is the admin role's alone (Patrick, 29 September).
       if (staffHub[1] === 'unpk' && !w.admin) {
         return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });

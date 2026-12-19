@@ -257,7 +257,7 @@ async def main():
     i = await press(g, p['nobody'], 'guard', True)
     yes('O1 somebody with no Jarl role is refused, and only they see it',
         len(i.response.said) == 1 and i.response.said[0][1] is True
-        and 'Only the Jarl of a hold' in i.response.said[0][0] and not i.response.views)
+        and 'Only staff or the Jarl of a hold' in i.response.said[0][0] and not i.response.views)
 
     i = await press(g, p['jarl'], 'steward', True)
     view = i.response.views[0] if i.response.views else None
@@ -271,7 +271,7 @@ async def main():
     yes('O2 the pick gives Proventus the role, with the reason in Discord\'s audit log',
         roles['Steward of Whiterun'] in p['pro'].roles
         and p['pro'].changes[-1] == ('add', 'Steward of Whiterun',
-                                     'Given by Balgruuf, Jarl of Whiterun, on the office panel'))
+                                     'Given by Balgruuf (Jarl of Whiterun) on the office panel'))
     yes('O2 says it to the Jarl, and to staff with who changed what',
         'Proventus holds the Steward of Whiterun role now.' in pick.response.said[0][0]
         and len(STAFF_SAID) == 1 and 'Balgruuf, Jarl of Whiterun, gave Proventus the Steward of Whiterun role' in STAFF_SAID[0]
@@ -295,7 +295,7 @@ async def main():
     yes('O3 and the pick takes it back, with the reason, and staff are told',
         roles['Steward of Whiterun'] not in p['pro'].roles
         and p['pro'].changes[-1] == ('remove', 'Steward of Whiterun',
-                                     'Taken by Balgruuf, Jarl of Whiterun, on the office panel')
+                                     'Taken by Balgruuf (Jarl of Whiterun) on the office panel')
         and 'took the Steward of Whiterun role from Proventus' in STAFF_SAID[-1])
     none = await press(g, p['jarl'], 'court', False)
     yes('O3 and with nobody holding it, it says so', 'Nobody holds the Whiterun Court role.' == none.response.said[0][0])
@@ -303,8 +303,14 @@ async def main():
     other = Interaction(g, p['jarl'])
     await bot.office_change(other, 'guard', 'Riften', p['pro'], True)
     yes('O4 the Jarl of Whiterun changes nothing of Riften\'s',
-        other.response.said[0][0] == 'Only the Jarl of Riften gives its offices.'
+        other.response.said[0][0] == 'Only staff or the Jarl of Riften gives its offices.'
         and roles['Guard of Riften'] not in p['pro'].roles)
+
+    staff = g.member('Moderator', [g.role('Moderator')])
+    staff_pick = await press(g, staff, 'guard', True)
+    yes('staff choose any hold', len(staff_pick.response.views[0].children[0].options) == len(bot.OFFICE_TOWNS))
+    await bot.office_change(Interaction(g, staff), 'guard', 'Riften', p['pro'], True)
+    yes('staff may give an office in another hold', roles['Guard of Riften'] in p['pro'].roles)
 
     p['pro'].roles.append(roles['Jarl of Whiterun'])
     twice = await press(g, p['jarl'], 'guard', True)
