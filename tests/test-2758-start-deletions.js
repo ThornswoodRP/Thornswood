@@ -99,6 +99,11 @@ try {
   yes('self deletion identifies only owned forms and preserves paid purse marks',
     J(taking).profiles.join() === String(P1) && J(taking).actors.join() === String(0xff00000a) &&
     J(marks).join() === String(P1) && J(receipt).submitted);
+  const unmarked = J(receipt);
+  unmarked.submitted = false;
+  put(receipt, unmarked);
+  await SL.takeCharacterDeletions(self, async () => { throw new Error('website unavailable'); });
+  yes('interrupted preparation recovers locally without requiring the site', J(receipt).submitted);
   SL.startDeletions(self, Date.now());
   yes('ordinary release deletes the desired save and leaves the other world form untouched',
     !fs.existsSync(path.join(forms, 'a.json')) && J(path.join(forms, 'b.json')).profileId === PY && J(taken).done.saves);

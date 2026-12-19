@@ -559,6 +559,19 @@ async function takeCharacterDeletions(dir, request) {
     r.actors.every((n) => n > 0xff000000 && n <= 0xffffffff) && typeof r.submitted === 'boolean';
   let receipt = fs.existsSync(receiptFile) ? read(receiptFile) : null;
   if (receipt && !valid(receipt)) throw new Error('deletion receipt is invalid');
+  // A stop after writing .taking but before marking the receipt is
+  // recoverable using the prior authenticated request and durable files
+  // even if the website is unavailable on the next server start.
+  if (receipt && !receipt.submitted && fs.existsSync(taking)) {
+    const existing = read(taking);
+    const marks = read(paidFile);
+    if (!ids(marks) || !receipt.paid.every((pid) => marks.includes(pid)) ||
+        JSON.stringify(existing.profiles) !== JSON.stringify(receipt.profiles) ||
+        JSON.stringify(existing.actors) !== JSON.stringify(receipt.actors)) throw new Error('incomplete deletion preparation');
+    receipt.submitted = true;
+    atomic(receiptFile, receipt);
+    return ['character deletion: recovered interrupted offline release'];
+  }
   const finished = receipt && receipt.submitted && !busy() ? receipt.profiles : [];
   const endpoint = new URL(String(door.site).replace(/\/+$/, '') + '/api/character-deletions');
   if (endpoint.protocol !== 'https:') throw new Error('deletion queue needs HTTPS');
@@ -572,8 +585,8 @@ async function takeCharacterDeletions(dir, request) {
   if (!queue || queue.ok !== true || !ids(queue.pending)) throw new Error('deletion queue answer is invalid');
   if (finished.length) { fs.unlinkSync(receiptFile); receipt = null; }
   if (receipt && receipt.submitted) return ['character deletion: waiting for existing register release'];
-  if ((!receipt || !fs.existsSync(taking)) && (busy() || !queue.pending.length)) return [];
-  if (!receipt || !fs.existsSync(taking)) {
+  if (busy() || !queue.pending.length) return [];
+  {
     const profiles = Array.from(new Set(queue.pending));
     const actors = new Set(), paid = new Set();
     const profileSet = new Set(profiles);
@@ -602,15 +615,9 @@ async function takeCharacterDeletions(dir, request) {
   const previous = fs.existsSync(paidFile) ? read(paidFile) : [];
   if (!ids(previous)) throw new Error('deleted purse marks are invalid');
   atomic(paidFile, Array.from(new Set(previous.concat(receipt.paid))));
-  // If stopped between this rename and the receipt mark, .taking is still
-  // present, since only the next line after this routine runs the release.
-  if (fs.existsSync(taking)) {
-    const existing = read(taking);
-    if (JSON.stringify(existing.profiles) !== JSON.stringify(receipt.profiles) ||
-        JSON.stringify(existing.actors) !== JSON.stringify(receipt.actors)) throw new Error('another release is taking');
-  } else {
-    atomic(taking, { profiles: receipt.profiles, actors: receipt.actors });
-  }
+  // The server-owned .taking is absent while preparing this receipt.
+  // Staff may write their separate request file at any time.
+  atomic(taking, { profiles: receipt.profiles, actors: receipt.actors });
   receipt.submitted = true;
   atomic(receiptFile, receipt);
   return ['character deletion: prepared ' + receipt.profiles.length + ' profile(s) for offline release'];
