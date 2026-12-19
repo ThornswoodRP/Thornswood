@@ -370,7 +370,7 @@ async function adminRoleOnly() {
     yes('the Gamemaster is staff and not an admin', r.status === 200 && r.j.me.dev === true && r.j.me.admin === false);
     r = await request(port2, 'POST', '/api/staff/unpk', modC, { id: ids.mira, profileId: 8203, why: 'made by mistake' });
     yes('Undo PK on the hub refuses the Gamemaster with a plain line, and nothing changes',
-        r.status === 403 && r.j.message === 'Only an admin can undo a PK.' && !pk2()['8203'].undone);
+        r.status === 403 && r.j.error === 'admins only' && !pk2()['8203'].undone);
     r = await request(port2, 'POST', '/api/staff/game/unpk', { 'X-Thornswood-Key': key2 },
                       { profileId: 8203, why: 'made by mistake', byProfileId: 8002, byName: 'Gamemaster' });
     yes('and so does the game\'s /unpk route, asking Discord itself',
@@ -623,7 +623,7 @@ async function adminRoleOnly() {
     r = await request(port, 'GET', '/api/all', staffC);
     yes('staff get the linked accounts and every record in the hub\'s page data',
         r.status === 200 && r.j.linked.length === 5 && r.j.records.notes[STAFF_D] && r.j.records.pk['2003']);
-    yes('the Linked accounts page is a staff page now, so every staff role reaches it', r.j.level.linked === 'staff');
+    yes('the Linked accounts page is admin only', r.j.level.linked === 'admin');
     r = await game('note', Object.assign({ profileId: 2002, name: 'Bjorn', text: 'keeps asking about the vault' }, by));
     yes('a note from the game answers ok and hands no notes back', r.status === 200 &&
         JSON.stringify(Object.keys(r.j).sort()) === '["ok"]');
@@ -636,9 +636,9 @@ async function adminRoleOnly() {
         noteReads === 2 && /function staffRecords[\s\S]*?jsonFile\(NOTES/.test(siteSrc) &&
         /function putNote[\s\S]*?jsonFile\(NOTES/.test(siteSrc));
     const recUses = siteSrc.split('staffRecords(Date.now())').length - 1;
-    yes('and hands the records only behind a staff role',
-        recUses === 2 && /records: w\.dev \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
-        /if \(!w\.dev\) return sendJson\(res, 403, \{ error: 'staff only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
+    yes('and hands the records only behind the admin role',
+        recUses === 2 && /records: w\.admin \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
+        /if \(!w\.admin\) return sendJson\(res, 403, \{ error: 'admins only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
     yes('the game server has no word that reads a note back',
         !/notes\.json/.test(STAFF_SRC || '') && !/'\/notes'/.test(STAFF_SRC || ''));
 

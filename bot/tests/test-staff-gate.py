@@ -83,6 +83,8 @@ GATED = (STAFF, TASKS)
 
 COMMANDS = {
     'close': STAFF,
+    'claim': STAFF,
+    'reopen': STAFF,
     'test-task': TASKS,
     # Read-only. The real callback's permitted and refused viewers are
     # exercised alongside forum setup in test-testing-channels.py.
@@ -92,7 +94,9 @@ COMMANDS = {
 # Persistent buttons and menus, by their custom_id. One ending in a colon is
 # the start of a family of them.
 BUTTONS = [
-    ('thornswood:close', STAFF),       # Close ticket, on every ticket
+    ('thornswood:close', STAFF),
+    ('thornswood:ticket:claim', STAFF),
+    ('thornswood:ticket:reopen', STAFF),       # Close ticket, on every ticket
     ('thornswood:ticket', ANYBODY),    # the ticket panel: one open, a cooldown
     ('thornswood:ticket:', ANYBODY),   # each ticket desk's panel (#3317), the same
     ('thornswood:hold:', ANYBODY),     # pick a hold: Member or staff, pick_hold
@@ -405,14 +409,15 @@ def world():
 
 def refusal_for(gate, guild, label=''):
     if gate == STAFF:
-        return 'Staff close these'
+        return 'Only staff can claim or reopen' if 'claim' in label or 'reopen' in label else 'Staff close these'
     return 'post test tasks'
 
 
 POINTS = entry_points()
 yes('/close, the Close ticket button and /test-task are what this runs',
     sorted(l for l, _, _ in POINTS) == sorted(
-        ['/close', '/test-task', 'the thornswood:close button']))
+        ['/close', '/claim', '/reopen', '/test-task', 'the thornswood:close button',
+         'the thornswood:ticket:claim button', 'the thornswood:ticket:reopen button']))
 
 for label, gate, run in POINTS:
     for roles in OUTSIDERS[gate]:

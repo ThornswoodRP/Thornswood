@@ -89,7 +89,7 @@ var AGE_PAGES = { '/downloads': 1, '/join': 1 };
       fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); }, function () { out.disabled = false; });
     };
     box.appendChild(out);
-  }).catch(function () {});
+  }).catch(function (e) { console.warn('Could not read public sign-in status', e); });
 })();
 
 /* The open page's link in the top bar says so (#4127): aria-current="page"
@@ -1112,7 +1112,7 @@ if (here === '/') {
     if (document.hidden || statusPending) return;
     statusPending = true;
     request('/api/public/status').then(function (r) { return r.json(); })
-      .then(paintStatus).catch(function () {}).then(function () { statusPending = false; });
+      .then(paintStatus).catch(function (e) { console.warn('Could not refresh online count', e); }).then(function () { statusPending = false; });
   }, 5000);
 }
 
