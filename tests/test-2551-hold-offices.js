@@ -414,7 +414,7 @@ function siteWith(opts) {
                  x: { jarl: ['whiterun'] } },
       jarlClash: [{ hold: 'riften', profiles: [31, 32], people: [{ id: 'C', name: 'Cy' }, { id: 'D', name: 'Di' }] },
                   { hold: 'narnia', profiles: [33] }],
-      people: [{ id: 'A', name: 'Ann', profiles: [11, 12] }, { id: 'B', name: 'Bo', profiles: [21, 22] }] });
+      people: [{ id: 'A', name: 'Ann', profiles: [11, 12], roles: ['Milk Drinker','Jarl of Whiterun'], patron: 'Milk Drinker' }, { id: 'B', name: 'Bo', profiles: [21, 22], roles: ['Playtester'], patron: '' }] });
     const sent = { requests: [], gets: [] };
     let answerWith = { ok: true, said: 'Bo holds Guard of Whiterun now.' };
     const fakeFs = {
@@ -472,6 +472,7 @@ function siteWith(opts) {
           same(box.__thornswoodOffices(21).steward, ['whiterun']));
       yes('D3 a profile the pass has not proved has none, though the list names it',
           box.__thornswoodOffices(22).steward.length === 0 && box.__thornswoodOfficesOnRecord(22).steward.join() === 'whiterun');
+      yes('owner facts carry only the proved character roles and Patron tier', same(box.__thornswoodOwnRoleFacts(11).roles,['Milk Drinker','Jarl of Whiterun']) && box.__thornswoodOwnRoleFacts(11).patron==='Milk Drinker' && !box.__thornswoodOwnRoleFacts(22) && !box.__thornswoodOwnRoleFacts(99) && !('account' in box.__thornswoodOwnRoleFacts(11)));
       const h = box.__thornswoodOfficeHolders('steward', 'whiterun');
       yes('D4 the holders of an office are one row an account, with every profile of it',
           h.length === 1 && h[0].account === 'B' && same(h[0].profiles.sort(), [21, 22]) &&

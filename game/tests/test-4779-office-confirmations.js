@@ -31,7 +31,7 @@ function rig() {
   // Opening asks for the view again (/pick refresh); that line is no press of an Office button.
   p.office = () => {
     if (!p.menu.isOpen()) p.menu.open();
-    p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office').click();
+    p.menu.openTab('staff-door');
     const pressed = p.sent.filter(l => l !== '/pick refresh');
     p.sent.length = 0; pressed.forEach(l => p.sent.push(l));
   };
@@ -56,13 +56,13 @@ function rig() {
   yes('a later single press cannot repeat an earlier send', p.sent.length === 1);
 }
 {
-  const p = rig(), evict = p.buttons('Evict')[0], confirm = p.buttons('Confirm');
-  evict.click(); confirm[0].click();
+  const p = rig(), evict = p.buttons('Evict')[0];
+  evict.click(); p.menu.openTab('staff-world'); var confirm=p.buttons('Confirm'); confirm[0].click();
   yes('another confirmation disarms the previous action', evict.textContent === 'Evict' && p.sent.length === 0);
-  confirm[1].click();
-  yes('only the current Office action stays armed', confirm[0].textContent === 'Confirm' && /Press again/.test(confirm[1].textContent));
+  p.menu.openTab('staff-company'); var company=p.buttons('Confirm')[0];company.click();
+  yes('only the current Office action stays armed', confirm[0].textContent === 'Confirm' && /Press again/.test(company.textContent));
   p.buttons('Drop')[0].click();
-  yes('an ordinary Office action disarms a pending confirmation', confirm[1].textContent === 'Confirm' && p.sent.length === 1);
+  yes('an ordinary Office action disarms a pending confirmation', company.textContent === 'Confirm' && p.sent.length === 1);
 }
 {
   const p = rig(), b = p.buttons('Evict')[0]; b.click();
@@ -74,14 +74,14 @@ function rig() {
   yes('an authoritative redraw cannot carry an armed action forward', p.sent.length === 0);
 }
 {
-  const p = rig(), b = p.buttons('Evict')[0], company = p.buttons('Confirm')[1]; b.click();
-  p.advance(4000); p.buttons('Confirm')[0].click();
+  const p = rig(), b = p.buttons('Evict')[0]; b.click();
+  p.advance(4000); p.menu.openTab('staff-world');p.buttons('Confirm')[0].click();
   const current = p.buttons('Press again to move the world to A landing')[0];
   p.advance(1001);
   yes('an old action timeout cannot disarm the newly armed action', !!current && /Press again/.test(current.textContent));
   current.click();
   yes('world confirmation still sends its displayed proposal identity', p.sent.join() === '/world confirm landing 25');
-  company.click(); company.click();
+  p.menu.openTab('staff-company'); const company=p.buttons('Confirm')[0];company.click(); company.click();
   yes('company confirmation still sends its displayed proposal identity', p.sent[1] === '/companyterms confirm 30');
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;
