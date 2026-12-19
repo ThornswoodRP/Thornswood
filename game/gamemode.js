@@ -35831,6 +35831,7 @@ module.exports = {
     if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
     if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
     return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
+      holdNames: HOLD_NAMES,
       rules: mode==='staff' ? rideRules : { fares:rideRules.fares, holds:{[hold]:rideRules.holds[hold] || null} },
       drivers: mode==='staff' ? RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) : [] };
   }
@@ -35850,6 +35851,8 @@ module.exports = {
       var key = parts[4];
       if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
       else if(op==='start' && stopByKey(key)) delete next.stopped[key];
+      else if(op==='hold-fares' && parts.length===7 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6])];
+      else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
       else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
         next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
       } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }

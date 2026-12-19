@@ -272,6 +272,20 @@ for (const kind of ['missing-death', 'throws-death', 'wrong-profile', 'runtime-d
   delete w.box().__thornswoodStaffState.frozen[1000];
 }
 
+// Staff controls, actual register write and authorization.
+w.say(BRENNA,'/ride staff all fares between 22 10 45 45');
+yes('I ordinary character cannot change staff fare settings', C.fare(WHITERUN,SOLITUDE)===20);
+w.say(ALDIS,'/ride staff all fares between 22 10 45 45');
+yes('I staff can set default fare and shares', C.fare(WHITERUN,SOLITUDE)===22 && view(ALDIS).rules.shares.between.join(',')==='10,45,45');
+w.say(ALDIS,'/ride staff all hold-fares whiterun 12 18');
+yes('I staff can set an explicit hold override', C.fare(WHITERUN,SOLITUDE)===18);
+w.say(ALDIS,'/ride staff all stop carriage:whiterun');
+yes('I stopping the driver removes their routes', C.destinations(WHITERUN).length===0);
+w.say(ALDIS,'/ride staff all start carriage:whiterun');
+yes('I restarting restores fare routes', C.fare(WHITERUN,SOLITUDE)===18);
+w.say(ALDIS,'/ride staff all hold-default whiterun');
+yes('I staff can revert a hold to default', C.fare(WHITERUN,SOLITUDE)===22);
+
 // ---------------------------------------------------------- G. restart --
 const kept = JSON.stringify(['whiterun', 'solitude', 'windhelm', 'ravenrock'].map(fares));
 const r = w.restart();

@@ -182,7 +182,14 @@
           '<button data-control="fares" data-key="'+k+'">Save</button></div>';
       });
       out+='<h3>Hold fare overrides</h3>';
-      Object.keys(values.holds).forEach(function(k){ out+='<div class="row">'+esc(k)+': '+esc(values.holds[k].join(' / '))+' gold</div>'; });
+      var holds=d.holdNames || {};
+      Object.keys(holds).forEach(function(k){
+        var override=values.holds[k], rate=override || [values.fares.within,values.fares.between];
+        out+='<div class="row"><span class="nm">'+esc(holds[k])+(override?'':' · Default')+'</span>'+
+          num(rate[0],'Same hold fare')+num(rate[1],'Another hold fare')+
+          '<button data-control="hold-fares" data-key="'+esc(k)+'">Save</button>'+
+          (override?'<button data-control="hold-default" data-key="'+esc(k)+'">Use default</button>':'')+'</div>';
+      });
       out+='<h3>Drivers</h3>';
       (d.drivers || []).forEach(function(driver){
         out+='<div class="row"><span class="nm">'+esc(driver.driver)+' · '+esc(driver.name)+'</span>'+
@@ -200,7 +207,7 @@
         if (op==='stop' || op==='start') {
           if (b.getAttribute('data-confirm')!=='yes') { b.setAttribute('data-confirm','yes'); b.textContent='Confirm '+op; return; }
         }
-        net(prefix+(key?' '+key:'')+(nums.length && op==='fares'?' '+nums.join(' '):''));
+        net(prefix+(key?' '+key:'')+(nums.length && (op==='fares' || op==='hold-fares')?' '+nums.join(' '):''));
       };
     });
   }
@@ -264,6 +271,7 @@
       if (!data || !data.open) { close(); return; }
       var showingControl = data.mode === 'staff' || data.mode === 'steward';
       if (shown) { draw(); return; }
+      if(showingControl && window.thornswoodMenu && window.thornswoodMenu.isOpen()) window.thornswoodMenu.close();
       tell(showingControl ? 'wants-control' : 'wants');
     }
   };
