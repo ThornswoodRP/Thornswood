@@ -163,6 +163,10 @@ link, and the old line goes.
   traders' prices, and all of it works again once the role is back.**
   (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
   [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
+- **A guild trader's buy price and what one sale takes from its purse have
+  no ceiling, so one price list can empty a trader in a sale, and the
+  merchants page says so.** (dec_i6JpUzMtUupsU5xjIvXvIw) 6 Dec 2026,
+  [#4815](https://github.com/ThornswoodRP/Thornswood/issues/4815#issuecomment-7473599887).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).

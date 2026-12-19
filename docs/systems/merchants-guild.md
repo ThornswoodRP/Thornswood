@@ -61,6 +61,11 @@ changes only when they buy and sell, the way a person's purse does.
 They do not mint. They do not receive the starting 40. An empty
 purse refuses a buy. An empty shelf refuses a sale.
 
+Nothing caps what a trader pays (Patrick, 6 Dec 2026, #4815). A price
+list that is the only one at a hold for an item sets that hold's price,
+so one high line can empty a trader's purse in a single sale. Other
+books' lists for the same item at that hold average it down.
+
 They start with gold and no goods. Stock is what they have bought.
 The quests they give are on [Custom quests](quests.md). A supply
 quest pays out of this same purse. A scene quest does not. Its gold
