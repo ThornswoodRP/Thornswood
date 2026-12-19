@@ -511,8 +511,7 @@ move it or pick it up, the same keys as furniture indoors. Anybody may
 lie on it. It rests as a bedroll where nobody holds a roof over it, 22
 an hour and 38 with a fire in reach (see
 [Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
-that is a staff press in the staff log. The next server restart takes
-every bedroll laid on the road out of the world, and the item with it.
+that is a staff press in the staff log. The lifetime of a bedroll follows its own expiry clock across server restarts. Staff can set its lifetime for future placements; the default is eight hours. The owner sees the countdown and can pick it up before expiry.
 
 ## A shop
 
