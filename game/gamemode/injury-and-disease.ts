@@ -1503,6 +1503,8 @@
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
     rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
+    var trade = g.__thornswoodTrade;
+    if (trade && trade.interrupted) { trade.interrupted(actorId); }
     showDown(actorId, true);
     redraw(actorId);
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
