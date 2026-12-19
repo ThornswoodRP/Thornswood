@@ -160,17 +160,10 @@
     } else if (d.mine) {
       out += '<div class="tabs"><button data-do="tab" data-tab="wares" class="'+(tab==='wares'?'selected':'')+'">On your stall</button><button data-do="tab" data-tab="visitors" class="'+(tab==='visitors'?'selected':'')+'">Visitors and sales</button><button data-do="tab" data-tab="rent" class="'+(tab==='rent'?'selected':'')+'">The stall</button></div>';
       if (tab === 'visitors') {
-<<<<<<< HEAD
         (d.activity || []).slice().reverse().forEach(function (a) { out += '<div class="row"><span class="nm">'+esc(a.name)+' Â· '+esc(a.text)+'</span><span>'+esc(new Date(a.at).toLocaleString())+'</span></div>'; });
         if (!(d.activity || []).length) { out += '<p class="none">No visits or sales yet.</p>'; }
       } else if (tab === 'rent') {
         out += '<h3>The stall</h3><div class="note">Given by '+esc(d.givenBy||'the Steward (name unavailable)')+'</div><div class="row">Rent '+esc(d.rent || 0)+' gold a week<span class="nm" data-clock></span>'+(d.rent ? '<button data-do="payrent">Pay rent</button>' : '')+'</div>';
-=======
-        (d.activity || []).slice().reverse().forEach(function (a) { out += '<div class="row"><span class="nm">'+esc(a.name)+' · '+esc(a.text)+'</span><span>'+esc(new Date(a.at).toLocaleString())+'</span></div>'; });
-        if (!(d.activity || []).length) { out += '<p class="none">No visits or sales yet.</p>'; }
-      } else if (tab === 'rent') {
-        out += '<h3>The stall</h3><div class="row">Rent '+esc(d.rent || 0)+' gold a week<span class="nm" data-clock></span>'+(d.rent ? '<button data-do="payrent">Pay rent</button>' : '')+'</div>';
->>>>>>> codex/round7-stalls
         out += '<button data-do="letgo">Let the stall go</button>';
       } else {
       out += '<h3>On your stall (' + esc(String(lines.length)) + ' of ' + esc(String(d.max || 24)) + ' lines)</h3>';
@@ -217,11 +210,7 @@
       for (var j = 0; j < lines.length; j++) {
         var w = lines[j];
         out += '<div class="row" data-row-key="line:' + esc(w.n) + '"><span class="nm">' + esc(w.count > 1 ? w.count + ' ' : '') + esc(w.what) +
-<<<<<<< HEAD
           ', ' + esc(w.words) + ' a piece' + (w.price && w.price.goods ? ' Â· You carry ' + esc(w.carried || 0) : '') + '</span><span class="tools">' +
-=======
-          ', ' + esc(w.words) + ' a piece' + (w.price && w.price.goods ? ' · You carry ' + esc(w.carried || 0) : '') + '</span><span class="tools">' +
->>>>>>> codex/round7-stalls
           (w.count > 1 ? '<input class="n" id="' + ID + '-buy-' + esc(w.n) + '" aria-label="Count to buy" placeholder="1">' : '') +
           '<button class="go" data-do="buy" data-n="' + esc(w.n) + '"' + '' + '>Buy</button>' +
           '</span></div>';

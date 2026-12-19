@@ -1559,6 +1559,10 @@
     });
 
     list(o.stewardOf).forEach(function (h) {
+      var fares=el('div','card');
+      fares.appendChild(el('div','name',town(h)+' carriage fares'));
+      officeRow(fares,'','',[officeButton('Set fares','/ride steward '+String(h.hold))]);
+      wrap.appendChild(fares);
       officeHeld(wrap, 'Steward of ' + town(h), 'The Jarl of ' + town(h) + ' made you its Steward. You end claims and ' +
         'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
     });
@@ -1586,6 +1590,12 @@
     if(o.steward&&o.buildings)wrap.appendChild(claimsList(o,false));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
     if (legacy && o.ships) wrap.appendChild(officeShips());
+    if (legacy && o.staff) {
+      var transport=el('div','card');
+      transport.appendChild(el('div','name','Carriages and ferries'));
+      officeRow(transport,'','',[officeButton('Fares and drivers','/ride staff all')]);
+      wrap.appendChild(transport);
+    }
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
     if (legacy && o.carts) wrap.appendChild(officeCarts());
     if (o.steward) wrap.appendChild(officeBoards(o.boards,!!o.staff));

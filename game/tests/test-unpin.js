@@ -187,6 +187,7 @@ function boot(dir, eng) {
     'function isStewardOf() { return false; }',
     'var boxes = loadPart(\'boxes\', {});',
     'var dropbox = loadPart(\'dropbox\', {});',
+    'var rideJourneys = loadPart(\'rideJourneys\', {});',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',

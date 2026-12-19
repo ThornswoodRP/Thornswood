@@ -303,6 +303,8 @@ try {
   const live = w.timers.filter(function (t) { return t.live; });
   yes('W11 it sails for as long as staff gave the route, and the clock waits for it', !!sail && sail.at === 2000000 && sail.arriveAt === 2000000 + 90 * 60000 &&
       live.length === 1 && live[0].ms === 60 * 60 * 1000);
+  yes('W11 origin panel tracks the actual sailing deadline', w.view(ACT.a).outbound.length===1 &&
+      w.view(ACT.a).outbound[0].dueMs===90*60000 && w.view(ACT.a).outbound[0].voyageMs===90*60000);
   w.fire();
   yes('W12 an hour in, it is still at sea and the clock waits again', !!w.disk().cargo.holds['ship-1'].sailing && w.timers.filter(function (t) { return t.live; }).length === 1);
   w.clock.now = sail.arriveAt;

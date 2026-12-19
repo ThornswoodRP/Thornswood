@@ -639,7 +639,7 @@ for (const at of Object.keys(WRITERS)) {
     if (code.slice(Math.max(0, mc.index - 9), mc.index) === 'function ') { continue; }
     cuts.push(mc[1].trim());
   }
-  yes('payFare\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
+  yes('both journey paths pass a ride fare to payFare', callers.join(',') === 'price,price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
   yes('goldCut\'s seven callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
       'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
