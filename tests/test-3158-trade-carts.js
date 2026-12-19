@@ -422,6 +422,10 @@ try {
       w.disk().cargo.holds['cart-1'].sailing.to === 'whiterun');
   w.say(ACT.staff, '/cart staff');
   yes('W27 staff see it on the road', w.view(ACT.staff).onRoad.length === 1 && w.view(ACT.staff).onRoad[0].id === 'cart-1');
+  const routeRows = w.view(ACT.staff).inForce.routes;
+  yes('W27 staff see the historical route total after the cart has left on a different road',
+      routeRows.find(function (r) { return r.from === 'whiterun' && r.to === 'riften'; }).raids === 1 &&
+      routeRows.find(function (r) { return r.from === 'riften' && r.to === 'whiterun'; }).raids === 0);
   w.say(ACT.staff, '/cart bring cart-1');
   yes('W28 and bring it in at its stop', w.disk().cargo.holds['cart-1'].port === 'whiterun' && w.disk().cargo.holds['cart-1'].sailing === null);
 
