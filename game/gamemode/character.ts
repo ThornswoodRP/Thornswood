@@ -843,6 +843,7 @@
         server has them. In the world every pick is already sent and in tree.
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
+      starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       perks: P.perks(s),
       /*
@@ -2059,6 +2060,54 @@
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
+  function starterGoods(kind, prof, half) {
+    return (kind === 'class' ? starterClassGoods[prof] : starterProfessionGoods[prof] || starterProfessionGoods[half]) || [];
+  }
+  function starterRobe(actorId) {
+    return typeof raceOf === 'function' && raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+  }
+
+  // The Review page can change its soft picks without writing server state;
+  // send the actual grant catalog only during creation. No kit is issued here.
+  function starterKitCatalog(actorId) {
+    var clothing = g.__thornswoodChargen;
+    var spoils = g.__thornswoodSpoils;
+    var farm = g.__thornswoodFarming;
+    var property = g.__thornswoodProperty;
+    function describe(goods) {
+      return goods.map(function (entry) {
+        var name = entry.name;
+        // The two petty gems share a display name in the generated name table.
+        if (!name && entry.item === '2e4e3:Skyrim.esm') name = 'Filled Petty Soul Gem';
+        if (!name && property && property.baseItemName) name = property.baseItemName(idOf(entry.item));
+        return { item: entry.item, name: name || entry.item, count: entry.count };
+      });
+    }
+    function tool(key) {
+      if (typeof toolFor !== 'function') return [];
+      var found = toolFor(key);
+      return found ? [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }] : [];
+    }
+    var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
+    var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
+    if (gold) basics.unshift({ item: mp.getDescFromId(spoils.GOLD), name: 'Gold', count: gold });
+    var classes = {}, professions = {};
+    for (var cls in P.TABLE.classes) {
+      var goods = starterGoods('class', cls);
+      if (cls === 'farmer' && farm && farm.startingSeedGoods) goods = goods.concat(farm.startingSeedGoods());
+      classes[cls] = tool(cls).concat(describe(goods));
+    }
+    for (var prof in P.TABLE.professions) {
+      if (prof === 'mage') {
+        professions.mage = describe([{ item: starterRobe(actorId), count: 1 }]);
+        continue;
+      }
+      for (var half of P.halvesOf(prof)) {
+        professions[half] = tool(prof).concat(describe(starterGoods('profession', prof, half)));
+      }
+    }
+    return { basics: basics, gold: gold, classes: classes, professions: professions };
+  }
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -2331,6 +2380,9 @@
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -2449,13 +2501,14 @@
       }
     }
 
-    let goods = about === 'class' ? starterClassGoods[st.cls] :
-                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    let goods = about === 'class' ? starterGoods('class', st.cls) :
+                  about === 'profession' ? starterGoods('profession', st.prof, st.half) : [];
+    if (!goods.length) goods = null;
     const choseMage = about === 'profession' && st.prof === 'mage';
     if (goods || choseMage) {
       try {
         if (choseMage) {
-          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robe = starterRobe(actorId);
           const robeId = idOf(robe);
           const inventory = mp.get(actorId, 'inventory');
           if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
@@ -2540,7 +2593,10 @@
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
     // a new sent, so the client's script draws it and opens the panel (#1730).
-    writeState(actorId, stateOf(actorId), true);
+    var state = stateOf(actorId);
+    if (g.__thornswoodChargen && g.__thornswoodChargen.isChoosing(actorId))
+      state = P.creationPoints(state);
+    writeState(actorId, state, true);
   }
 
   /*

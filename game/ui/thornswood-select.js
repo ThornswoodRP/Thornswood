@@ -155,6 +155,8 @@
     '#ts-select .line{display:none;text-align:center;padding:34px 44px 10px}',
     '#ts-select .line .place{font-size:40px;color:#f6e9c8;line-height:1.15}',
     '#ts-select .line .why{font-size:16px;line-height:1.55;color:rgba(228,217,191,.72);margin:14px auto 0;max-width:680px}',
+    '#ts-select .capacity,#ts-select .eta{font-size:16px;color:#e9d19b;text-align:center;padding:8px 12px}',
+    '#ts-select .capacity.full{border-top:1px solid rgba(198,170,109,.55);border-bottom:1px solid rgba(198,170,109,.55);background:rgba(120,40,30,.35)}',
     '#ts-select.waiting .line{display:block}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
@@ -266,9 +268,9 @@
     '<div class="panel">' +
       '<div class="head"><div><div class="eyebrow">Thornswood</div><div class="title">Who are you today?</div></div>' +
       '<div class="count"></div></div>' +
-      '<div class="ended"></div>' +
+      '<div class="ended"></div><div class="capacity" style="display:none"></div>' +
       '<div class="list"></div>' +
-      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="why"></div>' +
+      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div><div class="why"></div>' +
         '<div class="turnrow"><button class="btn2 turn" type="button">Join now</button></div>' +
         '<div class="otherrow" style="display:none"><button class="btn2 other" type="button">Choose another character</button></div></div>' +
       '<div class="foot"><div class="status"></div>' +
@@ -817,6 +819,34 @@
     return n + (t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th');
   }
   var elPlace = root.querySelector('.line .place');
+  var elCapacity = root.querySelector('.capacity');
+  var elEta = root.querySelector('.line .eta');
+  var etaUntil = 0, etaClock = 0;
+  function capacity(info) {
+    if (!elCapacity || !info || !Number(info.cap || info.publicCap || info.max)) return;
+    var publicCap = Number(info.cap || info.publicCap || info.max);
+    var staff = Number(info.staffNow) || 0, staffMax = Number(info.staffCap) || 0;
+    var publicNow = Math.max(0, (Number(info.now) || 0) - staff);
+    elCapacity.textContent = (info.full === true || publicNow >= publicCap ? 'World full · ' : '') +
+      publicNow + ' of ' + publicCap + ' online' + (staffMax ? ' · Staff ' + staff + ' of ' + staffMax : '');
+    elCapacity.className = 'capacity' + (info.full === true || publicNow >= publicCap ? ' full' : '');
+    elCapacity.style.display = '';
+  }
+  function setEta(seconds) {
+    if (!elEta) return;
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    etaUntil = Number(seconds) > 0 ? Date.now() + Number(seconds) * 1000 : 0;
+    function tick() {
+      var left = Math.ceil((etaUntil - Date.now()) / 1000);
+      elEta.textContent = left > 0 ? 'About ' + Math.floor(left / 60) + ' min ' + (left % 60) + ' s until your turn' : 'Wait estimate unavailable';
+    }
+    tick();
+    if (etaUntil) etaClock = setInterval(tick, 1000);
+  }
+  function clearEta() {
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    if (elEta) elEta.textContent = '';
+  }
   var elWhy = root.querySelector('.line .why');
   var elTitle = root.querySelector('.title');
   var KEEP_OPEN = 'You do not need to do anything while you wait: just keep the game open. ' +
@@ -830,6 +860,7 @@
   }
   /* Their turn: Join now, with the seconds the server holds the seat. */
   function turn(secs) {
+    clearEta();
     var until = Date.now() + Math.max(0, Number(secs) || 60) * 1000;
     var first = !turnUntil;
     if (!turnUntil || until < turnUntil) turnUntil = until;   // the server's clock wins
@@ -862,6 +893,7 @@
   function lineSays(what) {
     frontHere();
     what = what || {};
+    capacity(what);
     if (!waiting) {
       waiting = true;
       sent = true;
@@ -872,6 +904,7 @@
     }
     if (Number(what.id) > 0 && !picked) picked = Number(what.id);
     if (Number(what.place) > 0) {
+      setEta(what.eta);
       if (turnUntil) turnOff();   // back in line: the turn is over
       // Place against how many are waiting, both from the server, redrawn
       // each time either moves (Patrick, 29 Sep: the place against the
@@ -1230,8 +1263,14 @@
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
     close: function () { root.className = 'gone'; },
+    stopMusic: function () {
+      if (!audio) return;
+      try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }
+      audio = null;
+    },
     // The front's answer to 'select:want' (#481): a seat, or wait in line.
     go: go,
+    capacity: capacity,
     line: lineSays
   };
   fit();

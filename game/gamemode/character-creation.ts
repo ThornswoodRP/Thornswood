@@ -333,6 +333,17 @@ const SHIFT = CHARGEN.shift;
  * the shift. See dressForRace, beside giveShift. */
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
+function startingProvisions() {
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+}
+
+// The same plain outfit and provisions granted by beginAppearance and giveShift.
+function startingBasics(actorId) {
+  const race = typeof raceOf === 'function' ? raceOf(actorId) : '';
+  const clothes = race.includes('riekling') && RIEKLING_SHIFT.length ? RIEKLING_SHIFT : SHIFT;
+  return clothes.map(([item, count]) => ({ item, count })).concat(startingProvisions());
+}
+
 /* Nine towns, each with the inn a new arrival wakes up in. The one table left
  * of the sixteen trades and their kits. The class, the profession and the
  * half are the character block's (progression, further down), and nothing is
@@ -925,6 +936,7 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
   activateHallDoor: activateHallDoor,
@@ -1307,7 +1319,7 @@ function beginAppearance(actorId) {
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
   try {
-    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    const provisions = startingProvisions();
     if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
   } catch (err) {
     log('chargen', actorId.toString(16), 'could not give starting provisions:', err);

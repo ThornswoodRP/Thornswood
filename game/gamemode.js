@@ -4809,6 +4809,17 @@ const SHIFT = CHARGEN.shift;
  * the shift. See dressForRace, beside giveShift. */
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
+function startingProvisions() {
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+}
+
+// The same plain outfit and provisions granted by beginAppearance and giveShift.
+function startingBasics(actorId) {
+  const race = typeof raceOf === 'function' ? raceOf(actorId) : '';
+  const clothes = race.includes('riekling') && RIEKLING_SHIFT.length ? RIEKLING_SHIFT : SHIFT;
+  return clothes.map(([item, count]) => ({ item, count })).concat(startingProvisions());
+}
+
 /* Nine towns, each with the inn a new arrival wakes up in. The one table left
  * of the sixteen trades and their kits. The class, the profession and the
  * half are the character block's (progression, further down), and nothing is
@@ -5401,6 +5412,7 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
   activateHallDoor: activateHallDoor,
@@ -5783,7 +5795,7 @@ function beginAppearance(actorId) {
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
   try {
-    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    const provisions = startingProvisions();
     if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
   } catch (err) {
     log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
@@ -13228,6 +13240,7 @@ log('gamemode loaded:',
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
+    var lastSeats = '';
 
     globalThis.__thornswoodOnlineWriter = setInterval(function () {
       var n = 0;
@@ -13309,17 +13322,22 @@ log('gamemode loaded:',
       // And how many wait at the menu, and whether somebody picking now would
       // wait too, from the seats block (#481): the menu reads full to decide
       // between joining and taking a place in line, the site to say so.
-      var line = 0, full = false;
+      var line = 0, full = false, publicCap = 0, staffNow = 0, staffCap = 0;
       try {
         var seatsNow = globalThis.__thornswoodSeats ? globalThis.__thornswoodSeats.status() : null;
         line = seatsNow ? Number(seatsNow.line) || 0 : 0;
         full = !!(seatsNow && seatsNow.full);
+        publicCap = seatsNow ? Number(seatsNow.publicCap) || 0 : 0;
+        staffNow = seatsNow ? Number(seatsNow.staffNow) || 0 : 0;
+        staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
+      var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
       if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
-          line === lastLine && full === lastFull) return;
+          line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full
+          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full,
+          publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
         onlineFailed = sayWriteFailed(onlineFile, e, onlineFailed);
@@ -13331,6 +13349,7 @@ log('gamemode loaded:',
       lastMax = max;
       lastLine = line;
       lastFull = full;
+      lastSeats = seatKey;
     }, 2000);
 
     console.log('[thornswood] online count published at ' + onlineFile);
@@ -17076,6 +17095,17 @@ log('gamemode loaded:',
       var p = Number(online[i] && online[i].profileId) || 0;
       if (p) { here[p] = online[i].actorId; }
     }
+    // Observe completed departures for a queue estimate. No guessed wait
+    // is shown until the server has observed at least two public departures.
+    if (!Array.isArray(state.departures)) state.departures = [];
+    for (var departed in state.seated) {
+      if (own(state.seated, departed) && here[departed] === undefined && !holds(Number(departed)))
+        state.departures.push(now);
+    }
+    state.departures = state.departures.filter(function (at) { return now - at <= 3600000; }).slice(-60);
+    var lastDeparture = state.departures[state.departures.length - 1];
+    var interval = state.departures.length > 1 ?
+      Math.max(1000, (lastDeparture - state.departures[0]) / (state.departures.length - 1)) : 0;
     var lists = [state.seated, state.waiting, state.refused, state.out];
     for (var l = 0; l < lists.length; l++) {
       for (var k in lists[l]) {
@@ -17203,7 +17233,9 @@ log('gamemode loaded:',
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length });
+        how.line(we.p, { place: t + 1, of: state.line.length,
+          now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
+          eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }
     }
 
@@ -17250,7 +17282,8 @@ log('gamemode loaded:',
     }
 
     out.seated = total;
-    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0) };
+    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0),
+      publicCap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra };
     return out;
   }
 
@@ -19246,6 +19279,36 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.points = (Number(s.points) || 0) + 5;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill)) return no('no such sub-skill');
+    var keys = skill === 'all' ? Object.keys(s.tree || {}) : [skill];
+    var refunded = 0;
+    keys.forEach(function (key) {
+      if (!treeSkill(key)) return;
+      var have = Number(s.tree[key]) || 0;
+      var movable = Math.max(0, have - placedIn(s, key));
+      var take = skill === 'all' ? movable : Math.min(1, movable);
+      if (!take) return;
+      s.tree[key] = have - take;
+      refunded += take;
+    });
+    if (!refunded) return no('there are no unplaced points to take back');
+    s.points += refunded;
+    return yes(s);
+  }
+
   // ------------------------------------------------------------- the book --
 
   /** The spell by name, case and spacing as the person typed it, or null. */
@@ -19875,6 +19938,7 @@ log('gamemode loaded:',
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
+    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -23341,12 +23405,21 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
+  function startingSeedGoods() {
+    var t = tuning();
+    return startingSeedCrops().map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
   function giveSeeds(actorId) {
     var t = tuning();
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
+    for (var d of startingSeedCrops()) {
       if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
         given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
@@ -23528,7 +23601,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     // The look of the sown plots, looked at again (#7472): the timer's work,
     // for a harness to run without waiting on it.
     lookAgain: lookAgain,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
     // For the property block's /claim (#2250): is this id a crop plot, and is
@@ -36353,6 +36426,14 @@ module.exports = {
   */
   var purseRefusalSaid = Object.create(null);
 
+  // A read-only account eligibility preview for character creation.
+  function startingPurse(actorId) {
+    try {
+      if (mp.get(actorId, PURSE_PROPERTY)) return PURSE;
+      return accountPaid(actorId).paid === false ? PURSE : 0;
+    } catch (e) { return 0; }
+  }
+
   function purse(actorId) {
     try {
       if (mp.get(actorId, PURSE_PROPERTY)) { return false; }
@@ -36403,7 +36484,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
@@ -46276,6 +46357,7 @@ return module.exports;
         server has them. In the world every pick is already sent and in tree.
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
+      starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       perks: P.perks(s),
       /*
@@ -47492,6 +47574,54 @@ return module.exports;
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
+  function starterGoods(kind, prof, half) {
+    return (kind === 'class' ? starterClassGoods[prof] : starterProfessionGoods[prof] || starterProfessionGoods[half]) || [];
+  }
+  function starterRobe(actorId) {
+    return typeof raceOf === 'function' && raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+  }
+
+  // The Review page can change its soft picks without writing server state;
+  // send the actual grant catalog only during creation. No kit is issued here.
+  function starterKitCatalog(actorId) {
+    var clothing = g.__thornswoodChargen;
+    var spoils = g.__thornswoodSpoils;
+    var farm = g.__thornswoodFarming;
+    var property = g.__thornswoodProperty;
+    function describe(goods) {
+      return goods.map(function (entry) {
+        var name = entry.name;
+        // The two petty gems share a display name in the generated name table.
+        if (!name && entry.item === '2e4e3:Skyrim.esm') name = 'Filled Petty Soul Gem';
+        if (!name && property && property.baseItemName) name = property.baseItemName(idOf(entry.item));
+        return { item: entry.item, name: name || entry.item, count: entry.count };
+      });
+    }
+    function tool(key) {
+      if (typeof toolFor !== 'function') return [];
+      var found = toolFor(key);
+      return found ? [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }] : [];
+    }
+    var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
+    var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
+    if (gold) basics.unshift({ item: mp.getDescFromId(spoils.GOLD), name: 'Gold', count: gold });
+    var classes = {}, professions = {};
+    for (var cls in P.TABLE.classes) {
+      var goods = starterGoods('class', cls);
+      if (cls === 'farmer' && farm && farm.startingSeedGoods) goods = goods.concat(farm.startingSeedGoods());
+      classes[cls] = tool(cls).concat(describe(goods));
+    }
+    for (var prof in P.TABLE.professions) {
+      if (prof === 'mage') {
+        professions.mage = describe([{ item: starterRobe(actorId), count: 1 }]);
+        continue;
+      }
+      for (var half of P.halvesOf(prof)) {
+        professions[half] = tool(prof).concat(describe(starterGoods('profession', prof, half)));
+      }
+    }
+    return { basics: basics, gold: gold, classes: classes, professions: professions };
+  }
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -47764,6 +47894,9 @@ return module.exports;
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -47882,13 +48015,14 @@ return module.exports;
       }
     }
 
-    let goods = about === 'class' ? starterClassGoods[st.cls] :
-                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    let goods = about === 'class' ? starterGoods('class', st.cls) :
+                  about === 'profession' ? starterGoods('profession', st.prof, st.half) : [];
+    if (!goods.length) goods = null;
     const choseMage = about === 'profession' && st.prof === 'mage';
     if (goods || choseMage) {
       try {
         if (choseMage) {
-          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robe = starterRobe(actorId);
           const robeId = idOf(robe);
           const inventory = mp.get(actorId, 'inventory');
           if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
@@ -47973,7 +48107,10 @@ return module.exports;
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
     // a new sent, so the client's script draws it and opens the panel (#1730).
-    writeState(actorId, stateOf(actorId), true);
+    var state = stateOf(actorId);
+    if (g.__thornswoodChargen && g.__thornswoodChargen.isChoosing(actorId))
+      state = P.creationPoints(state);
+    writeState(actorId, state, true);
   }
 
   /*
