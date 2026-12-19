@@ -617,6 +617,6 @@ $docsText = Get-Content -LiteralPath (Join-Path $Repo 'scripts\deploy\Deploy-Doc
 Yes 'Deploy-Docs still hash-compares server.js and the public files on the box' (
     $docsText.Contains('(Get-FileHash -LiteralPath ''$rootWin\server.js'' -Algorithm SHA256 -EA SilentlyContinue).Hash') -and
     $docsText.Contains('(Get-FileHash -LiteralPath `$_.FullName -Algorithm SHA256 -EA SilentlyContinue).Hash') -and
-    $docsText.Contains('if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)'))
+    $docsText.Contains('if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)'))
 
 Done

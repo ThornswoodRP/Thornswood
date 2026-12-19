@@ -42,6 +42,18 @@ if ($start -lt 0 -or $end -le $start) {
     exit 1
 }
 $lines = $text.Substring($start, $end + $endMark.Length - $start)
+# Those lines send the stamped privacy rows in place of the app's copy
+# (#8195) through Get-SentFile, lifted here as Deploy-Docs has it.
+$fnStart = $text.IndexOf('function Get-SentFile(')
+$fnEnd = if ($fnStart -ge 0) { $text.IndexOf("`n}", $fnStart) } else { -1 }
+yes 'Deploy-Docs.ps1 picks each public file through Get-SentFile' ($fnStart -ge 0 -and $fnEnd -gt $fnStart -and $lines.Contains('Get-SentFile'))
+if ($fnStart -lt 0 -or $fnEnd -le $fnStart) {
+    Write-Host ''
+    Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
+    exit 1
+}
+. ([ScriptBlock]::Create($text.Substring($fnStart, $fnEnd + 2 - $fnStart)))
+$stampedSite = @{}
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 # The far side runs in PowerShell 7, as on the box since #5356.
@@ -109,6 +121,21 @@ try {
     $script:pushed = @()
     & ([ScriptBlock]::Create($lines)) 6>&1 | Out-Null
     yes 'with nothing up there, everything goes' ($script:pushed.Count -eq 4)
+
+    # The privacy rows go up as stamped, not as the app holds them (#8195):
+    # the same as up there is left, a different stamp is sent.
+    put (Join-Path $App 'public\page-versions.json') 'rows as the tree has them'
+    put (Join-Path $scratch 'stamped.json') 'rows with the day put in'
+    put (Join-Path $rootWin 'public\page-versions.json') 'rows with the day put in'
+    $stampedSite['public/page-versions.json'] = Join-Path $scratch 'stamped.json'
+    $script:pushed = @()
+    & ([ScriptBlock]::Create($lines)) 6>&1 | Out-Null
+    yes 'stamped rows the same as up there are not sent, though the app holds other rows' ($script:pushed -notcontains 'stamped.json' -and $script:pushed -notcontains 'page-versions.json')
+    put (Join-Path $rootWin 'public\page-versions.json') 'rows with an older day'
+    $script:pushed = @()
+    & ([ScriptBlock]::Create($lines)) 6>&1 | Out-Null
+    yes 'stamped rows that differ go up under the app file name, and what lands is the stamp' ($script:pushed -contains 'stamped.json' -and
+        [IO.File]::ReadAllText((Join-Path $rootWin 'public\page-versions.json')) -eq 'rows with the day put in')
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
