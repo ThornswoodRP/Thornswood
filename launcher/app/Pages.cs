@@ -57,12 +57,32 @@ namespace Thornswood
             win.BtnVerifyMore.Click += delegate { showScanMore = !showScanMore; DrawScanLines(); };
             win.BtnFoldChecks.Click += delegate { showChecks = false; DrawStatus(); };
             win.BtnDiagKeep.Click += delegate { win.DiagReportActions.IsVisible = false; txtDiagNote.Text = "Kept on this PC · " + Path.GetFileName(builtReport); };
-            win.BtnDiagSend.Click += delegate
+            win.BtnDiagSend.Click += async delegate
             {
                 if (string.IsNullOrEmpty(builtReport) || !File.Exists(builtReport)) { Log("Build a report first."); return; }
-                Reveal(builtReport);
-                Open(Discord.Site + "/report");
-                txtDiagNote.Text = "Report page opened. Follow the support instructions to share your zip.";
+                if (!Discord.Linked)
+                {
+                    Reveal(builtReport);
+                    Open(Discord.Site + "/report");
+                    txtDiagNote.Text = "Sign in or use the report page to share your zip.";
+                    return;
+                }
+                if (!await Ask.YesNoAsync("Send the report summary and recent launcher log to staff?", "Support report", yes: "Send report", no: "Keep it here")) return;
+                string path = builtReport, ticket = Discord.Ticket, note = win.DiagSupportNote.Text ?? "";
+                win.BtnDiagSend.IsEnabled = win.BtnDiagKeep.IsEnabled = btnDiagBundle.IsEnabled = false;
+                txtDiagNote.Text = "Sending report…";
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string id = null, error = null;
+                    try { id = SupportReport.Submit(ticket, "Launcher support report", SupportReport.FromZip(path, cfg), note, out error); }
+                    catch (Exception ex) { error = Failure.Why("Support report", ex); }
+                    Dispatcher.UIThread.Post(delegate
+                    {
+                        win.BtnDiagSend.IsEnabled = win.BtnDiagKeep.IsEnabled = btnDiagBundle.IsEnabled = true;
+                        txtDiagNote.Text = id != null ? "Sent · Ticket " + id : (error ?? "The report was not sent.");
+                        if (id != null) win.DiagReportActions.IsVisible = false;
+                    });
+                });
             };
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += delegate { DrawScanAt(); };

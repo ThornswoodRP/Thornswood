@@ -74,6 +74,7 @@ namespace Thornswood
         TextBox txtLog;
         ProgressBar bar;
         Button btnGo, btnClose, btnPick, btnVortexPick, btnVortexForget, btnLog, btnCopyLog, btnSendLog;
+        TextBox supportNote;
         enum Stage { Choices, Ready, Installing, Installed }
         Stage stage;
         CheckBox chkOwn, chkAge;
@@ -605,7 +606,19 @@ namespace Thornswood
             btnSendLog = SmallButton("Send the log to staff");
             btnSendLog.IsVisible = false;
             btnSendLog.Margin = new Thickness(0, 0, 8, 4);
-            btnSendLog.Click += async delegate { if (await CopyLog()) OpenPage(InstallAgreements.Site + "/report"); };
+            btnSendLog.Click += async delegate
+            {
+                if (!Discord.Linked) { if (await CopyLog()) OpenPage(InstallAgreements.Site + "/report"); return; }
+                if (!await Ask.YesNoAsync("Send the recent installation log and your note to staff?", Title_, yes: "Send report", no: "Not now")) return;
+                string text=txtLog.Text??"", note=supportNote.Text??"", ticket=Discord.Ticket;
+                if(text.Length>6500)text=text.Substring(text.Length-6500);
+                btnSendLog.IsEnabled=false;
+                txtStat.Text="Sending report…";
+                string id=await Task.Run(()=>SupportReport.Submit(ticket,"Installer support report",text,note,out _));
+                btnSendLog.IsEnabled=true;
+                txtStat.Text=id!=null?"Sent · Ticket "+id:"The server could not confirm the report. You can copy the log.";
+                if(id!=null){btnSendLog.IsVisible=false;supportNote.IsVisible=false;}
+            };
             buttons.Children.Add(btnLog);
             buttons.Children.Add(btnCopyLog);
             buttons.Children.Add(btnSendLog);
@@ -615,6 +628,8 @@ namespace Thornswood
             btnGo.Click += delegate { Advance(); };
             buttons.Children.Add(btnClose);
             buttons.Children.Add(btnGo);
+            supportNote = new TextBox { PlaceholderText = "Optional note for staff", MaxLength = 1000, IsVisible = false, Margin = new Thickness(0, 0, 0, 8), FontSize = S(12) };
+            footStack.Children.Add(supportNote);
             footStack.Children.Add(buttons);
             foot.Child = footStack;
             Grid.SetRow(foot, 2);
@@ -1089,6 +1104,7 @@ namespace Thornswood
             readyPanel.IsVisible = followUp.IsVisible = false;
             txtBody.IsVisible = txtLog.IsVisible = bar.IsVisible = btnLog.IsVisible = btnCopyLog.IsVisible = btnSendLog.IsVisible = false;
             txtStat.Text = "";
+            supportNote.IsVisible=false;
             btnGo.IsVisible = btnGo.IsEnabled = btnClose.IsEnabled = btnPick.IsEnabled = chkOwn.IsEnabled = btnVortexPick.IsEnabled = btnVortexForget.IsEnabled = true;
             chkAge.IsEnabled = true;
             foreach (CheckBox c in agree) c.IsEnabled = true;
@@ -1488,6 +1504,7 @@ namespace Thornswood
             btnGo.IsVisible = btnGo.IsEnabled = true;
             btnGo.Content = "Try again";
             btnCopyLog.IsVisible = btnSendLog.IsVisible = true;
+            supportNote.IsVisible=true;
             btnClose.Focus(NavigationMethod.Tab);
         }
 
@@ -1520,6 +1537,7 @@ namespace Thornswood
             btnGo.IsVisible = false;
             btnLog.IsVisible = btnCopyLog.IsVisible = true;
             btnSendLog.IsVisible = false;
+            supportNote.IsVisible=false;
             btnLog.Content = "Show the log";
             txtStat.Text = "";
             btnClose.IsEnabled = true;

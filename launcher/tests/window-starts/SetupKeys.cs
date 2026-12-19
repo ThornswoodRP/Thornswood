@@ -266,7 +266,7 @@ namespace Thornswood.Tests
 
         static Delegate Reply(Type callback, int result)
         {
-            return Expression.Lambda(callback, Expression.Constant(result), Expression.Parameter(callback.GetGenericArguments()[0])).Compile();
+            return Expression.Lambda(callback, Expression.Constant(Task.FromResult(result)), Expression.Parameter(callback.GetGenericArguments()[0])).Compile();
         }
 
         static Window Open()

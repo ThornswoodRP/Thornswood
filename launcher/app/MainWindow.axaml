@@ -1192,7 +1192,8 @@
                       <Button x:Name="BtnDiagOpen" Theme="{StaticResource Ghost}" Content="Open the folder"/>
                     </StackPanel>
                   </Grid><StackPanel x:Name="DiagReportActions" Spacing="8" IsVisible="False">
-                    <TextBlock Text="Attach the zip using the website's report or Discord support flow. The file stays on this PC until you choose where to send it." Theme="{StaticResource Small}"/>
+                    <TextBlock Text="Sends the report summary and recent launcher log to staff. The full zip stays on this PC." Theme="{StaticResource Small}"/>
+                    <TextBox x:Name="DiagSupportNote" PlaceholderText="Optional note" MaxLength="1000"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <Button x:Name="BtnDiagSend" Theme="{StaticResource Solid}" Content="Send it to staff"/>
                       <Button x:Name="BtnDiagKeep" Theme="{StaticResource Ghost}" Content="Keep it on this PC"/>
