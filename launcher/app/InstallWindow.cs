@@ -441,6 +441,7 @@ namespace Thornswood
                 IsVisible = false,
             };
             body.Children.Add(txtBody);
+            body.Children.Add(new TextBlock { Text = "This puts Thornswood's own content on your PC. With its own Skyrim folder selected, your Steam copy is left as it is, for you to play and mod however you like.", Foreground = B("Muted"), FontSize = S(12), TextWrapping = TextWrapping.Wrap });
 
             // Install to: the folder, Another folder, the drive buttons, and
             // the lines on Skyrim's drive and the room.
@@ -1153,8 +1154,9 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- closing
 
-        void OnClosing(object sender, WindowClosingEventArgs e)
+        async void OnClosing(object sender, WindowClosingEventArgs e)
         {
+            if (boxLayer.Children.Count > 0) { e.Cancel = true; return; }
             // Closing a finished install opens Thornswood (#7152). Until 7 Dec
             // 2026 the window closed first, and the launcher then fetched the
             // person's settings from the site for up to 4 seconds with nothing
@@ -1168,9 +1170,11 @@ namespace Thornswood
             }
             if (!installing)
             {
-                if (boxLayer.Children.Count > 0) { e.Cancel = true; return; }
                 if (!letGo && !finished && !e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing)
-                    e.Cancel = !ConfirmClose();
+                {
+                    e.Cancel = true;
+                    if (await ConfirmClose()) Close();
+                }
                 return;
             }
             // The window's X and Alt+F4 are Stop while it installs (#5272):
@@ -1180,16 +1184,16 @@ namespace Thornswood
             AskStop();
         }
 
-        bool ConfirmClose()
+        async Task<bool> ConfirmClose()
         {
-            return Ask.YesNo("Close setup?", Title_, Ask.Icon.Question, true, "Close setup", "Keep going");
+            return await Ask.YesNoAsync("Close setup?", Title_, Ask.Icon.Question, true, "Close setup", "Keep going");
         }
 
-        void BackOrClose()
+        async void BackOrClose()
         {
             if (installing) AskStop();
             else if (stage == Stage.Ready) ShowChoices();
-            else if (finished || ConfirmClose()) Close();
+            else if (finished || await ConfirmClose()) Close();
         }
 
         // ---------------------------------------------------------------- Stop
@@ -1292,13 +1296,13 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- Install
 
-        void Start()
+        async void Start()
         {
             // A second install beside the one already here is asked first
             // (#4751); No goes back to that one's folder.
             if (earlier != null && !InstallPlace.SameFolder(earlier, installRoot))
             {
-                if (!Ask.YesNo(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true, "Install here", "Use earlier folder"))
+                if (!await Ask.YesNoAsync(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true, "Install here", "Use earlier folder"))
                 {
                     SetRoot(earlier);
                     return;
@@ -1316,7 +1320,7 @@ namespace Thornswood
             string root = InstallPlace.DriveOf(installRoot);
             if (skyrimDrive.Length > 0 && !InstallPlace.SameDrive(skyrimDrive, root))
             {
-                if (!Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root), Title_, Ask.Icon.Warning, true, "Install here", "Choose another drive")) return;
+                if (!await Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root), Title_, Ask.Icon.Warning, true, "Install here", "Choose another drive")) return;
             }
             InstallPlace.Room shortOn;
             string refused = InstallPlace.Short(Rooms(), FreeOn, out shortOn);
@@ -1382,7 +1386,7 @@ namespace Thornswood
             middle.RowDefinitions[1].Height = GridLength.Auto;
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Preparing installation";
+            txtBody.Text = "Installing. You can follow the progress below.";
             btnLog.Focus(NavigationMethod.Tab);
         }
 
@@ -1418,14 +1422,14 @@ namespace Thornswood
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
-                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")));
+                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")).GetAwaiter().GetResult());
                 if (stopped > 0) Line("Closed " + stopped + " Skyrim process" + (stopped == 1 ? "" : "es") + " that was still open");
 
                 // What was accepted, and when, before anything is installed.
                 Line("Noting what you accepted");
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
-                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")),
+                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),
                                              () => stopAsked, OnStep);
                 steps.Run();
                 if (steps.Bad > 0)

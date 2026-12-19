@@ -54,7 +54,7 @@ $b = Read 'Build-Launcher.ps1'
 # EmbeddedResource, which the compiler stops on by name when it is not found;
 # Build-Launcher.ps1 stops when dotnet publish does.
 $appProj = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\Thornswood.csproj'))
-foreach ($n in 'logo.png', 'launcher-header.jpg', 'Thornswood.ini', 'client-build.json', 'ui-gone.json') {
+foreach ($n in 'logo.png', 'launcher-banner.jpg', 'launcher-banner.webp', 'Thornswood.ini', 'client-build.json', 'ui-gone.json') {
     Yes "the launcher project embeds $n, so a missing one stops the build" ($appProj -match ('<EmbeddedResource Include="[^"]*' + [regex]::Escape($n) + '"'))
 }
 Yes '  and nothing in it lets a missing one through (no Condition on an EmbeddedResource)' ($appProj -notmatch '<EmbeddedResource [^>]*Condition=')

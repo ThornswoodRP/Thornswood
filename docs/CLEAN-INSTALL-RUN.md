@@ -411,7 +411,7 @@ tester confused by a list that no longer matches.
 | 3 | `Anniversary Edition is not required` | `site\data\site\join.md` |
 | 3 | `Thornswood writes nothing of its own into the Skyrim you already have on Steam, so that copy stays yours to play and mod however you like` | `site\data\site\join.md` |
 | 17 | `This puts Thornswood's own content on your PC.` | `launcher\app\InstallWindow.cs` |
-| 17 | `that copy is left as it is, for you to play and mod however you like.` | `launcher\app\InstallWindow.cs` |
+| 17 | `your Steam copy is left as it is, for you to play and mod however you like.` | `launcher\app\InstallWindow.cs` |
 | 17 | `C:\Thornswood` | `launcher\app\InstallPlace.cs` |
 | 17 | `Give Thornswood a Skyrim folder of its own` | `launcher\app\InstallWindow.cs` |
 | 18 | `I am 18 or over. Thornswood is an adult server.` | `launcher\app\InstallAgreements.cs` |

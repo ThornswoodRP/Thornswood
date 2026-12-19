@@ -132,7 +132,7 @@ yes('DrawStatus keeps the failing rows, not just a count', !!draw && /if \(c\.Bl
 yes('and hands them to UpdateReadySummary', !!draw && draw.includes('UpdateReadySummary(blocking);'));
 const summary = lift(shellCs, 'static void UpdateReadySummary(List<Check> blocking)');
 yes('UpdateReadySummary takes the failing rows', !!summary);
-yes('the card\'s words come from ReadyTitle', !!summary && summary.includes('string title = ReadyTitle(blocking);'));
+yes('the card\'s words come from ReadyTitle', !!summary && summary.includes(': ReadyTitle(blocking);'));
 yes('hovering it lists every problem when there is more than one', !!summary && summary.includes('blocking.Count > 1 ? ReadyList(blocking) : null'));
 const shellCode = shellCs.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
 yes('"Check Diagnostics" is not said anywhere in the launcher\'s code any more', !shellCode.includes('"Check Diagnostics"'));
@@ -155,7 +155,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   const prog =
     'using System; using System.Collections.Generic;\n' +
     checkClass + '\n' +
-    'static class T {\n static int readyCount = 9;\n' + parts.join('\n') + '\n' +
+    'static class T {\n \n' + parts.join('\n') + '\n' +
     ' static Check Bad(string n, string p) { return new Check(n, false, "x") { Problem = p }; }\n' +
     ' static void Main() {\n' +
     '  Console.WriteLine("none=" + ReadyTitle(new List<Check>()));\n' +
@@ -172,7 +172,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   } catch (e) { out = 'ERROR ' + e.message; }
   const has = function (line) { return out.split('\n').indexOf(line) >= 0; };
   yes('the lifted C# builds the way the launcher does, and runs', !/ERROR/.test(out));
-  yes('nothing failing: "All 9 checks pass"', has('none=All 9 checks pass'));
+  yes('nothing failing: "Everything checks out"', has('none=Everything checks out'));
   yes('one failing row: its words alone, "Steam not running"', has('one=Steam not running'));
   yes('three failing rows: the first and how many more, "Wrong Skyrim build and 2 more"', has('three=Wrong Skyrim build and 2 more'));
   yes('the hover lists all three, in order', has('list=Wrong Skyrim build|3 mods missing|Steam not running'));

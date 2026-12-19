@@ -37,7 +37,7 @@ namespace Thornswood
                 if (Checks.OtherSkyrimRunning())
                 {
                     if (!askIfVisible) return true;
-                    bool other = Ask.YesNo(
+                    bool other = await Ask.YesNoAsync(
                         "A different Skyrim is already running, from another folder on this PC.\n\n" +
                         "Close it before trying again.",
                         "Thornswood", Ask.Icon.Warning, yes: "Try again", no: "Not now");
@@ -50,7 +50,7 @@ namespace Thornswood
             if (Checks.GameVisible())
             {
                 if (!askIfVisible) return false;
-                bool close = Ask.YesNo(
+                bool close = await Ask.YesNoAsync(
                     "Skyrim is already open.\n\n" +
                     "Close it and carry on? Anything not saved in that session is lost.",
                     "Thornswood", Ask.Icon.Warning, yes: "Close Skyrim", no: "Keep open");
@@ -137,7 +137,7 @@ namespace Thornswood
                 if (!SkyMp.IsLocal(cfg))
                 {
                     Log("The server is not answering.");
-                    Ask.Tell("The server is not answering. Try again when it is available.", "Thornswood", Ask.Icon.Warning, ok: "Try again");
+                    await Ask.TellAsync("The server is not answering. Try again when it is available.", "Thornswood", Ask.Icon.Warning, ok: "Try again");
                     return SkyMp.Up(cfg);
                 }
 
@@ -330,7 +330,7 @@ namespace Thornswood
                             "Profiles, and press Enable under Thornswood. Close Skyrim first if it is open.\n\n" +
                             "Pressing Fix will not help with this one. Fix repairs the plugin list, it cannot install a mod." +
                             (canOpen ? "\n\nIf you have never installed the collection, press Yes to open it and install it in Vortex." : "");
-                        if (canOpen) open = Ask.YesNo(missing, "Thornswood", Ask.Icon.Warning, yes: "Open Vortex", no: "Not now");
+                        if (canOpen) open = await Ask.YesNoAsync(missing, "Thornswood", Ask.Icon.Warning, yes: "Open Vortex", no: "Not now");
                         else Ask.Tell(missing, "Thornswood", Ask.Icon.Warning);
                         if (canOpen && open)
                         {

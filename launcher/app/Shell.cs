@@ -1995,9 +1995,9 @@ namespace Thornswood
             content.Children.Add(GalleryText("Waiting", "Warn", 12));
             var withdraw = new Button { Theme = Look("Ghost"), Content = "Withdraw" };
             AutomationProperties.SetName(withdraw, "Withdraw " + GalleryPictureName(item.Name, item.By));
-            withdraw.Click += delegate
+            withdraw.Click += async delegate
             {
-                if (!Ask.YesNo("Withdraw your submission?", "Thornswood", Ask.Icon.Question, true, "Withdraw", "Keep it")) return;
+                if (!await Ask.YesNoAsync("Withdraw your submission?", "Thornswood", Ask.Icon.Question, true, "Withdraw", "Keep it")) return;
                 withdraw.IsEnabled = false;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
@@ -2377,9 +2377,9 @@ namespace Thornswood
             });
         }
 
-        static void GalleryDeletePending(string name)
+        static async void GalleryDeletePending(string name)
         {
-            if (!Ask.YesNo("Delete this waiting submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
+            if (!await Ask.YesNoAsync("Delete this waiting submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
             SayGallery("Deleting " + name + "...");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2397,9 +2397,9 @@ namespace Thornswood
             });
         }
 
-        static void GalleryTakeDown(string name)
+        static async void GalleryTakeDown(string name)
         {
-            if (!Ask.YesNo("Delete this gallery submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
+            if (!await Ask.YesNoAsync("Delete this gallery submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
             SayGallery("Taking " + name + " down...");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2732,9 +2732,9 @@ namespace Thornswood
             {
                 btnUninstall.Content = "Remove the dev build";
                 if (chkDeleteMods != null) chkDeleteMods.IsVisible = false;
-                btnUninstall.Click += delegate
+                btnUninstall.Click += async delegate
                 {
-                    bool r = Ask.YesNo(
+                    bool r = await Ask.YesNoAsync(
                         "Remove the dev build?\n\nThis launcher and its folder go. The main build, the game and your characters on the dev server are not touched.",
                         "Thornswood Dev", Ask.Icon.Question, yes: "Remove Dev", no: "Keep Dev");
                     if (!r) return;
@@ -2754,10 +2754,10 @@ namespace Thornswood
             if (btnOpenSteam != null) btnOpenSteam.Click += delegate { OpenSteam(); };
 
             btnSaveDisplay.Click += delegate { SaveDisplay(); };
-            btnQuitGame.Click += delegate
+            btnQuitGame.Click += async delegate
             {
                 if (!Checks.GameRunning()) { Log("Skyrim is not running."); DrawStatus(); return; }
-                bool r = Ask.YesNo(
+                bool r = await Ask.YesNoAsync(
                     "Close Skyrim now?\n\nAnything since your last save in that session is lost, and on a shared world "
                     + "the others will see you vanish.",
                     "Thornswood", Ask.Icon.Warning, yes: "Quit Skyrim", no: "Keep playing");
@@ -2833,11 +2833,11 @@ namespace Thornswood
             // 17 Oct (#2627). Scan finds this build's own files changed or
             // missing and Windows' Skyrim folders left pointed at Thornswood,
             // and Fix runs the same steps (Upkeep.FixOnDisk).
-            btnIcons.Click += delegate
+            btnIcons.Click += async delegate
             {
                 // Explorer goes away for a second, so this one says so first
                 // rather than leaving somebody watching their taskbar vanish.
-                bool r = Ask.YesNo(
+                bool r = await Ask.YesNoAsync(
                     "This throws away the pictures Windows has remembered for the shortcut and redraws them.\n\n" +
                     "The desktop and taskbar will blink once while Explorer restarts. Nothing is lost.\n\nGo ahead?",
                     "Thornswood", Ask.Icon.Question, yes: "Refresh icons", no: "Not now");
@@ -2858,8 +2858,9 @@ namespace Thornswood
                 });
             };
 
-            win.Closing += delegate(object s, WindowClosingEventArgs e)
+            win.Closing += async delegate(object s, WindowClosingEventArgs e)
             {
+                if (win.AskLayer.IsVisible) { e.Cancel = true; return; }
                 // Not while Skyrim is being closed. Play or the update that
                 // asked for it carries on once it is gone, window or no window.
                 // The launcher ending itself (Quit) is not asked either.
@@ -2883,10 +2884,12 @@ namespace Thornswood
                 }
                 if (!quitting && playing)
                 {
-                    bool r = Ask.YesNo(
+                    e.Cancel = true;
+                    bool r = await Ask.YesNoAsync(
                         "Skyrim is still running. Quit the game first, otherwise this session's saves end up in the wrong folder.\n\nClose the launcher anyway?",
                         "Thornswood", Ask.Icon.Warning, yes: "Close launcher", no: "Keep open");
-                    if (!r) { e.Cancel = true; return; }
+                    if (r) Quit();
+                    return;
                 }
                 if (timer != null) timer.Stop();
                 Swap.Restore();
@@ -3512,7 +3515,7 @@ namespace Thornswood
             }
             if (txtReadyTitle != null)
             {
-                string title = ReadyTitle(blocking);
+                string title = blocking.Count == 0 && readyCount > 0 ? "All " + readyCount + " checks pass" : ReadyTitle(blocking);
                 if (txtReadyTitle.Text != title) txtReadyTitle.Text = title;
                 string tip = blocking.Count > 1 ? ReadyList(blocking) : null;
                 if (!Equals(ToolTip.GetTip(txtReadyTitle), tip)) ToolTip.SetTip(txtReadyTitle, tip);
@@ -3578,7 +3581,7 @@ namespace Thornswood
         /// </summary>
         static string ReadyTitle(List<Check> blocking)
         {
-            if (blocking.Count == 0) return readyCount > 0 ? "All " + readyCount + " checks pass" : "Everything checks out";
+            if (blocking.Count == 0) return "Everything checks out";
             string first = ProblemWords(blocking[0]);
             if (blocking.Count == 1) return first;
             return first + " and " + (blocking.Count - 1) + " more";
@@ -3624,13 +3627,13 @@ namespace Thornswood
         /// into Thornswood's own folder, or, before it has one, the folder is
         /// made from them. The Steam copy of Skyrim is never written (#1218).
         /// </summary>
-        static void RunDowngrade()
+        static async void RunDowngrade()
         {
             if (Downgrade.Busy) return;
             if (ownGameBusy) { Log("Thornswood's own Skyrim folder is being prepared. Press Downgrade when that is done."); return; }
             if (Checks.GameRunning()) { Log("Close Skyrim first, then press Downgrade."); return; }
             // Asked first because the downgrade takes over Steam's window, the mouse and the keyboard, and nobody should find that happening without having said yes to it.
-            bool r = Ask.YesNo(
+            bool r = await Ask.YesNoAsync(
                 "Downgrade Skyrim to 1.6.1170?\n\n" +
                 "Steam only hands over an older build through its own console, so the launcher works that console for you. " +
                 "Steam's window comes to the front, the launcher clicks the console's command line and types these three lines into it, one at a time, each after the one before has finished downloading:\n\n" +
@@ -4279,12 +4282,12 @@ namespace Thornswood
         /// After a crash that saved a snapshot (#2626): says where it is and
         /// how big, and asks whether to keep it. No deletes it now.
         /// </summary>
-        static void AskKeepSnapshot(string snapshot, string keptIn)
+        static async void AskKeepSnapshot(string snapshot, string keptIn)
         {
             long size = 0;
             try { size = new FileInfo(snapshot).Length; } catch (Exception ex) { Swallow.Note("Shell.AskKeepSnapshot, size", ex); }
             // Owned by the launcher's window, so it opens in front of it.
-            bool r = Ask.YesNo(
+            bool r = await Ask.YesNoAsync(
                 "The game crashed, and a full crash snapshot was saved:\n\n" + snapshot + "\n" + CrashDump.Size(size) +
                 "\n\nIt is only needed if somebody is going to look into this crash. Keep it?\n\n" +
                 "Keep snapshot saves it until staff mark this crash looked at, with two kept at most. Delete snapshot removes it now.",
@@ -4605,7 +4608,7 @@ namespace Thornswood
                     st.Message = "Could not reach thornswood.net: " + Failure.Say("Shell, checking in", ex, "thornswood.net");
                 }
 
-                Dispatcher.UIThread.Post(new Action(delegate
+                Dispatcher.UIThread.Post(new Action(async delegate
                 {
                     try
                     {
@@ -4631,7 +4634,7 @@ namespace Thornswood
                             return;
                         }
 
-                        bool r = Ask.YesNo(
+                        bool r = await Ask.YesNoAsync(
                             "Your roles allow the dev build. Switch to it?\n\nThis install goes over to the dev channel: the launcher and its game files come from dev's newest release on GitHub, " +
                             "and it joins the dev server. The Server card switches it back to Main the same way.",
                             "Thornswood", Ask.Icon.Question, yes: "Switch to Dev", no: "Stay on Main");
@@ -4648,7 +4651,7 @@ namespace Thornswood
         }
 
         /// <summary>Main on the Server card: this install goes back to the main channel.</summary>
-        static void SwitchToMain()
+        static async void SwitchToMain()
         {
             if (!cfg.IsDev) return;
             if (DevBuild.IsOldCopy(cfg))
@@ -4658,7 +4661,7 @@ namespace Thornswood
                     "Thornswood", Ask.Icon.Info);
                 return;
             }
-            bool r = Ask.YesNo(
+            bool r = await Ask.YesNoAsync(
                 "Switch back to the main build?\n\nThis install goes over to the main channel: the launcher and its game files come from main's newest release on GitHub, and it joins the live server.",
                 "Thornswood", Ask.Icon.Question, yes: "Switch to Main", no: "Stay on Dev");
             if (!r) return;
@@ -4688,7 +4691,7 @@ namespace Thornswood
             ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(true); });
         }
 
-        static void DoUninstall()
+        static async void DoUninstall()
         {
             string why = Uninstall.WhyNot();
             if (why != null)
@@ -4829,7 +4832,7 @@ namespace Thornswood
                 ? (dropMods ? "Thornswood's files come out of your Skyrim"
                             : "Thornswood's files stay in your Skyrim")
                 : (dropMods ? "The mods go" : "The mods stay where they are");
-            bool uninstall = Ask.YesNo(
+            bool uninstall = await Ask.YesNoAsync(
                 "Uninstall Thornswood?\n\n" + mods + ".\n\nThis removes:\n" + goes +
                 "\nThis is left alone:\n" + stays +
                 "\nYour Skyrim settings and saves folders are restored first. If that fails, nothing is deleted.\n\n" +
@@ -4864,7 +4867,7 @@ namespace Thornswood
             // folder is tens of thousands of files.
             Log("Removing Thornswood's folders. The launcher closes when they are gone...");
             string runningFrom = Path.GetDirectoryName(Environment.ProcessPath);
-            System.Threading.Tasks.Task.Run(delegate
+            _ = System.Threading.Tasks.Task.Run(delegate
             {
                 string[] later = rest;
                 try { later = Uninstall.RemoveNow(rest, runningFrom); }

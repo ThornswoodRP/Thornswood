@@ -465,7 +465,7 @@ namespace Thornswood
             // desktop and taskbar vanish for a second.
             if (Has(Upkeep.LastIssues, IssueKind.Icon) && Has(found, IssueKind.Icon))
             {
-                bool yes = Ask.YesNo(
+                bool yes = await Ask.YesNoAsync(
                     "The shortcut icon is still out of date after pointing the shortcuts at the current icon.\n\n" +
                     "Fix can throw away the pictures Windows has remembered for the shortcuts and redraw them. The desktop and taskbar blink once while Explorer restarts. Nothing is lost.\n\nGo ahead?",
                     "Thornswood", Ask.Icon.Question, yes: "Refresh icons", no: "Not now");

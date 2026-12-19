@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -17,15 +18,10 @@ namespace Thornswood
     /// colours, with buttons that say what they do, and the detail of a long
     /// box behind More.
     ///
-    /// Ask's callers wait for the answer on their next line, so Show holds
-    /// the window's thread the way Windows' own box did: it puts the box up,
-    /// runs the window's messages in a frame of its own until a button is
-    /// pressed, and takes the box down. The rest of the window is off while
-    /// it is up, so neither a click nor the keyboard reaches what is behind
-    /// it. Show returns -1, and Ask shows Windows' own box instead, from a
-    /// thread that is not the window's, while no window is attached or the
-    /// window is hidden or minimised, and when Avalonia refuses the frame because it is
-    /// laying the window out (#4582).
+    /// Callers await the answer. The background is disabled while the box is
+    /// open; the dispatcher continues normally and no nested frame is needed.
+    /// The native box is available before a window is attached or when the
+    /// window cannot display an overlay.
     /// </summary>
     static class AskBox
     {
@@ -132,18 +128,21 @@ namespace Thornswood
 
         static double S(double size) { return size * (look.Scale > 0 ? look.Scale : 1); }
 
-        static int Show(Ask.Box box)
+        static async Task<int> Show(Ask.Box box)
         {
             if (host == null || layer == null) return -1;
             if (!Dispatcher.UIThread.CheckAccess()) return -1;
             if (!host.IsVisible) return -1;
+            if (layer.Children.Count > 0) return box.Escape;
             // Minimised (the game is up, most often): Windows' own box shows\r\n            // on its own, where a box drawn in the window would not be seen.\r\n            if (host.WindowState == WindowState.Minimized) return -1;
 
             string head, body, more;
             Split(box, out head, out body, out more);
 
-            int answer = box.Escape;
-            var frame = new DispatcherFrame();
+            var answer = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var owner = host;
+            var boxLayer = layer;
+            var content = behind;
             IInputElement hadFocus = host.FocusManager?.GetFocusedElement();
 
             // The window behind, dimmed with the theme's own darkest colour.
@@ -216,7 +215,7 @@ namespace Thornswood
                     BorderBrush = B(main ? look.Primary : look.ButtonEdge), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                     FontWeight = main ? FontWeight.SemiBold : FontWeight.Normal, Cursor = new Cursor(StandardCursorType.Hand),
                 };
-                b.Click += delegate { answer = k; frame.Continue = false; };
+                b.Click += delegate { answer.TrySetResult(k); };
                 row.Children.Add(b);
                 made.Add(b);
             }
@@ -227,36 +226,27 @@ namespace Thornswood
 
             overlay.AddHandler(InputElement.KeyDownEvent, (object s, KeyEventArgs e) =>
             {
-                if (e.Key == Key.Escape) { answer = box.Escape; frame.Continue = false; e.Handled = true; }
+                if (e.Key == Key.Escape) { answer.TrySetResult(box.Escape); e.Handled = true; }
             }, RoutingStrategies.Tunnel);
-            EventHandler<WindowClosingEventArgs> closing = (s, e) => { e.Cancel = true; answer = box.Escape; frame.Continue = false; };
-            host.Closing += closing;
+            EventHandler<WindowClosingEventArgs> closing = (s, e) => { e.Cancel = true; answer.TrySetResult(box.Escape); };
+            owner.Closing += closing;
 
-            bool wasOn = behind == null || behind.IsEnabled;
-            if (behind != null) behind.IsEnabled = false;
-            layer.Children.Add(overlay);
-            layer.IsVisible = true;
+            bool wasOn = content == null || content.IsEnabled;
+            if (content != null) content.IsEnabled = false;
+            boxLayer.Children.Add(overlay);
+            boxLayer.IsVisible = true;
             Button first = made.Count > 0 ? made[made.Count - 1 - Math.Max(0, Math.Min(box.Default, made.Count - 1))] : null;
             // The button Enter presses has focus, as in Windows' own box.
             if (first != null) Dispatcher.UIThread.Post(() => first.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
-            try
-            {
-                Dispatcher.UIThread.PushFrame(frame);
-            }
-            catch (InvalidOperationException ex)
-            {
-                Swallow.Note("AskBox.Show, Avalonia would not run a frame for the box, so Windows' own shows", ex);
-                answer = -1;
-            }
+            try { return await answer.Task; }
             finally
             {
-                host.Closing -= closing;
-                layer.Children.Remove(overlay);
-                layer.IsVisible = layer.Children.Count > 0;
-                if (behind != null && layer.Children.Count == 0) behind.IsEnabled = wasOn;
+                owner.Closing -= closing;
+                boxLayer.Children.Remove(overlay);
+                boxLayer.IsVisible = boxLayer.Children.Count > 0;
+                if (content != null && boxLayer.Children.Count == 0) content.IsEnabled = wasOn;
                 if (hadFocus is InputElement back && back.IsEffectivelyVisible && back.IsEffectivelyEnabled) back.Focus();
             }
-            return answer;
         }
     }
 }

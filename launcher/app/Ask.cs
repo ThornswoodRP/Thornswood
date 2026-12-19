@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace Thornswood
 {
@@ -8,15 +9,9 @@ namespace Thornswood
     ///
     /// Drawn in the launcher's own look (round seven, R188, Patrick on 18 Dec
     /// 2026: "Redraw them"), as a box over the window that asked, by AskBox.
-    /// Every caller still waits for the answer before its next line, so the
-    /// box holds the window's thread the way Windows' own did: AskBox runs the
-    /// window's messages until a button is pressed.
-    ///
-    /// Windows' own box, MessageBoxW, is still the one shown where the
-    /// launcher's cannot be: before a window is up (the second copy check in
-    /// Shell.Main and its "could not start" box), from a thread that is not
-    /// the window's, and while Avalonia is laying the window out, when it
-    /// refuses to run messages (#4582). Those are the only places it shows.
+    /// Confirmation callers await the answer without pumping the dispatcher.
+    /// A native box is used before the launcher window exists or when it is
+    /// hidden or minimised.
     ///
     /// Each box's buttons say what they do (R188, s33): Yes and No only when
     /// the caller names nothing better. A long box keeps its first paragraph
@@ -56,25 +51,30 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Shows a box in the launcher's own look and waits for it, or returns
+        /// Shows a box in the launcher's own look asynchronously, or returns
         /// -1 when it cannot be shown here (AskBox.Show). Null until a window
         /// that can hold one is up.
         /// </summary>
-        public static Func<Box, int> Painted;
+        public static Func<Box, Task<int>> Painted;
 
         /// <summary>
         /// The box in the launcher's look when it can be shown, else Windows'
         /// own. Returns the index of the button pressed.
         /// </summary>
-        static int Show(Box box, uint winButtons, int[] winAnswers)
+        static async Task<int> ShowAsync(Box box, uint winButtons, int[] winAnswers)
         {
-            Func<Box, int> painted = Painted;
+            Func<Box, Task<int>> painted = Painted;
             if (painted != null)
             {
                 // AskBox says in launcher.log why it could not show one.
-                int got = painted(box);
+                int got = await painted(box);
                 if (got >= 0) return got;
             }
+            return ShowNative(box, winButtons, winAnswers);
+        }
+
+        static int ShowNative(Box box, uint winButtons, int[] winAnswers)
+        {
             uint type = winButtons | (uint)box.Kind | MB_SETFOREGROUND;
             if (box.Default == 1) type |= MB_DEFBUTTON2;
             if (Owner == IntPtr.Zero) type |= MB_TASKMODAL;
@@ -92,7 +92,12 @@ namespace Thornswood
         /// <summary>A box with one button, OK unless <paramref name="ok"/> names what it does.</summary>
         public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null)
         {
-            Show(Make(text, title, icon, new string[] { ok ?? "OK" }, 0, 0), MB_OK, new int[] { IDOK });
+            _ = ShowAsync(Make(text, title, icon, new string[] { ok ?? "OK" }, 0, 0), MB_OK, new int[] { IDOK });
+        }
+
+        public static async Task TellAsync(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null)
+        {
+            await ShowAsync(Make(text, title, icon, new string[] { ok ?? "OK" }, 0, 0), MB_OK, new int[] { IDOK });
         }
 
         /// <summary>
@@ -100,23 +105,23 @@ namespace Thornswood
         /// <paramref name="no"/> are what the two buttons say, such as
         /// "Downgrade" and "Not now".
         /// </summary>
-        public static bool YesNo(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
+        public static async Task<bool> YesNoAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
         {
-            return Show(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No" }, noIsDefault ? 1 : 0, 1),
+            return await ShowAsync(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No" }, noIsDefault ? 1 : 0, 1),
                         MB_YESNO, new int[] { IDYES, IDNO }) == 0;
         }
 
         /// <summary>OK or Cancel; true for OK.</summary>
-        public static bool OkCancel(string text, string title = "Thornswood", Icon icon = Icon.Question, string ok = null, string cancel = null)
+        public static async Task<bool> OkCancelAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, string ok = null, string cancel = null)
         {
-            return Show(Make(text, title, icon, new string[] { ok ?? "OK", cancel ?? "Cancel" }, 0, 1),
+            return await ShowAsync(Make(text, title, icon, new string[] { ok ?? "OK", cancel ?? "Cancel" }, 0, 1),
                         MB_OKCANCEL, new int[] { IDOK, IDCANCEL }) == 0;
         }
 
         /// <summary>Yes, No or Cancel: true, false, or null for Cancel.</summary>
-        public static bool? YesNoCancel(string text, string title = "Thornswood", Icon icon = Icon.Question, string yes = null, string no = null, string cancel = null)
+        public static async Task<bool?> YesNoCancelAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, string yes = null, string no = null, string cancel = null)
         {
-            int r = Show(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No", cancel ?? "Cancel" }, 0, 2),
+            int r = await ShowAsync(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No", cancel ?? "Cancel" }, 0, 2),
                          MB_YESNOCANCEL, new int[] { IDYES, IDNO, IDCANCEL });
             if (r == 0) return true;
             if (r == 1) return false;
