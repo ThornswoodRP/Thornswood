@@ -677,6 +677,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   body or a container in a building another person holds.
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
+    onLootTaken    The server-only receipt after an accepted container transfer.
+                  Sends the owner the confirmed item count and the dungeon ledger.
     onRobberyCompleted The server has moved goods between two characters and
                   sends a private alert to the person who lost them. It
                   runs after the transfer and cannot be sent by a client.

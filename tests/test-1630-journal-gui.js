@@ -217,7 +217,7 @@ if (block) {
       !!o && o.book && o.book.kind === 'book' && o.book.about === 'the faction The North Gate' &&
       o.friend && o.friend.about === '');
   yes('C2: the P panel is handed it with the offer',
-      /return \{ id: o\.id, kind: o\.kind, from: o\.from, name: o\.fromName, about: o\.about \|\| '' \};/.test(gm) &&
+      /return \{ id: o\.id, kind: o\.kind, from: o\.from, name: o\.fromName, about: o\.about \|\| '',\s*expiresAt: o\.at \+ SOCIAL\.offerFor, durationMs: SOCIAL\.offerFor \};/.test(gm) &&
       /offers: incomingOffers,/.test(gm));
   yes('C3: the books block hands the social offer the book (#1591)',
       /soc\.offer\('book', actorId, hit\.actorId, about\)/.test(block));

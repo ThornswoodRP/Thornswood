@@ -25,6 +25,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onReadBook | staff-spells.ts | test-spell-tomes, test-1127-unplaceable-tomes, test-1149-pick-spell-tome, test-enchanter-staff-spells, test-audit-handlers, test-join-pass-trust |
 | mp.onPutItem | cuffs.ts | test-2298-box-retired (drives it: no container has a rule since #2298, only the join pass refuses), test-coffers, test-join-pass-trust |
 | mp.onTakeItem | cuffs.ts | test-take-limit (drives it), test-audit-handlers, test-join-pass-trust |
+| mp.onLootTaken | cuffs.ts | test-6270-gold-ledger (confirmed count and dungeon receipt), native RefusedMoveTest |
 | mp.onRobberyCompleted | cuffs.ts | test-audit-handlers (drives the private alert after the native transfer) |
 | mp.onDropItem | cuffs.ts | test-audit-handlers, test-1384-condition, test-join-pass-trust |
 | mp.onPickUpItem | cuffs.ts | test-6270-gold-ledger (drives it), test-audit-handlers |
