@@ -32,7 +32,8 @@ for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship
  delete row[13];assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'every transport needs its descriptive title');
  row[6]='trader';row[13]='Smith';assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'guild titles wait for matching role tables');
 }
-const catalogue=require('../../game/data/npc-population.json'),transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
+const {population:catalogue,builtVillages}=require('../../tests/fixtures/village-population.js')();
+const transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
 for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
  const names=[],api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
   get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction:(...args)=>names.push(args)};
@@ -45,11 +46,19 @@ for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'
  assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'an unrelated role map cannot authorize a title');
 }
 vm.runInContext(source.slice(source.indexOf('// NPC POPULATION DATA BEGIN'),source.indexOf('// NPC POPULATION DATA END'))+'\nglobalThis.runtime=NPC_POPULATION_DATA;',ctx);
-assert.equal(transport.length,46);const counts={};
+assert.equal(transport.length,27+builtVillages.length);const counts={};
 for(const row of transport) {
  const compact=ctx.runtime.keep.find(item=>item[0]===row.ref);assert.ok(compact);assert.equal(compact[13],row.displayName);
  counts[row.displayName]=(counts[row.displayName]||0)+1;
 }
-assert.deepEqual(counts,{'Ferry Operator':16,'Ship Captain':2,'Coach Driver':9,'Village Coach Driver':19});
-assert.equal(ctx.runtime.keep.filter(row=>row[13]!==undefined).length,106,'transport and sixty guild roles are named at initial admission');
+const expected={'Ferry Operator':16,'Ship Captain':2,'Coach Driver':9};
+if(builtVillages.length) expected['Village Coach Driver']=builtVillages.length;
+assert.deepEqual(counts,expected);
+for(const village of builtVillages) {
+ const npc=transport.find(row=>row.ref===village.ref);
+ assert.ok(npc);assert.equal(npc.displayName,'Village Coach Driver');assert.equal(npc.base,village.base);
+ const compact=ctx.runtime.keep.find(row=>row[0]===village.ref);
+ assert.ok(compact);assert.equal(compact[13],'Village Coach Driver');
+}
+assert.equal(ctx.runtime.keep.filter(row=>row[13]!==undefined).length,87+builtVillages.length,'transport and sixty guild roles are named at initial admission');
 console.log('PASS descriptive NPC role titles use native names, correct instances and initial admission');

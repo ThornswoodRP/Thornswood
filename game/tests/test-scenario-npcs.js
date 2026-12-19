@@ -46,6 +46,7 @@ const yes = t.yes;
 
 const CATALOGUE = standIn.npcCatalogue();
 const P = CATALOGUE.population;
+const expectedVillages = require('../../tests/fixtures/village-population.js')().builtVillages;
 const LEDGER = require('../../scripts/ops/New-AlphaMerchantLedger.js')
   .createAlphaMerchantLedger(require('../../game/data/merchant-roster.json'), require('../../game/data/npc-population.json'));
 const w = standIn.world({
@@ -117,8 +118,12 @@ yes('A1 every placement the world has is loaded, and the server owns it (' + loa
 // --------------------------------------------------------- B. their titles --
 const titled = {};
 PLACED.forEach(function (r) { if (r[6] === 'transport' && w.row(w.idOf(r[0])).displayName === r[13]) { titled[r[13]] = (titled[r[13]] || 0) + 1; } });
-yes('B1 nine Coach Drivers, sixteen Ferry Operators and two Ship Captains, each titled by the server (' + JSON.stringify(titled) + ')',
-    titled['Coach Driver'] === 9 && titled['Village Coach Driver'] === 19 && titled['Ferry Operator'] === 16 && titled['Ship Captain'] === 2);
+yes('B1 all measured coach, village, ferry and ship workers have their server title (' + JSON.stringify(titled) + ')',
+    titled['Coach Driver'] === 9 && (titled['Village Coach Driver'] || 0) === expectedVillages.length &&
+    titled['Ferry Operator'] === 16 && titled['Ship Captain'] === 2 && expectedVillages.every(v => {
+      const row = P.keep.find(r => r[0] === v.ref);
+      return row && row[13] === 'Village Coach Driver' && w.row(w.idOf(v.ref)).displayName === 'Village Coach Driver';
+    }));
 const guild = guildTitles();
 yes('B2 the sixty guild traders each show their trade, ten of each across the ten holds (' + JSON.stringify(guild) + ')',
     everyHoldHasEachTrade(guild));

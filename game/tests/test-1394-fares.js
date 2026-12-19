@@ -161,12 +161,8 @@ if (C0) {
   const V = S.filter(function (s) { return !s.driver; });
 
   // ------------------------------------------------------------ the list
-  const popPath = 'game/data/npc-population.json';
-  const villagePath = 'game/data/village-drivers.json';
-  const popBytes = fs.readFileSync(path.join(REPO_DIR, popPath));
-  const pop = JSON.parse(popBytes.toString('utf8'));
-  const workers = pop.npcs.filter(function (n) { return n.role === 'transport'; });
-  const authored = JSON.parse(fs.readFileSync(path.join(REPO_DIR, villagePath), 'utf8')).drivers;
+  const { population, authored, builtVillages } = require('../../tests/fixtures/village-population.js')();
+  const workers = population.npcs.filter(function (n) { return n.role === 'transport'; });
   const BOOK = { Whiterun: 'whiterun', Haafingar: 'solitude', 'the Rift': 'riften', 'the Reach': 'markarth',
     Eastmarch: 'windhelm', Falkreath: 'falkreath', Hjaalmarch: 'morthal', 'the Pale': 'dawnstar',
     Winterhold: 'winterhold', Solstheim: 'ravenrock' };
@@ -180,21 +176,6 @@ if (C0) {
         stop.marker === row.marker && closeEnough(stop.pos, row.pos) && Math.abs(stop.rot - row.angle) <= 0.1;
     }));
 
-  // The queue lays the newest signed content, which can predate this change.
-  // Compare it with its own authored village catalogue, never decide it is old
-  // merely because expected placements are absent. The release's actual
-  // content must include the new authored catalogue and pass the full check.
-  let builtVillages = authored;
-  const laidPath = path.join(REPO_DIR, 'temp', 'content-laid.json');
-  if (fs.existsSync(laidPath)) {
-    const laid = JSON.parse(fs.readFileSync(laidPath, 'utf8'));
-    const hash = require('crypto').createHash('sha256').update(popBytes).digest('hex');
-    if (!laid.files || laid.files[popPath] !== hash || !/^[0-9a-f]{40}$/.test(laid.commit))
-      throw new Error('The population does not match the laid content receipt');
-    function git(args) { return require('child_process').execFileSync('git', args, { cwd: REPO_DIR, encoding: 'utf8' }).trim(); }
-    const source = git(['ls-tree', laid.commit, '--', villagePath]);
-    builtVillages = source ? JSON.parse(git(['show', laid.commit + ':' + villagePath])).drivers : [];
-  }
   const builtRefs = new Set(builtVillages.map(row => row.ref));
   const oldDrivers = D.filter(s => !villageRefs.has(s.ref));
   // Legacy workers still have to agree with their current runtime stops, and
