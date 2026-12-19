@@ -522,6 +522,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         !!d && d.name === 'Breezehome' && d.by === 'Alice' && d.rent === null);
     yes('E2 and its hold, Whiterun, which the Steward of Whiterun keeps', d.hold === 'whiterun' && d.where === 'Whiterun' &&
         d.ours === true);
+    yes('E2 recent door opening has a server-measured age', Number.isFinite(d.openedAge) && d.openedAge < 1000);
     srv.writes.length = 0;
     const set = srv.say(STEW, '/rent 50');
     const d2 = srv.view(STEW).door;
@@ -569,6 +570,10 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const rv = srv.view(NOBODY).door;
     yes('E12 the Steward of Riften at a Whiterun door sees whose it is, and no Evict or rent: ours is false',
         !!rv && rv.hold === 'whiterun' && rv.where === 'Whiterun' && rv.ours === false);
+    srv.claims[HOUSE].rent={amount:50,everyDays:7,owed:25,since:Date.now()};
+    const remote=srv.view(NOBODY).door;
+    yes('E12 outside-hold Office does not receive the private rent or debtor rows', remote.rent===null && remote.owing.length===0);
+    delete srv.claims[HOUSE].rent;
     const rev = srv.say(NOBODY, '/evict');
     const rrent = srv.say(NOBODY, '/rent 5');
     const WHOSE = 'Breezehome answers to Whiterun. Only the Steward of Whiterun or its Jarl ends a claim or sets rent there.';

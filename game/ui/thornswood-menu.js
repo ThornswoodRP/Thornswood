@@ -1618,6 +1618,12 @@
   function countDownClocks() {
     var now = Date.now();
     downClocks.forEach(function (c) { c.el.textContent = ' ' + downClock(c.until - now) + ' left.'; });
+    if (shown && root) {
+      var ages=root.querySelectorAll('[data-office-door-age]');
+      Array.prototype.forEach.call(ages,function(label){
+        label.textContent='You opened its door '+downClock(Math.floor((now-Number(label.getAttribute('data-office-door-age')))/1000)*1000)+' ago.';
+      });
+    }
   }
   if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
 
@@ -1883,11 +1889,16 @@
       card.appendChild(el('div', 'desc', 'Open the door of a building, then open this page within a minute, to end a claim on it or set its rent.'));
       return card;
     }
+    if (Number.isFinite(d.openedAge)) {
+      var age=el('div','dim','You opened its door '+downClock(Math.floor(d.openedAge/1000)*1000)+' ago.');
+      age.setAttribute('data-office-door-age',String((downAt||Date.now())-d.openedAge));
+      card.appendChild(age);
+    }
     var r = d.rent;
     // Who owes rent here: the holder, and anybody who held it before (#3893).
     var owing = Array.isArray(d.owing) ? d.owing : [];
     card.appendChild(el('div', 'desc', (d.by ? 'Held by ' + d.by + '. ' : 'Nobody holds it. ') +
-      (r ? 'Rent ' + r.amount + ' gold every ' + r.every + ' days, ' + r.owed + ' owed.' : 'No rent on it.')));
+      ((d.ours||d.staff) ? (r ? 'Rent ' + r.amount + ' gold every ' + r.every + ' days, ' + r.owed + ' owed.' : 'No rent on it.') : '')));
     // A steward settles only their own hold's buildings (#2551); the server says whose this one is.
     // Staff settle any building, as staff, and the server logs it.
     if (d.staff) {
