@@ -48,6 +48,11 @@ const expression = C.readText + ';(' + (function (sources) {
     !root.querySelector('button[data-do=trade][data-who="42"]') && !!root.querySelector('button[data-do=trade][data-who=ff000043]'));
   click('button[data-do=sortnear]');
   yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
+  window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
+  yes('inbox title displays pending request count',root.querySelector('.menu-inbox').textContent==='Inbox (1)');
+  click('.menu-inbox');
+  yes('inbox opens the actual request surface',!!root.querySelector('#ts-party .ask'));
+
   var search = root.querySelector('input[aria-label="Find a tab"]');
   search.value='journal'; search.dispatchEvent(new Event('input'));
   yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent === 'People / Journal');

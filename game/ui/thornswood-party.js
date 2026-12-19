@@ -531,6 +531,8 @@
       html += '<div class="ask" data-row-key="offer:' + esc(rowKey) + '">' + requestCard(offer) + '</div>';
     }
 
+    var requestOnly = !!(escHost && escSection === 'inbox');
+    if (requestOnly && !offers.length) html += '<div class="none">No pending requests.</div>';
     var iLead = false;
     if (data.party) {
       for (var leadI = 0; leadI < data.party.length; leadI++) {
@@ -943,6 +945,7 @@
   }
 
   window.thornswoodParty = {
+    requestCount: function () { return incomingOffers().length; },
     staffOnline: function () { return !!(data && Array.isArray(data.staffOnline)); },
     attachEsc: function (host, key) {
       build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';

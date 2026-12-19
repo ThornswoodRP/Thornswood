@@ -52,7 +52,7 @@
   var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
-  var searchBox, searchResults, heading, headingWho, leaveChoice = null;
+  var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
   var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
 
   function tell(what) {
@@ -154,7 +154,8 @@
     '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
-    '#' + ID + ' .menu-who,#' + ID + ' .tab-search{display:none}',
+    '#' + ID + ' .menu-who,#' + ID + ' .tab-search,#' + ID + ' .menu-inbox{display:none}',
+    '#' + ID + '.grouped>.panel .menu-inbox{display:inline-block;min-width:34px;height:32px;border:1px solid var(--menu-edge,#906839);border-radius:99px;font:12px "Segoe UI",sans-serif;color:var(--menu-text,#e4d8bd);background:none;cursor:pointer;letter-spacing:normal;text-transform:none}',
     '#' + ID + '.grouped>.panel>h2 .menu-who{display:block;font:12.5px "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none;color:#a99c80}',
     '#' + ID + '.grouped>.panel>h2 .tab-search{display:block;position:relative;margin-left:auto}',
     '#' + ID + ' .tab-search input{box-sizing:border-box;width:280px;max-width:35vw;height:32px;border:1px solid rgba(214,178,108,.3);border-radius:99px;background:#0c0a08;color:#fbf0d4;font:12.5px "Segoe UI",sans-serif;padding:0 12px}',
@@ -414,6 +415,9 @@
     searchBox.setAttribute('aria-label','Find a tab');
     searchResults = el('span','tab-search-results');
     search.appendChild(searchBox); search.appendChild(searchResults); heading.appendChild(search);
+    inboxButton=el('button','menu-inbox','Inbox'); inboxButton.setAttribute('aria-label','Inbox');
+    inboxButton.onclick=function () { if (tabOf('inbox')) choose('inbox'); };
+    heading.appendChild(inboxButton);
     searchBox.oninput = drawSearch;
     searchBox.onkeydown = function (ev) {
       if (ev.key === 'Escape' && searchBox.value) {
@@ -458,7 +462,7 @@
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
-      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
         add('journal','Journal','People','People','journal','journal');
@@ -2141,6 +2145,8 @@
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
     root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
+    inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
     var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health') ? character : view && view.at)]);
