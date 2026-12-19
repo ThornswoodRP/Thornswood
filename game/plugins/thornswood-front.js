@@ -1287,6 +1287,7 @@
     // client's wait open. Both are needed for as long as the choice is up and
     // neither can be left to the page alone: see menuWatch.
     if (choiceUp()) { menuWatch(now); }
+    if (choiceUp()) lineCapacityTick(now);
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
@@ -1641,6 +1642,24 @@
   let lineTokenAt = 0;
   let lineToldLauncher = false;
   let lineAskedAt = 0;
+  let lineCapacityAt = 0;
+  let lineCapacityBusy = false;
+  function lineCapacityTick(now) {
+    if (lineCapacityBusy && now - lineCapacityAt < 15000) return;
+    if (now - lineCapacityAt < 5000 || !lineClient()) return;
+    lineCapacityAt = now;
+    const askedAt = now;
+    lineCapacityBusy = true;
+    try {
+      lineHttp.get('/online.json', undefined, guard('line capacity', (res) => {
+        if (askedAt !== lineCapacityAt) return;
+        lineCapacityBusy = false;
+        let info = null;
+        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) { log('menu: invalid seat capacity response'); }
+        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){console.warn("seat capacity could not be displayed");}');
+      }));
+    } catch (e) { lineCapacityBusy = false; }
+  }
   /* How often the line asks the launcher for this character's token again
      while it has none. The launcher's fetch is a request over the network,
      and one that fails writes nothing, so the ask is repeated rather than
@@ -1694,7 +1713,7 @@
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
     catch (e) { log('menu: could not write the choice for the launcher:', e); }
-    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify({ id: id }) + ');}catch(e){}');
+    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify(Object.assign({ id: id }, o || {})) + ');}catch(e){}');
     if (o) {
       log('menu: the world is full (' + (Number(o.now) || 0) + ' in it, ' + (Number(o.max) || 0) +
           ' seats, ' + (Number(o.line) || 0) + ' waiting), so profile', id, 'waits at the menu for a place in line');

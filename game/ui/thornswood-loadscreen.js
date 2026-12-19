@@ -49,7 +49,7 @@
 
   var ID = 'ts-load';
   var root = null, elHint = null, vid = null;
-  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = -1;
+  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'load:' + what); } catch (e) { }
@@ -57,7 +57,10 @@
 
   function hints() {
     var h = window.THORNSWOOD_HINTS;
-    return Array.isArray(h) ? h.filter(function (s) { return typeof s === 'string' && s; }) : [];
+    var list = Array.isArray(h) ? h.filter(function (s) { return typeof s === 'string' && s; }) : [];
+    var lore = window.THORNSWOOD_LORE;
+    if (Array.isArray(lore)) lore.forEach(function (s) { if (typeof s === 'string' && s) list.push('~' + s); });
+    return list;
   }
 
   // A hint at random, never the one shown last.
@@ -65,9 +68,30 @@
     var h = hints();
     if (!h.length) { return ''; }
     var i = Math.floor(Math.random() * h.length);
-    if (h.length > 1 && i === lastHint) { i = (i + 1) % h.length; }
-    lastHint = i;
+    if (h.length > 1 && h[i] === lastHint) { i = (i + 1) % h.length; }
+    lastHint = h[i];
     return h[i];
+  }
+
+  // Only key names mentioned as keys become keycaps. The source remains
+  // ordinary text for Discord and the website; no HTML from it enters here.
+  function drawHint(line) {
+    elHint.textContent = '';
+    var lore = line.charAt(0) === '~';
+    elHint.className = lore ? 'hint lore' : 'hint';
+    if (lore) { elHint.textContent = line.slice(1); return; }
+    var keys = /\b(?:F[1-9]|F1[0-2]|Enter|Escape|(?:[KVGNOHBYPJU]))\b/g;
+    var at = 0, m;
+    while ((m = keys.exec(line))) {
+      var before = line.slice(Math.max(0, m.index - 14), m.index);
+      if (m[0].length === 1 && !/(?:Press |press |Hold |hold | or | and )$/.test(before) && m.index !== 0) continue;
+      var words = document.createElement('span'); words.textContent = line.slice(at, m.index);
+      var key = document.createElement('span'); key.className = 'kc'; key.textContent = m[0];
+      elHint.appendChild(words); elHint.appendChild(key);
+      at = m.index + m[0].length;
+    }
+    if (!at) { elHint.textContent = line; return; }
+    var rest = document.createElement('span'); rest.textContent = line.slice(at); elHint.appendChild(rest);
   }
 
   function choiceUp() {
@@ -90,6 +114,8 @@
       'text-align:center;font-size:clamp(18px,1.6vw,30px);line-height:1.4;',
       'text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)}',
       '#' + ID + ' .hint:empty{display:none}'
+      , '#' + ID + ' .lore{font-style:italic;color:#d8cba8}'
+      , '#' + ID + ' .kc{display:inline-block;min-width:1.4em;padding:0 .3em;margin:0 .06em;color:#f6e9c8;border:1px solid #c6aa6d;border-radius:4px;background:rgba(0,0,0,.45);font-style:normal;font-size:.85em}'
     ].join('');
     (document.head || document.documentElement).appendChild(css);
 
@@ -129,7 +155,7 @@
     waiting = false;
     up = true;
     upAt = Date.now();
-    elHint.textContent = pickHint();
+    drawHint(pickHint());
     // Last in the page, so it is over every overlay of the same z-index.
     try { root.parentNode.appendChild(root); } catch (e) { }
     root.className = 'up';
@@ -148,6 +174,10 @@
     if (!up) { return; }
     up = false;
     if (root) { root.className = ''; }
+    // The menu theme carries through the first load into the world, then
+    // belongs to the menu no longer. Later loading screens stay quiet.
+    if (window.thornswoodSelect && window.thornswoodSelect.stopMusic)
+      window.thornswoodSelect.stopMusic();
     var played = 0;
     if (vid) {
       played = vid.currentTime - playedFrom;
@@ -183,7 +213,7 @@
 
   window.thornswoodLoadscreen = {
     isUp: function () { return up; },
-    hint: function () { return elHint ? elHint.textContent : ''; }
+    hint: function () { return elHint ? lastHint.replace(/^~/, '') : ''; }
   };
 
   if (document.body) { start(); }

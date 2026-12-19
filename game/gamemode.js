@@ -13244,6 +13244,7 @@ log('gamemode loaded:',
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
+    var lastSeats = '';
 
     globalThis.__thornswoodOnlineWriter = setInterval(function () {
       var n = 0;
@@ -13325,17 +13326,22 @@ log('gamemode loaded:',
       // And how many wait at the menu, and whether somebody picking now would
       // wait too, from the seats block (#481): the menu reads full to decide
       // between joining and taking a place in line, the site to say so.
-      var line = 0, full = false;
+      var line = 0, full = false, publicCap = 0, staffNow = 0, staffCap = 0;
       try {
         var seatsNow = globalThis.__thornswoodSeats ? globalThis.__thornswoodSeats.status() : null;
         line = seatsNow ? Number(seatsNow.line) || 0 : 0;
         full = !!(seatsNow && seatsNow.full);
+        publicCap = seatsNow ? Number(seatsNow.publicCap) || 0 : 0;
+        staffNow = seatsNow ? Number(seatsNow.staffNow) || 0 : 0;
+        staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
+      var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
       if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
-          line === lastLine && full === lastFull) return;
+          line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full
+          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full,
+          publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
         onlineFailed = sayWriteFailed(onlineFile, e, onlineFailed);
@@ -13347,6 +13353,7 @@ log('gamemode loaded:',
       lastMax = max;
       lastLine = line;
       lastFull = full;
+      lastSeats = seatKey;
     }, 2000);
 
     console.log('[thornswood] online count published at ' + onlineFile);
@@ -17118,6 +17125,17 @@ log('gamemode loaded:',
       var p = Number(online[i] && online[i].profileId) || 0;
       if (p) { here[p] = online[i].actorId; }
     }
+    // Observe completed departures for a queue estimate. No guessed wait
+    // is shown until the server has observed at least two public departures.
+    if (!Array.isArray(state.departures)) state.departures = [];
+    for (var departed in state.seated) {
+      if (own(state.seated, departed) && here[departed] === undefined && !holds(Number(departed)))
+        state.departures.push(now);
+    }
+    state.departures = state.departures.filter(function (at) { return now - at <= 3600000; }).slice(-60);
+    var lastDeparture = state.departures[state.departures.length - 1];
+    var interval = state.departures.length > 1 ?
+      Math.max(1000, (lastDeparture - state.departures[0]) / (state.departures.length - 1)) : 0;
     var lists = [state.seated, state.waiting, state.refused, state.out];
     for (var l = 0; l < lists.length; l++) {
       for (var k in lists[l]) {
@@ -17245,7 +17263,9 @@ log('gamemode loaded:',
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length });
+        how.line(we.p, { place: t + 1, of: state.line.length,
+          now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
+          eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }
     }
 
@@ -17292,7 +17312,8 @@ log('gamemode loaded:',
     }
 
     out.seated = total;
-    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0) };
+    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0),
+      publicCap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra };
     return out;
   }
 
@@ -19402,6 +19423,36 @@ log('gamemode loaded:',
     s.points+=refunded;
     s.creationLeft=(Number(s.creationLeft)||0)+refunded;
     s.creationSpent=accounts;
+    return yes(s);
+  }
+
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.points = (Number(s.points) || 0) + 5;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill)) return no('no such sub-skill');
+    var keys = skill === 'all' ? Object.keys(s.tree || {}) : [skill];
+    var refunded = 0;
+    keys.forEach(function (key) {
+      if (!treeSkill(key)) return;
+      var have = Number(s.tree[key]) || 0;
+      var movable = Math.max(0, have - placedIn(s, key));
+      var take = skill === 'all' ? movable : Math.min(1, movable);
+      if (!take) return;
+      s.tree[key] = have - take;
+      refunded += take;
+    });
+    if (!refunded) return no('there are no unplaced points to take back');
+    s.points += refunded;
     return yes(s);
   }
 
@@ -48336,7 +48387,10 @@ return module.exports;
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
     // a new sent, so the client's script draws it and opens the panel (#1730).
-    writeState(actorId, stateOf(actorId), true);
+    var state = stateOf(actorId);
+    if (g.__thornswoodChargen && g.__thornswoodChargen.isChoosing(actorId))
+      state = P.creationPoints(state);
+    writeState(actorId, state, true);
   }
 
   /*

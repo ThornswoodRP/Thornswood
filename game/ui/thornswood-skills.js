@@ -3350,6 +3350,20 @@
       wrap.appendChild(row);
     });
     elBody.appendChild(wrap);
+    var reviewTree = mine && mine.tree || {};
+    var pendingTree = pendingPlaced();
+    var allocation = [];
+    for (var skill in reviewTree) {
+      if (Object.prototype.hasOwnProperty.call(reviewTree, skill) && Number(reviewTree[skill]) > 0)
+        allocation.push(cap(skill) + ' ' + (Number(reviewTree[skill]) + (pendingTree[skill] || 0)));
+    }
+    for (var extra in pendingTree) {
+      if (Object.prototype.hasOwnProperty.call(pendingTree, extra) && !Number(reviewTree[extra]))
+        allocation.push(cap(extra) + ' ' + pendingTree[extra]);
+    }
+    elBody.appendChild(el('p', 'lead', 'Skill tree: ' + (allocation.length ? allocation.join(' · ') : 'nothing allocated') +
+      '. ' + (Number(mine && mine.points) || 0) + ' points unspent.'));
+    elBody.appendChild(el('p', 'lead', 'Starting pack: 40 gold, 2 bread, 2 water, and any tools and materials from your chosen class and profession.'));
     elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
   }
 
@@ -3458,6 +3472,13 @@
           refuses only at the cap, and this page decides none of it.
         */
         var allPlaced = given > 0 && given >= have;
+        if (creating()) {
+          var minus = el('button', 'plus minus' + ((have > given && !pickInFlight('tree')) ? '' : ' off'), '−');
+          minus.title = 'Take back one free point from ' + s.name;
+          if (/ off$/.test(minus.className)) { minus.setAttribute('aria-disabled', 'true'); minus.disabled = true; }
+          minus.onclick = function (ev) { ev.stopPropagation(); refundPoint(s.key); };
+          pips.appendChild(minus);
+        }
         var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
         plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
@@ -3488,6 +3509,12 @@
       cols.appendChild(col);
     });
     elBody.appendChild(cols);
+    if (creating()) {
+      var takeBack = el('button', 'tsbtn ghost', 'Take all back');
+      takeBack.onclick = function () { refundPoint('all'); };
+      takeBack.disabled = pickInFlight('tree') || !Object.keys(tree).some(function (key) { return Number(tree[key]) > placedAt(key); });
+      elBody.appendChild(takeBack);
+    }
   }
 
   /*
@@ -3499,7 +3526,7 @@
   function drawFoot() {
     var cr = creating();
     var can = canConfirm();
-    var line = status || hint();
+    var line = (cr && quitArmed) ? 'Your accepted choices are saved for next time.' : status || hint();
     // The spell book's own button says Learn, because what it sends is not a
     // choice about who you are: it is the spells you marked, one pick each.
     var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' :
@@ -4051,6 +4078,14 @@
     draw();
   }
 
+  function refundPoint(skill) {
+    if (!creating() || pickInFlight('tree')) return;
+    send('tree', 'refund ' + skill);
+    redrawAfterPick('tree');
+    status = 'Sent. The server is checking.'; statusKind = '';
+    draw();
+  }
+
   /*
     THE FILLED PERKS THAT WAIT (#1385). The server sends perkClocks: when each
     one may fire again, by its clock, and until on Font of Magic while it
@@ -4147,6 +4182,12 @@
   function closeButton() {
     if (!creating()) { closeByHand(); return; }
     if (quitSent) return;
+    if (pending.length) {
+      quitArmed = 0;
+      status = 'Wait for the server to confirm your choices before closing Skyrim.';
+      drawFoot();
+      return;
+    }
     var now = Date.now();
     if (quitArmed && now - quitArmed < QUIT_ARM_MS) {
       quitArmed = 0;
@@ -4222,6 +4263,10 @@
           Number((after.tree || {})[p.words.slice('spend '.length)] || 0) >
           Number(((before && before.tree) || {})[p.words.slice('spend '.length)] || 0)) {
         status = 'Spent.'; statusKind = 'ok';
+      }
+      else if (p.section === 'tree' && p.words.indexOf('refund ') === 0 &&
+          Number(after.points || 0) > Number(before && before.points || 0)) {
+        status = 'Points returned.'; statusKind = 'ok';
       }
       else if (p.section === 'perk' && perkRunning('fontofmagic')) { status = 'Font of Magic: for 15 seconds, a spell costs nothing.'; statusKind = 'ok'; }
       else if (p.section === 'weave' && after.weave && after.weave !== (before && before.weave)) {
