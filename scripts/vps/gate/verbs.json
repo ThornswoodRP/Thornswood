@@ -167,6 +167,7 @@
         "scripts/deploy/StopAndMove.ps1",
         "scripts/deploy/Swap.ps1",
         "scripts/dev/Check-PrivacyDay.js",
+        "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
         "scripts/release/Update-Checkout.ps1",
