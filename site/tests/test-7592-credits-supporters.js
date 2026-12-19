@@ -22,10 +22,14 @@
        docs/PATREON.md names;
     D  the credits route fills them.
 
+  The site's modules run from a copy in the temp folder, so the checkout's
+  own site/config.json is never made or changed.
+
   Reads files and runs functions. Never connects to anything.
 */
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const siteFiles = require('../../tests/site-files');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -35,7 +39,18 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const pages = require('../lib/pages');
+// The site's modules run from a copy in the temp folder: site/lib/config.js
+// makes and keeps a config.json beside the site it is loaded from, so a
+// require of the checkout's own lib wrote the checkout's site/config.json
+// while test-site-local.js and test-2551 were holding it unchanged.
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-7592-'));
+process.on('exit', () => { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (e) { } });
+siteFiles.copy(scratch);
+fs.mkdirSync(path.join(scratch, 'public'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'site', 'public', 'marked-12.0.2.min.js'), path.join(scratch, 'public', 'marked-12.0.2.min.js'));
+// Nothing it loads asks GitHub: the address every copy a harness runs is given.
+process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
+const pages = require(path.join(scratch, 'lib', 'pages'));
 const fill = pages.fillCreditsSupporters;
 const HAND = 'The names could not be read just now.';
 const MD = '# Credits\n\n## Patreon supporters\n\nWords.\n\n' + HAND + '\n\n## Next\n';
