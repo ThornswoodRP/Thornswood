@@ -193,7 +193,7 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
@@ -350,7 +350,7 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
     waiting: waitingOf(reg, names),
@@ -383,14 +383,20 @@ function dockView(input) {
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
   var itemName = input.itemName || function () { return 'Goods'; };
-  var holds = [], incoming = [];
+  var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     if (h.sailing) {
+      if (h.sailing.from === port.key) {
+        var destination = portOf(reg.routes, h.sailing.to);
+        outbound.push({ id:id, to:destination ? destination.name : h.sailing.to,
+          dueMs:Math.max(0,h.sailing.arriveAt-now), voyageMs:h.sailing.arriveAt-h.sailing.at });
+      }
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -405,7 +411,8 @@ function dockView(input) {
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);
@@ -415,14 +422,14 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
       }) : []
     });
   });
   return {
     open: true, mode: 'dock',
     port: { key: port.key, name: port.name },
-    holds: holds, incoming: incoming,
+    holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };

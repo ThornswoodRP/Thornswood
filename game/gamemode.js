@@ -13815,6 +13815,7 @@ log('gamemode loaded:',
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;
+  globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);
@@ -18741,6 +18742,24 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) { return Math.min(1000000, changeCount(state,kind) * 5); }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    next.points = (Number(next.points)||0)-cost;
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -19847,7 +19866,7 @@ log('gamemode loaded:',
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
@@ -24528,7 +24547,7 @@ module.exports = {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing, storage: storage };
+        owing: owing, storage: storage, rideJourneys: rideJourneys };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -28151,6 +28170,7 @@ module.exports = {
     and is never typed (Patrick, 4 Oct: no chat commands for what people do).
   */
   var dropbox = loadPart('dropbox', {});
+  var rideJourneys = loadPart('rideJourneys', {});
   var BOX_LOG_KEEP = 500;
   var BOX_RECORDS_SHOWN = 150;
   var BOX_FOR_CHARS = 60;
@@ -28567,8 +28587,18 @@ module.exports = {
     var key = String(hold || '').toLowerCase();
     var n = Number(amount);
     if (!Number.isInteger(n) || n <= 0) { return { why: 'There is no fare for that ride. Nothing was taken.' }; }
+    var split = arguments[4], reaches = arguments[5], trip = arguments[6];
+    if (split !== undefined && (!Array.isArray(split) || split.length !== 3 ||
+        !split.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 100; }) ||
+        split[0] + split[1] + split[2] !== 100 || LEDGER_HOLDS.indexOf(key) < 0 || LEDGER_HOLDS.indexOf(reaches) < 0))
+      return { why: 'The fare split is invalid. Nothing was taken.' };
+    if (trip && (!trip.board || typeof trip.board.cell!=='string' || !Array.isArray(trip.board.pos) ||
+        trip.board.pos.length!==3 || trip.board.pos.some(function(v){return !Number.isFinite(v);}) ||
+        typeof trip.from!=='string' || typeof trip.to!=='string' ||
+        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000))
+      return { why:'The journey is invalid. Nothing was taken.' };
     return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
-                       { hold: key, n: n, reason: String(reason || '') });
+                       { hold: key, n: n, reason: String(reason || ''), split: split, reaches: reaches, trip: trip });
   }
 
   /* A fare into its hold's box, once its take out of the pack is saved (#5908). Says nothing to the rider. */
@@ -28578,24 +28608,42 @@ module.exports = {
       plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
       return '';
     }
-    if (LEDGER_HOLDS.indexOf(key) < 0) {
-      plog(n, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+    if (row.data.trip) rideJourneys[String(row.human.profileId)] = Object.assign({}, row.data.trip, { at: Date.now(), life: row.human.life, desc: row.human.desc });
+    var split = row.data.split;
+    if (split) {
+      var deleted=Math.floor(n*split[0]/100), leaving=Math.floor(n*split[1]/100);
+      var reaching=n-deleted-leaving;
+      if (split[2] === 0) {
+        if (split[1]) leaving += reaching;
+        else deleted += reaching;
+        reaching = 0;
+      }
+      if (leaving) credit(key,leaving);
+      if (reaching) credit(row.data.reaches,reaching);
+      plog(deleted,'gold removed as the fare share:',reason);
       return '';
     }
-    var d = dropboxOf(key);
-    var item = null;
-    for (var i = 0; i < d.items.length; i++) {
-      if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+    credit(key,n);
+    function credit(key, amount) {
+      if (LEDGER_HOLDS.indexOf(key) < 0) {
+        plog(amount, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+        return;
+      }
+      var d = dropboxOf(key);
+      var item = null;
+      for (var i = 0; i < d.items.length; i++) {
+        if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+      }
+      if (!item) {
+        item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
+                 count: 0, what: 'Gold', at: Date.now() };
+        d.items.push(item);
+      }
+      item.count = (Number(item.count) || 0) + amount;
+      boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
+                    what: 'Gold', count: amount, note: reason });
+      plog(amount, 'gold of fare into', key + "'s drop box:", reason);
     }
-    if (!item) {
-      item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
-               count: 0, what: 'Gold', at: Date.now() };
-      d.items.push(item);
-    }
-    item.count = (Number(item.count) || 0) + n;
-    boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
-                  what: 'Gold', count: n, note: reason });
-    plog(n, 'gold of fare into', key + '\'s drop box:', reason);
     return '';
   }
 
@@ -31238,7 +31286,7 @@ module.exports = {
 
   function commitPackDebit(land, row, paid) {
     var original = { claims: claims, arrears: arrears, funds: funds, notices: notices,
-                     dropbox: dropbox, owing: owing, debits: debits };
+                     dropbox: dropbox, owing: owing, debits: debits, rideJourneys: rideJourneys };
     var draft = JSON.parse(JSON.stringify(original));
     claims = draft.claims;
     arrears = draft.arrears;
@@ -31246,6 +31294,7 @@ module.exports = {
     notices = draft.notices;
     dropbox = draft.dropbox;
     owing = draft.owing;
+    rideJourneys = draft.rideJourneys;
     debits = debits.filter(function (debit) { return debit !== row; });
     var committed = false;
     try {
@@ -31260,6 +31309,7 @@ module.exports = {
         notices = original.notices;
         dropbox = original.dropbox;
         owing = original.owing;
+        rideJourneys = original.rideJourneys;
         debits = original.debits;
       }
     }
@@ -34703,6 +34753,9 @@ module.exports = {
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
               box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
+    Object.keys(rideJourneys).forEach(function(pid) {
+      if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
+    });
     var b;
     for (b in claims) {
       if (!has(claims, b)) { continue; }
@@ -34862,6 +34915,15 @@ module.exports = {
     mayPassCell: mayPassCell, lockCell: lockCell,
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
+    rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
+    finishRideJourney: function(pid,trip) {
+      var key=String(pid), current=rideJourneys[key];
+      if (!current || current.at!==trip.at || current.desc!==trip.desc) return false;
+      delete rideJourneys[key];
+      if (save(true)) return true;
+      rideJourneys[key]=current;
+      return false;
+    },
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
     deposit: deposit, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,
@@ -35731,6 +35793,94 @@ module.exports = {
     winterhold: 'Winterhold', ravenrock: 'Raven Rock'
   };
 
+  // The published fare controls, separate from the world and its ledger.
+  var DEFAULT_FARES = { ferry:10, crossing:40, within:10, between:20 };
+  var rideRules = { fares: DEFAULT_FARES, shares: {}, holds: {}, stopped: {} };
+  var rulesFile = null, rulesBroken = false;
+  function cleanRules(value) {
+    if (!value || !value.fares || !value.shares || !value.holds || !value.stopped) return null;
+    var whole = function (n) { return Number.isSafeInteger(n) && n >= 1 && n <= 1000000; };
+    if (!Object.keys(DEFAULT_FARES).every(function (k) { return whole(value.fares[k]); })) return null;
+    if (!Object.keys(value.shares).every(function (k) {
+      var a = value.shares[k];
+      return Object.prototype.hasOwnProperty.call(DEFAULT_FARES,k) && Array.isArray(a) && a.length === 3 &&
+        a.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 100; }) && a[0]+a[1]+a[2]===100;
+    })) return null;
+    if (!Object.keys(value.holds).every(function (k) {
+      return Object.prototype.hasOwnProperty.call(HOLD_NAMES,k) && Array.isArray(value.holds[k]) &&
+        value.holds[k].length===2 && value.holds[k].every(whole);
+    })) return null;
+    if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
+    return value;
+  }
+  if (typeof require === 'function') try {
+    var fs = require('fs'), path = require('path');
+    var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
+    rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
+    if (fs.existsSync(rulesFile)) {
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
+      if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
+    }
+  } catch (e) {
+    if (!(e && e.code === 'ENOENT')) { rulesBroken = true; plog('ride rules unavailable:', e); }
+  }
+  function saveRules(next) {
+    if (rulesBroken || !rulesFile || !cleanRules(next) || typeof mp.writeFileWhole !== 'function') return false;
+    try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
+    catch (e) { plog('could not save ride rules:', e); return false; }
+  }
+  function fareKind(from,to) {
+    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
+    if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
+    return from.hold === to.hold ? 'within' : 'between';
+  }
+  var CARRIAGE_INTERVAL = 120000;
+  function departureWait() { return CARRIAGE_INTERVAL - (Date.now() % CARRIAGE_INTERVAL); }
+  function ferryMinutes(from,to) {
+    if (fareKind(from,to)==='crossing') return 45;
+    return Math.max(2,Math.ceil(apart(from.pos,to.pos)/15000));
+  }
+  function stopped(stop) { return !!(rideRules && rideRules.stopped[stop.key]); }
+  function lastStop(actorId) {
+    try { return String(mp.get(actorId,'thornswoodLastRide') || ''); } catch (e) { return ''; }
+  }
+  function farePanel(actorId,profileId,mode,hold,note) {
+    var prop = g.__thornswoodProperty;
+    var staff = typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
+    if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
+    if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
+    return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
+      holdNames: HOLD_NAMES,
+      rules: mode==='staff' ? rideRules : { fares:rideRules.fares, holds:{[hold]:rideRules.holds[hold] || null} },
+      drivers: mode==='staff' ? RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) : [] };
+  }
+  function control(parts,actorId,profileId,toProfile) {
+    var mode = String(parts[1] || ''), hold = String(parts[2] || ''), op = String(parts[3] || '');
+    if (mode!=='staff' && mode!=='steward') return false;
+    var view = farePanel(actorId,profileId,mode,hold);
+    if (!view.open) { toProfile(profileId,'This fare panel is not yours.'); return true; }
+    if (!rideRules || rulesBroken) { show(actorId,view); return true; }
+    if (!op) { show(actorId,view); return true; }
+    var next = JSON.parse(JSON.stringify(rideRules));
+    if (mode==='steward') {
+      if (op==='default') delete next.holds[hold];
+      else if(op==='fares' && parts.length===6) next.holds[hold]=[Number(parts[4]),Number(parts[5])];
+      else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    } else {
+      var key = parts[4];
+      if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
+      else if(op==='start' && stopByKey(key)) delete next.stopped[key];
+      else if(op==='hold-fares' && parts.length===7 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6])];
+      else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
+      else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
+        next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
+      } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    }
+    var ok=saveRules(next);
+    show(actorId,farePanel(actorId,profileId,mode,hold,ok?'Saved.':'The change was refused. Check the fare and percentages.'));
+    return true;
+  }
+
   function stopByKey(key) {
     for (var i = 0; i < RIDE_STOPS.length; i++) {
       if (RIDE_STOPS[i].key === key) { return RIDE_STOPS[i]; }
@@ -35754,9 +35904,11 @@ module.exports = {
     if (!from.driver) { return 0; }
     var line = Object.prototype.hasOwnProperty.call(RIDE_LINES, from.line) ? RIDE_LINES[from.line] : null;
     if (!line) { return 0; }
-    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) { return FARE_CROSSING; }
-    if (line.kind === 'ferry') { return FARE_FERRY; }
-    return from.hold === to.hold ? FARE_CARRIAGE_IN_HOLD : FARE_CARRIAGE;
+    if (rulesBroken || stopped(from)) return 0;
+    var kind = fareKind(from,to), rates = rideRules.holds[from.hold];
+    if (rates && kind==='within') return rates[0];
+    if (rates && kind==='between') return rates[1];
+    return rideRules.fares[kind];
   }
 
   /** Every stop this one's driver goes to. */
@@ -35929,16 +36081,18 @@ module.exports = {
   } catch (e) { /* made by an earlier load. harmless. */ }
 
   /** What the panel shows at this stop: the driver, his stops and their fares. */
-  function panelView(from, note) {
+  function panelView(from, note, actorId) {
     var list = destinations(from);
     var stops = [];
-    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, fare: fare(from, list[i]) }); }
+    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, key: list[i].key, hold: HOLD_NAMES[list[i].hold], driver:list[i].driver || '', fare: fare(from, list[i]), minutes:RIDE_LINES[from.line].kind==='ferry'?ferryMinutes(from,list[i]):0 }); }
     return {
       open: true, driver: from.driver, what: RIDE_LINES[from.line].what, from: from.name,
-      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || ''
+      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
     };
   }
 
+  try { mp.makeProperty('thornswoodLastRide',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); }
+  catch (e) { plog('last ride property unavailable:', e); }
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
@@ -36002,9 +36156,11 @@ module.exports = {
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
   function ride(actorId, profileId, wanted) {
+    var property = g.__thornswoodProperty;
+    if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
     var from = stopHere(actorId);
     if (!from) { return answer('Walk up to a carriage or ferry driver first.', null); }
-    if (!wanted) { return answer('', from); }
+    if (!wanted) { return answer(stopped(from) ? 'This driver is stopped by staff.' : '', from); }
     var to = pick(destinations(from), wanted);
     if (!to) { return answer('No ride to ' + wanted + ' from here.', from); }
     var price = fare(from, to);
@@ -36024,6 +36180,16 @@ module.exports = {
     }
     var current = riderCheck(actorId, profileId, rider.identity);
     if (current.line) { return answer(current.line, from); }
+    // A ferry starts on durable fare settlement. The server owns its
+    // crossing clock and arrival; reconnecting resumes the same journey.
+    if (typeof prop.rideJourney === 'function') {
+      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() });
+      if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
+      delete pressedBy[actorId];
+      return answer('Your fare is being recorded. Travel begins when it is saved.',from,true);
+    }
     /*
       THE MOVE, THEN THE FARE, so a move the server could not make costs
       nothing and no coin ever has to go back into a pack. The fare comes
@@ -36042,7 +36208,7 @@ module.exports = {
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
-                            ', profile ' + profileId);
+                            ', profile ' + profileId, rideRules.shares[fareKind(from,to)] || [33,33,34], to.hold);
     if (!paid || paid.why) {
       try { moveTo(actorId, from); } catch (e2) {
         plog('profile', profileId, 'could not be put back at', from.key + ':', e2);
@@ -36052,6 +36218,7 @@ module.exports = {
       return answer(((paid && paid.why) || 'The fare could not be taken.') + ' The ride did not go.', from);
     }
     delete pressedBy[actorId];
+    try { mp.set(actorId,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ride:',e); }
     plog('profile', profileId, 'rode', what, 'from', from.name, 'to', to.name, 'for', price,
          'gold, into', from.hold + '\'s drop box once the pack is saved');
     return answer('You pay the ' + price + ' gold fare and ride to ' + to.name + '.', from, true);
@@ -36070,6 +36237,7 @@ module.exports = {
       return true;
     }
     var first = String((parts && parts[1]) || '').toLowerCase();
+    if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
       var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
       // Not a driver: the press was for something else, so nothing to say.
@@ -36078,15 +36246,65 @@ module.exports = {
         toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
         return true;
       }
-      show(actorId, panelView(pressed.stop, ''));
+      show(actorId, panelView(pressed.stop, '', actorId));
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
     if (done.line) { toProfile(profileId, done.line); }
     // A ride that went, or no driver here, closes the panel. A refusal is
     // drawn on it, and it stays up.
-    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line));
+    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line, actorId));
     return true;
+  }
+
+  // Only a saved ticket is used. Travel resumes after reconnect, and a
+  // character who dies or is frozen during transit cannot be moved by it.
+  var voyageShown = {};
+  var ONLINE_LIST = 'onlinePlayers';
+  function voyageTick() {
+    var prop=g.__thornswoodProperty;
+    if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
+    var online=mp.get(0,ONLINE_LIST) || [], current = {};
+    online.forEach(function(id){
+      try {
+        var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
+        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        var state=mp.getNpcAIState(id);
+        if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
+          prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
+        }
+        var from=stopByKey(trip.from),to=stopByKey(trip.to);
+        if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
+        current[id]=trip.at;
+        var where=placeOf(id);
+        var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
+        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
+          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        var due=trip.at+trip.durationMs-Date.now();
+        var rider=riderCheck(id,pid);
+        if (rider.line) {
+          if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
+          return;
+        }
+        if (due<=0) {
+          var p=placeOf(id);
+          if (!p || p.cell!==to.world || apart(p.pos,to.pos)>1) moveTo(id,to);
+          if (prop.finishRideJourney(pid,trip)) {
+            try { mp.set(id,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ferry:',e); }
+            show(id,{open:false,voyageEnded:true}); delete current[id];
+          }
+          return;
+        }
+        if (voyageShown[id]!==trip.at) show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
+      } catch(e) { plog('ferry crossing could not advance:',e); }
+    });
+    voyageShown=current;
+  }
+  if (typeof setInterval==='function') {
+    if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
+    g.__thornswoodVoyages=setInterval(voyageTick,1000);
   }
 
   g.__thornswoodCarriages = {
@@ -36094,7 +36312,7 @@ module.exports = {
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
+    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();
@@ -42182,7 +42400,7 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
@@ -42339,7 +42557,7 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
     waiting: waitingOf(reg, names),
@@ -42372,14 +42590,20 @@ function dockView(input) {
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
   var itemName = input.itemName || function () { return 'Goods'; };
-  var holds = [], incoming = [];
+  var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     if (h.sailing) {
+      if (h.sailing.from === port.key) {
+        var destination = portOf(reg.routes, h.sailing.to);
+        outbound.push({ id:id, to:destination ? destination.name : h.sailing.to,
+          dueMs:Math.max(0,h.sailing.arriveAt-now), voyageMs:h.sailing.arriveAt-h.sailing.at });
+      }
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -42394,7 +42618,8 @@ function dockView(input) {
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);
@@ -42404,14 +42629,14 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
       }) : []
     });
   });
   return {
     open: true, mode: 'dock',
     port: { key: port.key, name: port.name },
-    holds: holds, incoming: incoming,
+    holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
@@ -43122,6 +43347,16 @@ return module.exports;
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
       }
+      if (how === 'taken') {
+        var who = partyOf(actorId), info = (nameOf(who) || 'A character') + ' took ' + out.entry.count + ' ' + itemName(out.entry) + ' from ' + w.hold + '.';
+        slog(out.entry.count, 'piece(s) taken from', w.hold);
+        var staff = g.__thornswoodStaff;
+        if (staff && typeof staff.tell === 'function') {
+          try { (mp.get(0, 'onlinePlayers') || []).forEach(function(id){
+            var pid = profileOf(id); if (hook('__thornswoodIsStaff',pid)) staff.tell(pid,info);
+          }); } catch(e) { slog('staff cargo notice could not be sent:', e); }
+        }
+      }
       return how === 'delivered' ? 'Collected.' : (how === 'taken' ? 'Taken.' : 'Taken back.');
     }
 
@@ -43161,10 +43396,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The ship register could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var n = TRADE_CARGO.countsOf(reg);
-        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s)');
+        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('shiproutes',profileId,nameOf(partyOf(actorId))||'staff',0,'ship routes',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -44873,7 +45110,7 @@ function parse(parts) {
     return whole(r.driver) ? r : { why: 'Say whose cart.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', stop: key(p[2]) };
     return a.stop ? a : { why: 'Say which stop.' };
@@ -44910,7 +45147,7 @@ function stopView(input) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
         incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
-                        mine: mine, canPullIn: mine && left === 0 });
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
     }
@@ -44928,7 +45165,7 @@ function stopView(input) {
     });
     var used = reg.ships.used(reg.state, id);
     var others = lines.filter(function (l) { return !l.shown; }).length;
-    var mayDrive = !driving && hasLoaded(reg.state, id, me);
+    var mayDrive = !driving && (hasLoaded(reg.state, id, me) || input.company===true);
     carts.push({
       id: id, used: used, max: max,
       lines: lines.filter(function (l) { return l.shown; }).map(function (l) { delete l.shown; return l; }),
@@ -44943,7 +45180,7 @@ function stopView(input) {
     open: true, mode: 'stop', kind: 'cart', word: WORD,
     stop: { key: stop.key, name: stop.name },
     carts: carts, incoming: incoming,
-    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to) } : null,
+    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
     }),
@@ -44978,7 +45215,8 @@ function onRoad(reg, now) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
-               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), driver: !!s.driver });
+               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
 }
@@ -45119,6 +45357,38 @@ return module.exports;
       });
     } catch (eProp) { /* made by an earlier load, or no world here. harmless. */ }
 
+    // A cart's road clock is independent of the stop panel: it stays on the
+    // driver's HUD after they close the crate and is restored at reconnect.
+    var CART_JOURNEY_PROPERTY = 'thornswoodCartJourney';
+    try {
+      mp.makeProperty(CART_JOURNEY_PROPERTY, {
+        isVisibleByOwner:true, isVisibleByNeighbors:false, updateNeighbor:'',
+        updateOwner:'(function(){try{var body=JSON.stringify(ctx.value);ctx.sp.browser.executeJavaScript("window.thornswoodCartJourney="+body+";if(window.thornswoodShip){window.thornswoodShip.setJourney(window.thornswoodCartJourney);}");}catch(e){ctx.sp.printConsole("cart road clock could not be drawn: "+e);}})();'
+      });
+    } catch (e) { clog('cart road clock property unavailable:',e); }
+    var roadClocks = {};
+    function roadClockTick() {
+      var online;
+      try { online=mp.get(0,'onlinePlayers') || []; } catch(e) { clog('road clock could not list drivers:',e); return; }
+      var present={};
+      online.forEach(function(id){
+        try {
+          var cart=TRADE_CARTS.cartOfDriver(reg.state,H.partyOf(id));
+          var sailing=cart && reg.state.holds[cart].sailing;
+          var key=sailing ? cart+':'+sailing.at+':'+sailing.arriveAt+':'+sailing.to : '';
+          present[id]=key;
+          if (roadClocks[id]===key) return;
+          var target=sailing && reg.routes.ports.filter(function(p){return p.key===sailing.to;})[0];
+          mp.set(id,CART_JOURNEY_PROPERTY,sailing ? {id:cart,to:target?target.name:sailing.to,dueMs:Math.max(0,sailing.arriveAt-Date.now()),voyageMs:sailing.arriveAt-sailing.at} : null);
+        } catch(e) { clog('road clock could not update:',e); delete present[id]; }
+      });
+      roadClocks=present;
+    }
+    if (typeof setInterval==='function') {
+      if(g.__thornswoodCartRoadClock) clearInterval(g.__thornswoodCartRoadClock);
+      g.__thornswoodCartRoadClock=setInterval(roadClockTick,5000);
+    }
+
     var SESSION_MS = 10 * 60 * 1000;   // a stop panel left open this long asks for the crate again
     var CRATE_MS = 60 * 1000;          // staff press a container, then the staff panel, within a minute
     var NEAR = 400;                    // the reach of a stop's crate, the same as a dock's
@@ -45173,7 +45443,7 @@ return module.exports;
     }
     function pushStop(actorId, profileId, said) {
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId),
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
         pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
@@ -45224,6 +45494,7 @@ return module.exports;
           throw new Error('A loaded cart takes longer on this road than you have been on it: it comes in here in ' + left + ' more minute(s).');
         }
         act('pullIn')(w.cart, Date.now(), me);
+        roadClockTick();
         clog('a cart came in at', stop);
         return 'The cart is in.';
       }
@@ -45234,10 +45505,11 @@ return module.exports;
         if (H.loadsWaiting('cart-load', w.cart)) { throw new Error('Something is still being loaded. The cart leaves once that is on it.'); }
         var driving = TRADE_CARTS.cartOfDriver(reg.state, me);
         if (driving) { throw new Error('You are already driving a cart.'); }
-        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me)) { throw new Error('Only somebody with goods of their own on it drives a cart.'); }
+        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me) && !hook('__thornswoodIsCompany', H.profileOf(actorId))) { throw new Error('Only a Trading Company member or somebody with goods of their own on it drives a cart.'); }
         var t = TRADE_CARTS.road(reg.routes, stop, w.to, Date.now());
         act('depart')(w.cart, w.to, t.at, t.arriveAt, me);
         var to = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        roadClockTick();
         clog('a cart left', stop, 'for', w.to);
         return 'You drive the cart off. Press the cart stop at ' + (to ? to.name : w.to) + ' when you get there; it comes in no sooner than ' +
           Math.round((t.arriveAt - t.at) / 60000) + ' minutes from now.';
@@ -45284,10 +45556,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The carts\' book could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var c = TRADE_CARGO.countsOf(reg);
-        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s)');
+        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('cartroads',profileId,H.nameOf(H.partyOf(actorId))||'staff',0,'cart roads',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -45302,6 +45576,7 @@ return module.exports;
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
         act('pullIn')(w.cart, Date.now(), null);
+        roadClockTick();
         clog('staff brought a cart in at', h.sailing.to);
         return 'The cart is in at its stop.';
       }
@@ -46254,6 +46529,10 @@ return module.exports;
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -46533,6 +46812,12 @@ return module.exports;
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      view.identity = { profile: pid, name: personName(actorId), race: race };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -46544,9 +46829,20 @@ return module.exports;
       */
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
-      if (desk) { view.officePage = desk; }
+      if (desk) {
+        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
+        try {
+          if (desk.staff && role && role.admin && role.admin(pid) && questRules && questRules.staffSettings) {
+            desk.quests=questRules.staffSettings();
+          }
+        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
+        view.officePage = desk;
+      }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
@@ -46555,6 +46851,7 @@ return module.exports;
       var firstSteps = null;
       try { firstSteps = (FS && FS.view) ? FS.view(actorId, s) : null; } catch (eSteps) { firstSteps = null; }
       if (firstSteps) { view.firstSteps = firstSteps; }
+      view.firstStepsAvailable = !!(FS && FS.available && FS.available(actorId));
       // The Alchemy journal page (#3142): what was eaten and brewed, or nothing at all.
       var AJ = g.__thornswoodAlchemy;
       var alchemyPage = null;
@@ -46577,8 +46874,23 @@ return module.exports;
         redraw again. K asks for the panel outright as it opens (/pick
         refresh), so the page reads as of that moment.
       */
+      if (view && view.identity) {
+        var gold = null;
+        try {
+          var pack = mp.get(actorId, 'inventory');
+          if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+            return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+          }, 0);
+        } catch (ePack) { gold = null; }
+        view.identity.gold = gold;
+      }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      var H = g.__thornswoodHurt;
+      if (view && !view.creating && H && H.read && H.lines) {
+        var health = H.read(actorId);
+        if (health) view.health = H.lines(health, Date.now());
+      }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -47604,10 +47916,14 @@ return module.exports;
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
         var hid = false;
-        try { hid = !!(FSH && FSH.hide && String(parts[2] || '').toLowerCase() === 'hide' && FSH.hide(actorId)); }
+        var firstAction = String(parts[2] || '').toLowerCase();
+        try {
+          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+        }
         catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, 'Put away. The first steps are off your panel.'); }
+        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
@@ -47642,7 +47958,20 @@ return module.exports;
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {
@@ -48367,9 +48696,19 @@ return module.exports;
     return true;
   }
 
+  function show(actorId) {
+    var rec = read(actorId);
+    if (!rec || rec.done || !rec.hidden) return false;
+    delete rec.hidden;
+    return write(actorId, rec);
+  }
+  function available(actorId) {
+    var rec = read(actorId);
+    return !!(rec && !rec.done);
+  }
   g.__thornswoodFirstSteps = {
     PROPERTY: PROPERTY, REACH: REACH,
-    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide,
+    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide, show: show, available: available,
     cookOf: function (townKey) { var t = TRADERS[townKey]; return (t && t.Cook) ? t.Cook.ref : ''; }
   };
 })();
@@ -55954,6 +56293,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
              follower list. Somebody who said yes is a friend of the person
@@ -56147,6 +56487,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         telling somebody they have been muted turns it into an argument.
       */
       if (word === '/mute') {
+        var blockCommand = /^(block|unblock) ([1-9][0-9]*)$/.exec(rest);
+        if (blockCommand) {
+          var blockPid = Number(blockCommand[2]);
+          var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
+            soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
+          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
+            'Could not change the block.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -65711,6 +66060,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
+      currentEffects: effects(actorId, n),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
       // Temperature says which way as well as how badly, because "cold" and
       // "hot" are different words on a bar and 34 means nothing on its own.
@@ -68513,6 +68863,29 @@ module.exports = {
 
   // ------------------------------------------------------------- the view --
   // The Hair dye page of K: the dyes carried and a steep under way, or null.
+  function colourName(rgb) {
+    if (!Number.isSafeInteger(rgb)) return '';
+    var r=(rgb>>>16)&255,g=(rgb>>>8)&255,b=rgb&255;
+    if (Math.max(r,g,b)<45) return 'Black';
+    if (Math.min(r,g,b)>185) return Math.max(r,g,b)-Math.min(r,g,b)>25 ? 'Blonde' : 'White';
+    if (r>g*1.35 && r>b*1.45) return 'Red';
+    if (g>r*1.2 && g>b*1.2) return 'Green';
+    if (b>r*1.2 && b>g*1.2) return 'Blue';
+    if (r>100 && b>g*1.3) return 'Purple';
+    if (r>g && g>b && r>130 && g>100) return 'Blonde';
+    if (r>g && r>b) return 'Brown';
+    return 'Grey';
+  }
+  function colourView(actorId) {
+    var appearance;
+    try { appearance=mp.get(actorId,'appearance'); } catch(e) { appearance=null; }
+    var rgb=appearance && appearance.hairColor;
+    if (!Number.isSafeInteger(rgb)) return null;
+    var made=madeOf(actorId);
+    if (made===null) made=rgb;
+    function field(value) { return {name:colourName(value),colour:'#'+('000000'+((value>>>0)&0xffffff).toString(16)).slice(-6)}; }
+    return {current:field(rgb),made:field(made)};
+  }
   function view(actorId) {
     if (!LIST) { return null; }
     var dyes = carried(actorId);
@@ -68520,13 +68893,19 @@ module.exports = {
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
       left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
     if (!dyes.length && !steeping) { return null; }
-    return { dyes: dyes, steeping: steeping };
+    var colours=colourView(actorId);
+    dyes=dyes.map(function(d){
+      var def=byId(d.id);
+      return Object.assign({},d,{colour:def && !def.wash ? def.colour : (colours && colours.made.colour || ''),
+        washTo:def && def.wash && colours ? colours.made.name : ''});
+    });
+    return { dyes: dyes, steeping: steeping, colours:colours };
   }
 
   g.__thornswoodHairDye = {
     list: function () { return LIST; },
     pressed: pressed, fireCheck: fireCheck, command: command, accept: accept,
-    view: view, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
+    view: view, colourView:colourView, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
     steeps: steeps
   };
   hlog(LIST ? 'ready: ' + LIST.dyes.length + ' dyes on the list' : 'not ready: the list was refused');
@@ -68763,7 +69142,7 @@ module.exports = {
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
   function downFor() { return minutesWord(DOWN.minutes); }
-  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+  function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
   /*
     THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
@@ -68790,7 +69169,8 @@ module.exports = {
   function fsOf() {
     try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
   }
-  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downMinutesOk(m) { return typeof m === 'number' && Number.isFinite(m) && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downSecondsOk(s) { return Number.isSafeInteger(s) && s>=1 && s<=DOWN_MOST*60; }
   function loadDownMinutes() {
     var fs = fsOf();
     if (!fs) { return; }
@@ -68803,11 +69183,12 @@ module.exports = {
     var v = null;
     try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
     var m = v && typeof v === 'object' ? v.minutes : null;
-    if (!downMinutesOk(m)) {
+    var seconds = v && typeof v === 'object' && v.seconds != null ? v.seconds : downMinutesOk(m)?m*60:null;
+    if (!downSecondsOk(seconds)) {
       hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
       return;
     }
-    DOWN.minutes = m;
+    DOWN.minutes = seconds/60;
     hlog('the down clock is', downFor(), 'from', file);
   }
   /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
@@ -68816,6 +69197,11 @@ module.exports = {
     if (!downMinutesOk(m)) {
       return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
     }
+    return setDownSeconds(m*60,by);
+  }
+  function setDownSeconds(seconds, by) {
+    if (!downSecondsOk(seconds)) return {ok:false,why:'Set a duration from 1 second to 30 minutes.'};
+    var m=seconds/60;
     var fs = fsOf();
     var file = downFile();
     try {
@@ -68823,7 +69209,7 @@ module.exports = {
         var dir = file.slice(0, file.lastIndexOf('/'));
         if (dir) { fs.mkdirSync(dir, { recursive: true }); }
       }
-      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, seconds: seconds, at: Date.now(), by: String(by || '').slice(0, 60) }));
     } catch (e) {
       hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
       return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
@@ -70030,7 +70416,7 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
+    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -70602,8 +70988,18 @@ module.exports = {
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    var wounds = [], illnesses = [];
+    for (var w=0;w<rec.wounds.length;w++) {
+      var wound=rec.wounds[w], kind=wound.k, state='Healing', urgency=1;
+      if (kind==='cut'||kind==='bite') { state=wound.bleed?(wound.cloth?'Bleeding, slowed':'Bleeding'):wound.closed?'Closed':wound.bandage?'Bandaged':'Open'; urgency=wound.bleed?3:2; }
+      else if(kind==='break'){state=wound.set?'Set':wound.splint?'Splinted, not set':'Not set';urgency=wound.set?1:2;}
+      else if(kind==='burn'){state=wound.dealt>=HURT.burn.bad?'Bad burn':'Burn';urgency=wound.dealt>=HURT.burn.bad?2:1;}
+      wounds.push({kind:kind,where:wound.limb||'',state:state,urgency:urgency});
+    }
+    for (var i=0;i<rec.ills.length;i++){var illness=rec.ills[i], stage=stageOf(illness,now);if(stage==='caught')continue;illnesses.push({name:WORDS[illness.k]||illness.k,stage:stage});}
+    wounds.sort(function(a,b){return b.urgency-a.urgency;});
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
+             lines: lines(rec, now), wounds:wounds, illnesses:illnesses, rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -71070,7 +71466,7 @@ module.exports = {
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
-    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
     minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
@@ -71181,7 +71577,7 @@ module.exports = {
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): your own voice as words starts off, other people's on.
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
              captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
@@ -71242,6 +71638,7 @@ module.exports = {
     */
     var out = fresh();
     if (v.friends && typeof v.friends === 'object') { out.friends = v.friends; }
+    if (v.blocked && typeof v.blocked === 'object') { out.blocked = v.blocked; }
     if (v.muted && typeof v.muted === 'object') { out.muted = v.muted; }
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
@@ -71697,6 +72094,7 @@ module.exports = {
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
+    if (blockedBetween(fromActor, toActor)) return 'That person is not accepting your requests.';
     // The books service stores one pending invite per recipient. Supersede it
     // here too so an old prompt cannot answer on behalf of a different book.
     var pending = standingOffers(toPid).filter(function (o) {
@@ -71831,6 +72229,52 @@ module.exports = {
     server enforced would be a mute everybody got, which is a moderation tool
     and not what was asked for.
   */
+  function blockedBetween(a, b) {
+    var left = read(a), right = read(b);
+    return !!(left && left.blocked && left.blocked[profileOf(b)] ||
+      right && right.blocked && right.blocked[profileOf(a)]);
+  }
+  function setBlocked(actorId, pid, name, on) {
+    if (!pid || pid === profileOf(actorId)) return false;
+    var s = stateOf(actorId);
+    if (!s.blocked) s.blocked = {};
+    if (on) {
+      s.blocked[pid] = name || true;
+      s.muted[pid] = name || true;
+      s.textOff[pid] = name || true;
+    } else {
+      delete s.blocked[pid];
+    }
+    if (!write(actorId,s)) return false;
+    if (on) {
+      var mine = profileOf(actorId);
+      [mine,pid].forEach(function (recipient) {
+        var sender = recipient === mine ? pid : mine;
+        var keep = standingOffers(recipient).filter(function (o) { return o.from !== sender; });
+        if (keep.length) offers[recipient] = keep; else delete offers[recipient];
+      });
+    }
+    pushMutes();
+    return true;
+  }
+  function effectiveMute(actorId, s, field) {
+    var out = Object.assign({}, s[field] || {});
+    var mine = profileOf(actorId);
+    var reverse = memo('reverseBlocks', function () {
+      var result = {};
+      online().forEach(function (other) {
+        var theirs = read(other);
+        if (!theirs || !theirs.blocked) return;
+        var pid = profileOf(other);
+        Object.keys(theirs.blocked).forEach(function (target) {
+          if (theirs.blocked[target]) (result[target] || (result[target] = [])).push(pid);
+        });
+      });
+      return result;
+    });
+    (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    return out;
+  }
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
@@ -71974,7 +72418,7 @@ module.exports = {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      var kept = s && s[field];
+      var kept = s && effectiveMute(all[i],s,field);
       if (!kept) { continue; }
       var list = [];
       for (var k in kept) {
@@ -72548,7 +72992,8 @@ module.exports = {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+      SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
@@ -72563,6 +73008,7 @@ module.exports = {
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
     };
@@ -72577,6 +73023,37 @@ module.exports = {
     var here = {};
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
+
+    var visible = memo('visibleOnline', function () {
+      var tools = g.__thornswoodStaffTools;
+      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+    });
+    var myWhere = whereIs(actorId);
+    function distance(id) {
+      var other = whereIs(id);
+      if (!myWhere.pos || !other.pos || !myWhere.cell || myWhere.cell !== other.cell) return Infinity;
+      var dx = myWhere.pos[0] - other.pos[0], dy = myWhere.pos[1] - other.pos[1], dz = myWhere.pos[2] - other.pos[2];
+      return dx * dx + dy * dy + dz * dz;
+    }
+    var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
+    var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
+      var pid = profileOf(id);
+      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
+        me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
+    }).filter(function (entry) { return entry.p > 0; });
+    var roles = g.__thornswoodCommandRoles;
+    var staffOnline = null, staffAdmin = false;
+    try {
+      if (roles && roles.staff && roles.staff(mine)) {
+        staffAdmin = !!(roles.admin && roles.admin(mine));
+        staffOnline = all.map(function (id) {
+          var pid = profileOf(id);
+          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid))};
+        }).filter(function (row) {return row.p>0;});
+        staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
+      }
+    } catch (eStaff) { staffOnline = null; staffAdmin = false; }
+    world.sort(function (a, b) { return Number(b.me) - Number(a.me) || a.name.localeCompare(b.name) || a.p - b.p; });
 
     var friends = [];
     for (var pid in s.friends) {
@@ -72681,6 +73158,9 @@ module.exports = {
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      online: world,
+      staffOnline: staffOnline,
+      staffAdmin: staffAdmin,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
@@ -72696,7 +73176,7 @@ module.exports = {
           return (HDv && HDv.carried) ? HDv.carried(actorId) : [];
         } catch (eDyes) { return []; }
       })(),
-      muted: s.muted,
+      muted: effectiveMute(actorId,s,'muted'),
       group: (function () {
         try {
           var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
@@ -72915,9 +73395,9 @@ module.exports = {
     does not take leaves the part waiting for the next start, where it runs
     again and finds only what is left.
   */
-  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff', 'blocked'];
   function releaseDeleted(who) {
-    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, blocked: 0, shares: 0 };
     var forms = mp.getAllForms(0xff);
     for (var i = 0; i < forms.length; i++) {
       var id = forms[i];
@@ -72941,6 +73421,7 @@ module.exports = {
       if (!write(id, s)) { return { saved: false }; }
       counts.characters++;
     }
+    if (!counts.blocked) delete counts.blocked;
     return { saved: true, counts: counts };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
@@ -72969,6 +73450,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
+    blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
@@ -73104,16 +73586,32 @@ module.exports = {
     var d = contractsRead.doc || {};
     return {
       next: Math.max(1, Math.floor(Number(d.next)) || 1),
+      numbers:d.numbers&&typeof d.numbers==='object'?d.numbers:{},
       offers: Array.isArray(d.offers) ? d.offers.filter(function (c) { return c && c.n; }) : [],
       signed: Array.isArray(d.signed) ? d.signed.filter(function (c) { return c && c.n; }) : []
     };
   })();
 
   function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, offers: book.offers, signed: book.signed }, null, 1),
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
                contractsRead);
   }
 
+  // Assign any older rows once, in their original order, without reusing
+  // a number when a pending offer has since been removed.
+  book.offers.concat(book.signed).sort(function(a,b){return Number(a.n)-Number(b.n);}).forEach(function(c){
+    [['from','fromNumber'],['to','toNumber']].forEach(function(pair){
+      var pid=Number(c[pair[0]]);
+      if (!pid) return;
+      if (Number.isSafeInteger(c[pair[1]]) && c[pair[1]]>0) book.numbers[pid]=Math.max(Number(book.numbers[pid])||0,c[pair[1]]);
+      else c[pair[1]]=nextNumber(pid);
+    });
+  });
+  function nextNumber(pid) {
+    var n=Number(book.numbers[pid])||0;
+
+    book.numbers[pid]=n+1;return n+1;
+  }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
     var f = g.__thornswoodIsStaff;
@@ -73187,6 +73685,7 @@ module.exports = {
     }
     var c = {
       n: book.next++,
+      fromNumber: nextNumber(Number(a.profileId)), toNumber: nextNumber(theirPid),
       from: Number(a.profileId), fromName: soc.nameOfPerson(a.actorId),
       to: theirPid, toName: soc.nameOfPerson(them),
       terms: terms, at: Date.now()
@@ -73229,20 +73728,48 @@ module.exports = {
     return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on K.';
   }
 
+  function mark(a) {
+    var i=findIn(book.signed,a.parts[2]), state=String(a.parts[3]||'').toLowerCase();
+    if (i<0 || ['kept','broken'].indexOf(state)<0) return 'Choose a signed contract and whether it was kept or broken.';
+    var c=book.signed[i], me=Number(a.profileId);
+    if (me!==Number(c.from) && me!==Number(c.to)) return 'Only a signer can mark their contract.';
+    c.marks=c.marks||{};
+    if (c.marks[me]===state) return 'You already marked it that way.';
+    var before=c.marks[me];
+    c.marks[me]=state;
+    try { save(); } catch(e) {
+      if (before) c.marks[me]=before; else delete c.marks[me];
+      return 'The mark could not be saved.';
+    }
+    var soc=social(), other=me===Number(c.from)?Number(c.to):Number(c.from);
+    if (soc && soc.actorForProfile) { var actor=soc.actorForProfile(other); if(actor) redraw(actor); }
+    return 'Marked your contract '+state+'.';
+  }
   function command(a) {
     var soc = social();
     if (!soc || !soc.findPerson || !soc.profileOf || !soc.nameOfPerson) { return 'That is not running on this server.'; }
     var verb = String(a.parts[1] || '');
     var said = 'Contracts are written and signed under Contracts on K.';
     if (verb === 'offer') { said = offer(a); }
+    else if (verb === 'mark') { said = mark(a); }
     else if (verb === 'sign' || verb === 'refuse' || verb === 'withdraw') { said = answer(a, verb); }
     redraw(a.actorId);
     return said;
   }
 
-  function row(c) {
+  function row(c, me, number) {
     var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at };
-    if (c.signedAt) { r.signedAt = c.signedAt; }
+    if (c.signedAt) {
+      r.signedAt = c.signedAt;
+      if (me) {
+        r.mark = c.marks && c.marks[me] || '';
+        var other = Number(c.from)===me ? Number(c.to) : Number(c.from);
+        r.otherMark = c.marks && c.marks[other] || '';
+      } else {
+        r.mark=c.marks&&c.marks[c.from]||'';r.otherMark=c.marks&&c.marks[c.to]||'';
+      }
+    }
+    if (number) r.number=number;
     return r;
   }
 
@@ -73257,15 +73784,16 @@ module.exports = {
     var me = Number(pid) || 0;
     if (!me) { return null; }
     var mine = function (c) { return Number(c.from) === me || Number(c.to) === me; };
+    function ownRow(c) { return row(c,me,(Number(c.from)===me?c.fromNumber:c.toNumber)); }
     var v = {
       chars: TERMS_CHARS,
-      waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(row),
-      sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(row),
-      signed: book.signed.filter(mine).map(row)
+      waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(ownRow),
+      sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(ownRow),
+      signed: book.signed.filter(mine).map(ownRow)
     };
     var any = v.waiting.length || v.sent.length || v.signed.length;
     if (isStaff(me)) {
-      v.all = book.signed.filter(function (c) { return !mine(c); }).map(row);
+      v.all = book.signed.filter(function(c){return !mine(c);}).map(function(c){return row(c,0,0);});
       any = any || v.all.length;
     }
     return any ? v : null;
@@ -78136,7 +78664,39 @@ module.exports = {
   var g = globalThis;
   var USAGE = 'Use /rankup class [for <person>] or /rankup profession [school] [for <person>].';
 
+  function resetChoices(cmd,parts,pid,actorId) {
+    var staff = g.__thornswoodStaff, P = g.__thornswoodProgression, C = g.__thornswoodCharacter;
+    if (!staff || !P || !C) return true;
+    var denied = staff.authorizeTool(cmd,pid,actorId,'admin');
+    if (denied) { staff.tell(pid,denied); return true; }
+    var kind=String(parts[1]||'').toLowerCase();
+    var target=staff.takePerson(parts.slice(2));
+    if (['class','profession','tree'].indexOf(kind)<0 || !target.actorId || target.rest.length) {
+      staff.tell(pid,'Choose class, profession or tree and one character.'); return true;
+    }
+    var s=P.clone(C.stateOf(target.actorId));
+    if (kind==='tree') {
+      var returned=0;
+      Object.keys(s.tree || {}).forEach(function(key) {
+        var keep=Number((s.placed||{})[key])||0;
+        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
+        if (keep) s.tree[key]=keep; else delete s.tree[key];
+      });
+      s.points=(Number(s.points)||0)+returned;
+    } else {
+      s.choiceChanges=Object.assign({},s.choiceChanges || {});
+      s.choiceChanges[kind]=0;
+    }
+    try { C.writeState(target.actorId,s,true); }
+    catch(e) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    if (!C.writeSucceeded(target.actorId)) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    staff.record('resetprogression',pid,staff.nameOf(actorId),target.pid,target.name,kind,0);
+    staff.tell(pid,'Reset ' + kind + ' for ' + target.name + '.');
+    return true;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
+    if (word === '/resetprogression') return resetChoices(cmd,parts,pid,actorId);
     var settingClass = word === '/setclass';
     var settingProfession = word === '/setprofession';
     if (word !== '/rankup' && !settingClass && !settingProfession) { return false; }
@@ -78281,7 +78841,9 @@ module.exports = {
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
         text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' }] });
+        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+      {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
+        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====
@@ -79247,7 +79809,7 @@ module.exports = {
     var H = hurt();
     if (!H) { return null; }
     var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
-    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, seconds:Math.round(H.DOWN.minutes*60), leastSeconds:1, mostSeconds:H.DOWN_MOST*60, people: people };
   }
 
   /* The K panel of every staff member in the world again, so the list says what is true now. */
@@ -79298,9 +79860,9 @@ module.exports = {
       return true;
     }
 
-    if (verb === 'minutes') {
+    if (verb === 'minutes' || verb === 'seconds') {
       var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
-      var set = H.setDownMinutes(n, me);
+      var set = verb === 'seconds' && H.setDownSeconds ? H.setDownSeconds(n,me) : H.setDownMinutes(n, me);
       if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
       tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
                 'now keeps the clock they have. It is in the staff log.');
@@ -79328,11 +79890,12 @@ module.exports = {
     var where = whereOf(them);
 
     if (verb === 'up') {
-      var said = H.standUp(them, 'staff stood them up');
+      var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
       if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
-      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
     }
     if (verb === 'wake') {
@@ -79381,7 +79944,8 @@ module.exports = {
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
       and fishing panels; Admins get the recipe and damage panels;
     - recipes: staff edits are laid over the generated recipe table every
-      time it is rebuilt (that panel waits for the engine).
+      time it is rebuilt (server-menu-engine.ts: the class and profession
+      gate still answers each craft by its recipe).
 
   ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
   1, admin 2, everybody else above 2; unknown commands and unverified people
@@ -79422,8 +79986,12 @@ module.exports = {
                  port. Shown, not yet usable.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
-                 damage (with the package's damage over time fix). Each needs
-                 the engine update first. Shown to admins, not yet usable.
+                 damage (with the package's damage over time fix). Admin
+                 tabs, run by server-menu-engine.ts over the engine's own
+                 natives and the package's packets (via 'panel': the page
+                 talks to them with window.skyrimPlatform.sendMessage, not
+                 /menustaff). On a server without those natives the tab
+                 says so and does nothing.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
@@ -79440,6 +80008,7 @@ module.exports = {
     'panel.gameplay': ROLE_HIERARCHY.gamemaster,
     'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.journals': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
     'panel.spellDamage': ROLE_HIERARCHY.admin
@@ -79451,11 +80020,11 @@ module.exports = {
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
-      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
-      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.', via: 'panel' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.', via: 'panel' }
   ];
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
@@ -79589,8 +80158,24 @@ module.exports = {
     return out;
   }
 
+  function journalFields() {
+    var social = g.__thornswoodSocial && g.__thornswoodSocial.SOCIAL;
+    if (!social) return [];
+    return [
+      {key:'journal.count',label:'Journals per character',field:'mostJournals',max:32,unit:'journals'},
+      {key:'journal.pages',label:'Pages per journal',field:'mostPages',max:120,unit:'pages'},
+      {key:'journal.characters',label:'Characters per page',field:'pageChars',max:4000,unit:'characters'}
+    ].map(function (f) {
+      return {key:f.key,label:f.label,group:'Journal limits',unit:f.unit,min:1,max:f.max,step:1,
+        integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
+    });
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  if (FIELDS.journals.length) {
+    TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
+    LEADS.journals = 'Journal and page limits.';
+  }
   function fieldOf(scope, key) {
     var list = FIELDS[scope] || [];
     for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
@@ -79616,7 +80201,7 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -79640,7 +80225,7 @@ module.exports = {
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -79667,7 +80252,7 @@ module.exports = {
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion'];
+      var pages = ['gameplay', 'exhaustion', 'journals'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -79679,7 +80264,7 @@ module.exports = {
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -79687,9 +80272,9 @@ module.exports = {
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -79726,11 +80311,11 @@ module.exports = {
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
     var pages = {};
-    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
-      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
       pages: pages, said: said || '', ok: ok !== false
     };
   }
@@ -79769,7 +80354,7 @@ module.exports = {
     var scope = String(words[1] || '');
     var tab = null;
     for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
-    if (!tab || !tab.ready) {
+    if (!tab || !tab.ready || tab.via) {
       tell(pid, 'That tab saves nothing yet, so nothing changed.');
       return true;
     }
@@ -79855,6 +80440,733 @@ module.exports = {
        (state.error ? ', saving off: ' + state.error : ''));
 })();
 // ==== end thornswood server menu ====
+// ==== thornswood server menu: the engine's panels ====
+/*
+  THE ESC MENU'S RECIPE, WEAPON DAMAGE AND SPELL DAMAGE TABS, which run on
+  the engine's own numbers.
+
+  The bought Server Mechanics package (14 Dec 2026) ships these three as
+  server systems (craftingEditorSystem, equipmentBalanceSystem and
+  spellDamageSystem) over natives the engine did not have. The fork has them
+  now (skymp5-server/cpp/addon/MechanicsApi.cpp and CraftingEditorApi.cpp):
+    mp.getSpellDamageCatalog / setSpellDamageOverrides
+        the base damage of every spell that hurts, and a value of its own
+        for any of them. The server's damage formula scales each effect
+        of the spell by it, then the caster's perks and the target's
+        resistances as before, and counts a damage over time effect's whole
+        duration (the package's fix).
+    mp.getEquipmentBaseCatalog / setEquipmentBaseOverrides
+        weapon and arrow base damage. Every blow, bash, block and shot reads
+        it, and the client puts it on the form too (EquipmentBalanceService),
+        so the inventory shows what the server deals.
+    mp.getCraftingEditorCatalog / setCraftingEditorOverrides
+        a recipe's inputs, output, count, bench and whether it is made at
+        all. The server's CraftService matches and makes the edited recipe,
+        and the client puts it on the game's record (CraftingEditorService)
+        so the crafting menu lists it. The class and profession gate
+        (crafting.ts) still answers every craft by its recipe, so an edit is
+        laid over the generated recipe table, as Patrick asked.
+  This block is the package's three systems, on Thornswood's roles: all
+  three are admin tabs (server-menu.ts says who is an admin). A person who
+  is not gets no answer at all, as the package does.
+
+  THE PROTOCOL. The page asks with window.skyrimPlatform.sendMessage(type,
+  payload); the client's OwnerPanelService sends that as a custom packet,
+  which the server hands to mp.onCustomPacket(userId, type, content); the
+  answer comes back to the page as a window event named for its type, the
+  packet in event.detail. These are the package's own packets:
+    ownerPanelSpellDamageQuery {requestId, search, page, onlyChanged}
+    ownerPanelSpellDamageSave  {requestId, session, expectedRevision, desc,
+                                value | reset: true, search, page, onlyChanged}
+      -> ownerPanelSpellDamageState {ok, requestId, session, revision, rows
+         [{id, desc, editorId, name, original, value, overridden}], page,
+         pages, message}
+    ownerPanelEquipmentQuery {requestId, search, page, kind, plugin, onlyChanged}
+      -> ownerPanelEquipmentState {ok, requestId, session, revision, rows
+         [{id, desc, kind, editorId, name, original, value, overridden,
+         changedBy, changedAt}], page, total, plugins}
+    ownerPanelEquipmentSave {requestId, session, expectedRevision, desc, kind,
+                             value | reset: true, filter}
+      -> ownerPanelEquipmentResult {ok, requestId, message, revision}, then a
+         fresh ownerPanelEquipmentState for filter
+    ownerPanelCraftingQuery {requestId, search, page, plugin, onlyChanged,
+                             target: 'choices', choiceKind: item|station|gate}
+      -> ownerPanelCraftingState {ok, requestId, session, revision, rows, refs,
+         page, total, globals, plugins, history}
+         or, for target 'choices', ownerPanelCraftingChoices {ok, requestId, rows}
+    ownerPanelCraftingSave {requestId, session, expectedRevision, kind:
+                            'recipe', desc, value | reset: true, filter}
+      value: {enabled, inputs [{desc, count}], output, count, station,
+              gates: null | [desc], replaceNativeConditions?}
+      -> ownerPanelCraftingResult {ok, requestId, message, revision}, then a
+         fresh ownerPanelCraftingState
+  Every refusal is the same answer type with ok false and a message. The
+  game's own two: the client asks equipmentBalanceSync and
+  craftingEditorSync when it joins, and is sent equipmentBalanceSnapshot
+  and craftingEditorSnapshot, again to everybody after each save.
+
+  THE FILES are private/spell-damage.json, private/equipment-balance.json
+  and private/crafting-editor.json, the package's own shapes, written whole
+  with mp.writeFileWhole. A file that does not read, or names a record the
+  load order no longer has, is kept as it is, said in the log and on the tab,
+  and the tab saves nothing until it is fixed. The engine's values change
+  first and the file second; when the file cannot be written the engine is
+  put back, so the two never differ.
+
+  Before the engine has these natives (a server on an older build) each tab
+  says so and does nothing; mp.onCustomPacket is still set and harmless.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var SPELL_FILE = 'spell-damage.json';
+  var EQUIP_FILE = 'equipment-balance.json';
+  var CRAFT_FILE = 'crafting-editor.json';
+  var SPELL_MAX = 10000, SPELL_PAGE = 24, SPELL_LIMIT = 20000;
+  var EQUIP_MAX = 32767, EQUIP_PAGE = 40, EQUIP_CHUNK = 100, EQUIP_LIMIT = 20000;
+  var CRAFT_PAGE = 20, CRAFT_CHUNK = 10, CRAFT_LIMIT = 10000;
+  var session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
+
+  function elog() {
+    var a = ['[thornswood server menu engine]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    try { console.log(a.join(' ')); } catch (e) { /* no console: nothing else to say it on */ }
+  }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function has(name) { try { return typeof mp[name] === 'function'; } catch (e) { return false; } }
+  function errText(e) { return (e && e.message) ? String(e.message) : String(e); }
+  function privFile(name) {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* the server's own default folder */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + name;
+  }
+  function fsOf() { try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; } }
+  /* The file's JSON; null when there is none; throws when it does not read. */
+  function readJson(name) {
+    var fs = fsOf();
+    if (!fs) { return null; }
+    var text;
+    try { text = fs.readFileSync(privFile(name), 'utf8'); } catch (e) {
+      if (e && e.code === 'ENOENT') { return null; }
+      throw e;
+    }
+    return JSON.parse(String(text).replace(/^\uFEFF/, ''));
+  }
+  function writeJson(name, doc) {
+    var file = privFile(name);
+    var fs = fsOf();
+    if (fs) { var dir = file.slice(0, file.lastIndexOf('/')); if (dir) { fs.mkdirSync(dir, { recursive: true }); } }
+    mp.writeFileWhole(file, JSON.stringify(doc, null, 2));
+  }
+  function nameOf(id, fallback) {
+    try { var s = mp.getLocalizedString(id); if (s) { return String(s); } } catch (e) { /* no string table entry */ }
+    return fallback;
+  }
+  function identity(desc) {
+    if (typeof desc !== 'string' || desc.length > 300) { return null; }
+    var m = /^([0-9a-f]{1,6}):([^\\/:\x00-\x1f]+\.(?:esm|esp|esl))$/i.exec(desc);
+    return m ? { localId: parseInt(m[1], 16), plugin: m[2] } : null;
+  }
+  function pluginOf(desc) { var i = identity(desc); return i ? i.plugin : ''; }
+  function uniqueSorted(list) {
+    var seen = {}, out = [];
+    list.forEach(function (x) { if (!seen[x]) { seen[x] = true; out.push(x); } });
+    return out.sort();
+  }
+  function int(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi; }
+  function reqId(content) { return typeof content.requestId === 'string' ? content.requestId.slice(0, 100) : ''; }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function lowerHas(text, needle) { return !needle || String(text).toLowerCase().indexOf(needle) !== -1; }
+
+  function send(userId, type, body) {
+    var packet = { customPacketType: type };
+    for (var k in body) { if (own(body, k)) { packet[k] = body[k]; } }
+    packet.customPacketType = type;
+    try { if (mp.isConnected(userId)) { mp.sendCustomPacket(userId, JSON.stringify(packet)); } }
+    catch (e) { elog('could not send', type, 'to user', userId + ':', errText(e)); }
+  }
+  function sendRaw(userId, json) {
+    try { if (mp.isConnected(userId)) { mp.sendCustomPacket(userId, json); } }
+    catch (e) { elog('could not send a snapshot to user', userId + ':', errText(e)); }
+  }
+  function onlineUsers() {
+    var out = [];
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    for (var i = 0; i < all.length; i++) {
+      var u = -1;
+      try { u = mp.getUserByActor(all[i]); } catch (e2) { u = -1; }
+      if (typeof u === 'number' && u >= 0) { out.push(u); }
+    }
+    return out;
+  }
+  /* Who sent it: the profile behind the user's character, and a name for the files. */
+  function who(userId) {
+    var actorId = 0, pid = 0;
+    try { actorId = mp.getUserActor(userId) || 0; } catch (e) { actorId = 0; }
+    try { pid = actorId ? (Number(mp.get(actorId, 'profileId')) || 0) : 0; } catch (e2) { pid = 0; }
+    var name = '';
+    try { name = actorId ? String(mp.getActorName(actorId) || '') : ''; } catch (e3) { name = ''; }
+    return { actorId: actorId, pid: pid, name: (name || ('profile ' + pid)).slice(0, 60) };
+  }
+  function allowed(person, permission) {
+    var m = g.__thornswoodServerMenu;
+    return !!(m && typeof m.allows === 'function' && person.pid && m.allows(person.pid, permission));
+  }
+  function staffLog(person, tabLabel, said, detail) {
+    var st = g.__thornswoodStaff;
+    if (!st || !st.record) { return; }
+    try { st.record('settings', person.pid, person.name, 0, '', tabLabel + ': ' + said, 0, detail); }
+    catch (e) { elog('could not write the staff log:', errText(e)); }
+  }
+  /* A person's queries: at most one each 80 ms of a kind, so a held key cannot flood the server. */
+  var lastAsk = {};
+  function tooSoon(userId, kind, ms) {
+    var k = userId + ':' + kind, now = Date.now();
+    if (lastAsk[k] && now - lastAsk[k] < ms) { return true; }
+    lastAsk[k] = now;
+    return false;
+  }
+
+  // ============================================================ spell damage
+  var spell = { ready: false, error: 'Spell damage needs the engine update first.', catalog: [], byDesc: {},
+                overrides: {}, revision: 0 };
+  function spellApply(values) {
+    var rows = [];
+    for (var k in values) { if (own(values, k) && spell.byDesc[k]) { rows.push({ id: spell.byDesc[k].id, value: values[k] }); } }
+    mp.setSpellDamageOverrides(rows);
+  }
+  function spellInit() {
+    if (!has('getSpellDamageCatalog') || !has('setSpellDamageOverrides')) { return; }
+    spell.engine = true;
+    try {
+      spell.catalog = mp.getSpellDamageCatalog().map(function (r) {
+        return { id: r.id, desc: r.desc, editorId: r.editorId || '', original: r.original,
+                 name: nameOf(r.id, r.name || r.editorId || r.desc) };
+      }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : (a.desc < b.desc ? -1 : 1); });
+      spell.byDesc = {};
+      spell.catalog.forEach(function (r) { spell.byDesc[r.desc.toLowerCase()] = r; });
+      var doc = readJson(SPELL_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > SPELL_LIMIT) { throw new Error('its version, revision or entries do not read'); }
+        var values = {};
+        doc.entries.forEach(function (e) {
+          var key = e && typeof e.desc === 'string' ? e.desc.toLowerCase() : '';
+          if (!spell.byDesc[key]) { throw new Error('it names a spell the load order does not have (' + (e && e.desc) + ')'); }
+          if (typeof e.value !== 'number' || !isFinite(e.value) || e.value < 0 || e.value > SPELL_MAX || own(values, key)) {
+            throw new Error('a value for ' + e.desc + ' does not read');
+          }
+          values[key] = e.value;
+        });
+        spell.overrides = values;
+        spell.revision = doc.revision;
+      }
+      spellApply(spell.overrides);
+      spell.ready = true;
+      spell.error = '';
+      elog('spell damage:', spell.catalog.length, 'spells,', Object.keys(spell.overrides).length, 'set, revision', spell.revision);
+    } catch (e) {
+      spell.error = 'The spell damage file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(spell.error);
+    }
+  }
+  function spellPacket(userId, type, content) {
+    var person = who(userId);
+    if (!allowed(person, 'panel.spellDamage')) { return; }
+    var requestId = reqId(content);
+    var saving = type === 'ownerPanelSpellDamageSave';
+    if (!saving && tooSoon(userId, 'spell', 80)) { return; }
+    try {
+      if (!spell.ready) { throw new Error(spell.error); }
+      var message = '';
+      if (saving) {
+        if (content.session !== session || content.expectedRevision !== spell.revision) {
+          throw new Error('Settings have changed. Refresh and try again.');
+        }
+        var key = typeof content.desc === 'string' ? content.desc.toLowerCase() : '';
+        var row = spell.byDesc[key];
+        if (!row) { throw new Error('That spell is not in the load order.'); }
+        var reset = content.reset === true;
+        if (!reset && (typeof content.value !== 'number' || !isFinite(content.value) || content.value < 0 || content.value > SPELL_MAX)) {
+          throw new Error('Damage is from 0 to ' + SPELL_MAX + '.');
+        }
+        var next = clone(spell.overrides);
+        var before = own(next, key) ? next[key] : row.original;
+        if (reset) { delete next[key]; } else { next[key] = content.value; }
+        if (Object.keys(next).length > SPELL_LIMIT) { throw new Error('The spell damage list is full.'); }
+        spellApply(next);
+        try {
+          writeJson(SPELL_FILE, { version: 1, revision: spell.revision + 1,
+            entries: Object.keys(next).map(function (k) { return { desc: spell.byDesc[k].desc, value: next[k] }; }),
+            changedBy: person.name, changedByProfile: person.pid, changedAt: new Date().toISOString() });
+        } catch (we) {
+          spellApply(spell.overrides);
+          elog('could not write', SPELL_FILE + ':', errText(we));
+          throw new Error('The server could not keep the setting, so nothing changed. The server log says why.');
+        }
+        spell.overrides = next;
+        spell.revision++;
+        var after = reset ? row.original : content.value;
+        staffLog(person, 'Spell damage', row.name + ' ' + before + ' to ' + after + (reset ? ' (its own)' : ''),
+                 { tab: 'spellDamage', revision: spell.revision, desc: row.desc });
+        elog(person.name, '(profile ' + person.pid + ') set', row.name, row.desc, 'to', after, 'revision', spell.revision);
+        message = 'Spell damage saved.';
+      }
+      var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+      var matches = spell.catalog.filter(function (r) {
+        var k = r.desc.toLowerCase();
+        return (!content.onlyChanged || own(spell.overrides, k)) &&
+          lowerHas(r.name + ' ' + r.editorId + ' ' + k + ' 0x' + r.id.toString(16), needle);
+      });
+      var pages = Math.max(1, Math.ceil(matches.length / SPELL_PAGE));
+      var page = int(content.page, 0, 1e9) ? Math.min(pages - 1, content.page) : 0;
+      var rows = matches.slice(page * SPELL_PAGE, (page + 1) * SPELL_PAGE).map(function (r) {
+        var k = r.desc.toLowerCase();
+        return { id: r.id, desc: r.desc, editorId: r.editorId, name: r.name, original: r.original,
+                 value: own(spell.overrides, k) ? spell.overrides[k] : r.original, overridden: own(spell.overrides, k) };
+      });
+      send(userId, 'ownerPanelSpellDamageState', { ok: true, requestId: requestId, session: session, revision: spell.revision,
+        rows: rows, page: page, pages: pages, message: message });
+    } catch (e) {
+      send(userId, 'ownerPanelSpellDamageState', { ok: false, requestId: requestId, message: errText(e) });
+    }
+  }
+
+  // ======================================================= weapon damage
+  var equip = { ready: false, error: 'Weapon damage needs the engine update first.', catalog: [], byDesc: {},
+                state: { version: 1, revision: 0, entries: [] }, snapshots: [], extended: [], extendedUsers: {} };
+  function equipApply(entries) {
+    mp.setEquipmentBaseOverrides(entries.map(function (e) {
+      return { id: equip.byDesc[e.desc.toLowerCase()].id, kind: e.kind, value: e.value };
+    }));
+  }
+  function snapshotPackets(type, sess, revision, entries, chunk, extra) {
+    var count = Math.max(1, Math.ceil(entries.length / chunk));
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var p = { customPacketType: type, session: sess, revision: revision, index: i, count: count,
+                entries: entries.slice(i * chunk, (i + 1) * chunk) };
+      for (var k in extra) { if (own(extra, k)) { p[k] = extra[k]; } }
+      out.push(JSON.stringify(p));
+    }
+    return out;
+  }
+  function equipBuild() {
+    var entries = equip.state.entries.map(function (e) { return { desc: e.desc, kind: e.kind, value: e.value }; });
+    // An older client knows weapons only; the one that asks for more gets arrows too.
+    equip.snapshots = snapshotPackets('equipmentBalanceSnapshot', session, equip.state.revision,
+      entries.filter(function (e) { return e.kind === 'WEAP'; }), EQUIP_CHUNK, {});
+    equip.extended = snapshotPackets('equipmentBalanceSnapshot', session + ':forms', equip.state.revision,
+      entries, EQUIP_CHUNK, { extended: true });
+  }
+  function equipSync(userId) {
+    if (!equip.ready) { return; }
+    (equip.extendedUsers[userId] ? equip.extended : equip.snapshots).forEach(function (j) { sendRaw(userId, j); });
+  }
+  function equipInit() {
+    if (!has('getEquipmentBaseCatalog') || !has('setEquipmentBaseOverrides')) { return; }
+    equip.engine = true;
+    try {
+      equip.catalog = mp.getEquipmentBaseCatalog().filter(function (r) { return r.kind === 'WEAP' || r.kind === 'AMMO'; })
+        .map(function (r) {
+          return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId || '', original: r.original,
+                   name: nameOf(r.id, r.name || r.editorId || r.desc) };
+        }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      equip.byDesc = {};
+      equip.catalog.forEach(function (r) { equip.byDesc[r.desc.toLowerCase()] = r; });
+      var doc = readJson(EQUIP_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > EQUIP_LIMIT) { throw new Error('its version, revision or entries do not read'); }
+        var seen = {};
+        doc.entries.forEach(function (e) {
+          var row = e && typeof e.desc === 'string' ? equip.byDesc[e.desc.toLowerCase()] : null;
+          if (!row || row.kind !== e.kind || !int(e.value, 0, EQUIP_MAX) || seen[row.desc]) {
+            throw new Error('it names an item the load order does not have, or a value that does not read (' + (e && e.desc) + ')');
+          }
+          e.desc = row.desc;
+          seen[row.desc] = true;
+        });
+        equip.state = doc;
+      }
+      equipApply(equip.state.entries);
+      equipBuild();
+      equip.ready = true;
+      equip.error = '';
+      onlineUsers().forEach(equipSync);
+      elog('weapon damage:', equip.catalog.length, 'items,', equip.state.entries.length, 'set, revision', equip.state.revision);
+    } catch (e) {
+      equip.error = 'The weapon damage file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(equip.error);
+    }
+  }
+  function equipQuery(userId, content) {
+    var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+    var plugin = typeof content.plugin === 'string' ? content.plugin.toLowerCase() : '';
+    var over = {};
+    equip.state.entries.forEach(function (e) { over[e.desc] = e; });
+    var rows = equip.catalog.filter(function (r) {
+      return (!content.kind || r.kind === content.kind) && (!plugin || pluginOf(r.desc).toLowerCase() === plugin) &&
+        (!content.onlyChanged || own(over, r.desc)) &&
+        lowerHas(r.name + ' ' + r.editorId + ' ' + r.desc + ' ' + r.id.toString(16), needle);
+    });
+    var last = Math.max(0, Math.ceil(rows.length / EQUIP_PAGE) - 1);
+    var page = int(content.page, 0, 1e9) ? Math.min(last, content.page) : 0;
+    send(userId, 'ownerPanelEquipmentState', { ok: true, requestId: reqId(content), session: session,
+      revision: equip.state.revision, page: page, total: rows.length,
+      plugins: uniqueSorted(equip.catalog.map(function (r) { return pluginOf(r.desc); })),
+      rows: rows.slice(page * EQUIP_PAGE, (page + 1) * EQUIP_PAGE).map(function (r) {
+        var o = own(over, r.desc) ? over[r.desc] : null;
+        return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId, name: r.name, original: r.original,
+                 value: o ? o.value : r.original, overridden: !!o, changedBy: o ? o.changedBy : undefined,
+                 changedAt: o ? o.changedAt : undefined };
+      }) });
+  }
+  function equipPacket(userId, type, content) {
+    if (type === 'equipmentBalanceSync') {
+      var upgrade = content.extended === true && !equip.extendedUsers[userId];
+      if (upgrade) { equip.extendedUsers[userId] = true; }
+      if (!upgrade && tooSoon(userId, 'equipSync', 2000)) { return; }
+      equipSync(userId);
+      return;
+    }
+    var person = who(userId);
+    if (!allowed(person, 'panel.equipment')) { return; }
+    var saving = type === 'ownerPanelEquipmentSave';
+    try {
+      if (!equip.ready) { throw new Error(equip.error); }
+      if (!saving) { if (!tooSoon(userId, 'equip', 80)) { equipQuery(userId, content); } return; }
+      if (content.session !== session || content.expectedRevision !== equip.state.revision) {
+        throw new Error('Another admin changed the settings. Refresh the list and save again.');
+      }
+      var row = identity(content.desc) ? equip.byDesc[content.desc.toLowerCase()] : null;
+      if (!row || row.kind !== content.kind) { throw new Error('That item is not in the load order.'); }
+      var reset = content.reset === true;
+      if (!reset && !int(content.value, 0, EQUIP_MAX)) { throw new Error('Enter a whole number from 0 to ' + EQUIP_MAX + '.'); }
+      var before = row.original;
+      var entries = equip.state.entries.filter(function (e) {
+        if (e.desc === row.desc) { before = e.value; return false; }
+        return true;
+      });
+      if (!reset) {
+        entries.push({ desc: row.desc, kind: row.kind, value: content.value, changedBy: person.name,
+                       changedAt: new Date().toISOString() });
+      }
+      if (entries.length > EQUIP_LIMIT) { throw new Error('The weapon damage list is full.'); }
+      var next = { version: 1, revision: equip.state.revision + 1, entries: entries };
+      equipApply(entries);
+      try { writeJson(EQUIP_FILE, next); } catch (we) {
+        equipApply(equip.state.entries);
+        elog('could not write', EQUIP_FILE + ':', errText(we));
+        throw new Error('The server could not keep the setting, so nothing changed. The server log says why.');
+      }
+      equip.state = next;
+      equipBuild();
+      onlineUsers().forEach(equipSync);
+      var after = reset ? row.original : content.value;
+      staffLog(person, 'Weapon damage', row.name + ' ' + before + ' to ' + after + (reset ? ' (its own)' : ''),
+               { tab: 'equipment', revision: next.revision, desc: row.desc });
+      elog(person.name, '(profile ' + person.pid + ') set', row.name, row.desc, 'to', after, 'revision', next.revision);
+      send(userId, 'ownerPanelEquipmentResult', { ok: true, requestId: reqId(content), revision: next.revision,
+        message: 'Saved, and sent to everybody in the world.' });
+      var filter = (content.filter && typeof content.filter === 'object') ? content.filter : {};
+      filter.requestId = content.requestId;
+      equipQuery(userId, filter);
+    } catch (e) {
+      send(userId, saving ? 'ownerPanelEquipmentResult' : 'ownerPanelEquipmentState',
+           { ok: false, requestId: reqId(content), message: errText(e) });
+    }
+  }
+
+  // ============================================================ recipes
+  var craft = { ready: false, error: 'The recipe editor needs the engine update first.', rows: [], byKey: {},
+                choices: [], byDesc: {}, state: { version: 1, revision: 0, entries: [], history: [] }, snapshots: [] };
+  function craftKey(kind, desc) { return kind + ':' + String(desc).toLowerCase(); }
+  function canonical(desc, type) {
+    var row = typeof desc === 'string' ? craft.byDesc[desc.toLowerCase()] : null;
+    var ok = row && (type === 'station' ? row.kind === 'KYWD' : type === 'gate' ? row.kind === 'GLOB'
+      : ['KYWD', 'GLOB', 'MGEF'].indexOf(row.kind) === -1);
+    if (!ok) { throw new Error('Could not find that ' + (type === 'item' ? 'item' : type === 'station' ? 'bench' : 'perk gate') + ' in the load order (' + desc + ').'); }
+    return row.desc;
+  }
+  function craftValid(entry) {
+    var v = entry && entry.value;
+    if (!entry || entry.kind !== 'recipe' || !identity(entry.desc) || !v || typeof v !== 'object' ||
+        typeof v.enabled !== 'boolean' || !int(v.count, 1, 65535) || !Array.isArray(v.inputs) ||
+        v.inputs.length < 1 || v.inputs.length > 32 ||
+        !(v.gates === null || (Array.isArray(v.gates) && v.gates.length <= 16)) ||
+        !(v.replaceNativeConditions === undefined || (v.replaceNativeConditions === true && Array.isArray(v.gates) && v.gates.length > 0))) {
+      throw new Error('That recipe does not read.');
+    }
+    var row = craft.byKey[craftKey(entry.kind, entry.desc)];
+    if (!row) { throw new Error('That recipe is not in the load order.'); }
+    var seen = {};
+    var value = {
+      enabled: v.enabled, count: v.count,
+      inputs: v.inputs.map(function (i) {
+        if (!i || !int(i.count, 1, 100000)) { throw new Error('An ingredient count is from 1 to 100000.'); }
+        var d = canonical(i.desc, 'item');
+        if (seen[d]) { throw new Error('An ingredient is listed twice.'); }
+        seen[d] = true;
+        return { desc: d, count: i.count };
+      }),
+      output: canonical(v.output, 'item'), station: canonical(v.station, 'station'), gates: null
+    };
+    if (seen[value.output]) { throw new Error('A recipe cannot use what it makes.'); }
+    var bench = craft.byDesc[value.station.toLowerCase()].id & 0xffffff;
+    if (bench === 0xadb78 || bench === 0x88108) { throw new Error('The armour table and the grindstone are not recipe benches.'); }
+    if (v.gates !== null) {
+      if (!row.gateEditable && v.replaceNativeConditions !== true) {
+        throw new Error('This recipe has conditions of its own: confirm that the gates replace them.');
+      }
+      var gs = {};
+      value.gates = v.gates.map(function (d) {
+        var c = canonical(d, 'gate');
+        if (gs[c]) { throw new Error('A gate is listed twice.'); }
+        gs[c] = true;
+        return c;
+      });
+      if (v.replaceNativeConditions === true) { value.replaceNativeConditions = true; }
+    }
+    return { desc: row.desc, kind: 'recipe', value: value };
+  }
+  function craftApply(entries) {
+    var id = function (d) { return craft.byDesc[d.toLowerCase()].id; };
+    mp.setCraftingEditorOverrides(JSON.stringify({ recipes: entries.map(function (e) {
+      var v = e.value;
+      var r = { id: craft.byKey[craftKey(e.kind, e.desc)].id, enabled: v.enabled, count: v.count, output: id(v.output),
+                station: id(v.station), inputs: v.inputs.map(function (i) { return { id: id(i.desc), count: i.count }; }),
+                gates: v.gates ? v.gates.map(id) : null };
+      if (v.replaceNativeConditions) { r.replaceNativeConditions = true; }
+      return r;
+    }) }));
+  }
+  function craftBuild() {
+    craft.snapshots = snapshotPackets('craftingEditorSnapshot', session, craft.state.revision,
+      craft.state.entries.map(function (e) { return { desc: e.desc, kind: e.kind, value: e.value }; }), CRAFT_CHUNK, {});
+  }
+  function craftSync(userId) {
+    if (!craft.ready) { return; }
+    craft.snapshots.forEach(function (j) { sendRaw(userId, j); });
+  }
+  function craftInit() {
+    if (!has('getCraftingEditorCatalog') || !has('setCraftingEditorOverrides')) { return; }
+    craft.engine = true;
+    try {
+      var catalog = JSON.parse(mp.getCraftingEditorCatalog());
+      craft.choices = catalog.choices.map(function (c) {
+        c.name = nameOf(c.id, c.name || c.editorId || c.desc);
+        return c;
+      });
+      craft.byDesc = {};
+      craft.choices.forEach(function (c) { craft.byDesc[c.desc.toLowerCase()] = c; });
+      catalog.rows.forEach(function (r) {
+        if (r.kind === 'global') { r.kind = 'GLOB'; craft.byDesc[r.desc.toLowerCase()] = r; }
+      });
+      craft.rows = catalog.rows.filter(function (r) { return r.kind === 'recipe'; });
+      craft.byKey = {};
+      craft.rows.forEach(function (r) {
+        r.name = nameOf(r.productId || r.id, r.name || r.editorId || r.desc);
+        craft.byKey[craftKey(r.kind, r.desc)] = r;
+      });
+      craft.rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      var doc = readJson(CRAFT_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > CRAFT_LIMIT || !Array.isArray(doc.history) || doc.history.length > 100) {
+          throw new Error('its version, revision, entries or history do not read');
+        }
+        var seen = {};
+        doc.entries.forEach(function (e) {
+          var v = craftValid(e);
+          var k = craftKey(v.kind, v.desc);
+          if (seen[k]) { throw new Error('it lists ' + v.desc + ' twice'); }
+          seen[k] = true;
+          e.desc = v.desc;
+          e.value = v.value;
+        });
+        craft.state = doc;
+      }
+      craftApply(craft.state.entries);
+      craftBuild();
+      craft.ready = true;
+      craft.error = '';
+      onlineUsers().forEach(craftSync);
+      elog('recipes:', craft.rows.length, 'recipes,', craft.state.entries.length, 'edited, revision', craft.state.revision);
+    } catch (e) {
+      craft.error = 'The recipe file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(craft.error);
+    }
+  }
+  function craftQuery(userId, content) {
+    var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+    var match = function (r) { return lowerHas(r.name + ' ' + (r.editorId || '') + ' ' + r.desc, needle); };
+    if (content.target === 'choices') {
+      var list = [];
+      if (content.choiceKind === 'gate') {
+        for (var k in craft.byDesc) { if (own(craft.byDesc, k) && craft.byDesc[k].kind === 'GLOB') { list.push(craft.byDesc[k]); } }
+      } else if (content.choiceKind === 'station') {
+        list = craft.choices.filter(function (c) { return c.kind === 'KYWD' && /craft|cook|loom|forge|smelt|tann|bench/i.test(c.editorId || ''); });
+      } else {
+        list = craft.choices.filter(function (c) { return ['KYWD', 'GLOB', 'MGEF'].indexOf(c.kind) === -1; });
+      }
+      send(userId, 'ownerPanelCraftingChoices', { ok: true, requestId: reqId(content),
+        rows: list.filter(match).slice(0, 40).map(function (c) {
+          return { desc: c.desc, id: c.id, name: c.name, editorId: c.editorId, kind: c.kind };
+        }) });
+      return;
+    }
+    var over = {};
+    craft.state.entries.forEach(function (e) { over[craftKey(e.kind, e.desc)] = e; });
+    var plugin = typeof content.plugin === 'string' ? content.plugin.toLowerCase() : '';
+    function ownership(r) {
+      var author = typeof craftRow === 'function' ? craftRow(r.desc) : null;
+      return author && author.owner ? author.owner : 'Other';
+    }
+    var profession = typeof content.profession === 'string' ? content.profession : '';
+    var filtered = craft.rows.filter(function (r) {
+      if (plugin && pluginOf(r.desc).toLowerCase() !== plugin) { return false; }
+      if (content.onlyChanged && !own(over, craftKey(r.kind, r.desc))) { return false; }
+      if (profession && ownership(r) !== profession) { return false; }
+      if (content.onlyAmmo) {
+        var changed = over[craftKey(r.kind, r.desc)];
+        var output = (changed ? changed.value : r.original).output;
+        var record = craft.byDesc[String(output).toLowerCase()];
+        if (!record || record.kind !== 'AMMO') return false;
+      }
+      return match(r);
+    });
+    var last = Math.max(0, Math.ceil(filtered.length / CRAFT_PAGE) - 1);
+    var page = int(content.page, 0, 1e9) ? Math.min(last, content.page) : 0;
+    var rows = filtered.slice(page * CRAFT_PAGE, (page + 1) * CRAFT_PAGE).map(function (r) {
+      var o = over[craftKey(r.kind, r.desc)];
+      return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId, name: r.name, original: r.original,
+               profession: ownership(r),
+               value: o ? o.value : r.original, overridden: !!o, gateEditable: !!r.gateEditable,
+               canReplaceNativeConditions: !!r.canReplaceNativeConditions, sourceGates: r.sourceGates || [],
+               changedBy: o ? o.changedBy : undefined, changedAt: o ? o.changedAt : undefined };
+    });
+    var refs = {};
+    rows.forEach(function (r) {
+      [r.value, r.original].forEach(function (v) {
+        [v.output, v.station].concat(v.inputs.map(function (i) { return i.desc; }), v.gates || []).forEach(function (d) {
+          var c = craft.byDesc[String(d).toLowerCase()];
+          refs[d] = c ? c.name : d;
+        });
+      });
+    });
+    var globals = [];
+    for (var gk in craft.byDesc) {
+      if (own(craft.byDesc, gk) && craft.byDesc[gk].kind === 'GLOB') { globals.push({ desc: craft.byDesc[gk].desc, name: craft.byDesc[gk].editorId }); }
+    }
+    send(userId, 'ownerPanelCraftingState', { ok: true, requestId: reqId(content), session: session,
+      revision: craft.state.revision, rows: rows, refs: refs, page: page, total: filtered.length, globals: globals,
+      plugins: uniqueSorted(craft.rows.map(function (r) { return pluginOf(r.desc); })),
+      professions: uniqueSorted(craft.rows.map(ownership)),
+      history: craft.state.history.slice(-20).reverse() });
+  }
+  function craftPacket(userId, type, content) {
+    if (type === 'craftingEditorSync') {
+      if (!tooSoon(userId, 'craftSync', 2000)) { craftSync(userId); }
+      return;
+    }
+    var person = who(userId);
+    if (!allowed(person, 'panel.crafting')) { return; }
+    var saving = type === 'ownerPanelCraftingSave';
+    try {
+      if (!craft.ready) { throw new Error(craft.error); }
+      if (!saving) {
+        if (!tooSoon(userId, 'craft:' + (content.target === 'choices' ? 'choices' : 'rows'), 80)) { craftQuery(userId, content); }
+        return;
+      }
+      if (content.session !== session || content.expectedRevision !== craft.state.revision) {
+        throw new Error('Another admin changed the recipes. Refresh and save again.');
+      }
+      var row = craft.byKey[craftKey(String(content.kind), String(content.desc))];
+      if (!row) { throw new Error('Could not find that recipe.'); }
+      var key = craftKey(row.kind, row.desc);
+      var before = null;
+      var entries = craft.state.entries.filter(function (e) {
+        if (craftKey(e.kind, e.desc) === key) { before = e; return false; }
+        return true;
+      });
+      var at = new Date().toISOString();
+      var after = null;
+      if (content.reset !== true) {
+        var v = craftValid({ desc: row.desc, kind: row.kind, value: content.value });
+        after = { desc: v.desc, kind: v.kind, value: v.value, changedBy: person.name, changedAt: at };
+        entries.push(after);
+      }
+      if (entries.length > CRAFT_LIMIT) { throw new Error('The recipe edit list is full.'); }
+      var revision = craft.state.revision + 1;
+      var next = { version: 1, revision: revision, entries: entries,
+                   history: craft.state.history.concat([{ revision: revision, desc: row.desc, kind: row.kind,
+                     before: before, after: after, by: person.name, at: at }]).slice(-100) };
+      craftApply(entries);
+      try { writeJson(CRAFT_FILE, next); } catch (we) {
+        craftApply(craft.state.entries);
+        elog('could not write', CRAFT_FILE + ':', errText(we));
+        throw new Error('The server could not keep the recipe, so nothing changed. The server log says why.');
+      }
+      craft.state = next;
+      craftBuild();
+      onlineUsers().forEach(craftSync);
+      staffLog(person, 'Recipes', row.name + (after ? (after.value.enabled ? ' edited' : ' turned off') : ' put back as its plugin has it'),
+               { tab: 'crafting', revision: revision, desc: row.desc });
+      elog(person.name, '(profile ' + person.pid + ')', after ? 'edited' : 'reset', 'recipe', row.name, row.desc, 'revision', revision);
+      send(userId, 'ownerPanelCraftingResult', { ok: true, requestId: reqId(content), revision: revision,
+        message: 'Saved, and sent to everybody in the world. A crafting menu already open shows it once it is opened again.' });
+      var filter = (content.filter && typeof content.filter === 'object') ? content.filter : {};
+      filter.requestId = content.requestId;
+      craftQuery(userId, filter);
+    } catch (e) {
+      send(userId, saving ? 'ownerPanelCraftingResult' : (content.target === 'choices' ? 'ownerPanelCraftingChoices' : 'ownerPanelCraftingState'),
+           { ok: false, requestId: reqId(content), message: errText(e) });
+    }
+  }
+
+  // ======================================================= the packets
+  /*
+    mp.onCustomPacket is the engine's one door for a client's custom packets
+    to the gamemode (skymp5-server/ts/index.ts). Other blocks add a handler
+    for their types to g.__thornswoodCustomPackets rather than set it again.
+  */
+  var handlers = g.__thornswoodCustomPackets = g.__thornswoodCustomPackets || {};
+  ['ownerPanelSpellDamageQuery', 'ownerPanelSpellDamageSave'].forEach(function (t) { handlers[t] = spellPacket; });
+  ['equipmentBalanceSync', 'ownerPanelEquipmentQuery', 'ownerPanelEquipmentSave'].forEach(function (t) { handlers[t] = equipPacket; });
+  ['craftingEditorSync', 'ownerPanelCraftingQuery', 'ownerPanelCraftingSave'].forEach(function (t) { handlers[t] = craftPacket; });
+  mp.onCustomPacket = guard('onCustomPacket', function (userId, type, content) {
+    var h = own(handlers, type) ? handlers[type] : null;
+    if (!h) { return; }
+    h(userId, type, (content && typeof content === 'object') ? content : {});
+  });
+
+  spellInit();
+  equipInit();
+  craftInit();
+
+  var menu = g.__thornswoodServerMenu;
+  if (menu && menu.TABS) {
+    var states = { spellDamage: spell, equipment: equip, crafting: craft };
+    menu.TABS.forEach(function (t) {
+      if (!own(states, t.key)) { return; }
+      // Without the natives the tab keeps server-menu.ts's own words.
+      if (!states[t.key].engine) { return; }
+      t.ready = states[t.key].ready;
+      t.via = 'panel';
+      t.needs = states[t.key].ready ? '' : states[t.key].error;
+    });
+  }
+  g.__thornswoodServerMenuEngine = {
+    session: session, spell: spell, equip: equip, craft: craft, handlers: handlers,
+    spellPacket: spellPacket, equipPacket: equipPacket, craftPacket: craftPacket
+  };
+})();
+// ==== end thornswood server menu: the engine's panels ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';

@@ -34,7 +34,8 @@
   menu opens, for staff either (Patrick, 16 December 2026, #9209).
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state) }
+    window.thornswoodSettings = {
+ open(), close(), toggle(), isOpen(), setState(state) }
     state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
              keys: { IniName: code }, mods: { id: code }, said }
     page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
@@ -44,7 +45,7 @@
   if (window.thornswoodSettings) { return; }
 
   var ID = 'ts-settings';
-  var shown = false;
+  var shown = false, escHost = null;
   var root = null;
   var tab = 'keys';
   var listening = '';      // the IniName waiting for a key, or ''
@@ -172,6 +173,14 @@
     264: 'Wheel up', 265: 'Wheel down'
   };
 
+  function bindingName(code) {
+    if (code < 1024) return nameOf(code);
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + nameOf(code % 1024);
+  }
+  function withModifiers(code, ev) {
+    if (!/^MenuTab_/.test(listening)) return code;
+    return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0);
+  }
   function nameOf(code) {
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
@@ -219,7 +228,7 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, mods: {}, said: ''
+    keys: {}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
   };
 
   function tell(what) {
@@ -298,17 +307,18 @@
       var k = String(ev.key || '');
       if (listening) {
         if (ev.preventDefault) { ev.preventDefault(); }
-        if (k === 'Escape') { listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (/^MenuTab_/.test(listening) && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
         var code = codeOfKey(ev);
         if (code < 0) {
           state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
           draw();
           return;
         }
-        answer(code);
+        answer(withModifiers(code, ev));
         return;
       }
-      if (k === 'Escape') {
+      if (k === 'Escape' && !escHost) {
         if (ev.preventDefault) { ev.preventDefault(); }
         close();
       }
@@ -320,7 +330,13 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (ev.button === 3 || ev.button === 4) {
+      if (ev.button === 1 && /^MenuTab_/.test(listening)) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(258,ev));
+      } else if ((ev.button === 3 || ev.button === 4) && /^MenuTab_/.test(listening)) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(ev.button === 3 ? 259 : 260,ev));
+      } else if (ev.button === 3 || ev.button === 4) {
         if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
@@ -336,13 +352,19 @@
   function answer(code) {
     var ini = listening;
     listening = '';
-    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + nameOf(code) + '.';
+    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + bindingName(code) + '.';
     draw();
     tell('set ' + ini + ' ' + code);
   }
 
   function labelOf(ini) {
     for (var k = 0; k < KEYS.length; k++) { if (KEYS[k].ini === ini) { return KEYS[k].label; } }
+    var match = /^MenuTab_(.+)_([12])$/.exec(ini);
+    if (match && window.thornswoodMenu && window.thornswoodMenu.availableTabs) {
+      var key = match[1].replace(/_/g,'-');
+      var tab = window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === key; })[0];
+      if (tab) return tab.label;
+    }
     return ini;
   }
 
@@ -381,8 +403,40 @@
     return out;
   }
 
+  function lookHtml() {
+    var out = '<div class="group">Theme</div><div class="line">';
+    ['Hearth','Steel','Parchment','Package'].forEach(function (name,i) {
+      out += '<button data-theme="' + i + '"' + (state.menuLook.theme === i ? ' class="go"' : '') + '>' + name + '</button>';
+    });
+    out += '</div><div class="group">Display</div>';
+    [['MenuTextSize','Text size','text',11,22],['MenuOpacity','Opacity','opacity',70,100],
+     ['MenuCorners','Corners','corners',0,16],['MenuWidth','Menu width','width',900,1600]].forEach(function (r) {
+      out += '<div class="line"><label>' + r[1] + ' <input type="number" aria-label="' + r[1] +
+        '" data-look="' + r[0] + '" min="' + r[3] + '" max="' + r[4] + '" step="1" value="' + state.menuLook[r[2]] + '"></label></div>';
+    });
+    return out;
+  }
+  function tabSettingsHtml() {
+    var menu = window.thornswoodMenu;
+    var available = menu && menu.availableTabs ? menu.availableTabs() : [];
+    var out = '', group = '';
+    available.forEach(function (tab) {
+      if (group !== tab.group) { group = tab.group; out += '<div class="group">' + esc(group) + '</div>'; }
+      var bindings = state.menuTabs[tab.key] || [0,0];
+      out += '<div class="row"><div class="label">' + esc(tab.label) + '</div><div class="key">';
+      for (var i=0;i<2;i++) {
+        var name = 'MenuTab_' + tab.key.replace(/-/g,'_') + '_' + (i+1);
+        out += '<button data-key="' + esc(name) + '">' + esc(listening === name ? 'Listening' : bindingName(bindings[i])) +
+          '</button>' + (bindings[i] ? '<button aria-label="Clear ' + esc(tab.label) + ' key ' + (i+1) +
+          '" data-clear-key="' + esc(name) + '">Clear</button>' : '') + ' ';
+      }
+      out += '</div></div>';
+    });
+    return out;
+  }
   function screenHtml() {
     var f = state.fov;
+    var first = escHost && window.thornswoodMenu && window.thornswoodMenu.firstStepsState();
     var out = '<div class="group">Field of view</div>' +
       '<div class="line"><input type="range" id="' + ID + '-fov" aria-label="Field of view" min="' + f.min + '" max="' + f.max +
       '" step="1" value="' + f.value + '"><span class="key" id="' + ID + '-fovnum">' + f.value + '</span>' +
@@ -415,6 +469,9 @@
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
+    if (first) out += '<div class="group">First steps</div><div class="line"><span class="key">' +
+      esc(first === 'shown' ? 'Shown' : 'Hidden') + '</span><button data-firststeps="' +
+      (first === 'shown' ? 'hide' : 'show') + '">' + (first === 'shown' ? 'Put away' : 'Show First steps') + '</button></div>';
     return out;
   }
 
@@ -428,13 +485,15 @@
       html += '<button data-tab="' + TABS[t].id + '"' + (TABS[t].id === tab ? ' class="go"' : '') + '>' +
         esc(TABS[t].title) + '</button>';
     }
+    if (escHost) html += '<button data-tab="look"' + (tab === 'look' ? ' class="go"' : '') + '>Look</button>';
+    if (escHost) html += '<button data-tab="panels"' + (tab === 'panels' ? ' class="go"' : '') + '>Panel keys</button>';
     nav.innerHTML = html;
     var tabs = nav.querySelectorAll('button[data-tab]');
     for (var b = 0; b < tabs.length; b++) {
       tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
     }
     var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : screenHtml();
+    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : (tab === 'look' ? lookHtml() : screenHtml()));
     body.scrollTop = top;
     wire(body);
     foot.textContent = state.said || 'Escape closes this.';
@@ -450,6 +509,13 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-theme]', function () { tell('set MenuTheme ' + this.getAttribute('data-theme')); });
+    var lookFields = body.querySelectorAll('input[data-look]');
+    for (var li=0;li<lookFields.length;li++) lookFields[li].onchange = function () {
+      tell('set ' + this.getAttribute('data-look') + ' ' + this.value);
+    };
+    each('button[data-firststeps]', function () { window.thornswoodMenu.firstSteps(this.getAttribute('data-firststeps') === 'show'); });
+    each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
     each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
     each('button[data-text]', function () { tell('set TextSize ' + this.getAttribute('data-text')); });
@@ -471,12 +537,18 @@
     if (s.chatChoices && s.chatChoices.length) { state.chatChoices = s.chatChoices; }
     if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
     if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
+    if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
+    if (s.menuLook && typeof s.menuLook === 'object') {
+      state.menuLook = s.menuLook;
+      if (window.thornswoodMenu && window.thornswoodMenu.setLook) window.thornswoodMenu.setLook(state.menuLook);
+    }
     if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
     state.said = typeof s.said === 'string' ? s.said : '';
     if (shown) { draw(); }
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('settings')) return; }
     build();
     listening = '';
     state.said = '';
@@ -488,6 +560,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     listening = '';
@@ -498,6 +571,17 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodSettings = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      if (tab === 'panels' || tab === 'look') tab = 'keys';
+      listening = '';
+    },
+    refresh: function () { if (shown) draw(); },
     open: open, close: close, toggle: toggle, setState: setState,
     captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
