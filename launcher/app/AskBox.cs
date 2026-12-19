@@ -135,9 +135,9 @@ namespace Thornswood
             if (!Dispatcher.UIThread.CheckAccess()) return -1;
             if (!host.IsVisible) return -1;
             // Information arriving during a confirmation waits for that overlay.
-            // A second confirmation from another operation is declined.
+            // A second confirmation is declined unless it carries a pending receipt.
             Window requestedHost = host;
-            if (layer.Children.Count > 0 && box.Buttons.Length != 1) return box.Escape;
+            if (layer.Children.Count > 0 && box.Buttons.Length != 1 && !box.WaitForOverlay) return box.Escape;
             while (layer.Children.Count > 0 && overlayClosed != null)
             {
                 await overlayClosed.Task;

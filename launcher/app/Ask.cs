@@ -48,6 +48,7 @@ namespace Thornswood
             public string[] Buttons = new string[0];
             public int Default;
             public int Escape;
+            public bool WaitForOverlay;
         }
 
         /// <summary>
@@ -105,9 +106,11 @@ namespace Thornswood
         /// <paramref name="no"/> are what the two buttons say, such as
         /// "Downgrade" and "Not now".
         /// </summary>
-        public static async Task<bool> YesNoAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
+        public static async Task<bool> YesNoAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null, bool waitForOverlay = false)
         {
-            return await ShowAsync(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No" }, noIsDefault ? 1 : 0, 1),
+            var box = Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No" }, noIsDefault ? 1 : 0, 1);
+            box.WaitForOverlay = waitForOverlay;
+            return await ShowAsync(box,
                         MB_YESNO, new int[] { IDYES, IDNO }) == 0;
         }
 

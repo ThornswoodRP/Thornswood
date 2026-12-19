@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -4291,7 +4291,7 @@ namespace Thornswood
                 "The game crashed, and a full crash snapshot was saved:\n\n" + snapshot + "\n" + CrashDump.Size(size) +
                 "\n\nIt is only needed if somebody is going to look into this crash. Keep it?\n\n" +
                 "Keep snapshot saves it until staff mark this crash looked at, with two kept at most. Delete snapshot removes it now.",
-                "Thornswood", Ask.Icon.Question, yes: "Keep snapshot", no: "Delete snapshot");
+                "Thornswood", Ask.Icon.Question, yes: "Keep snapshot", no: "Delete snapshot", waitForOverlay: true);
             if (r)
             {
                 // Only now are older ones tidied, so a No below never leaves

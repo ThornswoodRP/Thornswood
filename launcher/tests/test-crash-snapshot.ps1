@@ -176,12 +176,12 @@ try {
     $iEnf = $body.IndexOf('Enforce.Apply()'); $iDump = $body.IndexOf('CrashDump.Apply(cfg)'); $iSaid = $body.IndexOf('foreach (string note in Enforce.Said)'); $iNote = $body.IndexOf('Keep.LeaveNote')
     Yes 'Play writes it every time, after the other held settings and before the game starts' ($play.Success -and $iEnf -ge 0 -and $iDump -gt $iEnf -and $iSaid -gt $iDump -and $iNote -gt $iDump)
     Yes 'the game closing works from what Crash Logger was told at Play, off the window''s thread' ($shell -match 'bool keptAtPlay = CrashDump\.AppliedAtPlay;' -and $shell -match 'ThreadPool\.QueueUserWorkItem\(delegate\s*\{\s*string snapshot = null, crashed = null;' -and $shell -match 'CrashDump\.AfterSession\(crashSince, keptAtPlay, keptIn, out snapshot\)')
-    # The question is Ask.YesNo, Windows' own box over the launcher's window
-    # (Ask.Owner), since Avalonia has none (#4823).
-    $ask = [regex]::Match($shell, '(?s)static void AskKeepSnapshot\(string snapshot, string keptIn\)\s*\{(.*?)\n        \}\r?\n')
+    # The question awaits the painted overlay, with Windows as a fallback.
+    # A pending crash receipt waits for an existing modal.
+    $ask = [regex]::Match($shell, '(?s)static async void AskKeepSnapshot\(string snapshot, string keptIn\)\s*\{(.*?)\n        \}\r?\n')
     $askBody = $ask.Groups[1].Value
     $askCs = Read 'launcher\app\Ask.cs'
-    Yes 'and asks about a saved snapshot back on the window''s thread, in a box over the launcher''s window' ($shell -match '(?s)Dispatcher\.UIThread\.Post\(new Action\(delegate\s*\{[^{}]*if \(snapshot != null\) AskKeepSnapshot\(snapshot, keptIn\);' -and $askBody -match 'bool r = Ask\.YesNo\(' -and $askCs -match 'int r = MessageBoxW\(Owner,' -and $askCs -match 'int got = painted\(box\);')
+    Yes 'and asks about a saved snapshot back on the window''s thread, in a box over the launcher''s window' ($shell -match '(?s)Dispatcher\.UIThread\.Post\(new Action\(delegate\s*\{[^{}]*if \(snapshot != null\) AskKeepSnapshot\(snapshot, keptIn\);' -and $askBody -match 'bool r = await Ask\.YesNoAsync\(' -and $askCs -match 'int r = MessageBoxW\(Owner,' -and $askCs -match 'int got = await painted\(box\);' -and $askBody -match 'waitForOverlay: true' -and (Read 'launcher\app\AskBox.cs') -match '!box\.WaitForOverlay')
     Yes 'Apply remembers what it wrote at Play' ($src -match 'AppliedAtPlay = Wanted\(cfg\);')
     Yes 'asking: Yes keeps it and only then tidies older ones, No deletes it' ($ask.Success -and $askBody -match '(?s)if \(r\)\s*\{.*?int gone = CrashDump\.Tidy\(keptIn, out looked\);.*?return;' -and $askBody.IndexOf('File.Delete(snapshot);') -gt $askBody.IndexOf('CrashDump.Tidy(keptIn'))
     Yes 'Wanted(cfg) is the person''s own setting and nothing else' ($src -match 'return cfg != null && cfg\.CrashSnapshots;' -and $src -notmatch 'Discord\.' -and $src -notmatch 'IsDev')
