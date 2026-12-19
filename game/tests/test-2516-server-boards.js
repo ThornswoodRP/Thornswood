@@ -115,6 +115,7 @@ function idOfDesc(desc) {
   return m ? parseInt(m[1], 16) : 0;
 }
 const mp = {
+  writeFileWhole:function(file,text){require('fs').writeFileSync(file,text);},
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
