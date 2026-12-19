@@ -496,11 +496,13 @@ Yes 'every child the broker runs writes a STEP line with its exit code and time 
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
 Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match '\(first \? FirstInstance : 0u\) \| Overlapped, RejectRemote, instances,')
-# Its callers in turn (#6242): the lane that takes them makes the next
-# instance before it hands one on; tests\test-6242-gate-turns.ps1 runs it.
-Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a time an instance for each caller in line, its first made first' (
-    $brokerCode.Contains('$pipe = New-GatePipe $PipeName') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
-    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$Shared.Line.Add('))
+# Its callers in turn (#6242), on both pipes since 13 Dec 2026: the lane
+# that takes them makes the next instance before it hands one on;
+# tests\test-6242-gate-turns.ps1 runs it.
+Yes '  each pipe has an instance for each caller in line, its first made first, the read lane''s too' (
+    $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
+    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$InLine.Add(') -and
+    $brokerCode.Contains("if (`$Lane -eq 'accept' -or `$Lane -eq 'readaccept')") -and -not $brokerCode.Contains('$pipe = New-GatePipe $PipeName'))
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
@@ -684,7 +686,8 @@ Yes 'a run past its time is ended with everything it started' ($brokerCode.Conta
 Yes 'git reads with the deploy key and pinned host keys only' ($brokerCode.Contains('-F none -i') -and $brokerCode.Contains('StrictHostKeyChecking=yes') -and $brokerCode.Contains('github_known_hosts'))
 Yes 'every request is logged, refusals too' ($brokerCode.Contains("Log ('REFUSED [") -and $brokerCode.Contains("Log ('START ") -and $brokerCode.Contains("Log ('END "))
 # The two lanes (#6231).
-Yes 'the read lane has a pipe and a checkout of its own' ($brokerCode.Contains("'repo-read'") -and $brokerCode.Contains("'thornswood-gate-read'") -and $brokerCode.Contains('$pipe = New-GatePipe $PipeName'))
+Yes 'the read lane has a pipe and a checkout of its own, and takes its callers from its own line' ($brokerCode.Contains("'repo-read'") -and $brokerCode.Contains("'thornswood-gate-read'") -and $brokerCode.Contains('$Shared.ReadLine.TryTake([ref]$turn, 1000)') -and
+    $brokerCode.Contains(".AddParameter('Lane', 'readaccept')"))
 Yes '  and is started by the change lane in a runspace of its process, on this same file, with the pipe''s type made first' (
     $brokerCode.Contains(".AddCommand(`$PSCommandPath).AddParameter('Root', `$Root).AddParameter('Lane', 'read')") -and
     $brokerCode -match 'Add-Type -TypeDefinition \$GatePipeCode \}\r?\n\$readState')
@@ -693,7 +696,7 @@ Yes '  and runs only what main''s verbs.json marks onlyReads: anything else is h
     $handOn -gt $brokerCode.IndexOf('Test-ThornswoodGateRequest -Line $line') -and $handOn -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)') -and
     $brokerCode.Contains("Send ('@CHANGE ' + [string]`$Shared.Holds)"))
 Yes 'a ping says what the lane that runs one verb at a time runs, which that lane sets at its start and clears at its end' (
-    $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$shown") -and $brokerCode.Contains("`$Shared.Holds = ''"))
+    $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$holding }") -and $brokerCode.Contains("`$Shared.Holds = ''"))
 Yes 'both lanes write gate.log under one lock' ($brokerCode.Contains('[Threading.Monitor]::Enter($Shared.LogLock)') -and $brokerCode.Contains('[Threading.Monitor]::Exit($Shared.LogLock)'))
 Yes 'at a hand over the read lane opens its pipe no more and ends its read before the broker ends' (
     $brokerCode.IndexOf('$Shared.Stop = $true') -gt $brokerCode.IndexOf("Log ('BROKER handing over") -and
