@@ -55,6 +55,17 @@ if (!P || !P.TUNING) { done(); return; }
   yes('creation returns a spent point without changing the placed ones', refunded.ok && refunded.state.points === 5 &&
     JSON.stringify(refunded.state.placed) === JSON.stringify(chosen.placed));
   yes('taking all back cannot return a class point', !P.refundCreationPoints(chosen, 'all').ok);
+  let unlock = P.buyUnlock(chosen,'locks');
+  yes('Lockpicking spends two creation points exactly once', unlock.ok && unlock.state.points===3 && P.pointOrigins(unlock.state).creationLeft===3 && !P.buyUnlock(unlock.state,'locks').ok);
+  yes('Unavailable mounted systems cannot charge a point', !P.buyUnlock(unlock.state,'ride').ok && !P.buyUnlock(unlock.state,'saddle').ok);
+  yes('Already spent creation unlock can be returned during creation', P.refundCreationPoints(unlock.state,'unlock:locks').state.points===5);
+  let rank = P.rankUp(chosen,'miner');
+  yes('Rank source is tracked separately from free creation points', rank.ok && P.pointOrigins(rank.state).rankLeft===1 && P.pointOrigins(rank.state).creationLeft===5);
+  const mixed=P.buyUnlock(P.buyUnlock(rank.state,'locks').state,'rob').state;
+  yes('A second skill uses the same conserved pool', mixed.points===2 && P.pointOrigins(mixed).creationLeft===1);
+  const treeSpent=P.spendPoint(mixed,'vitality').state;
+  yes('Refund returns the actual point source and never rank points',P.refundCreationPoints(treeSpent,'vitality').state.creationLeft===1);
+
 }
 
 const character = read('game/gamemode/character.ts');

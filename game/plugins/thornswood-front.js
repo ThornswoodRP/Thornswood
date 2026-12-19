@@ -6604,6 +6604,8 @@
   */
   const ROB_REACH = 256;
   function robReach(ref) {
+    const unlocks=globalThis.thornswoodPaidUnlocks;
+    if (unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
