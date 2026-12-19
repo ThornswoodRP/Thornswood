@@ -271,6 +271,12 @@ the tables left the file for `game\gamemode-tables` (#5191):
   Writing it back refuses a joined source that renames, drops, adds or breaks
   a part, writes only the parts that changed and builds the file. A builder
   given a plain file edits that file as before.
+- **The readers (#5348, first step).** A builder or check that only reads the
+  gamemode reads what the parts build, in memory, and not `game\gamemode.js`:
+  `gamemode-source.js` `build()` and `builtParts()` in Node,
+  `gamemode_source.built()` in Python, and `Build-Gamemode.js --built <file>`
+  from PowerShell (`Build-RecipeTable.ps1`). The content chain lists
+  `game\gamemode` as a folder those steps use, so the box gets the parts.
 - **The record.** `tests\test-2181-gamemode-source.js` holds all of this.
 
 Left, each its own issue: type checking the parts with `tsc` (#5346; no
