@@ -1908,7 +1908,7 @@
     const now = Date.now();
     if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
     if (!T.js('try{window.THORNSWOOD_AFK_IDLE=' + since + ';' +
-         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){}')) { return; }
+         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){console.warn("[thornswood AFK] Idle badge update failed", e);}')) { return; }
     // A browser reload can lose both the page and its last timestamp. The
     // idempotent injector checks for the script before adding it.
     if (since > 0 && (!(afkBadgeAt > 0) || now - afkBadgePageAt >= 5000)) {

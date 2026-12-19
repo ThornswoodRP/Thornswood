@@ -134,11 +134,12 @@
       envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
       oscillator.connect(envelope);
       envelope.connect(context.destination);
-      oscillator.onended = function () { context.close().catch(function () {}); };
+      function audioError(err) { console.warn('[thornswood AFK] Could not close audio context', err); }
+      oscillator.onended = function () { context.close().catch(audioError); };
       oscillator.start(start);
       oscillator.stop(start + 0.46);
-      if (context.state === 'suspended') { context.resume().catch(function () { return context.close(); }).catch(function () {}); }
-    } catch (e) { if (context) { context.close().catch(function () {}); } }
+      if (context.state === 'suspended') { context.resume().catch(function (err) { console.warn('[thornswood AFK] Could not resume the chime', err); return context.close(); }).catch(audioError); }
+    } catch (e) { console.warn('[thornswood AFK] Could not sound the away chime', e); if (context) { context.close().catch(function (err) { console.warn('[thornswood AFK] Could not close audio context', err); }); } }
   }
 
   function secondsLeft() { return Math.max(0, Math.ceil((until - Date.now()) / 1000)); }
