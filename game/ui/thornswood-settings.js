@@ -173,6 +173,14 @@
     264: 'Wheel up', 265: 'Wheel down'
   };
 
+  function bindingName(code) {
+    if (code < 1024) return nameOf(code);
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + nameOf(code % 1024);
+  }
+  function withModifiers(code, ev) {
+    if (!/^MenuTab_/.test(listening)) return code;
+    return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0);
+  }
   function nameOf(code) {
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
@@ -220,7 +228,7 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, mods: {}, said: ''
+    keys: {}, menuTabs: {}, mods: {}, said: ''
   };
 
   function tell(what) {
@@ -300,13 +308,14 @@
       if (listening) {
         if (ev.preventDefault) { ev.preventDefault(); }
         if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (/^MenuTab_/.test(listening) && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
         var code = codeOfKey(ev);
         if (code < 0) {
           state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
           draw();
           return;
         }
-        answer(code);
+        answer(withModifiers(code, ev));
         return;
       }
       if (k === 'Escape' && !escHost) {
@@ -321,7 +330,13 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (ev.button === 3 || ev.button === 4) {
+      if (ev.button === 1 && /^MenuTab_/.test(listening)) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(258,ev));
+      } else if ((ev.button === 3 || ev.button === 4) && /^MenuTab_/.test(listening)) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(ev.button === 3 ? 259 : 260,ev));
+      } else if (ev.button === 3 || ev.button === 4) {
         if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
@@ -337,13 +352,19 @@
   function answer(code) {
     var ini = listening;
     listening = '';
-    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + nameOf(code) + '.';
+    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + bindingName(code) + '.';
     draw();
     tell('set ' + ini + ' ' + code);
   }
 
   function labelOf(ini) {
     for (var k = 0; k < KEYS.length; k++) { if (KEYS[k].ini === ini) { return KEYS[k].label; } }
+    var match = /^MenuTab_(.+)_([12])$/.exec(ini);
+    if (match && window.thornswoodMenu && window.thornswoodMenu.availableTabs) {
+      var key = match[1].replace(/_/g,'-');
+      var tab = window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === key; })[0];
+      if (tab) return tab.label;
+    }
     return ini;
   }
 
@@ -382,6 +403,24 @@
     return out;
   }
 
+  function tabSettingsHtml() {
+    var menu = window.thornswoodMenu;
+    var available = menu && menu.availableTabs ? menu.availableTabs() : [];
+    var out = '', group = '';
+    available.forEach(function (tab) {
+      if (group !== tab.group) { group = tab.group; out += '<div class="group">' + esc(group) + '</div>'; }
+      var bindings = state.menuTabs[tab.key] || [0,0];
+      out += '<div class="row"><div class="label">' + esc(tab.label) + '</div><div class="key">';
+      for (var i=0;i<2;i++) {
+        var name = 'MenuTab_' + tab.key.replace(/-/g,'_') + '_' + (i+1);
+        out += '<button data-key="' + esc(name) + '">' + esc(listening === name ? 'Listening' : bindingName(bindings[i])) +
+          '</button>' + (bindings[i] ? '<button aria-label="Clear ' + esc(tab.label) + ' key ' + (i+1) +
+          '" data-clear-key="' + esc(name) + '">Clear</button>' : '') + ' ';
+      }
+      out += '</div></div>';
+    });
+    return out;
+  }
   function screenHtml() {
     var f = state.fov;
     var out = '<div class="group">Field of view</div>' +
@@ -429,13 +468,14 @@
       html += '<button data-tab="' + TABS[t].id + '"' + (TABS[t].id === tab ? ' class="go"' : '') + '>' +
         esc(TABS[t].title) + '</button>';
     }
+    if (escHost) html += '<button data-tab="panels"' + (tab === 'panels' ? ' class="go"' : '') + '>Panel keys</button>';
     nav.innerHTML = html;
     var tabs = nav.querySelectorAll('button[data-tab]');
     for (var b = 0; b < tabs.length; b++) {
       tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
     }
     var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : screenHtml();
+    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : screenHtml());
     body.scrollTop = top;
     wire(body);
     foot.textContent = state.said || 'Escape closes this.';
@@ -451,6 +491,7 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
     each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
     each('button[data-text]', function () { tell('set TextSize ' + this.getAttribute('data-text')); });
@@ -472,6 +513,7 @@
     if (s.chatChoices && s.chatChoices.length) { state.chatChoices = s.chatChoices; }
     if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
     if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
+    if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
     if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
     state.said = typeof s.said === 'string' ? s.said : '';
     if (shown) { draw(); }
@@ -508,6 +550,7 @@
     detachEsc: function () {
       if (!escHost) return;
       escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      if (tab === 'panels') tab = 'keys';
       listening = '';
     },
     open: open, close: close, toggle: toggle, setState: setState,

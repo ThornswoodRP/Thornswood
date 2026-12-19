@@ -49,7 +49,7 @@
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var drawnKey = '';
-  var hadTabs = null;
+  var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, leaveChoice = null;
@@ -478,7 +478,10 @@
     return null;
   }
   function sayHas() {
-    var has = tabs().length > 0;
+    var list = tabs();
+    var has = list.length > 0;
+    var keys = character && !character.creating ? list.map(function (t) { return t.key; }).join(',') : '';
+    if (keys !== lastTabKeys) { lastTabKeys = keys; tell('tabs ' + keys); }
     if (has !== hadTabs) { hadTabs = has; tell('has ' + (has ? 1 : 0)); }
     if (!has && shown) close('');
   }
@@ -2157,6 +2160,14 @@
   window.thornswoodMenu = {
     open: open,
     openExisting: openExisting,
+    availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
+      return {key:t.key,label:t.label,group:t.group};
+    }) : []; },
+    openTab: function (key) {
+      if (!character || character.creating || !tabOf(key)) return false;
+      if (shown) choose(key); else { tab = key; open(); }
+      return true;
+    },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
     requestClose: function () { requestClose(''); },
     setCharacter: function (c) {

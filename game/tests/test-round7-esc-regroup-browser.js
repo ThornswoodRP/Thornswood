@@ -58,6 +58,17 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-group=Help]');
   click('[data-tab=settings]');
   yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);
+  click('#ts-settings [data-tab=panels]');
+  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-key=MenuTab_identity_1]').textContent === 'not bound' &&
+    root.querySelector('#ts-settings [data-key=MenuTab_identity_2]').textContent === 'not bound');
+  yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-key=MenuTab_gameplay_1]'));
+  click('#ts-settings [data-key=MenuTab_identity_2]');
+  document.dispatchEvent(new MouseEvent('mousedown',{button:1,cancelable:true}));
+  yes('native middle mouse is captured for a panel key',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_2 258';}));
+  click('#ts-settings [data-key=MenuTab_identity_1]');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'K',keyCode:75,ctrlKey:true,shiftKey:true,cancelable:true}));
+  yes('two modifiers can accompany a panel shortcut',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_1 3109';}));
+  click('#ts-settings [data-tab=keys]');
   var field = root.querySelector('#ts-settings [data-key]');
   if (field) {
     field.click();
