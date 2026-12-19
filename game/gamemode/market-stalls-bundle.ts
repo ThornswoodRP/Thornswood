@@ -1035,7 +1035,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var tell = g.__thornswoodToProfile;
     if (typeof tell === 'function') { try { tell(Number(pid), line); } catch (eSay) { slog('could not tell profile', pid, 'a line:', (eSay && eSay.message) || eSay); } }
     var to = onlineActorOf(Number(pid));
-    if (to && sessions[to]) { show(to, Number(pid), line); }
+    if (to && sessions[to]) { show(to, Number(pid), line, true); }
   }
 
   /*
@@ -1164,10 +1164,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var now = Date.now();
     Object.keys(sessions || {}).forEach(function (actor) {
       var id = Number(actor), session = sessions[id];
-      if (!session || !at(id, stalls[session.id]) || now - session.at > SESSION_MS) { return; }
+      if (!session) { return; }
+      if (profileOf(id) !== session.profile || !at(id, stalls[session.id]) || now - session.at > SESSION_MS) {
+        delete sessions[id];
+        push(id, { open: false });
+        return;
+      }
       if (now - (session.refreshAt || 0) < 3000) { return; }
       session.refreshAt = now;
-      show(id, profileOf(id), session.said || '');
+      show(id, session.profile, session.said || '', true);
     });
   }
   if (g.__thornswoodStallPackTimer) { try { clearInterval(g.__thornswoodStallPackTimer); } catch (e) { slog('the old stall pack timer would not stop:', e); } }
@@ -1223,18 +1228,21 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return hook('__thornswoodIsStaff', profileId) ? 'staff' : '';
   }
 
-  function show(actorId, profileId, said) {
+  function show(actorId, profileId, said, refresh) {
     var s = sessions[actorId];
+    if (!s || s.profile !== profileId || profileOf(actorId) !== profileId || !at(actorId, stalls[s.id])) { return; }
     var st = stalls[s.id];
     s.said = said || '';
     var me = partyOf(actorId);
-    push(actorId, BOOK.stallView({
+    var view = BOOK.stallView({
       stall: st, state: state, viewer: me, keeperHere: keeperHere(s.id), officer: !!officer(profileId, st), steward: officer(profileId, st) === 'steward',
       now: Date.now(), countOf: function (base) { return entriesOf(actorId).reduce(function (n, e) { return n + (e.baseId === base && !e.worn && !e.wornLeft ? Number(e.count) || 0 : 0); }, 0); },
       seenName: function (who) { var social = g.__thornswoodSocial; return social && profileOf(who.actor) === who.profile ? social.nameSeenBy(actorId, who.actor) : 'Stranger'; },
       pack: BOOK.keeps(state, s.id, me) ? packList(actorId) : [], packGold: goldOf(actorId),
       itemName: itemName, found: s.found || [], said: said || ''
-    }));
+    });
+    view.refresh = !!refresh;
+    push(actorId, view);
   }
 
   /* Names a goods price can ask for, out of the two name tables /give reads: at most 12. */
@@ -1375,7 +1383,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       var st = stalls[w.id];
       if (!st || !at(actorId, st)) { return 'Stand at the stall.'; }
       lapse();
-      sessions[actorId] = { id: w.id, at: Date.now(), found: [] };
+      sessions[actorId] = { id: w.id, profile: profileId, at: Date.now(), found: [] };
       var me = partyOf(actorId);
       if (BOOK.keeps(state, w.id, me)) {
         try { change(function (next) { BOOK.touch(next, w.id, me, Date.now()); }); } catch (eTouch) { }
@@ -1393,7 +1401,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       return '';
     }
     var s = sessions[actorId];
-    if (!s || Date.now() - s.at > SESSION_MS || !at(actorId, stalls[s.id])) {
+    if (!s || s.profile !== profileId || profileOf(actorId) !== profileId || Date.now() - s.at > SESSION_MS || !at(actorId, stalls[s.id])) {
       sessions[actorId] = null;
       push(actorId, { open: false });
       return 'Stand at the stall.';

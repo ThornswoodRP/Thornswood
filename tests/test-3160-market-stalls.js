@@ -257,6 +257,17 @@ stall(BOB, ['open', 'whiterun-1']);
 r = stall(BOB, ['claim']);
 yes('  and Bob cannot claim it while she keeps it', /Steward/.test(r.view.said) && !r.view.mine);
 yes('  Bob is never told who keeps it', JSON.stringify(r.view).indexOf('Alice') < 0);
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  the periodic update is marked as a refresh', shown[BOB.a].refresh === true && shown[BOB.a].id === 'whiterun-1');
+standAt(BOB, 'away');
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  leaving reach closes the stall session during its next update', shown[BOB.a].open === false);
+standAt(BOB, 'stall');
+stall(BOB, ['open', 'whiterun-1']);
+refs[BOB.a].profileId = ALICE.pid;
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  a reused actor cannot inherit another character’s stall session', shown[BOB.a].open === false);
+refs[BOB.a].profileId = BOB.pid;
 
 // ----------------------------------------------------------------- laying out
 r = stall(ALICE, ['open', 'whiterun-1']);
