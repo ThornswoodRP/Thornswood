@@ -473,6 +473,8 @@ function siteWith(opts) {
       yes('D3 a profile the pass has not proved has none, though the list names it',
           box.__thornswoodOffices(22).steward.length === 0 && box.__thornswoodOfficesOnRecord(22).steward.join() === 'whiterun');
       yes('owner facts carry only the proved character roles and Patron tier', same(box.__thornswoodOwnRoleFacts(11).roles,['Milk Drinker','Jarl of Whiterun']) && box.__thornswoodOwnRoleFacts(11).patron==='Milk Drinker' && !box.__thornswoodOwnRoleFacts(22) && !box.__thornswoodOwnRoleFacts(99) && !('account' in box.__thornswoodOwnRoleFacts(11)));
+      box.__thornswoodCommandRoles={staff:p=>p===11};
+      yes('staff role facts require proved staff viewer and expose exact target, ordinary viewer refused',box.__thornswoodStaffRoleFacts(11,21).account==='B'&&box.__thornswoodStaffRoleFacts(11,21).discordName==='Bo'&&!box.__thornswoodStaffRoleFacts(21,11)&&!box.__thornswoodStaffRoleFacts(11,22));
       const h = box.__thornswoodOfficeHolders('steward', 'whiterun');
       yes('D4 the holders of an office are one row an account, with every profile of it',
           h.length === 1 && h[0].account === 'B' && same(h[0].profiles.sort(), [21, 22]) &&
