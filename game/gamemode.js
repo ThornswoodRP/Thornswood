@@ -76840,6 +76840,40 @@ module.exports = {
     }
   }
 
+  // Only the proven staff menu calls this reader; it never sends arbitrary log fields.
+  // Bound the filesystem read and result size even if the retained file grows.
+  function recentRecord(days) {
+    var limit = 256 * 1024, most = 250, fd;
+    days = Number(days);
+    if ([7, 30, 365].indexOf(days) === -1) return { days: 7, rows: [], error: 'Unknown record period.' };
+    if (!fs || !path) return { days: days, rows: [], error: 'Staff record unavailable.' };
+    try {
+      fd = fs.openSync(recordFile(), 'r');
+      var size = fs.fstatSync(fd).size, start = Math.max(0, size - limit);
+      var buffer = Buffer.alloc(size - start), count = fs.readSync(fd, buffer, 0, buffer.length, start);
+      var lines = buffer.subarray(0, count).toString('utf8').split('\n');
+      if (start) lines.shift(); // The first line may start partway through a JSON record.
+      var cutoff = Date.now() - days * 86400000, rows = [], skipped = 0;
+      for (var i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i].trim()) continue;
+        var row;
+        try { row = JSON.parse(lines[i]); } catch (e) { skipped++; continue; }
+        if (!row || !Number.isFinite(Date.parse(row.at)) || !row.did) { skipped++; continue; }
+        if (Date.parse(row.at) < cutoff) continue;
+        if (rows.length >= most) return { days: days, rows: rows, limited: true, skipped: skipped };
+        rows.push({ at: row.at, by: String(row.byName || '').slice(0, 80), byProfile: Number(row.by) || 0,
+          did: String(row.did).slice(0, 60), who: String(row.whoName || '').slice(0, 80), whoProfile: Number(row.who) || 0,
+          why: String(row.why || '').slice(0, 300), minutes: Math.max(0, Number(row.minutes) || 0) });
+      }
+      return { days: days, rows: rows, limited: start > 0, skipped: skipped };
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return { days: days, rows: [] };
+      return { days: days, rows: [], error: 'Staff record could not be read.' };
+    } finally {
+      if (fd !== undefined) try { fs.closeSync(fd); } catch (e) { /* no changes to the log */ }
+    }
+  }
+
   /*
     WHAT STAFF DO TO SOMEBODY, FROM THE GAME OR FROM THE SITE (#9079).
 
@@ -78181,7 +78215,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor,
+    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
@@ -80170,9 +80204,11 @@ module.exports = {
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok) {
+  function viewFor(pid, said, ok, record) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
+    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -80180,11 +80216,11 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+  function show(actorId, pid, said, ok, record) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
@@ -80215,6 +80251,13 @@ module.exports = {
       viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
+    }
+    if (verb === 'record') {
+      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+        show(actorId,pid,'',false);
+        tell(pid,'You cannot read the staff record.');return true;
+      }
+      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
     }
     if (verb !== 'save') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
