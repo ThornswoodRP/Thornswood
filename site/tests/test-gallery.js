@@ -497,7 +497,7 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     const supportId = '777777777777777777';
     const hdr = {'content-type':'application/json', 'x-forwarded-for':'203.0.113.77', authorization:'Ticket ' + ticket(supportId, 'Support tester')};
     const text = 'Could not open the installer\nAuthorization: Ticket hiddenvalue\nPassword=hiddensecret\n' +
-                 'C:\\Users\\Local Person\\Documents\\log.txt\n' + ticket(MEMBER_ID,'Ataxayk');
+                 'C:\\Users\\tester\\Documents\\log.txt\n' + ticket(MEMBER_ID,'Ataxayk');
     let ticketReply = await ask('POST', support, {'content-type':'application/json'}, supportBody('Installer problem', text));
     yes('unsigned launcher support is refused', ticketReply.status === 401);
     ticketReply = await ask('POST', support, hdr, supportBody('Installer problem', text, false));
@@ -511,7 +511,7 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     yes('private support returns an actually persisted ticket receipt', ticketReply.status === 200 && !!receipt &&
         row && row.kind === 'ticket' && row.ticket === 'launcher-support' && row.discordId === supportId);
     yes('saved diagnostic is readable with credentials and local user folder removed', row && row.detail.includes('Could not open') &&
-        !row.detail.includes('hiddenvalue') && !row.detail.includes('hiddensecret') && !row.detail.includes('Local Person') &&
+        !row.detail.includes('hiddenvalue') && !row.detail.includes('hiddensecret') && !row.detail.includes('tester') &&
         !row.detail.includes('tk1.'));
     const retry = await ask('POST', support, hdr, supportBody('Installer problem', text));
     yes('lost receipt can be requested again without a duplicate ticket', retry.status === 200 && retry.json.id === receipt &&
