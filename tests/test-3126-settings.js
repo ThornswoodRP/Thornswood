@@ -214,7 +214,7 @@ attempt('A', function () {
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
-  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length);
+  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length + 12);
   const wheel = change.filter(function (b) { return b.getAttribute('data-key') === 'WheelKey'; })[0];
   wheel.onclick.call(wheel);
   yes('A5 Change listens, and says so', /Press the key you want for the emote wheel/.test(foot()) &&
@@ -228,6 +228,12 @@ attempt('A', function () {
     b.onclick.call(b);
     p.fire(type || 'keydown', ev);
   }
+  p.told.length = 0;
+  pressWith('LookActionRob', { key: 'e', keyCode: 69, shiftKey:true });
+  yes('Look action capture sends its modifier chord', sets().join() === 'LookActionRob 1042');
+  p.told.length = 0;
+  pressWith('LookActionHair', { button: 3, ctrlKey:true }, 'mousedown');
+  yes('Look action capture preserves mouse modifiers', sets().join() === 'LookActionHair 2307');
   p.told.length = 0;
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
@@ -318,7 +324,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
     'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
-    block + '\n' +
+    require('./fixtures/look-actions')(front).bindings + block + '\n' +
     'return { setSetting: setSetting, iniWith: iniWith, keyRefusal: keyRefusal, settingsState: settingsState };')(
     sp, { js(code) { w.js.push(code); } },
     function () { return w.file; },
@@ -355,6 +361,11 @@ attempt('B', function () {
   yes('B1 and the page is handed the new state with what happened',
       !!st && st.keys.WheelKey === 210 && st.said === 'The emote wheel is now Insert.');
 
+  const actions = writerRig('LookActionTrade = 35\nLookShowTrade = 1\n', {});
+  actions.set('LookActionTrade', 1059);
+  yes('Independent action key saves', actions.api.settingsState().lookActions.keys.Trade === 1059);
+  actions.set('LookShowTrade', 0);
+  yes('Hiding a row keeps its action binding', actions.api.settingsState().lookActions.visible.Trade === false && actions.api.settingsState().lookActions.keys.Trade === 1059);
   w.set('MoldKey', 37);
   yes('B2 a key another of ours has is refused, and says which',
       w.said[w.said.length - 1] === 'K is already the character panel. Move that one first.' && w.writes.length === 1);
