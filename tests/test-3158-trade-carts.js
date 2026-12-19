@@ -561,7 +561,8 @@ try {
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
   const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
-  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
+  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) \{[\s\S]*?if\(o\.carts\)wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
+      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
       /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: staff && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
