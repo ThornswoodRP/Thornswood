@@ -161,7 +161,11 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('staff records filter by numeric target and actual record fields',root.textContent.includes('Repeated disturbance')&&!root.textContent.includes('Brenna'));
   var period=root.querySelector('select[aria-label="Record period"]');period.value='30';period.dispatchEvent(new Event('change'));
   yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
-  menu.setData({at:11,tabs:[],health:null});
+  var reportsTab=[{key:'staff-reports',label:'Reports',ready:true,via:'reports'}];menu.setData({at:10.4,tabs:reportsTab});menu.openTab('staff-reports');yes('Staff Reports requests private authorized case view',lines.includes('/menustaff reports view'));
+  menu.setData({at:10.5,tabs:reportsTab,reports:{rows:[{id:'ireport',kind:'report',state:'new',name:'Brenna',profile:43,title:'Agreed test report',target:'Bjorn',targetProfile:99,cell:'Riften',pos:[1,2,3],at:Date.now(),revision:0,nearbyChat:[{at:Date.now(),name:'Bjorn',profile:99,text:'Evidence from relay'}]}]}});
+  root.querySelectorAll('button').forEach(btn=>{if(btn.textContent==='Take it')btn.click();});yes('taking a report sends exact id and revision',lines.includes('/menustaff reports claim ireport 0')&&root.textContent.includes('Evidence from relay'));
+  menu.setData({at:11,tabs:[],health:null});yes('staff role loss clears old report content',!root.querySelector('[data-tab=staff-reports]')&&!root.textContent.includes('Evidence from relay'));
+
   yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});

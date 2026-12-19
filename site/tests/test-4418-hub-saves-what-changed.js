@@ -289,6 +289,19 @@ function press(hub, kind, id) {
     yes('staff cannot receive reports about any of their characters, including evidence',!r.text.includes('PRIVATE against current admin')&&!r.text.includes('SECRET')&&r.text.includes('OTHER'));
     r=await request(s.port,'PUT','/api/inbox',inboxHeaders,{id:'targeted',act:'dismiss'});
     yes('staff cannot change or reveal a report about themselves by id',r.status===404&&!r.text.includes('SECRET')&&rowOf(s.dir,'targeted').state==='new');
+    const cases=readJson(s.dir,INBOX,[]);cases.forEach(row=>{if(row.id==='targeted'||row.id==='otherreport')row.from='in game';});fs.writeFileSync(path.join(s.dir,INBOX),JSON.stringify(cases));
+    const links=readJson(s.dir,'data/linked.json',{});links[BJORN_D]={id:BJORN_D,name:'Bjorn',profiles:[2002]};fs.writeFileSync(path.join(s.dir,'data/linked.json'),JSON.stringify(links));
+    const gameHeaders={'x-thornswood-key':KEY,'content-type':'application/json'};
+    const gameReport=(who,act,id,revision,text)=>request(s.port,'POST','/api/staff/game/reports',gameHeaders,{byProfileId:who,act,id,revision,text});
+    r=await gameReport(1001,'view');
+    yes('private game report feed authorizes current staff and excludes their own target accounts',r.status===200&&r.j.rows.some(row=>row.id==='otherreport')&&!r.j.rows.some(row=>row.id==='targeted'));
+    const denied=await gameReport(2002,'view');yes('ordinary character cannot read reports even via keyed call',denied.status===403);
+    r=await gameReport(1001,'claim','otherreport',0);yes('server report claims persist one matching revision',r.status===200&&rowOf(s.dir,'otherreport').state==='taken');
+    r=await gameReport(1001,'reply','otherreport',0,'obsolete');yes('stale report actions are refused',r.status===409);
+    r=await gameReport(1001,'reply','otherreport',1,'Followup');yes('authorized reply is stored and returned with exact reporting character',r.status===200&&r.j.reply.profile===1001&&rowOf(s.dir,'otherreport').replies[0].text==='Followup');
+    r=await gameReport(1001,'close','otherreport',2);yes('authorized staff closes current revision durably',r.status===200&&rowOf(s.dir,'otherreport').state==='closed');
+    r=await gameReport(1001,'claim','targeted',0);yes('reported staff cannot claim their case by ID',r.status===404&&rowOf(s.dir,'targeted').state==='new');
+
 
     // ------------------------------------------------- C. two testers' marks --
     console.log('\nC. two people mark tests from pages open at once:');
