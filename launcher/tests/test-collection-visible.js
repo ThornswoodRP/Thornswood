@@ -106,8 +106,9 @@ yes('the note stays off while an update or the collection card owns the bar',
     guard.indexOf('!collectionBarUp') >= 0 && guard.indexOf('!updatePending') >= 0);
 
 // Play's own gate is unchanged but for the old update feed's hold, which
-// went with the feed (#5608): the note is not in it.
-const gate = /btnPlay\.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;/;
+// went with the feed (#5608), and the terms recheck's hold, which came in
+// with #4921: the note is not in it.
+const gate = /btnPlay\.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working && !termsChecking;/;
 yes('Play is enabled by exactly the same test as before', gate.test(SHELL));
 
 // ---- the bar's button --------------------------------------------------------

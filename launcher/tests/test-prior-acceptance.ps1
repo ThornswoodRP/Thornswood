@@ -219,7 +219,7 @@ Yes 'uninstall does not ask' ($run -match 'if \(!askedToUninstall && !termsOnFil
 # A record already on disk is rechecked off the window thread, and only the
 # changed pages are shown (#2616, Patrick 16 Oct).
 Yes 'a record already on disk is rechecked off the window thread' (
-    $run -match 'if \(!askedToUninstall && termsOnFile\)' -and $run.Contains('Acceptance.Recheck(') -and $run.Contains('Acceptance.Ask(which, win)'))
+    $run -match 'if \(!askedToUninstall && termsOnFile\)' -and $run.Contains('Acceptance.Recheck(') -and $run.Contains('Acceptance.Ask(which, days, win)'))
 Yes 'declining a change closes the launcher' ($run -match '(?s)Acceptance\.Recheck\(.{0,400}if \(!ok\)\s*\{\s*try \{ Dispatcher\.UIThread\.Invoke\(\(Action\)Quit\); \}')
 Yes 'the recheck asks only when a page changed, and writes the merged record' (
     $acc.Contains('if (!Any(changed)) return true;') -and $acc.Contains('Merge(json, current, changed)'))

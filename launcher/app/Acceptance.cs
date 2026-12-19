@@ -52,6 +52,43 @@ namespace Thornswood
         /// <summary>What a screen reader says for each link, which names its page (#4329).</summary>
         public static readonly string[] LinkNames = new string[] { "Read the Terms and Conditions", "Read the Privacy Policy", "Read the Rules" };
 
+        /// <summary>
+        /// Where each page's changes are, one by one with their day: the
+        /// pages say "every change has a date and an author in the history",
+        /// and this is that history, the repository's list of changes to the
+        /// page's own file (#4921).
+        /// </summary>
+        public const string HistoryRoot = "https://github.com/ThornswoodRP/Thornswood/commits/main/site/data/site/";
+
+        /// <summary>The changes to page i, newest first.</summary>
+        public static string HistoryOf(int i)
+        {
+            return HistoryRoot + Pages[i] + ".md";
+        }
+
+        /// <summary>What a screen reader says for each page's changes link.</summary>
+        public static readonly string[] ChangesNames = new string[] { "See what changed in the Terms and Conditions", "See what changed in the Privacy Policy", "See what changed in the Rules" };
+
+        /// <summary>
+        /// The day a page's wording last changed, as the site sends it with
+        /// the page (changed, yyyy-MM-dd), in the words the pages' own "Last
+        /// changed" line uses: 30 November 2026. Null when the site sent none.
+        /// </summary>
+        public static string Day(string changed)
+        {
+            DateTime d;
+            if (string.IsNullOrEmpty(changed) ||
+                !DateTime.TryParseExact(changed, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                                        System.Globalization.DateTimeStyles.None, out d))
+                return null;
+            return d.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static string DayOf(string[] days, int i)
+        {
+            return days != null && i < days.Length ? Day(days[i]) : null;
+        }
+
         public static string PathOf(string profileDir)
         {
             return Path.Combine(profileDir ?? "", FileName);
@@ -166,15 +203,18 @@ namespace Thornswood
         /// start. ask is shown only the changed pages and returns true when
         /// they were all ticked; a decline writes nothing and returns false.
         /// The caller runs this off the window thread and shows Ask on it.
+        /// ask is also given the day each page changed, as the site sent it
+        /// with the page (#4921).
         /// </summary>
-        public static bool Recheck(string profileDir, Func<bool[], bool> ask)
+        public static bool Recheck(string profileDir, Func<bool[], string[], bool> ask)
         {
             string json = Read(profileDir);
             if (NeedsAsk(json, null)) return true;   // no complete record: Ensure asks at start
-            string[] current = FetchShas();
+            var days = new string[Pages.Length];
+            string[] current = FetchShas(days);
             bool[] changed = Changed(json, current);
             if (!Any(changed)) return true;
-            if (ask == null || !ask(changed)) return false;
+            if (ask == null || !ask(changed, days)) return false;
             return Write(profileDir, DateTime.UtcNow, Merge(json, current, changed));
         }
 
@@ -228,6 +268,12 @@ namespace Thornswood
         /// </summary>
         public static bool Ask(bool[] only, Window owner)
         {
+            return Ask(only, null, owner);
+        }
+
+        /// <summary>The same, with the day each changed page changed, as Recheck has it.</summary>
+        public static bool Ask(bool[] only, string[] days, Window owner)
+        {
             bool yes = false;
             var boxes = new CheckBox[Pages.Length];
             var w = new Window();
@@ -237,7 +283,7 @@ namespace Thornswood
             w.CanResize = false;
             w.WindowStartupLocation = owner != null && owner.IsVisible
                 ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
-            w.Content = Build(boxes, only, delegate
+            w.Content = Build(boxes, only, days, delegate
             {
                 if (!AllTicked(boxes)) return;
                 yes = true;
@@ -278,7 +324,8 @@ namespace Thornswood
             if (string.IsNullOrEmpty(url)) return false;
             for (int i = 0; i < Pages.Length; i++)
             {
-                if (string.Equals(url, Site + "/" + Pages[i], StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(url, Site + "/" + Pages[i], StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(url, HistoryOf(i), StringComparison.Ordinal))
                     return true;
             }
             return false;
@@ -287,11 +334,26 @@ namespace Thornswood
         /// <summary>What the window says above the boxes: no record yet, or which page changed.</summary>
         public static string Saying(bool[] only)
         {
+            return Saying(only, null);
+        }
+
+        /// <summary>
+        /// The same, naming the day each changed page changed when the site
+        /// sent one (#4921): "The Privacy Policy (changed 30 November 2026)
+        /// has changed since you accepted it."
+        /// </summary>
+        public static string Saying(bool[] only, string[] days)
+        {
             if (only == null)
                 return "This install has no note that the terms, the privacy policy and the rules were accepted. Thornswood stays closed until all three are ticked.";
             var names = new System.Collections.Generic.List<string>();
             string[] nice = new string[] { "the Terms and Conditions", "the Privacy Policy", "the Rules" };
-            for (int i = 0; i < Pages.Length; i++) if (i < only.Length && only[i]) names.Add(nice[i]);
+            for (int i = 0; i < Pages.Length; i++)
+            {
+                if (!(i < only.Length && only[i])) continue;
+                string day = DayOf(days, i);
+                names.Add(day == null ? nice[i] : nice[i] + " (changed " + day + ")");
+            }
             string list = names.Count == 1 ? names[0]
                         : names.Count == 2 ? names[0] + " and " + names[1]
                         : string.Join(", ", names.GetRange(0, names.Count - 1).ToArray()) + " and " + names[names.Count - 1];
@@ -302,7 +364,7 @@ namespace Thornswood
                    (names.Count == 1 ? "it is" : "they are") + " ticked.";
         }
 
-        static Control Build(CheckBox[] boxes, bool[] only, Action goOn, Action notNow)
+        static Control Build(CheckBox[] boxes, bool[] only, string[] days, Action goOn, Action notNow)
         {
             var root = new StackPanel();
             root.Margin = new Thickness(22);
@@ -310,7 +372,7 @@ namespace Thornswood
             var say = new TextBlock();
             say.TextWrapping = TextWrapping.Wrap;
             say.Margin = new Thickness(0, 0, 0, 14);
-            say.Text = Saying(only);
+            say.Text = Saying(only, days);
             root.Children.Add(say);
 
             var go = new Button();
@@ -346,6 +408,21 @@ namespace Thornswood
                 link.VerticalAlignment = VerticalAlignment.Center;
                 link.Click += delegate { OpenPage(pageUrl); };
                 row.Children.Add(link);
+
+                // A page asked again because it changed also links its
+                // changes, each with its day (#4921): "Read what changed"
+                // had only the whole page to send anybody to.
+                if (only != null)
+                {
+                    string historyUrl = HistoryOf(i);
+                    var changes = new HyperlinkButton();
+                    changes.Content = "See what changed";
+                    AutomationProperties.SetName(changes, ChangesNames[i]);
+                    changes.Margin = new Thickness(10, 0, 0, 0);
+                    changes.VerticalAlignment = VerticalAlignment.Center;
+                    changes.Click += delegate { OpenPage(historyUrl); };
+                    row.Children.Add(changes);
+                }
                 root.Children.Add(row);
             }
 
@@ -417,10 +494,25 @@ namespace Thornswood
 
         public static string[] FetchShas()
         {
+            return FetchShas(null);
+        }
+
+        /// <summary>
+        /// The same, and into days (when given) the day the site says each
+        /// page's wording last changed, its answer's changed (yyyy-MM-dd), or
+        /// null when it sent none or did not answer (#4921).
+        /// </summary>
+        public static string[] FetchShas(string[] days)
+        {
             var shas = new string[Pages.Length];
             for (int i = 0; i < Pages.Length; i++)
             {
-                try { shas[i] = PageSha(FetchPage(Pages[i])); }
+                try
+                {
+                    string doc = FetchPage(Pages[i]);
+                    shas[i] = PageSha(JsonString(doc, "md"));
+                    if (days != null && i < days.Length) days[i] = JsonString(doc, "changed", true);
+                }
                 catch (Exception)
                 {
                     // The site did not answer. An empty hash is what the setup
@@ -451,7 +543,7 @@ namespace Thornswood
                     // whole text and not only for its start.
                     byte[] text = resp.Content.ReadAsByteArrayAsync(read.Token).GetAwaiter().GetResult();
                     using (var r = new StreamReader(new MemoryStream(text), new UTF8Encoding(false)))
-                        return JsonString(r.ReadToEnd(), "md");
+                        return r.ReadToEnd();
                 }
             }
         }
@@ -468,12 +560,22 @@ namespace Thornswood
             }
         }
 
-        /// <summary>A JSON string's value by its key, unescaped, or null. The site's page answer is {"md":"...","html":"..."}.</summary>
+        /// <summary>A JSON string's value by its key, unescaped, or null. The site's page answer is {"md":"...","html":"...","sha256":"...","changed":"..."}.</summary>
         static string JsonString(string doc, string key)
+        {
+            return JsonString(doc, key, false);
+        }
+
+        /// <summary>
+        /// The same, from the key's last place when last is true: changed
+        /// comes after the page's text, and that text can hold the same words
+        /// in quotes, escaped, which the first place would find instead.
+        /// </summary>
+        public static string JsonString(string doc, string key, bool last)
         {
             if (doc == null) return null;
             string head = "\"" + key + "\":";
-            int i = doc.IndexOf(head, StringComparison.Ordinal);
+            int i = last ? doc.LastIndexOf(head, StringComparison.Ordinal) : doc.IndexOf(head, StringComparison.Ordinal);
             if (i < 0) return null;
             i += head.Length;
             while (i < doc.Length && char.IsWhiteSpace(doc[i])) i++;

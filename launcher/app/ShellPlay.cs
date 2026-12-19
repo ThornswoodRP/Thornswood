@@ -189,6 +189,7 @@ namespace Thornswood
                 // going in, and a press in that gap starts Skyrim on a build
                 // the server no longer lets in, or half written.
                 if (updatePending) { Log("An update is going in. Play comes back when it is done."); return; }
+                if (termsChecking) { Log(TermsHeldLine); return; }
                 if (collectionBarUp) { Log(CollectionHeldLine()); return; }
                 if (ownGameBusy) { Log("Thornswood's own Skyrim folder is being prepared. Play comes back when it is done."); return; }
                 await sessionLogCapture;
