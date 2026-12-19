@@ -75,7 +75,7 @@ $named = @($STATION_VERBS | Where-Object { $_.Fn -eq 'churn' })
 Yes 'STATION_VERBS names churn() once' ($named.Count -eq 1)
 Yes 'and says it is the farmer''s' ($named.Count -eq 1 -and $named[0].Who -eq 'farmer')
 
-$res = ReadStationVerbs $GameMode $Builder
+$res = ReadStationVerbs $GameMode $Builder (Join-Path $Here '..\..\scripts\release\Get-ScratchDir.ps1')
 foreach ($b in $res.Bad) { Write-Host ("      the reader says: {0}" -f $b) }
 Yes 'the reader has no complaint about any station in the gamemode' ($res.Bad.Count -eq 0)
 
