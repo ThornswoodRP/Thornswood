@@ -439,6 +439,51 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  var staffFilter = '';
+  function drawStaffOnline(body) {
+    var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
+    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Name or number" value="' + esc(staffFilter) + '">';
+    rows.filter(function (r) {
+      return !staffFilter || (String(r.name)+' #'+r.p).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
+    }).forEach(function (r) {
+      html += '<div class="row"><span class="nm">' + esc(r.name) + ' <small>#' + r.p + '</small>' +
+        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) + '</span>';
+      if (!r.me) {
+        html += '<span class="tools"><button data-staff="goto" data-pid="' + r.p + '">Go to</button>' +
+          '<button data-staff="bring" data-pid="' + r.p + '">Bring</button>' +
+          '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>';
+        if (data.staffAdmin) html += '<button data-staff="heal" data-pid="' + r.p + '">Heal</button>' +
+          '<button data-staff="repair" data-pid="' + r.p + '">Repair gear</button>' +
+          '<button data-staff="pk" data-pid="' + r.p + '">PK</button>';
+        html += '</span>';
+      }
+      html += '</div>';
+    });
+    var oldFind = body.querySelector('#' + ID + '-staff-search');
+    var oldCaret = oldFind && document.activeElement === oldFind ? oldFind.selectionStart : null;
+    put(body,html);
+    var find = body.querySelector('#' + ID + '-staff-search');
+    if (find && oldCaret !== null) { find.focus(); find.setSelectionRange(oldCaret,oldCaret); }
+    if (find) find.oninput = function () {
+      var caret = find.selectionStart; staffFilter = find.value; drawStaffOnline(body);
+      var again = body.querySelector('#' + ID + '-staff-search'); again.focus(); again.setSelectionRange(caret,caret);
+    };
+    Array.prototype.forEach.call(body.querySelectorAll('[data-staff]'),function (button) {
+      button.onclick = function () {
+        var pid = Number(button.getAttribute('data-pid')), action = button.getAttribute('data-staff');
+        var row = (data.staffOnline || []).filter(function(r){return r.p===pid && !r.me;})[0];
+        if (!row || !Number.isSafeInteger(pid)) return;
+        if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
+        else if (action === 'heal' || action === 'repair') {
+          if (data.staffAdmin) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
+        } else if (action === 'kick' || (action === 'pk' && data.staffAdmin)) {
+          window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
+            net('/' + action + ' #' + pid + ' ' + reason);
+          });
+        }
+      };
+    });
+  }
   function updateSpeaking() {
     if (!shown || !escHost || escSection !== 'online' || !root) return;
     var voice = window.thornswoodVoice;
@@ -463,6 +508,13 @@
     }
 
     var html = '';
+
+    if (escHost && escSection === 'staff-online') {
+      drawStaffOnline(body);
+      sub.textContent = '';
+      foot.textContent = '';
+      return;
+    }
 
     var offers = incomingOffers();
     for (var offerAt = 0; offerAt < offers.length; offerAt++) {
@@ -883,6 +935,7 @@
   }
 
   window.thornswoodParty = {
+    staffOnline: function () { return !!(data && Array.isArray(data.staffOnline)); },
     attachEsc: function (host, key) {
       build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       escSection = key || 'party'; drawAsk();
@@ -919,6 +972,7 @@
     setData: function (d) {
       if (!d || !data || d.me !== data.me) requestAnswers = Object.create(null);
       data = d || null;
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
       var active = incomingOffers();
       Object.keys(requestAnswers).forEach(function (id) {
         if (!active.some(function (o) { return o.id === id; })) delete requestAnswers[id];

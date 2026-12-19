@@ -468,6 +468,9 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
+        add('staff-online','Online','Staff','People','party','staff-online');
+      }
     }
     var o = officePage();
     if (o) {
@@ -2248,6 +2251,7 @@
         width:Math.max(900,Math.min(1600,Number(v.width)||1180))};
       applyLook();
     },
+    reasonAction: reasonAction,
     availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
       return {key:t.key,label:t.label,group:t.group};
     }) : []; },

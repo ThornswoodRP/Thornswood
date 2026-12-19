@@ -100,6 +100,20 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
+  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false}]});
+  click('[data-section=People]'); click('[data-tab=staff-online]');
+  yes('staff roster has existing admin repair and heal actions',!!root.querySelector('[data-staff=repair]') && !!root.querySelector('[data-staff=heal]'));
+  click('[data-staff=repair]');
+  yes('staff repair sends the exact authorized character target',lines.includes('/repairgear for #43'));
+  click('[data-staff=kick]');
+  root.querySelector('textarea[aria-label=Reason]').value='Repeated disruption';
+  root.querySelector('textarea[aria-label=Reason]').dispatchEvent(new Event('input'));
+  click('.menu-leave .primary');
+  yes('kick requires reason and sends an exact target',lines.includes('/kick #43 Repeated disruption'));
+  window.thornswoodParty.setData({me:41,staffOnline:null});
+  yes('privilege revocation removes staff roster',!root.querySelector('[data-tab=staff-online]'));
+  click('[data-group=Staff]');
+  click('[data-section=Rules]');
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   click('[data-tab=gameplay]');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

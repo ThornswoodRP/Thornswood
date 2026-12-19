@@ -215,6 +215,11 @@ if (social && trade && commands) {
     w.g.__thornswoodStaffTools = { isInvisible: function (id) { return id === D; } };
     yes('the online roster omits invisible staff', !w.soc.view(A).online.some(function (row) { return row.p === 104; }));
     yes('an invisible character can still see their own roster entry', w.soc.view(D).online[0].me);
+    w.g.__thornswoodCommandRoles = {staff:function(pid){return pid===101;},admin:function(pid){return pid===101;}};
+    yes('staff roster is privileged, including exact character names',
+        w.soc.view(A).staffOnline.some(function(r){return r.p===104 && r.name==='Far';}) &&
+        w.soc.view(A).staffAdmin && w.soc.view(B).staffOnline===null);
+    delete w.g.__thornswoodCommandRoles;
     delete w.g.__thornswoodStaffTools;
     yes('blocking cancels standing social offers and starts the personal mute switches',
         !w.soc.offer('friend',B,A) && w.soc.setBlocked(A,102,'Stranger',true) && !w.soc.standingOffer(101) &&
