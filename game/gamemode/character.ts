@@ -1133,6 +1133,10 @@
         race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
       } catch (eIdentity) { race = ''; }
       view.identity = { profile: pid, name: personName(actorId), race: race };
+      var quests=g.__thornswoodQuests,property=g.__thornswoodProperty;
+      try {
+        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[]};
+      } catch(eQuests) { clog('could not read the quests for the panel:',eQuests); }
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
