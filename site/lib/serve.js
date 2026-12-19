@@ -237,7 +237,7 @@ async function launcherLetIn(t, server, said, by) {
   const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
   if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
   // Banned before the guild, as at /api/play/join (#1010).
-  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st) }] };
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) }] };
   if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
     'That Discord account is not in the Thornswood Discord.' }] };
   if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
@@ -1815,6 +1815,18 @@ async function handle(req, res) {
     path and the single-file path stay the same. A short queue serialises the
     pending.json write so two rapid submits cannot drop an entry.
   */
+  function galleryCredits(id, name) {
+    if (!id) return [];
+    const row = jsonFile(LINKED, {})[id];
+    const roster = jsonFile(ROSTER, { who: {} });
+    const names = ['main', 'dev'].flatMap((server) => {
+      const book = (roster.books || {})[server] || roster.who || {};
+      return chars.doorIds(row, server).map((pid) => (book[pid] || {}).name);
+    });
+    return [...new Set([name, ...names]
+      .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
+  }
+
   if (p === '/api/gallery/submit' && req.method === 'POST') {
     // Who is asking. A hub member, or a launcher ticket verified the way the
     // door verifies it: read it, ask Discord for the standing, and hold it to
@@ -1847,7 +1859,16 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const by = (url.searchParams.get('by') || '').slice(0, 40);
+    const strictCredit = url.searchParams.get('credit') === '1';
+    let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
+    if (discordId && strictCredit) {
+      const credits = galleryCredits(discordId, who.name);
+      if (!by) by = credits[0] || '';
+      if (!credits.includes(by)) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, why: 'credit', error: 'Choose your Discord name or one of your characters.' });
+      }
+    }
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
@@ -2050,7 +2071,7 @@ async function handle(req, res) {
       if (srcset) already.srcset = srcset;
       if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt, at: (hit && Number(hit.at)) || Date.now() };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
@@ -2095,6 +2116,12 @@ async function handle(req, res) {
      shows under "about a person": /api/report's own words (#1097), and
      personInvite the Discord's invite when the account is not in it (#4937). */
   if (p === '/api/gallery/who' && req.method === 'GET') {
+    if (ticketOffered(req, url)) {
+      const sender = await gallerySender(req, url, w, 'Sign in first.');
+      if (!sender.ok) return sendJson(res, sender.code, sender.body);
+      return sendJson(res, 200, { signed: true, canSubmit: true, staff: sender.dev, name: sender.name,
+        credits: galleryCredits(sender.discordId, sender.name) });
+    }
     const no = personReportRefusal(w);
     return sendJson(res, 200, {
       signed: !!(w.id || w.member),
@@ -2102,10 +2129,57 @@ async function handle(req, res) {
       staff: !!w.dev,
       admin: !!w.admin,
       name: w.name || '',
+      credits: (w.play || w.member) ? galleryCredits(w.id, w.name) : [],
       asked: !(w.id && w.lookupFailed),
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
       personInvite: no && no.invite ? no.invite : ''
+    });
+  }
+
+  // A sender can read and withdraw only their own waiting submissions.
+  if ((p === '/api/gallery/mine' && req.method === 'GET') ||
+      (p === '/api/gallery/withdraw' && req.method === 'POST')) {
+    const sender = await gallerySender(req, url, w, 'Sign in first.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId) return sendJson(res, 403, { error: 'Sign in with Discord first.' });
+    let name = '';
+    if (p === '/api/gallery/withdraw') {
+      let o;
+      try { o = await bodyObject(req, 8192); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      name = String(o.name || '');
+      if (!submissionName(name)) return sendJson(res, 400, { error: 'Invalid submission name.' });
+    }
+    return withGalleryPending(() => {
+      const pending = jsonFile(GPENDING, fs.existsSync(GPENDING) ? null : []);
+      const gallery = jsonFile(GALLERY, fs.existsSync(GALLERY) ? null : []);
+      const notes = jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {});
+      if (!Array.isArray(pending) || !Array.isArray(gallery) || !notes || Array.isArray(notes))
+        return sendJson(res, 503, { error: 'Gallery records unavailable.' });
+      const approved = (n) => gallery.some((g) => g.name === n);
+      const own = (g) => g && String(g.discordId || '') === sender.discordId && !approved(g.name);
+      if (!name) {
+        return sendJson(res, 200, { pending: pending.filter(own).filter((g) =>
+          !(notes[g.name] && notes[g.name].removed)).map((g) =>
+          ({ name: g.name, by: g.by, note: g.note, alt: g.alt, at: g.at, copies: pendingCopies(g) })) });
+      }
+      const hit = pending.find((g) => g && g.name === name);
+      if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
+      const noteMap = new Map(Object.entries(notes));
+      const old = noteMap.get(name) || {};
+      if (old.discordId && String(old.discordId) !== sender.discordId)
+        return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
+      noteMap.set(name, { ...old, discordId: sender.discordId, removed: old.removed || Date.now() });
+      if (!putJson(UPMETA, Object.fromEntries(noteMap))) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
+        return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
+      const gone = deleteUpload(name);
+      if (gone.ok) {
+        noteMap.delete(name);
+        if (!putJson(UPMETA, Object.fromEntries(noteMap))) retentionSay('gallery', { event: 'note-write-failed', file: name });
+      }
+      return sendJson(res, 200, { ok: true, name });
     });
   }
 
@@ -2396,7 +2470,7 @@ async function handle(req, res) {
     // Banned before the guild (#1010): a staff ban answers from the file and
     // says nothing about the guild, so asked the other way round a banned
     // account was told it was not in the Discord.
-    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.inGuild) return sendJson(res, 403, { ok:false, why:'guild', message:
       'That Discord account is not in the Thornswood Discord.',
       invite: cfg.discord.invite || '' });
@@ -3480,7 +3554,9 @@ async function handle(req, res) {
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
     return sendJson(res, st.play && !st.banned ? 200 : 403, {
       ok: st.play && !st.banned, id: st.id, name: st.name || t.n,
-      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles
+      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles,
+      ...(st.banned ? { why: 'banned', message: accountBanned(st) } : {}),
+      ...(st.banned && st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {})
     });
   }
 
@@ -3515,7 +3591,7 @@ async function handle(req, res) {
       'This copy is not linked to a Discord account yet.' });
     const st = await within(standingCached(d), by - Date.now(), () => standingLate(d));
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message: notAcceptedYet() });
 
     const now = Date.now();
@@ -3562,7 +3638,7 @@ async function handle(req, res) {
     if (!d) return sendJson(res, 401, { ok: false, why: 'link', message:
       'This copy is not linked to a Discord account yet.' });
     const st = await standingCached(d);
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     const all = jsonFile(SETTINGS, {}) || {};
     const have = all[d] || {};
     if (String(o.op || '') === 'get') {
