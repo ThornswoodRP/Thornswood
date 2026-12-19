@@ -55,6 +55,7 @@ _MOD_DID = {
     'unfreeze': 'let %s move again',
     'bring': 'brought %s to them',
     'goto': 'went to %s',
+    'boardmove': 'moved the notice board in %s',
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',

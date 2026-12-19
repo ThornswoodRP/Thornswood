@@ -376,7 +376,7 @@
   function save(durable) {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees,
         owing: owing, storage: storage };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
@@ -3816,6 +3816,11 @@
   var GOLD_ID = 0x0000000F;
   var NOTICE_FEE = 20;
   var JOB_FEE = 30;
+  var boardFees = loadPart('boardFees', {});
+  function boardFee(hold, type, fallback) {
+    var value = boardFees[hold] && boardFees[hold][type];
+    return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+  }
   /*
     A POST HAS A TITLE AND A BODY (#2554). Patrick, 15 Oct: "the Jobs and
     Notices need a title and a body", the title up to 60 characters and the
@@ -6182,7 +6187,7 @@
     var up = 0;
     for (var i = list.length - 1; i >= 0; i--) {
       var n = list[i];
-      if (n.down) { continue; }
+      if (n.down || (n.office && Number(n.expiresAt) > 0 && Number(n.expiresAt) <= Date.now())) { continue; }
       up++;
       if (rows.length >= 10) { continue; }
       /*
@@ -6198,16 +6203,18 @@
         letter: !!n.letter,
         name: n.name || 'somebody',
         title: plain ? String(n.title || '') : '',
-        reward: (plain && n.job) ? (Math.floor(Number(n.pay)) || 0) : 0,
+        reward: (plain && n.job) ? (Math.floor(Number(n.wanted && n.bounty != null ? n.bounty : n.pay)) || 0) : 0,
         at: Number(n.at) || 0,
         text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
-        taken: n.taken ? (n.takenName || 'somebody') : '',
+        taken: n.taken ? (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId) ? (n.takenName || 'somebody') : 'Taken') : '',
+        office: !!n.office, expiresAt: Number(n.expiresAt) || 0,
         mine: Number(n.by) === Number(profileId),
         held: !!(n.job && Number(n.taken) === Number(profileId)),
         haul: !!n.haul,
         parcel: !!n.parcel,
         // A wanted poster (#4565): a job whose reward a guard of the hold pays out.
-        wanted: !!(n.wanted && n.job && plain)
+        wanted: !!(n.wanted && n.job && plain),
+        writtenBounty: n.wanted && n.bounty != null
       });
     }
     return { rows: rows, older: up - rows.length };
@@ -6337,12 +6344,19 @@
       x: b.pos[0], y: b.pos[1], z: b.pos[2],
       here: here,
       paid: Number(funds[hold]) || 0,
+      fees: { notice: boardFee(hold, 'notice', NOTICE_FEE), job: boardFee(hold, 'job', JOB_FEE),
+        letter:boardFee(hold,'letter',LETTER_FEE),parcel:boardFee(hold,'parcel',LETTER_FEE),
+        haul:boardFee(hold,'haul',g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE) },
       wall: wall,
       older: older,
       jobs: mine,
       submit: submit,
+      pricePapers: here && g.__thornswoodBooks && g.__thornswoodBooks.ledgers ? Object.values((g.__thornswoodBooks.ledgers() || {})[hold] || {}).map(function (list) { return { name: list.name, at: list.at, prices: list.prices || [] }; }) : [],
       steward: steward,
       guard: guard,
+      staff: here && isStaffHere(profileId),
+      company: here && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId),
+      court: here && (isCourtOf(profileId, hold) || isJarlOf(profileId, hold)),
       bountyGuard: bountyGuard,
       dests: dests,
       arrivals: arrivals,
@@ -6412,8 +6426,9 @@
     Steward of one hold, so they move its board and no other, and its Jarl
     keeps the hold too.
   */
-  function moveBoard(hold, actorId, profileId, toProfile) {
-    if (!isSteward(profileId)) {
+  function moveBoard(hold, actorId, profileId, toProfile, rotation, reason) {
+    var staff = isStaffHere(profileId);
+    if (!isSteward(profileId) && !staff) {
       toProfile(profileId, 'Only a steward moves a board.');
       return true;
     }
@@ -6427,11 +6442,12 @@
                 Object.keys(boards).join(', ') + '.');
       return true;
     }
-    if (!isStewardOf(profileId, hold)) {
+    if (!isStewardOf(profileId, hold) && !staff) {
       toProfile(profileId, 'That is ' + ((boards[hold] && boards[hold].where) || hold) +
                 '\'s board. Its Steward or its Jarl moves it.');
       return true;
     }
+    if (staff && !String(reason || '').trim()) { toProfile(profileId, 'Staff must give a reason to move a board.'); return true; }
     var cell = null, pos = null;
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { cell = null; }
     try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
@@ -6446,6 +6462,10 @@
       Keep the name the board already had rather than the hold key, so a board
       moved twice does not lose 'Whiterun' and become 'whiterun'.
     */
+    if (staff) {
+      try { g.__thornswoodStaff.record('boardmove', profileId, personName(actorId), 0, hold, String(reason).slice(0,200), 0, { hold:hold }); }
+      catch (e) { toProfile(profileId, 'Could not record this staff move.'); return true; }
+    }
     var was = boards[hold];
     // The facing too (#2516): the way the steward looks is the way a reader
     // looks, so the board is turned to face them (boardAngle, facing + 180).
@@ -6453,11 +6473,11 @@
     try { var ang = mp.get(actorId, 'angle'); face = ang ? Number(ang[2]) : null; } catch (e) { face = null; }
     boards[hold] = { cell: cell, pos: [pos[0], pos[1], pos[2]],
                      where: (was && was.where) || hold, placed: Date.now() };
-    if (face !== null && isFinite(face)) { boards[hold].facing = ((face % 360) + 360) % 360; }
+    if (face !== null && isFinite(face)) { boards[hold].facing = (((face + (Number(rotation) || 0)) % 360) + 360) % 360; }
     if (was && was.ref) { boards[hold].ref = was.ref; }
     if (was && was.boxRef) { boards[hold].boxRef = was.boxRef; }
-    save();
-    plog('a steward put', hold + '\'s board where they stood, at',
+    if (!save(true)) { boards[hold] = was; toProfile(profileId, 'Could not save the board placement.'); return true; }
+    plog(staff ? 'staff moved board: ' + String(reason).slice(0, 200) : 'a steward put', hold + '\'s board where they stood, at',
          cell, pos[0] + ',' + pos[1] + ',' + pos[2], 'facing', boards[hold].facing);
     standBoard(hold, actorId);
     toProfile(profileId, hold + '\'s board is here now.');
@@ -7055,6 +7075,7 @@
   /* A whole count of gold out of one stack: { entries, taken } or the refusal. */
   function goldCut(amount, refusal) {
     return function (entries) {
+      if(amount===0)return {entries:entries,taken:[]};
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (e && e.baseId === GOLD_ID && (Number(e.count) || 0) >= amount) {
@@ -7370,7 +7391,15 @@
     };
   }
 
-  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile) {
+  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile, days) {
+    if (kind === 'proclamation') {
+      var hold = boardHere(actorId);
+      if (hold !== expectedHold || !(isCourtOf(profileId, hold) || isJarlOf(profileId, hold)) || [0, 7, 30].indexOf(days) < 0) {
+        toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
+      }
+      var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days);
+      toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
+    }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
         (kind === 'notice' && reward !== 0) || typeof title !== 'string' || typeof body !== 'string') {
       toProfile(profileId, 'That post request is invalid. Nothing was posted or taken.');
@@ -7441,9 +7470,9 @@
                 words.body.length + '. Nothing was taken.');
       return true;
     }
-    var fee = isJob ? JOB_FEE : NOTICE_FEE;
-    var cost = fee + reward;
-    var short = isJob
+    var fee = isJob ? boardFee(hold, 'job', JOB_FEE) : boardFee(hold, 'notice', NOTICE_FEE);
+    var cost = fee + (wanted ? 0 : reward);
+    var short = wanted ? 'That costs ' + fee + ' gold to pin; the bounty is settled in play.' : isJob
       ? 'That costs ' + cost + ' gold, ' + fee + ' for the board and the ' + reward +
         ' reward, and you do not have it. Nothing was taken.'
       : 'That costs ' + fee + ' gold and you do not have it.';
@@ -7460,7 +7489,8 @@
                  job: !!isJob, taken: 0 };
     // The reward is held on the ledger in pay, the way a letter's 15 and a
     // haul's pay are (noticeHolds), until the poster says it is done.
-    if (isJob) { made.pay = reward; }
+    if (isJob) { made.pay = wanted ? 0 : reward; }
+    if (wanted) made.bounty = reward;
     /*
       A WANTED POSTER (#4565). Decided 22 Oct: written by a person, nothing
       in the game detects a crime and Skyrim's own bounty stays out of it.
@@ -7494,9 +7524,7 @@
     funds[hold] = (Number(funds[hold]) || 0) + cost;
     plog(made.name, 'posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
     if (made.wanted) {
-      return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold: ' + fee +
-        ' for the board, and the ' + reward + ' reward, held until a guard of ' + hold +
-        ' confirms it was earned. Then it goes to whoever took it.';
+      return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold for the board. Settle its written bounty in play.';
     }
     return isJob
       ? 'Your job is on the board in ' + hold + '. That cost ' + cost + ' gold: ' + fee +
@@ -7522,7 +7550,7 @@
     whole call is refused and nothing is written. 'all' is every hold that
     has a board. A hold named twice gets one notice.
   */
-  function officePost(holdList, office, title, body) {
+  function officePost(holdList, office, title, body, days) {
     var named = holdList === 'all'
       ? LEDGER_HOLDS.filter(function (h) { return Object.prototype.hasOwnProperty.call(boards, h); })
       : (typeof holdList === 'string' ? [holdList] : holdList);
@@ -7555,7 +7583,7 @@
     var at = Date.now();
     for (var j = 0; j < keys.length; j++) {
       if (!notices[keys[j]]) { notices[keys[j]] = []; }
-      notices[keys[j]].push({ by: 0, office: true, name: who, title: head, text: text, at: at,
+      notices[keys[j]].push({ by: 0, office: true, name: who, title: head, text: text, at: at, expiresAt: days ? at + days * 86400000 : 0,
                               job: false, taken: 0 });
     }
     save();
@@ -7567,6 +7595,19 @@
     var arg = (parts && parts.length > 1) ? String(parts[1]).trim().toLowerCase() : '';
     var standing = boardHere(actorId);
 
+    if (arg === 'fees') {
+      var feeHold = String(parts[2] || '').toLowerCase(), type = String(parts[3] || '');
+      var amount = /^\d+$/.test(String(parts[4] || '')) ? Number(parts[4]) : -1;
+      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) ||
+          ['notice','job','letter','parcel','haul'].indexOf(type) < 0 || !Number.isSafeInteger(amount) || amount < 0 || amount > 1000000) {
+        toProfile(profileId, 'A Steward sets a whole non-negative fee at their own board.'); return true;
+      }
+      if (!boardFees[standing]) boardFees[standing] = {};
+      var oldFees = Object.assign({}, boardFees[standing]);
+      boardFees[standing][type] = amount;
+      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fee.'); return true; }
+      toProfile(profileId, 'Board fee set.'); refreshPanel(actorId); return true;
+    }
     // /board here moves it, and only a steward may.
     if (arg === 'here') {
       if (!standing) {
@@ -7596,7 +7637,7 @@
         toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
         return true;
       }
-      return moveBoard(which, actorId, profileId, toProfile);
+      return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '));
     }
 
     /*
@@ -7659,8 +7700,12 @@
       toProfile(profileId, 'That is a notice, not a job. There is nothing to take.');
       return true;
     }
+    if (n.haul && !(typeof g.__thornswoodIsCompany === 'function' && g.__thornswoodIsCompany(profileId))) {
+      toProfile(profileId, 'Only the Free Skyrim Trading Company takes hauls.');
+      return true;
+    }
     if (n.taken) {
-      toProfile(profileId, n.takenName + ' has that one.');
+      toProfile(profileId, 'That one has already been taken.');
       return true;
     }
     if (n.by === profileId) {
@@ -7694,6 +7739,11 @@
       return true;
     }
     plog(who, 'took a job in', hold + ':', n.title);
+    if (n.wanted && n.bounty != null) {
+      toProfile(profileId, 'You take it: ' + n.title + '. Settle the written bounty in play.');
+      refreshPanel(actorId);
+      return true;
+    }
     toProfile(profileId, 'You take it: ' + n.title + '. Go and see ' + n.name + ' about it. The ' +
               (Math.floor(Number(n.pay)) || 0) + ' gold reward is held until ' + n.name + ' says it is done.');
     refreshPanel(actorId);
@@ -7746,7 +7796,7 @@
       the taker and paid into their pack once it is saved.
     */
     var wanted = !!n.wanted;
-    if (wanted && !isGuard(profileId, hold)) {
+    if (wanted && !(isGuard(profileId, hold) || (n.bounty != null && (isStewardOf(profileId, hold) || isStaffHere(profileId))))) {
       toProfile(profileId, 'Only a guard of ' + hold + ' confirms a wanted poster\'s bounty was earned.');
       return true;
     }
@@ -7765,6 +7815,14 @@
     }
     if (!n.taken) {
       toProfile(profileId, 'Nobody has taken that job yet.');
+      return true;
+    }
+    if (wanted && n.bounty != null) {
+      n.done = Date.now();
+      n.doneBy = profileId;
+      takedown(hold, at, profileId);
+      toProfile(profileId, 'Bounty settled in play. The paper was taken down.');
+      refreshPanel(actorId);
       return true;
     }
     var reward = Math.floor(Number(n.pay)) || 0;
@@ -7960,7 +8018,7 @@
       held for them while they are away (guardTakedown). The fee stays.
     */
     if (n.wanted) {
-      if (isGuard(profileId, hold) || isJarlOf(profileId, hold)) {
+      if (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId)) {
         return guardTakedown(hold, at, n, actorId, profileId, toProfile);
       }
       toProfile(profileId, 'Only a guard of ' + hold + ' or its Jarl takes a wanted poster down.');
@@ -7975,7 +8033,7 @@
     var stewardHaul = !!n.haul && isStewardOf(profileId, hold);
     // That hold's Guard or Jarl takes down any post on its board (#502,
     // #2551), and on no other hold's.
-    if (n.by !== profileId && !stewardHaul && (isGuard(profileId, hold) || isJarlOf(profileId, hold))) {
+    if (n.by !== profileId && !stewardHaul && (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId))) {
       return guardTakedown(hold, at, n, actorId, profileId, toProfile);
     }
     if (n.by !== profileId && !stewardHaul) {
@@ -7983,7 +8041,7 @@
       return true;
     }
     if (n.job && n.taken && !stewardHaul) {
-      toProfile(profileId, n.takenName + ' has taken that job. It can come down once they hand it back.');
+      toProfile(profileId, 'That job is taken. It can come down once they hand it back.');
       return true;
     }
     if (n.haul) {
@@ -8036,8 +8094,8 @@
     away. Whoever had taken it is told it is off their list.
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
-    var how = isGuard(profileId, hold) ? 'guard' : 'jarl';
-    var byWhom = how === 'guard' ? 'a guard' : 'the Jarl';
+    var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId, hold) ? 'jarl' : isStewardOf(profileId, hold) ? 'steward' : 'staff';
+    var byWhom = how === 'guard' ? 'a guard' : how === 'jarl' ? 'the Jarl' : how === 'steward' ? 'a Steward' : 'staff';
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -8193,7 +8251,8 @@
                 words.length + '. Nothing was taken.');
       return true;
     }
-    var cost = LETTER_FEE + LETTER_PAY;
+    var fee=boardFee(hold,'letter',LETTER_FEE);
+    var cost = fee + LETTER_PAY;
     var who = 'somebody';
     try {
       var ap = mp.get(actorId, 'appearance');
@@ -8226,7 +8285,7 @@
     funds[hold] = (Number(funds[hold]) || 0) + cost;
     plog(made.name, 'posted a letter for', made.to, 'in', hold, 'for', cost, 'gold');
     return 'Your letter for ' + made.to + ' is on the board in ' + hold + '. That cost ' + cost +
-           ' gold: ' + LETTER_FEE + ' for the board, and ' + LETTER_PAY +
+           ' gold: ' + (cost - LETTER_PAY) + ' for the board, and ' + LETTER_PAY +
            ' held for whoever carries it.';
   }
 
@@ -8285,8 +8344,9 @@
       toProfile(profileId, 'Pick what goes in the parcel from your pack. Nothing was taken.');
       return true;
     }
-    var cost = LETTER_FEE + pay;
-    var short = 'A parcel costs ' + cost + ' gold, ' + LETTER_FEE + ' for the board and the ' + pay +
+    var fee=boardFee(hold,'parcel',LETTER_FEE);
+    var cost = fee + pay;
+    var short = 'A parcel costs ' + cost + ' gold, ' + fee + ' for the board and the ' + pay +
                 ' courier pay, and you do not have it. Nothing was taken.';
     if (!Number.isSafeInteger(cost)) {
       toProfile(profileId, short);
@@ -8335,7 +8395,7 @@
     funds[hold] = (Number(funds[hold]) || 0) + cost;
     plog(made.name, 'posted a parcel for', made.to, 'in', hold, 'for', cost, 'gold, holding', count, what);
     return 'Your parcel for ' + made.to + ' is on the board in ' + hold + ', with ' +
-           (count > 1 ? count + ' ' : '') + what + ' in it. That cost ' + cost + ' gold: ' + LETTER_FEE +
+           (count > 1 ? count + ' ' : '') + what + ' in it. That cost ' + cost + ' gold: ' + (cost - pay) +
            ' for the board, and ' + pay + ' held for whoever carries it.';
   }
 
@@ -8725,7 +8785,7 @@
       toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Tell staff with /helpme.');
       return true;
     }
-    var fee = co.haulFee();
+    var fee = boardFee(hold,'haul',co.haulFee());
     var cost = fee + pay;
     var short = 'That costs ' + cost + ' gold, ' + fee + ' for the board and the ' + pay +
                 ' pay, and you do not have it. Nothing was taken.';

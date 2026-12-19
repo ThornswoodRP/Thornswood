@@ -1211,11 +1211,12 @@
 
     if (word === '/board-post-v1') {
       if (!needCharacter()) return;
-      var postPayload = savedTextPayload(cmd.text, word, 8200, 5);
+      var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted') ||
+      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
-          (postPayload[0] === 'notice' && postPayload[1] !== 0) ||
+          ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
+          (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
           typeof postPayload[2] !== 'string' || typeof postPayload[3] !== 'string' ||
           postPayload[2].length > 60 || postPayload[3].length > 600 ||
           typeof postPayload[4] !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(postPayload[4])) {
@@ -1227,7 +1228,7 @@
         return;
       }
       propertyPosts.postExact(postPayload[0], postPayload[1], postPayload[2], postPayload[3],
-                              postPayload[4], actorId, profileId, toProfile);
+                              postPayload[4], actorId, profileId, toProfile, postPayload[5]);
       return;
     }
 

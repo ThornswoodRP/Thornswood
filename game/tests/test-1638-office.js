@@ -246,7 +246,7 @@ function server() {
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
     'function lapseDays() { return 14; }',
-    'function save() { reg.saves++; }',
+    'function save() { reg.saves++; return true; }',
     'function pushAll() { reg.pushes++; }',
     'function plog() { }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'claim', 'sleepHere', 'post', 'take', 'jobs',

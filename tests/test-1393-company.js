@@ -222,7 +222,7 @@ function sandbox(w, roles) {
 /* One boot of the board over a register. A restart is a second boot over the same register. */
 function boot(reg, w, opts) {
   opts = opts || {};
-  const ctx = sandbox(w, opts);
+  const ctx = sandbox(w, Object.assign({company:Object.values(w.people).map(p=>p.pid)}, opts));
   const body = [
     'var boxes = {};',
     'var funds = loadPart("funds", {});',
@@ -244,6 +244,10 @@ function boot(reg, w, opts) {
     // stewards given are stewards of every board here (#2551, a steward is
     // of one hold: tests/test-2551-hold-offices.js).
     'function isGuard() { return false; }',
+    'function isStaffHere() { return false; }',
+    'function isCourtOf() { return false; }',
+    'function guardTakedown(hold, at, n, actorId, profileId, toProfile) { return cancelHaul(hold, at, n, "guard", actorId, profileId, toProfile); }',
+    'function boardFee(hold, type, fallback) { return fallback; }',
     'function isJarlOf() { return false; }',
     'function isStewardOf(pid) { return isSteward(pid); }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'here', 'claim', 'officeCmd',
@@ -426,14 +430,18 @@ attempt('a haul, start to finish', function () {
   yes('H7 and so does the panel', panel && panel.wall[0].job === true &&
       panel.wall[0].text === 'haul to riften for 80 gold: ' + CRATE);
 
+  const priorCompany = s.ctx.__thornswoodIsCompany;
+  s.ctx.__thornswoodIsCompany = () => false;
+  yes('ordinary members cannot accept a haul', /Only the Free Skyrim Trading Company/.test(s.say(BOB, '/take 1')));
+  s.ctx.__thornswoodIsCompany = priorCompany;
   said = s.say(ALICE, '/take 1');
   yes('T1 the poster cannot take their own haul', /your own/.test(said));
   said = s.say(BOB, '/take 1');
-  yes('T2 anybody takes it, the same as any job, and is told where and how it is paid',
+  yes('T2 a Trading Company member takes it, the same as any job, and is told where and how it is paid',
       /You take the haul to riften/.test(said) && /Alice or a steward confirms it on the board/.test(said) &&
       /72 gold is yours/.test(said) &&
       /company keeps 8/.test(said) && s.notices().whiterun[0].taken === BOB.pid);
-  yes('T3 one taker', /Bob has that one/.test(s.say(CYRUS, '/take 1')));
+  yes('T3 one taker', /already been taken/.test(s.say(CYRUS, '/take 1')));
   const bobs = onJ(s, BOB, 'riften').jobs;
   yes('T4 it is in the hauler\'s Your jobs with its number, wherever they are reading',
       bobs.length === 1 && bobs[0].hold === 'whiterun' && bobs[0].n === 1 && bobs[0].haul === true &&
@@ -609,7 +617,7 @@ attempt('taking a haul down', function () {
   s.say(ALICE, '/haul 50 riften salt');
   s.say(BOB, '/take 2');
   said = s.say(ALICE, '/unpin 2');
-  yes('U3 once taken, the poster cannot take it down', /Bob has taken that job/.test(said) &&
+  yes('U3 once taken, the poster cannot take it down', /That job is taken/.test(said) &&
       w.gold(ALICE) === 90 && s.funds().whiterun === 110);
   said = s.say(CYRUS, '/dropjob 2');
   yes('U4 nobody but the hauler hands it back', /not one of yours/.test(said) && s.notices().whiterun[1].taken === BOB.pid);
@@ -648,9 +656,8 @@ attempt('taking a haul down', function () {
   yes('U7 and it is handed over once', w.gold(ALICE) === 110 && s.funds().whiterun === 90);
   yes('U8 the company kept nothing on any of them, and the coin only moved',
       s.funds().whiterun === 90 && total(w, s, everybody) === start);
-  yes('U9 a steward is not a steward of a plain notice', /not yours/.test((function () {
-    s.say(ALICE, '/notice hello :: hello'); return s.say(STEW, '/unpin 4');
-  })()));
+  s.say(ALICE, '/notice hello :: hello'); s.say(STEW, '/unpin 4');
+  yes('U9 Steward may take down a notice in their hold', !!s.notices().whiterun[3].down);
   s.say(ALICE, '/haul 30 riften wool');
   s.say(BOB, '/take 5');
   w.at(STEW, 'riften', s);
@@ -743,7 +750,7 @@ attempt('the board panel', function () {
       page.indexOf("sendSubmission('haul', [pay, dest, what])") !== -1 &&
       page.indexOf("net('/haul done ' + from + ' ' + n)") !== -1 &&
       /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Send a haul/.test(page) && /Confirm/.test(page) &&
-      /row\.haul && b\.steward/.test(page));
+      /b\.steward/.test(page));
 });
 
 // ------------------------------------------------- a sale out of Skyrim
