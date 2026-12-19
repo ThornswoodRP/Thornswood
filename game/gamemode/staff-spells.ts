@@ -1661,6 +1661,12 @@ function thornswoodBooks(env) {
     view: view,
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },
+    membershipFacts: function (pid) {
+      return active ? store.filter(function (b) {return !!memberOf(b,pid);}).map(function(b){
+        var member=memberOf(b,pid);
+        return {name:b.name,kind:b.kind,rank:Number(b.owner)===Number(pid)?'Owner':member.role};
+      }) : [];
+    },
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
     guildPrice: guildPrice,
     catalog: catalog,

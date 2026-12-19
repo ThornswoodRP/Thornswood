@@ -404,6 +404,11 @@ store.get(NEW2).pos = RCOOK.pos.slice(0, 3);
 at = heard(PID2).length;
 press(PID2, RIFTEN_COOK);
 yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).length === 0);
+send(PID2, '/pick firststeps show');
+yes('H3 the hidden guide can be shown again with its existing state',
+    !rec(NEW2).hidden && !!panel(NEW2).firstSteps && panel(NEW2).firstStepsAvailable === true);
+send(PID2, '/pick firststeps hide');
+
 
 // ------------------------------------------------------ U. the K panel page --
 {
