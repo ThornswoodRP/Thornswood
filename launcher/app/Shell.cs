@@ -112,8 +112,7 @@ namespace Thornswood
         static Control firstRunCard, quickKeysCard;
         // Play hero stats strip: three equal columns (Played / Sessions / Last played).
         static UniformGrid statRow;
-        // GalleryCard is the credit strip at the foot of Play, shown only
-        // while a gallery picture is the backdrop; only IsVisible is touched.
+        // GalleryCard is the backdrop controls at the foot of Play.
         static Control galleryCard;
         // The two picture layers of the backdrop, so one fades into the next.
         static GalleryPicture galleryImage, galleryImageNext; static TextBlock galleryBy;
@@ -1315,7 +1314,7 @@ namespace Thornswood
             Action decide = delegate
             {
                 if (gone) return;
-                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !videoPaused && shotUp == null;
+                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !galleryPaused && shotUp == null;
                 if (seen) seenNow.Set(); else seenNow.Reset();
             };
 
@@ -1503,6 +1502,7 @@ namespace Thornswood
                     galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
                     if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
+                    BackdropDecide();
                     PaintGalleryPage();
                     if (!galleryLoading && pages != null && pages[PageGallery].IsVisible)
                         FillGalleryGrid(galleryApproved, galleryPending, galleryPendingError);
@@ -1634,6 +1634,7 @@ namespace Thornswood
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         MakeGalleryTimer();
                         GalleryDecide();
+                        BackdropDecide();
                     }
                     else
                     {
@@ -2510,8 +2511,10 @@ namespace Thornswood
             bool onPlay = pages[PagePlay].IsVisible;
             if (galleryCard != null)
             {
-                bool credit = onPlay && shotUp != null;
-                if (galleryCard.IsVisible != credit) galleryCard.IsVisible = credit;
+                bool hasPictures = galleryShots != null && galleryShots.Count > 0;
+                galleryCard.IsVisible = onPlay && (hasPictures || win.HeaderArtVideo.IsVisible);
+                win.BtnGalleryPrev.IsVisible = win.BtnGalleryNext.IsVisible = hasPictures;
+                if (galleryBy != null) galleryBy.IsVisible = shotUp != null;
             }
             var art = win.HeaderArt;
             var dim = win.BackdropDim;

@@ -976,9 +976,9 @@
               </Border>
             </StackPanel>
 
-            <!-- The credit for the gallery picture that is up: back, pause,
-                 next, and who sent it. Shown only while a gallery picture is
-                 the backdrop, never over the banner. The rotation also holds
+            <!-- The backdrop controls: back, pause, next, and picture credit.
+                 A single Pause controls both pictures and the moving banner.
+                 The rotation also holds
                  while the pointer is on it or focus is inside it (#4133,
                  ShellPlayPause.cs); the transparent background makes the whole
                  strip count as under the pointer. -->
@@ -989,7 +989,7 @@
                   <Button x:Name="BtnGalleryPrev" Theme="{StaticResource Round}" Content="&#x2039;"
                           AutomationProperties.Name="The picture before"/>
                   <Button x:Name="BtnGalleryPause" Theme="{StaticResource Round}" Content="Pause"
-                          AutomationProperties.Name="Pause the pictures"/>
+                          AutomationProperties.Name="Pause the backdrop"/>
                   <Button x:Name="BtnGalleryNext" Theme="{StaticResource Round}" Content="&#x203A;"
                           AutomationProperties.Name="The next picture"/>
                   <!-- Who sent it. Report, Delete, Accept and upload live on
@@ -1091,12 +1091,6 @@
                          TextAlignment="Center" TextWrapping="Wrap" IsVisible="False" Margin="6,0"/>
               <Button x:Name="BtnReviewTerms" Theme="{StaticResource Ghost}" Content="Review terms" HorizontalAlignment="Center" IsVisible="False"/>
               <Button x:Name="BtnQuitGame" Theme="{StaticResource Ghost}" Content="Quit Skyrim" HorizontalAlignment="Center" IsVisible="False"/>
-              <!-- The moving picture loops for as long as Play is up, so it
-                   can be paused (#4133, WCAG 2.2.2): Pause, which reads Play
-                   while paused and leaves the frame it stopped on. Shown only
-                   while the banner moves (ShellPlayPause.cs). -->
-              <Button x:Name="BtnHeaderVideoPause" Theme="{StaticResource Link}" Content="Pause" IsVisible="False"
-                      AutomationProperties.Name="Pause the moving picture" HorizontalAlignment="Right"/>
             </StackPanel>
           </Grid>
 

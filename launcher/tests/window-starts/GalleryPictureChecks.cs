@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Avalonia.Automation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -81,6 +82,36 @@ namespace Thornswood.Tests
                     var images = card.GetLogicalDescendants().OfType<GalleryPicture>().ToList();
                     if (images.Count != 1 || images[0].Source != bitmap) throw new Exception(name + " did not display the complete source image");
                 }
+            });
+            check("one Pause in the compiled controls holds the banner, then resumes with the same button", () =>
+            {
+                var win = new MainWindow();
+                const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+                var shell = typeof(MainWindow).Assembly.GetType("Thornswood.Shell");
+                void Set(string name, object value) => shell.GetField(name, flags).SetValue(null, value);
+                var card = win.FindControl<Border>("GalleryCard");
+                var pause = win.FindControl<Button>("BtnGalleryPause");
+                var playPage = win.FindControl<Grid>("PagePlay");
+                var video = win.FindControl<Border>("HeaderArtVideo");
+                int decisions = 0;
+                Set("win", win);
+                Set("galleryCard", card);
+                Set("pages", new Control[] { playPage });
+                Set("galleryShots", null);
+                Set("galleryPaused", false);
+                Set("headerVideoDecide", (Action)(() => decisions++));
+                shell.GetMethod("WirePlayPauses", flags).Invoke(null, null);
+                video.IsVisible = true;
+                if (!card.IsVisible || win.FindControl<Button>("BtnGalleryPrev").IsVisible || win.FindControl<Button>("BtnHeaderVideoPause") != null)
+                    throw new Exception("the moving banner has missing or duplicate controls");
+                pause.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                if (!(bool)shell.GetField("galleryPaused", flags).GetValue(null) || (string)pause.Content != "Play" || decisions != 1 || AutomationProperties.GetName(pause) != "Play the backdrop")
+                    throw new Exception("the shared Pause did not stop the backdrop");
+                pause.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                if ((bool)shell.GetField("galleryPaused", flags).GetValue(null) || (string)pause.Content != "Pause" || decisions != 2)
+                    throw new Exception("the shared Play did not resume the backdrop");
+                video.IsVisible = false;
+                if (card.IsVisible) throw new Exception("a still banner with no pictures offers a meaningless Pause");
             });
         }
     }
