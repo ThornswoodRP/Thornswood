@@ -971,6 +971,24 @@
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) { return Math.min(1000000, changeCount(state,kind) * 5); }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    next.points = (Number(next.points)||0)-cost;
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -2077,7 +2095,7 @@
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,

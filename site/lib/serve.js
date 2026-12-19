@@ -3163,7 +3163,9 @@ async function handle(req, res) {
       // many characters the account may have, which the game reads for the
       // starting purse, paid to as many of the account's characters as it has
       // slots, forgotten ones counted (#4670, #8982).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
+        roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],
+        patron: ['Sweetroll Thief', 'Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker'].find((r) => Array.isArray(st.roles) && st.roles.includes(r)) || '' });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through

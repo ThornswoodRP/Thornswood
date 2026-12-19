@@ -1600,6 +1600,10 @@
       }
     }
 
+    if (!staff && word === '/menustaff' && words[0] === 'view') {
+      var menu=g.__thornswoodServerMenu;
+      if(menu&&menu.isCouncil&&menu.isCouncil(pid)&&!unproven(cmd,pid))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+    }
     if (!staff) {
       tell(pid, REFUSED);
       log('staff: ' + word + ' refused profile ' + pid + ', who is not staff');

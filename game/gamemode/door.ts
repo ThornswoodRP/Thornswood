@@ -227,6 +227,7 @@
         }
       }
       var accounts = {};
+      var ownerFacts = {};
       // Account -> every character it has on this server, the forgotten ones
       // (retired) too, and account -> its character slots, for the starting
       // purse, paid to as many of the account's characters as it has slots
@@ -243,7 +244,11 @@
           if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
-            if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
+            if (pp) {
+              accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp);
+              if (Array.isArray(person.roles)) ownerFacts[pp] = { roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
+                patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '' };
+            }
           }
           var gone = Array.isArray(person.retired) ? person.retired : [];
           for (var pr = 0; pr < gone.length; pr++) {
@@ -270,7 +275,7 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -321,6 +326,17 @@
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodHoldsFront = function (profileId) {
     var l = load();
     return passProved(profileId) && !!(l && l.frontIds && l.frontIds[Number(profileId)]);
+  };
+  // Display facts only. The owner view never needs or receives a Discord account ID.
+  globalThis.__thornswoodOwnRoleFacts = function (profileId) {
+    var n = Number(profileId), l = load();
+    if (!passProved(n) || !l || !l.ids[n] || !l.ownerFacts[n] || Object.prototype.hasOwnProperty.call(l.barred,n)) return null;
+    var row = l.ownerFacts[n];
+    return {roles:row.roles.slice(), patron:row.patron};
+  };
+  globalThis.__thornswoodIsCouncil = function (pid) {
+    var facts=globalThis.__thornswoodOwnRoleFacts(pid);
+    return !!(facts&&facts.roles.some(function(name){return /^(?:Owner|Co[- ]Owner)$/i.test(name)||/^Lead(?: |$)/i.test(name);}));
   };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
@@ -1079,6 +1095,8 @@
             if (typeof heard === 'function') {
               try { heard(); } catch (e) { note('the offices could not read the new roles: ' + e); }
             }
+            var menu=globalThis.__thornswoodServerMenu;
+            if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);

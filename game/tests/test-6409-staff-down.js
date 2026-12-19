@@ -315,6 +315,12 @@ yes('U1 Stand up stands her up at a quarter, and she is told (' + to(got, SERA) 
     !w.H.read(A_SERA).down && !w.dead[A_SERA] && w.health[A_SERA] >= 0.25 &&
     to(got, SERA) === 'Staff stood you up. You are back on your feet, still hurt.' &&
     w.records.some(function (r) { return r.did === 'downup' && r.who === SERA; }));
+w.health[A_SERA] = 0.2;
+w.H.goDown(A_SERA, A_BJORN);
+got = run(w, STAFFER, '/downstaff up ' + SERA + ' Reconnected after a fault');
+yes('U1 staff reason is sent to the character and kept in the staff record',
+    to(got, SERA).indexOf('Reason: Reconnected after a fault.') >= 0 &&
+    w.records.some(function (r) { return r.did === 'downup' && r.who === SERA && JSON.stringify(r).indexOf('Reconnected after a fault') >= 0; }));
 got = run(w, STAFFER, '/downstaff wake ' + BJORN);
 yes('U2 Wake now lets the death through now, the same wake the clock gives (' + to(got, BJORN) + ')',
     !w.H.read(A_BJORN).down && !!w.dead[A_BJORN] && to(got, BJORN) === 'Staff let the wake happen: you wake at the temple.' &&
@@ -421,15 +427,19 @@ w.refuseWrites = false;
     menu.setOffice({ staff: true });
     menu.open();
     const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-    const nav = mroot.children[1], body = mroot.children[2], status = mroot.children[3].children[0];
+    const groupNav = mroot.children[1], nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5].children[0];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
     const goOffice = function () {
       if (!menu.isOpen()) { menu.open(); }
-      const r = nav.children.filter(function (x) { return x._text === 'Office'; })[0];
-      if (r) { r.onclick(); }
-      return nav.children.filter(function (x) { return x._text === 'Office'; })[0];
+      const staff = groupNav.children.filter(function (x) { return x._text === 'Staff'; })[0];
+      if (staff) staff.onclick();
+      const rules = mroot.children[2].children.filter(function (x) { return x._text === 'Rules'; })[0];
+      if (rules) rules.onclick();
+      const r = nav.children.filter(function (x) { return x._text === 'Death'; })[0];
+      if (r) r.onclick();
+      return r;
     };
     const show = function (down) {
       api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
@@ -441,7 +451,9 @@ w.refuseWrites = false;
     w.H.goDown(A_OTHER, 0);
     run(w, STAFFER, '/downstaff hold ' + OTHER);
     minutes(w, 0.5);
-    show(view(w, STAFFER));
+    const oldView = Object.assign({},view(w, STAFFER));
+    delete oldView.seconds; delete oldView.leastSeconds; delete oldView.mostSeconds;
+    show(oldView);
     goOffice();
     const text = body.textContent;
     yes('K1 staff see Who is down with each person, where, who put them down and the time left (' + text.slice(0, 400) + ')',

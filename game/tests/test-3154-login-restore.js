@@ -366,6 +366,13 @@ function check(way, before, claims, back, away) {
   const moved = [];
   Object.keys(Object.assign({}, before, after)).forEach(function (k) {
     if (VIEWS.indexOf(k) >= 0) { return; }
+    if (k === 'thornswoodPlayTime') {
+      // At most one pending 30-second checkpoint and the first 30 seconds back.
+      // The simulated time spent offline cannot inflate this durable counter.
+      const old = Number(before[k]) || 0, next = Number(after[k]) || 0;
+      if (!Number.isFinite(next) || next < old || next - old > 60000) moved.push(k);
+      return;
+    }
     if (CLOCKS.indexOf(k) >= 0) {
       if (!same(unstamped(before[k]), unstamped(after[k]))) { moved.push(k); }
       return;
