@@ -161,21 +161,54 @@ if (C0) {
   const V = S.filter(function (s) { return !s.driver; });
 
   // ------------------------------------------------------------ the list
-  const pop = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'npc-population.json'), 'utf8'));
+  const popPath = 'game/data/npc-population.json';
+  const villagePath = 'game/data/village-drivers.json';
+  const popBytes = fs.readFileSync(path.join(REPO_DIR, popPath));
+  const pop = JSON.parse(popBytes.toString('utf8'));
   const workers = pop.npcs.filter(function (n) { return n.role === 'transport'; });
+  const authored = JSON.parse(fs.readFileSync(path.join(REPO_DIR, villagePath), 'utf8')).drivers;
   const BOOK = { Whiterun: 'whiterun', Haafingar: 'solitude', 'the Rift': 'riften', 'the Reach': 'markarth',
     Eastmarch: 'windhelm', Falkreath: 'falkreath', Hjaalmarch: 'morthal', 'the Pale': 'dawnstar',
     Winterhold: 'winterhold', Solstheim: 'ravenrock' };
-  yes('every carriage and ferry worker in the population data has a stop, ' + workers.length + ' of them',
-    workers.length === D.length && workers.every(function (n) {
-      return D.some(function (s) { return s.ref === n.ref; });
+  const closeEnough = (a, b) => a && b && [0, 1, 2].every(i => Math.abs(a[i] - b[i]) <= 0.1);
+  const villageRefs = new Set(authored.map(row => row.ref));
+  yes('the nineteen authored village drivers each have exactly their own runtime stop',
+    authored.length === 19 && villageRefs.size === 19 && authored.every(row => {
+      const stop = D.find(s => s.key === row.key);
+      return stop && stop.ref === row.ref && stop.base === row.base && stop.name === row.name &&
+        stop.driver === row.driver && stop.hold === row.hold && stop.world === row.world &&
+        stop.marker === row.marker && closeEnough(stop.pos, row.pos) && Math.abs(stop.rot - row.angle) <= 0.1;
     }));
-  const drift = D.filter(function (s) {
-    const n = workers.filter(function (w) { return w.ref === s.ref; })[0];
+
+  // The queue lays the newest signed content, which can predate this change.
+  // Compare it with its own authored village catalogue, never decide it is old
+  // merely because expected placements are absent. The release's actual
+  // content must include the new authored catalogue and pass the full check.
+  let builtVillages = authored;
+  const laidPath = path.join(REPO_DIR, 'temp', 'content-laid.json');
+  if (fs.existsSync(laidPath)) {
+    const laid = JSON.parse(fs.readFileSync(laidPath, 'utf8'));
+    const hash = require('crypto').createHash('sha256').update(popBytes).digest('hex');
+    if (!laid.files || laid.files[popPath] !== hash || !/^[0-9a-f]{40}$/.test(laid.commit))
+      throw new Error('The population does not match the laid content receipt');
+    function git(args) { return require('child_process').execFileSync('git', args, { cwd: REPO_DIR, encoding: 'utf8' }).trim(); }
+    const source = git(['ls-tree', laid.commit, '--', villagePath]);
+    builtVillages = source ? JSON.parse(git(['show', laid.commit + ':' + villagePath])).drivers : [];
+  }
+  const builtRefs = new Set(builtVillages.map(row => row.ref));
+  const oldDrivers = D.filter(s => !villageRefs.has(s.ref));
+  // Legacy workers still have to agree with their current runtime stops, and
+  // every built village placement must agree with the input of that build.
+  const expected = oldDrivers.concat(builtVillages);
+  yes('every carriage and ferry worker in the population data has a stop, ' + workers.length + ' of them',
+    workers.length === expected.length && workers.every(n => expected.some(s => s.ref === n.ref)) &&
+    builtRefs.size === builtVillages.length);
+  const drift = expected.filter(function (s) {
+    const n = workers.find(w => w.ref === s.ref);
     if (!n) { return true; }
-    const close = [0, 1, 2].every(function (i) { return Math.abs(n.pos[i] - s.pos[i]) <= 0.1; });
-    return n.base !== s.base || n.world !== s.world || !close || BOOK[n.hold] !== s.hold ||
-      n.name !== s.driver;
+    const village = builtRefs.has(s.ref);
+    return n.base !== s.base || n.world !== s.world || !closeEnough(n.pos, s.pos) || BOOK[n.hold] !== s.hold ||
+      n.name !== s.driver || (village && (n.cell !== s.cell || n.keep !== true || n.displayName !== 'Village Coach Driver'));
   });
   yes('every stop is its driver as the data has him: base, world, spot, hold and name' +
     (drift.length ? ' (not: ' + drift.map(function (s) { return s.key; }).join(', ') + ')' : ''), drift.length === 0);
