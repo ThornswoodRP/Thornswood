@@ -697,11 +697,11 @@
   ['ownerPanelSpellDamageQuery', 'ownerPanelSpellDamageSave'].forEach(function (t) { handlers[t] = spellPacket; });
   ['equipmentBalanceSync', 'ownerPanelEquipmentQuery', 'ownerPanelEquipmentSave'].forEach(function (t) { handlers[t] = equipPacket; });
   ['craftingEditorSync', 'ownerPanelCraftingQuery', 'ownerPanelCraftingSave'].forEach(function (t) { handlers[t] = craftPacket; });
-  mp.onCustomPacket = function (userId, type, content) {
+  mp.onCustomPacket = guard('onCustomPacket', function (userId, type, content) {
     var h = own(handlers, type) ? handlers[type] : null;
     if (!h) { return; }
     h(userId, type, (content && typeof content === 'object') ? content : {});
-  };
+  });
 
   spellInit();
   equipInit();
