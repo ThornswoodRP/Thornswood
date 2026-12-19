@@ -683,8 +683,10 @@ try { (function () {
 
     const pct = function (ms) { return (ms / secs / 10).toFixed(1) + '%'; };
     let lag = 'loop not measured';
+    let frame = null;
     if (loop) {
       const q = function (p) { return (loop.percentile(p) / 1e6).toFixed(1); };
+      frame = {p50:Number(q(50)),p99:Number(q(99)),worst:Math.round(loop.max/1e6)};
       lag = 'loop late p50 ' + q(50) + 'ms p99 ' + q(99) + 'ms worst ' +
             (loop.max / 1e6).toFixed(0) + 'ms';
       loop.reset();
@@ -692,6 +694,8 @@ try { (function () {
     let rss = 0;
     try { rss = Math.round(process.memoryUsage().rss / 1048576); } catch (e) { rss = 0; }
 
+    g.__thornswoodHealthSample = {at:now,seconds:Math.round(secs),online:on,rssMB:rss,
+      cpu:Number(pct((cpu.user+cpu.system)/1000).replace('%','')),busy:busy,gameMode:Number(pct(gm).replace('%','')),loop:frame};
     log('server: ' + Math.round(secs) + 's, ' + on + ' on, process ' +
         pct((cpu.user + cpu.system) / 1000) + ' of one core, busy ' + busy + ', gamemode ' + pct(gm) +
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
@@ -14529,6 +14533,10 @@ log('gamemode loaded:',
     if(!row||!l)return null;
     return {roles:row.roles,patron:row.patron,account:l.accounts[target]||'',discordName:l.ownerFacts[target].name||''};
   };
+  globalThis.__thornswoodIsCouncil = function (pid) {
+    var facts=globalThis.__thornswoodOwnRoleFacts(pid);
+    return !!(facts&&facts.roles.some(function(name){return /^(?:Owner|Co[- ]Owner)$/i.test(name)||/^Lead(?: |$)/i.test(name);}));
+  };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBookRoles = function (profileId) {
@@ -15286,6 +15294,8 @@ log('gamemode loaded:',
             if (typeof heard === 'function') {
               try { heard(); } catch (e) { note('the offices could not read the new roles: ' + e); }
             }
+            var menu=globalThis.__thornswoodServerMenu;
+            if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -78148,6 +78158,10 @@ module.exports = {
       }
     }
 
+    if (!staff && word === '/menustaff' && words[0] === 'view') {
+      var menu=g.__thornswoodServerMenu;
+      if(menu&&menu.isCouncil&&menu.isCouncil(pid)&&!unproven(cmd,pid))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+    }
     if (!staff) {
       tell(pid, REFUSED);
       log('staff: ' + word + ' refused profile ' + pid + ', who is not staff');
@@ -80368,15 +80382,35 @@ module.exports = {
     };
   }
   var shownAt = 0;
+  function isCouncil(pid) {
+    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+  }
+  function healthView(pid) {
+    if(!isCouncil(pid))return null;
+    var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
+    list.forEach(function(actor){
+      try{
+        var user=mp.getUserByActor(actor), raw=mp.getConnectionStats&&mp.getConnectionStats(user);
+        if(!raw||!Number.isFinite(raw.lastPingMs))return;
+        rows.push({profile:profileOf(actor),name:String((mp.get(actor,'appearance')||{}).name||'Character'),ping:raw.lastPingMs,loss:Math.round(Number(raw.packetLoss||0)*1000)/10});
+      }catch(e){/* disconnected before the transport read */}
+    });
+    var uptime=null,rss=null,server='';
+    try{uptime=Math.floor(process.uptime());rss=Math.round(process.memoryUsage().rss/1048576);}catch(e){/* stand-in or unavailable */}
+    try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
+    return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
+  }
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
+    var health=healthView(pid);
+    if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, said: said || '', ok: ok !== false
+      pages: pages, health:health, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok) {
@@ -80385,12 +80419,14 @@ module.exports = {
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
+  var viewers={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && tabsFor(pid).length) { show(all[i], pid, '', true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
@@ -80402,7 +80438,11 @@ module.exports = {
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     if (verb === 'view') {
-      if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
+      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+        delete viewers[pid];show(actorId,pid,'',true);
+        tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
+      }
+      viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
     }
@@ -80493,8 +80533,8 @@ module.exports = {
 
   g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
-    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
-    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
+    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
