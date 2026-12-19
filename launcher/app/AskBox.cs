@@ -43,6 +43,7 @@ namespace Thornswood
         static Panel layer;
         static Control behind;
         static Look look = new Look();
+        static TaskCompletionSource<bool> overlayClosed;
 
         /// <summary>
         /// Boxes go over <paramref name="window"/> from now on, into
@@ -133,7 +134,15 @@ namespace Thornswood
             if (host == null || layer == null) return -1;
             if (!Dispatcher.UIThread.CheckAccess()) return -1;
             if (!host.IsVisible) return -1;
-            if (layer.Children.Count > 0) return box.Escape;
+            // Information arriving during a confirmation waits for that overlay.
+            // A second confirmation from another operation is declined.
+            Window requestedHost = host;
+            if (layer.Children.Count > 0 && box.Buttons.Length != 1) return box.Escape;
+            while (layer.Children.Count > 0 && overlayClosed != null)
+            {
+                await overlayClosed.Task;
+                if (!ReferenceEquals(host, requestedHost) || !host.IsVisible) return box.Escape;
+            }
             // Minimised (the game is up, most often): Windows' own box shows\r\n            // on its own, where a box drawn in the window would not be seen.\r\n            if (host.WindowState == WindowState.Minimized) return -1;
 
             string head, body, more;
@@ -233,6 +242,8 @@ namespace Thornswood
 
             bool wasOn = content == null || content.IsEnabled;
             if (content != null) content.IsEnabled = false;
+            var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            overlayClosed = finished;
             boxLayer.Children.Add(overlay);
             boxLayer.IsVisible = true;
             Button first = made.Count > 0 ? made[made.Count - 1 - Math.Max(0, Math.Min(box.Default, made.Count - 1))] : null;
@@ -246,6 +257,8 @@ namespace Thornswood
                 boxLayer.IsVisible = boxLayer.Children.Count > 0;
                 if (content != null && boxLayer.Children.Count == 0) content.IsEnabled = wasOn;
                 if (hadFocus is InputElement back && back.IsEffectivelyVisible && back.IsEffectivelyEnabled) back.Focus();
+                if (ReferenceEquals(overlayClosed, finished)) overlayClosed = null;
+                finished.TrySetResult(true);
             }
         }
     }
