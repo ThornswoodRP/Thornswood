@@ -593,8 +593,8 @@
       VOICE AS WORDS (#7845). Your own voice shown as words above your head
       starts on, other people's start on (decided on #2475 and #4605). Each
       button sends the state it names, so a second press before the server
-      answers cannot flip it back. A server too old to say them is read as
-      the two starting states.
+      answers cannot flip it back. An older server that does not send a choice keeps sharing off
+      until it sends the character’s saved preference.
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;

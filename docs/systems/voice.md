@@ -120,7 +120,7 @@ is on [Factions and businesses](factions.md). It does not hide their
 name. The three switches above stay personal, and a personal mute
 does not lift a silence.
 
-## Voice as words (not on yet)
+## Voice as words
 
 The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
