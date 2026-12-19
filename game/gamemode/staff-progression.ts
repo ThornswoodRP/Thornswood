@@ -24,6 +24,12 @@
         returned+=Math.max(0,Number(s.tree[key]||0)-keep);
         if (keep) s.tree[key]=keep; else delete s.tree[key];
       });
+      Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
+      var creationRefund=0;
+      Object.keys(s.creationSpent||{}).forEach(function(id){if(!/^change:/.test(id)) creationRefund+=Math.max(0,Number(s.creationSpent[id])||0);});
+      s.creationLeft=Math.min(5,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
+      s.creationSpent={};
+      s.unlocks={};
       s.points=(Number(s.points)||0)+returned;
     } else {
       s.choiceChanges=Object.assign({},s.choiceChanges || {});

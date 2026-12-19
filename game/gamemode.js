@@ -18508,6 +18508,53 @@ log('gamemode loaded:',
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
                 spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
 
+  var UNLOCKS = {
+    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {name:'Pick locks',cost:2,available:true},
+    rob: {name:'Pickpocket',cost:2,available:true},
+    sneak: {name:'Sneak attacks',cost:2,available:true},
+    dual: {name:'Dual wield',cost:1,available:true},
+    saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The complete inventory limit is not available yet.'}
+  };
+
+  function pointOrigins(state) {
+    var s=state||fresh(), total=Number(s.points)||0;
+    var left=Number.isSafeInteger(s.creationLeft)?Math.max(0,Math.min(total,s.creationLeft)):0;
+    return {creation:s.creationPointsGranted?5:0,creationLeft:left,rankLeft:Math.max(0,total-left),
+      ranks:Number.isSafeInteger(s.rankPointsEarned)?s.rankPointsEarned:null};
+  }
+  function spendPool(s,cost,account) {
+    var left=pointOrigins(s).creationLeft;
+    var used=Math.min(left,cost);
+    s.points-=cost;
+    s.creationLeft=left-used;
+    if (account && used) {
+      s.creationSpent=Object.assign({},s.creationSpent||{});
+      s.creationSpent[account]=(Number(s.creationSpent[account])||0)+used;
+    }
+  }
+  function unlockChoices(state) {
+    var s=state||fresh();
+    return Object.keys(UNLOCKS).map(function(id){
+      var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
+      return {id:id,name:u.name,cost:u.cost,owned:owned,available:u.available,needs:u.needs||'',
+        reason:u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+    });
+  }
+  function buyUnlock(state,id) {
+    var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
+    if (!u||!u.available) return no(u?u.reason:'no such unlock');
+    if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
+    if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
+    if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
+    spendPool(s,u.cost,'unlock:'+id);
+    s.unlocks=Object.assign({},s.unlocks||{});
+    s.unlocks[id]=u.cost;
+    return yes(s);
+  }
+
   // ------------------------------------------------------------ the state --
   /*
     What is stored on the actor. Every field optional; a missing one means
@@ -18551,7 +18598,7 @@ log('gamemode loaded:',
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {} };
+             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -18819,7 +18866,7 @@ log('gamemode loaded:',
     var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
     if (!result.ok) return result;
     var next = result.state;
-    next.points = (Number(next.points)||0)-cost;
+    spendPool(next,cost,'change:'+kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -19095,6 +19142,7 @@ log('gamemode loaded:',
       a rank comes through here, so nothing can raise one quietly.
     */
     s.points = (s.points || 0) + TUNING.treePointsPerRank;
+    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += TUNING.treePointsPerRank;
 
     if (s.prof === 'mage' && mine && next === 'master') {
       s.spells.points += LIMITS.mageMasterSpells;
@@ -19302,7 +19350,58 @@ log('gamemode loaded:',
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
     s.tree[skill] = have + 1;
-    s.points -= 1;
+    spendPool(s,1,skill);
+    return yes(s);
+  }
+
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.creationLeft = 5;
+    s.points = (Number(s.points) || 0) + 5;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
+    var accounts=s.creationSpent||{};
+    if (!Number.isSafeInteger(s.creationLeft)) {
+      // Legacy in-progress creation had only the shared five-point grant.
+      var left=Math.min(5,Number(s.points)||0), budget=5-left;
+      accounts={};
+      Object.keys(s.tree||{}).forEach(function(key){
+        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
+        if (used) {accounts[key]=used; budget-=used;}
+      });
+      s.creationLeft=left;
+    }
+    var keys=skill==='all'?Object.keys(accounts):[skill], refunded=0;
+    keys.forEach(function(key){
+      var available=Number(accounts[key])||0;
+      if (key.indexOf('unlock:')===0) {
+        var id=key.slice(7), cost=Number(s.unlocks&&s.unlocks[id])||0;
+        if (!cost || available!==cost) return;
+        if (id==='ride' && s.unlocks.saddle) return;
+        delete s.unlocks[id];
+        delete accounts[key];
+        refunded+=cost;
+        return;
+      }
+      if (!treeSkill(key)) return;
+      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
+      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      if (!take) return;
+      s.tree[key]-=take; accounts[key]-=take; refunded+=take;
+    });
+    if (!refunded) return no('there are no unplaced creation points to take back');
+    s.points+=refunded;
+    s.creationLeft=(Number(s.creationLeft)||0)+refunded;
+    s.creationSpent=accounts;
     return yes(s);
   }
 
@@ -19935,6 +20034,8 @@ log('gamemode loaded:',
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
+    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
+    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -46352,6 +46453,8 @@ return module.exports;
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
+      unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -46528,6 +46631,7 @@ return module.exports;
       '      if (front && typeof front.localCritterClass === "function") front.localCritterClass(v && typeof v === "object" ? v["class"] : null);',
       '    } catch (critterError) { ctx.sp.printConsole("Torchbug class delivery failed: " + critterError); }',
       '    if (!v || typeof v !== "object") { return; }',
+      '    globalThis.thornswoodPaidUnlocks = v.unlocks && typeof v.unlocks === "object" ? v.unlocks : null;',
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',
@@ -46717,6 +46821,8 @@ return module.exports;
       s = active.state;
     }
     s.v = 1;
+    // New records explicitly opt in to the matching native unlock policy.
+    if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -47994,6 +48100,12 @@ return module.exports;
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'unlock') {
+        about = 'spend';
+        r = P.buyUnlock(s,String(parts[2]||'').toLowerCase());
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -78845,6 +78957,12 @@ module.exports = {
         returned+=Math.max(0,Number(s.tree[key]||0)-keep);
         if (keep) s.tree[key]=keep; else delete s.tree[key];
       });
+      Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
+      var creationRefund=0;
+      Object.keys(s.creationSpent||{}).forEach(function(id){if(!/^change:/.test(id)) creationRefund+=Math.max(0,Number(s.creationSpent[id])||0);});
+      s.creationLeft=Math.min(5,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
+      s.creationSpent={};
+      s.unlocks={};
       s.points=(Number(s.points)||0)+returned;
     } else {
       s.choiceChanges=Object.assign({},s.choiceChanges || {});

@@ -668,6 +668,7 @@
   var section = 'profession';
   var escHost = null;
   var rowAt = 0;
+  var treeTab = 'Body';
   var mine = null;         // what the server says this character is: the panel view
   var picked = {};         // section -> { row: key, subs: [keys] } chosen in the panel, not yet sent
   var later = {};          // section -> true when "Choose later" was clicked; this page's mark only
@@ -1816,7 +1817,7 @@
   function viewKey() {
     var v = null;
     if (mine) { v = {}; for (var k in mine) if (!NOT_DRAWN[k]) v[k] = mine[k]; }
-    return JSON.stringify([tableGen, sections, section, picked, later, marked, markedStaff, v, progressShape(),
+    return JSON.stringify([tableGen, sections, section, treeTab, picked, later, marked, markedStaff, v, progressShape(),
                            candidate, endArmed, dyeTarget, guideAt, section === 'tree' && pickInFlight('tree')]);
   }
 
@@ -3340,7 +3341,55 @@
     elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
   }
 
+  function drawUnlocks() {
+    var unlocked=(mine&&mine.unlocks)||[], pts=Number(mine&&mine.points)||0;
+    unlocked.forEach(function(u){
+      var row=el('div','skill');
+      row.appendChild(el('div','sn',u.name));
+      row.appendChild(el('div','sd',u.owned?'Unlocked':u.cost+' point'+(u.cost===1?'':'s')));
+      var reason=u.blocked?'Needs '+u.blocked:u.reason;
+      if (reason) row.appendChild(el('div','sd',reason));
+      var buy=el('button','tsbtn ghost',u.owned?'Unlocked':'Unlock');
+      buy.disabled=!!(u.owned||!u.available||u.blocked||pts<u.cost||pickInFlight('tree'));
+      buy.onclick=function(){
+        if(buy.disabled)return;
+        send('tree','unlock '+u.id); redrawAfterPick('tree'); draw();
+      };
+      row.appendChild(buy);
+      if (creating()&&u.owned) {
+        var undo=el('button','tsbtn ghost','Take back');
+        undo.disabled=pickInFlight('tree');
+        undo.onclick=function(){refundPoint('unlock:'+u.id);};
+        row.appendChild(undo);
+      }
+      elBody.appendChild(row);
+    });
+    var costs=mine&&mine.changeChoices;
+    if(costs) elBody.appendChild(el('p','lead','Class change: '+(costs.class.cost||'Free')+' · Profession change: '+(costs.profession.cost||'Free')));
+  }
+
   function drawTree() {
+    if (mine && mine.pointOrigins) {
+      var origin=mine.pointOrigins;
+      elBody.appendChild(el('p','lead',origin.creation+' at creation · '+(origin.ranks===null?'Rank history unavailable':origin.ranks+' from ranks')+
+        ' · '+origin.creationLeft+' creation points left · '+origin.rankLeft+' rank points left'));
+      var tabs=el('div','nav');
+      ['Body','Combat','Magic','Stealth','Unlocks'].forEach(function(name){
+        var button=el('button','tsbtn '+(treeTab===name?'go':'ghost'),name);
+        button.onclick=function(){treeTab=name;draw();};
+        tabs.appendChild(button);
+      });
+      elBody.appendChild(tabs);
+      if(treeTab==='Unlocks'){drawUnlocks();return;}
+      if(treeTab!=='Body') {
+        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
+        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
+          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
+        });
+        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
+        return;
+      }
+    }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();
