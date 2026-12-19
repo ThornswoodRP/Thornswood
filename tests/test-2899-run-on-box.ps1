@@ -147,7 +147,9 @@ $need = @($chain.steps | ForEach-Object { @($_.reads) + @($_.readsBack) + @($_.u
 $left = @($need | Where-Object { $n = [string]$_; -not @($paths | Where-Object { $n -eq $_ -or $n.StartsWith($_ + '/') }).Count })
 Yes ('every file a builder of the chain reads, uses or writes goes up (' + $need.Count + ')' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) (
     $need.Count -gt 0 -and $left.Count -eq 0)
-Yes '  game\gamemode.js among them' ($paths -contains 'game/gamemode.js')
+# Since #5348 the builders read what the parts build, not game\gamemode.js,
+# so the parts go up and the built file does not.
+Yes '  the gamemode''s source, game\gamemode, among them' ($paths -contains 'game/gamemode')
 Yes '  and the K panel''s book Build-SpellTable.ps1 reads, which until #3425 stopped the box run at the spell table' ($paths -contains 'game/ui/thornswood-skills.js')
 Yes '  and the game scripts Build-MerchantTables.js checks its tables with' (($paths -contains 'game/merchant-commissions.js') -and ($paths -contains 'game/quest-eligibility.js'))
 $writes = @($chain.steps | ForEach-Object { @($_.writes) } | Where-Object { $_ } | Sort-Object -Unique)
