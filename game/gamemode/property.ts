@@ -7075,6 +7075,7 @@
   /* A whole count of gold out of one stack: { entries, taken } or the refusal. */
   function goldCut(amount, refusal) {
     return function (entries) {
+      if(amount===0)return {entries:entries,taken:[]};
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (e && e.baseId === GOLD_ID && (Number(e.count) || 0) >= amount) {
