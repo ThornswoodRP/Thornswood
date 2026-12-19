@@ -251,6 +251,14 @@
   */
   var purseRefusalSaid = Object.create(null);
 
+  // A read-only account eligibility preview for character creation.
+  function startingPurse(actorId) {
+    try {
+      if (mp.get(actorId, PURSE_PROPERTY)) return PURSE;
+      return accountPaid(actorId).paid === false ? PURSE : 0;
+    } catch (e) { return 0; }
+  }
+
   function purse(actorId) {
     try {
       if (mp.get(actorId, PURSE_PROPERTY)) { return false; }
@@ -301,7 +309,7 @@
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
