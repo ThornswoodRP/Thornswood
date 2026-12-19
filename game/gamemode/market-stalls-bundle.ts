@@ -759,7 +759,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         e.count -= take;
         left -= take;
       }
-      return { entries: addPieces(entries.filter(function (e) { return !(e && e.count <= 0); }), [goods]), taken: out };
+      return { entries: addPieces(entries.filter(function (e) { return !(e && e.count <= 0); }), goods ? [goods] : []), taken: out };
     };
   }
 
@@ -1073,6 +1073,10 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
     BOOK.owePrice(next, newId(), d.keeper, row.taken, '');
+    var r = next.stalls[d.id];
+    if (r && BOOK.same(r.keeper, d.keeper) && d.buyer) {
+      r.activity = (r.activity || []).concat([{ at: Date.now(), who: d.buyer, text: d.keeperNote }]).slice(-80);
+    }
     return {
       line: 'Bought ' + d.what + '.',
       after: function () {
@@ -1099,9 +1103,33 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return { line: row.data.lines.filter(Boolean).join(' ') };
   }
 
+  function landRent(row, landed, next) {
+    var d = row.data;
+    if (!landed) { return { line: 'Your rent was not paid; the gold remains in your pack.' }; }
+    var r = next.stalls[d.id];
+    if (!r || !BOOK.same(r.keeper, d.me)) {
+      BOOK.owePrice(next, newId(), d.me, row.taken, 'Your stall rent was returned.');
+      return { line: 'The stall changed before your payment. The gold is owed back to you.', after: payOwed };
+    }
+    // Store the receipt with the stall transaction. A property write may be retried.
+    r.due = (r.due || d.now) + 7 * 86400000;
+    next.rentOut = (next.rentOut || []).concat([{ hold: d.hold, amount: d.amount, receipt: row.marker }]);
+    return { line: 'Stall rent paid.', after: sendRent };
+  }
+
+  function sendRent() {
+    var p = prop();
+    if (!p || typeof p.boxStallRent !== 'function') { return; }
+    (state.rentOut || []).slice().forEach(function (r) {
+      if (p.boxStallRent(r.hold, r.amount, 'stall-rent:' + r.receipt)) {
+        change(function (next) { next.rentOut = next.rentOut.filter(function (x) { return x.receipt !== r.receipt; }); });
+      }
+    });
+  }
+
   var newId = require('crypto').randomUUID;
   var packs = packFirst(mp, function () { return state.debits; }, function () { return keepBook(state); }, {
-    lay: landLay, buy: landBuy, back: landBack, owed: landOwed
+    lay: landLay, buy: landBuy, back: landBack, owed: landOwed, rent: landRent
   }, tellStall, 'thornswoodStallDebit', commitPackDebit, newId, admitPackDebit);
 
   /* Every price owed to a keeper in the world, into their pack, one take for each keeper. */
@@ -1131,6 +1159,16 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function packTick() {
     packs.settle();
     payOwed();
+    sendRent();
+    // Refresh open views periodically without recording new visits.
+    var now = Date.now();
+    Object.keys(sessions || {}).forEach(function (actor) {
+      var id = Number(actor), session = sessions[id];
+      if (!session || !at(id, stalls[session.id]) || now - session.at > SESSION_MS) { return; }
+      if (now - (session.refreshAt || 0) < 3000) { return; }
+      session.refreshAt = now;
+      show(id, profileOf(id), session.said || '');
+    });
   }
   if (g.__thornswoodStallPackTimer) { try { clearInterval(g.__thornswoodStallPackTimer); } catch (e) { slog('the old stall pack timer would not stop:', e); } }
   g.__thornswoodStallPackTimer = setInterval(guard('stallPackTick', packTick), 1000);
@@ -1188,9 +1226,12 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function show(actorId, profileId, said) {
     var s = sessions[actorId];
     var st = stalls[s.id];
+    s.said = said || '';
     var me = partyOf(actorId);
     push(actorId, BOOK.stallView({
-      stall: st, state: state, viewer: me, keeperHere: keeperHere(s.id), officer: !!officer(profileId, st),
+      stall: st, state: state, viewer: me, keeperHere: keeperHere(s.id), officer: !!officer(profileId, st), steward: officer(profileId, st) === 'steward',
+      now: Date.now(), countOf: function (base) { return entriesOf(actorId).reduce(function (n, e) { return n + (e.baseId === base && !e.worn && !e.wornLeft ? Number(e.count) || 0 : 0); }, 0); },
+      seenName: function (who) { var social = g.__thornswoodSocial; return social && profileOf(who.actor) === who.profile ? social.nameSeenBy(actorId, who.actor) : 'Stranger'; },
       pack: BOOK.keeps(state, s.id, me) ? packList(actorId) : [], packGold: goldOf(actorId),
       itemName: itemName, found: s.found || [], said: said || ''
     }));
@@ -1260,8 +1301,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   }
 
   /*
-    A sale. The keeper must be at the stall (Patrick, 22 Oct: a stall sells
-    only while its keeper is there). The goods come off the line in the same
+    A sale can complete while the keeper is away. The goods come off the line in the same
     write as the sale's debit row, and the buyer's pack is written once, the
     price out and the goods in (#5908). Once the engine says it was saved
     that way the price is owed to the keeper, in the book, and paid into
@@ -1270,7 +1310,6 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function buy(w, actorId) {
     var id = sessions[actorId].id, me = partyOf(actorId);
     if (BOOK.keeps(state, id, me)) { throw new Error('It is your own stall.'); }
-    if (!keeperHere(id)) { throw new Error('The keeper is not at the stall, so nothing is sold.'); }
     var probe = BOOK.sell(copy(state), id, w.line, w.count);
     var base = probe.cost.gold ? BOOK.GOLD_BASE : probe.cost.goods.base;
     var owed = probe.cost.gold || probe.cost.goods.count;
@@ -1279,7 +1318,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.');
     var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count); },
                         function (off) { return buyCut(base, owed, off.piece, short); },
-                        'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote });
+                        'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote, buyer: me });
     if (b.why) { throw new Error(b.why); }
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
@@ -1341,6 +1380,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       if (BOOK.keeps(state, w.id, me)) {
         try { change(function (next) { BOOK.touch(next, w.id, me, Date.now()); }); } catch (eTouch) { }
       }
+      if (!BOOK.keeps(state, w.id, me) && BOOK.keeperOf(state, w.id)) {
+        var current = state.stalls[w.id];
+        if (!(current.activity || []).some(function (a) { return BOOK.same(a.who, me) && Date.now() - a.at < 60000; })) change(function (next) {
+          var r = next.stalls[w.id];
+          if (r && !(r.activity || []).some(function (a) { return BOOK.same(a.who, me) && Date.now() - a.at < 60000; })) {
+            r.activity = (r.activity || []).concat([{ at: Date.now(), who: me, text: 'Visited' }]).slice(-80);
+          }
+        });
+      }
       show(actorId, profileId, '');
       return '';
     }
@@ -1354,9 +1402,29 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var said = '';
     try {
       if (w.verb === 'claim') {
-        var who = partyOf(actorId);
-        change(function (next) { BOOK.claim(next, stalls[s.id], who, Date.now()); });
-        said = 'The stall is yours. Lay out what you sell; it sells only while you are here.';
+        throw new Error('This stall is given by its hold�s Steward.');
+      } else if (w.verb === 'give') {
+        if (officer(profileId, stalls[s.id]) !== 'steward') { throw new Error('Only the Steward of this hold can give a stall.'); }
+        var resolver = g.__thornswoodStaff;
+        var person = resolver && resolver.find ? resolver.find(w.name) : null;
+        if (!person || !person.actorId || !person.pid || profileOf(person.actorId) !== person.pid) { throw new Error('No unique character by that name is here.'); }
+        change(function (next) { BOOK.claim(next, stalls[s.id], { actor: person.actorId, profile: person.pid }, Date.now(),nameOfActor(actorId)); });
+        said = 'The stall was given to ' + nameOfActor(person.actorId) + '.';
+      } else if (w.verb === 'rent') {
+        if (officer(profileId, stalls[s.id]) !== 'steward') { throw new Error('Only the Steward of this hold can set rent.'); }
+        change(function (next) { next.rents[s.id] = w.amount; });
+        said = 'Stall rent set to ' + w.amount + ' gold per week.';
+      } else if (w.verb === 'payrent') {
+        var rec = state.stalls[s.id], meRent = partyOf(actorId), amount = Number(state.rents[s.id]) || 0;
+        if (!rec || !BOOK.same(rec.keeper, meRent)) { throw new Error('This stall is not yours.'); }
+        if (amount <= 0) { throw new Error('There is no rent on this stall.'); }
+        if (rec.due > Date.now()) { throw new Error('Rent is not due yet.'); }
+        var rent = packs.begin(actorId, buyCut(BOOK.GOLD_BASE, amount, null, 'You do not carry enough gold.'), 'rent',
+          { id: s.id, hold: stalls[s.id].hold, amount: amount, me: meRent, now: Date.now() });
+        said = rent.why || rent.line || 'Rent payment is being saved.';
+      } else if (w.verb === 'refresh') {
+        // Refresh while still present; no inventory mutation.
+
       } else if (w.verb === 'lay') {
         said = lay(w, actorId);
       } else if (w.verb === 'price') {
@@ -1387,6 +1455,12 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
     keeperHere: keeperHere,
+    ownerClaims:function(actorId,pid){
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id), row=state.stalls[id],st=stalls[id];
+        return k&&k.actor===actorId&&k.profile===pid?{id:id,hold:st.hold,name:st.place,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due}:null;
+      }).filter(Boolean);
+    },
     claimsView: function(pid) {
       var check=g.__thornswoodIsStaff;
       if(typeof check!=='function'||!check(pid))return [];
