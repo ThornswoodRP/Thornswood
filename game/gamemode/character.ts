@@ -45,6 +45,10 @@
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
   var PLAYED_PROPERTY = 'thornswoodPlayTime';
+  var RECORD_PROPERTY = 'thornswoodPersonalRecord';
+  var RECORD_KEYS = ['fish','ore','crops','carcasses','deaths'];
+  var RECORD_HOLDS = ['falkreath','solitude','morthal','windhelm','whiterun','winterhold','dawnstar','markarth','riften','ravenrock','elsewhere'];
+  try { mp.makeProperty(RECORD_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
   try { mp.makeProperty(PLAYED_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
@@ -1096,12 +1100,46 @@
 
   /* Session time is a private field on the character. Each checkpoint counts only
      a continuously observed, authenticated session. Missing historical time is unknown. */
+  function recordValue(actorId) {
+    var raw=mp.get(actorId,RECORD_PROPERTY)||{},out={};
+    RECORD_KEYS.forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>=0?n:0;});
+    out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
+    out.holds={};
+    RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
+    return out;
+  }
+  function recordActivity(actorId,key,count,detail) {
+    if(RECORD_KEYS.indexOf(key)<0||!Number.isSafeInteger(count)||count<1)return false;
+    try {
+      if(!(Number(mp.get(actorId,'profileId'))>0))return false;
+      var doc=recordValue(actorId);doc[key]=Math.min(Number.MAX_SAFE_INTEGER,doc[key]+count);
+      if(key==='deaths')doc.lastDeath=String(detail||'').slice(0,100);
+      mp.set(actorId,RECORD_PROPERTY,doc);return true;
+    }catch(e){clog('could not record character activity',key,e);return false;}
+  }
+  function holdHere(actorId){
+    try {var economy=g.__thornswoodEconomy;var key=economy&&economy.holdOf&&economy.holdOf(actorId);return RECORD_HOLDS.indexOf(key)>=0?key:'elsewhere';}
+    catch(e){return 'elsewhere';}
+  }
+  function flushHolds(actorId,session){
+    if(playedIdentity(actorId)!==session.identity||!session.holds||!Object.keys(session.holds).length)return;
+    var doc=recordValue(actorId);
+    Object.keys(session.holds).forEach(function(k){doc.holds[k]=Math.min(Number.MAX_SAFE_INTEGER,(doc.holds[k]||0)+session.holds[k]);});
+    mp.set(actorId,RECORD_PROPERTY,doc);session.holds={};
+  }
+  function recordsFor(actorId){
+    var doc=recordValue(actorId),session=playedSessions.get(actorId);
+    if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    return doc;
+  }
   function flushPlayed(actorId, session) {
-    if (!session.carry || playedIdentity(actorId) !== session.identity) return;
+    if (playedIdentity(actorId) !== session.identity) return;
+    if (!session.carry) { flushHolds(actorId,session); return; }
     var total = Number(mp.get(actorId, PLAYED_PROPERTY));
     if (!Number.isFinite(total) || total < 0) total = 0;
     mp.set(actorId, PLAYED_PROPERTY, total + session.carry);
     session.carry = 0;
+    flushHolds(actorId,session);
   }
 
   function playedIdentity(actorId) {
@@ -1129,12 +1167,17 @@
         var identity = playedIdentity(actorId);
         var previous = playedSessions.get(actorId);
         if (!previous || previous.identity !== identity) {
-          playedSessions.set(actorId, {identity: identity, at: now, carry: 0});
+          playedSessions.set(actorId, {identity: identity, at: now, carry: 0, hold:holdHere(actorId), holds:{}});
           continue;
         }
         var step = now - previous.at;
         previous.at = now;
-        if (step > 0 && step <= 5000) previous.carry += step;
+        var hold=holdHere(actorId);
+        if (step > 0 && step <= 5000) {
+          previous.carry += step;
+          if(previous.hold===hold){previous.holds=previous.holds||{};previous.holds[hold]=(previous.holds[hold]||0)+step;}
+        }
+        previous.hold=hold;
         if (previous.carry >= 30000) flushPlayed(actorId, previous);
       } catch (e) { clog('could not checkpoint character play time', actorId, e); }
     }
@@ -1262,7 +1305,7 @@
           }, 0);
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
-        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs; }catch(eTime){clog('could not read character time',eTime);}
+        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
@@ -2746,7 +2789,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
