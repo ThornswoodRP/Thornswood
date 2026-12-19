@@ -225,7 +225,7 @@ if (loaded && pollTimer) {
   passBook[PID] = { x: Date.now() + 60000 };
   try { r = send('/give gold 5', PID, true); }
   finally { if (oldPass === undefined) delete passBook[PID]; else passBook[PID] = oldPass; }
-  yes('while the admin, a playtester by design, can: ' + one(r), /^Given 5 Gold\.$/.test(r.said[0] || ''));
+  yes('while the admin, a playtester by design, can: ' + one(r), r.said.length === 2 && r.said[0] === "Gold × 5" && /^Given 5 Gold\.$/.test(r.said[1]));
   yes('the proved admin request adds exactly five gold to the actual pack',
       actors[ME].inventory.entries.some(function (entry) { return entry.baseId === 15 && entry.count === 5; }));
   mpBase.get = online;
