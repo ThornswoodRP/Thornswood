@@ -2027,7 +2027,7 @@
   }
   function drawSearch() {
     searchResults.textContent = '';
-    var query = searchBox.value.toLowerCase().trim();
+    var query = String(searchBox.value || '').toLowerCase().trim();
     if (!query) return;
     tabs().filter(function (item) {
       return (item.group + ' ' + item.section + ' ' + item.label).toLowerCase().indexOf(query) >= 0;

@@ -576,7 +576,8 @@
             (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
             (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
             dyeButtons(nearby.id) : '') +
-            switches(person) + '</span>') + '</div>';
+            switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
+            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button></span>') + '</div>';
       });
       html += '</div>';
     }
@@ -679,6 +680,7 @@
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
+        else if (verb === 'block' || verb === 'unblock') { net('/mute ' + verb + ' ' + who); }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }

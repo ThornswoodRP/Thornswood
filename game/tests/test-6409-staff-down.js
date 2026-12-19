@@ -414,15 +414,19 @@ w.refuseWrites = false;
     menu.setOffice({ staff: true });
     menu.open();
     const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-    const nav = mroot.children[1], body = mroot.children[2], status = mroot.children[3].children[0];
+    const groupNav = mroot.children[1], nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5].children[0];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
     const goOffice = function () {
       if (!menu.isOpen()) { menu.open(); }
-      const r = nav.children.filter(function (x) { return x._text === 'Office'; })[0];
-      if (r) { r.onclick(); }
-      return nav.children.filter(function (x) { return x._text === 'Office'; })[0];
+      const staff = groupNav.children.filter(function (x) { return x._text === 'Staff'; })[0];
+      if (staff) staff.onclick();
+      const rules = mroot.children[2].children.filter(function (x) { return x._text === 'Rules'; })[0];
+      if (rules) rules.onclick();
+      const r = nav.children.filter(function (x) { return x._text === 'Death'; })[0];
+      if (r) r.onclick();
+      return r;
     };
     const show = function (down) {
       api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
