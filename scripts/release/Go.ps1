@@ -240,16 +240,15 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $open = $md.IndexOf('<!--')
   if ($open -ge 0) { $md = $md.Substring(0, $open) }
   $hints = New-Object System.Collections.Generic.List[string]
-  $lore = New-Object System.Collections.Generic.List[string]
-  $list = ''
+  $list = $false
   foreach ($l in ($md -split "\r?\n")) {
     $head = [regex]::Match($l, '^##\s+(.*?)\s*$')
-    if ($head.Success) { $list = $head.Groups[1].Value; continue }
+    if ($head.Success) { $list = ($head.Groups[1].Value -match '^hints$'); continue }
+    if (-not $list) { continue }
     $item = [regex]::Match($l, '^- (.*?)\s*$')
-    if ($item.Success -and $list -match '^hints$') { $hints.Add($item.Groups[1].Value) }
-    if ($item.Success -and $list -match '^lore lines$') { $lore.Add($item.Groups[1].Value) }
+    if ($item.Success) { $hints.Add($item.Groups[1].Value) }
   }
-  $quoted = foreach ($h in @($hints.ToArray()) + @($lore.ToArray())) {
+  $quoted = foreach ($h in $hints) {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     foreach ($c in $h.ToCharArray()) {
@@ -264,9 +263,7 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $text = "'use strict';`r`n" +
     "// Written by scripts\release\Go.ps1 from site\data\site\lines.md (#3130, #3147). Not edited here.`r`n" +
     "window.THORNSWOOD_HINTS = [`r`n" +
-    (($quoted | Select-Object -First $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
-    "`r`n];`r`nwindow.THORNSWOOD_LORE = [`r`n" +
-    (($quoted | Select-Object -Skip $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
+    (($quoted | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
     "`r`n];`r`n"
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
   if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }
