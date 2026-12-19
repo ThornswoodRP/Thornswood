@@ -183,6 +183,26 @@
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
+  // Permanent deletion removes the character's saved purse mark. The
+  // offline release worker keeps paid profile numbers, without names or
+  // other character data, so retiring/remaking cannot mint the purse again.
+  var removedPurses;
+  function removedPurseMarks() {
+    if (removedPurses !== undefined) return removedPurses;
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) return null;
+      removedPurses = new Set(marks);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') removedPurses = new Set();
+      else return null;
+    }
+    return removedPurses;
+  }
+
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
   // null when that cannot be told, which is treated as yes. why says which.
@@ -202,10 +222,13 @@
     try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
     if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
     var had = [];
+    var removed = removedPurseMarks();
+    if (!removed) return { paid: null, why: 'the deleted purse marks could not be read' };
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
       try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!actors.length && removed.has(Number(kin[k]))) had.push(String(kin[k]));
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
         try {

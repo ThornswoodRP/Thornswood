@@ -118,7 +118,7 @@ function world(ownedIds) {
     getActorsByProfileId: () => [0xff000021],
   });
   const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog', 'g',
-    PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
+    'function removedPurseMarks() { return new Set(); }\n' + PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
   const g = { __thornswoodSpoils: { purse: purse } };
   const firstSeen = new Map();
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'HALL', 'CHARGEN_PROPERTY', 'CHARGEN_ENABLED',

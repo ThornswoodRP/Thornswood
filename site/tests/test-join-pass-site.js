@@ -155,6 +155,7 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 async function ask(o) {
   const env = {
     p: o.p || '/api/play/pass', req: { method: 'POST' }, res: {},
+    chars: require('../lib/characters'),
     body: async function () { return JSON.stringify(o.body); },
     // The route reads its body as an object (lib/http.js, #4382).
     bodyObject: async function () {
