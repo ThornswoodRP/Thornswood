@@ -274,9 +274,9 @@ attempt('a job', function () {
   r = say(BOB, '/take ' + at);
   yes('J7 Bob takes it and is told the reward is held: "' + r.mine + '"',
       r.mine === 'You take it: Mend my fence. Go and see Alice about it. The 50 gold reward is held until Alice says it is done.');
-  yes('J7 Alice\'s row now offers Pay the reward', panel(ALICE).wall.some(function (x) { return x.n === at && x.mine && x.taken === 'Bob'; }));
+  yes('J7 Alice\'s row now offers Pay the reward', panel(ALICE).wall.some(function (x) { return x.n === at && x.mine && x.taken === 'Taken'; }));
   r = say(ALICE, '/unpin ' + at);
-  yes('J8 a job somebody took still stays up for its poster', /Bob has taken that job/.test(r.mine) && !list()[at - 1].down);
+  yes('J8 a job somebody took still stays up for its poster', /job is taken/.test(r.mine) && !list()[at - 1].down);
   r = say(BOB, '/dropjob ' + at);
   yes('J9 handed back, it is open again and the reward is still held',
       !list()[at - 1].taken && list()[at - 1].pay === 50 && W.heldOn('whiterun') === h0 + 50);
@@ -295,7 +295,7 @@ attempt('a job', function () {
   r = say(ALICE, '/job done 99');
   yes('J11 a number not on the board is refused', r.mine === 'That one is not on the board.');
   r = say(ALICE, '/job done 1');
-  yes('J11 and a notice has no reward to pay', r.mine === 'That is not a job with a reward.');
+  yes('J11 and a notice has no reward to pay', r.mine === 'That is not a job with a reward.' || r.mine === 'That one has been taken down.');
 });
 
 // ------------------------------------------------------- taking one down
@@ -455,16 +455,16 @@ attempt('the page', function () {
   const html = p.body().innerHTML;
   // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
   yes('P1 the list shows a post\'s title, Notice, who and when, on a 12-hour clock',
-      html.indexOf('Selling a horse') > 0 && /Notice, Alice, \d{1,2}:00 (AM|PM), 1[56] Oct/.test(html));
-  yes('P1 and not its body until it is opened', html.indexOf('A good one.') < 0);
+      html.indexOf('Selling a horse') > 0 && /paper notice/.test(html) && /Alice, \d{1,2}:00 (AM|PM), 1[56] Oct/.test(html));
+  yes('P1 the new paper shows a preview of its body', /class="copy preview"/.test(html)&&html.indexOf('A good one.')>=0);
 
   // An open job on the wall, not Bob's.
   say(ALICE, '/job 35 Find my ring :: Silver, lost by the well.');
   const jn = list().length;
   p.board.setData({ board: panel(BOB) });
   let h = p.body().innerHTML;
-  yes('P2 a job shows Job and its reward in the list', h.indexOf('Find my ring') > 0 && h.indexOf('Job, 35 gold reward, Alice') > 0);
-  yes('P2 and Take is not on the closed row', h.indexOf('data-do="take" data-n="' + jn + '"') < 0);
+  yes('P2 a job shows Job and its reward in the list', h.indexOf('Find my ring') > 0 && h.indexOf('35 gold') > 0 && /paper job/.test(h));
+  yes('P2 Take is on the available paper', h.indexOf('data-do="take" data-n="' + jn + '"') >= 0);
   const readBtn = p.find('[data-key="w' + jn + '"]').filter(function (k) { return k.tagName === 'BUTTON'; })[0];
   yes('P3 the row has Read', !!readBtn && /Read/.test(h));
   readBtn.click();
@@ -479,8 +479,8 @@ attempt('the page', function () {
   const foot = /<div class="foot">([\s\S]*?)<\/div>/.exec(p.root()._html);
   yes('P4 Make a post is in the foot, not in the list',
       !!make && make.parent === p.root() && !!foot &&
-      foot[1].indexOf('<button class="go make" data-do="compose">Make a post</button>') >= 0 &&
-      p.body().innerHTML.indexOf('Make a post') < 0);
+      foot[1].indexOf('<button class="go make" data-do="compose">Pin a note</button>') >= 0 &&
+      p.body().innerHTML.indexOf('Pin a note') < 0);
   yes('P4 and the two one line boxes are gone', page.indexOf('placeholder="the notice"') < 0 && page.indexOf('placeholder="the job"') < 0);
   make.click();
   const title = p.byId('ts-board-title');

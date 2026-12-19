@@ -58,7 +58,7 @@ const w = standIn.world({
       profiles: [1000, 1001, 1002, 1003, 1004],
       accounts: { 1000: 'acct-lydia', 1001: 'acct-faendal', 1002: 'acct-brina', 1003: 'acct-torsten', 1004: 'acct-ralof' },
       offices: { 1002: { steward: ['dawnstar'] } },
-      companyProfiles: [1003]
+      companyProfiles: [1001,1003]
     }
   }
 });
