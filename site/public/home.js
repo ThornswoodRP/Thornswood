@@ -742,7 +742,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           preparePicture(list[i++]).then(function (file) {
             sent = file;
             var q = '/api/gallery/submit?name=' + encodeURIComponent(file.name) +
-            '&alt=' + encodeURIComponent(alt) +
+            '&alt=' + encodeURIComponent(alt) + '&credit=1' +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
             return request(q, { method: 'POST', credentials: 'same-origin',
