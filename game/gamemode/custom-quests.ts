@@ -1386,7 +1386,7 @@
           if(refused){staff.tell(pid,refused);return true;}
           var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1));
           if(result.ok) {
-            staff.record('quest-settings',pid,staff.nameOf(actor),0,'',parts.slice(1).join(' '),0,{});
+            staff.record('settings',pid,staff.nameOf(actor),0,'',parts.slice(1).join(' '),0,{});
             var c=globalThis.__thornswoodCharacter;
             if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);
           }
