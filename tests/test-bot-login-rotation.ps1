@@ -357,7 +357,7 @@ if ($bs -ge 0 -and $be -gt $bs) {
         Yes 'a mark on config.json after the write is said, with what to do next' (
             $line -cmatch '^SITE NOT RESTARTED: ' -and $line -match 'run Set-DiscordLogin\.ps1 again')
         Yes '  and it sends nobody to Claude' ($line -notmatch 'Claude')
-        Yes '  and the local side reads that line as a restart that did not happen' (Test-ThornswoodRestartLine $lines[0])
+        Yes '  and the local side reads that line as a restart that did not happen' ($lines.Count -eq 1 -and (Test-ThornswoodRestartLine $lines[0]))
         Yes '  and the read back knows the file is marked' ($state.Count -eq 1 -and $state[0].Marked -eq $true)
         [IO.File]::WriteAllBytes($f, [Text.Encoding]::UTF8.GetBytes('{"discord":{}}'))
         $out = @(& $readBack)
