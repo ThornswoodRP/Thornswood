@@ -43,14 +43,15 @@ Chop wood, Drink, Eat, Drink potion, and Hoe on the wheel do not
 perform the woodcutter's verb, a meal, a drink, or a potion. Those
 are the presses and the items. The wheel is the animation.
 
-The lute, the flute, the drum, and Sing are the bard. Playing one of
+The lute, the flute, the drum, the horn, and Sing are the bard. Playing one of
 them helps everybody resting in the same place, on
 [People beside you](people.md). Patrick, 4 Oct: "if they do an emote
 with an instrument have that count as /bard, and also add a singing
-emote for people that are only singing". Each of the three
+emote for people that are only singing". Each of the four
 instruments plays only when that instrument is in your inventory.
 The wheel will not start one you do not have, and the server counts
 it only while the instrument is in the pack. Sing needs nothing.
+The BARD badge appears while the performance is playing.
 None of the wheel's idles start on their own when you load in or
 walk through a door.
 
