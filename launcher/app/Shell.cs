@@ -107,13 +107,16 @@ namespace Thornswood
                          txtDisplayNote,
                          txtReadyTitle;
         static Ellipse dotServer, dotVerify, dotReady;
-        static StackPanel statusList, themeRow, themeEditor, pathRows, displayModeRow,
-                          firstRunCard, quickKeysCard, quickKeys;
+        static StackPanel statusList, themeRow, themeEditor, pathRows, displayModeRow, quickKeys;
+        // Glass cards on Play (round seven); only IsVisible is touched.
+        static Control firstRunCard, quickKeysCard;
         // Play hero stats strip: three equal columns (Played / Sessions / Last played).
         static UniformGrid statRow;
-        // GalleryCard is a Grid that fills the Play centre; only IsVisible is touched.
+        // GalleryCard is the credit strip at the foot of Play, shown only
+        // while a gallery picture is the backdrop; only IsVisible is touched.
         static Control galleryCard;
-        static Image galleryImage; static TextBlock galleryBy;
+        // The two picture layers of the backdrop, so one fades into the next.
+        static Image galleryImage, galleryImageNext; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
         static List<Gallery.Shot> galleryShots, galleryApproved;
@@ -144,14 +147,15 @@ namespace Thornswood
         static CheckBox chkMusic; static Slider sldMusic; static TextBlock txtMusic;
         static CheckBox chkDeleteMods;
         static Button btnUninstall;
-        static Button btnServerMain, btnServerDev, btnServerPick, btnCheckDiagnostics, btnOpenSteam;
-        static Popup serverPickPopup;
-        static Border serverPickPanel;
-        static TextBlock txtBrandSmall, txtBrandBig, txtServerPick, txtServerPickMeta;
-        static TextBlock txtServerMainMeta, txtServerDevMeta;
-        static Ellipse dotServerPick, dotServerMain, dotServerDev;
-        static string pingMsText = "";
-        static string awakeMineText = "";
+        static Button btnServerMain, btnServerDev, btnCheckDiagnostics, btnOpenSteam;
+        static TextBlock txtBrandSmall, txtBrandBig;
+        // The realm list's rows: the ping (Meta) and how many are awake, each
+        // in a column of its own (round seven).
+        static TextBlock txtServerMainMeta, txtServerDevMeta, txtServerMainAwake, txtServerDevAwake;
+        static Ellipse dotServerMain, dotServerDev, radioServerMain, radioServerDev;
+        static Control tagDevStaff;
+        static StackPanel readyList;
+        static TextBlock txtPlayWhy;
         static string awakeOtherText = "";
         // Per-server chip lines for the dropdown (Main and Dev each once).
         static string pingMainText = "";
@@ -169,7 +173,7 @@ namespace Thornswood
         static Button buttonDiscordOut;
         static TextBlock labelDiscord;
         static Ellipse discordAvatar;
-        static Button btnPlay, btnCopy, btnUpdate, btnMin, btnMax, btnClose,
+        static Button btnPlay, btnUpdate, btnMin, btnMax, btnClose,
                       btnCheckNow, btnFolder, btnOpenLog,
                       btnIcons, btnScan, btnFix, btnInstallNow, btnSaveDisplay,
                       btnQuitGame;
@@ -654,6 +658,9 @@ namespace Thornswood
                 // Message boxes belong to the window from here on, so they
                 // stay in front of it and keep it from being used meanwhile.
                 try { Ask.Owner = win.TryGetPlatformHandle().Handle; } catch (Exception ex) { Swallow.Note("Shell.Run, giving message boxes the window", ex); }
+                // And from here on they are drawn in it, in its colours (round
+                // seven, R188); Windows' own still shows where this cannot.
+                try { AskBox.Attach(win, win.AskLayer, win.LookBody, new AskBox.Look()); } catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's own message box", ex); }
             };
 
             // Inside the screen at any display scale, before it is centred (#463).
@@ -830,7 +837,7 @@ namespace Thornswood
             prgDowngrade = win.PrgDowngrade;
             txtDowngradeTitle = win.TxtDowngradeTitle;
 
-            btnPlay = win.BtnPlay; btnCopy = win.BtnCopy;
+            btnPlay = win.BtnPlay; txtPlayWhy = win.TxtPlayWhy;
             btnUpdate = win.BtnUpdate; btnMin = win.BtnMin; btnMax = win.BtnMax;
             btnClose = win.BtnClose;
             btnCheckNow = win.BtnCheckNow; btnInstallNow = win.BtnInstallNow;
@@ -838,13 +845,14 @@ namespace Thornswood
             btnOpenLog = win.BtnOpenLog;
             btnIcons = win.BtnIcons;
             btnServerMain = win.BtnServerMain; btnServerDev = win.BtnServerDev;
-            btnServerPick = win.BtnServerPick; serverPickPopup = win.ServerPickPopup;
-            serverPickPanel = win.ServerPickPanel;
-            txtServerPick = win.TxtServerPick;
-            txtServerPickMeta = win.TxtServerPickMeta;
             txtServerMainMeta = win.TxtServerMainMeta;
             txtServerDevMeta = win.TxtServerDevMeta;
-            dotServerPick = win.DotServerPick;
+            txtServerMainAwake = win.TxtServerMainAwake;
+            txtServerDevAwake = win.TxtServerDevAwake;
+            radioServerMain = win.RadioServerMain;
+            radioServerDev = win.RadioServerDev;
+            tagDevStaff = win.TagDevStaff;
+            readyList = win.ReadyList;
             dotServerMain = win.DotServerMain;
             dotServerDev = win.DotServerDev;
             btnCheckDiagnostics = win.BtnCheckDiagnostics;
@@ -859,6 +867,7 @@ namespace Thornswood
             quickKeys = win.QuickKeys;
             galleryCard = win.GalleryCard;
             galleryImage = win.GalleryImage;
+            galleryImageNext = win.GalleryImageNext;
             galleryBy = win.GalleryBy;
             btnGalleryChoose = win.BtnGalleryChoose;
             btnGallerySend = win.BtnGallerySend;
@@ -1046,12 +1055,14 @@ namespace Thornswood
                 string who = Discord.Name;
                 labelDiscord.Text = (who != null && who.Length > 0) ? who : "Linked";
                 if (buttonDiscord != null) buttonDiscord.Content = "Reconnect";
+                SayDiscordInitial(labelDiscord.Text, false);
                 LoadDiscordAvatar();
             }
             else
             {
                 labelDiscord.Text = "Not linked";
                 if (buttonDiscord != null) buttonDiscord.Content = "Connect Discord";
+                SayDiscordInitial(null, false);
                 ClearDiscordAvatar();
             }
             // Linking or unlinking is what decides whether the gallery card can
@@ -1060,6 +1071,8 @@ namespace Thornswood
             // is closed rather than sent under the new one.
             if (GalleryReportOpen && !Discord.Linked) CloseGalleryReport();
             PaintGalleryPage();
+            // Staff roles on the Dev row follows who the site calls staff.
+            if (btnServerDev != null) PaintServerChip();
         }
 
         /// <summary>Empty circle while unlinked, or while a picture is still loading.</summary>
@@ -1150,6 +1163,7 @@ namespace Thornswood
                         brush.AlignmentX = AlignmentX.Center;
                         brush.AlignmentY = AlignmentY.Center;
                         discordAvatar.Fill = brush;
+                        SayDiscordInitial(Discord.Name, true);
                     }));
                 }
                 catch (Exception ex) { Swallow.Note("Shell.LoadDiscordAvatar", ex); }
@@ -1219,6 +1233,10 @@ namespace Thornswood
                 navButtons[k].Tag = (k == i) ? "on" : "off";
             }
             txtPageTitle.Text = PageTitles[i];
+            // Play's heading is the picture itself; every other page names
+            // itself over a hairline, on the picture blurred and darkened.
+            if (win.PageHead != null) win.PageHead.IsVisible = i != PagePlay;
+            BackdropDecide();
 
             // Each page is rebuilt as it is opened rather than kept up to date
             // in the background. The folders behind them change while the
@@ -1303,7 +1321,7 @@ namespace Thornswood
             Action decide = delegate
             {
                 if (gone) return;
-                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !videoPaused;
+                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !videoPaused && shotUp == null;
                 if (seen) seenNow.Set(); else seenNow.Reset();
             };
 
@@ -1481,15 +1499,9 @@ namespace Thornswood
                     PaintGalleryPage();
                     if (galleryShots == null) return;
 
-                    if (galleryTimer == null)
-                    {
-                        galleryTimer = new DispatcherTimer();
-                        galleryTimer.Interval = TimeSpan.FromSeconds(7);
-                        galleryTimer.Tick += delegate { ShowNextShot(); };
-                        win.StateChanged += delegate { GalleryDecide(); };
-                        win.Opened += delegate { GalleryDecide(); };
-                    }
-                    ShowNextShot();
+                    // The banner stays up first; the first turn brings in the
+                    // first picture.
+                    MakeGalleryTimer();
                     GalleryDecide();
                 }));
             });
@@ -1583,15 +1595,7 @@ namespace Thornswood
                     if (galleryShots?.Count > 0)
                     {
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
-                        if (galleryTimer == null)
-                        {
-                            galleryTimer = new DispatcherTimer();
-                            galleryTimer.Interval = TimeSpan.FromSeconds(7);
-                            galleryTimer.Tick += delegate { ShowNextShot(); };
-                            win.StateChanged += delegate { GalleryDecide(); };
-                            win.Opened += delegate { GalleryDecide(); };
-                        }
-                        if (galleryAt < 0) ShowNextShot();
+                        MakeGalleryTimer();
                         GalleryDecide();
                     }
                     else
@@ -1599,7 +1603,7 @@ namespace Thornswood
                         galleryShots = null;
                         galleryAt = -1;
                         if (galleryTimer != null) galleryTimer.Stop();
-                        if (galleryCard != null) galleryCard.IsVisible = false;
+                        ShowBanner();
                     }
 
                     PaintGalleryPage();
@@ -2297,15 +2301,46 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Turns to the next picture on the Play spotlight. Its image is
+        /// How long the banner and each picture stay up on Play before the
+        /// next fades in (round seven: about 14 seconds, a slow turn).
+        /// </summary>
+        static readonly TimeSpan GalleryTurn = TimeSpan.FromSeconds(14);
+
+        /// <summary>
+        /// The gallery picture that is the backdrop now, or null while the
+        /// banner is. The banner's moving copy stops while a picture covers it.
+        /// </summary>
+        static Gallery.Shot shotUp;
+
+        static void MakeGalleryTimer()
+        {
+            if (galleryTimer != null) return;
+            galleryTimer = new DispatcherTimer();
+            galleryTimer.Interval = GalleryTurn;
+            galleryTimer.Tick += delegate { ShowNextShot(); };
+            win.StateChanged += delegate { GalleryDecide(); };
+            win.Opened += delegate { GalleryDecide(); };
+        }
+
+        /// <summary>
+        /// Turns the backdrop on Play: the banner, then each approved picture
+        /// in turn, then the banner again (round seven). A picture's image is
         /// fetched on a pool thread the first time it is shown and kept after
-        /// that; a picture that will not load leaves the one before it up and
+        /// that; a picture that will not load leaves what is up in place and
         /// the next tick turns past it.
         /// </summary>
-        static void ShowNextShot()
+        static void ShowNextShot() { TurnGallery(1); }
+
+        /// <summary>One step on (1) or back (-1) through the banner and the pictures.</summary>
+        static void TurnGallery(int step)
         {
-            if (galleryShots == null || galleryShots.Count == 0) return;
-            galleryAt = (galleryAt + 1) % galleryShots.Count;
+            if (galleryShots == null || galleryShots.Count == 0) { ShowBanner(); return; }
+            // -1 is the banner, then 0 to Count - 1 the pictures.
+            int slots = galleryShots.Count + 1;
+            int at = shotUp == null ? -1 : galleryAt;
+            int next = ((at + 1 + step) % slots + slots) % slots - 1;
+            if (next < 0) { galleryAt = -1; ShowBanner(); return; }
+            galleryAt = next;
             Gallery.Shot shot = galleryShots[galleryAt];
 
             if (shot.Image != null) { ShowShot(shot); return; }
@@ -2318,17 +2353,64 @@ namespace Thornswood
             });
         }
 
+        /// <summary>
+        /// Fades the picture in over the whole backdrop, on whichever of the
+        /// two layers is not showing, and puts its credit up.
+        /// </summary>
         static void ShowShot(Gallery.Shot shot)
         {
             if (shot == null || shot.Image == null) return;
             if (galleryImage != null)
-                galleryImage.Source = shot.Image;
+            {
+                Image back = galleryImageNext;
+                Image to = galleryImage, from = back;
+                if (back != null && galleryImage.Opacity > 0.5) { to = back; from = galleryImage; }
+                to.Source = shot.Image;
+                to.Opacity = 1;
+                if (from != null) from.Opacity = 0;
+            }
             if (galleryBy != null)
                 galleryBy.Text = (shot.By != null && shot.By.Length > 0)
                     ? "By " + shot.By
                     : "";
-            if (galleryCard != null && !galleryCard.IsVisible)
-                galleryCard.IsVisible = true;
+            shotUp = shot;
+            BackdropDecide();
+            headerVideoDecide();
+        }
+
+        /// <summary>The banner back as the backdrop: both picture layers fade out and the credit goes.</summary>
+        static void ShowBanner()
+        {
+            if (galleryImage != null) galleryImage.Opacity = 0;
+            if (galleryImageNext != null) galleryImageNext.Opacity = 0;
+            shotUp = null;
+            BackdropDecide();
+            headerVideoDecide();
+        }
+
+        /// <summary>
+        /// The backdrop for the page that is open: on Play the banner or the
+        /// gallery picture, sharp, and the picture's credit while one is up;
+        /// on every other page the picture blurred and darkened under the
+        /// cards (round seven).
+        /// </summary>
+        static void BackdropDecide()
+        {
+            if (win == null || pages == null || pages[PagePlay] == null) return;
+            bool onPlay = pages[PagePlay].IsVisible;
+            if (galleryCard != null)
+            {
+                bool credit = onPlay && shotUp != null;
+                if (galleryCard.IsVisible != credit) galleryCard.IsVisible = credit;
+            }
+            var art = win.HeaderArt;
+            var dim = win.BackdropDim;
+            if (dim != null && dim.IsVisible == onPlay) dim.IsVisible = !onPlay;
+            if (art != null)
+            {
+                bool blurred = art.Effect != null;
+                if (blurred == onPlay) art.Effect = onPlay ? null : new BlurEffect { Radius = 26 };
+            }
         }
 
         /// <summary>
@@ -2348,21 +2430,31 @@ namespace Thornswood
             else { if (galleryTimer.IsEnabled) galleryTimer.Stop(); }
         }
 
+        /// <summary>Back or next on the credit: turns now, and the next turn is a full 14 seconds away.</summary>
+        static void StepGallery(int step)
+        {
+            TurnGallery(step);
+            if (galleryTimer != null && galleryTimer.IsEnabled) { galleryTimer.Stop(); galleryTimer.Start(); }
+        }
+
         static void Wire()
         {
             // The Play page names the server rather than addressing it. See the
             // note on BtnSrvCopy in Pages.cs.
             txtServer.Text = "Thornswood";
             chkAutoUpdate.IsChecked = cfg.AutoUpdate;
-            txtVersion.Text = "launcher " + Updater.Version;
-            // Channel is already on the sidebar brand (Thornswood over Dev).
-            // Do not also tag the version line; that leftover truncated as
-            // "dev bu". The one-line "Thornswood Dev" ran past the emblem in
-            // the 208 column; two lines keep the name and Dev both visible.
+            // The rail is 92 wide (round seven): the version on a line of its
+            // own, with its name in the hover and for a screen reader.
+            txtVersion.Text = Updater.Version;
+            ToolTip.SetTip(txtVersion, "launcher " + Updater.Version);
+            AutomationProperties.SetName(txtVersion, "launcher " + Updater.Version);
+            // The logo says Thornswood; under it the rail says Dev on the dev
+            // build and nothing on main. The version line is not tagged as
+            // well; that leftover truncated as "dev bu".
             if (cfg.IsDev)
             {
                 txtServer.Text = "Thornswood Dev";
-                if (txtBrandSmall != null) txtBrandSmall.Text = "Thornswood\nDev";
+                if (txtBrandSmall != null) { txtBrandSmall.Text = "Dev"; txtBrandSmall.IsVisible = true; }
                 if (txtBrandBig != null) txtBrandBig.Text = "Thornswood Dev";
                 try { win.Title = "Thornswood Dev"; } catch (Exception ex) { Swallow.Note("Shell.ApplyConfig", ex); }
             }
@@ -2446,7 +2538,8 @@ namespace Thornswood
             Button navHelp = win.NavHelp;
             if (navHelp != null) navHelp.Click += delegate { Open(cfg.SiteUrl.TrimEnd('/') + "/help"); };
 
-            btnCopy.IsVisible = false;
+            WirePlayWhy();
+            WireDiscordMenu();
 
             // For PlayPressedBy: the last key that went down on this window,
             // and whether the mouse or the keyboard was used last. Seen on the
@@ -2538,9 +2631,8 @@ namespace Thornswood
             {
                 btnUninstall.Click += delegate { DoUninstall(); };
             }
-            if (btnServerPick != null) btnServerPick.Click += delegate { ToggleServerPick(); };
-            if (btnServerDev != null) btnServerDev.Click += delegate { CloseServerPick(); SwitchToDev(); };
-            if (btnServerMain != null) btnServerMain.Click += delegate { CloseServerPick(); SwitchToMain(); };
+            if (btnServerDev != null) btnServerDev.Click += delegate { SwitchToDev(); };
+            if (btnServerMain != null) btnServerMain.Click += delegate { SwitchToMain(); };
             if (btnCheckDiagnostics != null) btnCheckDiagnostics.Click += delegate { ShowPage(PageDiag); };
             if (btnOpenSteam != null) btnOpenSteam.Click += delegate { OpenSteam(); };
 
@@ -2949,6 +3041,7 @@ namespace Thornswood
                     FillStatusRow(statusList.Children[i] as Border, checks[i]);
             }
 
+            readyCount = checks.Count;
             UpdateReadySummary(blocking);
 
             // No card here. It said the same thing as the bar above Play, which
@@ -3250,6 +3343,22 @@ namespace Thornswood
                 IBrush ink = Res(all ? "Ink" : "Bad");
                 if (!ReferenceEquals(txtReadyTitle.Foreground, ink)) txtReadyTitle.Foreground = ink;
             }
+            if (readyList != null)
+            {
+                // The first is the title; the rest are listed under it.
+                var lines = new List<string>();
+                for (int i = 1; i < blocking.Count; i++) lines.Add(ProblemWords(blocking[i]));
+                bool same = readyList.Children.Count == lines.Count;
+                for (int i = 0; same && i < lines.Count; i++)
+                    same = ((readyList.Children[i] as TextBlock)?.Text ?? "") == lines[i];
+                if (!same)
+                {
+                    readyList.Children.Clear();
+                    foreach (string line in lines)
+                        readyList.Children.Add(new TextBlock { Text = line, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Foreground = Res("Bad") });
+                }
+                readyList.IsVisible = lines.Count > 0;
+            }
             if (btnCheckDiagnostics != null)
                 btnCheckDiagnostics.IsVisible = !all;
             if (btnOpenSteam != null)
@@ -3293,11 +3402,14 @@ namespace Thornswood
         /// </summary>
         static string ReadyTitle(List<Check> blocking)
         {
-            if (blocking.Count == 0) return "Everything checks out";
+            if (blocking.Count == 0) return readyCount > 0 ? "All " + readyCount + " checks pass" : "Everything checks out";
             string first = ProblemWords(blocking[0]);
             if (blocking.Count == 1) return first;
             return first + " and " + (blocking.Count - 1) + " more";
         }
+
+        /// <summary>How many checks the last pass made, for "All 9 checks pass" (R178).</summary>
+        static int readyCount;
 
         /// <summary>Every failing row's words, one to a line, for the hover.</summary>
         static string ReadyList(List<Check> blocking)
@@ -4159,7 +4271,6 @@ namespace Thornswood
                 {
                     string now = Reach.Short(reach, minePort);
                     if (reach.At(minePort) == Reach.Where.MachineOnly) now = ms + " ms";
-                    pingMsText = now;
                     pingMainText = mainNow;
                     pingDevText = devNow;
                     dotMainKey = mainKey;
@@ -4249,104 +4360,57 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The compact Server control on Play: the closed label is the server
-        /// this build is on, and the dropdown lists Main and Dev. Picking the
-        /// other one opens or installs that build; picking the current one
-        /// just closes the list. More servers later are more rows (#605).
+        /// The realm list on Play (round seven): one row per server, Main and
+        /// Dev, in that order, the one this install is on chosen. Choosing the
+        /// other opens or installs that build; choosing the chosen one does
+        /// nothing. More servers later are more rows (#605).
         /// </summary>
         static void DrawServerPick()
         {
-            if (btnServerMain == null || btnServerDev == null || txtServerPick == null) return;
-            // Do not assign Content: the XAML holds the status chip layout.
-            // Open panel lists both Main and Dev at the chip width; current stays enabled
-            // so the covered-chip popup is one complete panel, not a second orphan card.
-            if (cfg.IsDev) txtServerPick.Text = "Dev";
-            else txtServerPick.Text = "Main";
-            // The chip shows the server as a word beside a dot; a screen reader
-            // hears the same, and that it opens the choice (#4329).
-            AutomationProperties.SetName(btnServerPick, "Server: " + txtServerPick.Text + ", choose which one to play on");
+            if (btnServerMain == null || btnServerDev == null) return;
             btnServerMain.IsVisible = true;
             btnServerDev.IsVisible = true;
             btnServerMain.IsEnabled = true;
             btnServerDev.IsEnabled = true;
-            // The open panel covers the chip, so its first row is where the chip
-            // was: that row is the server this install is on, the other below.
-            // Until 11 Oct the rows kept the XAML order, Main then Dev, and a dev
-            // install opened onto Main (Patrick: "it doesnt have the current
-            // server you are on as the one on top").
-            var rows = btnServerMain.Parent as Panel;
-            if (rows != null && rows == btnServerDev.Parent)
-            {
-                Button first = cfg.IsDev ? btnServerDev : btnServerMain;
-                Button second = cfg.IsDev ? btnServerMain : btnServerDev;
-                if (rows.Children.IndexOf(first) != 0)
-                {
-                    rows.Children.Remove(first);
-                    rows.Children.Insert(0, first);
-                }
-                first.Margin = new Thickness(0, 0, 0, 2);
-                second.Margin = new Thickness(0);
-            }
+            btnServerMain.Tag = cfg.IsDev ? "off" : "on";
+            btnServerDev.Tag = cfg.IsDev ? "on" : "off";
+            if (radioServerMain != null) radioServerMain.IsVisible = !cfg.IsDev;
+            if (radioServerDev != null) radioServerDev.IsVisible = cfg.IsDev;
+            // A screen reader hears which row is chosen, and that the other
+            // one switches (#4329).
+            AutomationProperties.SetName(btnServerMain, cfg.IsDev ? "Main server, switch to it" : "Main server, chosen");
+            AutomationProperties.SetName(btnServerDev, cfg.IsDev ? "Dev server, chosen" : "Dev server, switch to it, needs the staff roles");
             PaintServerChip();
         }
 
         /// <summary>
-        /// Status chip on the server button: dot, name, ms, "N of M awake".
-        /// Dropdown rows are exactly Main and Dev; each shows its own dot + ms + awake.
+        /// Each realm row's figures: how many are awake in one column, the
+        /// dot and the ping in the next. Staff roles shows on Dev for anybody
+        /// the site does not call staff (R167: the site decides).
         /// </summary>
         static void PaintServerChip()
         {
-            string meta = "";
-            if (!string.IsNullOrEmpty(pingMsText)) meta = pingMsText;
-            if (!string.IsNullOrEmpty(awakeMineText))
-                meta = meta.Length == 0 ? awakeMineText : meta + "   \u00b7   " + awakeMineText;
-            if (txtServerPickMeta != null && txtServerPickMeta.Text != meta) txtServerPickMeta.Text = meta;
-
-            string mainMeta = "";
-            if (!string.IsNullOrEmpty(pingMainText)) mainMeta = pingMainText;
-            if (!string.IsNullOrEmpty(awakeMainText))
-                mainMeta = mainMeta.Length == 0 ? awakeMainText : mainMeta + "   \u00b7   " + awakeMainText;
-            string devMeta = "";
-            if (!string.IsNullOrEmpty(pingDevText)) devMeta = pingDevText;
-            if (!string.IsNullOrEmpty(awakeDevText))
-                devMeta = devMeta.Length == 0 ? awakeDevText : devMeta + "   \u00b7   " + awakeDevText;
-            if (txtServerMainMeta != null && txtServerMainMeta.Text != mainMeta) txtServerMainMeta.Text = mainMeta;
-            if (txtServerDevMeta != null && txtServerDevMeta.Text != devMeta) txtServerDevMeta.Text = devMeta;
-
+            Set(txtServerMainMeta, pingMainText);
+            Set(txtServerDevMeta, pingDevText);
+            Set(txtServerMainAwake, awakeMainText);
+            Set(txtServerDevAwake, awakeDevText);
             if (dotServerMain != null) dotServerMain.Fill = Res(dotMainKey);
             if (dotServerDev != null) dotServerDev.Fill = Res(dotDevKey);
-            if (dotServerPick != null && dotServer != null)
-                dotServerPick.Fill = dotServer.Fill;
-        }
-
-        static void ToggleServerPick()
-        {
-            if (serverPickPopup == null || btnServerPick == null) return;
-            if (!serverPickPopup.IsOpen)
+            if (tagDevStaff != null)
             {
-                // Exact chip width; cover the chip so open state is one left-aligned
-                // panel (Placement Bottom + VerticalOffset = -height), not a second card.
-                btnServerPick.UpdateLayout();
-                double w = btnServerPick.Bounds.Width;
-                double h = btnServerPick.Bounds.Height;
-                if (w < 1) w = btnServerPick.MinWidth > 0 ? btnServerPick.MinWidth : 210;
-                if (h < 1) h = 32;
-                if (serverPickPanel != null)
-                {
-                    serverPickPanel.Width = w;
-                    serverPickPanel.MinWidth = w;
-                    serverPickPanel.MaxWidth = w;
-                }
-                serverPickPopup.HorizontalOffset = 0;
-                serverPickPopup.VerticalOffset = -h;
-                serverPickPopup.IsOpen = true;
+                bool tag = !cfg.IsDev && !GalleryStaff();
+                if (tagDevStaff.IsVisible != tag) tagDevStaff.IsVisible = tag;
             }
-            else serverPickPopup.IsOpen = false;
         }
 
-        static void CloseServerPick()
+        /// <summary>A line's words, set only when they changed.</summary>
+        static void Set(TextBlock t, string words)
         {
-            if (serverPickPopup != null) serverPickPopup.IsOpen = false;
+            if (t == null) return;
+            words = words ?? "";
+            // "8 of 40 awake" reads "8 of 40" under the column's own heading.
+            if (words.EndsWith(" awake", StringComparison.Ordinal)) words = words.Substring(0, words.Length - 6);
+            if (t.Text != words) t.Text = words;
         }
 
         /// <summary>
@@ -4696,7 +4760,6 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
                     string extra = Online.Line(got);
-                    awakeMineText = extra;
                     awakeOtherText = Online.Line(gotOther);
                     if (cfg != null && cfg.IsDev)
                     {

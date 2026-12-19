@@ -4,12 +4,23 @@ using System.Runtime.InteropServices;
 namespace Thornswood
 {
     /// <summary>
-    /// The launcher's message boxes: Windows' own, through MessageBoxW, the
-    /// same box WPF's MessageBox showed. Avalonia has no message box, and a
-    /// window of our own would be async where every caller here waits for the
-    /// answer before its next line. MessageBoxW also works before Avalonia has
-    /// started, which the second copy check in Shell.Main and its "could not
-    /// start" box need.
+    /// The launcher's message boxes.
+    ///
+    /// Drawn in the launcher's own look (round seven, R188, Patrick on 18 Dec
+    /// 2026: "Redraw them"), as a box over the window that asked, by AskBox.
+    /// Every caller still waits for the answer before its next line, so the
+    /// box holds the window's thread the way Windows' own did: AskBox runs the
+    /// window's messages until a button is pressed.
+    ///
+    /// Windows' own box, MessageBoxW, is still the one shown where the
+    /// launcher's cannot be: before a window is up (the second copy check in
+    /// Shell.Main and its "could not start" box), from a thread that is not
+    /// the window's, and while Avalonia is laying the window out, when it
+    /// refuses to run messages (#4582). Those are the only places it shows.
+    ///
+    /// Each box's buttons say what they do (R188, s33): Yes and No only when
+    /// the caller names nothing better. A long box keeps its first paragraph
+    /// in sight and the rest behind More (R189).
     /// </summary>
     static partial class Ask
     {
@@ -29,37 +40,86 @@ namespace Thornswood
         /// </summary>
         public static IntPtr Owner;
 
-        static int Show(string text, string title, uint buttons, Icon icon)
+        /// <summary>
+        /// One box, for AskBox: what it says and its buttons, the first of
+        /// them the one Enter presses unless Default says another, the last
+        /// the one Esc and the window's close press.
+        /// </summary>
+        public sealed class Box
         {
-            uint type = buttons | (uint)icon | MB_SETFOREGROUND;
+            public string Title = "";
+            public string Text = "";
+            public Icon Kind;
+            public string[] Buttons = new string[0];
+            public int Default;
+            public int Escape;
+        }
+
+        /// <summary>
+        /// Shows a box in the launcher's own look and waits for it, or returns
+        /// -1 when it cannot be shown here (AskBox.Show). Null until a window
+        /// that can hold one is up.
+        /// </summary>
+        public static Func<Box, int> Painted;
+
+        /// <summary>
+        /// The box in the launcher's look when it can be shown, else Windows'
+        /// own. Returns the index of the button pressed.
+        /// </summary>
+        static int Show(Box box, uint winButtons, int[] winAnswers)
+        {
+            Func<Box, int> painted = Painted;
+            if (painted != null)
+            {
+                // AskBox says in launcher.log why it could not show one.
+                int got = painted(box);
+                if (got >= 0) return got;
+            }
+            uint type = winButtons | (uint)box.Kind | MB_SETFOREGROUND;
+            if (box.Default == 1) type |= MB_DEFBUTTON2;
             if (Owner == IntPtr.Zero) type |= MB_TASKMODAL;
-            return MessageBoxW(Owner, text ?? "", string.IsNullOrEmpty(title) ? "Thornswood" : title, type);
+            string title = string.IsNullOrEmpty(box.Title) ? "Thornswood" : box.Title;
+            int r = MessageBoxW(Owner, box.Text ?? "", title, type);
+            for (int i = 0; i < winAnswers.Length; i++) if (winAnswers[i] == r) return i;
+            return box.Escape;
         }
 
-        /// <summary>A box with OK.</summary>
-        public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info)
+        static Box Make(string text, string title, Icon icon, string[] buttons, int def, int esc)
         {
-            Show(text, title, MB_OK, icon);
+            return new Box { Text = text ?? "", Title = title ?? "", Kind = icon, Buttons = buttons, Default = def, Escape = esc };
         }
 
-        /// <summary>Yes or No; true for Yes.</summary>
-        public static bool YesNo(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false)
+        /// <summary>A box with one button, OK unless <paramref name="ok"/> names what it does.</summary>
+        public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null)
         {
-            return Show(text, title, MB_YESNO | (noIsDefault ? MB_DEFBUTTON2 : 0), icon) == IDYES;
+            Show(Make(text, title, icon, new string[] { ok ?? "OK" }, 0, 0), MB_OK, new int[] { IDOK });
+        }
+
+        /// <summary>
+        /// Yes or No; true for Yes. <paramref name="yes"/> and
+        /// <paramref name="no"/> are what the two buttons say, such as
+        /// "Downgrade" and "Not now".
+        /// </summary>
+        public static bool YesNo(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
+        {
+            return Show(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No" }, noIsDefault ? 1 : 0, 1),
+                        MB_YESNO, new int[] { IDYES, IDNO }) == 0;
         }
 
         /// <summary>OK or Cancel; true for OK.</summary>
-        public static bool OkCancel(string text, string title = "Thornswood", Icon icon = Icon.Question)
+        public static bool OkCancel(string text, string title = "Thornswood", Icon icon = Icon.Question, string ok = null, string cancel = null)
         {
-            return Show(text, title, MB_OKCANCEL, icon) == IDOK;
+            return Show(Make(text, title, icon, new string[] { ok ?? "OK", cancel ?? "Cancel" }, 0, 1),
+                        MB_OKCANCEL, new int[] { IDOK, IDCANCEL }) == 0;
         }
 
         /// <summary>Yes, No or Cancel: true, false, or null for Cancel.</summary>
-        public static bool? YesNoCancel(string text, string title = "Thornswood", Icon icon = Icon.Question)
+        public static bool? YesNoCancel(string text, string title = "Thornswood", Icon icon = Icon.Question, string yes = null, string no = null, string cancel = null)
         {
-            int r = Show(text, title, MB_YESNOCANCEL, icon);
-            if (r == IDYES) return true;
-            if (r == IDNO) return false;
+            int r = Show(Make(text, title, icon, new string[] { yes ?? "Yes", no ?? "No", cancel ?? "Cancel" }, 0, 2),
+                         MB_YESNOCANCEL, new int[] { IDYES, IDNO, IDCANCEL });
+            if (r == 0) return true;
+            if (r == 1) return false;
             return null;
         }
     }
