@@ -114,6 +114,14 @@
       "why": "Windows LLMNR, part of the OS; shut from outside. Turning it off is a separate call for Patrick"
     }
   ],
+  "listenerRanges": [
+    {
+      "proto": "udp",
+      "process": "thornswood-turn",
+      "from": "records/turn/relay-policy.json",
+      "why": "TURN relay ports: Pion opens one for each voice allocation and closes it when the allocation ends, inside each role's minPort to maxPort in the relay policy, so which ones are open changes from one look to the next (#8953)"
+    }
+  ],
   "tasks": [
     {
       "name": "Thornswood Server",
