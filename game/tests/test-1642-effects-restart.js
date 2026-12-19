@@ -159,7 +159,6 @@ function server(t) {
     ctx: ctx, C: C, P: ctx.__thornswoodProgression, PK: ctx.__thornswoodPerks,
     M: ctx.__thornswoodManeuvers, CO: ctx.__thornswoodCollege, said: said,
     nativeValues: function (id) { return mp.get(id, 'valueAdds'); },
-    setNativeValues: function (id, values) { mp.set(id, 'valueAdds', values); },
     now: function () { return clock; },
     /* Time passes on this server, and every timer due by then runs. */
     run: function (ms) {
@@ -279,7 +278,6 @@ const W = 0xff000011, F = 0xff000012, R = 0xff000013, MAKING = 0xff000014;
 // ---------------------------------- A. a restart, the game still connected --
 let srv = server(T0);
 person(srv, W, 11);
-srv.setNativeValues(W, { DamageResist: 17 });
 const w = client(W, true);
 yes('A1 the client draws the view and sets the tree: speed is the tree\'s, no school is free',
   w.drawn.length >= 1 && w.value('speedMult') === 100 + treeOnly(srv, W, 'speedMult') &&
@@ -288,6 +286,9 @@ yes('A1 the client draws the view and sets the tree: speed is the tree\'s, no sc
 yes('A2 Rush starts', srv.M.use(W, 'rush') === 'Rush: +4 speed for 5 seconds.');
 const font = srv.PK.use(W, srv.C.stateOf(W), 'fontofmagic');
 yes('A2 Font of Magic starts', font.ok === true);
+// The engine's values as the character write left them (#8416: it writes
+// valueAdds whole, from the same map the client is sent), before the strain.
+const beforeStrain = srv.nativeValues(W);
 for (let i = 0; i < 4; i++) { srv.CO.cast(W, { desc: HEALING }); }
 yes('A2 and four restoration spells strain them', !!srv.CO.effects(W) && srv.CO.effects(W).RestorationMod === -1000000);
 yes('A3 the client has +4 speed on',
@@ -299,9 +300,15 @@ yes('A3 and every school\'s cost value 100 more, restoration also shut by the st
 yes('A3 and stamina and health come back 20 slower',
   w.value('staminaRateMult') === 100 + treeOnly(srv, W, 'staminaRateMult') - 20 &&
   w.value('healRateMult') === 100 + treeOnly(srv, W, 'healRateMult') - 20);
-yes('A3 the native engine has the same restoration price including strain',
+// Every value the character had besides the restoration price stays: the
+// strain only changes that price and adds its own slower recovery.
+function keeps(now, before, skip) {
+  const keys = Object.keys(before).filter(function (k) { return k !== skip; });
+  return keys.length > 0 && keys.every(function (k) { return now[k] === before[k]; });
+}
+yes('A3 the native engine has the same restoration price including strain, and keeps its other values',
   srv.nativeValues(W).RestorationMod === w.value('RestorationMod') &&
-  srv.nativeValues(W).DamageResist === 17);
+  keeps(srv.nativeValues(W), beforeStrain, 'RestorationMod'));
 
 const S = 0xff000015;
 person(srv, S, 15);
@@ -310,12 +317,13 @@ yes('A3 a second actor gets their own refusal on the native engine',
   srv.nativeValues(S).RestorationMod < -100000);
 const expiry = server(T0);
 person(expiry, 0xff000016, 16);
-expiry.setNativeValues(0xff000016, { DamageResist: 22 });
+const unstrained = expiry.nativeValues(0xff000016);
 for (let i = 0; i < 4; i++) { expiry.CO.cast(0xff000016, { desc: HEALING }); }
 expiry.run(20050);
 yes('A3 the refusal expires on the native engine without removing other values',
   (expiry.nativeValues(0xff000016).RestorationMod || 0) === treeOnly(expiry, 0xff000016, 'RestorationMod') &&
-  expiry.nativeValues(0xff000016).DamageResist === 22);
+  keeps(expiry.nativeValues(0xff000016), unstrained, 'RestorationMod') &&
+  keeps(unstrained, expiry.nativeValues(0xff000016), 'RestorationMod'));
 
 // Two seconds in, the server restarts. Its timers go with it.
 srv.run(2000);
@@ -484,11 +492,12 @@ delete srv.ctx.__thornswoodChargen;
     /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1 && /s\.panel = view;\n\s*s\.sent = sentNow\(\);/.test(CHARACTER));
   yes('F4 arrival is not a redraw, so a view this server already sent is not sent again',
-    // 1600, not 300: withered's end is armed first (#1387), the game is
-    // taught what the character knows of alchemy (#3134) and the trade
-    // window is sent as the server holds it (#5464), and the view is still
-    // written by writeState, which sends only a view not sent before.
-    /function arrival\(actorId\) \{[\s\S]{0,1600}return writeState\(actorId, stateOf\(actorId\)\);/.test(CHARACTER));
+    // 2000, not 300: withered's end is armed first (#1387), the game is
+    // taught what the character knows of alchemy (#3134), the map is shown
+    // the markers the character found (#9059) and the trade window is sent
+    // as the server holds it (#5464), and the view is still written by
+    // writeState, which sends only a view not sent before.
+    /function arrival\(actorId\) \{[\s\S]{0,2000}return writeState\(actorId, stateOf\(actorId\)\);/.test(CHARACTER));
   yes('F5 nothing here watches for a stale effect: no timer in the character block reads one',
     !/setInterval\(/.test(CHARACTER) && !/setTimeout\(/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
 }

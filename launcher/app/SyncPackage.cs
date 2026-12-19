@@ -31,8 +31,8 @@ namespace Thornswood
     /// of the installed package's folder, each checked against the signed
     /// game-files.json of the installed version as it is copied.
     ///
-    /// The rest of what the package carries beside Game (config.json,
-    /// applied.txt, the source note and the licence texts) is the install's
+    /// The rest of what the package carries beside Game (config.json, the
+    /// source note and the licence texts) is the install's
     /// (InstallSteps.cs), read once on the first start; an update does not lay
     /// it again, as no update did before.
     /// </summary>
@@ -84,6 +84,9 @@ namespace Thornswood
                     throw new Exception("The installed package's game list names a file outside the game folder.");
                 files.Add(Path.GetRelativePath(root, full).Replace(Path.DirectorySeparatorChar, '\\'));
             }
+            // And the locked ones (#4571): the package does not carry them,
+            // and they are its release's own files all the same.
+            foreach (string rel in LockedList.Rels(game.Locked)) files.Add(rel);
             return new List<string>(files);
         }
 
@@ -131,6 +134,7 @@ namespace Thornswood
                 {
                     SyncPlan plan = PlanSync(PackageRecord(m), PackageMap(game, setup), src.Fetch, log);
                     plan.Close = src.Close;
+                    plan.Locked = game.Locked;
                     WriteSync(cfg, plan, log);
                 }
                 finally { src.Close(); }
@@ -156,6 +160,7 @@ namespace Thornswood
             try { plan = PlanSync(PackageRecord(u.Record), PackageMap(u.Game, u.Setup), src.Fetch, log); }
             finally { src.Close(); }
             plan.Close = src.Close;
+            plan.Locked = u.Game.Locked;
             return plan;
         }
 
@@ -178,6 +183,7 @@ namespace Thornswood
             var src = PackageSource.FromFolder(at.AppContentDir, game, setup);
             SyncPlan plan = PlanSync(PackageRecord(m), PackageMap(game, setup), src.Fetch, log);
             plan.Close = src.Close;
+            plan.Locked = game.Locked;
             WriteSync(cfg, plan, log);
             return true;
         }

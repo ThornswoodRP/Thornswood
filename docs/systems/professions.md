@@ -217,6 +217,7 @@ are made by whoever the bench opens for.
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
 | Smelter | Platewright or Edgewright, from novice |
+| Writing desk | A Mage, for the spell tomes of their own school, from novice |
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -325,7 +326,7 @@ grant no recipe, no verb and no rank. Bardic rest is on
 
 ## Staff
 
-Staff have a crafting card on the Office page of K. They pick somebody
+Staff have a crafting card on the Office tab of the Esc menu. They pick somebody
 in the world and see every class, half and school that person holds, its
 rank, and the work counted toward the next. Raise moves one rank, the
 way the work would: the same ceilings hold, so a taught trade stays at

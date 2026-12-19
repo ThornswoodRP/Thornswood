@@ -721,7 +721,7 @@ function boot(E, claims, smiths) {
     'var MOLD_REACH = ' + REACH + ';',
     'var BUILDING_BY_DOOR = {}; BUILDING_BY_DOOR[' + JSON.stringify(DOOR_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
     'BUILDING_BY_DOOR[' + JSON.stringify(INSIDE_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
-    'var BUILDING_NAME = {}; BUILDING_NAME[' + JSON.stringify(HOUSE) + '] = "Breezehome";',
+    'var BUILDING_NAME = {}; BUILDING_NAME[' + JSON.stringify(HOUSE) + '] = "Breezehome"; var BUILDING_CODE = {};',
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',

@@ -191,10 +191,10 @@ attempt('A', function () {
   yes('A2 every row says what its key does', s.KEYS.every(function (r) { return r.label && r.what && r.what.length > 30; }));
   const modIds = [];
   (between(front, 'const MOD_KEYS = [', '];') || '').replace(/\['(\w+)', '/g, function (all, id) { modIds.push(id); return all; });
-  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and the mod settings window\'s',
-      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.concat(['menu']).sort().join());
-  yes('A2 and each says where it is changed instead, since MCM Helper writes its own files back on the way out',
-      s.MODS.every(function (m) { return /Changed on .*Mod Configuration|changed in that window/.test(m.what); }));
+  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and no row for the mod settings window',
+      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.slice().sort().join());
+  yes('A2 and none sends anybody to a mod settings menu: the server sets them, and none opens (#9209)',
+      s.MODS.every(function (m) { return m.what && !/Mod Configuration|changed in that window|Changed on/i.test(m.what); }));
 
   s.open();
   yes('A3 opening shows it and tells the plugin, which takes the keyboard for it',
@@ -202,15 +202,15 @@ attempt('A', function () {
   const tabs = root.querySelector('#' + ID + '-nav').querySelectorAll('button[data-tab]').map(function (b) { return b.textContent; });
   yes('A3 two tabs, Keys and Screen and chat (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Screen and chat');
 
-  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57, menu: 'F4' },
+  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57 },
                fov: { value: 90, min: 60, max: 140, def: 65 }, chatFade: 5, chatChoices: [5, 10, 15, 20, 0],
                needsBars: false, said: 'The emote wheel is now F.' });
   const html = body().html;
   yes('A4 it draws the keys as the front says they are: the wheel on F', /<div class="key">F<\/div><div><div class="label">The emote wheel</.test(html));
   yes('A4 and the line the front said goes at the foot', foot() === 'The emote wheel is now F.');
   yes('A4 a mod whose files are here is shown, with its key, and one that is not is left off',
-      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html) &&
-      /<div class="key">F4<\/div>/.test(html));
+      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html));
+  yes('A4 and nothing on the page names a mod settings menu', !/Mod Configuration|mod settings window/i.test(html));
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
@@ -266,9 +266,10 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
-  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
-      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
-      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
+  // #4555: the popup is placed and sized by Thornswood's TrueHUD build, so the
+  // screen tab hands nobody a setting to change by hand.
+  yes('A8 and asks nobody to move the loot popup by hand in TrueHUD\'s own menu',
+      !/Recent Loot|Loot popup/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -281,8 +282,6 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
-  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
-      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&

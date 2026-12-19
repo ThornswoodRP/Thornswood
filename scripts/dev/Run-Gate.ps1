@@ -21,9 +21,10 @@
   (#3860), and anywhere else one: no build has gone to the box since 31 Oct
   2026 (#5119, #7528).
 
-  ON A PULL REQUEST (#4009, #5183). It takes main's newest nightly map,
-  which .github\workflows\gate-map.yml traces on GitHub's Windows runner
-  and keeps as an artifact, through scripts\dev\Gate-Map.ps1 -Fetch, with
+  ON A PULL REQUEST (#4009, #5183). It takes main's newest map, which the
+  merge queue's build keeps for each tree it lands (#5961) and
+  .github\workflows\gate-map.yml traces each night, on GitHub's Windows
+  runner, as an artifact, through scripts\dev\Gate-Map.ps1 -Fetch, with
   the job's token in GATE_MAP_TOKEN. The token is taken out of the
   environment here, before any harness starts, and put back only around
   that call (#4079). Affected-Harnesses.js pick builds the map and measures
@@ -80,7 +81,11 @@
   How many shares to pick for. Runs no harness: on a pull request it picks
   what the change can reach from main's nightly map, as above, on main the
   whole gate; then splits the list into that many shares and writes the plan
-  (plan=, shares=, whole=) to the step's outputs. With the map's seconds the
+  (plan=, shares=, whole=) to the step's outputs. On the merge queue's run
+  and a run by hand it also says which harnesses run under the trace for
+  that commit's map (#5961): trace=true, every harness the change from the
+  map reaches on a Windows share, and base= the folder of the map it read,
+  which build.yml hands to its job "map". With the map's seconds the
   split is by time, longest first to the share with least so far, so the
   shares end together (split by place, run 41260247002's took 175 to 327 s);
   with none, by place. One pick for every share, so all of them run their
@@ -215,7 +220,7 @@ function Find-MapOnce {
     $env:GATE_MAP_TOKEN = $mapToken
     try { & (Join-Path $Here 'Gate-Map.ps1') -Fetch $maps 2>&1 | ForEach-Object { Say ([string]$_) } }
     finally { Remove-Item -LiteralPath Env:GATE_MAP_TOKEN -ErrorAction SilentlyContinue }
-    if ($LASTEXITCODE -ne 0) { $script:MapWhy = 'main''s nightly gate map could not be fetched (the lines above say why)'; return '' }
+    if ($LASTEXITCODE -ne 0) { $script:MapWhy = 'main''s gate map could not be fetched (the lines above say why)'; return '' }
     return $maps
 }
 
@@ -240,7 +245,7 @@ function Read-MapOnce([string]$maps) {
         if ($read -is [datetime]) { $read = $read.ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC' }
         $built = [IO.File]::ReadAllText($traces) | ConvertFrom-Json
         foreach ($h in $built.harnesses.PSObject.Properties) { if ($null -ne $h.Value.seconds) { $script:Seconds[$h.Name] = [double]$h.Value.seconds } }
-        Say ('The traced map: main ' + ([string]$m.commit).Substring(0, 8) + ', run ' + $m.key + ', read ' + $read + '.')
+        Say ('The traced map: ' + ([string]$m.commit).Substring(0, 8) + ', run ' + $m.key + ', read ' + $read + '.')
         # Which harnesses Linux runs as fully as Windows (#5293): the same
         # night's Linux run beside the trace, by Affected-Harnesses.js
         # platforms. With none, every harness runs on Windows.
@@ -385,15 +390,33 @@ if ($Pick -gt 0) {
     # or one could fail to fetch, and then a harness would run twice or in
     # no share at all.
     $list = $gate
+    # What runs under the trace, for this commit's map (#5961); $null for none.
+    $traced = $null
     if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
         $picked = Select-Affected
         if ($null -ne $picked) { $list = $picked; $whole = $false; $left = 'change' }
     } else {
         # Main, the merge queue's run and a run by hand run the whole gate;
-        # the map only times it. The queue's commit is the one that lands on
-        # main (#5296), so its run is main's build, early.
+        # the map times it. The queue's commit is the one that lands on main
+        # (#5296), so its run is main's build, early.
         $maps = Find-Map
         if ($maps) { $null = Read-Map $maps }
+        # THE QUEUE'S MAP (#5961). The queue's run, and a run by hand, keep a
+        # map of their tree for the pull requests after them: every harness
+        # its change from the newest map reaches runs on a Windows share
+        # under the trace, and the rest keep that map's entries
+        # (Affected-Harnesses.js compose says why that holds). When the
+        # change reaches the whole gate (no map, or a change to what runs the
+        # gate), the queue keeps no map: tracing all of it would take
+        # longer than the queue waits, and gate-map.yml traces again after
+        # such a merge (#5296). A run by hand has no such wait, so it traces
+        # every harness.
+        if (@('merge_group', 'workflow_dispatch') -contains [string]$env:GITHUB_EVENT_NAME) {
+            $reached = Select-Affected
+            if ($null -ne $reached) { $traced = $reached }
+            elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $traced = $gate; Say 'A run by hand traces the whole gate for its map.' }
+            else { Say 'So this run keeps no map of its own: every gate harness would run under the trace.' }
+        }
     }
     try {
         if ($Content -or [string]$env:CONTENT_SAME -eq 'yes') {
@@ -425,8 +448,10 @@ if ($Pick -gt 0) {
     # Windows goes to a Linux share, when there are any (-LinuxShares), and
     # every other to a Windows share. A Linux runner starts sooner and costs
     # nothing more on a public repository.
+    # What the queue traces stays on Windows, where the trace is (#5961).
     $toLinux = @()
-    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) }) }
+    $mustTrace = [System.Collections.Generic.HashSet[string]]::new([string[]]@($(if ($null -ne $traced) { $traced })))
+    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) -and -not $mustTrace.Contains($_) }) }
     $toWindows = @($list | Where-Object { $toLinux -notcontains $_ })
     # At most that many shares each, and no more than there are harnesses to
     # run (#5292): a share with nothing in it still waited for a runner of its
@@ -457,6 +482,15 @@ if ($Pick -gt 0) {
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
     Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
+    # Whether the Windows shares trace and the job "map" keeps this commit's
+    # map (#5961), from the map this pick read, handed on in the folder below.
+    $trace = $null -ne $traced -and $w.Of -gt 0
+    if ($trace) {
+        $tracedHere = @($toWindows | Where-Object { $mustTrace.Contains($_) }).Count
+        Say ('{0} harnesses run under the trace on the Windows shares for this commit''s map: {1} the change from the map reaches or that always run, and {2} that run on Windows anyway; the other {3} keep the map''s entries.' -f $toWindows.Count, $tracedHere, ($toWindows.Count - $tracedHere), ($gate.Count - $toWindows.Count))
+    }
+    Set-StepOutput 'trace' $(if ($trace) { 'true' } else { 'false' })
+    Set-StepOutput 'base' $(if ($trace -and $script:MapFound) { $script:MapFound } else { '' })
     Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
     exit 0
 }

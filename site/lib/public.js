@@ -242,7 +242,8 @@ const PAGES = {
   '/sessions':    'sessions',
   '/inbox':       'inbox',
   '/economy':     'economy',
-  '/ledger':      'ledger'
+  '/ledger':      'ledger',
+  '/live':        'live'
 };
 
 Object.assign(module.exports, { PAGES, PUBLIC_ORIGIN });

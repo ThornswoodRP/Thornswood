@@ -110,6 +110,10 @@ namespace Thornswood
         bool installing;
         bool finished;
         string installedRoot;
+        // After a finished install, Close hands the folder to the launcher and
+        // the window stays up, saying what the launcher is doing, until Shell
+        // has its own window on screen and lets this one go (#7152).
+        bool handedOver, letGo;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -121,8 +125,23 @@ namespace Thornswood
         /// size here times their Windows text size. A test hands in a planted
         /// look; the launcher reads this PC's.
         /// </summary>
-        public InstallWindow(SystemLook look)
+        public InstallWindow(SystemLook look) : this(look, null, null, null) { }
+
+        readonly InstallChoice fixture;
+        readonly string recordFile;
+        readonly Func<string, long> availableSpace;
+
+        // Explicit scratch inputs for the headless driver, not a startup mode.
+        internal InstallWindow(SystemLook look, InstallChoice fixture, string recordFile, Func<string, long> availableSpace)
         {
+            if (fixture != null)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(recordFile);
+                ArgumentNullException.ThrowIfNull(availableSpace);
+            }
+            this.fixture = fixture;
+            this.recordFile = recordFile;
+            this.availableSpace = availableSpace;
             if (look == null) throw new ArgumentNullException(nameof(look));
             this.look = look;
             Title = Title_;
@@ -149,21 +168,38 @@ namespace Thornswood
                 RequestedThemeVariant = contrast.Light ? ThemeVariant.Light : ThemeVariant.Dark;
             }
             else
+            {
                 Themes.Apply(this, "Forge");
+                // The log is the one control Fluent marks with focus by its
+                // own border, not the white ring round the rest, and Forge
+                // names no colour for it, so Fluent drew it in Windows' accent
+                // colour: whatever the person picked, as dark as the ground if
+                // they picked dark (#6390). Ink is the launcher's focus colour
+                // (#4725). The contrast theme names its own (Themes.Contrast).
+                Resources["TextControlBorderBrushFocused"] = B("Ink");
+            }
 
-            steamRoot = Steam.Path_();
+            steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
             // The drive Thornswood goes on is the one Vortex deploys into,
             // since its own folder is hard links to Vortex's files. It used
             // to be the first Steam copy of Skyrim found, and on 29 November
             // a tester whose Skyrim and Vortex are on D: had Thornswood in
             // C:\Thornswood, where its folder could not follow Vortex
             // (InstallPlace.SkyrimForInstall).
-            skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
-            installRoot = InstallPlace.StartRoot(skyrimDrive);
-            // An install already on this PC (#4751): the window starts on its
-            // folder and says so, rather than on a new one beside it.
-            earlier = Earlier();
-            if (earlier != null) installRoot = earlier;
+            if (fixture == null)
+            {
+                skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
+                installRoot = InstallPlace.StartRoot(skyrimDrive);
+                // Start on the earlier install when there is one (#4751).
+                earlier = Earlier();
+                if (earlier != null) installRoot = earlier;
+            }
+            else
+            {
+                skyrimPath = fixture.SteamGame;
+                skyrimDrive = InstallPlace.DriveOf(skyrimPath);
+                installRoot = fixture.Root;
+            }
 
             Content = Build();
             Background = B("Bg");
@@ -171,7 +207,7 @@ namespace Thornswood
             // it: the same ground, so no other colour is ever behind it (#4409).
             TransparencyBackgroundFallback = Background;
 
-            BuildDrives();
+            if (fixture == null) BuildDrives();
             SetRoot(installRoot);
             SayOwnGame();
             Gate();
@@ -462,7 +498,7 @@ namespace Thornswood
             footStack.Children.Add(boxes);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             btnClose = new Button { Content = "Not now", Background = B("Card"), BorderBrush = B("Line"), Foreground = B("Ink"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(26, 11), FontSize = S(13) };
-            btnClose.Click += delegate { Close(); };
+            btnClose.Click += delegate { if (installing) AskStop(); else Close(); };
             btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("Accent"), BorderBrush = B("Accent"), Foreground = B("AccentInk"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
             btnGo.Click += delegate { Start(); };
             buttons.Children.Add(btnClose);
@@ -725,8 +761,9 @@ namespace Thornswood
             }
         }
 
-        static long FreeOn(string driveRoot)
+        long FreeOn(string driveRoot)
         {
+            if (availableSpace != null) return availableSpace(driveRoot);
             if (string.IsNullOrEmpty(driveRoot)) return -1;
             try { return new DriveInfo(driveRoot).AvailableFreeSpace; }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException) { return -1; }
@@ -853,17 +890,99 @@ namespace Thornswood
 
         void OnClosing(object sender, WindowClosingEventArgs e)
         {
+            // Closing a finished install opens Thornswood (#7152). Until 7 Dec
+            // 2026 the window closed first, and the launcher then fetched the
+            // person's settings from the site for up to 4 seconds with nothing
+            // on screen. Close, Esc and the window's own X now hand the folder
+            // over and keep the window up until LetGo.
+            if (installedRoot != null && !letGo)
+            {
+                e.Cancel = true;
+                HandOver();
+                return;
+            }
             if (!installing) return;
-            Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
+            // The window's X and Alt+F4 are Stop while it installs (#5272):
+            // the install stops before its next step or next file and the
+            // window then says what it did, with Close.
             e.Cancel = true;
+            AskStop();
+        }
+
+        // ---------------------------------------------------------------- Stop
+        //
+        // Issue #5272. Not now was off for the whole install, so the only way
+        // out was the window's X, which said it could not be stopped. Now the
+        // same button is Stop the whole time, named for the step it is on
+        // (StopLabel). A press is asked of the install thread, which stops
+        // before its next step or the next file of its copy, the points where
+        // a failure already stops it and puts things back (InstallSteps).
+
+        volatile bool stopAsked;
+
+        /// <summary>What the button says while the install is on <paramref name="step"/>.</summary>
+        internal static string StopLabel(string step)
+        {
+            return step == InstallSteps.CopyStep ? "Stop copying" : "Stop";
+        }
+
+        void AskStop()
+        {
+            if (stopAsked) return;
+            stopAsked = true;
+            btnClose.IsEnabled = false;
+            btnClose.Content = "Stopping";
+            txtBody.Text = "Stopping. The install stops before its next step, or before the next file it copies, and then says what it did.";
+            Line("Stop pressed. The install stops before its next step, or before the next file it copies.");
+        }
+
+        void OnStep(string step)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (installing && !stopAsked) btnClose.Content = StopLabel(step);
+            });
+        }
+
+        void HandOver()
+        {
+            if (handedOver) return;
+            handedOver = true;
+            btnClose.IsEnabled = false;
+            txtBody.Text = "Opening Thornswood.";
+            txtStat.Text = "";
+            done.TrySetResult(installedRoot);
+        }
+
+        /// <summary>
+        /// Shell is fetching the person's launcher settings from the site
+        /// before it draws its own window (YourSettings.TakeLauncher): this
+        /// window says so while it waits (#7152).
+        /// </summary>
+        public void Fetching()
+        {
+            txtBody.Text = "Opening Thornswood. Fetching your launcher settings from thornswood.net first.";
+            bar.IsVisible = true;
+            bar.IsIndeterminate = true;
+        }
+
+        /// <summary>
+        /// Shell's own window is on screen, or the launcher is ending without
+        /// one (Shell.RunSetup): this one closes, once.
+        /// </summary>
+        public void LetGo()
+        {
+            if (letGo) return;
+            letGo = true;
+            Close();
         }
 
         // ---------------------------------------------------------------- keys
         //
         // Issue #4459. Enter and Esc work the window the way Windows' own
-        // dialogs do. Esc is Not now, or Close once an install has stopped,
-        // and does nothing while Close is off. Enter is Install, once every
+        // dialogs do. Esc is Not now, Stop while it installs (OnClosing turns
+        // the close into the stop, #5272), or Close once an install has
+        // stopped, and does nothing while the button is off (Stopping). Enter is Install, once every
         // box is ticked, unless focus is on another button: that button does
         // its own thing on Enter, as it always has. A tick box is not such a
         // button: Space ticks it, and Enter on it is Install, not a tick.
@@ -931,15 +1050,17 @@ namespace Thornswood
                 VortexGame = vortexGame,
                 SteamRoot = steamRoot,
                 SteamGame = skyrimPath,
-                Package = AppContext.BaseDirectory.TrimEnd('\\', '/'),
+                Package = fixture?.Package ?? AppContext.BaseDirectory.TrimEnd('\\', '/'),
+                AvailableSpace = availableSpace,
             };
             // When the boxes were ticked and Install pressed, for the record
             // (issue #1009).
             DateTime acceptedAt = DateTime.UtcNow;
 
             installing = true;
+            stopAsked = false;
             btnGo.IsEnabled = false;
-            btnClose.IsEnabled = false;
+            btnClose.Content = StopLabel(null);
             btnPick.IsEnabled = false;
             chkAge.IsEnabled = false;
             foreach (CheckBox c in agree) c.IsEnabled = false;
@@ -986,6 +1107,12 @@ namespace Thornswood
             bool written = false;
             try
             {
+                // The install folder is made so that only this account, the
+                // system and administrators can change what is in it, and one
+                // another account made first is not used (#4699).
+                if (!InstallRights.Make(choice.Root))
+                    throw new InstallStop(choice.Root + " was made by another account on this PC, which could change the files Thornswood runs from it. " +
+                                          $"Close and reopen {InstallPlace.SetupName} and choose another install location.");
                 Directory.CreateDirectory(profile);
                 // Every reason the steps note (Failure.Say and Why, through
                 // Swallow) goes to launcher.log, and before Paths.Init, which
@@ -1002,19 +1129,20 @@ namespace Thornswood
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
-                int stopped = InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
                 if (stopped > 0) Line("Closed " + stopped + " Skyrim process" + (stopped == 1 ? "" : "es") + " that was still open");
 
                 // What was accepted, and when, before anything is installed.
                 Line("Noting what you accepted");
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
-                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)),
+                                             () => stopAsked, OnStep);
                 steps.Run();
                 if (steps.Bad > 0)
-                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.";
+                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
                 else
-                    InstallPlace.Record(choice.Root);
+                    InstallPlace.Record(choice.Root, recordFile ?? InstallPlace.RecordFile);
             }
             catch (InstallStop stop)
             {

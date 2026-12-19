@@ -69,9 +69,6 @@ function checker() {
   };
 }
 
-function freePort() {
-  return new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-}
 
 function pump(stream) {
   let i = 0;
@@ -83,7 +80,6 @@ function pump(stream) {
 }
 
 async function run(dir) {
-  const port = await freePort();
   let target;
   const done = new Promise((resolve) => {
     target = net.createServer((s) => {
@@ -103,12 +99,22 @@ async function run(dir) {
   });
   await new Promise((r) => target.once('listening', r));
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_BRIDGE_PORT: String(port),
+    THORNSWOOD_BRIDGE_PORT: '0',
     THORNSWOOD_BRIDGE_TOKENS: tokens,
     THORNSWOOD_BRIDGE_TARGET: '127.0.0.1:' + target.address().port,
   });
   const bridge = spawn(process.execPath, [path.join(DIR, 'bridge.js')], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  await new Promise((r) => bridge.stdout.once('data', r));
+  // The bridge on port 0 and the port it says it got, so nothing else can
+  // take that port before it holds it (#1703, #9106).
+  const port = await new Promise((resolve, reject) => {
+    let said = '';
+    bridge.stdout.on('data', (d) => {
+      said += d;
+      const m = /listening on 127\.0\.0\.1:(\d+),/.exec(said);
+      if (m) resolve(Number(m[1]));
+    });
+    bridge.once('exit', (code) => reject(new Error('bridge.js ended (' + code + ') before it said its port: ' + said)));
+  });
   const cenv = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: 'ws://127.0.0.1:' + port + '/box/', THORNSWOOD_BOX_TOKEN: TOKEN });
   delete cenv.HTTPS_PROXY; delete cenv.https_proxy;
   const client = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env: cenv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });

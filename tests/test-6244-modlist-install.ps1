@@ -27,7 +27,8 @@
        records\collection-plugins.json names;
     R  the read stops, naming it, on a directive kind it does not take, a
        path that leaves the install (.., a drive, a rooted path, a name
-       Windows refuses), two files at one path whatever their case, an inline
+       Windows refuses, a name Windows keeps for a device, named as the
+       reason), two files at one path whatever their case, an inline
        file whose bytes are not its hash, a file taken from an archive the
        modlist does not list, a game that is not Skyrim Special Edition, a
        download that is not GitHub over https, and a file that is not a zip;
@@ -380,6 +381,16 @@ try {
     $nz = Join-Path $T 'not.wabbajack'; [IO.File]::WriteAllText($nz, 'not a zip')
     $why = Stop-Of { [Thornswood.CollectionModlist]::Read($nz) }
     Yes 'R14 a file that is not a zip' ($why.Contains('is not a modlist')) $why
+    # A name Windows keeps for a device opens the device and not a file,
+    # whatever its case or extension (#6341).
+    Refused 'R15 a path through a device name stops the read, naming the device' { param($j) $j.Replace('"To":"profiles\\Thornswood\\plugins.txt"', '"To":"profiles\\con\\plugins.txt"') } 'which names CON, a name Windows keeps for a device'
+    Refused 'R16 a device name with an extension' { param($j) $j.Replace('"To":"profiles\\Thornswood\\plugins.txt"', '"To":"profiles\\Thornswood\\nul.txt"') } 'which names NUL, a name Windows keeps for a device'
+    Refused 'R17 a numbered port, with a space before its extension' { param($j) $j.Replace('"To":"profiles\\Thornswood\\plugins.txt"', '"To":"profiles\\Thornswood\\LPT9 .txt"') } 'which names LPT9, a name Windows keeps for a device'
+    Refused 'R18 a file taken from a device name in its archive' { param($j) $j.Replace('"Data\\Meshes\\One.nif"', '"Data\\AUX\\One.nif"') } 'which names AUX, a name Windows keeps for a device'
+    Refused 'R20 an archive named for a device' { param($j) $j.Replace('"Name":"Mod Two-200-2-0.zip"', '"Name":"nul.zip"') } 'which names NUL, a name Windows keeps for a device'
+    $dn = @('CON', 'prn', 'Aux', 'NUL', 'COM1', 'com9', 'LPT1', 'lpt5', 'CONIN$', 'conout$', "COM$([char]0xB9)", 'nul.tar.gz', 'CON .ini') | Where-Object { $null -eq [Thornswood.CollectionModlist]::DeviceName($_) }
+    $ok = @('CONSOLE', 'COM0', 'COM10', 'LPT', 'NULL', 'auxiliary.esp', 'Con-Fig.ini', 'textures') | Where-Object { $null -ne [Thornswood.CollectionModlist]::DeviceName($_) }
+    Yes 'R19 every device name is one, any case or extension, and names that only start like one are not' ($dn.Count -eq 0 -and $ok.Count -eq 0) ("missed: $($dn -join ', '); taken: $($ok -join ', ')")
 
     # ------------------------------------------------------------------ O ----
     $delta = [Thornswood.Layout.OctoDelta]::Make($espOld, $espNew)

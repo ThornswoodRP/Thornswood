@@ -102,21 +102,17 @@ yes('the voice page still has drawMic', a >= 0 && b > a);
 if (a >= 0 && b > a) {
   const body = vsrc.slice(a, b + 4);
   const box = element('div');
-  const st = { relay: false, mic: true, talking: false };
+  const st = { mic: true, talking: false };
   const make = new Function('st', 'box',
     'function micOverlay() { return box; }' +
-    'function inRelay() { return st.relay; }' +
-    'var relay = {};' +
+    'var launcher = { heard: true, silent: false, get mic() { return st.mic; } };' +
     'function micSvg(c) { return "<svg data-c=\\"" + c + "\\"></svg>"; }' +
     'function modeOf() { return { label: "push to talk" }; }' +
-    'var myMode = "ptt", micError = null;' +
-    'Object.defineProperty(this, "x", { value: 1 });' +
-    'var self = { get mic() { return st.mic; }, get talking() { return st.talking; } };' +
+    'var myMode = "ptt";' +
     // The page's one test for a voice going out (#4773), as it reads here.
-    'function voiceOut() { return !!(self.mic && self.talking); }' +
+    'function voiceOut() { return !!(st.mic && st.talking); }' +
     'function selfHushed() { return false; }' +
-    body.replace(/\bmic\b(?!Svg|Overlay|Error)/g, 'self.mic').replace(/\btalking\b/g, 'self.talking') +
-    '\nreturn drawMic;');
+    body + '\nreturn drawMic;');
   const drawMic = make(st, box);
   drawMic();
   writes = 0;

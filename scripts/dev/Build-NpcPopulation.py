@@ -487,20 +487,19 @@ def cap_bucket(row):
     return None, None
 
 
-def assign_caps(rows):
+def assign_caps(rows, quest_targets=()):
     counts = collections.Counter()
+    def quest(row):
+        return row['ref'] in quest_targets
     def early(row):
         return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
     for row in rows:
         place = row.get('location') or row.get('cell')
         if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
             row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
-    # A dungeon's cap is shared out between its rooms: each room keeps one,
-    # and the rest goes to the rooms in proportion to how many each holds
-    # (largest remainder). Taken by reference order alone, the rooms whose
-    # references sort late were left empty: one of seven shades in
-    # Kilkreath's Ruins and two of five in its Catacombs (#8628). Within a
-    # room, reserved places come first, then reference order.
+    # Published quest actors count against the cap first. Give each room
+    # without one a place if there is room, then share the remaining places
+    # in proportion to each room's unallocated actors (largest remainder).
     rooms = collections.defaultdict(lambda: collections.defaultdict(list))
     caps = {}
     for row in rows:
@@ -513,18 +512,21 @@ def assign_caps(rows):
     chosen = set()
     for key, by_cell in rooms.items():
         cells = sorted(by_cell)
-        for cell in cells:
-            by_cell[cell].sort(key=lambda r: (not early(r), r['ref']))
         cap = caps[key]
-        if len(cells) >= cap:
-            # More rooms than places: the rooms that hold a reserved place,
-            # then the rest by their first inhabitant's reference.
-            order = sorted(cells, key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
-            share = {c: 1 if c in order[:cap] else 0 for c in cells}
-        else:
-            share = {c: 1 for c in cells}
-            spare = cap - len(cells)
-            rest = {c: len(by_cell[c]) - 1 for c in cells}
+        share = {}
+        for cell in cells:
+            by_cell[cell].sort(key=lambda r: (not quest(r), not early(r), r['ref']))
+            share[cell] = sum(quest(row) for row in by_cell[cell])
+        spare = cap - sum(share.values())
+        if spare < 0:
+            raise ValueError(f'Published quest targets exceed the population cap of {cap} for {key}')
+        empty = sorted((c for c in cells if not share[c]),
+                       key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
+        for cell in empty[:spare]:
+            share[cell] = 1
+        spare = cap - sum(share.values())
+        if spare:
+            rest = {c: len(by_cell[c]) - share[c] for c in cells}
             total = sum(rest.values())
             if total:
                 exact = {c: spare * rest[c] / total for c in cells}
@@ -540,7 +542,7 @@ def assign_caps(rows):
         for cell in cells:
             chosen.update(id(r) for r in by_cell[cell][:share[cell]])
     def priority(row):
-        return id(row) not in chosen, not early(row), row['ref']
+        return not quest(row), id(row) not in chosen, not early(row), row['ref']
     # Source identity order makes selection reproducible within each priority.
     for row in sorted(rows, key=priority):
         if not row['keep']:
@@ -551,6 +553,8 @@ def assign_caps(rows):
             counts[key] += 1
             row['cap'] = cap
             if counts[key] > cap:
+                if quest(row):
+                    raise ValueError(f"Published quest target {row['ref']} exceeds the population cap of {cap} for {key}")
                 row.update(keep=False, reason='Shared habitat population cap: ' + str(cap))
     return rows
 
@@ -762,7 +766,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
     # Before the caps, so a place nobody reaches takes no share of them.
     cut_unreachable(context, rows)
-    assign_caps(rows)
+    assign_caps(rows, targets)
     grouped = collections.defaultdict(list)
     for row in rows:
         if row['keep']:
@@ -946,7 +950,8 @@ def write_catalogues(payload):
         'and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.',
         'Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators',
         'and six of each other animal species per tile. A cave or dungeon cap is shared across its rooms:',
-        'each room keeps one, and the rest go to the rooms in proportion to how many each holds.',
+        'published quest targets count first, then rooms without a target get one place where the cap',
+        'allows it. Remaining places go to the rooms in proportion to how many actors are left in each.',
         'Wildlife outside a dungeon\'s door counts as wilderness, not against the dungeon\'s cap.',
         'A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.',
         'Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.', '',

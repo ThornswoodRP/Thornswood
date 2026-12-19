@@ -21,8 +21,11 @@ record says about its own day.
     still the only plugin file in the repository.
   - 122 outfit meshes built in BodySlide from collection mods (Common
     Clothes' travel clothes, More Craftable Equipment's executioner), which
-    ship as Thornswood's until Thornswood builds them itself (#1259). They
-    are listed in `scripts/release/built-until-1259.txt`.
+    shipped as Thornswood's until Thornswood built them itself (#1259).
+    Since 14 Dec 2026 (#4571) the machine that ships builds them, with every
+    outfit of the collection's BodySlide projects, and every release names
+    them; since 15 Dec 2026 only thornswood.net sends them, to launchers it
+    lets in. They are listed in `records/generated-outfits.txt`.
 - `Fix-QuickLoot.ps1`, `Enable-MCM.ps1` and `Add-McmShortcut.ps1` are retired
   (#1179): each stops with a message and installs nothing, and the
   collection's load order and mod list now do what they did. They are in

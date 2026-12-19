@@ -13,6 +13,18 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## Contents
+
+- [The door asks first](#the-door-asks-first)
+- [Three tier 1 runs](#three-tier-1-runs)
+- [What opens](#what-opens)
+- [Spell tomes](#spell-tomes)
+- [Dungeon exclusive](#dungeon-exclusive)
+- [Mines](#mines)
+- [Bodies](#bodies)
+- [Puzzles](#puzzles)
+- [Where this is](#where-this-is)
+
 ## The door asks first
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
@@ -74,7 +86,10 @@ cooldown with everyone who opens it.
 The same container pays once, to the person who opens it. Everybody
 else shares that pile by handing it over themselves. It pays again
 after the place has rested. The rest is the population rest for that
-tier.
+tier. A chest opened while it rests says it is empty for now and how
+many minutes are left before it fills again (#8606). The boss chest
+says it is the end chest of the dungeon when it pays, so that it is
+never mistaken for an ordinary chest near it.
 
 | Tier | Gold | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- | --- |
@@ -214,13 +229,21 @@ claw door ever opened for anybody.
   press, for everybody in the room, and for anybody who comes in later.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving.
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
 - An open gate or door stays open, and its rings and pillars stop
   turning. After a server restart every puzzle is shut again, as Skyrim
   set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
 
 Where each piece starts, where it is right, which rings a keyhole asks
 and which claw it wants are read from the game's own records, so every
@@ -263,6 +286,15 @@ anybody comes near such a gate, the server stands it open for everybody.
 Bridges that Skyrim places raised stay lowered and walkable until their
 levers are run. A gate that one of the puzzles above moves keeps the
 puzzle's state.
+
+Harmugstahl's four levers (#8609) are run by the server too. Each lever
+flips a set of the four gate poles in front of them, as Skyrim's script
+does: the first flips poles one and two, the second one to three, the
+third two to four, and the fourth three and four. With all four open, the
+gate of twelve poles behind them sinks and the invisible wall in front of
+it goes, for everybody. Skyrim keeps that puzzle on a marker the server
+does not load, so before this nothing could take the wall away. Solved, it
+stays solved, across restarts too.
 
 ## Where this is
 

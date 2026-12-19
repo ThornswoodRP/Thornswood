@@ -21,7 +21,8 @@
        the goods go into his pack, not the chest, and he is told what it
        held. The ledger holds the return.
     B  It pays once: Aldis opening it gets nothing, and neither does Bob
-       again. After the tier's 30 minutes of rest it pays again.
+       again; each is told when it fills again (#8606). After the tier's
+       30 minutes of rest it pays again.
     C  What does not pay: a barrel, a burnt body, a chest in a city, a chest
        somebody placed, and a chest opened from more than 400 units away.
     D  A tier 3 chest can hold a novice tome and a dungeon exclusive. The
@@ -135,9 +136,10 @@ yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.st
 
 // ----------------------------------------------------------- B. it rests --
 const b1 = open(C1, ALDIS);
-yes('B1 Aldis opening it gets nothing (' + b1.line + ')', b1.got === 0 && b1.line === '');
+yes('B1 Aldis opening it gets nothing, and is told it fills again in 30 minutes (#8606) (' + b1.line + ')',
+    b1.got === 0 && b1.line === 'This chest is empty for now. It fills again in 30 minutes.');
 const b2 = open(C1, BOB);
-yes('B1 nor Bob again', b2.got === 0 && b2.line === '');
+yes('B1 nor Bob again, told the same (' + b2.line + ')', b2.got === 0 && /^This chest is empty for now\. It fills again in 30 minutes\.$/.test(b2.line));
 w.run(29 * 60 * 1000);
 yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);

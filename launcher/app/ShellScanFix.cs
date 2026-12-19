@@ -372,7 +372,7 @@ namespace Thornswood
 
         /// <param name="afterUpdate">True when an update has just gone in or failed (Install now, the automatic update, the first start of a new launcher): the log says so, and FixRest never takes that same update a second time (#3201).</param>
         /// <param name="afterVortex">True when Vortex has just finished the collection revision the card opened (FixAfterVortex, #5200): the log says so, and FixRest leaves a waiting update on the card, where UpdateBySelf already decided about it.</param>
-        /// <param name="afterMake">True on the first start in Thornswood's own folder after it was made (OwnGameAtStart, #5937): the log says so, and Fix runs as a press of it would, so the install's last steps (Thornswood-Last.esp, the plugin order, the animation and body files) need no press.</param>
+        /// <param name="afterMake">True on the first start in Thornswood's own folder after it was made (OwnGameAtStart, #5937): the log says so, and Fix runs as a press of it would, so the install's last steps (Thornswood-Last.esp, the plugin order) need no press.</param>
         static void RunFix(bool afterUpdate, bool afterVortex = false, bool afterMake = false) { Begin(RunFixAsync(afterUpdate, afterVortex, afterMake)); }
 
         /// <summary>Fix, awaited: RunFix's parameters, and what each means is on RunFix.</summary>
@@ -407,7 +407,7 @@ namespace Thornswood
             Verify.OwnFolderNext = false;
             Log(afterUpdate ? "The update is done. Scanning everything again, and putting right what the scan finds."
                 : afterVortex ? "Vortex is done. Scanning everything, and putting right what the scan finds."
-                : afterMake ? "Thornswood's own Skyrim folder is made. Scanning everything, and putting right what the scan finds: the files made from your game, the plugin order, and the animation and body files, which Pandora and BodySlide build in their own windows."
+                : afterMake ? "Thornswood's own Skyrim folder is made. Scanning everything, and putting right what the scan finds: the files made from your game and the plugin order."
                 : "Fix: scanning everything first.");
             List<Issue> plugins = null, rest = null;
             try

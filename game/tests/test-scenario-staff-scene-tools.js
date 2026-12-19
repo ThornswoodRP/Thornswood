@@ -61,10 +61,16 @@ yes('the stand-in rejects string actor ids instead of masking bad native calls',
 ask(TESTER,'/godmode off');w.row(TESTER).isDead=true;
 let deadRefused=false;try{w.mp().set(TESTER,'isGodMode',true);}catch(e){deadRefused=true;}
 yes('the stand-in rejects dead enable instead of masking a resurrection',deadRefused&&w.row(TESTER).isDead===true);
-w.row(TESTER).isDead=false;ask(TESTER,'/invisible on');
+w.row(TESTER).isDead=false;
+w.say(ADMIN,'/party '+TESTER.toString(16));w.run(300);w.say(TESTER,'/yes');w.run(300);
 w.box().__thornswoodSocial.nearTick();
-yes('invisibility also hides nearby name tags',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===1);
+const marks=()=>((w.row(ADMIN).thornswoodPartyAt||{}).m||[]).map(r=>r.a);
+yes('a party member is on the party\'s map and compass markers',marks().includes(TESTER.toString(16)));
+ask(TESTER,'/invisible on');
+w.box().__thornswoodSocial.nearTick();
+yes('invisibility takes them off the party\'s markers too',!marks().includes(TESTER.toString(16)));
+yes('invisibility takes them off the near list, so no name tag and no look prompt',!(TESTER.toString(16) in w.row(ADMIN).thornswoodNear.w));
 ask(TESTER,'/invisible off');w.box().__thornswoodSocial.nearTick();
-yes('ordinary name visibility returns when the mode ends',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===0);
+yes('they are back on the near list, name shown, when the mode ends',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===0);
 assert.equal(typeof w.box().__thornswoodStaff.authorizeTool,'function');
 t.done(w);

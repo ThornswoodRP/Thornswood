@@ -69,7 +69,10 @@ Yes '  and says it is version 1' ([int]$doc.version -eq 1)
 $map = $null
 Yes 'Get-ShipShippedNotOurs reads it' ((Refusal { $script:map = Get-ShipShippedNotOurs }) -eq '')
 $map = Get-ShipShippedNotOurs
-Yes '  every file, another author''s by Ship-Rules' ($map.Count -eq 165)
+# 30 travel clothes of the record are built in the ship root and shipped since
+# 14 Dec 2026 (#4571): the release's file takes their path, so none is gone.
+$builtNow = @($rows | Where-Object { Test-ShipGenerated $_.Name })
+Yes ('  every file another author''s by Ship-Rules, but the {0} built and shipped now' -f $builtNow.Count) ($builtNow.Count -eq 30 -and $map.Count -eq 135 -and -not @($builtNow | Where-Object { $map.Contains($_.Name) }).Count)
 Yes '  none of them Bethesda''s, one machine''s own or a backup' (-not @($map.Keys | Where-Object { (Test-ShipBethesda $_) -or (Test-ShipOneMachine $_) -or (Test-ShipBackup $_) }).Count)
 Yes '  each at a lowercase sha256' (-not @($map.Values | Where-Object { $_ -cnotmatch '^[0-9a-f]{64}$' }).Count)
 foreach ($k in 'Data\Scripts\IED.pex', 'Data\Scripts\MCM.pex', 'Data\Scripts\MCM_ConfigBase.pex',
@@ -141,13 +144,13 @@ if ($block) {
     $now = @{ 'Data\Platform\UI\index.html' = '1:aa'; 'Data\Scripts\MCM.pex' = '1155:' + ('cd' * 32) }
     $gone = @{ 'Data\Scripts\IED.pex' = 'always'; 'Data\Interface\racesex_menu.swf' = 'removed'; 'Data\meshes\old.nif' = 'removed' }
     Invoke-Expression $block
-    Yes 'every file goes into the record as gone' (@($map.Keys | Where-Object { $gone.ContainsKey($_) -or $now.ContainsKey($_) -or $_ -eq 'Data\Scripts\IED.pex' }).Count -eq 165)
+    Yes 'every file goes into the record as gone' (@($map.Keys | Where-Object { $gone.ContainsKey($_) -or $now.ContainsKey($_) -or $_ -eq 'Data\Scripts\IED.pex' }).Count -eq 135)
     Yes '  at the sha256 we shipped' ($gone['Data\Scripts\MCM_ConfigBase.pex'] -eq '0bf7f4e533da9e784dad8f70fadac99f5830e9a70a4ec6489e5679f489ea7d85')
     Yes '  a removed entry for one becomes its sha256, so only those bytes are taken out' ($gone['Data\Interface\racesex_menu.swf'] -eq 'ab3901335a28bbe53b360ce73be4dee5e74190c1efbb447ce22004f0638280e9')
     Yes '  except a file this release ships, which is its own again' (-not $gone.ContainsKey('Data\Scripts\MCM.pex'))
     Yes '  and one Ship-Rules deletes everywhere stays always' ($gone['Data\Scripts\IED.pex'] -eq 'always')
-    # 165 of the record, less the one the release ships, plus the one that was there.
-    Yes '  and nothing else on the list moves' ($gone['Data\meshes\old.nif'] -eq 'removed' -and $gone.Count -eq 165)
+    # 135 of the record, less the one the release ships, plus the one that was there.
+    Yes '  and nothing else on the list moves' ($gone['Data\meshes\old.nif'] -eq 'removed' -and $gone.Count -eq 135)
 
     function Die($m) { throw "STOP $m" }
     foreach ($k in @($gone.Keys)) { $now[':gone:' + $k] = [string]$gone[$k] }
@@ -161,7 +164,7 @@ if ($block) {
 # ---- 4. the launcher -----------------------------------------------------------
 $sync = Get-Content -LiteralPath $SyncPath -Raw
 Yes 'the launcher reads a sha256 gone entry' ($sync -match 'bool byHash = IsSha\(g\.Value\);')
-Yes '  leaves it when Vortex deploys the path' ($sync -match 'if \(!always\)\s*\{\s*if \(deployed == null\) deployed = DeployedNow\(cfg\);\s*if \(deployed\.Contains\(rel\)\) \{ shared\+\+; continue; \}')
+Yes '  leaves it when Vortex deploys the path and the file there is Vortex''s own copy (#8252)' ($sync -match 'if \(!always\)\s*\{\s*if \(deployed == null\)\s*\{\s*deployed = DeployedNow\(cfg\);[^}]*\}\s*if \(deployed\.Contains\(rel\)\)\s*\{\s*if \(OwnGame\.VortexsOwn\(deploysFrom, rel, full\)\) \{ shared\+\+; continue; \}\s*overVortex = true;')
 Yes '  and deletes it only while the bytes match' ($sync -match 'if \(!string\.Equals\(Sha256\(full\), g\.Value, StringComparison\.OrdinalIgnoreCase\)\)\s*continue;')
 
 $leaks = Get-Content -LiteralPath (Join-Path $Repo 'launcher\app\Leaks.cs') -Raw

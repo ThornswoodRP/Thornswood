@@ -3,7 +3,10 @@
 # earlier release shipped lists it as gone with its sha256, so installs lose
 # our copy and keep the collection's. Patrick, 17 Oct, relayed by Smeagle:
 # Immersive Armors is used as-is through the collection and nothing built from
-# it is redistributed. No game folder needed; a second or two.
+# it is redistributed. That hold was released on 14 Dec 2026 (#4571), when its
+# authors said yes to Patrick and its outfits are built and shipped with the
+# rest; the list and its rules stay for the next. No game folder needed; a
+# second or two.
 $env:THORNSWOOD_HARNESS = '1'
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Windows.ps1')
@@ -23,33 +26,31 @@ function Refuses([string]$what, [scriptblock]$do, [string]$like = '*') {
 
 $list = Join-Path $Repo 'scripts\release\permission-held.txt'
 Yes 'the permission hold list is beside Ship-Rules' (Test-Path -LiteralPath $list)
-Yes ('  it holds something ({0})' -f @($ShipPermissionHeld).Count) (@($ShipPermissionHeld).Count -gt 0)
+Yes ('  it reads, holding nothing since 14 Dec 2026 ({0})' -f @($ShipPermissionHeld).Count) (@($ShipPermissionHeld).Count -eq 0)
 Yes '  every hold names the issue that carries its question' (@($ShipPermissionHeld | Where-Object { $_.Reason -notmatch '#\d+' }).Count -eq 0)
 $text = [IO.File]::ReadAllText($list)
 Yes '  and the list says how a hold is released' ($text -match 'TO RELEASE A HOLD' -and $text -match 'asset-provenance')
 
-# The Bosmer armour: held as a folder.
+# The Bosmer armour: released, and its BodySlide outfits ship as ours with
+# the rest of Immersive Armors' (records\generated-outfits.txt).
 $folder = 'Data\meshes\armor\bosmerarmormaty743\'
-Yes 'the Bosmer armour folder is held, for #2454, on Patrick''s ruling' (@($ShipPermissionHeld | Where-Object { $_.Path -ieq $folder -and $_.Reason -match '#2454' -and $_.Reason -match 'as-is through the collection' }).Count -eq 1)
+$text2 = $text
+Yes 'the Bosmer armour folder is no longer held, and the list says when and why' (@($ShipPermissionHeld | Where-Object { $_.Path -ieq $folder }).Count -eq 0 -and $text2 -match 'Released 14 Dec 2026 \(#4571\)')
 
-# Its 18 .tri morphs, as the published records of 12 and 17 Oct name them,
-# leave the next pack.
-# On main they are still lines of built-until-1259.txt (no file is deleted);
-# #2454 takes them off that list. Either way none of them ships.
+# Its 18 .tri morphs, as the published records of 12 and 17 Oct name them, are
+# still never ours: no build makes a morph file, and no list names one.
 $morphs = @('1stpersonarmortorso.tri', 'boots.tri', 'bracers.tri', 'bracersengravedf.tri', 'cape\fullcape.tri',
     'cape\fullcapef.tri', 'cape\shouldercape.tri', 'cape\shouldercapef.tri', 'cape\shoulderengravedcapef.tri',
     'metalglovesm.tri', 'torso.tri', 'torsofengraved.tri', 'torsometal.tri', 'wildhunt\huntbootsm.tri',
     'wildhunt\huntfemaletorsolight.tri', 'wildhunt\huntgloves.tri', 'wildhunt\huntlightglovesf.tri', 'wildhunt\hunttorso.tri') | ForEach-Object { $folder + $_ }
-$tri = @($ShipBuiltUntil1259 | Where-Object { $_ -like ($folder + '*') })
-Yes ('built-until-1259.txt lists all 18 Bosmer morphs, or none once #2454 drops them ({0})' -f $tri.Count) ($tri.Count -eq 0 -or ($tri.Count -eq 18 -and @($morphs | Where-Object { -not $ShipBuiltUntil1259.Contains($_) }).Count -eq 0))
-Yes '  none of the 18 is ours while held' (@($morphs | Where-Object { Test-ShipOurs $_ }).Count -eq 0)
+Yes '  none of the 18 morphs is ours' (@($morphs | Where-Object { Test-ShipOurs $_ }).Count -eq 0)
 Yes '  every one is left out of packs and the installer' (@($morphs | Where-Object { -not (Test-ShipNotOurs $_) }).Count -eq 0)
-Yes '  and with forward slashes, as a zip or git path' ((Test-ShipPermissionHeld 'Data/meshes/armor/bosmerarmormaty743/boots.tri') -and (Test-ShipNotOurs 'Data/meshes/armor/bosmerarmormaty743/boots.tri'))
-Yes '  held whatever the collection revision' ((Test-ShipNotOurs ($folder + 'torso.tri') 1) -and (Test-ShipNotOurs ($folder + 'torso.tri') 99))
+Yes '  and with forward slashes, as a zip or git path' (Test-ShipNotOurs 'Data/meshes/armor/bosmerarmormaty743/boots.tri')
+Yes '  whatever the collection revision' ((Test-ShipNotOurs ($folder + 'torso.tri') 1) -and (Test-ShipNotOurs ($folder + 'torso.tri') 99))
 
-# Nothing built from its BodySlide sets ships either, should any appear.
+# What its BodySlide sets build ships, as listed.
 foreach ($n in 'torsof_0.nif', 'torsofengraved_1.nif', 'bracersf_0.nif', 'metalglovesf_1.nif', 'cape\fullcapef_0.nif', 'cape\shoulderengravedcapef_1.nif') {
-    Yes "  a built $n would not ship" ((Test-ShipNotOurs ($folder + $n)) -and -not (Test-ShipOurs ($folder + $n)))
+    Yes "  a built $n ships as ours" ((Test-ShipOurs ($folder + $n)) -and -not (Test-ShipNotOurs ($folder + $n)))
 }
 
 # Nothing else changes.
@@ -89,7 +90,7 @@ try {
 
     # Releasing a hold (only on a new ruling): the same list without its line.
     # Shown on a path another list calls ours (a travel clothes mesh, on
-    # built-until-1259.txt): held, it does not ship; its line out, it ships.
+    # records\generated-outfits.txt): held, it does not ship; its line out, it ships.
     $ours = 'Data\meshes\armor\travel clothes\beltedrobe\1beltedrobef_0.nif'
     [IO.File]::WriteAllText($p, "Data\meshes\armor\travel clothes\beltedrobe\  #2454 a hold made for this check`r`n")
     $script:ShipPermissionHeld = @(Read-ShipPermissionHeld $p)
@@ -101,7 +102,7 @@ try {
     $script:ShipPermissionHeld = $saved
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-Yes 'and the real holds are back after the check' (Test-ShipNotOurs ($folder + 'boots.tri'))
+Yes 'and the real holds are back after the check' (@($ShipPermissionHeld).Count -eq @($saved).Count -and (Test-ShipOurs ($folder + 'torsof_0.nif')))
 
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
 if ($fail) { exit 1 }

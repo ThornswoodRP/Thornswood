@@ -84,8 +84,8 @@ function server(name, register) {
 function start(dir) {
   const clock = { now: 1000000 };
   const who = { online: [ACT.a, ACT.b, ACT.c] };
-  const store = {}, logged = [], told = [];
-  const delivery = { fail: false };
+  const store = {}, logged = [], told = [], attempts = [], replies = [];
+  const accepted = new Set();
   function put(id, k, v) { (store[id] = store[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
   put(ACT.a, 'inventory', { entries: [{ baseId: IRON, count: 40, name: 'Iron Ingot' }, { baseId: GOLD, count: 100 }, { baseId: SALT, count: 40, name: 'Salt' }] });
   put(ACT.b, 'inventory', { entries: [] });
@@ -107,9 +107,18 @@ function start(dir) {
     kindIsContainer: function (desc) { return desc === 'container'; },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
-    __thornswoodToProfile: function (pid, text) {
-      if (delivery.fail) { throw new Error('chat send failed'); }
-      told.push({ pid: pid, text: text });
+    __thornswoodToProfile: function (pid, text) { told.push({ pid, text }); },
+    sayTargeted: async function (actor, text, notice) {
+      const pid = PID[actor];
+      const key = JSON.stringify([pid, notice.stream, notice.seq]);
+      attempts.push(key);
+      if (accepted.has(key)) return 'accepted';
+      const reply = replies.length ? await replies.shift() : 'accepted';
+      if (reply === 'accepted' || reply === 'lost_reply') {
+        accepted.add(key);
+        told.push({ pid, text });
+      }
+      return reply === 'lost_reply' ? 'unconfirmed' : reply;
     },
     mp: {
       ...PACK_IDS,
@@ -140,7 +149,7 @@ function start(dir) {
   const tc = box.__thornswoodTradeCarts;
   function inDir(fn) { process.chdir(dir); try { return fn(); } finally { process.chdir(back); } }
   return {
-    tc: tc, store: store, clock: clock, who: who, told: told, delivery: delivery,
+    tc: tc, store: store, clock: clock, who: who, told: told, attempts, replies,
     say: function (actor, line) { return inDir(function () { return tc.command(line.split(' '), actor, PID[actor]); }); },
     press: function (actor, ref) { return inDir(function () { return tc.activated(ref, actor, 'crate'); }); },
     near: function (actor) { return inDir(function () { return typeof tc.leftNear === 'function' ? tc.leftNear(actor) : null; }); },
@@ -155,6 +164,7 @@ function start(dir) {
 function count(entries, base) { return entries.filter(function (e) { return e.baseId === base; }).reduce(function (n, e) { return n + e.count; }, 0); }
 function toldTo(w, pid) { return w.told.filter(function (t) { return t.pid === pid; }).map(function (t) { return t.text; }); }
 
+(async function run() {
 try {
   // ================================================================== M
   const roads = T.checkRoutes(ROADS);
@@ -213,24 +223,32 @@ try {
 
   // Brynja comes back.
   w.who.online = [ACT.a, ACT.b, ACT.c];
-  const beforeNotice = w.disk().cargo.holds['cart-1'].sailing.told;
-  w.delivery.fail = true;
-  const failedNotice = w.back(ACT.a);
-  yes('W8a a failed send leaves the notice pending', failedNotice === '' && toldTo(w, 5001).length === 0 &&
-      w.disk().cargo.holds['cart-1'].sailing.told === beforeNotice);
-  w.delivery.fail = false;
-  const said = w.back(ACT.a);
+  const cursor = () => w.disk().cargo.holds['cart-1'].sailing.told;
+  const before = cursor();
+  let finishFirst;
+  w.replies.push(new Promise(resolve => { finishFirst = resolve; }), 'lost_reply');
+  const first = w.back(ACT.a);
+  await w.back(ACT.a);
+  yes('W7a an outstanding handoff does not start a second send', w.attempts.length === 1 && cursor() === before);
+  finishFirst('send_failed');
+  await first;
+  yes('W7b a failed socket write leaves the cursor pending', w.attempts.length === 1 && cursor() === before && toldTo(w, 5001).length === 0);
+  await w.back(ACT.a);
+  yes('W7c a lost confirmation leaves the cursor pending', w.attempts.length === 2 && cursor() === before && toldTo(w, 5001).length === 1);
+  const said = await w.back(ACT.a);
+  yes('W7d the same notice confirms without another line', w.attempts.length === 3 && new Set(w.attempts).size === 1 && cursor() > before);
   yes('W8 back in the world, the driver is told what was taken, and that they can drive on (' + said + ')',
       typeof said === 'string' && /While you were away/.test(said) && /3 Iron Ingot/.test(said) && /Riften stables/.test(said) &&
       toldTo(w, 5001).length === 1 && toldTo(w, 5001)[0] === said);
-  yes('W9 and only once', w.back(ACT.a) === '' && toldTo(w, 5001).length === 1);
+  yes('W9 and only once', (await w.back(ACT.a)) === '' && toldTo(w, 5001).length === 1);
   yes('W10 once back, the cart is with its driver again and not listed as left', Array.isArray(w.near(ACT.b)) && w.near(ACT.b).length === 0);
   w.say(ACT.c, '/cart raid ' + ACT.a.toString(16));
   w.at(ACT.c, [20200, 0, 0]);
   w.say(ACT.c, '/cart raid ' + ACT.a.toString(16));
   w.say(ACT.c, '/cart take cart-1 1 1');
+  await new Promise(resolve => setImmediate(resolve));
   yes('W11 a raid on a driver in the world is told at once', toldTo(w, 5001).length === 2 && /^Somebody takes 1 /.test(toldTo(w, 5001)[1]));
-  yes('W12 and not told again', w.back(ACT.a) === '' && toldTo(w, 5001).length === 2);
+  yes('W12 and not told again', (await w.back(ACT.a)) === '' && toldTo(w, 5001).length === 2);
   w.clock.now = 1000000 + 30 * MIN;
   w.at(ACT.a, [50010, 0, 0]);
   w.press(ACT.a, CRATE.riften);
@@ -251,3 +269,4 @@ try {
 } finally {
   done();
 }
+})();

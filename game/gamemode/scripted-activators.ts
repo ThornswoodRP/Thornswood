@@ -2723,6 +2723,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     log('came in: the press by', casterRefrId.toString(16), 'was not written:', e);
   }
   /*
+    A BUILT DUNGEON'S CHEST (the dungeons block, the Server Mechanics
+    package). Before the spoils block: a chest picked for a draft is taken
+    by the press, and a reward chest stays shut until its run is cleared.
+    Only for a person; a press it cannot read goes on.
+  */
+  const builtDungeons = globalThis.__thornswoodDungeons;
+  if (builtDungeons && builtDungeons.pressed && casterRefrId) {
+    let heldBy = '';
+    try { heldBy = builtDungeons.pressed(casterRefrId, refrId); } catch (e) {
+      log('the built dungeon chest at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      heldBy = '';
+    }
+    if (heldBy) return false;
+  }
+  /*
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press
@@ -3045,6 +3060,15 @@ const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(
 const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 // The lever in Geirmund's Hall that opens the hidden way out (#8607).
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
+// Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
+const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 (function serverFirstBases() {
   const ids = [];
@@ -3062,7 +3086,7 @@ const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 

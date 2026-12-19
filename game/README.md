@@ -131,6 +131,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `merchant-ranked-quests.json` | by hand |
 | `merchant-roster.json` | by hand |
 | `merchant-scarce-fishing.json` | by hand |
+| `mod-settings.json` | by hand |
 | `property-word.json` | by hand |
 | `quest-content.json` | by hand |
 | `stations.json` | by hand |
@@ -140,6 +141,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
+| `dwemer-wreckage.json` | `scripts\dev\Measure-DwemerWreckage.js --data <Data> --plugins <plugins.txt> --out game\data\dwemer-wreckage.json` |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |

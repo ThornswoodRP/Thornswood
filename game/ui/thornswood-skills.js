@@ -240,6 +240,8 @@
       /office grant <pid> (Grant, at a free building, #6894) and
       /board move <hold>. The answers come back in the chat,
       and the page is written again.
+      This panel no longer draws it: since 14 Dec 2026 it is the Esc menu's
+      Office tab (thornswood-menu.js), and setData hands it there.
 */
 
 (function () {
@@ -475,22 +477,12 @@
       rows: []
     },
     /*
-      The offices (#1638). Who holds what, and what is at the door, are the
-      server's, under mine.officePage; this is the title
-      and the one sentence over the page.
-    */
-    /*
       The Body page (#1631). The numbers are the server's, under mine.body;
       this is the title and the sentence over the page.
     */
     body: {
       title: 'Body',
       lead: 'Hunger, thirst, rest and warmth, as the server counts them, and why your warmth is what it is. The four bars at the bottom left show the same meters as you play.',
-      rows: []
-    },
-    office: {
-      title: 'Office',
-      lead: 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the cells of their hold\'s jail. The Court, the Guards, the Steward and the Jarl take anything out of their hold\'s drop box. Staff hold no office, but end a claim and set the rent at any door, raise a rank, check a stuck recipe and give back a lost item, and each press is logged for staff.',
       rows: []
     },
     home: {
@@ -777,7 +769,7 @@
     '#ts-skills .card .act{flex:0 0 auto;margin-left:auto;border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;',
     'font-size:12px;white-space:nowrap;cursor:pointer}',
     '#ts-skills .card .act.armed{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
-    // The Office page (#1638): its rows are guest rows, and these wrap.
+    // The Office tab (#1638): its rows are guest rows, and these wrap.
     '#ts-skills .card .guest.wrap{flex-wrap:wrap;gap:8px}',
     '#ts-skills .card .guest .who{flex:1;min-width:160px}',
     '#ts-skills .card .guest .dim{color:rgba(217,207,180,.7)}',
@@ -1396,12 +1388,6 @@
     return 'Burning';
   }
 
-  /* The Office page (#1638): the server's, under mine.officePage, or null for somebody with no office. */
-  function officePage() {
-    var got = mine && mine.officePage;
-    if (!got || typeof got !== 'object' || Array.isArray(got)) return null;
-    return got;
-  }
   /* When a semester opens, as a time on this machine's clock: today, tomorrow, or the date. */
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
                 'September', 'October', 'November', 'December'];
@@ -1743,8 +1729,6 @@
     // Nothing on the property page is picked, marked or sent either. It is a
     // list of what is already true.
     if (section === 'property') return 0;
-    // The Office page is buttons beside what is true; nothing is marked.
-    if (section === 'office') return 0;
     // The Body page is what is true, and one button to read it again.
     if (section === 'body') return 0;
     // The Alchemy journal is what is true, and nothing on it is sent.
@@ -1812,12 +1796,13 @@
     What the open page is drawn from, where that is less than all of the
     view (#4475). The body was rebuilt whenever anything in the view moved,
     the Body page's meters among them, which come new with every write, so
-    the rent being typed on the Office page and the terms being written on
-    Contracts went with it, focus and all. These two pages have fields to type in and read one part of the
-    view each, so they are rebuilt only when that part moves. Every other
-    page is keyed on the whole view, as before.
+    the terms being written on Contracts went with it, focus and all. That
+    page has fields to type in and reads one part of the view, so it is
+    rebuilt only when that part moves. Every other page is keyed on the
+    whole view, as before. (The Office tab, the other one, is the Esc
+    menu's Office tab since 14 Dec 2026: thornswood-menu.js.)
   */
-  var PAGE_READS = { office: ['officePage'], contracts: ['contracts'] };
+  var PAGE_READS = { contracts: ['contracts'] };
   var drawnPage = '';
   function pageKey(key) {
     var reads = PAGE_READS[section];
@@ -1855,8 +1840,6 @@
     // for somebody a Master mage taught: the server sends it to anybody
     // magic is open to, and never while creating.
     if (!creating() && collegeView()) sections.splice(sections.indexOf('spells') + 1 || 1, 0, 'college');
-    // The offices (#1638), for a character that holds one or may take one:
-    // the server sends the page to them and nobody else, never while creating.
     // The Body page (#1631), after the tree: the server sends it to anybody
     // in the world, and never while creating.
     /*
@@ -1870,7 +1853,6 @@
     if (!creating() && bodyView()) sections.push('body');
     // The Alchemy journal (#3142), after Body: only once something was eaten or brewed.
     if (!creating() && alchemyView()) sections.push('alchemy');
-    if (!creating() && officePage()) sections.push('office');
     /*
       Property, last, and only once there is something on it. Patrick,
       21 September: "once they claim a house or have a key to a house a property
@@ -2048,20 +2030,6 @@
       var bw = bodyWorries(bv);
       return bw.length ? { t: bw.join(', '), c: 'need' } : { t: 'fine', c: 'set' };
     }
-    if (sec === 'office') {
-      // The offices are Discord roles (#2551): the first one held names the row.
-      var ov = officePage() || {};
-      var first = function (list) { return (Array.isArray(list) && list.length) ? String(list[0].where || list[0].hold) : ''; };
-      if (first(ov.jarls)) return { t: 'Jarl of ' + first(ov.jarls), c: 'set' };
-      if (first(ov.clash)) return { t: 'Jarl of ' + first(ov.clash) + ', held twice', c: 'need' };
-      if (first(ov.stewardOf)) return { t: 'Steward of ' + first(ov.stewardOf), c: 'set' };
-      if (first(ov.courtOf)) return { t: first(ov.courtOf) + ' Court', c: 'set' };
-      if (first(ov.guardOf)) return { t: 'Guard of ' + first(ov.guardOf), c: 'set' };
-      if (Array.isArray(ov.toHold) && ov.toHold.length) return { t: String(ov.toHold[0].role) + ', not held here', c: 'need' };
-      // Staff hold no office, and settle any building as staff (#2551).
-      if (ov.staff) return { t: 'staff, at any door', c: 'set' };
-      return { t: 'an office', c: 'set' };
-    }
     if (sec === 'staff') {
       var sl = staffLeft();
       var sm = markedStaffDescs().length;
@@ -2125,7 +2093,6 @@
   }
 
   function drawBody() {
-    resetOfficeArm();
     elBody.textContent = '';
     progRows = [];   // whatever was on the page is gone with it
     progBars = [];
@@ -2162,7 +2129,6 @@
     else if (section === 'recipes') drawRecipes();
     else if (section === 'guides') drawGuides();
     else if (section === 'property') drawProperty();
-    else if (section === 'office') drawOffice();
     else if (section === 'body') drawNeeds();
     else if (section === 'alchemy') drawAlchemy();
     else if (section === 'contracts') drawContracts();
@@ -2727,564 +2693,6 @@
   }
 
   /*
-    THE OFFICE PAGE (#1638).
-
-    Patrick, 4 Oct: no commands for things people do, and a Jarl and a
-    steward are people. So the offices are buttons here, for anybody who
-    holds one: the Jarl names and removes their hold's Court, Steward and
-    Guards by picking somebody in the world, and a steward has Evict and the
-    rent at the door they just opened, and their hold's board moved to where
-    they stand. A steward no longer marks a container as a hold's box: the
-    drop box on the board is the only one (#2298, Patrick, 15 Oct).
-
-    THE OFFICES ARE DISCORD ROLES (#2551). Patrick, 15 Oct: a Jarl's hold is
-    their "Jarl of <Hold>" role, and the Court, Steward and Guards are roles
-    the Jarl gives. Nothing here takes an office or picks a hold. Name and
-    Remove send /office <court|steward|guard> <hold> <id> (or -<id>); the
-    server asks the site, the bot's account sets the role in Discord, and the
-    page is written again once the game has read it back.
-
-    EVERYTHING ON IT IS THE SERVER'S. Who holds what, who is in the world,
-    the door are mine.officePage, and each button sends
-    the server's own line through the chat line every panel uses, the way
-    the property page's Stop does. The server checks it all again and
-    answers in the chat, and writes the page again.
-
-    A PERSON IS PICKED, NOT TYPED. Two characters can share a name, so a row
-    carries the profile id the server sent with the name, and Name sends that
-    id. The id is shown, small, so two of one name can be told apart.
-
-    THE ONES THAT CANNOT BE PUT BACK ASK TWICE. Evict ends somebody's claim
-    and moving a board leaves it wherever the steward is standing, so the
-    first press says what a second press does, and the second sends it.
-  */
-  function officeSay(line) {
-    if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
-    status = 'Sent. The server answers in the chat.'; statusKind = '';
-    drawFoot();
-  }
-
-  /*
-    THE COMPANY'S TERMS, FOR STAFF (#512, #2695, Patrick, 18 Oct): the server
-    proposes, staff confirm. The terms in force, the proposal waiting with
-    each change, who proposed it and when, and every term to set and
-    propose. Confirm asks twice. Everything here is the server's, under
-    officePage.company, and the server checks staff again on every line.
-  */
-  function officeCompany(c) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The company\'s terms'));
-    var fields = Array.isArray(c && c.fields) ? c.fields : [];
-    card.appendChild(el('div', 'desc', (c && c.changed)
-      ? 'Last changed ' + whenOpens(Number(c.changed.at) || 0) + '. Who changed it is in the staff log.'
-      : 'These are the terms the company shipped with.'));
-    var p = c && c.pending;
-    if (p) {
-      var list = (Array.isArray(p.changes) ? p.changes : []).map(function (ch) {
-        return String(ch.label || ch.term) + ' from ' + String(ch.from) + ' to ' + String(ch.to);
-      }).join('; ');
-      officeRow(card, 'Proposed: ' + list, (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-        officeButton('Confirm', '/companyterms confirm ' + String(Number(p.at) || 0), 'Press again to change the company\'s terms'),
-        officeButton('Drop', '/companyterms drop ' + String(Number(p.at) || 0))
-      ]);
-      var keep = Number(p.openHaulsKeepTerms) || 0;
-      card.appendChild(el('div', 'desc', keep + (keep === 1 ? ' open haul keeps' : ' open hauls keep') +
-        ' the terms it was posted under.'));
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
-    }
-    var inputs = [];
-    fields.forEach(function (f) {
-      if (!f || typeof f.key !== 'string') return;
-      var box;
-      if (f.kind === 'choice') {
-        box = document.createElement('select');
-        (Array.isArray(f.choices) ? f.choices : []).forEach(function (ch) {
-          var opt = document.createElement('option');
-          opt.value = String(ch);
-          opt.textContent = String(ch);
-          if (String(ch) === String(f.value)) opt.selected = true;
-          box.appendChild(opt);
-        });
-      } else {
-        box = document.createElement('input');
-        box.value = String(f.value);
-        box.placeholder = f.kind === 'percent' ? 'percent' : 'gold';
-      }
-      box.setAttribute('aria-label', String(f.label || f.key));
-      inputs.push({ f: f, box: box });
-      officeRow(card, String(f.label || f.key), f.kind === 'percent' ? String(f.value) + '%' : String(f.value), [box]);
-    });
-    var send = officeButton('Propose', function () {
-      var pairs = [];
-      for (var i = 0; i < inputs.length; i++) {
-        var f = inputs[i].f;
-        var v = String(inputs[i].box.value || '').trim();
-        if (f.kind !== 'choice' && !/^\d+$/.test(v)) {
-          status = String(f.label || f.key) + ' is a whole number.'; statusKind = 'no';
-          drawFoot();
-          return '';
-        }
-        if (v !== String(f.value)) pairs.push(f.key + '=' + v);
-      }
-      if (!pairs.length) {
-        status = 'Change a term first. Those are the terms in force.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/companyterms propose ' + pairs.join(' ');
-    });
-    officeRow(card, '', '', [send]);
-    card.appendChild(el('div', 'desc', 'The terms change only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name. Hauls already posted keep the terms they were posted under.'));
-    return card;
-  }
-
-  var OFFICE_ARM_MS = 5000;
-  var officeArmed = null;
-  function resetOfficeArm() {
-    if (officeArmed) { officeArmed.button.textContent = officeArmed.text; }
-    officeArmed = null;
-  }
-
-  /* Only one Office action may await its second press, for five seconds. */
-  function officeButton(text, line, twice) {
-    var b = el('button', 'stop', text);
-    b.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var again = officeArmed && officeArmed.button === b && Date.now() < officeArmed.until;
-      resetOfficeArm();
-      if (twice && !again) {
-        var armed = { button: b, text: text, until: Date.now() + OFFICE_ARM_MS };
-        officeArmed = armed;
-        b.textContent = twice;
-        setTimeout(function () { if (officeArmed === armed) resetOfficeArm(); }, OFFICE_ARM_MS);
-        return;
-      }
-      var said = typeof line === 'function' ? line() : line;
-      if (said) officeSay(said);
-    };
-    return b;
-  }
-
-  function officeRow(card, who, extra, buttons) {
-    var row = el('div', 'guest wrap');
-    var name = el('span', 'who', who);
-    if (extra) name.appendChild(el('span', 'dim', ' ' + extra));
-    row.appendChild(name);
-    (buttons || []).forEach(function (b) { row.appendChild(b); });
-    card.appendChild(row);
-    return row;
-  }
-
-  /* A card saying an office this person holds, and what it lets them do. */
-  function officeHeld(wrap, title, desc) {
-    var card = el('div', 'card mine');
-    var head = el('div', 'name', title);
-    head.appendChild(el('span', 'tag', 'held'));
-    card.appendChild(head);
-    card.appendChild(el('div', 'desc', desc));
-    wrap.appendChild(card);
-    return card;
-  }
-
-  /*
-    One office of the Jarl's hold: who holds it, with Remove, and the people
-    in the world who do not, with Name. Remove takes the role in Discord, so
-    it asks twice.
-  */
-  function officeGiven(wrap, hold, office, o) {
-    var card = el('div', 'card');
-    var role = String(o.role || office);
-    card.appendChild(el('div', 'name', role));
-    var holders = Array.isArray(o.holders) ? o.holders : [];
-    if (!holders.length) card.appendChild(el('div', 'inn', 'Nobody holds it.'));
-    holders.forEach(function (w) {
-      var pid = Number(w.pid) || 0;
-      // The character that holds it (#2551), or an account whose role gives it and none of whose characters holds it yet.
-      var who = w.name ? String(w.name) : (w.was ? String(w.was) : 'Profile ' + pid);
-      var extra = w.chosen === false ? 'no character holds it yet' : (w.name ? 'profile ' + pid : 'not in the world now');
-      officeRow(card, who, extra,
-        [officeButton('Remove', '/office ' + office + ' ' + hold + ' -' + pid, 'Press again to take ' + role + ' back')]);
-    });
-    var people = Array.isArray(o.people) ? o.people : [];
-    card.appendChild(el('div', 'inn', people.length
-      ? 'Name somebody from the people in the world now:'
-      : 'Everybody in the world now holds it already, or nobody is in the world to name.'));
-    people.forEach(function (p) {
-      var pid = Number(p.pid) || 0;
-      officeRow(card, String(p.name || 'somebody'), 'profile ' + pid,
-        [officeButton('Name', '/office ' + office + ' ' + hold + ' ' + pid)]);
-    });
-    wrap.appendChild(card);
-  }
-
-  function drawOffice() {
-    var o = officePage();
-    if (!o) return;
-    var wrap = el('div', 'cards');
-    var list = function (x) { return Array.isArray(x) ? x : []; };
-    var town = function (h) { return String((h && (h.where || h.hold)) || ''); };
-
-    // The Jarl of a hold (#2551): from their Jarl role, with its three offices.
-    list(o.jarls).forEach(function (j) {
-      var where = town(j);
-      officeHeld(wrap, 'Jarl of ' + where, 'This character is Jarl of ' + where + ', by your Discord role. You name and ' +
-        'remove its Court, its Steward and its Guards here, and the same roles change in Discord. The office is ' +
-        'this character\'s; your other characters are ordinary.');
-      var offices = (j && j.offices) || {};
-      ['court', 'steward', 'guard'].forEach(function (k) {
-        if (offices[k]) officeGiven(wrap, String(j.hold), k, offices[k]);
-      });
-    });
-
-    // An office this account's role gives that this character does not hold
-    // (#2551, Patrick, 16 Oct: an office is one character's). Hold it here.
-    list(o.toHold).forEach(function (t) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', String(t.role || t.office)));
-      card.appendChild(el('div', 'desc', (t.by
-        ? 'Your account holds the ' + String(t.role) + ' role, and ' + String(t.by) + ', another of your characters, holds the office.'
-        : 'Your account holds the ' + String(t.role) + ' role, and none of your characters holds the office yet.') +
-        ' One character holds it. Press Hold it here to make it this one.'));
-      officeRow(card, '', '', [officeButton('Hold it here', '/office hold ' + String(t.office) + ' ' + String(t.hold),
-        'Press again to hold ' + String(t.role) + ' with this character')]);
-      wrap.appendChild(card);
-    });
-
-    // A Jarl role another account holds too: neither acts (Patrick, 15 Oct).
-    list(o.clash).forEach(function (c) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', 'Jarl of ' + town(c) + ', held twice'));
-      card.appendChild(el('div', 'desc', 'Another Discord account holds the Jarl of ' + town(c) + ' role too, so neither ' +
-        'of you acts as Jarl until staff take it from all but one. Staff have been told.'));
-      wrap.appendChild(card);
-    });
-
-    list(o.stewardOf).forEach(function (h) {
-      officeHeld(wrap, 'Steward of ' + town(h), 'The Jarl of ' + town(h) + ' made you its Steward. You end claims and ' +
-        'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
-    });
-    list(o.courtOf).forEach(function (h) {
-      officeHeld(wrap, town(h) + ' Court', 'The Jarl of ' + town(h) + ' named you to its Court. You take anything ' +
-        'out of ' + town(h) + '\'s drop box and read its records.');
-    });
-    list(o.guardOf).forEach(function (h) {
-      officeHeld(wrap, 'Guard of ' + town(h), 'The Jarl of ' + town(h) + ' named you a guard. Every cell of ' +
-        String(h.jail || 'the jail') + ' opens for you, and the lock key at a cell door locks or unlocks it for ' +
-        'everybody else. At ' + town(h) + '\'s notice board you can take down any post, and you take anything out ' +
-        'of its drop box.');
-    });
-
-    // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff) {
-      officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
-        'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
-        'staff log with your name.');
-    }
-    // Where the world is, for staff (#513): propose, confirm and drop a move.
-    if (o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || o.staff) wrap.appendChild(officeDoor(o.door));
-    // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (o.ships) wrap.appendChild(officeShips());
-    // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (o.carts) wrap.appendChild(officeCarts());
-    if (o.steward) wrap.appendChild(officeBoards(o.boards));
-    // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (o.company) wrap.appendChild(officeCompany(o.company));
-    // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (o.craft) officeCraft(wrap, o.craft);
-    elBody.appendChild(wrap);
-  }
-
-  /*
-    THE CRAFTING TOOLS, FOR STAFF (#3167, Patrick, 22 Oct: on the Office
-    page, not commands). Pick somebody in the world, then their ranks with
-    Raise, a recipe check that says why a recipe is stuck, and Give back.
-    Everything here is the server's, under officePage.craft, and the server
-    checks staff again on every line. Raise and Give back ask twice, and
-    neither is offered on yourself: another staff member does it.
-  */
-  function officeCraft(wrap, c) {
-    var them = c && c.them;
-    var people = Array.isArray(c && c.people) ? c.people : [];
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', them ? 'Crafting: ' + String(them.name) : 'Crafting'));
-    if (!them) {
-      card.appendChild(el('div', 'desc', 'Pick somebody in the world to see their ranks, check a recipe they cannot ' +
-        'make, or give back something they lost. Every change goes in the staff log with your name.'));
-      if (!people.length) card.appendChild(el('div', 'inn', 'Nobody is in the world to pick.'));
-      people.forEach(function (p) {
-        officeRow(card, String(p.name || 'somebody'), 'profile ' + (Number(p.pid) || 0),
-          [officeButton('Pick', '/craftstaff pick ' + (Number(p.pid) || 0))]);
-      });
-      wrap.appendChild(card);
-      return;
-    }
-    var pid = Number(them.pid) || 0;
-    var who = String(them.name || 'them');
-    officeRow(card, 'Profile ' + pid, them.self ? 'you: check only, another staff member changes you' : '',
-      [officeButton('Pick somebody else', '/craftstaff pick -')]);
-    wrap.appendChild(card);
-
-    // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
-    var ranks = el('div', 'card');
-    ranks.appendChild(el('div', 'name', 'Ranks'));
-    var list = Array.isArray(them.ranks) ? them.ranks : [];
-    ranks.appendChild(el('div', 'desc', list.length
-      ? 'A raise is one rank, and gives what a rank always gives: a skill point, and a spell point for a mage\'s ' +
-        'school or an Enchanter\'s staff spells. Their count toward the next rank starts again at 0.'
-      : who + ' has no class, profession or school yet.'));
-    list.forEach(function (k) {
-      var name = String(k.name || k.key);
-      var rank = cap(k.rank);
-      var at = Number(k.need) > 0 ? rank + ', ' + (Number(k.work) || 0) + ' of ' + Number(k.need) + ' toward ' + cap(k.next || '') : rank;
-      var buttons = [];
-      if (k.next && !them.self) {
-        buttons.push(officeButton('Raise to ' + cap(k.next), '/craftstaff raise ' + pid + ' ' + String(k.key),
-          'Press again to make ' + who + ' ' + cap(k.next) + ' in ' + name));
-      }
-      var row = officeRow(ranks, name, at, buttons);
-      if (!k.next && k.why) row.appendChild(el('span', 'dim', ' ' + String(k.why) + '.'));
-    });
-    wrap.appendChild(ranks);
-
-    // A recipe: what the craft gate says, and what their game was handed.
-    var rc = el('div', 'card');
-    rc.appendChild(el('div', 'name', 'Owned recipes and kept smelts'));
-    rc.appendChild(el('div', 'desc', 'This check searches only profession-owned recipes and the kept smelting recipes. ' +
-      'Unowned recipes are outside this check. Type part of the name of what it makes. For a match, the server says whether ' + who +
-      ' may make it, and why not, and whether their game lists it.'));
-    var ask = document.createElement('input');
-    ask.setAttribute('aria-label', 'Owned recipe or kept smelt output name');
-    ask.placeholder = 'owned recipe output';
-    var check = officeButton('Check', function () {
-      var w = String(ask.value || '').trim();
-      if (!w) { status = 'Type part of the name of what the recipe makes.'; statusKind = 'no'; drawFoot(); return ''; }
-      return '/craftstaff recipe ' + pid + ' ' + w;
-    });
-    ask.onkeydown = function (ev) { if (ev && ev.key === 'Enter') check.onclick(ev); };
-    officeRow(rc, '', '', [ask, check]);
-    var ch = them.check;
-    if (ch) {
-      var rows = Array.isArray(ch.rows) ? ch.rows : [];
-      if (!rows.length) rc.appendChild(el('div', 'inn', 'This check found no owned recipe or kept smelt making ' + String(ch.want) + '. Unowned recipes are outside this check.'));
-      var stale = false;
-      rows.forEach(function (x) {
-        var what = x.half ? String(x.half) + (x.rank ? ', ' + cap(x.rank) : '') : '';
-        var said;
-        if (!x.may) said = String(x.why);
-        else if (x.stale) said = 'They may make it, but their game was handed it as one to leave off the benches.';
-        else if (x.asks) said = 'They may make it, and the server lists it. The game\'s own recipe asks for something first ' +
-          '(a perk, an item or a spell), so the bench leaves it out until they have that.';
-        else said = 'They may make it, and the server lists it for them.';
-        if (!x.may && x.stale) said += ' Their game still lists it, from an older answer.';
-        if (x.stale) stale = true;
-        var row = officeRow(rc, String(x.name), what, []);
-        row.appendChild(el('span', 'dim', ' ' + said));
-      });
-      if (ch.more) rc.appendChild(el('div', 'inn', 'More recipes than these match. Type more of the name.'));
-      if (stale) {
-        rc.appendChild(el('div', 'desc', 'Their game has an older answer than the craft gate gives now. Hand it the list, ' +
-          'and say in the dev channel what changed for them just before: nothing should leave it old.'));
-        officeRow(rc, '', '', [officeButton('Hand their game the list', '/craftstaff recipes ' + pid)]);
-      }
-    }
-    wrap.appendChild(rc);
-
-    // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
-    var gb = el('div', 'card');
-    gb.appendChild(el('div', 'name', 'Give back'));
-    gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
-      'the item, how many, and why: the reason goes in the staff log with your name, and ' + who + ' is told.'));
-    var item = document.createElement('input');
-    item.setAttribute('aria-label', 'Item to give back');
-    item.placeholder = 'item';
-    var count = document.createElement('input');
-    count.setAttribute('aria-label', 'Count to give back');
-    count.placeholder = 'how many';
-    var why = document.createElement('input');
-    why.setAttribute('aria-label', 'Reason for giving items back');
-    why.placeholder = 'why: what they lost, and how';
-    var give = officeButton('Give back', function () {
-      var n = Number(String(count.value || '').trim());
-      var thing = String(item.value || '').trim();
-      var because = String(why.value || '').replace(/\|/g, ' ').trim();
-      var no = !thing ? 'Name the item to give back.'
-        : (!(n > 0) || Math.floor(n) !== n || n > 1000) ? 'How many is a whole number from 1 to 1000.'
-        : !because ? 'Say why: what they lost, and how.' : '';
-      if (no) { status = no; statusKind = 'no'; drawFoot(); return ''; }
-      return '/craftstaff give ' + pid + ' ' + n + ' ' + thing.replace(/\|/g, ' ') + ' | ' + because;
-    }, 'Press again to give it back to ' + who);
-    officeRow(gb, '', '', [item, count]);
-    officeRow(gb, '', '', [why, give]);
-    wrap.appendChild(gb);
-  }
-
-  /* The trade ships' staff panel (#2700): ports, routes and ships, a draft staff confirm. */
-  function officeShips() {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'Trade ships'));
-    card.appendChild(el('div', 'desc', 'The ports, routes and ships. Open a crate at a dock within a minute before, to make it a port. ' +
-      'Every edit is a draft, and nothing changes until you confirm what the server proposes.'));
-    officeRow(card, '', '', [officeButton('Ports and routes', '/ship staff')]);
-    return card;
-  }
-
-  /* The trade carts' staff panel (#3158): cart stops, roads and carts, a draft staff confirm. */
-  function officeCarts() {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'Trade carts'));
-    card.appendChild(el('div', 'desc', 'The cart stops, the roads between them, and the carts. Open a crate at a stop within a minute ' +
-      'before, to make it a cart stop. A road\'s minutes are the least a loaded cart takes on it. Every edit is a draft, and ' +
-      'nothing changes until you confirm what the server proposes.'));
-    officeRow(card, '', '', [officeButton('Cart stops and roads', '/cart staff')]);
-    return card;
-  }
-
-  /* The door the steward opened in the last minute: evict, and the rent. */
-  function officeDoor(d) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', d ? String(d.name || 'This building') : 'At a door'));
-    if (!d) {
-      card.appendChild(el('div', 'desc', 'Open the door of a building, then open this page within a minute, to end a claim on it or set its rent.'));
-      return card;
-    }
-    var r = d.rent;
-    // Who owes rent here: the holder, and anybody who held it before (#3893).
-    var owing = Array.isArray(d.owing) ? d.owing : [];
-    card.appendChild(el('div', 'desc', (d.by ? 'Held by ' + d.by + '. ' : 'Nobody holds it. ') +
-      (r ? 'Rent ' + r.amount + ' gold every ' + r.every + ' days, ' + r.owed + ' owed.' : 'No rent on it.')));
-    // A steward settles only their own hold's buildings (#2551); the server says whose this one is.
-    // Staff settle any building, as staff, and the server logs it.
-    if (d.staff) {
-      card.appendChild(el('div', 'desc', (d.where ? 'It answers to ' + String(d.where) + '. ' : 'It answers to no hold. ') +
-        'You act as staff here: what you press goes in the staff log with your name.'));
-    } else if (!d.ours) {
-      card.appendChild(el('div', 'desc', d.where
-        ? 'It answers to ' + String(d.where) + '. Only the Steward of ' + String(d.where) + ' or its Jarl ends a claim or sets rent here.'
-        : 'It answers to no hold the server knows, so no steward ends a claim or sets rent here.'));
-      return card;
-    }
-    // Rent handed over in person (#3895): Rent paid beside each who owes, the clock untouched.
-    owing.forEach(function (o) { officeRow(card, String(o.name || 'somebody'), rentOwedText(o), rentPaidButtons(o)); });
-    if (!d.by) {
-      // A free building, granted to somebody in the world (#6894): it is theirs
-      // beside the one property they claim themselves.
-      var grant = Array.isArray(d.grant) ? d.grant : [];
-      if (grant.length) {
-        card.appendChild(el('div', 'desc', 'Grant it to somebody in the world. It is theirs beside the one property they claim themselves.'));
-        grant.forEach(function (p) {
-          officeRow(card, String(p.name || 'somebody'), '', [officeButton('Grant', '/office grant ' + (Number(p.pid) || 0),
-            'Press again to grant ' + String(d.name || 'it') + ' to ' + String(p.name || 'them'))]);
-        });
-      }
-      return card;
-    }
-    officeRow(card, '', '', [officeButton('Evict', '/evict', 'Press again to end ' + d.by + '\'s claim')]);
-    var input = document.createElement('input');
-    input.setAttribute('aria-label', 'Weekly rent in gold');
-    input.placeholder = 'gold';
-    var set = officeButton('Set rent', function () {
-      var n = Number(String(input.value || '').trim());
-      if (!(n > 0) || Math.floor(n) !== n) {
-        status = 'The rent is a whole number of gold above 0.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/rent ' + n;
-    });
-    input.onkeydown = function (ev) { if (ev && ev.key === 'Enter') set.onclick(ev); };
-    var buttons = [input, set];
-    if (r) buttons.push(officeButton('No rent', '/rent -'));
-    officeRow(card, 'Rent every 7 days', '', buttons);
-    return card;
-  }
-
-  function rentOwedText(o) {
-    return (Number(o.owed) || 0) + ' gold owed' + (o.holds ? '' : ', from when they held it');
-  }
-
-  /* An amount and Rent paid, for gold of rent somebody handed the steward (#3895). */
-  function rentPaidButtons(o) {
-    var input = document.createElement('input');
-    input.setAttribute('aria-label', 'Rent paid in gold');
-    input.placeholder = String(Number(o.owed) || 0);
-    var paid = officeButton('Rent paid', function () {
-      var raw = String(input.value || '').trim();
-      var n = raw ? Number(raw) : (Number(o.owed) || 0);
-      if (!(n > 0) || Math.floor(n) !== n) {
-        status = 'Say how much gold was paid, as a whole number above 0.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/rent paid ' + (Number(o.pid) || 0) + ' ' + n;
-    });
-    input.onkeydown = function (ev) { if (ev && ev.key === 'Enter') paid.onclick(ev); };
-    return [input, paid];
-  }
-
-  /*
-    THE WORLD, FOR STAFF (#513, Patrick, 17 Oct): server proposes, staff
-    confirm. Where the world is, with its force when the stage names one and
-    when it got there, the proposal waiting with when it was made and who
-    made it while the server remembers (#2860: who moved the world is in the
-    staff log, not here), and a button for every other stage to propose it. Confirm asks twice, because it moves the world for
-    everybody. Everything here is the server's, under officePage.world, and
-    the server checks staff again on every line.
-  */
-  function officeWorld(w) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The world'));
-    var st = (w && w.stage) || {};
-    var name = String(st.name || st.id || 'the start');
-    card.appendChild(el('div', 'desc', 'The world is at ' + name + '.' +
-      (st.force ? ' Behind it: ' + String(st.force) + '.' : '') +
-      (Number(st.since) > 0
-        ? ' It got there ' + whenOpens(Number(st.since)) + '.'
-        : ' It has been there from the start.') +
-      (st.text ? ' ' + String(st.text) : '')));
-    var p = w && w.pending;
-    if (p) {
-      var pname = String(p.name || p.id);
-      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''),
-        (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-          officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0),
-            'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
-          officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
-        ]);
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
-    }
-    var others = (w && Array.isArray(w.stages) ? w.stages : []).filter(function (s) { return s && s.id !== st.id; });
-    if (others.length) {
-      var row = officeRow(card, 'Propose', '', []);
-      others.forEach(function (s) {
-        row.appendChild(officeButton(String(s.name || s.id), '/world propose ' + String(s.id)));
-      });
-    } else {
-      card.appendChild(el('div', 'desc', 'There is no other stage in the list to propose.'));
-    }
-    card.appendChild(el('div', 'desc', 'The world moves only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name.'));
-    return card;
-  }
-
-  /* Any of the boards, moved to where the steward stands. */
-  function officeBoards(boards) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The notice boards'));
-    card.appendChild(el('div', 'desc', 'Stand where a board should go and press its town. It moves to where you stand, and its box with it.'));
-    var row = officeRow(card, '', '', []);
-    (Array.isArray(boards) ? boards : []).forEach(function (h) {
-      var where = String(h.where || h.hold);
-      row.appendChild(officeButton(where, '/board move ' + String(h.hold), 'Press again to move ' + where + '\'s board here'));
-    });
-    return card;
-  }
-
-  /*
     The College page (#1387): what a semester hands this character, where its
     study desks stand, and when the next one opens. Everything on it is the
     server's. It has no button: the semester is E at a desk.
@@ -3794,21 +3202,29 @@
     elBody.appendChild(wrap);
   }
 
+  /*
+    A hold door pressed on the walk sends you there (#8978, #8979): the
+    server hands the door's hold with a new choice number and keeps the
+    walk, and this sends what Review's Confirm would, the marked picks and
+    then that hold (begin), with the panel left down. Review is where it
+    stands if the server says no and K or Escape brings the panel back.
+  */
   function applyHallDoorView(before) {
     var doors = creating() && mine.hallDoors;
     if (!doors) return;
+    var previous = before && before.hallDoors;
+    var chosen = doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; });
+    if (chosen) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
     if (doors.walking) {
       if (root.className !== 'gone') {
         root.className = 'gone';
         tell('closed');
       }
-      return;
-    }
-    var previous = before && before.hallDoors;
-    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
-        mine.towns.some(function (town) { return town.key === doors.town; })) {
-      choose('home', doors.town, []);
-      goTo('review');
+      if (chosen && !haveHome()) begin();
     }
   }
 
@@ -3954,7 +3370,7 @@
     // The recipe book sends nothing, the same way the tree's plus buttons are
     // the tree's own sending, so neither carries a Confirm.
     var showConfirm = cr ? section === 'review'
-      : (section !== 'start' && section !== 'tree' && section !== 'recipes' && section !== 'guides' && section !== 'property' && section !== 'office' &&
+      : (section !== 'start' && section !== 'tree' && section !== 'recipes' && section !== 'guides' && section !== 'property' &&
          section !== 'apprentice' && section !== 'hairdye' && section !== 'body' && section !== 'alchemy' && section !== 'college' && section !== 'contracts');
     var shut = closeWord();
     var key = JSON.stringify([line, statusKind, can, label, showConfirm, cr, shut, keyName]);
@@ -4013,7 +3429,6 @@
       return 'Dye my hair uses the dye at once. The server answers in the chat.';
     }
     if (section === 'college') return 'Press E at a study desk in one of the College\'s halls. The College answers in the chat.';
-    if (section === 'office') return 'Each button is checked again by the server, and it answers in the chat.';
     if (section === 'body') return 'As the server counted it when K opened. Read again asks it now.';
     if (section === 'alchemy') return 'What your character knows, as K opened. Nothing here is picked or sent.';
     if (section === 'contracts') return 'Each button is checked again by the server, and it answers in the chat.';
@@ -4722,7 +4137,7 @@
       if (e.repeat) e.preventDefault();
       return;
     }
-    // A number being typed into the Office page's rent (#1638) is the box's,
+    // A number being typed into the Office tab's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
     // contract (#4561), K among them: a contract may say "keep". A drop-down
     // (the company's terms) is the same: its arrows pick an option (#4419).
@@ -4827,7 +4242,6 @@
       if (creating()) return;
       if (root.className === 'gone') return;
       root.className = 'gone';
-      resetOfficeArm();
       quitArmed = 0;   // a panel put down with Close Skyrim armed comes back unarmed
       candidate = null;   // the person the look prompt opened it on is that moment's, not the next
       dyeTarget = null;   // and the same for Hair dye's (#2675)
@@ -4915,6 +4329,15 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        /*
+          The offices and the staff tools (#1638) are the Esc menu's Office
+          tab since 14 Dec 2026 (the Server Mechanics package; the K panel's
+          Office page is retired): the view carries them as officePage, and
+          they are handed to thornswood-menu.js as they come.
+        */
+        try {
+          if (window.thornswoodMenu && window.thornswoodMenu.setOffice) window.thornswoodMenu.setOffice(mine.officePage || null);
+        } catch (eMenu) { /* the menu is not on the page yet: it asks for the view as it opens */ }
         applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();

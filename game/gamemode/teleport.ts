@@ -179,8 +179,8 @@
 
     What never waits: /help, and /tp with nothing after it, which need no
     character; a word this server does not answer, which gets its answer now;
-    and the client's reports of a moment, /place, /burn and /chopped, because
-    a minute later they describe a moment that has passed.
+    and the client's reports of a moment, /place, /burn, /chopped and
+    /mapfound, because a minute later they describe a moment that has passed.
   */
   // On globalThis, so a hot reload keeps what was waiting. It is plain data,
   // the line and when it began to wait, so the reloaded handle() runs it.
@@ -190,7 +190,7 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -211,6 +211,8 @@
         word === '/restart' || word === '/shutdown') { return true; }
     if ((word === '/tp' || word === '/goto') && !parts.slice(1).join(' ').trim()) { return true; }
     if (word === '/place' || word === '/burn' || word === '/chopped') { return true; }
+    // A map marker found is judged by where the character stands now.
+    if (word === '/mapfound') { return true; }
     // "The race menu is up" is a moment too, and one replayed a minute late
     // would hold the give up for somebody who has already left it.
     if (word === '/racemenu' || word === '/racedown') { return true; }
@@ -386,24 +388,6 @@
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
-    // The Barrow and Temple names reach the real front porch. The marker is
-    // where the Temple's exit (37603:Skyrim.esm) lands in the world, beside
-    // its paired exterior door, 15da5. The door mesh origin is below it.
-    var bleakFalls = { desc: '3c:Skyrim.esm',
-                       pos: [-2966.176513671875, -43330.66796875, 6141.13330078125],
-                       rot: [0, 0, 104.6127], named: true };
-    out['bleak falls barrow'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Barrow' });
-    out['bleak falls temple'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Temple' });
-    // The inside door (cd66d:Skyrim.esm) sends travelers to this marker
-    // outside the main gate (354cd), in Tamriel rather than the quest world.
-    out.labyrinthian = { desc: '3c:Skyrim.esm',
-                         pos: [-23556.646484375, 40878.578125, -6417.04052734375],
-                         rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
-    // Redbelly Mine's interior exit (17525:Skyrim.esm) has an XTEL marker
-    // in Tamriel. The outside door mesh (60c5f) is about 600 units away.
-    out['redbelly mine'] = { desc: '3c:Skyrim.esm',
-                             pos: [160720.890625, -60713.30859375, 7526.70458984375],
-                             rot: [0, 0, 85.72582], town: 'Redbelly Mine', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -464,6 +448,7 @@
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
     GROUPED BY BUILDING, NOT BY NAME, AND SEVEN HALLS OF THE DEAD ARE WHY.
@@ -491,27 +476,37 @@
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
-        // The unused demo interior and the real entrance are accounted for
-        // by the measured porch in places(). Keep the Sanctum separate.
-        if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
-        // These names use their exterior return markers in places().
-        if (building === '83559:Skyrim.esm' || building === '1382e:Skyrim.esm') { continue; }
+        // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
+        // the name Bleak Falls Barrow; the real place is the Temple, which
+        // is given that name too below (#8558).
+        if (building === BLEAK_FALLS_DEMO) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
       }
 
+      /*
+        A site issued after the frozen set goes by its name and its code, as
+        its key does (#8931): 591 of them are gates the plugins never named,
+        and the code is what tells one from the next. It was part of the
+        name itself until the claim prompt showed it to everybody.
+      */
+      var tpName = function (bld) {
+        var n = String(BUILDING_NAME[bld]);
+        return Object.prototype.hasOwnProperty.call(BUILDING_CODE, bld) ? n + ', site ' + BUILDING_CODE[bld] : n;
+      };
+
       // How many buildings share each name.
       var shared = {};
       for (var b1 in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b1)) { continue; }
-        var n1 = String(BUILDING_NAME[b1]).toLowerCase();
+        var n1 = tpName(b1).toLowerCase();
         shared[n1] = (shared[n1] || 0) + 1;
       }
 
       for (var b in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b)) { continue; }
-        var name = String(BUILDING_NAME[b]);
+        var name = tpName(b);
         var base = name.toLowerCase();
         var key = base;
         var shown = name;
@@ -539,6 +534,12 @@
         }
         if (namedDoors[key]) { continue; }
         namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+      }
+      // People call the Temple Bleak Falls Barrow, the name the demo room
+      // above holds, so that name leads to the Temple's doors (#8558).
+      if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
+        namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
+                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -782,33 +783,83 @@
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that resolves to a real
-    position wins, with an OUTSIDE door preferred over an inside one. A door
-    in a plugin that is not in this load order simply answers 0 from idOf and
+    Every door is tried in turn and the first one that has a spot in front
+    of it wins, with an OUTSIDE door preferred over an inside one. A door in
+    a plugin that is not in this load order simply answers 0 from idOf and
     is skipped, which is how this stays correct when the collection changes
     without anybody maintaining a second list.
+
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, facing away from the door, read out of the records the server
+    loaded. Bleak Falls, Labyrinthian and Redbelly Mine each had that spot
+    copied in by hand (#8558, #8712, #8585); they are now read like every
+    other door.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one. Measured over
+    the content build's doors.json (7 Dec): all 2,774 load doors pair back,
+    and every one of the 807 buildings with a door on the street has a load
+    door there.
   */
+  function teleportOf(id) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
+      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
+      var to = 0;
+      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+      if (!to) { return null; }
+      var deg = 180 / Math.PI;
+      return {
+        to: to,
+        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
+        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
+      };
+    }
+    return null;
+  }
+
+  /* The door's cell, and the spot in front of it, or { none } when it has none. */
+  function doorAt(doorDesc) {
+    var id = 0;
+    try { id = idOf(doorDesc); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
+  }
+
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null;
+    var inside = null, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
-      var id = 0;
-      try { id = idOf(entry.doors[i]); } catch (e) { id = 0; }
-      if (!id) { continue; }
-      var pos = null, cell = '';
-      try {
-        pos = mp.get(id, 'pos');
-        cell = String(mp.get(id, 'worldOrCellDesc') || '');
-      } catch (e) { continue; }
-      if (!pos || !cell) { continue; }
-      var found = { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0],
-                    town: entry.name };
+      var at = doorAt(entry.doors[i]);
+      if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
+      at.town = entry.name;
       // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return found; }
-      if (!inside) { inside = found; }
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
+      if (!inside) { inside = at; }
     }
-    return inside;
+    if (inside) { return inside; }
+    return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
+                           'no spot in front of one to stand on.' } : null;
   }
 
   /*
@@ -831,14 +882,15 @@
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
+      if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Stops and measured destinations support partial names as buildings do.
+    // Part of a stop's name (#7172) counts as part of a building's does.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || (!table[sk].stop && !table[sk].named)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -853,6 +905,7 @@
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
       var one = namedPlace(hits[0].key);
+      if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
     }
@@ -1259,7 +1312,10 @@
         // kind, the weather's form id in hex, night.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
-        } catch (e) { }
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -1324,6 +1380,21 @@
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
+      /dungeons alone opens the dungeon panel; its buttons send the rest.
+      The dungeons block answers it, after the start poses block.
+    */
+    if (word === '/dungeons') {
+      var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;
+      if (!built) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { built.command(parts, actorId, profileId, toProfile); } catch (eBuilt) {
+        log('/dungeons threw:', eBuilt);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -1447,7 +1518,7 @@
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
@@ -1657,6 +1728,24 @@
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -1892,6 +1981,20 @@
       return true;
     }
 
+    /*
+      The game found a map marker (#9059). Not something anybody types, and
+      kept out of PLAYER_WORDS: the map markers block keeps it only when the
+      character stands by that marker now. It answers nothing, because the
+      game has already shown the marker.
+    */
+    if (word === '/mapfound') {
+      var mm = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMapMarkers;
+      if (mm && mm.found && actorId) {
+        try { mm.found(actorId, String(parts[1] || '')); } catch (e) { log('/mapfound could not be judged:', e); }
+      }
+      return true;
+    }
+
     if (word === '/chopped') {
       var swung = choppedSwing(actorId);
       if (swung && swung !== ALLOW) {
@@ -1939,7 +2042,7 @@
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       if (!needCharacter()) { return; }
@@ -2011,7 +2114,7 @@
         var written = rolelist('thornswoodDevs').length + rolelist('thornswoodPlaytesters').length;
 
         if (src === 'none' && !written) {
-          toProfile(profileId,
+          refuseTool(cmd, profileId, word,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
             'That is a server fault rather than anything about you: the list of who may ' +
             'use it never reached the server. Profile ' + profileId + '.');
@@ -2019,7 +2122,7 @@
               'no door.json roster and no written lists in server-settings.json');
           return;
         }
-        toProfile(profileId,
+        refuseTool(cmd, profileId, word,
           'You are not on the playtester or dev list, so /tp is not yours to run. ' +
           'Ask Patrick to add profile ' + profileId + '.');
         log('/tp refused profile ' + profileId + ' (roster: ' + src + ', written: ' + written + ')');
@@ -2132,7 +2235,7 @@
     */
     if (word === '/give' || word === '/spawn') {
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       var staffLogGive = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodStaff;
@@ -2658,6 +2761,14 @@
   */
   g.__thornswoodIsStaff = isStaff;
   g.__thornswoodCommandRoles = {playtester:isPlaytester,staff:isStaff,admin:isAdmin};
+  /*
+    /give's, /spawn's and /tp's lookups, the same ones handle() hands the
+    staff block, for the site's live page (#9079): a give or a teleport
+    asked there finds the item or the place by the same names, and answers
+    the same "Which one" and "No place called that".
+  */
+  g.__thornswoodLookups = { findThing: findThing, findBeast: findBeast, byFormId: byFormId,
+                            findPlace: findPlace, beastName: beastName };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -2696,6 +2807,33 @@
     if (isDev(profileId)) { return 'dev'; }
     if (isPlaytester(profileId)) { return 'playtester'; }
     return 'none';
+  }
+
+  /*
+    A TESTER TOOL REFUSED GOES IN THE STAFF LOG (#4267). /give, /spawn, /tp,
+    /goto and /where are staff's and the named testers' alone (isPlaytester),
+    and a refusal used to reach only the person and the console. So somebody
+    let in to play who tried /give gold 100000 left nothing staff could read.
+    Now each refusal is a row in moderation.log, the file the Discord bot
+    reads for the staff channel and keeps a year (keeping-times.ts), through
+    the staff block's record like every other staff press. The profile a chat
+    line carries is the page's own claim until it is proved (#410), and the
+    refusal comes before that check, so the row says whether it was proved:
+    an unproved one may name somebody who never typed it.
+  */
+  function refuseTool(cmd, profileId, word, text) {
+    toProfile(profileId, text);
+    var staffLog = g.__thornswoodStaff;
+    if (!staffLog || typeof staffLog.record !== 'function') {
+      log(word + ' refused profile ' + profileId + ', and the staff log is not loaded, so the staff channel will not hear of it');
+      return;
+    }
+    var proven = typeof staffLog.unproven === 'function' && !staffLog.unproven(cmd, profileId);
+    var who = actorOf(profileId);
+    var name = who && typeof staffLog.nameOf === 'function' ? staffLog.nameOf(who) : 'somebody';
+    staffLog.record('refusedtool', profileId, name, profileId, name,
+      word + ' is a staff and named tester tool, and this profile is on neither list' +
+      (proven ? '' : '. The line had not proved whose it was'), 0, { tool: word, proven: proven });
   }
 
   /** Everybody connected, by profile, so the message goes through the chat. */

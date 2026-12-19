@@ -69,6 +69,8 @@ WHAT IT PUTS IN THE PLUGIN
      is put first among its Story Manager conditions, as an AND, so no Story
      Manager event can start it. Everything else on the quest is the winning
      record's own. The gate, door and arrival talk is in these quests.
+     Creature voices stay. The werewolf voice quest drops only Dawnguard's
+     perk stages and their script (#8825).
 
   3. The mod quests the policy names (modQuestsStopped) are stopped the same
      way: the collection's mods' own gate, door and arrival talk (Patrick,
@@ -383,6 +385,8 @@ import own_plugins  # noqa: E402  (where each plugin of the load order is read f
 PLUGIN = 'Thornswood-Last.esp'
 CONTENT = 'Thornswood-Content.esp'
 VANILLA = ('skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm')
+WEREWOLF_VOICE_QUEST = ('skyrim.esm', 0x000E46)
+WEREWOLF_PERK_SCRIPT = b'DLC1_QF_CreatureDialogueWerew_00000E46'
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
@@ -394,18 +398,43 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
+# The collision box before Harmugstahl's last gate, and the gate's activator
+# the server disables when the four-lever puzzle is solved (#8609).
+HARMUGSTAHL_COLLISION = ('skyrim.esm', 0x0D45E7)
+HARMUGSTAHL_COLLISION_BASE = ('skyrim.esm', 0x000021)  # CollisionMarker
+HARMUGSTAHL_LAST_GATE = ('skyrim.esm', 0x08C3F1)
+HARMUGSTAHL_LAST_GATE_BASE = ('skyrim.esm', 0x079986)  # TrapLinker
 FOLGUNTHUR = ('skyrim.esm', 0x015280)
 DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
 DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
 IVORY_CLAW = ('skyrim.esm', 0x0AB7BB)
 IVORY_CLAW_SOURCE_BASE = 0xFF1
 IVORY_CLAW_SOURCE_REF = 0xFF2
-WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
-WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
+# Every throne a person can sit on (#7468, #8981). Each record carries
+# FurnitureForce3rdPerson, which holds the camera still while somebody sits;
+# this plugin copies each without that keyword and with nothing else changed.
+# #8078 did it for Windhelm's alone, so the Dawnstar throne a tester sat on
+# on 13 Dec 2026 still held the view. Read out of the masters that day: every
+# FURN whose EDID names a throne and carries the keyword, but the frost giant
+# Karstaag's DLC2dunKarstaagThroneMarker (Dragonborn.esm 039e40), which is
+# his seat in Castle Karstaag, has a marker model and nobody else sits in.
+THRONES = [
+    (('skyrim.esm', 0x10F636), 'WindhelmThrone'),
+    (('skyrim.esm', 0x07FBC2), 'SolitudeThrone'),
+    (('skyrim.esm', 0x0B244B), 'WRThrone01'),
+    (('skyrim.esm', 0x1075FE), 'MarkarthKeepThrone'),
+    (('skyrim.esm', 0x107355), 'ThroneRiften01'),
+    (('skyrim.esm', 0x107354), 'ThroneDawnstar01'),
+    (('skyrim.esm', 0x107353), 'ThroneWinterhold01'),
+    (('skyrim.esm', 0x107352), 'ThroneFalkreath01'),
+    (('skyrim.esm', 0x107351), 'ThroneHjaalmarch01'),
+    (('skyrim.esm', 0x0985C2), 'ShipKatariahThrone01'),
+    (('skyrim.esm', 0x05E511), 'SOVThrone01'),
+    (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
+]
 YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
 YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
-PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
@@ -446,7 +475,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'ALCH', b'COBJ',
+GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'ALCH', b'COBJ',
                b'CELL', b'WRLD', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
@@ -870,8 +899,24 @@ FIELDS = {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
         'structs': {b'ENIT': (20, (8, 16))},
+        'swaps': {b'MODS'},
         'plain': {b'EDID', b'OBND', b'KSIZ', b'MODL', b'MODT', b'DATA', b'EFIT'},
         'strings': {b'FULL'},
+        'drop': set(),
+    },
+    # An armour piece given the material keyword it lacks (#4650). Its
+    # addons (MODL after each INDX) and its template (TNAM) are form ids, and
+    # its alternate textures (MO2S, MO4S) name texture sets the way an
+    # ALCH's MODS does. A piece that can be destroyed (DEST and the rest)
+    # carries fields this does not know, and stops the build.
+    b'ARMO': {
+        'fid': {b'EITM', b'YNAM', b'ZNAM', b'ETYP', b'BIDS', b'BAMT', b'RNAM', b'MODL', b'TNAM'},
+        'array': {b'KWDA'},
+        'swaps': {b'MO2S', b'MO4S'},
+        'plain': {b'EDID', b'OBND', b'EAMT', b'MOD2', b'MO2T', b'ICON', b'MICO', b'MOD4', b'MO4T',
+                  b'ICO2', b'MIC2', b'BODT', b'BOD2', b'BMCT', b'KSIZ', b'INDX', b'DATA', b'DNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
         'drop': set(),
     },
     b'FURN': {
@@ -1129,7 +1174,7 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
             b = struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 0)[0], what)) + b[4:]
         elif t == b'VMAD':
             b = rn.vmad(src, b, entry.tag == b'QUST', what)
-        elif t == b'MODS' and entry.tag == b'ALCH':
+        elif t in table.get('swaps', ()):
             b = model_swaps(src, b, rn, what)
         elif t in table['strings'] or t in table.get('dlstrings', ()):
             if src.localised:
@@ -1284,6 +1329,83 @@ def food_effects(src, entry, what):
         raise SystemExit('STOP. %s has an unexpected ALCH effect layout. Nothing was written.' % what)
     return pairs[:first], [(src.gid(struct.unpack('<I', effect_id)[0]), (effect_id, effect_data))
                            for (_, effect_id), (_, effect_data) in zip(effects[::2], effects[1::2])]
+
+
+def keyword_ids(plugins, names, blocked):
+    """Each keyword editor id in names as the (owning plugin, object id) of
+    the one KYWD record of the load order that carries it (#4650). A name no
+    plugin has, or two records carry, stops the build: the keyword a piece
+    is given is never a guess."""
+    want = {n.lower(): n for n in names}
+    found = {}
+    for p in plugins:
+        if p.name.lower() in blocked:
+            continue
+        for e in p.walk({b'KYWD'}):
+            if e.flags & DELETED:
+                continue
+            edid = dict(subrecords(p.data(e))).get(b'EDID', b'').rstrip(b'\x00').decode('latin1').lower()
+            if edid in want:
+                found.setdefault(edid, set()).add(p.gid(e.fid))
+    out, problems = {}, []
+    for low, name in sorted(want.items()):
+        ids = found.get(low, set())
+        if len(ids) != 1:
+            problems.append('%s is the editor id of %d keywords of the load order, not one' % (name, len(ids)))
+            continue
+        out[name] = next(iter(ids))
+    if problems:
+        raise SystemExit('STOP. ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def armour_material_entries(policy, plugins, win, blocked):
+    """The armour pieces armourMaterials names (#4650), each as its winning
+    record and the keyword it is given: (entry, row, keyword id). A piece no
+    plugin has, one deleted, one a never-copied plugin wins, and one that
+    already carries a keyword its material group names stop the build, so the
+    list stays the pieces that need it."""
+    table = policy.get('armourMaterials', {})
+    rows = table.get('pieces', [])
+    kw = keyword_ids(plugins, sorted({row['keyword'] for row in rows}), blocked)
+    out, problems, seen = [], [], set()
+    for row in rows:
+        g = ref_key(row['armour'])
+        if g in seen:
+            problems.append('%s is named twice' % row['armour'])
+            continue
+        seen.add(g)
+        e = win.get((b'ARMO', g))
+        if e is None or e.flags & DELETED:
+            problems.append('%s (%s) has no winning armour record' % (row['armour'], row.get('name', '')))
+            continue
+        src = plugins[e.pi]
+        if src.name.lower() in blocked:
+            problems.append('%s is won by %s, which nothing is copied from' % (row['armour'], src.name))
+            continue
+        have = {src.gid(v) for t, b in subrecords(src.data(e)) if t == b'KWDA'
+                for v in struct.unpack('<%dI' % (len(b) // 4), b)}
+        if kw[row['keyword']] in have:
+            problems.append('%s already carries %s; take it off the list' % (row['armour'], row['keyword']))
+            continue
+        out.append((e, row, kw[row['keyword']]))
+    if problems:
+        raise SystemExit('STOP. armourMaterials: ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def armour_with_keyword(src, entry, rn, strings, kw, what):
+    """The winning armour record copied with the keyword kw, (owning plugin,
+    object id), added after its own (#4650), and its keyword count with it."""
+    pairs = copy_record(src, entry, rn, strings, what)
+    at = [i for i, (t, _) in enumerate(pairs) if t == b'KWDA']
+    size = [i for i, (t, _) in enumerate(pairs) if t == b'KSIZ']
+    if len(at) != 1 or len(size) != 1 or size[0] + 1 != at[0]:
+        raise SystemExit('STOP. %s has no single KSIZ and KWDA pair. Nothing was written.' % what)
+    ids = pairs[at[0]][1] + struct.pack('<I', rn.gid(kw))
+    pairs[at[0]] = (b'KWDA', ids)
+    pairs[size[0]] = (b'KSIZ', struct.pack('<I', len(ids) // 4))
+    return pairs
 
 
 def load(data_dir, catalogue):
@@ -2086,40 +2208,48 @@ def hall_door_ref(row, base):
                             (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
 
 
-def windhelm_throne_source(plugins, win):
-    """The base override is local to the Palace only while this is its sole placement."""
-    entry = win.get((b'FURN', WINDHELM_THRONE))
-    if entry is None or entry.flags & DELETED or plugins[entry.pi].name.lower() != 'skyrim.esm':
-        raise SystemExit('STOP. Skyrim no longer supplies the winning Windhelm throne. Nothing was written.')
-    refs = []
-    for (tag, gid), ref in win.items():
-        if tag != b'REFR' or ref.flags & DELETED:
-            continue
-        src = plugins[ref.pi]
-        base = next((body for field, body in subrecords(src.data(ref)) if field == b'NAME'), None)
-        if base is not None and len(base) == 4 and src.gid(struct.unpack('<I', base)[0]) == WINDHELM_THRONE:
-            refs.append((gid, src.gid(ref.ctx[1])))
-    if refs != [(WINDHELM_THRONE_REF, PALACE_OF_THE_KINGS)]:
-        raise SystemExit('STOP. WindhelmThrone must be used only by the Palace of the Kings seat. Nothing was written.')
-    return entry
+def throne_sources(plugins, win):
+    """The winning record of each of THRONES that still carries the camera
+    keyword: [(entry, edid)]. One no plugin carries any more is a STOP, and
+    one whose winner has already dropped the keyword needs nothing here."""
+    out = []
+    for key, edid in THRONES:
+        entry = win.get((b'FURN', key))
+        if entry is None or entry.flags & DELETED:
+            raise SystemExit('STOP. The throne %s is no longer in the load order. Nothing was written.' % edid)
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
+            raise SystemExit('STOP. %x:%s is not the throne %s. Nothing was written.' % (key[1], key[0], edid))
+        keywords = fields.get(b'KWDA', b'')
+        if any(src.gid(fid) == FURNITURE_FORCE_3RD_PERSON
+               for fid in struct.unpack('<%dI' % (len(keywords) // 4), keywords)):
+            out.append((entry, edid))
+    return out
 
 
-def windhelm_throne_override(plugins, entry, rn, strings):
+def throne_override(plugins, entry, edid, rn, strings):
+    """The throne's winning record with FurnitureForce3rdPerson taken out of
+    its keywords, every other field as it was. A throne left with no keyword
+    (Solitude's had only that one) carries no keyword fields, as Bethesda
+    writes a record with none."""
     src = plugins[entry.pi]
     pairs = subrecords(src.data(entry))
     fields = dict(pairs)
     count = fields.get(b'KSIZ', b'')
     keywords = fields.get(b'KWDA', b'')
-    if (fields.get(b'EDID') != b'WindhelmThrone\0' or len(count) != 4 or
-            len(keywords) != 4 * struct.unpack('<I', count)[0]):
-        raise SystemExit('STOP. The Windhelm throne has unexpected keyword fields. Nothing was written.')
+    if len(count) != 4 or len(keywords) != 4 * struct.unpack('<I', count)[0]:
+        raise SystemExit('STOP. The throne %s has unexpected keyword fields. Nothing was written.' % edid)
     ids = struct.unpack('<%dI' % (len(keywords) // 4), keywords)
     kept = [fid for fid in ids if src.gid(fid) != FURNITURE_FORCE_3RD_PERSON]
-    if not kept or len(ids) - len(kept) != 1:
-        raise SystemExit('STOP. The Windhelm throne must have one furniture camera keyword. Nothing was written.')
-    changed = {b'KSIZ': struct.pack('<I', len(kept)), b'KWDA': struct.pack('<%dI' % len(kept), *kept)}
-    edited = [(tag, changed.get(tag, body)) for tag, body in pairs]
-    what = 'WindhelmThrone 10f636:Skyrim.esm'
+    if len(ids) - len(kept) != 1:
+        raise SystemExit('STOP. The throne %s must have one furniture camera keyword. Nothing was written.' % edid)
+    if kept:
+        changed = {b'KSIZ': struct.pack('<I', len(kept)), b'KWDA': struct.pack('<%dI' % len(kept), *kept)}
+        edited = [(tag, changed.get(tag, body)) for tag, body in pairs]
+    else:
+        edited = [(tag, body) for tag, body in pairs if tag not in (b'KSIZ', b'KWDA')]
+    what = '%s %x:%s' % (edid, entry.fid & 0xFFFFFF, src.name)
     return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
@@ -2200,6 +2330,33 @@ def harmugstahl_chest_light(win, plugins):
 def harmugstahl_light_ref(base, pos):
     return pack_subrecords([(b'NAME', struct.pack('<I', base)),
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
+
+
+def harmugstahl_collision_source(plugins, win):
+    """The collision box in front of Harmugstahl's last gate (#8609). In Skyrim
+    the four-lever puzzle's script disables it. That script sits on a static
+    marker the server never loads, so here the box takes the gate's activator
+    as its enable parent, and the server disables that activator instead."""
+    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
+    gate = win.get((b'REFR', HARMUGSTAHL_LAST_GATE))
+    for e, base, digest in ((box, HARMUGSTAHL_COLLISION_BASE,
+                             '8ac10187156a9850574009f9ccf39d2fe82b40ef71a4d195e05aa6fd1791413f'),
+                            (gate, HARMUGSTAHL_LAST_GATE_BASE,
+                             '19dc428cd87e0cee7f20446ba13002435dedce9d06de3d8f947cefb54d662d94')):
+        source = plugins[e.pi] if e else None
+        if (not e or source.name.lower() != 'skyrim.esm' or e.flags & ~COMPRESSED != 0x400 or
+                e.ctx[0] is not None or not e.ctx[1] or source.gid(e.ctx[1]) != HARMUGSTAHL or e.ctx[2] != 8 or
+                source.gid(struct.unpack('<I', dict(subrecords(source.data(e)))[b'NAME'])[0]) != base or
+                hashlib.sha256(source.data(e)).hexdigest() != digest):
+            raise SystemExit('STOP. Harmugstahl’s last gate or its collision box has changed. Nothing was written.')
+    return box
+
+
+def harmugstahl_collision_data(source, box, gate):
+    fields = list(subrecords(source.data(box)))
+    if [tag for tag, _ in fields] != [b'NAME', b'XPRM', b'DATA']:
+        raise SystemExit('STOP. Harmugstahl’s collision box has changed. Nothing was written.')
+    return pack_subrecords([fields[0], fields[1], (b'XESP', struct.pack('<II', gate, 0)), fields[2]])
 
 
 def ivory_claw_source(plugins, win):
@@ -2316,8 +2473,9 @@ def build(data_dir, tables_dir=None):
     hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
-    throne = windhelm_throne_source(plugins, win)
+    thrones = throne_sources(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
+    harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -2463,6 +2621,11 @@ def build(data_dir, tables_dir=None):
             if gid == keep:
                 pairs.extend(((b'EFID', effect_id), (b'EFIT', effect_data)))
         foods.append((entry, pairs, what))
+    # The armour pieces that name no material (#4650): the crafting menu
+    # files a piece in a material group by its keyword alone, so a piece
+    # with none sat under the Armour header in no group. Each is copied from
+    # the record that wins it with the keyword its material is.
+    armours = armour_material_entries(policy, plugins, win, blocked)
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -2803,6 +2966,7 @@ def build(data_dir, tables_dir=None):
         pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
+    placed_overrides.append(harmugstahl_box)
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -2921,9 +3085,9 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'race': [], 'hdpt': [], 'acti': [],
+               'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
-               'furn': [windhelm_throne_override(plugins, throne, rn, strings)],
+               'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -2949,6 +3113,11 @@ def build(data_dir, tables_dir=None):
             cooked = copy_record(src, e, rn, strings, what, pairs)
             out['alch'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(cooked), e))
+        for e, row, kw in armours:
+            src = plugins[e.pi]
+            what = '%s ARMO %s' % (src.name, row['armour'])
+            out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(armour_with_keyword(src, e, rn, strings, kw, what)), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -2971,6 +3140,10 @@ def build(data_dir, tables_dir=None):
         gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
         gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
         out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
+        box_data = harmugstahl_collision_data(plugins[harmugstahl_box.pi], harmugstahl_box,
+                                              rn.gid(HARMUGSTAHL_LAST_GATE))
+        out['refr'].append((rn.gid(HARMUGSTAHL_COLLISION), harmugstahl_box.flags & ~COMPRESSED, box_data,
+                            harmugstahl_box))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -3089,6 +3262,14 @@ def build(data_dir, tables_dir=None):
             pairs = stop_quest(pairs, what)
             out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
+        voice = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+        if voice is None or voice.flags & DELETED or voice in qentries:
+            raise SystemExit('STOP. The retained werewolf voice quest is missing or disabled. Nothing was written.')
+        src = plugins[voice.pi]
+        what = 'CreatureDialogueWerewolf'
+        pairs = copy_record(src, voice, rn, strings, what)
+        out['qust'].append((rn.one(src, voice.fid, what), voice.flags & ~COMPRESSED,
+                            pack_subrecords(werewolf_voice_only(pairs)), voice))
         for e, row in qprops:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -3303,6 +3484,10 @@ def build(data_dir, tables_dir=None):
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
     }
+    manifest['harmugstahlCollision'] = {
+        'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
+        'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon),
+    }
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
         'ref': '%x:%s' % (IVORY_CLAW_SOURCE_REF, PLUGIN),
@@ -3332,6 +3517,10 @@ def build(data_dir, tables_dir=None):
     }
     manifest['seasonedRecipes'] = [{key: row[key] for key in ('recipe', 'source', 'item', 'extra')} for row in seasoned]
     manifest['counts']['seasonedRecipes'] = len(seasoned)
+    manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
+                                    'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
+                                    'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
+    manifest['counts']['armourMaterials'] = len(armours)
     return plugin, manifest, recipe
 
 
@@ -3345,7 +3534,7 @@ def make_recipe(plugin, made, plugins):
                       (b'MESG', made.get('mesg', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
-                      (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
+                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
         for fid, flags, data, e in rows:
             key = (tag or e.tag, fid)
             if key in index:
@@ -3686,6 +3875,27 @@ def stop_quest(pairs, what):
     return out
 
 
+def werewolf_voice_only(pairs):
+    """Drop Dawnguard's eleven perk milestones and retain creature dialogue."""
+    fields = dict(pairs)
+    if fields.get(b'EDID', b'').rstrip(b'\0') != b'CreatureDialogueWerewolf' or sum(tag == b'VMAD' for tag, _ in pairs) != 1:
+        raise SystemExit('STOP. The werewolf voice quest changed. Nothing was written.')
+    tree = vmad_parse(fields[b'VMAD'], True)
+    quest = tree['quest']
+    stages = list(range(10, 111, 10))
+    indices = [value for tag, value in pairs if tag == b'INDX']
+    journal = [value for tag, value in pairs if tag == b'QSDT']
+    if (quest is None or tree['rest'] or quest['aliases'] or quest['file'] != WEREWOLF_PERK_SCRIPT or
+            [script['name'] for script in tree['scripts']] != [WEREWOLF_PERK_SCRIPT] or
+            tree['scripts'][0]['props'] or sorted(frag[0] for frag in quest['frags']) != stages or
+            any(frag[1:5] != (0, bytes(4), 1, WEREWOLF_PERK_SCRIPT) for frag in quest['frags']) or
+            len(indices) != len(stages) or any(len(value) != 4 or value[2] for value in indices) or
+            sorted(struct.unpack_from('<H', value)[0] for value in indices) != stages or
+            journal != [b'\0'] * len(stages) or any(tag in (b'QOBJ', b'CNAM', b'SCHR') for tag in fields)):
+        raise SystemExit('STOP. The werewolf voice quest has different progression records. Nothing was written.')
+    return [(tag, value) for tag, value in pairs if tag not in (b'VMAD', b'INDX', b'QSDT')]
+
+
 def hide_recipe(pairs, what):
     """The recipe with NEVER_TRUE among its conditions, so no bench lists it
     (#4509): after its last condition and the strings that follow that, or
@@ -3884,6 +4094,9 @@ def write_plugin(made, masters, plugins, rn):
     if made['alch']:
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
+    if made.get('armo'):
+        out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
+                                              for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
     for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
@@ -3938,6 +4151,16 @@ def verify(data_dir, plugin_bytes, manifest):
     perks_off = perk_recipes_copied(policy)
     fails = []
     rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
+    voice_before = source_win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    voice_after = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    if not voice_before or not voice_after or voice_after.pi != last.index:
+        fails.append('The werewolf voice quest has no progression-free Last override')
+    else:
+        source = source_plugins[voice_before.pi]
+        expected = werewolf_voice_only(copy_record(source, voice_before, rn,
+            lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
+        if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
+            fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
     source_races = winners(source_plugins, {b'RACE', b'SPEL'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
@@ -4029,13 +4252,12 @@ def verify(data_dir, plugin_bytes, manifest):
         entry = win.get((b'MESG', last.gid(fid)))
         if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
             fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
-    throne = windhelm_throne_source(source_plugins, source_win)
-    fid, flags, data, _ = windhelm_throne_override(
-        source_plugins, throne, rn, lambda src, kind: string_table(data_dir, src.name, kind))
-    furniture = [entry for entry in last.walk({b'FURN'}) if entry.fid == fid]
-    if (len(furniture) != 1 or furniture[0].flags != flags or
-            last.data(furniture[0]) != data or win[(b'REFR', WINDHELM_THRONE_REF)].pi == last.index):
-        fails.append('the Windhelm throne must keep its placement and differ only in its furniture camera keyword')
+    for entry, edid in throne_sources(source_plugins, source_win):
+        fid, flags, data, _ = throne_override(
+            source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
+        if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
+            fails.append('the throne %s must differ only in its furniture camera keyword' % edid)
     source_gate = ysgramor_entrance_source(source_plugins, source_win)
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
     gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED
@@ -4045,6 +4267,15 @@ def verify(data_dir, plugin_bytes, manifest):
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
+    source_box = harmugstahl_collision_source(source_plugins, source_win)
+    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
+    box_data = harmugstahl_collision_data(source_plugins[source_box.pi], source_box, rn.gid(HARMUGSTAHL_LAST_GATE))
+    if (manifest.get('harmugstahlCollision') != {'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
+                                                 'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon)} or
+            not box or box.pi != last.index or box.flags != source_box.flags & ~COMPRESSED or
+            box.ctx[0] is not None or not box.ctx[1] or last.gid(box.ctx[1]) != HARMUGSTAHL or box.ctx[2] != 8 or
+            last.data(box) != box_data):
+        fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
@@ -4088,6 +4319,21 @@ def verify(data_dir, plugin_bytes, manifest):
         _, effects = food_effects(last, e, row['food'])
         if [gid for gid, _ in effects] != [ref_key(food_policy['keep'])]:
             fails.append('food %s does not keep only frost resistance' % row['food'])
+    # Every armour piece armourMaterials names (#4650) wins here, carrying
+    # its material keyword, and the manifest lists exactly those pieces.
+    pieces = policy.get('armourMaterials', {}).get('pieces', [])
+    if sorted((r['armour'], r['keyword']) for r in manifest.get('armourMaterials', [])) != \
+            sorted((r['armour'], r['keyword']) for r in pieces):
+        fails.append('the armour pieces in the manifest are not the ones armourMaterials names')
+    for row in manifest.get('armourMaterials', []):
+        e = win.get((b'ARMO', ref_key(row['armour'])))
+        if e is None or e.pi != last.index or e.flags & DELETED:
+            fails.append('armour %s has no winning override here' % row['armour'])
+            continue
+        have = {last.gid(v) for t, b in subrecords(last.data(e)) if t == b'KWDA'
+                for v in struct.unpack('<%dI' % (len(b) // 4), b)}
+        if ref_key(row['keywordId']) not in have:
+            fails.append('armour %s does not carry %s' % (row['armour'], row['keyword']))
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}

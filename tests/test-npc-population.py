@@ -130,6 +130,29 @@ class RedbellyPopulationTests(unittest.TestCase):
         self.assertTrue(unrelated["keep"])
 
 
+class PublishedQuestPopulationTests(unittest.TestCase):
+    def test_two_published_targets_in_one_room_share_the_dungeon_cap(self):
+        population = load_module("quest_test_population", "Build-NpcPopulation.py")
+        location = "460a6:SkyrimSewers.esp"
+        target_room = "3678a:SkyrimSewers.esp"
+        targets = {"3e2b5:SkyrimSewers.esp", "3e2b6:SkyrimSewers.esp"}
+        self.assertLessEqual(targets, population.published_target_kinds().keys())
+        room_refs = [(target_room, ref) for ref in sorted(targets)]
+        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 8)]
+        rows = [{"ref": ref, "cell": cell, "location": location, "keep": True,
+                 "habitat": "sewer", "role": "animal", "species": "mudcrab", "tier": 1}
+                for cell, ref in room_refs]
+        reordered = list(reversed(copy.deepcopy(rows)))
+        for fixture in (rows, reordered):
+            population.assign_caps(fixture, targets)
+            kept = [row for row in fixture if row["keep"]]
+            self.assertLessEqual(targets, {row["ref"] for row in kept})
+            self.assertEqual(len(kept), 8)
+            self.assertEqual(len({row["cell"] for row in kept}), 7)
+        self.assertEqual({row["ref"] for row in rows if row["keep"]},
+                         {row["ref"] for row in reordered if row["keep"]})
+
+
 class Catalogue:
     def __init__(self):
         self.tables = {tag: {} for tag in CAST.WANTED}

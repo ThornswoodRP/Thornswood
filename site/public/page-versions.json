@@ -153,9 +153,33 @@
       {
         "sha256": "ead8bddcdb19fceaeeb5a68f6c343e0f582c273316fd6486c11af65afd773976",
         "changed": "2026-10-26"
+      },
+      {
+        "sha256": "812080a75f8636a39ae8df85da586e0f575b10eb5b5358a6c9be37c80c447bd0",
+        "changed": "2026-12-15"
+      },
+      {
+        "sha256": "2aac67b01315c485ac269cdc17d265a61e79011fe592953feceeabf963014dab",
+        "changed": "2026-12-15"
+      },
+      {
+        "sha256": "7e80c76299c0903b36b16383400905a6a2ede9b6de145dbb4e0b061ddf84563a",
+        "changed": "2026-12-15"
+      },
+      {
+        "sha256": "6f94f777bd7f3816921fbf47ea87e1994be3d6710c64ede3c0e01c0ee347c6d7",
+        "changed": "2026-12-15"
       }
     ],
     "privacy": [
+      {
+        "sha256": "28faa533ded0aff6ae3e4cf1b8b130bea2a4173e53395708eadc5ff442a6fe12",
+        "changed": "2026-12-13"
+      },
+      {
+        "sha256": "f9b66a74590a2ad831427934936884eb6c8886191a95506492ce27faa0313a5a",
+        "changed": "2026-12-13"
+      },
       {
         "sha256": "264f8a3767b70ac3e5161bc89d695ae715df3f0fecd221c2e86ae8e9084c5769",
         "changed": "2026-11-30"

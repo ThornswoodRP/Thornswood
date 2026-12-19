@@ -149,7 +149,14 @@ def check(allow_candidate):
         commit = manifest['commit']
         if manifest['server'] != 'dev' or not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit):
             raise ValueError('Expected a verified retained Dev content build')
-        git('merge-base', '--is-ancestor', commit, 'HEAD')
+        # Get-ContentBuild.ps1 -Newest lays only a build its run's commit
+        # holds in this checkout's history (#7799); a build of a later main
+        # with the same key can still come, and is refused by name.
+        try:
+            git('merge-base', '--is-ancestor', commit, 'HEAD')
+        except subprocess.CalledProcessError:
+            raise ValueError('The laid content build is of ' + commit + ', which this checkout does not hold, '
+                             'so its role sources cannot be read against this change: merge main into the branch') from None
         pr_sources(roles, manifest, commit)
         original_code = git('show', commit + ':' + BUILDER)
         if original_code != git('show', 'HEAD:' + BUILDER):
@@ -172,4 +179,8 @@ def check(allow_candidate):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--allow-candidate', action='store_true', help='Check a PR derivation against verified retained Dev evidence')
-    check(parser.parse_args().allow_candidate)
+    try:
+        check(parser.parse_args().allow_candidate)
+    except ValueError as error:
+        print('STOP. ' + str(error))
+        sys.exit(1)

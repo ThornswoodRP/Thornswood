@@ -309,9 +309,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
-
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
   // read names no folder and nothing is guessed.
@@ -377,7 +374,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -386,10 +383,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -581,25 +578,40 @@ return module.exports;
       return cart;
     }
 
-    /*
-      Tell a driver in the world what was taken that they have not been told
-      of, then mark it told (#4677). A take while they are in the world is
-      said as it happens; takes from while they were away are said together.
-      Answers what was said, or ''.
-    */
-    function tellDriver(driverId, cart, live) {
-      var untold = reg.ships.untold(reg.state, cart);
-      if (!untold.length) { return ''; }
-      var away = live ? untold.filter(function (u) { return u.seq !== live.seq; }) : untold;
-      var lines = [];
-      if (away.length) { lines.push(TRADE_CARTS.awayLine(reg, cart, away, H.itemName)); }
-      if (live) { lines.push('Somebody takes ' + live.entry.count + ' ' + H.itemName(live.entry) + ' from your cart.'); }
-      try { act('told')(cart, untold[untold.length - 1].seq); } catch (eTold) {
-        clog('could not mark what a driver was told:', (eTold && eTold.message) || eTold);
-        return '';
+    // The relay remembers accepted notices by stream and sequence (#8797).
+    // Send oldest first, one take per notice, so a new raid cannot change the
+    // key of a notice whose reply was lost. Never step over a pending take.
+    var noticesOut = Object.create(null);
+    async function tellDriver(driverId, cart, live) {
+      if (noticesOut[cart] || !online(driverId)) { return ''; }
+      noticesOut[cart] = true;
+      var last = '';
+      try {
+        while (online(driverId)) {
+          var hold = reg.state.holds[cart];
+          var driver = hold && hold.sailing && hold.sailing.driver;
+          if (!driver || driver.actor !== driverId || driver.profile !== H.profileOf(driverId)) { break; }
+          var take = reg.ships.untold(reg.state, cart)[0];
+          if (!take) { break; }
+          var text = live && live.seq === take.seq
+            ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
+            : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
+          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          if (result !== 'accepted') { break; }
+          // The cart may have come in while the relay was writing. Do not
+          // advance a different journey's cursor with this acknowledgement.
+          var current = reg.state.holds[cart];
+          var next = current && current.sailing && reg.ships.untold(reg.state, cart)[0];
+          if (!next || next.seq !== take.seq) { break; }
+          act('told')(cart, take.seq);
+          last = text;
+        }
+      } catch (eTold) {
+        clog('could not confirm what a driver was told:', (eTold && eTold.message) || eTold);
+      } finally {
+        delete noticesOut[cart];
       }
-      lines.forEach(function (l) { tell(driverId, l); });
-      return lines.join(' ');
+      return last;
     }
 
     function raidWord(w, actorId) {
@@ -746,6 +758,17 @@ return module.exports;
       back: function (actorId, profileId) {
         var cart = TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
         return cart ? tellDriver(actorId, cart, null) : '';
+      },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),

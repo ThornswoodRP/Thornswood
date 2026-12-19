@@ -51,15 +51,15 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
   uses, never a guess by folder. A mod put into the Steam copy by hand stays
   there, and a folder made before this loses such files at its next refresh,
   logged (OwnGameKinds.cs, launcher\tests\test-own-folder-alone.ps1).
-  Decided by Patrick on 29 Sep (#1247) and changed on 27 Oct (#3715): the
-  behavior files and the BodySlide bodies are made in Thornswood's own
-  folder, never in the Steam copy, and since #3715 by every launcher on its
-  own computer before Play, never on the shipping machine for a release. No
-  release and no installer carries them, because they are other people's
-  work (CBBE's page disallows distribution without permission). What is
-  built is `records\generated.json`, compiled into the launcher
-  (`launcher\app\GeneratedBuild.cs`, which `scripts\mods\Build-Generated.ps1`
-  runs too). The behavior files come from Pandora Behaviour Engine+, which
+  Decided by Patrick on 29 Sep (#1247), changed on 27 Oct (#3715) and again
+  on 14 Dec 2026 (#4571): the behavior files, the BodySlide bodies and the
+  outfits fitted to them are made in Thornswood's own folder, never in the
+  Steam copy, once, on the machine that ships, and every release names
+  them; no person's computer builds them. The authors said yes, and the files
+  made from Bethesda's go out on Patrick's decision, only from thornswood.net
+  to a launcher the site lets in, never from GitHub (docs\DECIDED.md). What is built is `records\generated.json`
+  (`launcher\app\GeneratedBuild.cs`, run by `scripts\mods\Build-Generated.ps1`
+  from Ship). The behavior files come from Pandora Behaviour Engine+, which
   the collection carries from revision 2, because Nemesis cannot generate
   from a command line (tests\test-build-generated.ps1).
 - Whichever folder the game runs from, the launcher looks after its own
