@@ -1589,6 +1589,8 @@
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
     if (legacy && o.carts) wrap.appendChild(officeCarts());
     if (o.steward) wrap.appendChild(officeBoards(o.boards,!!o.staff));
+    if(Array.isArray(o.jails))wrap.appendChild(officeJails(o.jails));
+    if(Array.isArray(o.courtBoxes))wrap.appendChild(officeCourtBoxes(o.courtBoxes));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
     if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
@@ -2050,6 +2052,42 @@
     else send('');
   }
 
+  var jailClockTimer=0;
+  function officeJails(jails){
+    var card=el('div','card');card.appendChild(el('div','name','Jail ledger'));
+    var clocks=[];
+    jails.forEach(function(jail){
+      card.appendChild(el('div','name',jail.where));
+      card.appendChild(el('div','desc',jail.people.length?'In the jail: '+jail.people.join(', '):'No characters currently in this jail.'));
+      jail.cells.forEach(function(cell){
+        var row=officeRow(card,cell.name,cell.locked?'Locked':'Unlocked',[]);
+        if(cell.locked){var clock=el('span','dim',cell.lockedAt?'':' · Lock time unknown');row.appendChild(clock);if(cell.lockedAt)clocks.push({node:clock,at:cell.lockedAt});}
+        if(jail.canLock){
+          var action=officeButton(cell.locked?'Unlock':'Lock','/jailoffice '+(cell.locked?'unlock':'lock')+' '+cell.id);
+          action.disabled=!cell.canLock;if(action.disabled)action.title='Stand within 15 m of this cell.';row.appendChild(action);
+        }
+      });
+    });
+    function tick(){clocks.forEach(function(c){var seconds=Math.max(0,Math.floor((Date.now()-c.at)/1000));c.node.textContent=' · Locked for '+Math.floor(seconds/60)+'m '+seconds%60+'s';});}
+    tick();if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);if(clocks.length&&typeof setInterval==='function')jailClockTimer=setInterval(tick,1000);
+    return card;
+  }
+  function officeCourtBoxes(boxes){
+    var card=el('div','card');card.appendChild(el('div','name','Court drop boxes'));
+    boxes.forEach(function(box){
+      card.appendChild(el('div','name',box.where));
+      if(box.rent!==null)card.appendChild(el('div','desc','Rent gold · '+box.rent));
+      box.rows.forEach(function(row){officeRow(card,row.count+' '+row.what,row.who+(row.forName?' · For '+row.forName:''),[]);});
+      if(!box.rows.length)card.appendChild(el('div','desc','No visible drop-offs.'));
+      card.appendChild(el('div','desc','Take it at the board.'));
+      if(box.records.length){
+        var details=el('details','card');details.appendChild(el('summary','','Records'));
+        box.records.forEach(function(row){details.appendChild(el('div','desc',[row.who,row.act,row.count,row.what,row.note].filter(Boolean).join(' · ')));});card.appendChild(details);
+      }
+    });
+    return card;
+  }
+
   // ------------------------------------------------------------ drawing --
   function applyLook() {
     if (!root || !root.style.setProperty) return;
@@ -2153,6 +2191,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     whenLeave(function () {
+      if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
       boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
@@ -2619,6 +2658,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) return;
+    if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
     boardPlacement=null;shown = false;
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
