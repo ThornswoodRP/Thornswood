@@ -68,7 +68,11 @@ const GOLD = 0xF;
 const SWORD = 0x12eb7;
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };   // keeps the stall
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };       // buys
+<<<<<<< HEAD
 const STEWARD = { a: 0xff000505, pid: 505, name: 'Steward' };
+=======
+const STEWARD = { a: 0xff000606, pid: 606, name: 'Proventus' };
+>>>>>>> codex/round7-stalls
 const PEOPLE = [ALICE, BOB, STEWARD];
 
 // ------------------------------------------------------------ the engine
@@ -151,7 +155,11 @@ function folder() {
   temps.push(dir);
   fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
   fs.mkdirSync(path.join(dir, 'private'));
+<<<<<<< HEAD
   fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'steward:whiterun': { ['p:' + STEWARD.pid]: { pid: STEWARD.pid, name: STEWARD.name, at: clock.t } } } }));
+=======
+  fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'steward:whiterun': { 'p:606': { pid: STEWARD.pid, name: STEWARD.name } } } }));
+>>>>>>> codex/round7-stalls
   fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: {}, boards: {}, funds: {}, notices: {} }));
   return dir;
 }
@@ -171,8 +179,13 @@ function boot(dir, e) {
     guard: function (n, f) { return f; },
     setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
+<<<<<<< HEAD
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: Number(pid) === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
     __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name.toLowerCase() === String(name).toLowerCase()); return person && { actorId: person.a, pid: person.pid }; } },
+=======
+    __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: pid === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
+    __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name === name); return person ? { actorId: person.a, pid: person.pid } : null; } },
+>>>>>>> codex/round7-stalls
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodToProfile: function () { }
