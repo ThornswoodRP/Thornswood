@@ -494,6 +494,10 @@ const WORLD_PEOPLE_JS = [
   "    let n = 0;",
   "    coll.find(theirs, { _id: 0, formDesc: 1 }).sort({ formDesc: 1 }).forEach((d) => { print('FORM|' + d.formDesc); n++; });",
   "    print('PEOPLE|' + n);",
+  "  } else if (plan.op === 'deletion-forms') {",
+  "    let n = 0;",
+  "    coll.find(theirs, { _id: 0, formDesc: 1, profileId: 1, 'dynamicFields.thornswoodPurse': 1 }).forEach((d) => { print('DELETEFORM|' + JSON.stringify(d)); n++; });",
+  "    print('PEOPLE|' + n);",
   "  } else if (plan.op === 'forget') {",
   "    const r = coll.deleteMany(theirs, { writeConcern: { w: 1, j: true } });",
   "    const left = coll.countDocuments(theirs);",
@@ -531,6 +535,93 @@ function worldPeople(settings, op, profiles) {
 }
 
 const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
+
+// The wrapper is the only consumer of the site's per-world deletion queue.
+// It never merges into the staff-owned request file. It prepares a receipt
+// and uses the server-owned .taking file before the engine or gamemode starts.
+async function takeCharacterDeletions(dir, request) {
+  const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+  const settingsFile = path.join(dir, 'server-settings.json');
+  if (!fs.existsSync(settingsFile)) return [];
+  const settings = read(settingsFile);
+  const priv = path.join(dir, settings.privDir || 'private');
+  const doorFile = path.join(priv, 'door.json');
+  if (!fs.existsSync(doorFile)) return [];
+  const door = read(doorFile);
+  if (!door.site || !door.key) return [];
+  const receiptFile = path.join(priv, 'self-character-deletion.json');
+  const paidFile = path.join(priv, 'deleted-purse-marks.json');
+  const taking = path.join(priv, 'deleted-characters.taking.json');
+  const busy = () => ['deleted-characters.json', 'deleted-characters.taking.json', 'deleted-characters.taken.json'].some((f) => fs.existsSync(path.join(priv, f)));
+  const atomic = (p, v) => { fs.writeFileSync(p + '.tmp', JSON.stringify(v)); fs.renameSync(p + '.tmp', p); };
+  const ids = (v) => Array.isArray(v) && v.every((n) => Number.isSafeInteger(n) && n > 0);
+  const valid = (r) => r && ids(r.profiles) && ids(r.actors) && ids(r.paid) && r.paid.every((n) => r.profiles.includes(n)) &&
+    r.actors.every((n) => n > 0xff000000 && n <= 0xffffffff) && typeof r.submitted === 'boolean';
+  let receipt = fs.existsSync(receiptFile) ? read(receiptFile) : null;
+  if (receipt && !valid(receipt)) throw new Error('deletion receipt is invalid');
+  // A stop after writing .taking but before marking the receipt is
+  // recoverable using the prior authenticated request and durable files
+  // even if the website is unavailable on the next server start.
+  if (receipt && !receipt.submitted && fs.existsSync(taking)) {
+    const existing = read(taking);
+    const marks = read(paidFile);
+    if (!ids(marks) || !receipt.paid.every((pid) => marks.includes(pid)) ||
+        JSON.stringify(existing.profiles) !== JSON.stringify(receipt.profiles) ||
+        JSON.stringify(existing.actors) !== JSON.stringify(receipt.actors)) throw new Error('incomplete deletion preparation');
+    receipt.submitted = true;
+    atomic(receiptFile, receipt);
+    return ['character deletion: recovered interrupted offline release'];
+  }
+  const finished = receipt && receipt.submitted && !busy() ? receipt.profiles : [];
+  const endpoint = new URL(String(door.site).replace(/\/+$/, '') + '/api/character-deletions');
+  if (endpoint.protocol !== 'https:') throw new Error('deletion queue needs HTTPS');
+  const ask = request || (async (url, key, payload) => {
+    const response = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { 'content-type': 'application/json', 'x-thornswood-key': key }, body: JSON.stringify(payload) });
+    if (!response.ok) throw new Error('deletion queue answered ' + response.status);
+    return response.json();
+  });
+  const queue = await ask(endpoint, String(door.key), { finished });
+  if (!queue || queue.ok !== true || !ids(queue.pending)) throw new Error('deletion queue answer is invalid');
+  if (finished.length) { fs.unlinkSync(receiptFile); receipt = null; }
+  if (receipt && receipt.submitted) return ['character deletion: waiting for existing register release'];
+  if (busy() || !queue.pending.length) return [];
+  {
+    const profiles = Array.from(new Set(queue.pending));
+    const actors = new Set(), paid = new Set();
+    const profileSet = new Set(profiles);
+    const consider = (o) => {
+      if (!o || !profileSet.has(Number(o.profileId))) return;
+      if (typeof o.formDesc !== 'string' || !/^[0-9a-f]{1,6}$/i.test(o.formDesc) || !parseInt(o.formDesc, 16)) throw new Error('a selected character has an invalid form id');
+      actors.add(0xff000000 + parseInt(o.formDesc, 16));
+      if (o.dynamicFields && Number(o.dynamicFields.thornswoodPurse) > 0) paid.add(Number(o.profileId));
+    };
+    if (settings.databaseDriver === 'mongodb') {
+      const r = worldPeople(settings, 'deletion-forms', profiles);
+      if (!r.lines) throw new Error('the database could not verify selected characters');
+      const forms = r.lines.filter((l) => l.startsWith('DELETEFORM|'));
+      if (!r.lines.includes('PEOPLE|' + forms.length)) throw new Error('the database returned an incomplete deletion survey');
+      forms.forEach((l) => consider(JSON.parse(l.slice('DELETEFORM|'.length))));
+    } else if (!settings.databaseDriver || settings.databaseDriver === 'file') {
+      const forms = path.join(dir, settings.databaseName || 'world', 'changeForms');
+      if (fs.existsSync(path.join(forms, '.pending-batch'))) return ['character deletion: unfinished save, retry after it replays'];
+      if (fs.existsSync(forms)) for (const f of fs.readdirSync(forms)) {
+        if (f[0] !== '.' && /\.json$/i.test(f)) consider(read(path.join(forms, f)));
+      }
+    } else throw new Error('unsupported deletion database');
+    receipt = { profiles, actors: Array.from(actors), paid: Array.from(paid), submitted: false };
+    atomic(receiptFile, receipt);
+  }
+  const previous = fs.existsSync(paidFile) ? read(paidFile) : [];
+  if (!ids(previous)) throw new Error('deleted purse marks are invalid');
+  atomic(paidFile, Array.from(new Set(previous.concat(receipt.paid))));
+  // The server-owned .taking is absent while preparing this receipt.
+  // Staff may write their separate request file at any time.
+  atomic(taking, { profiles: receipt.profiles, actors: receipt.actors });
+  receipt.submitted = true;
+  atomic(receiptFile, receipt);
+  return ['character deletion: prepared ' + receipt.profiles.length + ' profile(s) for offline release'];
+}
 
 function startDeletions(dir, now) {
   const out = [];
@@ -800,7 +891,7 @@ function ageAside(dir, now, days) {
   return out;
 }
 
-function run(o) {
+async function run(o) {
   const log = o.log;
   const state = { fd: null, bytes: 0, day: 0, rollAfter: 0, lost: 0, lostSince: 0, lostWhy: '' };
   const pending = [];
@@ -943,6 +1034,23 @@ function run(o) {
   try { open(now); } catch (e) { lose(Buffer.alloc(0), e); }
   for (const l of pending) say(l);
   // Before the program, so nothing of theirs is open when it goes (#2758).
+  try { for (const l of await takeCharacterDeletions(process.cwd())) say(l); }
+  catch (e) {
+    // Do not let the existing release worker take an unacknowledged .taking
+    // after an interrupted preparation. The next startup must recover it first.
+    let unsafe = false;
+    try {
+      const settings = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'server-settings.json'), 'utf8').replace(/^\uFEFF/, ''));
+      const priv = path.join(process.cwd(), settings.privDir || 'private');
+      const receiptFile = path.join(priv, 'self-character-deletion.json');
+      if (fs.existsSync(receiptFile) && fs.existsSync(path.join(priv, 'deleted-characters.taking.json'))) {
+        unsafe = true;
+        unsafe = JSON.parse(fs.readFileSync(receiptFile, 'utf8')).submitted !== true;
+      }
+    } catch (e2) { /* preserve unsafe when a receipt cannot be read */ }
+    say('character deletion: could not prepare queue; requests wait for the next start');
+    if (unsafe) { process.exitCode = 1; return; }
+  }
   for (const l of startDeletions(process.cwd(), now)) say(l);
   for (const l of ageAside(process.cwd(), now)) say(l);
 
@@ -990,7 +1098,7 @@ if (require.main === module) {
   const code = cli();
   if (code !== undefined) process.exitCode = code;
 } else {
-  module.exports = { WORLD_PEOPLE_JS, worldPeople, KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, RELEASE_PARTS, ASIDE_DAYS, ageAside };
+  module.exports = { WORLD_PEOPLE_JS, worldPeople, KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, takeCharacterDeletions, RELEASE_PARTS, ASIDE_DAYS, ageAside };
 }
 
 // Run as a program. A function, so a stop is a return and not node's exit
@@ -1016,6 +1124,6 @@ function cli() {
     for (const l of rollNow(o.log, Date.now(), o)) console.log(l);
     return 0;
   }
-  run(o);
+  run(o).catch((e) => { process.stderr.write('[server-log] could not start wrapper: ' + (e.code || e.message) + '\\n'); process.exitCode = 1; });
   return undefined;
 }
