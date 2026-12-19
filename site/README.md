@@ -143,7 +143,7 @@ From the repository root, start one of the local copies using
 `node scripts/dev/Preview-Site.js public`, `admin`, or `staff`. Default
 ports are 43932, 43933 and 43934. A second argument overrides the port.
 The script copies only tracked application files and written documents
-into a new scratch folder. It blocks all writes, real authentication,
+into a new folder under the repository’s scratch directory. It blocks all writes, real authentication,
 forwarded traffic and outgoing service calls, and uses invented identities
 for the admin and ordinary staff views. It never reads live site data.
 Stop it with Control-C. Its scratch location is printed for later removal.

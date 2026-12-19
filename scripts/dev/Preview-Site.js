@@ -5,7 +5,6 @@
 // The synthetic staff profiles have no connection to production accounts.
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const crypto = require('crypto');
 const { execFileSync, spawn } = require('child_process');
 
@@ -17,7 +16,10 @@ if (!['public','admin','staff'].includes(role) || !Number.isInteger(port) || por
 
 if (process.argv[4] !== '--isolated-child') {
   const repo = path.resolve(__dirname, '..', '..');
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-preview-'));
+  const common = execFileSync('git', ['rev-parse','--path-format=absolute','--git-common-dir'], {cwd:repo}).toString('utf8').trim();
+  const scratch = path.join(path.dirname(common),'temp');
+  fs.mkdirSync(scratch,{recursive:true});
+  const folder = fs.mkdtempSync(path.join(scratch,'thornswood-preview-'));
   const source = execFileSync('git', ['ls-files','-z','--','site/server.js','site/lib',
     'site/public','site/data/site','site/data/help.md','site/data/tests.md'], {cwd:repo}).toString('utf8').split('\0').filter(Boolean);
   // Only tracked application source and written docs. Never copy a site's
@@ -44,7 +46,9 @@ if (process.argv[4] !== '--isolated-child') {
 } else {
   const root = path.resolve(process.argv[5]);
   const expectedRoot = path.dirname(root);
-  if (path.dirname(expectedRoot) !== path.resolve(os.tmpdir()) ||
+  const repo = path.resolve(__dirname,'..','..');
+  const common = execFileSync('git', ['rev-parse','--path-format=absolute','--git-common-dir'], {cwd:repo}).toString('utf8').trim();
+  if (path.dirname(expectedRoot) !== path.join(path.dirname(common),'temp') ||
       !path.basename(expectedRoot).startsWith('thornswood-preview-') ||
       path.basename(root) !== 'site' || fs.existsSync(path.join(root, 'config.json'))) {
     throw new Error('Preview child requires a newly created isolated scratch folder.');
