@@ -695,15 +695,16 @@
         var n = Number(words[1]);
         if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 168 : 200)) { return 'Choose a whole number in range.'; }
         var prevHours = bedrollHours, prevCaps = buildingCaps;
+        var building=buildingAt(actorId);
         if (verb === 'hours') { bedrollHours = n; }
         else {
-          var building = buildingAt(actorId);
-          if (!building) { return 'Stand in the building first.'; }
+          if(words[2])building=String(words[2]);
+          if (!building || !api.isBuilding(building)) { return 'Choose a building or stand in it first.'; }
           buildingCaps = Object.assign({}, buildingCaps); buildingCaps[building] = n;
         }
         if (!api.writePackRegister(payload(pieces,debits))) { bedrollHours = prevHours; buildingCaps = prevCaps; return 'The setting could not be saved.'; }
         api.log('furniture:', api.who(actorId), 'set', verb, n);
-        if (api.settingRecord) api.settingRecord(actorId, verb, n, buildingAt(actorId));
+        if (api.settingRecord) api.settingRecord(actorId, verb, n, building);
         api.show(actorId, view(actorId, 'Setting saved.'));
         return '';
       }
@@ -717,6 +718,7 @@
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
       down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
+      buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
         packs.settle();
         expireRoad();
