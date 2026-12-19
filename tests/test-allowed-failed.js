@@ -187,7 +187,7 @@ const RATE = 'rate limited by Discord';
 (async () => {
   // ================================================================ the site
   const allGood = await ask(linked, {
-    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true }),
+    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true, roles:['Milk Drinker','Guard of Riften'] }),
     d4: ok('four'), d5: ok('five')
   });
   yes('nothing failing: the route answers 200', allGood && allGood.code === 200);
@@ -196,6 +196,8 @@ const RATE = 'rate limited by Discord';
   yes('nothing failing: lookupFailed is false and lookupFailedWhy empty, as before',
       g.lookupFailed === false && g.lookupFailedWhy === '');
   yes('nothing failing: failedProfiles is there and empty', same(g.failedProfiles, []));
+
+  yes('private allowed list carries actual role names and highest Patron tier with the account row',g.people.some(p=>p.id==='d3'&&same(p.roles,['Milk Drinker','Guard of Riften'])&&p.patron==='Milk Drinker'));
 
   const oneOfFive = await ask(linked, {
     d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: { lookupFailed: RATE },

@@ -150,6 +150,7 @@ if (block) {
   yes('the founder sees the tab and both books, and cannot found another',
       mine.show === true && mine.books.length === 2 &&
       mine.canBusiness === false && mine.canFaction === false);
+  yes('character memberships list only actual character membership, never staff visibility or an alternate', api.membershipFacts(1).length===2 && api.membershipFacts(2).length===0 && api.membershipFacts(4).length===0 && api.membershipFacts(1).every(x=>x.rank==='Owner'));
   const bee = mine.books.filter(function (b) { return b.name === 'The Bee'; })[0];
   yes('the founder is the owner and Member starts with read and speak',
       !!bee && bee.owner === true && bee.read === true && bee.speak === true &&
