@@ -504,7 +504,7 @@
         seen[b] = true;
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
-                                 owed: Number(held.rent.owed) || 0 } : null;
+                                 owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
@@ -578,6 +578,8 @@
       if (a.mine !== b.mine) { return a.mine ? -1 : 1; }
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
+    var stalls=g.__thornswoodStalls;
+    if(stalls&&stalls.ownerClaims)rows=rows.concat(stalls.ownerClaims(actorId,profileId));
     return rows;
   }
 

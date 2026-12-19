@@ -157,7 +157,10 @@ function openRegister(text) {
     });
     if (lines.length > MAX_LINES) { throw new Error('Stall ' + id + ' holds more than ' + MAX_LINES + ' lines.'); }
     if (r.keeper === null && lines.length) { throw new Error('Stall ' + id + ' holds goods with no keeper.'); }
-    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines };
+    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines,
+      due: Number.isSafeInteger(r.due) ? r.due : r.since + 7 * DAY,
+      givenBy:typeof r.givenBy==='string'?r.givenBy.slice(0,80):'',
+      activity: Array.isArray(r.activity) ? r.activity.filter(function (a) { return isObj(a) && party(a.who) && Number.isSafeInteger(a.at) && typeof a.text === 'string'; }).slice(-80) : [] };
   });
   s.out.forEach(function (x) {
     if (!isObj(x) || typeof x.receipt !== 'string' || !/^stall:[0-9]+$/.test(x.receipt) || HOLDS.indexOf(x.hold) < 0 ||
@@ -211,13 +214,13 @@ function mine(state, id, who) {
 }
 
 /* Claiming costs nothing, and only a free stall can be claimed (property.md). */
-function claim(state, stall, who, now) {
+function claim(state, stall, who, now, givenBy) {
   if (!party(who)) { throw new Error('Who is claiming cannot be read.'); }
   var r = rec(state, stall.id);
   if (r && r.keeper) {
     throw new Error(same(r.keeper, who) ? 'This stall is already yours.' : 'Somebody already keeps this stall.');
   }
-  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [] };
+  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, givenBy:typeof givenBy==='string'?givenBy.slice(0,80):'', activity: [] };
 }
 
 /* The keeper was here: the 14 day clock starts again, the way living in a house keeps it. */
@@ -506,6 +509,7 @@ function stallView(input) {
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
   }
+  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
   if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
