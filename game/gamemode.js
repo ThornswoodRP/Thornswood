@@ -46627,6 +46627,8 @@ return module.exports;
           }, 0);
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
+        var tradeApi=g.__thornswoodTrade;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
@@ -65799,8 +65801,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** What the panel draws. */
   function view(actorId) {
     var n = settle(actorId);
-    var t = tempBand(n.temp);
+    var t = tempBand(n.temp),now=Date.now();
+    var durations=[['Ale damage bonus',n.aleHelpUntil],['Cooked meal '+(n.mealHelp||''),n.mealHelpUntil],['Burnt meal',n.burntUntil],['Hangover',n.hangoverUntil],['Withdrawal',n.withdrawalUntil],['Drug effect',n.drugUntil],['Tea warmth',n.teaUntil]].filter(function(row){return Number(row[1])>now;}).map(function(row){return {name:row[0],remainingMs:row[1]-now};});
     return {
+      timedEffects:durations,
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
@@ -74732,7 +74736,7 @@ module.exports = {
       if (t) { close(t, 'Someone went down, so the trade is off.'); }
     },
     carrying: carrying, labelOf: labelOf, within: within,
-    view: view, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
+    view: view, history:history, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
     open: open, trades: trades, describe: describe
   };
 

@@ -1198,6 +1198,8 @@
           }, 0);
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
+        var tradeApi=g.__thornswoodTrade;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }

@@ -458,6 +458,7 @@
       }
       if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
       if (character.identity) add('identity','Character','You','You','identity','');
+      if(character.purse)add('purse','Purse','You','You','purse','');
       var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
@@ -2076,7 +2077,7 @@
   function choose(key) {
     if (key === tab || !tabOf(key)) return;
     whenLeave(function () {
-      tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+      tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2176,6 +2177,27 @@
     });
     if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
   }
+  var purseOpen={};
+  var liveTimer=0;
+  function purseView(){
+    var data=character.purse,card=el('div','card');card.appendChild(el('div','name','Purse'));
+    card.appendChild(el('div','desc',data.gold===null?'Gold unavailable':data.gold+' gold carried'));
+    card.appendChild(el('div','name','Past trades'));
+    (data.trades||[]).forEach(function(row){
+      var details=el('details','card');details.open=!!purseOpen[row.id];details.ontoggle=function(){purseOpen[row.id]=details.open;};
+      details.appendChild(el('summary','',String(row.them)+' · '+new Date(row.at).toLocaleString()));
+      function pile(name,items,gold){details.appendChild(el('div','name',name));if(gold)details.appendChild(el('div','desc',gold+' gold'));(items||[]).forEach(function(item){details.appendChild(el('div','desc',item.c+' '+item.n));});if(!gold&&(!items||!items.length))details.appendChild(el('div','desc','Nothing'));}
+      pile('You gave',row.gave,row.goldGave);pile('You received',row.got,row.goldGot);card.appendChild(details);
+    });
+    if(!data.trades||!data.trades.length)card.appendChild(el('div','desc','No recorded trades yet.'));
+    elBody.appendChild(card);
+  }
+  function keepLive(){
+    if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
+    if(tab==='purse'||tab==='skill-body'){
+      net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
+    }
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -2206,7 +2228,7 @@
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts' || tab === 'purse') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2259,6 +2281,7 @@
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.source === 'identity') identityView();
+    else if(t.source==='purse')purseView();
     else if (t.source === 'health') healthView();
     else if (t.source === 'contracts') staffContractsView();
     else if (t.officeTool) staffOfficeTool(t.officeTool);
@@ -2280,7 +2303,8 @@
       shown = true;
       status = ''; statusKind = '';
       draw(true);
-      net('/pick refresh');
+      keepLive();
+      if(tab!=='purse'&&tab!=='skill-body')net('/pick refresh');
       if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -2301,6 +2325,7 @@
   function close(how) {
     if (!shown) return;
     shown = false;
+    if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
