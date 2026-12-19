@@ -41,9 +41,9 @@ yes('A  the journal\'s stop clears its whole share for everybody, and a page\'s 
   /if \(pid2 === '-'\) \{ book\.shared = \{\}; \}/.test(tp) && /if \(book\.pages\[p\]\.id === pid2\) \{ book\.pages\[p\]\.shared = \{\}; \}/.test(tp));
 const so = read('game/gamemode/social.ts');
 yes('A  a whole share is a flag on the journal, a page share a flag on the page',
-  /if \(!pageId\) \{\s*j\.shared\[pid\] = true;/.test(so) && /found\.shared\[pid\] = true;/.test(so));
+  /if \(!pageId\) \{\s*j\.shared\[pid\] = access;/.test(so) && /found\.shared\[pid\] = access;/.test(so));
 yes('A  what is shared is read off the owner each time, every page of a shared journal, so later pages are in it',
-  /var whole = !!\(book\.shared && book\.shared\[mine\]\);/.test(so) && /if \(whole \|\| \(page\.shared && page\.shared\[mine\]\)\)/.test(so));
+  /var whole = accessFrom\(book.shared,mine,offices\);/.test(so) && /var access=journalSharedAccess\(book,page,mine,offices\);/.test(so));
 
 // B: the pages.
 const j = flat(read('docs/systems/journal.md'));
