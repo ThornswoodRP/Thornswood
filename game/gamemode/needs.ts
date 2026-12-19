@@ -3050,6 +3050,7 @@
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
+      currentEffects: effects(actorId, n),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
       // Temperature says which way as well as how badly, because "cold" and
       // "hot" are different words on a bar and 34 means nothing on its own.

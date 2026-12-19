@@ -49,8 +49,11 @@
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var drawnKey = '';
-  var hadTabs = null;
+  var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
+  var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
+  var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
+  var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -101,19 +104,19 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
+    '#' + ID + '>.panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
     '  display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:210px 1fr;',
     '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
+    '#' + ID + '>.panel>h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
-    '#' + ID + ' .nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
+    '#' + ID + '>.panel>.nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
+    '#' + ID + '>.panel>.nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
     '  background:none;color:#d9cfb4;padding:8px 16px;font-family:inherit;font-size:15px;cursor:pointer}',
-    '#' + ID + ' .nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
-    '#' + ID + ' .nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#' + ID + ' .nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
+    '#' + ID + '>.panel>.nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
+    '#' + ID + '>.panel>.nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#' + ID + '>.panel>.nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
+    '#' + ID + '>.panel>.body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
     '#' + ID + ' .lead{margin:0 0 12px;color:rgba(217,207,180,.85)}',
     '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
     '#' + ID + ' .said.no{border-color:#e9a27a;color:#f6c9b0}',
@@ -140,14 +143,88 @@
     '  border:1px solid rgba(198,170,109,.42);padding:1px 6px}',
     '#' + ID + ' td.dim{color:rgba(217,207,180,.6);font-size:12.5px}',
     '#' + ID + ' .row{display:flex;gap:10px;margin:6px 0 14px}',
-    '#' + ID + ' .foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
+    '#' + ID + '>.panel>.foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
     '  display:flex;gap:10px;align-items:center}',
     '#' + ID + ' .foot .status{flex:1;font-size:13px;color:rgba(217,207,180,.75)}',
     '#' + ID + ' .foot .status.no{color:#f6c9b0}',
     '#' + ID + ' .foot .status.ok{color:#9fcf92}',
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}'
+    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
+    '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
+    '#' + ID + ' .menu-who,#' + ID + ' .tab-search,#' + ID + ' .menu-inbox{display:none}',
+    '#' + ID + '.grouped>.panel .menu-inbox{display:inline-block;min-width:34px;height:32px;border:1px solid var(--menu-edge,#906839);border-radius:99px;font:12px "Segoe UI",sans-serif;color:var(--menu-text,#e4d8bd);background:none;cursor:pointer;letter-spacing:normal;text-transform:none}',
+    '#' + ID + '.grouped>.panel>h2 .menu-who{display:block;font:12.5px "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2 .tab-search{display:block;position:relative;margin-left:auto}',
+    '#' + ID + ' .tab-search input{box-sizing:border-box;width:280px;max-width:35vw;height:32px;border:1px solid rgba(214,178,108,.3);border-radius:99px;background:#0c0a08;color:#fbf0d4;font:12.5px "Segoe UI",sans-serif;padding:0 12px}',
+    '#' + ID + ' .tab-search-results{position:absolute;top:37px;right:0;background:#1b1712;border:1px solid rgba(214,178,108,.4);z-index:5;width:280px;max-height:240px;overflow:auto}',
+    '#' + ID + ' .tab-search-results:empty{display:none}',
+    '#' + ID + ' .menu-leave{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.65);z-index:20}',
+    '#' + ID + ' .menu-leave .card{width:350px;background:#1b1712;box-shadow:0 15px 60px #000;padding:20px}',
+    '#' + ID + ' .menu-leave .row{margin-bottom:0}',
+    '#' + ID + ' .tab-search-results button{display:block;width:100%;border:0;border-bottom:1px solid rgba(214,178,108,.2);padding:8px 12px;text-align:left;background:none;color:#fbf0d4;cursor:pointer;font:12.5px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.group-nav{grid-row:2}',
+    '#' + ID + '.grouped>.panel>.section-nav{grid-row:3}',
+    '#' + ID + '.grouped>.panel>.nav{grid-row:4}',
+    '#' + ID + '.grouped>.panel>.body{grid-row:5}',
+    '#' + ID + '.grouped>.panel>.foot{grid-row:6}',
+    '#' + ID + ' .group-nav,#' + ID + ' .section-nav{display:none}',
+    '#' + ID + '.grouped>.panel>.group-nav,#' + ID + '.grouped>.panel>.section-nav,#' + ID + '.grouped>.panel>.nav{display:flex;align-items:center;gap:5px;padding:6px 20px;border:0;border-bottom:1px solid rgba(198,170,109,.22);overflow:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav button,#' + ID + '.grouped>.panel>.section-nav button,#' + ID + '.grouped>.panel>.nav>button{width:auto;padding:8px 14px;border:0;background:none;color:#d9cfb4;cursor:pointer;font:inherit;white-space:nowrap;text-align:left}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on,#' + ID + '.grouped>.panel>.nav>button.on{background:rgba(198,170,109,.14);color:#f6e9c8;border-bottom:2px solid #e9d19b}',
+    '#' + ID + '.grouped>.panel>.group-nav button[data-group="Staff"]{margin-left:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav{gap:6px;padding:0;border-bottom:1px solid rgba(214,178,108,.2)}',
+    '#' + ID + '.grouped>.panel>.group-nav button{font:15px Georgia,serif;letter-spacing:.04em;padding:8px 16px 10px;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on{background:none;border-bottom:2px solid #d9b25f;color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.section-nav{gap:4px;padding:12px 0 0;border:0}',
+    '#' + ID + '.grouped>.panel>.section-nav button{padding:6px 14px;border:1px solid transparent;border-radius:99px;color:#a99c80;font:12.5px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.section-nav button.on{border:1px solid rgba(214,178,108,.42);background:rgba(217,178,95,.13);color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.nav{gap:20px;padding:12px 2px 0}',
+    '#' + ID + '.grouped>.panel>.nav>button{padding:0 0 9px;color:#a99c80;font:13px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{background:none;color:#d9b25f;border-bottom:2px solid #d9b25f}',
+    '#' + ID + '.grouped>.panel>.body{padding:16px 0 18px}',
+    '#' + ID + '.grouped>.panel>.foot{padding:12px 0}',
+    '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
+    '#' + ID + ' .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;box-shadow:none!important;outline:0!important;border:0!important;background:none!important}',
+    '#' + ID + ' .esc-embedded>.panel>h2,#' + ID + ' .esc-embedded>.panel>.head{display:none!important}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.nav{display:none}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.body,#' + ID + ' #ts-skills.esc-embedded>.panel>.foot{grid-column:1}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel,#' + ID + ' #ts-journal.esc-embedded>.panel{grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-help.esc-embedded>.panel,#' + ID + ' #ts-settings.esc-embedded>.panel{grid-template-rows:auto minmax(0,1fr) auto}',
+    '#' + ID + ' .esc-embedded [data-act="help"],#' + ID + ' .esc-embedded [data-act="settings"],#' + ID + ' .esc-embedded [data-act="close"],#' + ID + ' .esc-embedded button[id$="-close"],#' + ID + ' .esc-embedded button[id$="-settings"],#' + ID + ' .esc-embedded button[id$="-help"]{display:none!important}',
+    '#' + ID + ' .esc-embedded{font:13px "Segoe UI",Tahoma,Arial,sans-serif;color:#e4d8bd}',
+    '#' + ID + ' .esc-embedded .panel button{font:12.5px "Segoe UI",Tahoma,Arial,sans-serif;letter-spacing:normal;text-transform:none;border-radius:5px}',
+    '#' + ID + ' .esc-embedded .panel h3{font:14px Georgia,serif;letter-spacing:normal;text-transform:none;color:#d9b25f}',
+    '#' + ID + ' .esc-embedded .panel .row{margin:0}',
+    '#' + ID + ' .esc-embedded .panel .card{border-radius:8px;padding:12px;background:rgba(255,236,200,.035)}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel>.body{padding:16px 0;gap:10px;font:13px "Segoe UI",sans-serif}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row{gap:10px;padding:4px 10px;min-height:34px;border-width:0 0 1px;background:none}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .dot{width:8px;height:8px;border-radius:50%}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:11px;color:#a99c80}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools{gap:5px}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools button{padding:4px 10px;min-height:26px}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.body{font:13px "Segoe UI",sans-serif;padding:16px 0}',
+    '#' + ID + ' #ts-skills.esc-embedded .cols{gap:18px}',
+    '#' + ID + ' #ts-skills.esc-embedded .col{position:relative}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill{border:1px solid rgba(214,178,108,.2);border-radius:8px;margin-bottom:14px;position:relative;padding:8px 10px;background:rgba(255,236,200,.035)}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill:not(:last-child)::after{content:"";position:absolute;top:100%;left:50%;height:15px;width:1px;background:rgba(214,178,108,.42)}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill .sd{font:12px "Segoe UI",sans-serif;color:#a99c80}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill .sn{font:14px Georgia,serif}',
+    '#' + ID + ' #ts-skills.esc-embedded .lead{font:13px "Segoe UI",sans-serif;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.nav>button.on{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on{color:var(--menu-bright,#fbf0d4);border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .esc-embedded,#' + ID + '.grouped .esc-embedded>.panel>.body{color:var(--menu-text,#e4d8bd);font-size:var(--menu-text-size,13px)}',
+    '#' + ID + '.grouped .esc-embedded>.panel button,#' + ID + '.grouped .tsbtn,#' + ID + '.grouped .stop{color:var(--menu-acc,#d9b25f);border-color:var(--menu-edge,rgba(214,178,108,.42))}',
+    '#' + ID + '.grouped .esc-embedded .lead,#' + ID + '.grouped .esc-embedded .skill .sd,#' + ID + '.grouped .esc-embedded .what,#' + ID + '.grouped .esc-embedded .none,#' + ID + '.grouped .desc,#' + ID + '.grouped .dim{color:var(--menu-dim,#a99c80)}',
+    '#' + ID + '.grouped .esc-embedded .skill .sn,#' + ID + '.grouped .esc-embedded .label,#' + ID + '.grouped .card .name,#' + ID + '.grouped .esc-embedded .nm{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded .panel h3,#' + ID + '.grouped .esc-embedded .colhead,#' + ID + '.grouped .esc-embedded .group{color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .tab-search input,#' + ID + '.grouped .tab-search-results{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded input,#' + ID + '.grouped .esc-embedded textarea,#' + ID + '.grouped .esc-embedded select{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
   ].join('\n');
 
   // Theme rules for the three engine-backed panel editors.
@@ -328,8 +405,31 @@
     document.head.appendChild(style);
     root = el('div');
     root.id = ID;
+    applyLook();
     var panel = el('div', 'panel');
-    panel.appendChild(el('h2', '', 'Menu'));
+    heading = el('h2', '', 'Thornswood');
+    headingWho = el('span', 'menu-who');
+    heading.appendChild(headingWho);
+    var search = el('span','tab-search');
+    searchBox = document.createElement('input'); searchBox.type = 'search'; searchBox.placeholder = 'Find a tab';
+    searchBox.setAttribute('aria-label','Find a tab');
+    searchResults = el('span','tab-search-results');
+    search.appendChild(searchBox); search.appendChild(searchResults); heading.appendChild(search);
+    inboxButton=el('button','menu-inbox','Inbox'); inboxButton.setAttribute('aria-label','Inbox');
+    inboxButton.onclick=function () { if (tabOf('inbox')) choose('inbox'); };
+    heading.appendChild(inboxButton);
+    searchBox.oninput = drawSearch;
+    searchBox.onkeydown = function (ev) {
+      if (ev.key === 'Escape' && searchBox.value) {
+        ev.preventDefault(); searchBox.value = ''; drawSearch();
+      } else if (ev.key === 'Enter' && searchResults.firstElementChild) {
+        ev.preventDefault(); searchResults.firstElementChild.click();
+      }
+    };
+    panel.appendChild(heading);
+    groupsNav = el('div', 'group-nav'); groupsNav.setAttribute('role', 'tablist'); groupsNav.setAttribute('aria-label', 'Menu groups');
+    sectionsNav = el('div', 'section-nav'); sectionsNav.setAttribute('role', 'tablist'); sectionsNav.setAttribute('aria-label', 'Menu sections');
+    panel.appendChild(groupsNav); panel.appendChild(sectionsNav);
     elNav = el('div', 'nav');
     elNav.setAttribute('role', 'tablist');
     elBody = el('div', 'body');
@@ -337,22 +437,64 @@
     elStatus = el('div', 'status');
     elStatus.setAttribute('role', 'status');
     var skyrim = el('button', 'tsbtn', 'Skyrim\'s menu');
-    skyrim.onclick = function () { close('skyrim'); };
+    skyrim.onclick = function () { requestClose('skyrim'); };
     var shut = el('button', 'tsbtn', 'Close');
-    shut.onclick = function () { close(''); };
+    shut.onclick = function () { requestClose(''); };
     foot.appendChild(elStatus); foot.appendChild(skyrim); foot.appendChild(shut);
     panel.appendChild(elNav); panel.appendChild(elBody); panel.appendChild(foot);
     root.appendChild(panel);
     document.body.appendChild(root);
-    root.addEventListener('click', function (e) { if (e.target === root) { close(''); } });
+    root.addEventListener('click', function (e) { if (e.target === root) { requestClose(''); } });
   }
 
   /* The tabs this person has: the Office tab when the K view carries one, then the server's. */
   function tabs() {
     var out = [];
-    if (officePage()) out.push({ key: 'office', label: 'Office', ready: true });
+    if (character && !character.creating) {
+      var skills = window.thornswoodSkills;
+      var available = skills && skills.escSections ? skills.escSections() : [];
+      function add(key, label, group, section, source, sub) {
+        out.push({key:key,label:label,group:group,section:section,source:source,sub:sub,ready:true});
+      }
+      if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
+      if (character.identity) add('identity','Character','You','You','identity','');
+      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
+      skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
+      if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
+      if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      if (window.thornswoodJournal) {
+        var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
+        add('journal','Journal','People','People','journal','journal');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
+      }
+      if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
+      if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
+      if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
+      if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
+        add('staff-online','Online','Staff','People','party','staff-online');
+      }
+    }
+    var o = officePage();
+    if (o) {
+      var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
+        return Array.isArray(o[k]) && o[k].length > 0;
+      });
+      if (!(character && !character.creating) || hasOffice) {
+        out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
+      }
+      if (character && !character.creating && o.staff) {
+        [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
+         ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+         ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
+          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+        });
+      }
+    }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(t); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -375,7 +517,10 @@
     return null;
   }
   function sayHas() {
-    var has = tabs().length > 0;
+    var list = tabs();
+    var has = list.length > 0;
+    var keys = character && !character.creating ? list.map(function (t) { return t.key; }).join(',') : '';
+    if (keys !== lastTabKeys) { lastTabKeys = keys; tell('tabs ' + keys); }
     if (has !== hadTabs) { hadTabs = has; tell('has ' + (has ? 1 : 0)); }
     if (!has && shown) close('');
   }
@@ -414,7 +559,10 @@
       box.setAttribute('aria-label', String(f.label) + ', ' + String(f.unit));
       box.setAttribute('min', String(f.min)); box.setAttribute('max', String(f.max)); box.setAttribute('step', String(f.step));
       box.value = Object.prototype.hasOwnProperty.call(mine, f.key) ? mine[f.key] : fmt(f.value);
-      box.oninput = function () { mine[f.key] = box.value; };
+      box.oninput = function () {
+        if (box.value !== fmt(f.value)) mine[f.key] = box.value; else delete mine[f.key];
+        if (character && !character.creating) updateDirty();
+      };
       boxes.push({ f: f, box: box });
       td.appendChild(box);
       td.appendChild(document.createTextNode(' ' + String(f.unit)));
@@ -423,6 +571,8 @@
       table.appendChild(tr);
     });
     var row = el('div', 'row');
+    var dirty = el('span','dim','');
+    function updateDirty() { dirty.textContent = Object.keys(mine).length ? Object.keys(mine).length + ' unsaved' : 'Saved'; }
     var saveBtn = el('button', 'tsbtn primary', 'Save');
     saveBtn.onclick = function () {
       var pairs = [];
@@ -434,20 +584,25 @@
         if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
         pairs.push(f.key + '=' + fmt(n));
       }
+      if (!net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '))) {
+        status = 'Could not send the changes. Try again.'; statusKind = 'no'; drawFoot(); return;
+      }
       typed[key] = {};
+      mine = typed[key]; updateDirty();
       status = 'Sent. The server says here what it kept.'; statusKind = '';
       drawFoot();
-      net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '));
     };
-    var again = el('button', 'tsbtn', 'Draw again');
-    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; drawFoot(); net('/menustaff view'); };
-    var own = el('button', 'tsbtn', 'Its own numbers');
+    var again = el('button', 'tsbtn', character && !character.creating ? 'Undo' : 'Draw again');
+    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
+    var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); mine[b.f.key] = b.box.value; });
+      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
+    if (character && !character.creating) { row.appendChild(dirty); updateDirty(); }
     elBody.appendChild(row);
     elBody.appendChild(table);
   }
@@ -760,7 +915,11 @@
             h('button', { type: 'button', disabled: s.pending || state.page + 1 >= state.pages, onclick: function () { query(s.filter, state.page + 1); } }, ui('Next')))
         ]);
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      if (!s.edit || !s.state || s.pending) return false;
+      var row = (s.state.rows || []).filter(function (r) { return r.desc === s.edit.desc; })[0];
+      return !!row && String(row.value) !== s.edit.value;
+    } };
   }
 
   // ------------------------------------------------------------ EquipmentBalancePanel.tsx --
@@ -867,7 +1026,9 @@
             selected.kind !== 'AMMO' && h('p', null, ui('Applies to all copies of the item. Perks, spells and combat multipliers are calculated separately, so inventory values vary by character. Staff spell damage is excluded.')),
             selected.changedAt && h('small', null, ui('Last change: '), localTime(selected.changedAt), ' · ', String(selected.changedBy || '')))));
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving && String(s.selected.value) !== s.value;
+    } };
   }
 
   // ------------------------------------------------------------ CraftingEditorPanel.tsx --
@@ -1107,7 +1268,11 @@
                   ui('Load values from before this change')));
             })))));
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving &&
+        (JSON.stringify(s.selected.value) !== JSON.stringify(s.draft) ||
+         (s.selected.originalRecipe && String(s.selected.originalRecipe.perk || '') !== String(s.draftPerk || '')));
+    } };
   }
 
   var enginePanel = null, engineDrawing = false, engineDrawAgain = false;
@@ -1397,26 +1562,27 @@
     });
 
     // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff) {
+    if (o.staff && !(character && !character.creating)) {
       officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
         'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
         'staff log with your name.');
     }
     // Where the world is, for staff (#513): propose, confirm and drop a move.
-    if (o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || o.staff) wrap.appendChild(officeDoor(o.door));
+    var legacy = !(character && !character.creating);
+    if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
+    if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (o.ships) wrap.appendChild(officeShips());
+    if (legacy && o.ships) wrap.appendChild(officeShips());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (o.carts) wrap.appendChild(officeCarts());
+    if (legacy && o.carts) wrap.appendChild(officeCarts());
     if (o.steward) wrap.appendChild(officeBoards(o.boards));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (o.company) wrap.appendChild(officeCompany(o.company));
+    if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (o.craft) officeCraft(wrap, o.craft);
+    if (legacy && o.craft) officeCraft(wrap, o.craft);
     // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
     downClocks = [];
-    if (o.down) officeDown(wrap, o.down);
+    if (legacy && o.down) officeDown(wrap, o.down);
     elBody.appendChild(wrap);
   }
 
@@ -1456,7 +1622,15 @@
       var extra = 'at ' + String(p.where || 'somewhere unknown') + ', put down by ' + String(p.by || 'the world') + '.';
       var buttons = [];
       if (!p.self) {
-        buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        if (Number.isFinite(d.seconds)) {
+          var up = officeButton('Stand up', function () {
+            reasonAction('Stand up ' + who, function (reason) { officeSay('/downstaff up ' + pid + ' ' + reason); });
+            return '';
+          });
+          buttons.push(up);
+        } else {
+          buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        }
         buttons.push(officeButton('Wake now', '/downstaff wake ' + pid, 'Press again to wake ' + who + ' at the temple'));
         buttons.push(p.held ? officeButton('Let the clock run', '/downstaff run ' + pid)
                             : officeButton('Hold the clock', '/downstaff hold ' + pid));
@@ -1478,6 +1652,34 @@
     wrap.appendChild(card);
 
     var mc = el('div', 'card');
+    if (Number.isFinite(d.seconds)) {
+      var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
+      mc.appendChild(el('div', 'name', 'The downed clock'));
+      mc.appendChild(el('div', 'desc', 'The next person to go down has ' + downClock(d.seconds * 1000) +
+        ' before waking. Anybody down now keeps their clock. Set between ' + downClock(minSeconds * 1000) +
+        ' and ' + downClock(maxSeconds * 1000) + '.'));
+      var minuteBox = document.createElement('input'), secondBox = document.createElement('input');
+      minuteBox.type = secondBox.type = 'number';
+      minuteBox.min = secondBox.min = '0'; minuteBox.max = String(Math.floor(maxSeconds / 60)); secondBox.max = '59';
+      minuteBox.step = secondBox.step = '1';
+      minuteBox.value = String(Math.floor(d.seconds / 60)); secondBox.value = String(d.seconds % 60);
+      minuteBox.setAttribute('aria-label', 'Downed minutes'); secondBox.setAttribute('aria-label', 'Downed seconds');
+      var save = officeButton('Set', function () {
+        var m = Number(minuteBox.value), sec = Number(secondBox.value), total = m * 60 + sec;
+        if (minuteBox.value === '' || secondBox.value === '' || !Number.isInteger(m) || m < 0 ||
+            !Number.isInteger(sec) || sec < 0 || sec > 59 || total < minSeconds || total > maxSeconds) {
+          status = 'Enter a time between ' + downClock(minSeconds * 1000) + ' and ' + downClock(maxSeconds * 1000) + ', with seconds from 0 to 59.';
+          statusKind = 'no'; drawFoot(); return '';
+        }
+        return '/downstaff seconds ' + total;
+      });
+      minuteBox.onkeydown = secondBox.onkeydown = function (ev) { if (ev && ev.key === 'Enter') save.onclick(ev); };
+      var minuteLabel = el('label', '', 'Minutes '); minuteLabel.appendChild(minuteBox);
+      var secondLabel = el('label', '', 'Seconds '); secondLabel.appendChild(secondBox);
+      officeRow(mc, '', '', [minuteLabel, secondLabel, save]);
+      wrap.appendChild(mc);
+      return;
+    }
     var least = Number(d.least) || 1, most = Number(d.most) || 30;
     mc.appendChild(el('div', 'name', 'The downed clock'));
     mc.appendChild(el('div', 'desc', 'Somebody who goes down has ' + (Number(d.minutes) || 0) +
@@ -1789,31 +1991,277 @@
   }
 
   // ------------------------------------------------------------ drawing --
+  function applyLook() {
+    if (!root || !root.style.setProperty) return;
+    var palettes = [
+      ['#1b1712','#100e0b','#e4d8bd','#a99c80','#fbf0d4','#d9b25f','#c5a05c','#0c0a08'],
+      ['#1a1e23','#0f1215','#d8e0ea','#93a1b2','#f2f6fb','#9cc3ea','#6a90b3','#0b0d10'],
+      ['#ece0c4','#dccba6','#3b2d1a','#6e5b3f','#24190b','#8a5a12','#906839','#f6eedb'],
+      ['#12100c','#0b0a08','#d9cfb4','#baa98b','#f6e9c8','#e9d19b','#c6aa6d','#0b0a08']
+    ];
+    var values = palettes[Math.max(0,Math.min(3,Number(look.theme)||0))];
+    ['--menu-bg1','--menu-bg2','--menu-text','--menu-dim','--menu-bright','--menu-acc','--menu-edge','--menu-field'].forEach(function (key,i) {
+      var value = values[i];
+      if (i < 2 && Number(look.opacity) < 100) {
+        value = 'rgba(' + [parseInt(value.slice(1,3),16),parseInt(value.slice(3,5),16),parseInt(value.slice(5,7),16),look.opacity/100].join(',') + ')';
+      }
+      root.style.setProperty(key,value);
+    });
+    root.style.setProperty('--menu-round',String(look.corners + 4) + 'px');
+    root.style.setProperty('--menu-width',String(look.width) + 'px');
+    root.style.setProperty('--menu-text-size',String(look.text) + 'px');
+  }
+  function embeddedApi(source) {
+    var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
+                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+    return window[names[source]];
+  }
+  function detachEmbedded() {
+    if (currentEmbedded) currentEmbedded.api.detachEsc();
+    currentEmbedded = null;
+    elBody.className = 'body';
+  }
+  function confirmChoice(title, warning, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title)); card.appendChild(el('p','desc',warning));
+    var row = el('div','row'), back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    back.onclick = cancelLeave;
+    confirm.onclick = function () { cancelLeave(); run(); };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); back.focus();
+  }
+  function reasonAction(title, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title));
+    var reason = document.createElement('textarea'); reason.setAttribute('aria-label','Reason'); reason.maxLength = 300;
+    card.appendChild(reason);
+    var row = el('div','row');
+    var back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    confirm.disabled = true;
+    reason.oninput = function () { confirm.disabled = !String(reason.value || '').trim(); };
+    back.onclick = cancelLeave;
+    confirm.onclick = function () {
+      var text = String(reason.value || '').replace(/\s+/g,' ').trim().slice(0,300);
+      if (!text) return;
+      cancelLeave(); run(text);
+    };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); reason.focus();
+  }
+  function cancelLeave() {
+    if (!leaveChoice) return;
+    leaveChoice.remove(); leaveChoice = null;
+  }
+  function whenLeave(run) {
+    if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
+    if (!character || character.creating || !(typed[tab] && Object.keys(typed[tab]).length ||
+        enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card');
+    card.appendChild(el('div','name','Unsaved changes'));
+    var row = el('div','row');
+    var keep = el('button','tsbtn','Keep editing'), discard = el('button','tsbtn primary','Discard and continue');
+    keep.onclick = cancelLeave;
+    var leaving = tab;
+    discard.onclick = function () {
+      if (tab !== leaving) { cancelLeave(); return; }
+      typed[leaving] = {}; cancelLeave(); run();
+    };
+    row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); keep.focus();
+  }
+  function choose(key) {
+    if (key === tab || !tabOf(key)) return;
+    whenLeave(function () {
+      tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+    });
+  }
+  function navButton(host, value, selected, attr, click) {
+    var b = el('button', selected ? 'on' : '', String(value));
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', selected ? 'true' : 'false');
+    b.setAttribute(attr, value);
+    b.onclick = click;
+    host.appendChild(b);
+    return b;
+  }
+  function questSettings(wrap,model) {
+    if (!model) return;
+    var card=el('div','card'); card.appendChild(el('div','name','Quest withdrawal'));
+    var mins=document.createElement('input'),hours=document.createElement('input');
+    var duration=Number(model.leaveSeconds)||0;
+    [hours,mins].forEach(function(box){box.type='number';box.min='0';box.step='1';});
+    hours.value=String(Math.floor(duration/3600));mins.value=String(Math.floor(duration/60)%60);mins.max='59';
+    hours.setAttribute('aria-label','Quest wait hours');mins.setAttribute('aria-label','Quest wait minutes');
+    var save=officeButton('Save',function(){
+      var h=Number(hours.value),m=Number(mins.value);
+      if(!Number.isSafeInteger(h)||h<0||!Number.isSafeInteger(m)||m<0||m>59||hours.value===''||mins.value===''){
+        status='Use whole hours and minutes from 0 to 59.';statusKind='no';drawFoot();return '';
+      }
+      return '/questsettings leave '+(h*3600+m*60);
+    });
+    officeRow(card,'Wait after leaving work','',[hours,mins,save]);wrap.appendChild(card);
+    var rewards=el('div','card'); rewards.appendChild(el('div','name','Guild quest rewards'));
+    (Array.isArray(model.rows)?model.rows:[]).forEach(function(q){
+      var id=String(q.id||'');if(!/^[a-z0-9_.-]+$/i.test(id))return;
+      var gold=document.createElement('input'); gold.type='number';gold.min=String(q.min||0);
+      if(Number.isFinite(q.max))gold.max=String(q.max);
+      gold.step='1';gold.value=String(q.gold);
+      gold.setAttribute('aria-label',String(q.name)+' gold');
+      var mode=document.createElement('select');mode.setAttribute('aria-label',String(q.name)+' reward scope');
+      [['new','New takers only'],['live','Everyone, live']].forEach(function(entry){
+        var option=el('option','',entry[1]);option.value=entry[0];mode.appendChild(option);
+      });
+      mode.value=q.mode==='live'?'live':'new';
+      var commit=officeButton('Save',function(){
+        var n=Number(gold.value);
+        if(gold.value===''||!Number.isSafeInteger(n)||n<Number(q.min||0)||(Number.isFinite(q.max)&&n>q.max)){
+          status='Enter a whole reward within the allowed range.';statusKind='no';drawFoot();return '';
+        }
+        return '/questsettings pay '+id+' '+n+' '+mode.value;
+      });
+      officeRow(rewards,String(q.name||id),'',[gold,mode,commit]);
+    });
+    wrap.appendChild(rewards);
+  }
+  function staffOfficeTool(tool) {
+    var o = officePage();
+    if (!o || !o.staff) return;
+    var wrap = el('div', 'cards');
+    downClocks = [];
+    if (tool === 'door') wrap.appendChild(officeDoor(o.door));
+    else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
+    else if (tool === 'ships') wrap.appendChild(officeShips());
+    else if (tool === 'carts') wrap.appendChild(officeCarts());
+    else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
+    else if (tool === 'craft') officeCraft(wrap, o.craft);
+    else if (tool === 'down') officeDown(wrap, o.down);
+    else if (tool === 'quests') questSettings(wrap,o.quests);
+    elBody.appendChild(wrap);
+  }
+  function drawSearch() {
+    searchResults.textContent = '';
+    var query = String(searchBox.value || '').toLowerCase().trim();
+    if (!query) return;
+    tabs().filter(function (item) {
+      return (item.group + ' ' + item.section + ' ' + item.label).toLowerCase().indexOf(query) >= 0;
+    }).forEach(function (item) {
+      var result = el('button','',item.group + ' / ' + item.label);
+      result.onclick = function () { choose(item.key); searchBox.value = ''; drawSearch(); };
+      searchResults.appendChild(result);
+    });
+  }
+  function healthView() {
+    var health = el('div','card'); health.appendChild(el('div','name','Wounds and illness'));
+    if (!character.health.length) health.appendChild(el('p','desc','No current wounds or illness.'));
+    else {
+      character.health.forEach(function (line) { health.appendChild(el('div','desc',String(line))); });
+      var treat = el('button','tsbtn','Tend to wounds');
+      treat.onclick = function () { close(''); net('/treat me'); };
+      health.appendChild(treat);
+    }
+    elBody.appendChild(health);
+  }
+  function staffContractsView() {
+    var book = character.contracts;
+    (book.signed || []).concat(book.all||[]).forEach(function(c){
+      var card=el('div','card');
+      card.appendChild(el('div','name','#'+c.n+' '+c.from+' and '+c.to));
+      card.appendChild(el('div','desc',String(c.terms)));
+      if(c.mark||c.otherMark) card.appendChild(el('div','desc',[c.mark,c.otherMark].filter(Boolean).join(' · ')));
+      elBody.appendChild(card);
+    });
+    if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
+  }
+  function identityView() {
+    var id = character.identity || {};
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'name', id.name || 'Character'));
+    if (id.profile) card.appendChild(el('div', 'desc', '#' + id.profile));
+    [['Race',id.race],['Profession',character.profession],['Speciality',character.half],['Class',character['class']],
+      ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
+      if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
+    });
+    if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
+      var row=officeRow(card,'Hair',id.hair.current.name,[]);
+      var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
+      swatch.style.width='23px'; swatch.style.height='18px'; row.appendChild(swatch);
+    }
+    elBody.appendChild(card);
+  }
   function draw(force) {
     if (!root) return;
     var list = tabs();
-    if (!tabOf(tab)) tab = list.length ? list[0].key : '';
-    var key = JSON.stringify([tab, list, tab === 'office' ? office : (view && view.at)]);
-    elNav.textContent = '';
-    list.forEach(function (t) {
-      var b = el('button', t.key === tab ? 'on' : '', String(t.label));
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', t.key === tab ? 'true' : 'false');
-      b.setAttribute('data-tab', t.key);
-      if (t.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!t.ready) b.appendChild(el('span', 'later', 'later'));
-      b.onclick = function () { if (tab !== t.key) { tab = t.key; status = ''; statusKind = ''; resetOfficeArm(); draw(true); } };
-      elNav.appendChild(b);
+    if (!tabOf(tab)) {
+      cancelLeave();
+      tab = list.length ? list[0].key : '';
+    }
+    var t = tabOf(tab);
+    var grouped = !!(character && !character.creating);
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
+    inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
+    headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
+    drawSearch();
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
+    groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
+    if (grouped && t) {
+      selectedGroup = t.group; selectedSection = t.section;
+      var groups = [];
+      list.forEach(function (item) { if (groups.indexOf(item.group) < 0) groups.push(item.group); });
+      groups.forEach(function (group) {
+        var first = list.filter(function (item) { return item.group === group; })[0].key;
+        navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.group === selectedGroup; });
+      var sections = [];
+      list.forEach(function (item) { if (sections.indexOf(item.section) < 0) sections.push(item.section); });
+      sectionsNav.style.display = sections.length > 1 ? '' : 'none';
+      sections.forEach(function (sectionName) {
+        var first = list.filter(function (item) { return item.section === sectionName; })[0].key;
+        navButton(sectionsNav, sectionName, selectedSection === sectionName, 'data-section', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.section === selectedSection; });
+    }
+    list.forEach(function (item) {
+      var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
+      b.setAttribute('data-tab', item.key);
+      if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
+      else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
-    // The open tab is built again only when what it is drawn from moved (#4475), so a field being typed in stays.
+    elNav.style.display = grouped && list.length === 1 ? 'none' : '';
     if (!force && key === drawnKey) { drawFoot(); return; }
     drawnKey = key;
-    var t = tabOf(tab);
+    var api = t && embeddedApi(t.source);
+    if (api && api.attachEsc) {
+      unmountEngine(); resetOfficeArm();
+      if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) {
+        if (t.source === 'settings' && api.refresh) api.refresh();
+        drawFoot(); return;
+      }
+      if (!currentEmbedded || currentEmbedded.api !== api) {
+        detachEmbedded(); elBody.textContent = ''; elBody.className = 'body embedded-body';
+      }
+      if (api.attachEsc(elBody, t.sub)) {
+        currentEmbedded = {api:api,key:t.key};
+        if (t.source === 'party' || t.source === 'journal') net('/party refresh');
+        if (t.source === 'settings') tell('settings');
+        drawFoot(); return;
+      }
+    }
+    detachEmbedded();
     if (t && t.ready && t.via === 'panel') { mountEngine(t.key); drawFoot(); return; }
     unmountEngine();
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.source === 'identity') identityView();
+    else if (t.source === 'health') healthView();
+    else if (t.source === 'contracts') staffContractsView();
+    else if (t.officeTool) staffOfficeTool(t.officeTool);
     else if (t.key === 'office') {
       elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +
         'its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the ' +
@@ -1831,35 +2279,77 @@
     if (!shown) {
       shown = true;
       status = ''; statusKind = '';
-      root.className = 'on';
       draw(true);
-      // What is on it is read again as it opens: the offices with the K view, the settings with the menu's own.
       net('/pick refresh');
       if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
     } else draw(true);
   }
-  /* how: '' a close, 'escape' Escape (the next Escape is Skyrim's), 'skyrim' the button (the same). */
+  function openExisting(source, sub) {
+    if (!character || character.creating) return false;
+    var list = tabs().filter(function (item) { return item.source === source; });
+    var target = list.filter(function (item) { return item.sub === sub; })[0];
+    if (!target) target = list.filter(function (item) { return item.key === source; })[0] || list[0];
+    if (!target) return false;
+    if (shown) choose(target.key);
+    else { tab = target.key; open(); }
+    if (source === 'help' && sub && currentEmbedded && currentEmbedded.key === target.key) currentEmbedded.api.attachEsc(elBody, sub);
+    return true;
+  }
+  /* Forced close is also used by the front when the world unloads. */
   function close(how) {
     if (!shown) return;
     shown = false;
-    unmountEngine();
+    cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
+    searchBox.value = ''; drawSearch();
     tell('closed');
     if (how) tell(how);
   }
+  function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
-    if (!shown) return;
-    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); close('escape'); }
+    if (!shown || ev.defaultPrevented || ev.repeat) return;
+    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
   });
 
   window.thornswoodMenu = {
     open: open,
+    openExisting: openExisting,
+    setLook: function (v) {
+      if (!v || typeof v !== 'object') return;
+      look = {theme:Math.max(0,Math.min(3,Number(v.theme)||0)),text:Math.max(11,Math.min(22,Number(v.text)||13)),
+        opacity:Math.max(70,Math.min(100,Number(v.opacity)||100)),corners:Math.max(0,Math.min(16,Number(v.corners)||0)),
+        width:Math.max(900,Math.min(1600,Number(v.width)||1180))};
+      applyLook();
+    },
+    reasonAction: reasonAction,
+    confirmChoice: confirmChoice,
+    availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
+      return {key:t.key,label:t.label,group:t.group};
+    }) : []; },
+    openTab: function (key) {
+      if (!character || character.creating || !tabOf(key)) return false;
+      if (shown) choose(key); else { tab = key; open(); }
+      return true;
+    },
+    firstStepsState: function () {
+      return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
+    },
+    firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
+    refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    requestClose: function () { requestClose(''); },
+    setCharacter: function (c) {
+      var had = character && !character.creating;
+      character = c && typeof c === 'object' ? c : null;
+      if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
+      sayHas();
+      if (shown) draw(false);
+    },
     close: function () { close(''); },
-    toggle: function () { if (shown) close(''); else open(); },
+    toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {
