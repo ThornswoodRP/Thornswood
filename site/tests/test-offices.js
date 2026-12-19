@@ -55,7 +55,7 @@ const READERS = ['rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesOf
                  'isStewardOf', 'stewardHoldsOf', 'isSteward'];
 const readerSrc = READERS.map(fnSrc);
 const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var HOLD_TOWN = {', '};') || '');
-const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd) {', '\n  }\n');
+const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
 const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),

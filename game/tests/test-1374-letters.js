@@ -187,8 +187,8 @@ function boot(reg, w, opts) {
     holds,
     fees,
     block,
-    'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); }',
+    'function isStaffHere(){return false;}function isCourtOf(){return false;}function isTradingCompany(){return true;}function boardFee(hold,type,fallback){return fallback;}function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); return true; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -424,7 +424,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         /You take the letter for Lydia Stormblade, from Alice. It is sealed/.test(said) && said.indexOf('Drunken') === -1 &&
         s.notices().whiterun[0].taken === BOB.pid);
     said = s.say(CYRUS, '/take 1');
-    yes('T3 one taker', /Bob has that one/.test(said));
+    yes('T3 one taker', /already been taken/.test(said));
     s.say(BOB, '/board riften');
     const list = s.boardsView(BOB.pid).jobs;
     yes('T4 the courier\'s Your jobs on J names who it is for and from whom, not the words',
@@ -436,7 +436,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         JSON.stringify(held).indexOf('Drunken') === -1);
     said = s.say(ALICE, '/unpin 1');
     yes('T5 the sender cannot take it down while it is being carried',
-        /has taken that job/.test(said) && !s.notices().whiterun[0].down && w.gold(ALICE) === 165);
+        /job is taken/.test(said) && !s.notices().whiterun[0].down && w.gold(ALICE) === 165);
 
     // A restart in the middle.
     s = boot(reg, w);
@@ -610,7 +610,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   yes('pressing E on a person or an NPC by a board answers them, so Geldis Sadri still trades',
       press === '' && gmAll.indexOf('propBoard.boardActivated(refrId, casterRefrId)') > 0);
   const page = read('game/ui/thornswood-board.js');
-  yes('the board panel calls a letter a letter', page.indexOf("row.letter ? 'Letter'") !== -1);
+  yes('the board panel calls a letter a letter', page.indexOf("row.letter ? 'Letter, '") !== -1);
 }
 
 // ------------------------------------------------------------- the page
