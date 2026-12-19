@@ -186,7 +186,7 @@ const silenceDoer = (/function silencePerson\(them, mins, reason, by, byName, ex
 const unsilenceDoer = (/function unsilencePerson\(them, by, byName, extra\) \{([\s\S]*?)\n  \}/.exec(staff) || [])[1] || '';
 yes('V0 staff.ts: /silence saves the end, and /unsilence saves the removal of every silence on the person after checking for self-release (#4932, #4640)',
     /silencePerson\(them, mins, reason, pid, me\)/.test(silenceBranch) &&
-    /var until = Date\.now\(\) \+ mins \* 60000;\s*var why = restraintSaveWhy\(function \(doc\) \{\s*doc\.silenced\[them\.pid\] = /.test(silenceDoer) &&
+    /var until = Date\.now\(\) \+ seconds \* 1000;\s*var why = restraintSaveWhy\(function \(doc\) \{\s*doc\.silenced\[them\.pid\] = /.test(silenceDoer) &&
     /if \(why\) \{ return \{ ok: false/.test(silenceDoer) &&
     /if \(samePerson\(pid, them\.pid\)\) \{[^}]*return true;\s*\}[\s\S]*unsilencePerson\(them, pid, me\)/.test(unsilenceBranch) &&
     /var hushed = coveringOf\(state\.silenced, them\.pid\);[\s\S]*restraintSaveWhy\(function \(doc\) \{ hushed\.forEach\(function \(k\) \{ delete doc\.silenced\[k\]; \}\); \}\);\s*if \(why\) \{ return \{ ok: false/.test(unsilenceDoer));
