@@ -14434,7 +14434,7 @@ log('gamemode loaded:',
             var pp = Number(person.profiles[pf]);
             if (pp) {
               accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp);
-              if (Array.isArray(person.roles)) ownerFacts[pp] = { roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
+              if (Array.isArray(person.roles)) ownerFacts[pp] = { name: typeof person.name==='string' ? person.name.slice(0,100) : '', roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
                 patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '' };
             }
           }
@@ -14521,6 +14521,13 @@ log('gamemode loaded:',
     if (!passProved(n) || !l || !l.ids[n] || !l.ownerFacts[n] || Object.prototype.hasOwnProperty.call(l.barred,n)) return null;
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
+  };
+  globalThis.__thornswoodStaffRoleFacts = function (viewer, target) {
+    var role=globalThis.__thornswoodCommandRoles;
+    if(!role||!role.staff||!role.staff(viewer)||!passProved(viewer))return null;
+    var row=globalThis.__thornswoodOwnRoleFacts(target), l=load();
+    if(!row||!l)return null;
+    return {roles:row.roles,patron:row.patron,account:l.accounts[target]||'',discordName:l.ownerFacts[target].name||''};
   };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
@@ -73057,7 +73064,29 @@ module.exports = {
         staffAdmin = !!(roles.admin && roles.admin(mine));
         staffOnline = all.map(function (id) {
           var pid = profileOf(id);
-          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid))};
+          var info = g.__thornswoodStaffRoleFacts && g.__thornswoodStaffRoleFacts(mine,pid);
+          var staffApi=g.__thornswoodStaff, restraint=g.__thornswoodStaffState || {};
+          var hurt=g.__thornswoodHurt, injury=hurt&&hurt.read?hurt.read(id):null;
+          var idle=g.__thornswoodIdle, idleRow=idle&&idle.state&&idle.state.by[pid];
+          var started=null;
+          try {started=mp.get(id,'thornswoodChargen');}catch(e){/* older save lacks creation timestamp */}
+          var roleNames=info&&info.roles||[], tags=[];
+          ['Owner','Co-Owner','Dev','Gamemaster','Admin','Business Owner'].forEach(function(role){if(roleNames.some(function(r){return String(r).toLowerCase().indexOf(role.toLowerCase())>=0;}))tags.push(role);});
+          if(roleNames.some(function(r){return / Leader$/.test(r);}))tags.push('Faction Leader');
+          if(roleNames.some(function(r){return /^Jarl of /.test(r);}))tags.push('Jarl');
+          if(roleNames.some(function(r){return /^Steward of /.test(r);}))tags.push('Steward');
+          if(roleNames.some(function(r){return / Court$/.test(r);}))tags.push('Court');
+          if(roleNames.some(function(r){return /^Guard of /.test(r);}))tags.push('Guard');
+          if(g.__thornswoodIsCompany&&g.__thornswoodIsCompany(pid))tags.push('Trading Company');
+          if(info&&info.patron)tags.push(info.patron);
+          if(started&&started.stage==='done'&&Number(started.at)>0&&Date.now()>=Number(started.at)&&Date.now()-Number(started.at)<7*86400000)tags.push('New');
+          if(idleRow&&idle&&Date.now()-Number(idleRow.last)>=Number(idle.askMinutes)*60000)tags.push('AFK');
+          var silenced=staffApi&&staffApi.silencedFor?staffApi.silencedFor(pid):0;
+          if(silenced)tags.push('Muted');
+          if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
+          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
+            tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
+            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
         }).filter(function (row) {return row.p>0;});
         staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
       }

@@ -114,9 +114,19 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
-  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false}]});
+  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false,account:'12345678910',discordName:'Snow Wolf',tags:['Guard','Milk Drinker'],down:true}]});
   click('[data-section=People]'); click('[data-tab=staff-online]');
   yes('staff roster has existing admin repair and heal actions',!!root.querySelector('[data-staff=repair]') && !!root.querySelector('[data-staff=heal]'));
+  yes('staff-only roster renders authenticated account name, number and tags',root.textContent.includes('Snow Wolf')&&root.textContent.includes('12345678910')&&root.textContent.includes('Guard'));
+  var rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='Snow Wolf';rosterSearch.dispatchEvent(new Event('input'));
+  yes('staff account search finds the character',!!root.querySelector('[data-staff=ban]'));
+  click('[data-staff=ban]');
+  yes('ban requires duration and reason',!!root.querySelector('[aria-label=Duration]')&&root.querySelector('.menu-leave .primary').disabled);
+  root.querySelector('[aria-label=Duration]').value='2h';root.querySelector('[aria-label=Reason]').value='Repeated abuse';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
+  yes('confirmed ban uses the existing character-specific audited command',lines.includes('/ban #43 2h Repeated abuse'));
+  click('[data-staff=stand]');root.querySelector('[aria-label=Reason]').value='Verified fault';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
+  yes('stand up uses the actual numeric down command and reason',lines.includes('/downstaff up 43 Verified fault'));
+  rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='';rosterSearch.dispatchEvent(new Event('input'));
   click('[data-staff=repair]');
   yes('staff repair sends the exact authorized character target',lines.includes('/repairgear for #43'));
   click('[data-staff=kick]');

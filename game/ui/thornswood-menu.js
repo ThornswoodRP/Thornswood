@@ -2063,6 +2063,20 @@
     row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); reason.focus();
   }
+  function durationReason(title, ban, run) {
+    cancelLeave();
+    leaveChoice=el('div','menu-leave');
+    var card=el('div','card');card.appendChild(el('div','name',title));
+    var length=document.createElement('select');length.setAttribute('aria-label','Duration');
+    var choices=ban?[['30m','30 minutes'],['2h','2 hours'],['1d','1 day'],['3d','3 days'],['1w','1 week'],['forever','Permanent']]:[['5m','5 minutes'],['15m','15 minutes'],['30m','30 minutes'],['2h','2 hours'],['1d','1 day']];
+    choices.forEach(function(pair){var option=el('option','',pair[1]);option.value=pair[0];length.appendChild(option);});
+    card.appendChild(length);
+    var reason=document.createElement('textarea');reason.setAttribute('aria-label','Reason');reason.maxLength=300;card.appendChild(reason);
+    var row=el('div','row'),back=el('button','tsbtn','Back'),confirm=el('button','tsbtn primary','Confirm');
+    confirm.disabled=true;reason.oninput=function(){confirm.disabled=!String(reason.value||'').trim();};back.onclick=cancelLeave;
+    confirm.onclick=function(){var text=String(reason.value||'').replace(/\s+/g,' ').trim().slice(0,300);if(!text)return;var duration=length.value;cancelLeave();run(duration,text);};
+    row.appendChild(back);row.appendChild(confirm);card.appendChild(row);leaveChoice.appendChild(card);root.appendChild(leaveChoice);reason.focus();
+  }
   function cancelLeave() {
     if (!leaveChoice) return;
     leaveChoice.remove(); leaveChoice = null;
@@ -2344,6 +2358,7 @@
       applyLook();
     },
     reasonAction: reasonAction,
+    durationReason: durationReason,
     confirmChoice: confirmChoice,
     availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
       return {key:t.key,label:t.label,group:t.group};

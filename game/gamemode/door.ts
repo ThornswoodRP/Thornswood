@@ -246,7 +246,7 @@
             var pp = Number(person.profiles[pf]);
             if (pp) {
               accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp);
-              if (Array.isArray(person.roles)) ownerFacts[pp] = { roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
+              if (Array.isArray(person.roles)) ownerFacts[pp] = { name: typeof person.name==='string' ? person.name.slice(0,100) : '', roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
                 patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '' };
             }
           }
@@ -333,6 +333,13 @@
     if (!passProved(n) || !l || !l.ids[n] || !l.ownerFacts[n] || Object.prototype.hasOwnProperty.call(l.barred,n)) return null;
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
+  };
+  globalThis.__thornswoodStaffRoleFacts = function (viewer, target) {
+    var role=globalThis.__thornswoodCommandRoles;
+    if(!role||!role.staff||!role.staff(viewer)||!passProved(viewer))return null;
+    var row=globalThis.__thornswoodOwnRoleFacts(target), l=load();
+    if(!row||!l)return null;
+    return {roles:row.roles,patron:row.patron,account:l.accounts[target]||'',discordName:l.ownerFacts[target].name||''};
   };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
