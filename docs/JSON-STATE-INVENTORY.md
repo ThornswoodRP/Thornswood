@@ -79,6 +79,10 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `online.json` | the gamemode (each game server) | site, Deploy-Server, Deploy-DevGamemode, vps-time-wait (on the box) | Medium | none |
 | `thornswood-deploy.json` | Install-Bot, Install-Voice, Deploy-Server, Deploy-DevGamemode, Publish-Server (Artifact.ps1) | site, game servers, Publish-Server -PutBack | Low | a put-back holds it to the gamemode it came back with (#459) |
 
+## Game event state
+
+The private `events.json` register holds published and pending events, their character hosts, signup identities and staff reward decisions. It is written whole and stops on an unreadable register. A reward is recorded on the recipient's hidden character state in the same native inventory transaction; only the saved receipt allows the register to acknowledge it. Character deletion removes their events, signups and staff attribution from the register during the existing release pass.
+
 ## Version changes and rollback (#2180, #2176)
 
 How each kind of JSON state takes a format change today, and how it is put back. This is the design #2180 asks for before any data change, and the versioning, atomic write and locking comparison #2176 asks for. Nothing here changes a file or a script.

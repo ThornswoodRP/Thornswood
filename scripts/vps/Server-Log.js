@@ -534,7 +534,7 @@ function worldPeople(settings, op, profiles) {
   }
 }
 
-const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
+const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
 
 // The wrapper is the only consumer of the site's per-world deletion queue.
 // It never merges into the staff-owned request file. It prepares a receipt

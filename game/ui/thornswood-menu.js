@@ -46,6 +46,7 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
+  var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var recordFilters = {days:7,action:'',staff:'',person:''};
@@ -466,6 +467,8 @@
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      add('events','Events','People','People','events','');
+      if(events&&events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
         add('journal','Journal','People','People','journal','journal');
@@ -2206,6 +2209,7 @@
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
       var selected=tabOf(tab);if(selected&&selected.source==='quests')net('/myquests');
+      if(tab==='events'||tab==='staff-events')eventSend(['view']);
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2534,6 +2538,52 @@
       net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
     }
   }
+  function eventSend(row){return net('/event-v1 '+JSON.stringify(row));}
+  function eventsView(staff){
+    var data=events||{},rows=Array.isArray(data.rows)?data.rows:[];
+    var toolbar=el('div','row');
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){eventSend(['view']);};toolbar.appendChild(refresh);elBody.appendChild(toolbar);
+    if(data.error)elBody.appendChild(el('p','desc',data.error));
+    if(data.canHost&&!staff){
+      var form=el('div','card');form.appendChild(el('div','name',data.staff?'Publish an event':'Submit an event for staff approval'));
+      [['title','Event name','text',70],['place','Meeting place','text',100],['when','Date and time (local)','datetime-local',0],['details','Details','text',340]].forEach(function(field){
+        var label=el('label','desc',field[1]),box=el(field[0]==='details'?'textarea':'input','');if(box.tagName==='INPUT')box.type=field[2];box.value=eventDraft[field[0]];box.setAttribute('aria-label',field[1]);if(field[3])box.maxLength=field[3];box.oninput=function(){eventDraft[field[0]]=box.value;};label.appendChild(box);form.appendChild(label);
+      });
+      var send=el('button','tsbtn',data.staff?'Publish':'Submit');send.onclick=function(){var when=new Date(eventDraft.when).getTime();if(!Number.isFinite(when)){status='Choose a date and time.';statusKind='no';drawFoot();return;}eventSend(['create',eventDraft.title.trim(),eventDraft.place.trim(),eventDraft.details.trim(),when]);};form.appendChild(send);elBody.appendChild(form);
+    }
+    rows.forEach(function(e){
+      if(!staff&&e.state!=='open'&&!e.mine&&!e.joined)return;
+      var card=el('div','card');card.appendChild(el('div','name',e.title));card.appendChild(el('div','desc',String(e.host)+' · '+new Date(e.when).toLocaleString()+' · '+e.place));
+      card.appendChild(el('div','desc',e.details));card.appendChild(el('div','desc',cap(e.state)+' · '+e.count+' signed up'));
+      if(e.myReward)card.appendChild(el('div','desc',e.myReward));
+      function action(label,verb){var b=el('button','tsbtn',label);b.onclick=function(){eventSend([verb,e.id,e.revision]);};card.appendChild(b);}
+      if(!staff&&e.state==='open'&&!e.joined&&e.when>Date.now())action('Sign up','signup');
+      if(!staff&&e.state==='open'&&e.joined&&!e.myReward)action('Withdraw','withdraw');
+      if((staff||e.mine)&&['pending','open'].indexOf(e.state)>=0)action('Cancel','cancel');
+      if(staff&&e.state==='pending')action('Approve','approve');
+      if(staff&&e.state==='open')action('Close signups','close');
+      if(staff&&Array.isArray(e.members)){
+        e.members.forEach(function(member){
+          var line=el('div','row');line.appendChild(el('span','desc',member.name+' #'+member.pid+(member.reward?' · '+member.reward.name+' × '+member.reward.count+' ('+member.reward.state+')':'')));
+          if(e.when<=Date.now()&&['open','closed'].includes(e.state)&&(!member.reward||member.reward.state==='pending')){
+            var select=el('button','tsbtn',member.reward?'Finish reward':'Reward');select.onclick=function(){eventSelected=e.id;eventPerson=String(member.pid);eventItem='';eventSend(['items',e.id,e.revision,eventQuery]);draw(true);};line.appendChild(select);
+            if(eventSelected===e.id&&eventPerson===String(member.pid)){
+              if(!member.reward){
+                var query=el('input','');query.value=eventQuery;query.placeholder='Item name or form ID';query.setAttribute('aria-label','Find event reward');query.oninput=function(){eventQuery=query.value;};line.appendChild(query);
+                var find=el('button','tsbtn','Find');find.onclick=function(){eventSend(['items',e.id,e.revision,eventQuery]);};line.appendChild(find);
+                var item=el('select','');item.setAttribute('aria-label','Event reward item');var blank=el('option','','Choose item');blank.value='';item.appendChild(blank);(data.items||[]).forEach(function(row){var option=el('option','',row.name+' ('+row.desc+')');option.value=row.desc;item.appendChild(option);});item.value=eventItem;item.onchange=function(){eventItem=item.value;};line.appendChild(item);
+                var count=el('input','');count.type='number';count.min='1';count.max='1000';count.value=eventCount;count.setAttribute('aria-label','Event reward count');count.oninput=function(){eventCount=count.value;};line.appendChild(count);
+              }
+              var give=el('button','tsbtn',member.reward?'Finish reward':'Give reward');give.onclick=function(){if(!member.reward&&(!eventItem||!Number.isInteger(Number(eventCount))||Number(eventCount)<1||Number(eventCount)>1000))return;eventSend(['reward',e.id,e.revision,member.pid,eventItem,Number(eventCount)]);};line.appendChild(give);
+            }
+          }
+          card.appendChild(line);
+        });
+      }
+      elBody.appendChild(card);
+    });
+    if(!rows.length)elBody.appendChild(el('p','lead',events?'No events listed.':'Loading events.'));
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -2569,7 +2619,7 @@
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'purse' || tab === 'health' || tab === 'staff-contracts' || (t && t.source==='quests')) ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'purse' || tab === 'health' || tab === 'staff-contracts' || (t && t.source==='quests')) ? character : (tab==='events'||tab==='staff-events')?events:view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2625,6 +2675,7 @@
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
     else if (t.source === 'identity') identityView();
+    else if(t.source==='events'||t.source==='staff-events')eventsView(t.source==='staff-events');
     else if (t.source === 'records') personalRecordView();
     else if(t.source==='purse')purseView();
     else if (t.source === 'health') healthView();
@@ -2651,6 +2702,7 @@
       draw(true);
       keepLive();
       if(tab!=='purse'&&tab!=='skill-body')net('/pick refresh');
+      eventSend(['view']);
       if(tab==='staff-record')requestRecord();
       else if(tab==='staff-reports')requestReports();
       else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
@@ -2727,6 +2779,7 @@
     setCharacter: function (c) {
       var had = character && !character.creating;
       character = c && typeof c === 'object' ? c : null;
+      if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
       sayHas();
       if (shown) draw(false);
@@ -2735,6 +2788,11 @@
     toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
+    setEvents:function(v){
+      if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
+      events=v; if(!events.staff){eventPerson='';eventItem='';}
+      sayHas();if(shown)draw(false);
+    },
     setData: function (v) {
       var previousRecord=view&&view.record,priorPersonal=view&&view.personalRecord;
       view = (v && typeof v === 'object') ? v : null;
