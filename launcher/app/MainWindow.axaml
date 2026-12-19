@@ -974,7 +974,7 @@
                   <TextBlock Text="In game" Theme="{StaticResource Eyebrow}" Margin="0,0,0,8"/>
                   <StackPanel x:Name="QuickKeys"/>
                   <TextBlock Theme="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap"
-                             Text="Every key is changed in the game, on Settings at the foot of the help panel and of the K, P and J panels."/>
+                             Text="Open Settings in the game to change keys."/>
                 </StackPanel>
               </Border>
             </StackPanel>
@@ -1372,7 +1372,7 @@
                       </StackPanel>
                       <Button Grid.Column="6" x:Name="BtnSaveDisplay" Theme="{StaticResource Solid}" Content="Apply" VerticalAlignment="Bottom"/>
                     </Grid>
-                    <TextBlock Theme="{StaticResource Small}" TextWrapping="Wrap" Text="Every key, the field of view, the chat and the needs bars are set in the game, on Settings at the foot of the help panel and of the K, P and J panels."/>
+                    <TextBlock Theme="{StaticResource Small}" TextWrapping="Wrap" Text="Open Settings in the game to change keys, field of view, chat and needs bars."/>
                     <TextBlock x:Name="TxtDisplayNote" Theme="{StaticResource Small}" FontSize="13" Text="Applies when Skyrim starts."/>
                   </StackPanel>
                 </Border>

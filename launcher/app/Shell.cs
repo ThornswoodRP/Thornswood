@@ -4066,20 +4066,21 @@ namespace Thornswood
 
             // Read out of Thornswood.ini rather than typed here, so a row
             // appears only if its binding is really there, and it shows the
-            // key it is really bound to. The five that matter first for
-            // somebody joining the server: the emote wheel, and the four keys
-            // that only make sense here, trade, party, friend and journal.
+            // key it is really bound to. The six that matter first for
+            // somebody joining the server: the emote wheel, and the five keys
+            // that only make sense here, trade, party, friend, journal and character.
             // Settings in the game shows the rest and changes every one
             // (#3126); the launcher only reads them.
             List<Keys.Binding> keys;
             try { keys = Keys.All(); }
             catch (Exception ex) { Swallow.Note("Shell.BuildSideCard, reading the keys", ex); keys = new List<Keys.Binding>(); }
 
-            AddKeyFor(keys, "emotewheel", "The emote wheel of gestures and animations, seen by everyone near you.");
-            AddKeyFor(keys, "tradewith",  "Offer a trade to whoever you are looking at.");
-            AddKeyFor(keys, "party",      "Your friends, who is online, and your party.");
-            AddKeyFor(keys, "friendkey",  "Add or remove the friend you are looking at.");
-            AddKeyFor(keys, "journal",    "Your journals, their pages, and sharing them.");
+            AddKeyFor(keys, "emotewheel", "Emote wheel");
+            AddKeyFor(keys, "tradewith",  "Trade");
+            AddKeyFor(keys, "party",      "Friends and party");
+            AddKeyFor(keys, "friendkey",  "Add a friend");
+            AddKeyFor(keys, "journal",    "Journals");
+            AddKeyFor(keys, "skills",     "Character");
         }
 
         static void AddKeyFor(List<Keys.Binding> all, string id, string what)
@@ -4087,7 +4088,7 @@ namespace Thornswood
             foreach (Keys.Binding b in all)
             {
                 if (!string.Equals(b.Id, id, StringComparison.Ordinal)) continue;
-                if (string.IsNullOrEmpty(b.Value)) return;
+                if (string.IsNullOrEmpty(b.Value) || b.Value == "not bound") return;
                 AddKey(b.Value, what);
                 return;
             }
@@ -4106,14 +4107,16 @@ namespace Thornswood
             g.ColumnDefinitions.Add(c1);
 
             var k = new TextBlock();
-            k.Text = key; k.FontSize = 11.5; k.FontWeight = FontWeight.SemiBold;
+            k.Text = key; k.FontSize = 12; k.FontWeight = FontWeight.SemiBold;
             k.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             k.Foreground = Res("Accent");
-            k.MinWidth = 52;
-            k.Margin = new Thickness(0, 0, 14, 0);
+            k.TextAlignment = TextAlignment.Center;
+            k.MinWidth = 22;
             k.VerticalAlignment = VerticalAlignment.Top;
-            Grid.SetColumn(k, 0);
-            g.Children.Add(k);
+            var cap = new Border { Child = k, Background = Res("Card"), BorderBrush = Res("Line"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 2), Margin = new Thickness(0, 0, 10, 0) };
+            Grid.SetColumn(cap, 0);
+            g.Children.Add(cap);
 
             var v = new TextBlock();
             v.Text = what; v.FontSize = 12; v.Foreground = Res("Muted");
