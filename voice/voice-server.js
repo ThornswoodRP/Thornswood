@@ -301,8 +301,32 @@ const JOURNAL_COMMAND_CHARS = 25000;
 // proven says this connection's join token checked out, which the gamemode's
 // staff commands require (#412).
 function commandOut(c) {
-  return { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
-           relay: c.relay === true };
+  const out = { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
+                relay: c.relay === true };
+  if (c.reportChat) out.reportChat = c.reportChat;
+  return out;
+}
+
+// Keep only recent nearby text actually written to this proven game socket.
+// The bounded memory is not a second chat log and is dropped with the socket.
+const REPORT_WINDOW_MS = 120000;
+const REPORT_CHAT_LINES = 20;
+function recentReportChat(peer, now) {
+  if (!peer || !peer.proven || !peer.ws.reportChat) return [];
+  return peer.ws.reportChat.filter(row => row.at <= now && row.at >= now - REPORT_WINDOW_MS).slice(-REPORT_CHAT_LINES);
+}
+function deliverReportChat(recipient, sender, copy, local) {
+  if (!local || !recipient.proven || !sender || !sender.proven || !actorOf(recipient.profileId) || !actorOf(sender.profileId)) {
+    recipient.ws.send(copy); return;
+  }
+  recipient.ws.send(copy, function(written) {
+    if (!written || recipient.ws.closed) return;
+    const row = { at: copy.at, profile: Number(copy.profileId), name: String(copy.name).slice(0,60),
+                  kind: String(copy.kind || 'say').slice(0,20), text: String(copy.text || '').slice(0,400) };
+    const rows = recentReportChat(recipient, Date.now());
+    rows.push(row);
+    recipient.ws.reportChat = rows.slice(-REPORT_CHAT_LINES);
+  });
 }
 
 /*
@@ -690,6 +714,7 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/report(?:\s|$)/i.test(text)) return '/report [private player report]';
   if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
@@ -3781,7 +3806,7 @@ server.on('upgrade', (req, socket, head) => {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
           // The speaker's name as this reader knows it (#7476).
-          p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
+          deliverReportChat(p,me,Object.assign({},out,{name:nameFor(p,me)}),!!(heard&&heard.placed&&inSpeech(me.profileId,p.profileId,floated.reach)));
           if (Number(p.profileId) !== Number(out.profileId)) others.add(Number(p.profileId));
         }
         if (others.size === 0) {
@@ -3847,7 +3872,8 @@ server.on('upgrade', (req, socket, head) => {
           text: text,
           at: Date.now(),
           offers: 0,
-          proven: !!(me && me.proven)
+          proven: !!(me && me.proven),
+          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined
         });
         return;
       }
@@ -3908,7 +3934,7 @@ server.on('upgrade', (req, socket, head) => {
           copy.head = head;
           copy.actor = actor;
         }
-        p.ws.send(copy);
+        deliverReportChat(p,me,copy,inSpeech(profileId,p.profileId,CHAT_RANGE||headlines.SPEECH));
         return Number(p.profileId) !== Number(profileId);
       }
       if (CHAT_RANGE) {

@@ -76,8 +76,10 @@ to read it, do not type it.
 **Reports and calls for help.** /helpme and /report in the game, and a report
 about a person on the site's report page, keep who sent it, who it is about,
 what they wrote and where they were standing, so staff can act on it. Only
-staff read them, the person reported is not told, and nothing else from
-the chat is copied into them.
+staff read them, and the person reported is not told. In-game reports also
+include where the reported character stood if online and up to 20 nearby
+text messages delivered to your authenticated connection during the previous
+two minutes. This evidence stays inside the private report for staff to read.
 
 **Using /stuck.** Each use keeps your character, your profile, your Discord
 account, where you were and where it sent you, and when, so staff can see it

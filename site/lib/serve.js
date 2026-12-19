@@ -31,6 +31,23 @@ const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
   loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
+// A staff account cannot read a report naming any of its characters.
+function reportVisibleTo(row, discordId) {
+  if (!row || row.kind !== 'report') return true;
+  const targets = [Number(row.aboutProfileId)].concat(Array.isArray(row.aboutCandidates) ? row.aboutCandidates : []);
+  return !targets.some(pid => pid > 0 && accountOf(pid) === String(discordId));
+}
+function reportInboxFor(rows, discordId) {
+  return rows.filter(row => reportVisibleTo(row,discordId)).map(row => {
+    if (row && row.kind==='report' && !(Number(row.aboutProfileId)>0)) {
+      // Unresolved typed names have no known target account. Keep the report,
+      // but do not reveal the added contextual evidence through this page.
+      const plain=Object.assign({},row);delete plain.nearbyChat;delete plain.targetPlace;return plain;
+    }
+    return row;
+  });
+}
+
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
 const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
@@ -1043,7 +1060,7 @@ async function handle(req, res) {
       return sendJson(res, 401, { error: 'no' });
     }
     let o;
-    try { o = await bodyObject(req, 8000); }
+    try { o = await bodyObject(req, 32768); }
     catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
     const dev = route.indexOf('/dev/') === 0;
     const kind = o.kind === 'report' ? 'report' : (o.kind === 'help' ? 'help' : (o.kind === 'problem' ? 'problem' : ''));
@@ -1070,6 +1087,12 @@ async function handle(req, res) {
     const cell = String(o.cell || '').slice(0, 120);
     const pos = (Array.isArray(o.pos) ? o.pos : []).slice(0, 3).map((n) => Math.round((Number(n) || 0) * 10) / 10);
     const aboutPid = Number(o.aboutProfileId) || 0;
+    const reportContext = kind === 'report' ? {
+      aboutCandidates: (Array.isArray(o.aboutCandidates)?o.aboutCandidates:[]).filter(n=>Number.isSafeInteger(n)&&n>0).slice(0,100),
+      nearbyChat: (Array.isArray(o.reportChat) ? o.reportChat : []).filter(row => row && Number.isSafeInteger(row.profile) && row.profile>0 && Number.isFinite(row.at) && row.at>=now-130000 && row.at<=now+5000).slice(-20).map(row => ({at:row.at,profile:row.profile,name:reportLine(row.name,60),kind:reportLine(row.kind,20),text:reportLine(row.text,400)})),
+      targetPlace: o.targetPlace && Array.isArray(o.targetPlace.pos) && o.targetPlace.pos.length===3 && o.targetPlace.pos.every(Number.isFinite) ? {cell:reportLine(o.targetPlace.cell,120),pos:o.targetPlace.pos.map(n=>Math.round(n*10)/10)} : null
+    } : {};
+
     // Report a problem (#3155): the account holding the profile, and the
     // session its launcher has open, whose logs arrive when the game closes.
     // The bot files it on the board from here.
@@ -1098,7 +1121,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {}));
+    }, problem || {},reportContext));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -3696,7 +3719,7 @@ async function handle(req, res) {
         linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
         records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
-        inbox: w.admin ? trimInbox(jsonFile(INBOX, []), Date.now()) : []
+        inbox: w.admin ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }
 
@@ -4132,8 +4155,8 @@ async function handle(req, res) {
       // past it is not written back.
       const list = trimInbox(jsonFile(INBOX, []), Date.now());
       const at = list.findIndex((x) => x && x.id === id);
-      if (at < 0) {
-        return sendJson(res, 404, { error: 'gone', inbox: list,
+      if (at < 0 || !reportVisibleTo(list[at],w.id)) {
+        return sendJson(res, 404, { error: 'gone', inbox: reportInboxFor(list,w.id),
           message: 'That one is no longer in the inbox. It was deleted, aged out, or taken out by a deletion request.' });
       }
       const priorState = list[at].state;
@@ -4143,7 +4166,7 @@ async function handle(req, res) {
       if (act === 'delete' || priorState !== list[at].state) {
         modLog({ did: 'inbox' + act, byId: w.id, byName: w.name || w.id, whoName: id });
       }
-      return sendJson(res, 200, { ok: true, inbox: trimInbox(list, Date.now()) });
+      return sendJson(res, 200, { ok: true, inbox: reportInboxFor(trimInbox(list, Date.now()),w.id) });
     }
 
     return sendJson(res, 404, { error: 'no such endpoint' });

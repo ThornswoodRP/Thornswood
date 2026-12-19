@@ -280,6 +280,16 @@ function press(hub, kind, id) {
     yes('  the other row is marked not doing this', (rowOf(s.dir, 'iother') || {}).state === 'not doing this');
     yes('  and Bjorn\'s call for help still does not come back', !rowOf(s.dir, 'ibjorn'));
 
+    const inboxHeaders={cookie:cookieFor(s.secret,ADMIN_D,'Aela'),origin:'http://127.0.0.1:'+s.port};
+    const present=readJson(s.dir,INBOX,[]);
+    present.unshift({id:'targeted',kind:'report',profileId:2002,aboutProfileId:1001,aboutCandidates:[1001],title:'PRIVATE against current admin',nearbyChat:[{text:'SECRET'}],state:'new',at:now});
+    present.unshift({id:'otherreport',kind:'report',profileId:1001,aboutProfileId:2002,title:'Visible report',nearbyChat:[{text:'OTHER'}],state:'new',at:now});
+    fs.writeFileSync(path.join(s.dir,INBOX),JSON.stringify(present));
+    r=await request(s.port,'GET','/api/all',inboxHeaders);
+    yes('staff cannot receive reports about any of their characters, including evidence',!r.text.includes('PRIVATE against current admin')&&!r.text.includes('SECRET')&&r.text.includes('OTHER'));
+    r=await request(s.port,'PUT','/api/inbox',inboxHeaders,{id:'targeted',act:'dismiss'});
+    yes('staff cannot change or reveal a report about themselves by id',r.status===404&&!r.text.includes('SECRET')&&rowOf(s.dir,'targeted').state==='new');
+
     // ------------------------------------------------- C. two testers' marks --
     console.log('\nC. two people mark tests from pages open at once:');
     const tester1 = await openHub(s, 'Aela');

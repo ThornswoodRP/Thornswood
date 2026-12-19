@@ -2586,7 +2586,7 @@
         return;
       }
       askStaff.ask(word === '/report' ? 'report' : 'help', parts, profileId, actorId,
-                   toProfile, isDev);
+                   toProfile, isDev, cmd.proven===true ? cmd.reportChat : undefined);
       return;
     }
 

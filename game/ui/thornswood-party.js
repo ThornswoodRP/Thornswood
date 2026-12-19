@@ -766,7 +766,7 @@
           var reporter=data.me;
           window.thornswoodMenu.reasonAction('Report '+target.name+' #'+pid,function(reason){
             if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
-          },'Send a private report to staff. Describe what happened.');
+          },'Send a private report to staff with recent nearby text and the reported character’s location if online. Describe what happened.');
         }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
