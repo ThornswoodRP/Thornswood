@@ -521,7 +521,7 @@ const B1 = 'b1:Skyrim.esm';
 {
   yes('the panel is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-furniture\.js'/.test(front));
   yes('the keys reach furniturePress and arrangePress before the mold key\'s other uses',
-      /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(e\.code === MOLD_KEY && moldPress\(\)\)/.test(front));
+      /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(lookMatches\('Mold',e\) && moldPress\(\)\)/.test(front));
   yes('the inventory line is the server\'s words on the lock key, Arrange furniture by default',
       front.indexOf("lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture')") >= 0);
   yes('the inventory line shows only when the server gives it words (#8129)',

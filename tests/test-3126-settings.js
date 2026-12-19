@@ -214,7 +214,7 @@ attempt('A', function () {
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
-  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length);
+  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length + 12);
   const wheel = change.filter(function (b) { return b.getAttribute('data-key') === 'WheelKey'; })[0];
   wheel.onclick.call(wheel);
   yes('A5 Change listens, and says so', /Press the key you want for the emote wheel/.test(foot()) &&
@@ -228,6 +228,12 @@ attempt('A', function () {
     b.onclick.call(b);
     p.fire(type || 'keydown', ev);
   }
+  p.told.length = 0;
+  pressWith('LookActionRob', { key: 'e', keyCode: 69, shiftKey:true });
+  yes('Look action capture sends its modifier chord', sets().join() === 'LookActionRob 1042');
+  p.told.length = 0;
+  pressWith('LookActionHair', { button: 3, ctrlKey:true }, 'mousedown');
+  yes('Look action capture preserves mouse modifiers', sets().join() === 'LookActionHair 2307');
   p.told.length = 0;
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
@@ -318,7 +324,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
     'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
-    block + '\n' +
+    require('./fixtures/look-actions')(front).bindings + block + '\n' +
     'return { setSetting: setSetting, iniWith: iniWith, keyRefusal: keyRefusal, settingsState: settingsState };')(
     sp, { js(code) { w.js.push(code); } },
     function () { return w.file; },
@@ -355,6 +361,11 @@ attempt('B', function () {
   yes('B1 and the page is handed the new state with what happened',
       !!st && st.keys.WheelKey === 210 && st.said === 'The emote wheel is now Insert.');
 
+  const actions = writerRig('LookActionTrade = 35\nLookShowTrade = 1\n', {});
+  actions.set('LookActionTrade', 1059);
+  yes('Independent action key saves', actions.api.settingsState().lookActions.keys.Trade === 1059);
+  actions.set('LookShowTrade', 0);
+  yes('Hiding a row keeps its action binding', actions.api.settingsState().lookActions.visible.Trade === false && actions.api.settingsState().lookActions.keys.Trade === 1059);
   w.set('MoldKey', 37);
   yes('B2 a key another of ours has is refused, and says which',
       w.said[w.said.length - 1] === 'K is already the character panel. Move that one first.' && w.writes.length === 1);
@@ -418,6 +429,24 @@ attempt('B', function () {
   const set = liftFrom(front, 'function setSetting(name, raw) {', '  ') || '';
   yes('B7 setSetting has the one writeFileSync, to INI, and reads the file again before it changes it',
       (set.match(/writeFileSync\(/g) || []).length === 1 && /const before = readText\(INI\);/.test(set));
+  const menuKeys = writerRig('', MAPPED);
+  menuKeys.set('MenuTab_identity_1', 258);
+  menuKeys.set('MenuTab_identity_2', 260);
+  yes('B8 tab binding has two independent 0-default slots', /MenuTab_identity_1 = 258/.test(menuKeys.file) &&
+      /MenuTab_identity_2 = 260/.test(menuKeys.file));
+  menuKeys.set('MenuTab_identity_2', 3109);
+  yes('B8 modifier chord saves independently and says the modifiers', /MenuTab_identity_2 = 3109/.test(menuKeys.file) &&
+      /Ctrl\+Shift\+K/.test(menuKeys.said[menuKeys.said.length - 1]));
+  menuKeys.set('MenuTab_identity_1', 0);
+  yes('B8 clear only removes the specified tab key', !/MenuTab_identity_1/.test(menuKeys.file) && /MenuTab_identity_2/.test(menuKeys.file));
+  menuKeys.set('MenuTheme', 2); menuKeys.set('MenuWidth', 1300);
+  yes('B8 menu look preferences persist in the existing settings file',
+      /MenuTheme = 2/.test(menuKeys.file) && /MenuWidth = 1300/.test(menuKeys.file));
+  menuKeys.set('MenuWidth', 9999);
+  yes('B8 menu look bounds are checked',/MenuWidth = 1300/.test(menuKeys.file));
+  const writesBefore = menuKeys.writes.length;
+  menuKeys.set('MenuTab_unknown_1', 260);
+  yes('B8 an unknown tab is refused', menuKeys.writes.length === writesBefore);
   yes('B7 and nothing writes the other mods\' files: they are only read',
       !/writeFileSync\([^)]*MCM/.test(front) && !/writeFileSync\([^)]*SKSEMenuFramework/.test(front));
 });
@@ -522,8 +551,8 @@ attempt('C', function () {
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
-  yes('C7 native thumb-button down is offered only to the focused Settings panel',
-      /if \(\(e\.code === 259 \|\| e\.code === 260\) && T\.hasFocus\('settings'\)\)[\s\S]{0,250}captureThumbButton/.test(front));
+  yes('C7 native thumb-button down is offered to Settings or its grouped menu',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && \(T\.hasFocus\('settings'\) \|\| T\.hasFocus\('menu'\)\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens
