@@ -89,7 +89,7 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
   const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
-    isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
+    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
     LEDGER_HOLDS: [], g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
@@ -393,6 +393,7 @@ w.refuseWrites = false;
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
+    n.querySelectorAll = function () { return []; };
     n.addEventListener = function () { };
     n.focus = function () { };
     return n;

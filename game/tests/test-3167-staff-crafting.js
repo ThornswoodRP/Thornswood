@@ -113,7 +113,7 @@ let officeCraft = function (pid) { craftCalls.push(pid); return { rank: 'novice'
 const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
   officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
   jarlClashOf: () => [], stewardHoldsOf: () => ['whiterun'], officesToHold: () => [],
-  isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
+  officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
   LEDGER_HOLDS: [], g: { __thornswoodStaffCraft: { staffView: (pid) => officeCraft(pid) } }
 });
 yes('W4 the Office page calls the crafting view with the staff profile',
