@@ -50,7 +50,8 @@
 // buildProject() folder by the same hash, so the two share it. A build() is
 // for this machine's runtime identifier, so it carries this machine's native
 // libraries only, and package files are hard links to the NuGet cache where
-// the disk allows one: copied, one build of the whole launcher was 580 MB.
+// the disk allows one. Whole-project builds copy those files on Windows
+// to avoid cross-build locks.
 //
 // Until #4823 this found the Roslyn csc in Visual Studio's Build Tools, which
 // only Windows has, and every compile here was SKIP off Windows (#3005).
@@ -60,6 +61,7 @@ const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 const crypto = require('crypto');
+const publishWait = new Int32Array(new SharedArrayBuffer(4));
 
 const repo = path.resolve(__dirname, '..');
 const appDir = path.join(repo, 'launcher', 'app');
@@ -216,9 +218,9 @@ function build(opts) {
     }
     // Into place in one rename. Another harness may have built the same code
     // meanwhile; its copy is the same, and is used.
-    try { fs.renameSync(bin, done); } catch (e) { if (!fs.existsSync(dll)) throw e; }
+    publishBuild(bin, done, dll);
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 9, retryDelay: 250 });
   }
   return dll;
 }
@@ -241,6 +243,18 @@ function projectHash() {
   return sha(rel.map((r) => r + '\0' + sha(fs.readFileSync(path.join(repo, r))) + '\n').join('')).slice(0, 24);
 }
 
+// Keep the final cache rename atomic and tolerate a short-lived file handle.
+function publishBuild(bin, done, dll) {
+  for (let attempt = 0; ; attempt++) {
+    try { fs.renameSync(bin, done); return; }
+    catch (error) {
+      if (fs.existsSync(dll)) return;
+      if (attempt >= 9 || !['EACCES', 'EPERM', 'EBUSY', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+      Atomics.wait(publishWait, 0, 0, 250);
+    }
+  }
+}
+
 function buildProject() {
   if (!dotnet) throw new Error('launcher-csc buildProject: the .NET SDK the launcher builds with is not on this machine. docs/guide/set-up-a-machine.md "Setting up a machine" has the install line.');
   const base = path.join(repo, 'out', 'harness');
@@ -258,15 +272,15 @@ function buildProject() {
     const r = cp.spawnSync(dotnet, ['build', projPath, '-c', 'Release', '-o', bin,
       '-p:BaseIntermediateOutputPath=' + path.join(work, 'obj') + path.sep,
       '-p:BaseOutputPath=' + path.join(work, 'out') + path.sep,
-      '-p:CreateHardLinksForCopyLocalIfPossible=true',
+      '-p:CreateHardLinksForCopyLocalIfPossible=' + !onWindows,
       '-nologo', '-v:q', '-clp:NoSummary;ErrorsOnly', '--disable-build-servers'], { encoding: 'utf8' });
     if (r.status !== 0 || !fs.existsSync(path.join(bin, 'Thornswood.dll'))) {
       throw new Error('launcher-csc buildProject: the .NET SDK refused launcher/app/Thornswood.csproj:\n' + ((r.stdout || '') + (r.stderr || '')).trim());
     }
     // Into place in one rename, as build() does.
-    try { fs.renameSync(bin, done); } catch (e) { if (!fs.existsSync(dll)) throw e; }
+    publishBuild(bin, done, dll);
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 9, retryDelay: 250 });
   }
   return dll;
 }
