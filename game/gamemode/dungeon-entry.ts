@@ -198,19 +198,22 @@
     if (!party || party.members.length < 2 || !ask) return [];
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
-    return online.filter(function (other) { return party.members.indexOf(profileOf(other)) >= 0 && near(other, ask.door); });
+    var insidePlace = placeOf(lower(ask.building));
+    return online.filter(function (other) {
+      return party.members.indexOf(profileOf(other)) >= 0 && !insidePlace[cellOfActor(other)];
+    });
   }
 
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
-    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS);
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
   }
 
   function refreshParty(actorId, ask) {
     var others = partyAtDoor(actorId, ask);
     others.forEach(function (id) {
       var value = state.asked[id];
-      if (value && value.door === ask.door) show(id, view(value.building, id, ''));
+      if (value && value.door === ask.door && near(id, ask.door)) show(id, view(value.building, id, ''));
     });
     return others;
   }
@@ -357,7 +360,7 @@
     if (what === 'enter' || what === 'solo') {
       var group = what === 'enter' && ask ? partyAtDoor(actorId, ask) : [];
       if (group.length > 1 && !group.every(function (id) { return isReady(id, ask); })) {
-        toProfile(profileId, 'Everyone at the door must be ready. You may go in alone.');
+        toProfile(profileId, 'Everyone outside must be at the door and ready. You may go in alone.');
         show(actorId, view(ask.building, actorId, 'Waiting for the party.'));
         return true;
       }
