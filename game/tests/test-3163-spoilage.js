@@ -420,11 +420,16 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   w.fire = true;
   w.inv[COOK].push(e(VENISON, 7, 'Venison (4 days left)'));
   const k = w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 4, name: 'Venison' });
-  yes('H6 one Firewood smokes 5 pieces at a lit fire',
-      k.ok && w.inv[COOK].filter(function (x) { return x.name === 'Venison (smoked)'; })[0].count === 5 &&
+  const pendingSmoke = w.inv[COOK].find(function (x) { return /Venison \(smoking until \d+\)$/.test(x.name || ''); });
+  const deadline = pendingSmoke ? Number(/(\d+)\)$/.exec(pendingSmoke.name)[1]) : 0;
+  yes('H6 one Firewood starts smoking 5 pieces at a lit fire',
+      k.ok && pendingSmoke && pendingSmoke.count === 5 && deadline > Date.now() &&
       w.inv[COOK].filter(function (x) { return x.name === 'Venison (4 days left)'; })[0].count === 2 &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; }).length === 0 &&
-      k.line === '5 of your Venison are smoked and will not spoil. You used a Firewood.');
+      /smoking for 90 seconds/.test(k.line));
+  yes('H6 the server view exposes the pending smoking stack', w.rot.view(COOK).smoking.some(function (row) { return row.count === 5; }));
+  yes('H6 before the deadline the stack is still smoking', w.rot.aged([pendingSmoke],0,deadline-1).entries[0].name===pendingSmoke.name);
+  yes('H6 after the deadline the same stack is preserved without spending more wood', w.rot.aged([pendingSmoke],0,deadline).entries[0].name==='Venison (smoked)');
   yes('H7 a cooked dish is not preserved', !w.rot.preserve(COOK, 'salt', { baseId: BEEF_STEW, left: 9, name: S.names[DESC[BEEF_STEW]] }).ok);
   yes('H7 nor food that is not in the pack any more', w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 6, name: 'Venison' }).line ===
       'That food is not in your pack any more.');
@@ -447,7 +452,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H10 a cook carrying raw food has the inventory line', w.lines[COOK] === true);
   w.inv[COOK] = [e(VENISON, 1, 'Venison (smoked)')];
   w.rot.pass(COOK, 2e12 + 1000);
-  yes('H10 and loses it once all of it is preserved', w.lines[COOK] === false);
+  yes('H10 preserved food keeps the inventory line to open the Preserved view', w.lines[COOK] === true && w.rot.view(COOK).kept.length === 1);
   delete w.cooks[STRANGER];
   w.inv[STRANGER] = [e(VENISON, 1, 'Venison (5 days left)')];
   w.rot.pass(STRANGER, 2e12);
@@ -518,7 +523,7 @@ yes('I7 the key only works in the inventory with something to preserve, and asks
 yes('I7 the inventory line reads "Salt or smoke your food" above the furniture line',
     front.indexOf('\'Salt or smoke your food\'') >= 0 && /PRESERVE_CSS = REPAIR_CSS\.replace\('bottom:12%', 'bottom:27%'\)/.test(front));
 yes('I8 the panel\'s buttons send /preserve salt and /preserve smoke with the row, and nothing tells anyone to type them',
-    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' ' \+ row\.name\)/.test(ui) &&
+    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' @' \+ count \+ ' ' \+ row\.name\)/.test(ui) &&
     !/type \/preserve/i.test(ui) && !/type \/preserve/i.test(front));
 yes('I9 the server\'s view reaches the page through its property', /window\.thornswoodPreserve\.setData\(d\)/.test(block));
 

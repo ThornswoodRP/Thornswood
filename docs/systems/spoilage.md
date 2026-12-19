@@ -119,9 +119,7 @@ and fish are preserved.
 | Salt | 1 Salt Pile a piece |
 | Smoke | A lit fire nearby, and 1 Firewood for every 5 pieces |
 
-One press preserves as much of the stack as the salt or the firewood
-carried covers. The rest of the stack is left as it was. Nothing is
-used when anything is refused.
+Choose a quantity from a stack, or confirm Salt all to use the available salt on the oldest raw food first. Smoking takes 90 seconds, and the Smoking tab shows its remaining time. The rest of the stack is left as it was. Nothing is used when the inventory write is refused.
 
 Patrick decided who preserves on his report page on 26 October (B):
 cooks only. Everybody else sells fresh meat to a cook or buys preserved
@@ -130,12 +128,10 @@ food.
 ### The key and the panel
 
 There is no command to type (Patrick, 4 October). When a cook opens
-the inventory carrying raw food that is not preserved yet, a line at
+the inventory carrying raw, smoking, preserved or spoiled food, a line at
 the bottom reads "Salt or smoke your food" and names the friend key,
 Y. Y closes the inventory and opens the preserving panel. The panel
-lists each stack of raw food, nearest to spoiling first, with a Salt
-button and a Smoke button. A button that cannot work says why: no
-salt, no fire, or no firewood.
+lists each stack of raw food, nearest to spoiling first, with its remaining time and quantity. Smoking and Preserved have their own tabs; spoiled food is marked in Raw. A button that cannot work says why: no salt, no fire, or no firewood.
 
 ## Crafting with food that has days on it
 
