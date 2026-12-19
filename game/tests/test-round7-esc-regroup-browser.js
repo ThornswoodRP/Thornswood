@@ -12,7 +12,7 @@ const expression = C.readText + ';(' + (function (sources) {
   sources.forEach(function (url) {(0,eval)(readText(url));});
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',identity:{name:'Ada',profile:41,race:'Nord'}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',identity:{name:'Ada',profile:41,race:'Nord'},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
   window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
     near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
@@ -28,6 +28,12 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
   click('[data-tab=skill-class]');
   yes('class view stays in the one menu',root.querySelector('#ts-skills.esc-embedded') !== null);
+  click('[data-section=Body]');
+  yes('paused survival meters are omitted and temperature uses a bar',
+    !root.querySelector('[aria-label=Hunger]') && !!root.querySelector('[aria-label=Temperature][aria-valuenow="42"]'));
+  yes('current effect displays its real percentage',root.textContent.indexOf('Stamina recovery -20%') >= 0);
+  click('[data-tab=health]');
+  yes('health draws the owner injury summary',root.textContent.indexOf('Broken leg') >= 0);
   click('[data-group=People]');
   yes('actual party module mounts and skills detach',root.querySelector('#ts-party.esc-embedded') !== null && !root.querySelector('#ts-skills'));
   yes('online roster only enables direct trade for a person in reach',

@@ -420,8 +420,10 @@
       }
       if (character.identity) add('identity','Character','You','You','identity','');
       if (available.indexOf('start') >= 0) add('start','First steps','You','Work and land','skills','start');
-      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs and health','Body'],['hairdye','Hair dye','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
+      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
+      if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
+      if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
       if (window.thornswoodJournal) add('journal','Journal','People','People','journal','journal');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
@@ -1966,6 +1968,17 @@
       searchResults.appendChild(result);
     });
   }
+  function healthView() {
+    var health = el('div','card'); health.appendChild(el('div','name','Wounds and illness'));
+    if (!character.health.length) health.appendChild(el('p','desc','No current wounds or illness.'));
+    else {
+      character.health.forEach(function (line) { health.appendChild(el('div','desc',String(line))); });
+      var treat = el('button','tsbtn','Tend to wounds');
+      treat.onclick = function () { close(''); net('/treat me'); };
+      health.appendChild(treat);
+    }
+    elBody.appendChild(health);
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -1986,7 +1999,7 @@
     root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, (tab === 'office' || t && t.officeTool) ? office : (tab === 'identity' ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2036,6 +2049,7 @@
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.source === 'identity') identityView();
+    else if (t.source === 'health') healthView();
     else if (t.officeTool) staffOfficeTool(t.officeTool);
     else if (t.key === 'office') {
       elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +

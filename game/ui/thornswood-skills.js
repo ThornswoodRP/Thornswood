@@ -1793,7 +1793,7 @@
                 draws nothing at all from it. Leaving it in would undo all
                 of the above the first time a caught-up count arrived.
   */
-  var NOT_DRAWN = { note: true, progress: true, work: true };
+  var NOT_DRAWN = { note: true, progress: true, work: true, identity: true, health: true };
   /*
     What the open page is drawn from, where that is less than all of the
     view (#4475). The body was rebuilt whenever anything in the view moved,
@@ -2336,6 +2336,43 @@
     var v = bodyView();
     if (!v) return;
     var wrap = el('div', 'cards');
+    if (escHost) {
+      function compactMeter(name, value, band) {
+        var card = el('div', 'card');
+        var nm = el('div','name',name);
+        nm.appendChild(el('span','tag',String(value) + ' / 100'));
+        card.appendChild(nm);
+        var bar = el('div','pbar');
+        bar.setAttribute('role','progressbar'); bar.setAttribute('aria-label',name);
+        bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100');
+        bar.setAttribute('aria-valuenow',String(value));
+        var fill = el('div','pfill'); fill.style.width = Math.max(0,Math.min(100,Number(value))) + '%';
+        bar.appendChild(fill); card.appendChild(bar);
+        if (band) card.appendChild(el('div','desc',band));
+        wrap.appendChild(card);
+      }
+      if (!v.survivalPaused) {
+        compactMeter('Hunger',v.food,BAND_WORDS[v.foodBand]); compactMeter('Thirst',v.drink,BAND_WORDS[v.drinkBand]);
+        compactMeter('Rest',v.rest,BAND_WORDS[v.restBand]);
+      }
+      compactMeter('Temperature',v.temp,tempWord(v.temp));
+      var effects = v.currentEffects || {};
+      var names = { speedMult:'Movement speed', staminaRateMult:'Stamina recovery', magickaRateMult:'Magicka recovery',
+                    healthRateMult:'Health recovery', attackDamageMult:'Attack damage' };
+      var card = el('div','card'); card.appendChild(el('div','name','Current effects'));
+      Object.keys(effects).forEach(function (key) {
+        var value = Number(effects[key]);
+        if (value) {
+          var percent = /Mult$/.test(key);
+          if (key === 'attackDamageMult') value *= 100;
+          value = Math.round(value * 100) / 100;
+          card.appendChild(el('div','desc',(names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2')) +
+            ' ' + (value > 0 ? '+' : '') + value + (percent ? '%' : '')));
+        }
+      });
+      if (!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
+      wrap.appendChild(card); elBody.appendChild(wrap); return;
+    }
     function meter(name, value, band, extra) {
       var card = el('div', 'card' + (band && band !== 'fine' ? '' : ' mine'));
       var nm = el('div', 'name', name);

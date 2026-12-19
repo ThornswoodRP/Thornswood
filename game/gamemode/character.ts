@@ -1128,14 +1128,7 @@
         var appearance = mp.get(actorId, 'appearance');
         race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
       } catch (eIdentity) { race = ''; }
-      var gold = null;
-      try {
-        var pack = mp.get(actorId, 'inventory');
-        if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
-          return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
-        }, 0);
-      } catch (ePack) { gold = null; }
-      view.identity = { profile: pid, name: personName(actorId), race: race, gold: gold };
+      view.identity = { profile: pid, name: personName(actorId), race: race };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -1180,8 +1173,23 @@
         redraw again. K asks for the panel outright as it opens (/pick
         refresh), so the page reads as of that moment.
       */
+      if (view && view.identity) {
+        var gold = null;
+        try {
+          var pack = mp.get(actorId, 'inventory');
+          if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+            return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+          }, 0);
+        } catch (ePack) { gold = null; }
+        view.identity.gold = gold;
+      }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      var H = g.__thornswoodHurt;
+      if (view && !view.creating && H && H.read && H.lines) {
+        var health = H.read(actorId);
+        if (health) view.health = H.lines(health, Date.now());
+      }
       s.panel = view;
       s.sent = sentNow();
     } else {
