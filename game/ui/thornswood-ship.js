@@ -322,7 +322,7 @@
     });
     inForce.routes.forEach(function (r) {
       b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + ', ' + esc(r.minutes) + ' ' + P.minutes +
-        (isCart() ? '' : ', crew of ' + esc(r.crew)) + '</span>');
+        (isCart() ? ', ' + esc(r.raids || 0) + ' total recorded raids' : ', crew of ' + esc(r.crew)) + '</span>');
     });
     if (!isCart() && inForce.days) {
       b += line('<span class="nm">Cargo nobody collects goes to the hold\'s drop box after ' + esc(inForce.days) + ' days at the dock</span>');

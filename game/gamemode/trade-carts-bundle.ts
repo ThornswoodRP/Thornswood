@@ -496,6 +496,8 @@ return module.exports;
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
       v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      var counts = reg.ships.roadRaidCounts(reg.state);
+      v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
       return push(actorId, v);
     }
