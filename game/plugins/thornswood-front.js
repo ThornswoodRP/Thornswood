@@ -1645,15 +1645,18 @@
   let lineCapacityAt = 0;
   let lineCapacityBusy = false;
   function lineCapacityTick(now) {
-    if (lineCapacityBusy || now - lineCapacityAt < 5000 || !lineClient()) return;
+    if (lineCapacityBusy && now - lineCapacityAt < 15000) return;
+    if (now - lineCapacityAt < 5000 || !lineClient()) return;
     lineCapacityAt = now;
+    const askedAt = now;
     lineCapacityBusy = true;
     try {
       lineHttp.get('/online.json', undefined, guard('line capacity', (res) => {
+        if (askedAt !== lineCapacityAt) return;
         lineCapacityBusy = false;
         let info = null;
-        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) {}
-        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){}');
+        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) { log('menu: invalid seat capacity response'); }
+        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){console.warn("seat capacity could not be displayed");}');
       }));
     } catch (e) { lineCapacityBusy = false; }
   }

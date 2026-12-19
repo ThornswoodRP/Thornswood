@@ -1289,7 +1289,7 @@
     close: function () { root.className = 'gone'; },
     stopMusic: function () {
       if (!audio) return;
-      try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) {}
+      try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }
       audio = null;
     },
     // The front's answer to 'select:want' (#481): a seat, or wait in line.
