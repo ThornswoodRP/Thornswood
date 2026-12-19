@@ -208,11 +208,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       const parts = String(text).trim().split(/\s+/);
       const word = parts[0].toLowerCase();
       const fn = new Function('word', 'parts', 'profileId', 'actorId', 'toProfile',
-        'needCharacter', 'g', 'isDev',
+        'needCharacter', 'g', 'isDev', 'cmd',
         'return (function () {\n' + branch + '\n    return "fell through";\n  })();');
       const out = fn(word, parts, profileId, actorId, toProfile,
         function () { if (actorId) return true; toProfile(profileId, 'no character'); return false; },
-        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; });
+        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; }, {proven:true,reportChat:[]});
       return { toProfile, out };
     }
 

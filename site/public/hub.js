@@ -3138,6 +3138,8 @@ function drawInbox() {
       '<div class="mid">' +
         '<div class="t">' + (n.about ? 'About ' + esc(n.about) + ': ' : '') + esc(n.title) + '</div>' +
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
+        (n.kind === 'report' && n.targetPlace ? '<div class="d">Reported character: ' + esc(n.targetPlace.cell) + ' · ' + esc((n.targetPlace.pos || []).join(', ')) + '</div>' : '') +
+        (n.kind === 'report' && Array.isArray(n.nearbyChat) && n.nearbyChat.length ? '<details><summary>Nearby text evidence</summary>' + n.nearbyChat.map(function(row){return '<p>' + esc(new Date(row.at).toLocaleTimeString()) + ' · ' + esc(row.name) + ' #' + esc(row.profile) + ' · ' + esc(row.kind) + ' · ' + esc(row.text) + '</p>';}).join('') + '</details>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
           // A problem's issue on the public board names this row by its id
