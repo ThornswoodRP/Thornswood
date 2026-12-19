@@ -273,7 +273,8 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
-           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json')
+           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
+           'private\self-character-deletion.json', 'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
