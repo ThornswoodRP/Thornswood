@@ -2318,7 +2318,13 @@
     if (tool === 'door') { wrap.appendChild(officeDoor(o.door)); if(o.buildings)wrap.appendChild(claimsList(o,true)); if(o.stalls)wrap.appendChild(stallsClaims(o)); }
     else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
     else if (tool === 'ships') wrap.appendChild(officeShips());
-    else if (tool === 'carts') wrap.appendChild(officeCarts());
+    else if (tool === 'carts') {
+      var transport=el('div','card');
+      transport.appendChild(el('div','name','Carriages and ferries'));
+      officeRow(transport,'','',[officeButton('Fares and drivers','/ride staff all')]);
+      wrap.appendChild(transport);
+      if(o.carts)wrap.appendChild(officeCarts());
+    }
     else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
     else if (tool === 'craft') officeCraft(wrap, o.craft);
     else if (tool === 'down') officeDown(wrap, o.down);
