@@ -809,7 +809,7 @@
         Math.floor(seconds / 60) % 60 + ' min ' + seconds % 60 + ' s left';
     });
   }
-  setInterval(updateExpiries, 1000);
+  if(typeof setInterval==='function')setInterval(updateExpiries, 1000);
   var NO_FRIENDS = 'A letter or a parcel goes to one of your friends, and you have none yet. ' +
     'Add somebody as a friend from the look prompt, and they can be written to here.';
 
