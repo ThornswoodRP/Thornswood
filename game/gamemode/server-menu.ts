@@ -395,9 +395,11 @@
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok) {
+  function viewFor(pid, said, ok, record) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
+    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -405,11 +407,11 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+  function show(actorId, pid, said, ok, record) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
@@ -440,6 +442,13 @@
       viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
+    }
+    if (verb === 'record') {
+      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+        show(actorId,pid,'',false);
+        tell(pid,'You cannot read the staff record.');return true;
+      }
+      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
     }
     if (verb !== 'save') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
