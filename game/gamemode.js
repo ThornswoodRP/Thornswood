@@ -72644,7 +72644,8 @@ module.exports = {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+      SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
@@ -72659,6 +72660,7 @@ module.exports = {
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
     };
@@ -79564,6 +79566,7 @@ module.exports = {
     'panel.gameplay': ROLE_HIERARCHY.gamemaster,
     'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.journals': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
     'panel.spellDamage': ROLE_HIERARCHY.admin
@@ -79713,8 +79716,24 @@ module.exports = {
     return out;
   }
 
+  function journalFields() {
+    var social = g.__thornswoodSocial && g.__thornswoodSocial.SOCIAL;
+    if (!social) return [];
+    return [
+      {key:'journal.count',label:'Journals per character',field:'mostJournals',max:32,unit:'journals'},
+      {key:'journal.pages',label:'Pages per journal',field:'mostPages',max:120,unit:'pages'},
+      {key:'journal.characters',label:'Characters per page',field:'pageChars',max:4000,unit:'characters'}
+    ].map(function (f) {
+      return {key:f.key,label:f.label,group:'Journal limits',unit:f.unit,min:1,max:f.max,step:1,
+        integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
+    });
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  if (FIELDS.journals.length) {
+    TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
+    LEADS.journals = 'Journal and page limits.';
+  }
   function fieldOf(scope, key) {
     var list = FIELDS[scope] || [];
     for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
@@ -79740,7 +79759,7 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -79764,7 +79783,7 @@ module.exports = {
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -79791,7 +79810,7 @@ module.exports = {
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion'];
+      var pages = ['gameplay', 'exhaustion', 'journals'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -79803,7 +79822,7 @@ module.exports = {
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -79811,9 +79830,9 @@ module.exports = {
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();

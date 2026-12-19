@@ -12777,7 +12777,7 @@
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
     'skill-property','skill-guides','online','party','friends','journal','boards','books','help','settings','office',
     'staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
-    'gameplay','exhaustion','fishing','crafting','equipment','spellDamage'];
+    'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;
   function menuTabSetting(name) {

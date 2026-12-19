@@ -1512,7 +1512,8 @@
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+      SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
@@ -1527,6 +1528,7 @@
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
     };

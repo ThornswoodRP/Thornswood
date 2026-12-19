@@ -95,6 +95,10 @@
     tests/test-2563-journal-length.js holds the three together.
   */
   var PAGE_CHARS = 4000;
+  function pageLimit() {
+    var view = jd();
+    return view && view.limits && Number.isInteger(view.limits.chars) ? Math.max(1, Math.min(4000,view.limits.chars)) : PAGE_CHARS;
+  }
   var TITLE_CHARS = 60;
 
   function net(line) {
@@ -1062,7 +1066,7 @@
         '<button data-do="unsharepage">Stop sharing it</button>' +
         '<button class="go" data-do="save">Save</button>' +
         '</div>' +
-        '<textarea id="' + ID + '-text" aria-label="Page text" maxlength="' + PAGE_CHARS + '">' + esc(pageDraft ? pageDraft.text : (page.text || '')) + '</textarea>';
+        '<textarea id="' + ID + '-text" aria-label="Page text" maxlength="' + pageLimit() + '">' + esc(pageDraft ? pageDraft.text : (page.text || '')) + '</textarea>';
     }
 
     put(main, html);
@@ -1146,9 +1150,9 @@
     if (verb === 'save') {
       captureDraft(book);
       var raw = val('text');
-      if (raw.length > PAGE_CHARS) {
+      if (raw.length > pageLimit()) {
         var foot = root.querySelector('#' + ID + '-foot');
-        if (foot) { foot.textContent = 'That page is ' + raw.length + ' characters long and a page holds ' + PAGE_CHARS + '. Shorten it to save.'; }
+        if (foot) { foot.textContent = 'That page is ' + raw.length + ' characters long and a page holds ' + pageLimit() + '. Shorten it to save.'; }
         return;
       }
       var title = val('ptitle');
