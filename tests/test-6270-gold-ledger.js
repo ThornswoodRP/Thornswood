@@ -267,13 +267,14 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
 {
   const notice = slice(GM, 'function lootNotice(actorId, goods) {', '\n}');
   const handler = slice(GM, "mp.onLootTaken = guard('onLootTaken', function", '\n});');
-  const sent = [];
+  const sent = [], dungeonReceipts = [];
   let ready = true;
   const fixture = {
     mp: {get: () => 101}, guard: (_, f) => f,
     chargenOf: () => ({stage:ready ? 'done' : 'race'}),
     __thornswoodProperty: {itemName: entry => entry.baseId === 7 ? 'Wolf pelt' : 'something unknown'},
-    __thornswoodToProfile: (...args) => sent.push(args)
+    __thornswoodToProfile: (...args) => sent.push(args),
+    __thornswoodDungeons: {noteLoot: (...args) => dungeonReceipts.push(args)}
   };
   fixture.globalThis = fixture;
   vm.runInNewContext(notice + '\n' + handler, fixture);
@@ -285,6 +286,8 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   fixture.mp.onLootTaken(1, 50, 7, 1);
   yes('confirmed loot is delivered only to the ready owner with the exact item count',
     JSON.stringify(sent) === JSON.stringify([[101, 'Wolf pelt × 5', 'loot']]));
+  yes('dungeons receive only committed positive container receipts, including raw item IDs',
+    JSON.stringify(dungeonReceipts) === JSON.stringify([[1, 50, 7, 5], [1, 50, 8, 5], [1, 50, 7, 1]]));
 }
 yes('the privacy page says what the log keeps, who sees it and its 90 days',
     /\*\*Gold and trades\.\*\*/.test(PRIVACY) && /\*\*Gold and trades\*\*, each one above, are kept for 90 days/.test(PRIVACY) &&

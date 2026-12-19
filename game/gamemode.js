@@ -58884,7 +58884,10 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
 
 // The native server publishes this event only once a container move was completed.
 mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
-  if (actorId !== sourceId && typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const dungeons = globalThis.__thornswoodDungeons;
+  if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
 });
 
 mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
