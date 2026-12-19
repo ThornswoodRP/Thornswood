@@ -179,7 +179,7 @@ try {
                     finally { Array.Clear(batch); }
                 }
             }
-            catch (OperationCanceledException) { Swallow.Say("VoiceCaptions.Recognize", "Recognition cancelled."); }
+            catch (OperationCanceledException ex) { Swallow.Say("VoiceCaptions.Recognize", ex.GetType().Name); }
             catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is TimeoutException || ex is FormatException || ex is System.ComponentModel.Win32Exception)
             {
                 Swallow.Say("VoiceCaptions.Recognize", "Worker failed: " + ex.GetType().Name);
