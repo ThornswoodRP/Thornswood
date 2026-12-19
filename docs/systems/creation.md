@@ -40,7 +40,11 @@ Profession has no Back button. Next stays grey until a profession and its
 half (or both Mage schools), a class, or Choose later is selected on the
 corresponding choice page. Starting Location requires a town. Reference
 pages require no selection. Choose later defers that choice. Confirming Review
-ends creation and opens the selected starting location.
+ends creation and opens the selected starting location. Review lists the actual
+starting pack for your selected race, profession half and class, including
+quantities, tool uses, farmer seeds and Mage spell choices. It uses the same
+server rules that grant these items and checks starting purse eligibility.
+Changing a choice updates the preview without issuing anything.
 
 New characters receive two pieces of Bread and two bottles of clean water
 in the creation hall. The starting purse is 40 gold. The class or profession

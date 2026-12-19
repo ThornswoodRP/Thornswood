@@ -858,6 +858,10 @@
     // write.
     // review, while creating: one row per choice, the key on the left
     '#ts-skills .review{max-width:680px;margin:2px 0 18px}',
+    '#ts-skills .starterkit{margin:12px 0 18px;padding:12px 16px;border:1px solid rgba(198,170,109,.24);max-width:680px}',
+    '#ts-skills .starterkit h3{font-size:16px;color:#e9d19b;margin:0 0 8px}',
+    '#ts-skills .starterkit ul{margin:0;padding-left:20px;display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}',
+    '#ts-skills .starterkit li{font-size:14px;color:#f6e9c8}',
     '#ts-skills .rrow{display:flex;align-items:baseline;gap:24px;padding:11px 0;border-bottom:1px solid rgba(198,170,109,.18)}',
     '#ts-skills .rrow .rk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
     '#ts-skills .rrow .rv{flex:1 1 auto;min-width:0;font-size:16px;color:#f6e9c8}',
@@ -3349,6 +3353,35 @@
     else out.push({ k: 'Starting Location', v: 'not chosen yet', c: 'need' });
     return out;
   }
+  function drawStarterKit() {
+    var catalog = mine && mine.starter;
+    if (!catalog) {
+      elBody.appendChild(el('p', 'lead', 'Starting pack details are unavailable.'));
+      return;
+    }
+    var pendingProfession = softProf();
+    var prof = haveProf() ? (mine.profession === 'mage' ? 'mage' : mine.half) :
+      (pendingProfession && pendingProfession.whole ? (picked.profession.row === 'mage' ? 'mage' : picked.profession.subs[0]) : null);
+    var cls = haveClass() ? mine['class'] : (softClass() ? picked['class'].row : null);
+    var goods = (catalog.basics || []).concat((catalog.professions || {})[prof] || [], (catalog.classes || {})[cls] || []);
+    var box = el('div', 'starterkit');
+    box.appendChild(el('h3', '', 'You start with'));
+    var list = el('ul');
+    goods.forEach(function (entry) {
+      list.appendChild(el('li', '', entry.count + ' × ' + entry.name + (entry.uses ? ' (' + entry.uses + ' uses)' : '')));
+    });
+    if (prof === 'mage') {
+      var known = knownSpells();
+      Object.keys(known).concat(markedNames().filter(function (name) { return !known[name]; })).forEach(function (name) {
+        list.appendChild(el('li', '', name + ' spell'));
+      });
+      var points = pointsLeft();
+      if (points) list.appendChild(el('li', '', points + ' spell point' + (points === 1 ? '' : 's') + ' to spend'));
+    }
+    box.appendChild(list);
+    if (catalog.gold === 0) box.appendChild(el('p', 'lead', 'Starting purse unavailable for this account.'));
+    elBody.appendChild(box);
+  }
   function drawReview() {
     var wrap = el('div', 'review');
     reviewRows().forEach(function (r) {
@@ -3371,7 +3404,7 @@
     }
     elBody.appendChild(el('p', 'lead', 'Skill tree: ' + (allocation.length ? allocation.join(' · ') : 'nothing allocated') +
       '. ' + (Number(mine && mine.points) || 0) + ' points unspent.'));
-    elBody.appendChild(el('p', 'lead', 'Starting pack: 40 gold, 2 bread, 2 water, and any tools and materials from your chosen class and profession.'));
+    drawStarterKit();
     elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
   }
 

@@ -49,7 +49,7 @@
 
   var ID = 'ts-load';
   var root = null, elHint = null, vid = null;
-  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '';
+  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '', menuMusicStopped = false;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'load:' + what); } catch (e) { }
@@ -80,11 +80,11 @@
     var lore = line.charAt(0) === '~';
     elHint.className = lore ? 'hint lore' : 'hint';
     if (lore) { elHint.textContent = line.slice(1); return; }
-    var keys = /\b(?:F[1-9]|F1[0-2]|Enter|Escape|(?:[KVGNOHBYPJU]))\b/g;
+    var keys = /\b(?:F[1-9]|F1[0-2]|Enter|Escape|[KVGNOHBYPJU])\b|\/(?=\s|$)/g;
     var at = 0, m;
     while ((m = keys.exec(line))) {
-      var before = line.slice(Math.max(0, m.index - 14), m.index);
-      if (m[0].length === 1 && !/(?:Press |press |Hold |hold | or | and )$/.test(before) && m.index !== 0) continue;
+      // A standalone slash is the key. Slash commands remain ordinary words.
+      if (m[0] === '/' && m.index > 0 && !/\s/.test(line.charAt(m.index - 1))) continue;
       var words = document.createElement('span'); words.textContent = line.slice(at, m.index);
       var key = document.createElement('span'); key.className = 'kc'; key.textContent = m[0];
       elHint.appendChild(words); elHint.appendChild(key);
@@ -176,8 +176,10 @@
     if (root) { root.className = ''; }
     // The menu theme carries through the first load into the world, then
     // belongs to the menu no longer. Later loading screens stay quiet.
-    if (window.thornswoodSelect && window.thornswoodSelect.stopMusic)
+    if (!menuMusicStopped && window.thornswoodSelect && window.thornswoodSelect.stopMusic) {
       window.thornswoodSelect.stopMusic();
+      menuMusicStopped = true;
+    }
     var played = 0;
     if (vid) {
       played = vid.currentTime - playedFrom;

@@ -1725,12 +1725,21 @@
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
+  function startingSeedGoods() {
+    var t = tuning();
+    return startingSeedCrops().map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
   function giveSeeds(actorId) {
     var t = tuning();
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
+    for (var d of startingSeedCrops()) {
       if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
         given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
@@ -1912,7 +1921,7 @@
     // The look of the sown plots, looked at again (#7472): the timer's work,
     // for a harness to run without waiting on it.
     lookAgain: lookAgain,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
     // For the property block's /claim (#2250): is this id a crop plot, and is

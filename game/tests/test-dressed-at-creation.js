@@ -49,6 +49,7 @@ const PIECES = {
   chargenOf: fnOf('function chargenOf(actorId) {'),
   setChargen: fnOf('function setChargen(actorId, state) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   dressNewCharacter: fnOf('function dressNewCharacter(actorId) {'),
   purse: fnOf('  function purse(actorId) {', '\n  }\n'),
@@ -124,7 +125,7 @@ function world(ownedIds) {
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'HALL', 'CHARGEN_PROPERTY', 'CHARGEN_ENABLED',
     'firstSeen', 'sendToHall', 'tellOnce', 'tellKeptCharacter', 'globalThis',
     PIECES.faceMark + '\n' + PIECES.chargenOf + '\n' + PIECES.setChargen + '\n' +
-    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.beginAppearance + '\n' +
+    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.startingProvisions + '\n' + PIECES.beginAppearance + '\n' +
     'return ' + created + ';');
   const createdFn = make(mp, log, d => ids[d] || 0, CHARGEN.shift, HALL, PROP, true,
     firstSeen, () => false, () => {}, () => false, g);
