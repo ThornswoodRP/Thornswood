@@ -66,7 +66,7 @@ function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pa
     let mm;
     while ((mm = mre.exec(menuSource))) {
       const before = menuSource.slice(Math.max(0, mm.index - 4000), mm.index);
-      const made = [...before.matchAll(new RegExp('var ' + mm[1] + " = el\\('(\\w+)'", 'g'))].pop();
+      const made = [...before.matchAll(new RegExp("\\b" + mm[1] + "\\s*=\\s*el\\('(\\w+)'", 'g'))].pop();
       if (!made) { mbad.push(mm[1] + ' (no el() found)'); continue; }
       mseen.push(mm[1]);
       if (made[1] !== 'button') mbad.push(mm[1] + ' is a ' + made[1]);

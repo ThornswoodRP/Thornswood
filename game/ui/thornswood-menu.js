@@ -2172,7 +2172,7 @@
     list.forEach(function (item) {
       var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
       b.setAttribute('data-tab', item.key);
-      if (item.key === 'office' && !grouped) b.appendChild(el('span', 'sum', officeSummary()));
+      if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
       else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
     elNav.style.display = grouped && list.length === 1 ? 'none' : '';
