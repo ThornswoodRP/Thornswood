@@ -853,10 +853,61 @@ test('Ambient routine remains active inside a narrow authored home leash', () =>
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.ok(f.moved.has(1)); f.stop();
 });
-test('Retaliation cannot chase outside the authored home leash', () => {
+// #8985: trolls shot from 1,800 units away, outside their 1,536-unit home
+// circle, stood still until they died. Somebody who hurt an NPC is followed
+// anywhere in its cell; afterwards it walks back into its circle.
+const outside = (move,home,leash) => Math.hypot(...move.pos.map((v,i) => v-home[i])) > leash+0.01;
+test('Somebody who hurt it is followed out of the home circle and fought (#8985)', () => {
   const home = [100,100,0], leash = 40;
   const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
     humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.moves.some(move => move.id === 1 && outside(move,home,leash)),'It leaves its circle after them');
+  assert.ok(f.attacks.some(attack => attack.id === 1 && attack.target === 100),'It fights back');
+  f.stop();
+});
+test('After the fight it walks back into its home circle and stays there (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0);
+  f.states.get(100).isDead = true; f.states.get(1).combatTarget = 0;
+  const from = f.moves.length;
+  f.advance(30000);
+  const after = f.moves.slice(from).filter(move => move.id === 1);
+  assert.ok(f.sheathes.some(s => s.id === 1),'The weapon goes away');
+  assert.ok(after.filter(move => outside(move,home,leash)).every(move => move.speed <= f.states.get(1).walkSpeed),
+    'It walks back, not runs');
+  const back = after.findIndex(move => !outside(move,home,leash));
+  assert.ok(back >= 0,'It reaches its circle');
+  checkLeash(after.slice(back),home,leash);
+  assert.ok(!outside({pos:f.states.get(1).pos},home,leash));
+  f.stop();
+});
+test('A fight never starts with somebody outside the home circle', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000); checkLeash(f.moves,home,leash);
+  assert.equal(f.attackAttempts.length,0); f.stop();
+});
+test('A fight started inside the home circle follows them out of it (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[120,120,0]}},population:homePolicy(home,60,leash)});
+  f.advance(5000);
+  assert.ok(f.attackAttempts.length > 0,'The fight starts');
+  f.states.get(100).pos = [500,500,0];
+  const from = f.attacks.length;
+  f.advance(30000);
+  assert.ok(f.attacks.slice(from).some(attack => attack.id === 1 && attack.target === 100),'It goes after them');
+  f.stop();
+});
+test('Nobody is followed into another cell', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0],cellOrWorld:61}},population:homePolicy(home,60,leash)});
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.equal(f.attackAttempts.length,0); f.stop();
 });
