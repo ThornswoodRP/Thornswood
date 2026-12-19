@@ -402,7 +402,16 @@ log('listening on ' + s.port + (gm.indexOf('udp-only') < 0 ? ' and ' + res : ' o
 // had not touched it and the timer is what ended it.
 // It ends by closing what it listens on, so node ends by itself (#6036).
 function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
-const watch = setInterval(function () { if (!fs.existsSync(root)) end(); }, 1000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+const watch = setInterval(function () { if (!fs.existsSync(root) || askedToStop()) end(); }, 250);
 const life = setTimeout(end, 1800000);
 '@
 

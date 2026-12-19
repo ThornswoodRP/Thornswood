@@ -164,12 +164,29 @@ Start-Sleep -Seconds 12
     Die ("$($it.Svc) did not come back: " + $(if ($state.Count) { "its $($state[0]) after the restart" } else { 'the box said no state after the restart' }) + '. The watchdog takes it up; Get-Logs says why.')
   }
 } else {
-  $out = Remote ($ThornswoodRestartNoticeText + @"
+  # A game server (#9056) is asked to write every save and stop before its
+  # task is stopped (StopAndMove.ps1, Request-ThornswoodSavedStop), and what
+  # is still running after that is ended and waited for until it has exited.
+  # The other tasks are stopped and given four seconds, as before.
+  $stop = "Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue`nStart-Sleep -Seconds 4"
+  $stopText = ''
+  if ($it.Port -gt 0) {
+    $stopText = [IO.File]::ReadAllText([IO.Path]::Combine($Here, '..', 'deploy', 'StopAndMove.ps1')) + "`n"
+    $stop = @"
+`$at = Get-ThornswoodServerPlaces '$($it.Root)'
+if (`$at.Why) { `$at.Why }
+`$held = @(Get-ThornswoodProcessHeld @(`$at.Pids))
+`$ThornswoodNotHeld
+Request-ThornswoodSavedStop `$held '$($it.Root)'
+Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue
+Stop-ThornswoodProcessHeld `$held
+"@
+  }
+  $out = Remote ($ThornswoodRestartNoticeText + $stopText + @"
 $(Get-ThornswoodHoldScript -Script 'Restart-Server.ps1')
 # Held from the stop to the start (#5155, ServerHold.ps1), so the watchdog leaves it.
 Set-ThornswoodHold -Target '$($it.Task)' -Why 'restarting it' -By `$HoldBy
-Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue
-Start-Sleep -Seconds 4
+$stop
 # A start the box refuses is said, never let go silently (#4204).
 try { Start-ScheduledTask -TaskName '$($it.Task)' -ErrorAction Stop } catch { 'COULD NOT START: ' + `$_.Exception.Message }
 Clear-ThornswoodHold -Target '$($it.Task)'

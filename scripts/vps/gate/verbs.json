@@ -341,6 +341,7 @@
     "Request-Restart": {
       "script": "scripts/vps/Request-Restart.ps1",
       "reads": [
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/Restart-Server.ps1",
         "scripts/vps/RestartNotice.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -1215,6 +1216,7 @@
         "scripts/deploy/ServerArtifact.ps1",
         "scripts/deploy/ServerBuild.ps1",
         "scripts/deploy/ServerContent.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/dev/Check-Secrets.ps1",
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",
@@ -1334,6 +1336,7 @@
         "scripts/deploy/ServerArtifact.ps1",
         "scripts/deploy/ServerBuild.ps1",
         "scripts/deploy/ServerContent.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/dev/Check-Secrets.ps1",
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",

@@ -17,7 +17,9 @@
       join it into the script they run on the box. SiteRestart.ps1 reads it
       and sends the part that stops a process and waits for it to exit, in
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
-      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
+      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart.
+      Restart-Server.ps1 reads it and puts it in front of a game server's
+      restart (#9056);
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
       by Read-ServerHolders.ps1 and Reset-ClaimRegisters.ps1 on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
@@ -116,6 +118,64 @@ function Stop-ThornswoodProcessHeld($Held) {
     if ($why.ContainsKey($p.Id)) { $line += '; ending it said: ' + $why[$p.Id] }
     $line
   }
+}
+
+# A game server asked to stop writes every save before it ends (#9056). The
+# world keeps its changes in memory and writes them behind the tick, so a
+# server ended by its task or by Kill loses what was queued or half written
+# at that moment (a MongoDB batch is one ordered write with no transaction,
+# and keeps its first half). The engine stops on its own once stop.json in
+# its data folder names its process (skymp5-server/ts/serverStop.ts): no more
+# ticks, every accepted save written, then it ends, 0 when written and 1 when
+# not (server.log says why). Of the processes Get-ThornswoodProcessHeld
+# opened, the ones holding the server's UDP port are the server (the cmd.exe
+# and the log writer the task also runs end once it does): each is asked in
+# turn and waited for, and one that has not ended after
+# $ThornswoodSavedStopSeconds is left to Stop-ThornswoodProcessHeld and said.
+# Says one line for each. The port and the data folder are the server's own,
+# as server-settings.json in $Root names them (7777 and data when it names
+# none, as skymp5-server/ts/settings.ts reads it).
+$ThornswoodSavedStopSeconds = 40
+# The game server in $Root: Port, the processes holding it (Pids) and its
+# data folder (Data), or Why not.
+function Get-ThornswoodServerPlaces([string]$Root) {
+  $port = 7777
+  $d = 'data'
+  try {
+    $s = [IO.File]::ReadAllText((Join-Path $Root 'server-settings.json')) | ConvertFrom-Json
+    if ($s.port) { $port = [int]$s.port }
+    if ($s.dataDir) { $d = [string]$s.dataDir }
+  } catch {
+    return [pscustomobject]@{ Why = ('COULD NOT READ ' + (Join-Path $Root 'server-settings.json') + ' for the port and the data folder (' + $_.Exception.Message + ')') }
+  }
+  try { $pids = @(Get-NetUDPEndpoint -EA Stop | Where-Object { $_.LocalPort -eq $port } | ForEach-Object { [int]$_.OwningProcess }) }
+  catch { return [pscustomobject]@{ Why = ('COULD NOT LIST the UDP ports to find the server on ' + $port + ' (' + $_.Exception.Message + ')') } }
+  [pscustomobject]@{ Why = ''; Port = $port; Pids = $pids; Data = [IO.Path]::Combine($Root, $d) }
+}
+function Request-ThornswoodSavedStop($Held, [string]$Root) {
+  $at = Get-ThornswoodServerPlaces $Root
+  if ($at.Why) { $at.Why + ', so the server was not asked to write its saves before it stops'; return }
+  $servers = @($Held | Where-Object { $_ -and $at.Pids -contains $_.Id })
+  if (-not $servers.Count) { return }
+  $file = Join-Path $at.Data 'stop.json'
+  foreach ($p in $servers) {
+    if ($p.HasExited) { continue }
+    try { [IO.File]::WriteAllText($file, '{"pid":' + $p.Id + '}') }
+    catch {
+      'COULD NOT ASK pid ' + $p.Id + ' to write its saves and stop (' + $file + ': ' + $_.Exception.Message + '); it is ended without them'
+      continue
+    }
+    $asked = Get-Date
+    if (-not $p.WaitForExit($ThornswoodSavedStopSeconds * 1000)) {
+      'SAVES NOT WRITTEN: pid ' + $p.Id + ' had not stopped ' + $ThornswoodSavedStopSeconds + ' seconds after it was asked to write its saves and stop; it is ended without them'
+      continue
+    }
+    $took = [int]((Get-Date) - $asked).TotalMilliseconds
+    if ($p.ExitCode -eq 0) { 'pid ' + $p.Id + ' wrote every save and stopped, ' + $took + ' ms after it was asked' }
+    else { 'SAVES NOT ALL WRITTEN: pid ' + $p.Id + ' stopped with ' + $p.ExitCode + ' ' + $took + ' ms after it was asked; its server.log says why' }
+  }
+  try { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -EA Stop } }
+  catch { 'COULD NOT REMOVE ' + $file + ' (' + $_.Exception.Message + '); it names the process that was asked, so no later one stops on it' }
 }
 
 # The C# the looks and the folder rename below use, compiled once, when this

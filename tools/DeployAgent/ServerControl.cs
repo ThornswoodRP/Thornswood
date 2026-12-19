@@ -18,6 +18,12 @@ public interface IServerControl
     /// the task asked to stop first, so its files are closed before anything
     /// is moved. Returns a line for each that has not exited.</summary>
     List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within);
+    /// <summary>Asks the server process pid to write every save and stop
+    /// (Thornswood #9056, the engine's serverStop.ts): writes stopFile naming
+    /// it, then waits up to within for it to exit. Returns the line to log:
+    /// written and stopped, stopped saying they were not all written, or not
+    /// stopped in time (then Stop ends it).</summary>
+    string AskSavedStop(int pid, string stopFile, TimeSpan within);
     /// <summary>Starts the server's scheduled task. Throws ControlException when it cannot.</summary>
     void Start(string task);
     /// <summary>Whether something accepts a connection on TCP port, from the box.</summary>
@@ -87,6 +93,27 @@ public sealed class WindowsServerControl : IServerControl
         }
         foreach (var p in held) p.Dispose();
         return lines;
+    }
+
+    public string AskSavedStop(int pid, string stopFile, TimeSpan within)
+    {
+        Process p;
+        try { p = Process.GetProcessById(pid); }
+        catch (ArgumentException) { return $"pid {pid} had already exited, so it was not asked to write its saves"; }
+        using (p)
+        {
+            // The handle is open before the file is written, so the exit
+            // code read below is this process's.
+            try { _ = p.Handle; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return $"COULD NOT OPEN pid {pid} to ask it to write its saves ({e.Message}); it is ended without them"; }
+            try { Files.WriteWhole(stopFile, System.Text.Encoding.ASCII.GetBytes($"{{\"pid\":{pid}}}")); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"COULD NOT ASK pid {pid} to write its saves and stop ({stopFile}: {e.Message}); it is ended without them"; }
+            var asked = Stopwatch.StartNew();
+            if (!p.WaitForExit(within)) return $"SAVES NOT WRITTEN: pid {pid} had not stopped {(int)within.TotalSeconds} seconds after it was asked to write its saves and stop; it is ended without them";
+            return p.ExitCode == 0
+                ? $"pid {pid} wrote every save and stopped, {asked.ElapsedMilliseconds} ms after it was asked"
+                : $"SAVES NOT ALL WRITTEN: pid {pid} stopped with {p.ExitCode} {asked.ElapsedMilliseconds} ms after it was asked; its server.log says why";
+        }
     }
 
     public void Start(string task) =>
