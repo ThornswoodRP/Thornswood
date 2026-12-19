@@ -81,6 +81,13 @@ include where the reported character stood if online and up to 20 nearby
 text messages delivered to your authenticated connection during the previous
 two minutes. This evidence stays inside the private report for staff to read.
 
+**Launcher support tickets.** If you review and explicitly send diagnostic
+text from the launcher, staff receive the saved ticket number, your Discord
+identity, the subject and up to 8,000 characters of scrubbed diagnostic
+text. These tickets remain in the private staff inbox and are never posted
+to the public issue board automatically. The inbox keeps tickets for up to
+one year, subject to its 2,000-ticket limit.
+
 **Using /stuck.** Each use keeps your character, your profile, your Discord
 account, where you were and where it sent you, and when, so staff can see it
 was used for being stuck. The game server also keeps the last few places each
