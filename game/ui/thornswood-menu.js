@@ -204,7 +204,7 @@
     '#' + ID + ' #ts-party.esc-embedded>.panel>.body{padding:16px 0;gap:10px;font:13px "Segoe UI",sans-serif}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row{gap:10px;padding:4px 10px;min-height:34px;border-width:0 0 1px;background:none}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .dot{width:8px;height:8px;border-radius:50%}',
-    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:11px;color:#a99c80}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:12px;color:#a99c80}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools{gap:5px}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools button{padding:4px 10px;min-height:26px}',
     '#' + ID + ' #ts-skills.esc-embedded>.panel>.body{font:13px "Segoe UI",sans-serif;padding:16px 0}',
