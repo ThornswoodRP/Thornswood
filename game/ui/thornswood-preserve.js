@@ -125,11 +125,12 @@
     var rows = d.rows || [];
     var per = Number(d.perWood) || 5;
     title.textContent = 'Preserve food';
+    var saltCount = Math.min(Number(d.salt) || 0, rows.reduce(function(n,row){return n+Number(row.count);},0));
     var out = '<div class="tiles"><div class="tile">Salt Piles<b>'+esc(d.salt||0)+'</b><small>Cook traders and general goods</small></div>' +
         '<div class="tile">Firewood<b>'+esc(d.wood||0)+'</b><small>Smokes '+esc((d.wood||0)*per)+' pieces</small></div>' +
-        '<div class="tile">Fire<b>'+esc(d.fire?'Lit':'No fire')+'</b></div></div>';
-    out += '<div class="tabs">'+['raw','smoking','kept'].map(function (name) { return '<button data-tab="'+name+'" aria-pressed="'+(tab===name)+'">'+({raw:'Raw',smoking:'Smoking',kept:'Preserved'}[name])+'</button>'; }).join('')+'<span style="flex:1"></span>'+(d.may&&d.salt>0&&rows.length?'<button data-salt-all="true">'+(allArmed?'Confirm salt all':'Salt all')+'</button>':'')+'</div>';
-    out += '<div'+(tab==='raw'?'':' hidden')+'>';
+        '<div class="tile">'+(d.pot?'Cooking pot':'Fire')+'<b>'+esc(d.fire?(d.pot?'Hot':'Lit'):(d.pot?'Cold':'None'))+'</b></div></div>';
+    out += '<div class="tabs">'+['raw','smoking','kept'].map(function (name) { return '<button data-tab="'+name+'" aria-pressed="'+(tab===name)+'">'+({raw:'Raw',smoking:'Smoking',kept:'Preserved'}[name])+'</button>'; }).join('')+'<span style="flex:1"></span>'+(d.may&&d.salt>0&&rows.length?'<button data-salt-all="true">'+(allArmed?'Confirm '+saltCount+' pieces · '+saltCount+' Salt Piles':'Salt all')+'</button>':'')+'</div>';
+    out += '<div data-row-key="raw-view"'+(tab==='raw'?'':' hidden')+'>';
     if (d.note) { out += '<div class="none">' + esc(d.note) + '</div>'; }
     if (!d.may && !d.note) {
       out += '<div class="none">Salting and smoking food is a cook\'s work. A Hearthcook or a ' +
@@ -140,32 +141,34 @@
     }
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
+      var key = esc(JSON.stringify([row.base,row.left,row.name]));
       var label = esc(row.name) + (row.count > 1 ? ' (' + esc(row.count) + ')' : '') +
         ' <b data-food-left="'+Number(row.leftMs == null ? row.left*86400000 : row.leftMs)+'">' + esc(plural(Number(row.left) || 0, 'day', 'days')) + ' left</b>';
       var whys = [];
       if (!(d.salt > 0)) { whys.push('Salting takes a Salt Pile a piece.'); }
       if (!d.fire) { whys.push('Smoking takes a lit fire.'); }
       else if (!(d.wood > 0)) { whys.push('Smoking takes one Firewood for every ' + per + ' pieces.'); }
-      out += '<div class="row"><span class="nm">' + label +
+      out += '<div class="row" data-row-key="'+key+'"><span class="nm">' + label +
         (whys.length ? '<br><span class="why">' + esc(whys.join(' ')) + '</span>' : '') + '</span>';
-      if (d.may && (d.salt>0 || d.fire&&d.wood>0)) out += '<input data-count="'+i+'" type="number" min="1" max="'+Number(row.count)+'" value="'+Number(row.count)+'" aria-label="How many '+esc(row.name)+'">';
+      if (d.may && (d.salt>0 || d.fire&&d.wood>0)) out += '<input data-focus-key="count" data-count="'+i+'" type="number" min="1" max="'+Number(row.count)+'" value="'+Number(row.count)+'" aria-label="How many '+esc(row.name)+'">';
       if (d.may && d.salt > 0) {
-        out += '<button class="go" data-do="salt" data-n="' + i + '">Salt</button>';
+        out += '<button class="go" data-focus-key="salt" data-do="salt" data-n="' + i + '">Salt</button>';
       }
       if (d.may && d.fire && d.wood > 0) {
-        out += '<button class="go" data-do="smoke" data-n="' + i + '">Smoke</button>';
+        out += '<button class="go" data-focus-key="smoke" data-do="smoke" data-n="' + i + '">Smoke</button>';
       }
       out += '</div>';
     }
     (d.spoiled || []).forEach(function (row) { out += '<div class="row spoiled"><span class="nm">'+esc(row.name)+'</span>'+esc(row.count)+' · Spoiled</div>'; });
-    out += '</div><div'+(tab==='smoking'?'':' hidden')+'>';
+    out += '</div><div data-row-key="smoking-view"'+(tab==='smoking'?'':' hidden')+'>';
     (d.smoking || []).forEach(function (row) { out+='<div class="row"><span class="nm">'+esc(row.count)+' '+esc(row.name)+'</span><span class="progress"><i></i></span><span data-left="'+Number(row.left)+'" data-total="'+Number(row.total)+'"></span></div>'; });
     if (!(d.smoking||[]).length) out+='<div class="none">Nothing smoking.</div>';
-    out+='</div><div'+(tab==='kept'?'':' hidden')+'>';
+    out+='</div><div data-row-key="kept-view"'+(tab==='kept'?'':' hidden')+'>';
     (d.kept || []).forEach(function (row) { out+='<div class="row"><span class="nm">'+esc(row.name)+'</span>'+esc(row.count)+' · '+esc(row.how)+'</div>'; });
     if (!(d.kept||[]).length) out+='<div class="none">No preserved food.</div>';
     out+='</div>';
-    body.innerHTML = out;
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(body,out,'preserving');
+    else body.innerHTML = out;
     var buttons = body.querySelectorAll('button[data-n]');
     for (var b = 0; b < buttons.length; b++) buttons[b].onclick = onPreserve;
     var tabs = body.querySelectorAll('[data-tab]');
@@ -177,10 +180,19 @@
 
   function tick() {
     if (!root) return;
-    var food=root.querySelectorAll('[data-food-left]');
-    for(var f=0;f<food.length;f++){var ms=Math.max(0,Number(food[f].getAttribute('data-food-left'))-(Date.now()-viewedAt));var seconds=Math.ceil(ms/1000);food[f].textContent=Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m left';}
-    var rows=root.querySelectorAll('[data-left]');
     var expired=false;
+    var food=root.querySelectorAll('[data-food-left]');
+    for(var f=0;f<food.length;f++) {
+      var ms=Math.max(0,Number(food[f].getAttribute('data-food-left'))-(Date.now()-viewedAt));
+      var seconds=Math.ceil(ms/1000);
+      food[f].textContent=Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m '+String(seconds%60).padStart(2,'0')+'s left';
+      if(ms<=0) {
+        expired=true;
+        var row=food[f].closest('.row');
+        if(row) Array.prototype.forEach.call(row.querySelectorAll('button'),function(button){button.disabled=true;});
+      }
+    }
+    var rows=root.querySelectorAll('[data-left]');
     for (var i=0;i<rows.length;i++) {
       var left=Math.max(0,Number(rows[i].getAttribute('data-left'))-(Date.now()-viewedAt));
       var total=Number(rows[i].getAttribute('data-total'))||1;
@@ -188,7 +200,11 @@
       if(rows[i].previousElementSibling){var bar=rows[i].previousElementSibling.firstElementChild;if(bar)bar.style.width=Math.min(100,Math.max(0,100*(1-left/total)))+'%';}
       if(left<=0)expired=true;
     }
-    if(expired&&shown&&refreshTimer&&!refreshTimer.pending){refreshTimer.pending=true;net('/preserve');}
+    if(expired&&shown&&refreshTimer&&Date.now()>=refreshTimer.next) {
+      // A lost or refused response can be retried, but never every frame.
+      refreshTimer.next=Date.now()+5000;
+      net('/preserve refresh');
+    }
   }
 
   function onPreserve() {
@@ -209,7 +225,8 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
-    if(typeof setInterval==='function')refreshTimer={id:setInterval(tick,1000),pending:false};
+    if(typeof setInterval==='function')refreshTimer={id:setInterval(tick,1000),next:0};
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'),root.querySelector('h2'));
     tell('opened');
   }
 
@@ -231,7 +248,9 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
-      data = d || null; viewedAt=Date.now(); if(refreshTimer)refreshTimer.pending=false; allArmed=false;
+      // A countdown reply in flight must not reopen a panel the user closed.
+      if (d && d.refresh && !shown) return;
+      data = d || null; viewedAt=Date.now(); allArmed=false;
       if (data && data.open) { open(); return; }
       if (shown) { draw(); }
     }

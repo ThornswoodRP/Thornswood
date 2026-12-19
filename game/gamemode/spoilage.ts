@@ -531,8 +531,8 @@
       var may = mayPreserve(actorId);
       var salt = heldOf(entries, idOfDesc(table.salt));
       var wood = heldOf(entries, idOfDesc(table.firewood));
-      var fire = false;
-      try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
+      var heat = {fire:false,pot:false};
+      try { heat = api.preservingHeat ? api.preservingHeat(actorId) : {fire:!!api.fireNear(actorId),pot:false}; } catch (e) { api.log('preserving heat unavailable:',e); }
       var clock = null;
       try { clock = api.packClock(actorId); } catch (e) { clock = null; }
       var dayRemainder = Math.max(0, Math.min(DAY_MS, Number(clock && clock.ms) || 0));
@@ -551,11 +551,10 @@
         var due = smokingUntil(e);
         if (e.baseId === spoiledId()) spoiled.push({name: String(e.name || 'Spoiled food'), count: e.count});
         else if (due && lifeOf(e.baseId)) {
-          if (due > now) smoking.push({name: bareName(e), count: e.count, left: due-now, total: SMOKE_MS});
-          else kept.push({name: bareName(e), count: e.count, how: 'smoked'});
+          smoking.push({name: bareName(e), count: e.count, left: Math.max(0,due-now), total: SMOKE_MS});
         } else if (keptOf(e)) kept.push({name: bareName(e), count: e.count, how: keptOf(e)});
       });
-      return { open: true, may: may, salt: salt, wood: wood, fire: fire, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
+      return { open: true, may: may, salt: salt, wood: wood, fire: !!heat.fire, pot: !!heat.pot, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
 
     }
 
@@ -603,8 +602,8 @@
         spent = n === 1 ? 'a Salt Pile' : n + ' Salt Piles';
       } else {
         var fire = false;
-        try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
-        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a cooking spit or a hearth.'); }
+        try { fire = api.preservingHeat ? !!api.preservingHeat(actorId).fire : !!api.fireNear(actorId); } catch (e) { fire = false; }
+        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a hot cooking pot or a hearth.'); }
         var woodId = idOfDesc(table.firewood);
         var wood = heldOf(entries, woodId);
         if (!wood) { return no('Smoking takes one Firewood for every ' + SMOKE_PER_WOOD + ' pieces, and you have none.'); }
@@ -639,6 +638,17 @@
       words = words || [];
       var line = '';
       var how = String(words[0] || '').toLowerCase();
+      // Use the same commit path as the periodic pass, including its clock
+      // rollback. A live panel must only show completed food after it has
+      // actually been renamed in the pack. Stale raw rows cannot preserve
+      // food whose deadline has already passed.
+      if (!pass(actorId, Date.now())) {
+        var waiting = view(actorId);
+        waiting.note = 'The pack could not be updated. Try again in a moment.';
+        if (how === 'refresh') waiting.refresh = true;
+        api.show(actorId, waiting);
+        return how === 'refresh' ? '' : waiting.note;
+      }
       if (how === 'salt' || how === 'smoke') {
         line = preserve(actorId, how, {
           baseId: idOfWord(words[1]),
@@ -665,7 +675,9 @@
           }
         }
       }
-      api.show(actorId, view(actorId));
+      var nextView = view(actorId);
+      if (how === 'refresh') nextView.refresh = true;
+      api.show(actorId, nextView);
       return line;
     }
 
@@ -845,6 +857,10 @@
     canWork: function (state, half) {
       var P = g.__thornswoodProgression;
       return !!(P && P.canWork && P.canWork(state, half, 'novice'));
+    },
+    preservingHeat: function (actorId) {
+      var N=g.__thornswoodNeeds;
+      return N && N.preservingHeat ? N.preservingHeat(actorId) : {fire:false,pot:false};
     },
     fireNear: function (actorId) {
       var N = g.__thornswoodNeeds;
