@@ -340,10 +340,10 @@ function menuPage() {
   yes('M4 it opens on the Office tab, asks for the view again, and says it is open',
     p.api.isOpen() && p.tabs().join(',') === 'office' && p.sent.indexOf('/pick refresh') >= 0 &&
     p.told.indexOf('thornswood-front menu:opened') >= 0 && p.sent.indexOf('/menustaff view') < 0);
-  const board = p.doc.querySelectorAll('.stop').find((n) => n.textContent === 'Whiterun');
+  const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move it here');
   yes('M5 the Office tab is the Office page\'s cards: the steward\'s board button is there', !!board);
-  board.click(); board.click();
-  yes('M6 its buttons still ask twice and send the server\'s own line', p.sent.indexOf('/board move whiterun') >= 0);
+  if(board)board.click();const set=p.doc.querySelectorAll('button').find(n=>n.textContent==='Enter · Set');if(set)set.click();
+  yes('M6 its buttons still ask twice and send the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
   p.key('Escape');
   yes('M7 Escape closes it and asks for Skyrim\'s menu on the next Escape',
     !p.api.isOpen() && p.told.indexOf('thornswood-front menu:closed') >= 0 && p.told.indexOf('thornswood-front menu:escape') >= 0);
