@@ -976,7 +976,7 @@ function goldDescriptors(text) {
       return (names.match(re) || []).length + (counted.match(re) || []).length +
         (stallFind.match(re) || []).length + (staffSearch.match(re) || []).length;
     };
-    yes('ITEM_NAMES and ADMIN_ITEMS are read by the /give index, and by the drop box, the hold economy a stall\'s Find and authorized staff item search only for a name',
+    yes('ITEM_NAMES and ADMIN_ITEMS are read by the /give index, and by the drop box, the hold economy and a stall\'s Find, plus authorized staff item search, only for a name',
         refs('ITEM_NAMES') === (build.match(/\bITEM_NAMES\b/g) || []).length + inNames('ITEM_NAMES') &&
         refs('ADMIN_ITEMS') === (build.match(/\bADMIN_ITEMS\b/g) || []).length + inNames('ADMIN_ITEMS') &&
         refs('ADMIN_ITEMS') > 0 && !!names && !!counted && !!stallFind && !!staffSearch &&
