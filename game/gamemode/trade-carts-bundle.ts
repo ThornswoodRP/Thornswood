@@ -390,6 +390,38 @@ return module.exports;
       });
     } catch (eProp) { /* made by an earlier load, or no world here. harmless. */ }
 
+    // A cart's road clock is independent of the stop panel: it stays on the
+    // driver's HUD after they close the crate and is restored at reconnect.
+    var CART_JOURNEY_PROPERTY = 'thornswoodCartJourney';
+    try {
+      mp.makeProperty(CART_JOURNEY_PROPERTY, {
+        isVisibleByOwner:true, isVisibleByNeighbors:false, updateNeighbor:'',
+        updateOwner:'(function(){try{var body=JSON.stringify(ctx.value);ctx.sp.browser.executeJavaScript("window.thornswoodCartJourney="+body+";if(window.thornswoodShip){window.thornswoodShip.setJourney(window.thornswoodCartJourney);}");}catch(e){ctx.sp.printConsole("cart road clock could not be drawn: "+e);}})();'
+      });
+    } catch (e) { clog('cart road clock property unavailable:',e); }
+    var roadClocks = {};
+    function roadClockTick() {
+      var online;
+      try { online=mp.get(0,'onlinePlayers') || []; } catch(e) { clog('road clock could not list drivers:',e); return; }
+      var present={};
+      online.forEach(function(id){
+        try {
+          var cart=TRADE_CARTS.cartOfDriver(reg.state,H.partyOf(id));
+          var sailing=cart && reg.state.holds[cart].sailing;
+          var key=sailing ? cart+':'+sailing.at+':'+sailing.arriveAt+':'+sailing.to : '';
+          present[id]=key;
+          if (roadClocks[id]===key) return;
+          var target=sailing && reg.routes.ports.filter(function(p){return p.key===sailing.to;})[0];
+          mp.set(id,CART_JOURNEY_PROPERTY,sailing ? {id:cart,to:target?target.name:sailing.to,dueMs:Math.max(0,sailing.arriveAt-Date.now()),voyageMs:sailing.arriveAt-sailing.at} : null);
+        } catch(e) { clog('road clock could not update:',e); delete present[id]; }
+      });
+      roadClocks=present;
+    }
+    if (typeof setInterval==='function') {
+      if(g.__thornswoodCartRoadClock) clearInterval(g.__thornswoodCartRoadClock);
+      g.__thornswoodCartRoadClock=setInterval(roadClockTick,5000);
+    }
+
     var SESSION_MS = 10 * 60 * 1000;   // a stop panel left open this long asks for the crate again
     var CRATE_MS = 60 * 1000;          // staff press a container, then the staff panel, within a minute
     var NEAR = 400;                    // the reach of a stop's crate, the same as a dock's
@@ -495,6 +527,7 @@ return module.exports;
           throw new Error('A loaded cart takes longer on this road than you have been on it: it comes in here in ' + left + ' more minute(s).');
         }
         act('pullIn')(w.cart, Date.now(), me);
+        roadClockTick();
         clog('a cart came in at', stop);
         return 'The cart is in.';
       }
@@ -509,6 +542,7 @@ return module.exports;
         var t = TRADE_CARTS.road(reg.routes, stop, w.to, Date.now());
         act('depart')(w.cart, w.to, t.at, t.arriveAt, me);
         var to = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        roadClockTick();
         clog('a cart left', stop, 'for', w.to);
         return 'You drive the cart off. Press the cart stop at ' + (to ? to.name : w.to) + ' when you get there; it comes in no sooner than ' +
           Math.round((t.arriveAt - t.at) / 60000) + ' minutes from now.';
@@ -573,6 +607,7 @@ return module.exports;
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
         act('pullIn')(w.cart, Date.now(), null);
+        roadClockTick();
         clog('staff brought a cart in at', h.sailing.to);
         return 'The cart is in at its stop.';
       }

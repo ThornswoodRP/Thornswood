@@ -1936,7 +1936,9 @@
   function backToChoice(again) {
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
-    T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
+    T.js('try{if(window.thornswoodShip){window.thornswoodShip.setJourney(null);}' +
+         'window.thornswoodCartJourney=null;if(window.thornswoodRide){window.thornswoodRide.setData({open:false,voyageEnded:true});}' +
+         'var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
          'var ids=["ts-select","ts-select-css","ts-thornswood-select-js"];' +
          'for(var i=0;i<ids.length;i++){var n=document.getElementById(ids[i]);if(n&&n.parentNode){n.parentNode.removeChild(n);}}' +
          'window.thornswoodSelect=undefined;window.THORNSWOOD_SELECT=undefined;}catch(e){}');

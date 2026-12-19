@@ -131,6 +131,10 @@ yes('B4 Brynja drives it off to Riften, its road\'s 30 minutes the least it take
     !!road && road.driver.profile === 1000 && road.arriveAt - road.at === 30 * MIN && /Riften stables/.test(v.note));
 yes('B4 and she shows as driving, for Raid cart on P', w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === true);
 
+yes('B4 her independent road clock has the real deadline', w.prop(BRYNJA,'thornswoodCartJourney').voyageMs===30*MIN);
+cart(BRYNJA,'close');
+yes('B4 closing the stop leaves the road clock intact', !!w.prop(BRYNJA,'thornswoodCartJourney'));
+
 // ------------------------------------------------------------ C. the raid --
 w.moveTo(BRYNJA, TAMRIEL, [90000, -50000, 0]);
 w.moveTo(HROD, TAMRIEL, [90300, -50000, 0]);
@@ -169,6 +173,8 @@ w.run(30000);
 yes('D1 the cart is still on the road, with her driving and the 7 left',
     !!cart1().sailing && cart1().sailing.driver.profile === 1000 && onCart() === 7 && w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === true);
 
+yes('D1 the road HUD is restored from the manifest after restart', w.prop(BRYNJA,'thornswoodCartJourney').to==='Riften stables');
+
 // --------------------------------------------------- E. in at Riften --
 w.moveTo(BRYNJA, TAMRIEL, near(RIFTEN_AT, 60));
 w.activate(RCRATE, BRYNJA);
@@ -183,6 +189,7 @@ w.activate(RCRATE, BRYNJA);
 v = cart(BRYNJA, 'pullin cart-1');
 yes('E2 once the road is done she pulls it in (' + v.note + ')', cart1().sailing === null && cart1().port === 'riften' &&
     w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === false);
+yes('E2 pulling in clears the independent road clock', !w.prop(BRYNJA,'thornswoodCartJourney'));
 w.moveTo(ONUND, TAMRIEL, near(RIFTEN_AT, 90));
 w.activate(RCRATE, ONUND);
 v = cart(ONUND, 'collect cart-1 1 7');

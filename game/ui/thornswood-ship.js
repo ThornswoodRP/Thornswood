@@ -56,7 +56,22 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  var clock = 0, receivedAt = 0;
+  var clock = 0, receivedAt = 0, roadHud=null, roadTimer=0;
+  function setJourney(journey) {
+    if (roadTimer) {clearInterval(roadTimer);roadTimer=0;}
+    if (!journey) {if (roadHud) roadHud.style.display='none';return;}
+    if (typeof setInterval!=='function' || !document.body) return;
+    build();
+    if (!roadHud) { roadHud=document.createElement('div');roadHud.id='ts-cart-road';document.body.appendChild(roadHud); }
+    var end=Date.now()+journey.dueMs, total=Math.max(1,journey.voyageMs);
+    function tick(){
+      var left=Math.max(0,end-Date.now());
+      roadHud.style.display='';
+      roadHud.innerHTML=esc(journey.id)+' to '+esc(journey.to)+' · '+(left?duration(left):'Ready to pull in')+'<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
+      if(!left){clearInterval(roadTimer);roadTimer=0;}
+    }
+    roadTimer=setInterval(tick,1000);tick();
+  }
   function duration(ms) {
     var seconds=Math.max(0,Math.ceil(ms/1000)), days=Math.floor(seconds/86400), hours=Math.floor(seconds/3600)%24;
     var mins=Math.floor(seconds/60)%60, sec=seconds%60;
@@ -88,6 +103,8 @@
   function plain(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
   var CSS = [
+    '#ts-cart-road{position:fixed;right:35px;bottom:195px;width:260px;padding:10px;background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
+    '#ts-cart-road i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
@@ -511,8 +528,9 @@
   });
 
   window.thornswoodShip = {
-    open: open, close: close, setData: setData,
+    open: open, close: close, setData: setData, setJourney:setJourney,
     isOpen: function () { return shown; }
   };
+  if(window.thornswoodCartJourney) setJourney(window.thornswoodCartJourney);
   tell('ready');
 })();

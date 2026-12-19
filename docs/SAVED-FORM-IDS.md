@@ -127,6 +127,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
+| `thornswoodCartJourney` | trade-carts-bundle.ts | no form id | view |
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
 
