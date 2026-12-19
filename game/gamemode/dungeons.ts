@@ -1563,7 +1563,11 @@
   }
   function grantEmpty(gr) {
     if(!gr.opened)return false;
-    try { var inv=mp.get(chestRef(gr.chest),'inventory');return !!(inv&&Array.isArray(inv.entries)&&!inv.entries.some(e=>Number(e.count)>0)); }
+    try {
+      var ref=chestRef(gr.chest);
+      var inv=mp.get(ref,'inventory');
+      return !!(inv&&Array.isArray(inv.entries)&&!inv.entries.some(e=>Number(e.count)>0));
+    }
     catch(error){return false;}
   }
   function noteLoot(actor,source,baseId,count) {
