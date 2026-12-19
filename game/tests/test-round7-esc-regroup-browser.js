@@ -77,6 +77,17 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
+  menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
+  click('[data-tab=gameplay]');
+  var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');
+  multiplier.value='3'; multiplier.dispatchEvent(new Event('input'));
+  yes('staff editor flags an unsaved change',root.textContent.indexOf('1 unsaved')>=0);
+  click('[data-group=You]');
+  yes('navigating with changes asks before leaving',!!root.querySelector('.menu-leave'));
+  root.querySelector('.menu-leave button').click();
+  yes('keep editing restores the exact pending number',root.querySelector('input[aria-label="Multiplier, x"]').value==='3');
+  click('[data-group=You]'); root.querySelector('.menu-leave button.tsbtn.primary').click();
+  yes('confirmed discard goes to selected group',!root.querySelector('.menu-leave') && root.querySelector('[data-group=You]').className==='on');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
   yes('Escape releases the only menu claim',!menu.isOpen() && messages.some(function (m) {return m[1]==='menu:escape';}));
   window.thornswoodParty.open();

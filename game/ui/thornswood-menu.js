@@ -52,7 +52,7 @@
   var hadTabs = null;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
-  var searchBox, searchResults, heading, headingWho;
+  var searchBox, searchResults, heading, headingWho, leaveChoice = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -159,6 +159,9 @@
     '#' + ID + ' .tab-search input{box-sizing:border-box;width:280px;max-width:35vw;height:32px;border:1px solid rgba(214,178,108,.3);border-radius:99px;background:#0c0a08;color:#fbf0d4;font:12.5px "Segoe UI",sans-serif;padding:0 12px}',
     '#' + ID + ' .tab-search-results{position:absolute;top:37px;right:0;background:#1b1712;border:1px solid rgba(214,178,108,.4);z-index:5;width:280px;max-height:240px;overflow:auto}',
     '#' + ID + ' .tab-search-results:empty{display:none}',
+    '#' + ID + ' .menu-leave{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.65);z-index:20}',
+    '#' + ID + ' .menu-leave .card{width:350px;background:#1b1712;box-shadow:0 15px 60px #000;padding:20px}',
+    '#' + ID + ' .menu-leave .row{margin-bottom:0}',
     '#' + ID + ' .tab-search-results button{display:block;width:100%;border:0;border-bottom:1px solid rgba(214,178,108,.2);padding:8px 12px;text-align:left;background:none;color:#fbf0d4;cursor:pointer;font:12.5px "Segoe UI",sans-serif}',
     '#' + ID + '.grouped>.panel>.group-nav{grid-row:2}',
     '#' + ID + '.grouped>.panel>.section-nav{grid-row:3}',
@@ -514,7 +517,10 @@
       box.setAttribute('aria-label', String(f.label) + ', ' + String(f.unit));
       box.setAttribute('min', String(f.min)); box.setAttribute('max', String(f.max)); box.setAttribute('step', String(f.step));
       box.value = Object.prototype.hasOwnProperty.call(mine, f.key) ? mine[f.key] : fmt(f.value);
-      box.oninput = function () { mine[f.key] = box.value; };
+      box.oninput = function () {
+        if (box.value !== fmt(f.value)) mine[f.key] = box.value; else delete mine[f.key];
+        if (character && !character.creating) updateDirty();
+      };
       boxes.push({ f: f, box: box });
       td.appendChild(box);
       td.appendChild(document.createTextNode(' ' + String(f.unit)));
@@ -523,6 +529,8 @@
       table.appendChild(tr);
     });
     var row = el('div', 'row');
+    var dirty = el('span','dim','');
+    function updateDirty() { dirty.textContent = Object.keys(mine).length ? Object.keys(mine).length + ' unsaved' : 'Saved'; }
     var saveBtn = el('button', 'tsbtn primary', 'Save');
     saveBtn.onclick = function () {
       var pairs = [];
@@ -534,20 +542,25 @@
         if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
         pairs.push(f.key + '=' + fmt(n));
       }
+      if (!net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '))) {
+        status = 'Could not send the changes. Try again.'; statusKind = 'no'; drawFoot(); return;
+      }
       typed[key] = {};
+      mine = typed[key]; updateDirty();
       status = 'Sent. The server says here what it kept.'; statusKind = '';
       drawFoot();
-      net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '));
     };
-    var again = el('button', 'tsbtn', 'Draw again');
-    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; drawFoot(); net('/menustaff view'); };
-    var own = el('button', 'tsbtn', 'Its own numbers');
+    var again = el('button', 'tsbtn', character && !character.creating ? 'Undo' : 'Draw again');
+    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
+    var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); mine[b.f.key] = b.box.value; });
+      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
+    if (character && !character.creating) { row.appendChild(dirty); updateDirty(); }
     elBody.appendChild(row);
     elBody.appendChild(table);
   }
@@ -860,7 +873,11 @@
             h('button', { type: 'button', disabled: s.pending || state.page + 1 >= state.pages, onclick: function () { query(s.filter, state.page + 1); } }, ui('Next')))
         ]);
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      if (!s.edit || !s.state || s.pending) return false;
+      var row = (s.state.rows || []).filter(function (r) { return r.desc === s.edit.desc; })[0];
+      return !!row && String(row.value) !== s.edit.value;
+    } };
   }
 
   // ------------------------------------------------------------ EquipmentBalancePanel.tsx --
@@ -967,7 +984,9 @@
             selected.kind !== 'AMMO' && h('p', null, ui('Applies to all copies of the item. Perks, spells and combat multipliers are calculated separately, so inventory values vary by character. Staff spell damage is excluded.')),
             selected.changedAt && h('small', null, ui('Last change: '), localTime(selected.changedAt), ' · ', String(selected.changedBy || '')))));
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving && String(s.selected.value) !== s.value;
+    } };
   }
 
   // ------------------------------------------------------------ CraftingEditorPanel.tsx --
@@ -1207,7 +1226,11 @@
                   ui('Load values from before this change')));
             })))));
     }
-    return { panel: P, render: render };
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving &&
+        (JSON.stringify(s.selected.value) !== JSON.stringify(s.draft) ||
+         (s.selected.originalRecipe && String(s.selected.originalRecipe.perk || '') !== String(s.draftPerk || '')));
+    } };
   }
 
   var enginePanel = null, engineDrawing = false, engineDrawAgain = false;
@@ -1928,9 +1951,28 @@
     currentEmbedded = null;
     elBody.className = 'body';
   }
+  function cancelLeave() {
+    if (!leaveChoice) return;
+    leaveChoice.remove(); leaveChoice = null;
+  }
   function whenLeave(run) {
-    if (currentEmbedded && currentEmbedded.api.beforeEscLeave) currentEmbedded.api.beforeEscLeave(run);
-    else run();
+    if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
+    if (!character || character.creating || !(typed[tab] && Object.keys(typed[tab]).length ||
+        enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card');
+    card.appendChild(el('div','name','Unsaved changes'));
+    var row = el('div','row');
+    var keep = el('button','tsbtn','Keep editing'), discard = el('button','tsbtn primary','Discard and continue');
+    keep.onclick = cancelLeave;
+    var leaving = tab;
+    discard.onclick = function () {
+      if (tab !== leaving) { cancelLeave(); return; }
+      typed[leaving] = {}; cancelLeave(); run();
+    };
+    row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); keep.focus();
   }
   function choose(key) {
     if (key === tab || !tabOf(key)) return;
@@ -1998,7 +2040,10 @@
   function draw(force) {
     if (!root) return;
     var list = tabs();
-    if (!tabOf(tab)) tab = list.length ? list[0].key : '';
+    if (!tabOf(tab)) {
+      cancelLeave();
+      tab = list.length ? list[0].key : '';
+    }
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
     root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
@@ -2095,7 +2140,7 @@
   function close(how) {
     if (!shown) return;
     shown = false;
-    detachEmbedded(); unmountEngine();
+    cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
     searchBox.value = ''; drawSearch();
@@ -2106,7 +2151,7 @@
 
   document.addEventListener('keydown', function (ev) {
     if (!shown || ev.defaultPrevented || ev.repeat) return;
-    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); requestClose('escape'); }
+    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
   });
 
   window.thornswoodMenu = {
