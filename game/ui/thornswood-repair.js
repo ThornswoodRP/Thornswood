@@ -184,9 +184,10 @@
     Array.prototype.forEach.call(body.querySelectorAll('[data-category]'), function (button) {
       button.onclick = function () { category = button.getAttribute('data-category'); confirmAll = false; draw(); };
     });
-    var input = body.querySelector('input[type=search]');
-    input.oninput = function () { search = this.value; draw(); var next = body.querySelector('input[type=search]'); next.focus(); };
-    body.querySelector('[data-all]').onclick = function () {
+    var input = body.querySelector('input[type="search"]');
+    if (input) input.oninput = function () { search = this.value; draw(); var next = body.querySelector('input[type="search"]'); if (next) next.focus(); };
+    var all = body.querySelector('[data-all]');
+    if (all) all.onclick = function () {
       if (!confirmAll) { confirmAll = true; draw(); return; }
       confirmAll = false;
       this.disabled = true;
