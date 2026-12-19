@@ -297,7 +297,8 @@ const asJson = { 'content-type': 'application/json' };
     const rosterPath = path.join(dir, 'data', 'roster.json');
     fs.writeFileSync(linkedPath, JSON.stringify({
       [TESTER_ID]: { chars: [{id: 7000}], dev: {chars: [{id: 7001}]} },
-      [LORE_ID]: { chars: [{id: 7002}] }
+      [LORE_ID]: { chars: [{id: 7002}] },
+      [OWNER_ID]: { chars: [{id: 7003}], profiles: [7003] }
     }));
     fs.writeFileSync(rosterPath, JSON.stringify({books: {main: {7000: {name: 'Main Character'}, 7002: {name: 'Someone Else'}}, dev: {7001: {name: 'Dev Character'}}}}));
     r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
@@ -328,11 +329,19 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('POST', '/api/gallery/withdraw', {...testerBearer, ...asJson}, JSON.stringify({name:waitingName}));
     yes('owner withdraw removes waiting entry and file', r.status === 200 && !fs.existsSync(path.join(dir, 'uploads', waitingName)) &&
       !JSON.parse(fs.readFileSync(pendingPath, 'utf8')).some(x => x.name === waitingName));
+    const reportFile = path.join(dir, 'data', 'for-bot', 'inbox.json');
+    const reportRows = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+    reportRows.push({id:'private-owner-report',kind:'report',title:'Private claim',at:Date.now(),state:'new',discordId:TESTER_ID,aboutProfileId:7003});
+    fs.writeFileSync(reportFile, JSON.stringify(reportRows));
+    const privateReply = JSON.stringify({id:'private-owner-report', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({cookie:cookieFor(OWNER_ID,'Owner')},asJson), privateReply);
+    yes('the reported account cannot send a direct reply to its own case', r.status === 400 && !r.json.inbox);
     const reply = JSON.stringify({id:'report-test', reply:'Staff response'});
     r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(LORE_ID, 'Lore') }, asJson), reply);
     yes('ordinary staff cannot send an admin inbox reply', r.status === 403);
     r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(OWNER_ID, 'Owner') }, asJson), reply);
     yes('admin reply records the stubbed Discord delivery receipt', r.status === 200 && r.json.inbox.find(x=>x.id === 'report-test').replies[0].messageId === '818181818181818181');
+    yes('reply outcome does not disclose a case about the requesting staff account', !r.json.inbox.some(x=>x.id === 'private-owner-report'));
 
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });

@@ -135,6 +135,7 @@ function makeMp() {
   };
 }
 const logged = [];
+let failBoxSave=false;
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -154,6 +155,8 @@ function makeBlock() {
       writeState: function () { }
     }
   };
+  const write=box.mp.writeFileWhole;
+  box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
@@ -195,6 +198,12 @@ refs[BOB.a].pos = [5000, 0, 0];
 r = box(BOB, ['open']);
 yes('away from any board, the box does not open', /Stand at a hold's notice board/.test(r.said) && !shown[BOB.a]);
 at(BOB, 'whiterun');
+const refreshed = box(BOB, ['refresh', 'records']);
+yes('refresh rechecks the current board and keeps records restricted to its Steward', refreshed.view.refresh === true && !refreshed.view.records);
+refs[BOB.a].pos = [5000, 0, 0];
+const gone = box(BOB, ['refresh']);
+yes('refresh out of reach closes the panel without a repeating chat error', gone.view.open === false && gone.view.refresh && !gone.said);
+at(BOB, 'whiterun');
 
 // ----------------------------------------------------------------- gold in, with rent
 r = box(ALICE, ['gold', '40']);
@@ -216,12 +225,13 @@ yes('D2 a notice fee is taken and kept as a record (funds), not put in the box',
 
 // ---------------------------------------------------------------- the fare
 // The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
-const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood'); W.settlePacks(); return f; });
+const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood', undefined, undefined, undefined,
+  { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Riverwood' }); W.settlePacks(); return f; });
 yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the rider\'s pack',
     !!fared && !fared.why && gold(RIDER) === 80);
-r = box(GUARD_W, ['open']);
+r = box(STEWARD, ['open']);
 const fareRow = rowOf(r.view, function (x) { return x.kind === 'fare'; });
-yes('  Whiterun\'s guard sees it, and the whole gold in the box (40 and 20)', !!fareRow && fareRow.count === 20 &&
+yes('  Whiterun\'s Steward sees the fare and whole gold in the box (40 and 20)', !!fareRow && fareRow.count === 20 &&
     r.view.allGold === 60 && r.view.officer === true);
 r = box(ALICE, ['open']);
 yes('  Alice does not: she sees only her 40', r.view.rows.length === 1 && r.view.mineGold === 40 &&
@@ -239,7 +249,7 @@ r = box(BOB, ['take', String(aliceRow.n)]);
 yes('  and taking Alice\'s gold is refused, with nothing moved', /not yours to take/.test(r.view.said) &&
     gold(BOB) === 100 && W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n && x.count === 40; }));
 r = box(BOB, ['records']);
-yes('  and he gets no records', /Only this hold's officers/.test(r.view.said) && !('records' in r.view));
+yes('  and he gets no records', /Only this hold's Steward/.test(r.view.said) && !('records' in r.view));
 
 r = box(ALICE, ['take', String(aliceRow.n), '25']);
 yes('D5 Alice takes 25 of her own back', gold(ALICE) === 65 && /You took 25 Gold out/.test(r.view.said));
@@ -255,14 +265,14 @@ r = box(STEWARD_R, ['take', String(aliceRow.n)]);
 yes('  and Riften\'s Steward: a Steward is an officer only at their own hold\'s box (#2551)',
     /not yours to take/.test(r.view.said) && gold(STEWARD_R) === 100);
 r = box(GUARD_W, ['take', String(aliceRow.n), '5']);
-yes('  Whiterun\'s guard may take Alice\'s gold', gold(GUARD_W) === 105 && /You took 5 Gold out/.test(r.view.said));
+yes('  Whiterun\'s guard cannot take Alice\'s personal gold after rent was reversed', gold(GUARD_W) === 100 && /not yours to take/.test(r.view.said));
 yes('  and the rent stays as it is: an officer taking it is not Alice taking it back', rentOwed() === 15);
 r = box(JARL_W, ['take', String(fareRow.n), '10']);
 yes('  Whiterun\'s Jarl may take from the fares', gold(JARL_W) === 110);
 r = box(COURT_W, ['take', String(fareRow.n), '5']);
-yes('  and so may Whiterun\'s Court (#2551)', gold(COURT_W) === 105 && /You took 5 Gold out/.test(r.view.said));
+yes('  Whiterun\'s Court cannot take fare gold', gold(COURT_W) === 100 && /not yours to take/.test(r.view.said));
 r = box(STEWARD, ['take', String(aliceRow.n)]);
-yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 110 &&
+yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 115 &&
     !W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n; }));
 r = box(ALICE, ['open']);
 yes('  after which Alice sees nothing of hers left', r.view.rows.length === 0 && r.view.mineGold === 0);
@@ -272,7 +282,7 @@ r = box(CAROL, ['open']);
 const swordSlot = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
 yes('D7 Carol\'s pack offers her two swords by name', !!swordSlot && swordSlot.count === 2);
 r = box(CAROL, ['leave', String(swordSlot.slot), '1', 'Dagny']);
-yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
+yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && gold(CAROL) === 80 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
 const left = rowOf(r.view, function (x) { return x.forName === 'Dagny'; });
 yes('  and her view shows it, for Dagny', !!left && left.what === 'Iron Sword' && left.count === 1);
 r = box(CAROL, ['leave', String(swordSlot.slot), '1', '']);
@@ -283,13 +293,18 @@ r = box(STEWARD, ['take', String(left.n)]);
 yes('  the steward takes it out to hand to Dagny', swords(STEWARD) === 1);
 
 // ------------------------------------------------------------------ the records
-r = box(GUARD_W, ['records']);
+r = box(STEWARD, ['records']);
 const recs = r.view.records || [];
+const group = r.view.fareGroups.find(function (g) { return g.key === 'carriage:whiterun'; });
+yes('the Steward sees the driver total and the actual fare route and time', group.driver === 'Bjorlam' && group.total === 20 &&
+    group.rows.length === 1 && group.rows[0].route === 'Whiterun to Riverwood' && group.rows[0].at === clock.t);
+yes('ordinary characters cannot read driver totals', !('fareGroups' in box(BOB, ['records']).view));
+yes('an authorized Steward can refresh the record list while it is open', box(STEWARD, ['refresh', 'records']).view.records.length === recs.length);
 function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + x.act + ' ' + x.count + ' ' + x.what + ' ' + x.forName + ' ' + x.by + ' ' + x.note); }); }
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
 yes('  and every take by name, with whose it was',
-    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) && rec(/^Hrongar out 5 Gold .*Alice/) &&
+    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) &&
     rec(/^Balgruuf out 10 Gold .*fares/) && rec(/^Proventus out 1 Iron Sword Dagny Carol/));
 yes('  each with its time', recs.every(function (x) { return x.at === clock.t; }));
 yes('  newest first', recs.length >= 6 && recs[0].act === 'out' && recs[recs.length - 1].who === 'Alice');
@@ -328,7 +343,7 @@ const pa = drawn(box(ALICE, ['open']).view);
 yes('D10 the panel shows Alice her own gold and a Take back, and no Records',
     /Take back/.test(pa.html) && /Your gold in the box: 7/.test(pa.html) && !/data-do="records"/.test(pa.html) &&
     !/gold in it/.test(pa.title));
-const pg = drawn(box(GUARD_W, ['open']).view);
+const pg = drawn(box(STEWARD, ['open']).view);
 yes('  and Whiterun\'s guard everything, with the total and a Records button',
     /put in by Alice/.test(pg.html) && /data-do="records"/.test(pg.html) && /gold in it/.test(pg.title));
 const pb = drawn(box(BOB, ['open']).view);
@@ -361,8 +376,35 @@ yes('  the steward sees it, from the ship, for Dagny', !!shipRow && shipRow.who 
 const stewardSwords = swords(STEWARD);
 box(STEWARD, ['take', String(shipN)]);
 yes('  and takes it out to hand to Dagny', swords(STEWARD) === stewardSwords + 2 && !W.dropbox().whiterun.items.some(function (x) { return x.n === shipN; }));
-r = box(GUARD_W, ['records']);
+r = box(STEWARD, ['records']);
 yes('  and the records say where it came from', (r.view.records || []).some(function (x) { return x.who === 'Whiterun docks, off ship-1' && x.act === 'in' && x.forName === 'Dagny' && /Not collected/.test(x.note || ''); }));
+
+// Direct delivery is bound to the recipient's profile, never merely a matching display name.
+const bound = inDir(function () { return W.boxShipped('whiterun', {baseId:SWORD,count:1}, 'Bob', 'A cargo ship', BOB.pid); });
+const bobBefore = swords(BOB);
+yes('recipient sees their bound shipment', !!rowOf(box(BOB,['open']).view, x=>x.n===bound && x.forYou));
+yes('another ordinary character cannot see the bound shipment', !rowOf(box(ALICE,['open']).view, x=>x.n===bound));
+failBoxSave=true;
+const refused=box(BOB,['take',String(bound)]);
+failBoxSave=false;
+yes('a failed durable collection retains the parcel and does not grant it',/could not be saved/.test(refused.view.said)&&swords(BOB)===bobBefore&&W.dropbox().whiterun.items.some(x=>x.n===bound));
+box(BOB,['take',String(bound)]);
+yes('recipient collects the registered parcel', swords(BOB)===bobBefore+1 && !W.dropbox().whiterun.items.some(x=>x.n===bound));
+
+// The same driver's later fares increase the persisted running total. Old records
+// without a driver remain available as earlier fares, without invented attribution.
+inDir(function () {
+  W.payFare(RIDER.a, 'whiterun', 5, 'Whiterun to Solitude', undefined, undefined, undefined,
+    { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Solitude' });
+  W.settlePacks();
+  W.payFare(RIDER.a, 'whiterun', 4, 'Earlier fare');
+  W.settlePacks();
+});
+W = makeBlock();
+const grouped = box(STEWARD,['records']).view.fareGroups;
+yes('driver totals persist and accumulate separately from earlier fares across restart',
+    grouped.some(g => g.key === 'carriage:whiterun' && g.total === 25 && g.rows.length === 2) &&
+    grouped.some(g => g.key === 'legacy' && g.total === 4 && g.rows.length === 1));
 
 // ------------------------------------------------------------------ the wiring
 const words = /^const WORDS = (\[[\s\S]*?\]);$/m.exec(gm);

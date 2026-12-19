@@ -125,6 +125,79 @@ face(RIKK, id(RIEKLING));
 yes('A3 Rikk, a riekling, is dressed in the riekling cut and footwraps instead (' + packList(RIKK).join(', ') + ')',
     w.count(RIKK, id(RTUNIC)) === 1 && w.count(RIKK, id(RWRAPS)) === 1 && w.count(RIKK, id(TUNIC)) === 0 && w.count(RIKK, id(BOOTS)) === 0);
 
+// Review describes the server's grant tables before confirmation. Every class
+// and every profession half is checked against the actual inventory grant.
+const STARTER = panel(NELL).starter, RSTARTER = panel(RIKK).starter;
+const entryCounts = function(rows) {
+  const out = {};
+  for (const row of rows) out[row.item] = (out[row.item] || 0) + row.count;
+  return out;
+};
+const currentPack = function(actor) {
+  return entryCounts(w.row(actor).inventory.entries.map(row => ({ item: w.descOf(row.baseId), count: row.count })));
+};
+function equalCounts(a, b) {
+  const sorted = x => JSON.stringify(Object.entries(x).sort((a,b) => a[0].localeCompare(b[0])));
+  return sorted(a) === sorted(b);
+}
+yes('A4 the creation catalog lists the real ordinary and Riekling beginning packs',
+  equalCounts(entryCounts(STARTER.basics), currentPack(NELL)) && equalCounts(entryCounts(RSTARTER.basics), currentPack(RIKK)));
+yes('A4 the actual account purse is reflected in both starting packs', STARTER.gold === 40 && RSTARTER.gold === 40);
+yes('A4 a mage sees the correct fitted robe for their race', STARTER.professions.mage[0].item === ROBE && RSTARTER.professions.mage[0].item === RROBE);
+yes('A4 every actual catalog item has a readable name', [STARTER, RSTARTER].every(kit =>
+  [kit.basics,...Object.values(kit.classes),...Object.values(kit.professions)].flat().every(row => row.name && row.item !== row.name)));
+const rules = w.box().__thornswoodProgression;
+const C = w.box().__thornswoodCharacter;
+const jobs = Object.entries(rules.TABLE.professions).flatMap(([prof,row]) => prof === 'mage' ?
+  [[prof,'mage','destruction,restoration']] : Object.keys(row.halves).map(half => [prof,half,half]));
+const classes = Object.keys(rules.TABLE.classes);
+let kitProbe = 0;
+const makePage = require('../../tests/fixtures/panel-page.js');
+const projectRoot = standIn.REPO_DIR;
+const ui = fs.readFileSync(path.join(projectRoot, 'game/ui/thornswood-skills.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(projectRoot,'game/ui/thornswood-bridge.js'),'utf8');
+function review(kit, prof, half, choice, cls) {
+  const p = makePage();
+  p.run('bridge', bridge); p.run('skills', ui);
+  p.win.thornswoodSkills.setData(null, { creating:true, starter:kit, schools:[], ranks:{}, tree:{}, placed:{}, points:5, towns:[] });
+  p.win.thornswoodSkills.open();
+  function nav(label) { p.doc.querySelectorAll('.navrow').find(n => n.querySelector('.k').textContent === label).click(); }
+  function body() { return p.doc.getElementById('ts-skills').querySelector('.body'); }
+  function card(name) { return body().querySelectorAll('.card').find(n => n.querySelector('.name').textContent.indexOf(name) === 0); }
+  function click(n) { n.onclick({ target:n, currentTarget:n, stopPropagation(){}, preventDefault(){} }); }
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  nav('Profession'); click(card(cap(prof)));
+  for (const sub of choice.split(',')) click(body().querySelectorAll('.half').find(n => n.querySelector('.hn').textContent === cap(sub)));
+  nav('Class'); click(card(cap(cls)));
+  nav('Review');
+  const rows = () => body().querySelectorAll('.starterkit li').map(n => n.textContent);
+  const lines = rows();
+  const expected = kit.basics.concat(kit.professions[half],kit.classes[cls])
+    .map(row => row.count + ' × ' + row.name + (row.uses ? ' (' + row.uses + ' uses)' : ''));
+  if (prof === 'mage') expected.push('2 spell points to spend');
+  const same = JSON.stringify(lines) === JSON.stringify(expected);
+  nav('Profession'); click(card('Choose later')); nav('Class'); click(card('Choose later')); nav('Review');
+  const deferred = kit.basics.map(row => row.count + ' × ' + row.name);
+  return same && JSON.stringify(rows()) === JSON.stringify(deferred);
+}
+for (const [prof, half, choice] of jobs) {
+  const cls = classes[kitProbe % classes.length];
+  const probe = w.person(0xff002b00 + kitProbe++, { profileId: 2000 + kitProbe, finished:false,
+    inventory:{entries:[]}, thornswoodChargen:{stage:'choosing',at:1} });
+  const before = JSON.stringify(w.row(probe).inventory);
+  const kit = C.forPanel(rules.fresh(), true, probe).starter;
+  yes('A5 Review is read-only for ' + half + ' / ' + cls, JSON.stringify(w.row(probe).inventory) === before);
+  C.command('/pick', ['/pick','profession',prof,choice], probe, 2000+kitProbe, () => {});
+  C.command('/pick', ['/pick','class',cls], probe, 2000+kitProbe, () => {});
+  yes('A5 actual supplies match the preview for ' + half + ' / ' + cls,
+    equalCounts(entryCounts(kit.professions[half].concat(kit.classes[cls])), currentPack(probe)));
+  yes('A5 Review renders actual supplies and clears them when choices are deferred for ' + half + ' / ' + cls,
+    review(STARTER, prof, half, choice, cls));
+}
+yes('A5 exhausted/unresolved purse eligibility does not promise forty gold',
+  C.forPanel(rules.fresh(), true, 0xff002b00).starter.gold === 0);
+yes('A5 the starting catalog stays off the world screen', C.forPanel(rules.fresh(), false, NELL).starter === undefined);
+
 // ---------------------------------------------------------------- B. home --
 heardAt = w.heard(NELL).length;
 say(NELL, '/pick town whiterun');

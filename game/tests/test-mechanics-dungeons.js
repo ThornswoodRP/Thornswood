@@ -359,19 +359,28 @@ if (r && r.D) {
     yes('Z4 and the zone title moves to 1 of 2', r.zone(OTHER).payload.defeated === 1 && r.zone(OTHER).sequence > seq);
     r.props[spawned[1].actorId + ':isDead'] = true;
     D.tick(now += 1000);
-    const done = r.run(id);
-    yes('K4 the last kill clears it: the grant is rolled, put in, opened, and the cooldown starts',
-      done.status === 'cooldown' && done.grants.length === 1 && done.grants[0].applied && done.grants[0].opened &&
-      done.cooldownEndsAt >= now + 300000 && done.cooldownEndsAt <= now + 900000);
-    const g = done.grants[0];
-    yes('K5 the grant is the loot tier\'s: nothing, or the firewood when no item rolled',
-      g.entries.length === 0 || (g.entries.length === 1 && g.entries[0].baseId === FIREWOOD && g.entries[0].count === 1));
+    const rewarded = r.run(id);
+    yes('K4 the last kill opens each reward once; an unlooted chest delays cooldown',
+      ['reward_pending','cooldown'].includes(rewarded.status) && rewarded.grants.length === 1 && rewarded.grants[0].applied && rewarded.grants[0].opened &&
+      (rewarded.grants[0].entries.length ? rewarded.status === 'reward_pending' && !rewarded.cooldownEndsAt : rewarded.status === 'cooldown'));
+    const g = rewarded.grants[0];
+    yes('K5 the grant is the loot tier', g.entries.length === 0 || (g.entries.length === 1 && g.entries[0].baseId === FIREWOOD && g.entries[0].count === 1));
     const m2 = r.props[CHEST + ':' + D.REWARD_MARK];
     yes('K6 the chest holds the grant and is marked ready', m2.ready === true && m2.grantId === g.id &&
       JSON.stringify(r.props[CHEST + ':inventory'].entries) === JSON.stringify(g.entries));
-    yes('K7 the same run rolls the same grant again', JSON.stringify(D.createGrants(JSON.parse(JSON.stringify(done)))[0].entries) === JSON.stringify(g.entries));
+    yes('K7 the same run rolls the same grant again', JSON.stringify(D.createGrants(JSON.parse(JSON.stringify(rewarded)))[0].entries) === JSON.stringify(g.entries));
+    let reserved = false;
+    r.box.__thornswoodDungeonLoot.reserveManaged = (actors, cell, runId) => reserved && actors[0] === ACTOR[OTHER] && cell === CAVE && runId === rewarded.id;
+    if (rewarded.status === 'reward_pending') {
+      yes('K8a reward refuses a Tier 1 character whose run cannot be reserved', D.pressed(ACTOR[OTHER], CHEST) === 'held');
+    }
+    reserved = true;
     yes('K8 the chest opens now', D.pressed(ACTOR[OTHER], CHEST) === '');
-    yes('Z5 the zone title shows the time until it opens again', r.zone(OTHER).payload.cooldownRemainingSeconds > 0 && r.zone(OTHER).payload.defeated === 2);
+    delete r.box.__thornswoodDungeonLoot.reserveManaged;
+    r.props[CHEST + ':inventory'] = {entries: []};
+    D.tick(now += 1000);
+    const done = r.run(id);
+    yes('Z5 the zone title shows the time until it opens again after looting', done.status === 'cooldown' && r.zone(OTHER).payload.cooldownRemainingSeconds > 0 && r.zone(OTHER).payload.defeated === 2);
     D.tick(done.cooldownEndsAt + 1000);
     yes('K9 with somebody inside, the cooldown does not end', !!r.run(id));
     r.at(OTHER, OUTSIDE, [0, 0, 0]);

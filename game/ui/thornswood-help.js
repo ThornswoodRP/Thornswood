@@ -38,7 +38,8 @@
   it without being asked for.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodHelp = { open(topic), close(), toggle(), isOpen(), setKeys(names) }
+    window.thornswoodHelp = {
+ open(topic), close(), toggle(), isOpen(), setKeys(names) }
     page -> plugin  'help:ready' | 'help:opened' | 'help:closed' |
                     'help:problem <what went wrong>'
 */
@@ -46,7 +47,7 @@
   if (window.thornswoodHelp) { return; }
 
   var ID = 'ts-help';
-  var shown = false;
+  var shown = false, escHost = null;
   // What is typed in the problem box, kept across redraws (#3155).
   var problemDraft = '';
   var prayerView = null;
@@ -272,7 +273,7 @@
       thornswood-bridge.js), which is why every panel here answers its own.
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       var k = String(ev.key || '');
       // A letter typed in the problem box is a letter, even the help key's.
       var typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
@@ -458,12 +459,14 @@
       prayerDraft = '';
       writingPrayer = false;
     }
+    if (escHost && window.thornswoodMenu) window.thornswoodMenu.close();
     prayerView = view;
     prayerPending = false;
     open();
   }
 
   function open(which) {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting && !prayerView) { if (window.thornswoodMenu.openExisting('help', which)) return; }
     build();
     if (typeof which === 'string' && find(which)) { topic = which; }
     draw();
@@ -475,6 +478,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     prayerView = null;
@@ -501,6 +505,15 @@
   }
 
   window.thornswoodHelp = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      if (typeof key === 'string' && find(key)) topic = key;
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+    },
     open: open, close: close, toggle: toggle, setKeys: setKeys, prayer: prayer,
     isOpen: function () { return shown; }
   };

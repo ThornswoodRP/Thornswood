@@ -6,7 +6,45 @@
   var g = globalThis;
   var USAGE = 'Use /rankup class [for <person>] or /rankup profession [school] [for <person>].';
 
+  function resetChoices(cmd,parts,pid,actorId) {
+    var staff = g.__thornswoodStaff, P = g.__thornswoodProgression, C = g.__thornswoodCharacter;
+    if (!staff || !P || !C) return true;
+    var denied = staff.authorizeTool(cmd,pid,actorId,'admin');
+    if (denied) { staff.tell(pid,denied); return true; }
+    var kind=String(parts[1]||'').toLowerCase();
+    var target=staff.takePerson(parts.slice(2));
+    if (['class','profession','tree'].indexOf(kind)<0 || !target.actorId || target.rest.length) {
+      staff.tell(pid,'Choose class, profession or tree and one character.'); return true;
+    }
+    var s=P.clone(C.stateOf(target.actorId));
+    if (kind==='tree') {
+      var returned=0;
+      Object.keys(s.tree || {}).forEach(function(key) {
+        var keep=Number((s.placed||{})[key])||0;
+        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
+        if (keep) s.tree[key]=keep; else delete s.tree[key];
+      });
+      Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
+      var creationRefund=0;
+      Object.keys(s.creationSpent||{}).forEach(function(id){if(!/^change:/.test(id)) creationRefund+=Math.max(0,Number(s.creationSpent[id])||0);});
+      s.creationLeft=Math.min(5,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
+      s.creationSpent={};
+      s.unlocks={};
+      s.points=(Number(s.points)||0)+returned;
+    } else {
+      s.choiceChanges=Object.assign({},s.choiceChanges || {});
+      s.choiceChanges[kind]=0;
+    }
+    try { C.writeState(target.actorId,s,true); }
+    catch(e) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    if (!C.writeSucceeded(target.actorId)) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    staff.record('resetprogression',pid,staff.nameOf(actorId),target.pid,target.name,kind,0);
+    staff.tell(pid,'Reset ' + kind + ' for ' + target.name + '.');
+    return true;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
+    if (word === '/resetprogression') return resetChoices(cmd,parts,pid,actorId);
     var settingClass = word === '/setclass';
     var settingProfession = word === '/setprofession';
     if (word !== '/rankup' && !settingClass && !settingProfession) { return false; }
@@ -151,7 +189,9 @@
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
         text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' }] });
+        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+      {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
+        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====

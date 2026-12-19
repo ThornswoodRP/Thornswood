@@ -301,8 +301,8 @@ async function sweep() {
   yes('and marks the expired queue before the removed uploads prune, so the file goes in the same pass',
       rs.indexOf('expirePending(now)') >= 0 && rs.indexOf('expirePending(now)') < rs.indexOf('pruneRemovedUploads(now)'));
   yes('every write to the inbox goes through the keeping time',
-      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 4 && !/putJson\(INBOX, obj\)/.test(site));
-  yes('and so does the hub\'s read of it', /inbox: w\.admin \? trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\) : \[\]/.test(site));
+      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 5 && !/putJson\(INBOX, obj\)/.test(site));
+  yes('and so does the hub\'s read of it', /inbox: w\.admin \? reportInboxFor\(trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\),\s*w\.id\) : \[\]/.test(site));
   yes('the staff records are aged on the way in and on the way out',
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'putBan')) &&
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'dropBan')) &&

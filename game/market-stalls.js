@@ -2,9 +2,8 @@
 /*
   MARKET STALLS: THE STALL BOOK AND ITS PANEL (#3160).
 
-  Patrick, 22 Oct 2026, on his report page: stalls are fixed market stalls,
-  claimed like property, and a stall sells only while its keeper is there
-  ("No this is an RP server"). docs/systems/stalls.md is the rule in prose.
+  Round seven, 19 Dec: a hold Steward gives fixed market stalls, sets rent,
+  and buyers may shop while the keeper is away. docs/systems/stalls.md describes the rules.
 
   This file is only the book: who keeps each stall, what is laid out on it
   and at what price, and the words the stall's panel sends. It never touches
@@ -117,9 +116,9 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [] }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [] }; }
 
-var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed'];
+var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed', 'rent'];
 var UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function packEntry(e) {
   return isObj(e) && Number.isInteger(e.baseId) && e.baseId > 0 && e.baseId <= 0xffffffff && whole(e.count);
@@ -141,6 +140,18 @@ function openRegister(text) {
   if (!isObj(s.stalls) || !Array.isArray(s.out) || !whole(s.next)) { throw new Error('It is not a stall book.'); }
   var out = emptyState();
   out.next = s.next;
+  if (has(s, 'rents')) {
+    if (!isObj(s.rents)) { throw new Error('Stall rents do not read.'); }
+    Object.keys(s.rents).forEach(function (id) {
+      var rent = s.rents[id];
+      if (!ID_RE.test(id) || !Number.isSafeInteger(rent) || rent < 0 || rent > MAX_COUNT) { throw new Error('Stall rent does not read.'); }
+      out.rents[id] = rent;
+    });
+  }
+  if (has(s, 'rentOut')) {
+    if (!Array.isArray(s.rentOut) || s.rentOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt); })) { throw new Error('Stall rent payments do not read.'); }
+    out.rentOut = copy(s.rentOut);
+  }
   Object.keys(s.stalls).forEach(function (id) {
     var r = s.stalls[id];
     if (!ID_RE.test(id) || !isObj(r)) { throw new Error('Stall ' + id + ' does not read.'); }
@@ -157,7 +168,10 @@ function openRegister(text) {
     });
     if (lines.length > MAX_LINES) { throw new Error('Stall ' + id + ' holds more than ' + MAX_LINES + ' lines.'); }
     if (r.keeper === null && lines.length) { throw new Error('Stall ' + id + ' holds goods with no keeper.'); }
-    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines };
+    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines,
+      due: Number.isSafeInteger(r.due) ? r.due : r.since + 7 * DAY,
+      givenBy:typeof r.givenBy==='string'?r.givenBy.slice(0,80):'',
+      activity: Array.isArray(r.activity) ? r.activity.filter(function (a) { return isObj(a) && party(a.who) && Number.isSafeInteger(a.at) && typeof a.text === 'string'; }).slice(-80) : [] };
   });
   s.out.forEach(function (x) {
     if (!isObj(x) || typeof x.receipt !== 'string' || !/^stall:[0-9]+$/.test(x.receipt) || HOLDS.indexOf(x.hold) < 0 ||
@@ -211,13 +225,13 @@ function mine(state, id, who) {
 }
 
 /* Claiming costs nothing, and only a free stall can be claimed (property.md). */
-function claim(state, stall, who, now) {
+function claim(state, stall, who, now, givenBy) {
   if (!party(who)) { throw new Error('Who is claiming cannot be read.'); }
   var r = rec(state, stall.id);
   if (r && r.keeper) {
     throw new Error(same(r.keeper, who) ? 'This stall is already yours.' : 'Somebody already keeps this stall.');
   }
-  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [] };
+  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, givenBy:typeof givenBy==='string'?givenBy.slice(0,80):'', activity: [] };
 }
 
 /* The keeper was here: the 14 day clock starts again, the way living in a house keeps it. */
@@ -450,7 +464,13 @@ function parse(parts) {
     if (pr.gold !== undefined) { return whole(pr.gold) && pr.gold <= MAX_GOLD; }
     return whole(pr.goods.base) && !isCoin(pr.goods.base) && whole(pr.goods.count) && pr.goods.count <= MAX_GOODS;
   };
-  if (verb === 'close' || verb === 'claim' || verb === 'letgo' || verb === 'end') { return { verb: verb }; }
+  if (verb === 'close' || verb === 'claim' || verb === 'letgo' || verb === 'end' || verb === 'refresh') { return { verb: verb }; }
+  if (verb === 'give') { return { verb: verb, name: p.slice(2).join(' ').trim() }; }
+  if (verb === 'rent') {
+    var amount = n(p[2]);
+    return Number.isSafeInteger(amount) && amount >= 0 && amount <= MAX_COUNT ? { verb: verb, amount: amount } : { why: 'Say a whole amount of gold.' };
+  }
+  if (verb === 'payrent') { return { verb: verb }; }
   if (verb === 'open') {
     return ID_RE.test(String(p[2] || '')) ? { verb: 'open', id: p[2] } : { why: 'Which stall?' };
   }
@@ -493,19 +513,23 @@ function stallView(input) {
   var v = {
     open: true, id: st.id, place: st.place, free: !keeper, mine: mineToo,
     keeperHere: !!keeper && !!input.keeperHere, officer: !!input.officer && !!keeper && !mineToo,
-    lines: [], max: MAX_LINES, said: input.said || ''
+    steward: !!input.steward, rent: Number(input.state.rents && input.state.rents[st.id]) || 0, lines: [], max: MAX_LINES, said: input.said || ''
   };
   if (r && keeper) {
     v.lines = r.lines.map(function (l) {
       return { n: l.n, what: input.itemName(Object.assign({ count: l.count }, l.entry)), count: l.count,
-               price: copy(l.price), words: priceWords(l.price) };
+               price: copy(l.price), words: priceWords(l.price), carried: l.price.goods && input.countOf ? input.countOf(l.price.goods.base) : undefined };
     });
   }
   if (mineToo) {
     v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), nth: x.nth, count: x.count, what: x.name }; });
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
+    v.activity = (r.activity || []).map(function (a) {
+      return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text };
+    });
   }
+  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
   if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }

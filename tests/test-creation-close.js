@@ -139,7 +139,7 @@ function el() {
 
 function panelRig(creatingNow) {
   const clock = makeClock();
-  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow } };
+  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow, pending: [] } };
   w.elClose = el(); w.elClose.className = 'tsbtn ghost';
   w.elCloseLabel = el(); w.elCloseLabel.textContent = 'Close';
   w.elCloseKey = el();
@@ -150,7 +150,7 @@ function panelRig(creatingNow) {
   w.elSettings = el();
   const api = { close: function () { w.closed++; } };
   const prelude =
-    "var section = 'review', status = '', statusKind = '', footKey = '';\n" +
+    "var section = 'review', status = '', statusKind = '', footKey = '', pending = mine.pending;\n" +
     // SkillsKey's name, which the Close button's key cap shows (#1919).
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
@@ -177,6 +177,15 @@ function panelRig(creatingNow) {
 
 let panelQuits = [];   // every 'quit' the panel sent, for the front below
 if (P.drawFoot && P.closeByHand && P.onclick) {
+  {
+    const w = panelRig(true);
+    w.mine.pending.push({ section: 'class' });
+    w.press(); w.press();
+    yes('pending choices prevent closing before the server answers', w.quits() === 0 && w.label() === 'Close Skyrim');
+    w.mine.pending.length = 0;
+    w.press(); w.press();
+    yes('after the server answers the normal two-press close works', w.quits() === 1);
+  }
   // While creating: the button says what it does, and K is not on it.
   {
     const w = panelRig(true);
@@ -582,7 +591,7 @@ yes('the social keys still wait out the RaceSex Menu',
 // API callers and the focus timeout must obey the same creation boundary.
 {
   const method = page.slice(page.indexOf('    close: function () {'), page.indexOf('    toggle: function () {'));
-  const w = { root: { className: '' }, active: true, told: [],
+  const w = { escHost: false, root: { className: '' }, active: true, told: [],
     quitArmed: 0, candidate: null, dyeTarget: null, contractWith: null, endArmed: null, guideAt: '', officeResets: 0 };
   w.creating = () => w.active;
   // close() also puts down an Office action waiting on its second press (#6802).

@@ -639,18 +639,22 @@ for (const at of Object.keys(WRITERS)) {
     if (code.slice(Math.max(0, mc.index - 9), mc.index) === 'function ') { continue; }
     cuts.push(mc[1].trim());
   }
-  yes('payFare\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
+  yes('both journey paths pass a ride fare to payFare', callers.join(',') === 'price,price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
-  yes('goldCut\'s six callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
-      'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
-      cuts.slice().sort().join(',') === 'cost,cost,cost,cost,n,n' &&
+  const leave = bodyOf('property/boxLeave') || '';
+  const landLeft = bodyOf('property/landBoxLeft') || '';
+  yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
+      cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
+      /goldCut\(20,/.test(leave) && /fee:\s*20/.test(leave) &&
+      /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
-      /\bvar fee = isJob \? JOB_FEE : NOTICE_FEE;\s*\n\s*var cost = fee \+ reward;/.test(code) &&
+      /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
       /reward = \/\^\\d\+\$\/\.test\(first\) \? Number\(first\) : 0;\s*\n\s*if \(!\(reward > 0\)/.test(code) &&
-      /\bvar cost = LETTER_FEE \+ LETTER_PAY;/.test(code) &&
+      /\bvar fee\s*=\s*boardFee\(hold,\s*'letter',\s*LETTER_FEE\);\s*\n\s*var cost = fee \+ LETTER_PAY;/.test(code) &&
       /if \(!Number\.isSafeInteger\(pay\) \|\| pay < PARCEL_PAY_MIN\) \{/.test(code) && /\bvar PARCEL_PAY_MIN = 15;/.test(code) &&
-      /\bvar cost = LETTER_FEE \+ pay;/.test(code) &&
-      /\bvar fee = co\.haulFee\(\);\s*\n\s*var cost = fee \+ pay;/.test(code));
+      /\bvar fee\s*=\s*boardFee\(hold,\s*'parcel',\s*LETTER_FEE\);\s*\n\s*var cost = fee \+ pay;/.test(code) &&
+      /\bvar fee\s*=\s*boardFee\(hold,\s*'haul',\s*co\.haulFee\(\)\);\s*\n\s*var cost = fee \+ pay;/.test(code) &&
+      /return Number\.isSafeInteger\(value\) && value >= 0 \? value : fallback;/.test(bodyOf('property/boardFee') || ''));
   const fares = ['FARE_FERRY', 'FARE_CARRIAGE_IN_HOLD', 'FARE_CARRIAGE', 'FARE_CROSSING'].map(function (n) {
     const m = new RegExp('\\bvar ' + n + ' = (\\d+);').exec(code);
     return m ? Number(m[1]) : 0;
@@ -703,9 +707,15 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And the drop box (#2298): boxTake owes back what a row holds, gold a
   // pack or a fare put in, and takes the row down by the same.
-  yes('owe\'s callers are payHeld, the haul (#1393) and the drop box (#2298)',
+  yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/handHaul,property/haulTick,property/payHeld');
+      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
+  const collect = bodyOf('property/dropboxCmd') || '';
+  yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
+      /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
+      /priorFunds < refund \|\| !owe\(sender, \{ baseId: GOLD_ID, count: refund \}/.test(collect) &&
+      /funds\[hold\] = priorFunds - refund;\s*letter\.pay = 0;/.test(collect) &&
+      /if \(!save\(true\)\) \{ owing = priorOwing; funds\[hold\] = priorFunds; \(notices\[hold\] \|\| \[\]\)\[letterAt\] = before;/.test(collect));
 
   /*
     THE LEDGER GOES DOWN ONLY BY A PAYOUT (#1393). Coin comes off a ledger
@@ -917,11 +927,11 @@ function goldDescriptors(text) {
   yes('quest rewards use the named GOLD_DESC row and each payout stays in the scan',
       !!sceneQuest && sceneGold.gold.length === 0 &&
       (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 5 &&
-      (sceneQuest.match(/\{item: GOLD_DESC, count: row\.gold\}/g) || []).length === 2 &&
-      (sceneQuest.match(/\{item:GOLD_DESC,count:open\.terms\.gold\}/g) || []).length === 1 &&
+      (sceneQuest.match(/\{item: GOLD_DESC, count: (?:row\.gold|reward)\}/g) || []).length === 2 &&
+      (sceneQuest.match(/\{item:GOLD_DESC,count:reward\}/g) || []).length === 1 &&
       /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
       /return keep\(actor,b,\[\{item:GOLD_DESC,count:row\.gold\}\],eligible\)/.test(sceneQuest) &&
-      /!paid\.ok \|\| paid\.gold!==open\.terms\.gold/.test(sceneQuest) &&
+      /!paid\.ok \|\| paid\.gold!==reward/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&
       /var GOLD_DESC = deps\.goldDesc;/.test(sceneQuest));
@@ -960,15 +970,17 @@ function goldDescriptors(text) {
     */
     const counted = bodyOf('hold economy/recordNames') || '';
     const stallFind = bodyOf('market stalls/find') || '';
+    const staffSearch = bodyOf('chat commands/searchThings') || '';
     const inNames = function (name) {
       const re = new RegExp('\\b' + name + '\\b', 'g');
       return (names.match(re) || []).length + (counted.match(re) || []).length +
-        (stallFind.match(re) || []).length;
+        (stallFind.match(re) || []).length + (staffSearch.match(re) || []).length;
     };
-    yes('ITEM_NAMES and ADMIN_ITEMS are read by the /give index, and by the drop box, the hold economy and a stall\'s Find only for a name',
+    yes('ITEM_NAMES and ADMIN_ITEMS are read by the /give index, and by the drop box, the hold economy and a stall\'s Find, plus authorized staff item search, only for a name',
         refs('ITEM_NAMES') === (build.match(/\bITEM_NAMES\b/g) || []).length + inNames('ITEM_NAMES') &&
         refs('ADMIN_ITEMS') === (build.match(/\bADMIN_ITEMS\b/g) || []).length + inNames('ADMIN_ITEMS') &&
-        refs('ADMIN_ITEMS') > 0 && !!names && !!counted && !!stallFind &&
+        refs('ADMIN_ITEMS') > 0 && !!names && !!counted && !!stallFind && !!staffSearch &&
+        !/\bmp\.set\(|\baddItem\(|\bpayOut\(|\bpackGive\(|\bwritePack\(/.test(staffSearch) &&
         !/\bmp\.set\(|\baddItem\(|\bpayOut\(/.test(names) && !/\bmp\.set\(|\baddItem\(|\bpayOut\(/.test(counted) &&
         !/\bmp\.set\(|\baddItem\(|\bpayOut\(|\bpackGive\(|\bwritePack\(/.test(stallFind) && /BOOK\.isCoin\(base\)/.test(stallFind));
     yes('ADMIN_ACTORS is read by the /spawn index and nothing else',
@@ -1067,7 +1079,7 @@ const tradeBlock = lift('// ==== thornswood trade ====', '// ==== end thornswood
 yes('the trade block is in the gamemode', tradeBlock !== null);
 
 function tradeWorld() {
-  const store = {};
+  const store = { 0: { onlinePlayers: [] } };
   const g = {};
   const mp = fakeMp(store, {
     lookupEspmRecordById: function (baseId) {
@@ -1084,6 +1096,7 @@ function tradeWorld() {
     trade: g.__thornswoodTrade,
     store: store,
     person: function (id, pack) {
+      store[0].onlinePlayers.push(id);
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], inventory: { entries: pack } };
       return id;
     },

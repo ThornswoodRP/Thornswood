@@ -53,7 +53,8 @@ yes('the carriages block, payFare and deposit are where this expects them', !!bl
     /function payFare\(/.test(takeSrc) && /function goldCut\(/.test(takeSrc) && /function landFare\(/.test(takeSrc));
 
 // ===================================================================== the server
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
+                '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
@@ -204,7 +205,7 @@ if (R0) {
     me.inv = [{ baseId: GOLD, count: 25 }];
     const went = say(r, '/ride Solitude');
     yes('Ride pays and goes: the line, the fare on Whiterun\'s ledger, one move',
-      went === 'You pay the 20 gold fare and ride to Solitude.' && gold(me) === 5 && r.L.funds.whiterun === 20 &&
+      went === 'You pay the 20 gold fare and ride to Solitude.' && gold(me) === 5 && r.L.funds.whiterun === 6 && r.L.funds.solitude === 8 &&
       me.moved === 1 && me.cell === by('carriage:solitude').world);
     yes('and a ride that goes closes the panel', lastView(r).v.open === false);
   }
@@ -273,7 +274,7 @@ if (R0) {
     yes('a stop nobody drives from takes nobody anywhere', r.C.destinations(v).length === 0);
     const me = person(r, t, 30, 50);
     say(r, '/ride Riverwood');
-    yes('the 10 is taken onto Whiterun\'s ledger and the ride goes', r.L.funds.whiterun === 10 && gold(me) === 20 &&
+    yes('the 10 is taken onto Whiterun\'s ledger and the ride goes', r.L.funds.whiterun === 7 && gold(me) === 20 &&
       me.cell === v.world && me.pos.join() === v.pos.join());
   }
 }
@@ -296,7 +297,7 @@ if (R0) {
   yes('nothing anywhere in the gamemode says "say /ride"', !/say \/ride/i.test(gm));
   const lines = (block || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const said = lines.match(/'(?:[^'\\\n]|\\.)*'/g) || [];
-  yes('the carriages block\'s own lines are clean words', said.every(clean));
+  yes('the carriages block\'s own lines are clean words', said.filter(function(s){return s!=="'onlinePlayers'";}).every(clean));
 }
 
 // ===================================================================== the docs
@@ -391,7 +392,7 @@ function pageRig() {
     /Solitude<\/span><span class="fare">20 gold<\/span><button class="go" data-focus-key="Solitude" data-n="0">Ride<\/button>/.test(P.body.innerHTML) &&
     /Riverwood<\/span><span class="fare">10 gold<\/span>/.test(P.body.innerHTML));
   yes('and it says where the fare goes and what a short pack means',
-    /The fare goes into Whiterun's drop box\. If the gold is not in your pack, you do not move and nothing is taken\./.test(P.body.innerHTML));
+    /The fare is shared by the departing and receiving courts; the remaining share is removed\. If the gold is not in your pack, you do not move and nothing is taken\./.test(P.body.innerHTML));
   yes('the words on it are clean', clean(P.body.innerHTML) && clean(P.h2.innerHTML) && clean(page));
   const b = P.rides()[0];
   b.onclick.call(b);

@@ -293,6 +293,10 @@ function client(opt) {
     // open here; test-3163-spoilage.js has what it does.
     'const PRESERVE_KEY = FRIEND_KEY;',
     'function preservePress() { return false; }',
+    'const ini=iniText; let lookingAt=""; function nearList(){return {};}',
+    'function escapeHtml(value){return value;}',
+    require('./fixtures/look-actions')(front).bindings,
+    require('./fixtures/look-actions')(front).press,
     PIECES_FRONT.mold,
     // The same key after the mold says no: sleeping on a person inside a
     // building you hold (#1603, SLEEP_KEY is MOLD_KEY in the plugin) and a
@@ -542,7 +546,7 @@ try {
       const w = client(); clockOf = w;
       w.crosshair = null;
       w.press(21);
-      yes('C10 Y still goes to the friend verb', w.verbs.length === 1 && w.verbs[0] === 'friend');
+      yes('C10 Y without a person leaves the look action alone', w.verbs.length === 0);
     }
   }
 } finally {

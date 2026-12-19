@@ -204,10 +204,10 @@ if (block) {
   let o = null;
   try {
     // nameSeenBy is the name the one asked knows the asker by (#7476).
-    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL', 'require',
+    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL', 'require', 'blockedBetween',
       off + '\nreturn { offer: offer, standingOffer: standingOffer };')(
       function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; },
-      { offerFor: 45000, mostOffers: 8 }, require);
+      { offerFor: 45000, mostOffers: 8 }, require, () => false);
     run.offer('book', 11, 44, 'the faction The North Gate');
     o = run.standingOffer(4);
     run.offer('friend', 11, 44);

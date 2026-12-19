@@ -108,7 +108,7 @@ switch ($Part) {
     # reached main is only known once it has landed, so it is put in here,
     # from the history the release checks out, with the rows an installer's
     # hash is read back by (scripts/dev/Check-PrivacyDay.js).
-    $stamped = Join-Path ([IO.Path]::GetTempPath()) ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
+    $stamped = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
     $said = & node (Join-Path $PSScriptRoot '../dev/Check-PrivacyDay.js') --repo $RepoDir --out $stamped 2>&1
     if ($LASTEXITCODE -ne 0) { Stop-Part ("the privacy page's day could not be put in: " + (($said | ForEach-Object { "$_" }) -join ' ')) }
     $entries['data/site/privacy.md'] = Join-Path $stamped 'privacy.md'
