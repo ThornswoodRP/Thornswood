@@ -87,6 +87,16 @@ yes('D3 the ledger keeps it with both names and the words', kept.length === 1 &&
     kept[0].fromName === 'Ana' && kept[0].toName === 'Bjorn' && kept[0].terms === 'A load of iron ore each week.');
 yes('D4 Cyra\'s K still shows nothing', page(CYRA) === null);
 
+yes('D5 both signers retain their second personal contract number after the first was refused',
+  list(ANA,'signed')[0].number===2 && list(BJORN,'signed')[0].number===2);
+say(ANA,'/contract mark '+n+' kept');
+say(BJORN,'/contract mark '+n+' broken');
+yes('D6 each signer records their own mark without overwriting the other',
+  list(ANA,'signed')[0].mark==='kept' && list(ANA,'signed')[0].otherMark==='broken' &&
+  list(BJORN,'signed')[0].mark==='broken');
+answer=say(CYRA,'/contract mark '+n+' kept');
+yes('D7 a non-signer cannot mark the contract',/Only a signer/.test(answer) && list(BJORN,'signed')[0].mark==='broken');
+
 // ------------------------------------------------------ E. too far --
 answer = say(ANA, '/contract offer ' + hex(CYRA) + ' :: Across the street.');
 yes('E1 a contract is written standing with the other person (' + answer + ')',
@@ -98,5 +108,6 @@ EVERYONE.forEach(w.arrive);
 w.run(30000);
 yes('F1 after a restart the signed contract is still on both K pages',
     list(ANA, 'signed').length === 1 && list(BJORN, 'signed').length === 1 && page(CYRA) === null);
+yes('F2 per-signer number and status persist across restart',list(ANA,'signed')[0].number===2 && list(ANA,'signed')[0].otherMark==='broken');
 
 t.done(w);

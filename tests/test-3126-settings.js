@@ -418,6 +418,24 @@ attempt('B', function () {
   const set = liftFrom(front, 'function setSetting(name, raw) {', '  ') || '';
   yes('B7 setSetting has the one writeFileSync, to INI, and reads the file again before it changes it',
       (set.match(/writeFileSync\(/g) || []).length === 1 && /const before = readText\(INI\);/.test(set));
+  const menuKeys = writerRig('', MAPPED);
+  menuKeys.set('MenuTab_identity_1', 258);
+  menuKeys.set('MenuTab_identity_2', 260);
+  yes('B8 tab binding has two independent 0-default slots', /MenuTab_identity_1 = 258/.test(menuKeys.file) &&
+      /MenuTab_identity_2 = 260/.test(menuKeys.file));
+  menuKeys.set('MenuTab_identity_2', 3109);
+  yes('B8 modifier chord saves independently and says the modifiers', /MenuTab_identity_2 = 3109/.test(menuKeys.file) &&
+      /Ctrl\+Shift\+K/.test(menuKeys.said[menuKeys.said.length - 1]));
+  menuKeys.set('MenuTab_identity_1', 0);
+  yes('B8 clear only removes the specified tab key', !/MenuTab_identity_1/.test(menuKeys.file) && /MenuTab_identity_2/.test(menuKeys.file));
+  menuKeys.set('MenuTheme', 2); menuKeys.set('MenuWidth', 1300);
+  yes('B8 menu look preferences persist in the existing settings file',
+      /MenuTheme = 2/.test(menuKeys.file) && /MenuWidth = 1300/.test(menuKeys.file));
+  menuKeys.set('MenuWidth', 9999);
+  yes('B8 menu look bounds are checked',/MenuWidth = 1300/.test(menuKeys.file));
+  const writesBefore = menuKeys.writes.length;
+  menuKeys.set('MenuTab_unknown_1', 260);
+  yes('B8 an unknown tab is refused', menuKeys.writes.length === writesBefore);
   yes('B7 and nothing writes the other mods\' files: they are only read',
       !/writeFileSync\([^)]*MCM/.test(front) && !/writeFileSync\([^)]*SKSEMenuFramework/.test(front));
 });
@@ -522,8 +540,8 @@ attempt('C', function () {
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
-  yes('C7 native thumb-button down is offered only to the focused Settings panel',
-      /if \(\(e\.code === 259 \|\| e\.code === 260\) && T\.hasFocus\('settings'\)\)[\s\S]{0,250}captureThumbButton/.test(front));
+  yes('C7 native thumb-button down is offered to Settings or its grouped menu',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && \(T\.hasFocus\('settings'\) \|\| T\.hasFocus\('menu'\)\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens

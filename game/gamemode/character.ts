@@ -844,6 +844,10 @@
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -1123,6 +1127,12 @@
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      view.identity = { profile: pid, name: personName(actorId), race: race };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -1134,9 +1144,20 @@
       */
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
-      if (desk) { view.officePage = desk; }
+      if (desk) {
+        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
+        try {
+          if (desk.staff && role && role.admin && role.admin(pid) && questRules && questRules.staffSettings) {
+            desk.quests=questRules.staffSettings();
+          }
+        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
+        view.officePage = desk;
+      }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
@@ -1145,6 +1166,7 @@
       var firstSteps = null;
       try { firstSteps = (FS && FS.view) ? FS.view(actorId, s) : null; } catch (eSteps) { firstSteps = null; }
       if (firstSteps) { view.firstSteps = firstSteps; }
+      view.firstStepsAvailable = !!(FS && FS.available && FS.available(actorId));
       // The Alchemy journal page (#3142): what was eaten and brewed, or nothing at all.
       var AJ = g.__thornswoodAlchemy;
       var alchemyPage = null;
@@ -1167,8 +1189,23 @@
         redraw again. K asks for the panel outright as it opens (/pick
         refresh), so the page reads as of that moment.
       */
+      if (view && view.identity) {
+        var gold = null;
+        try {
+          var pack = mp.get(actorId, 'inventory');
+          if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+            return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+          }, 0);
+        } catch (ePack) { gold = null; }
+        view.identity.gold = gold;
+      }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      var H = g.__thornswoodHurt;
+      if (view && !view.creating && H && H.read && H.lines) {
+        var health = H.read(actorId);
+        if (health) view.health = H.lines(health, Date.now());
+      }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -2194,10 +2231,14 @@
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
         var hid = false;
-        try { hid = !!(FSH && FSH.hide && String(parts[2] || '').toLowerCase() === 'hide' && FSH.hide(actorId)); }
+        var firstAction = String(parts[2] || '').toLowerCase();
+        try {
+          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+        }
         catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, 'Put away. The first steps are off your panel.'); }
+        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
@@ -2232,7 +2273,20 @@
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {

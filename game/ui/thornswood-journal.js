@@ -18,7 +18,8 @@
   would look for it rather than left to be discovered.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodJournal = { open, close, toggle, isOpen, setData, setFacing, setKey }
+    window.thornswoodJournal = {
+ open, close, toggle, isOpen, setData, setFacing, setKey }
     page -> plugin  'journal:ready' | 'journal:opened' | 'journal:closed'
     plugin -> page  setFacing({ id, name }) or setFacing(null) as it opens:
                     who the look prompt was drawn for when J opened
@@ -47,7 +48,7 @@
   */
   var journalData = null;
   function jd() { return journalData || data; }
-  var shown = false;
+  var shown = false, escHost = null;
   var root = null;
   // JournalKey's name as bound, from the front (setKey); J on a fresh
   // install. The Settings panel moves it with the game running (#3126).
@@ -62,6 +63,7 @@
   var DESTRUCTIVE_ARM_MS = 5000; // The same second-press window as Office.
   var readingShared = -1;
   var openGroup = '';
+  var escSection = 'journal';
   var onBoards = false;  // the Boards tab is what the right side shows (issue 1627)
   // Who was in front of you when J opened, { id, name }, or null. The plugin
   // hands it over from the look prompt (#1630); see setFacing.
@@ -93,6 +95,10 @@
     tests/test-2563-journal-length.js holds the three together.
   */
   var PAGE_CHARS = 4000;
+  function pageLimit() {
+    var view = jd();
+    return view && view.limits && Number.isInteger(view.limits.chars) ? Math.max(1, Math.min(4000,view.limits.chars)) : PAGE_CHARS;
+  }
   var TITLE_CHARS = 60;
 
   function net(line) {
@@ -227,6 +233,7 @@
   }
 
   function fit() {
+    if (escHost) return;
     try {
       var panel = root && root.querySelector('.panel');
       if (!panel) { return; }
@@ -311,6 +318,13 @@
     // or a page, where it is a letter somebody is writing.
     document.addEventListener('keydown', function (ev) {
       if (!shown) { return; }
+      if (escHost) {
+        if (ev.key === 'Escape' && !ev.repeat && (pendingLeave || destructiveArm)) {
+          ev.preventDefault();
+          if (pendingLeave) cancelLeave(true); else resetDestructive();
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (ev.repeat) return;
@@ -461,6 +475,12 @@
     keep.focus();
   }
 
+  function escSections() {
+    var result = ['journal'];
+    if (data && data.boards && (data.boards.list || []).length) result.push('boards');
+    if (data && data.group && data.group.show) result.push('books');
+    return result;
+  }
   function drawSide() {
     var side = root.querySelector('#' + ID + '-side');
     var html = '<h3>Yours</h3>';
@@ -488,8 +508,9 @@
                 '<div style="color:rgba(217,207,180,.7);font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
       }
     }
+    if (escHost && escSection !== 'journal') html = '';
     var group = data && data.group;
-    if (group && group.show) {
+    if (group && group.show && (!escHost || escSection === 'books')) {
       html += '<h3>Group</h3>';
       var gb = group.books || [];
       if (!gb.length) { html += '<div class="none">No book yet.</div>'; }
@@ -508,7 +529,7 @@
         }
       }
     }
-    html += boardsSide();
+    if (!escHost || escSection === 'boards') html += boardsSide();
     put(side, html, 'side');
 
     var items = side.querySelectorAll('button[data-book],button[data-new],button[data-shared]');
@@ -997,7 +1018,8 @@
     var book = bookOf(openBook);
     if (!book) {
       if (boardsShown()) { drawBoards(main); return; }
-      put(main, '<div class="none">Pick a journal on the left, or start one.</div>');
+      put(main, '<div class="none">' + (escHost && escSection === 'books' ? 'Choose a book or start a group.' :
+        'Pick a journal on the left, or start one.') + '</div>');
       return;
     }
 
@@ -1044,7 +1066,7 @@
         '<button data-do="unsharepage">Stop sharing it</button>' +
         '<button class="go" data-do="save">Save</button>' +
         '</div>' +
-        '<textarea id="' + ID + '-text" aria-label="Page text" maxlength="' + PAGE_CHARS + '">' + esc(pageDraft ? pageDraft.text : (page.text || '')) + '</textarea>';
+        '<textarea id="' + ID + '-text" aria-label="Page text" maxlength="' + pageLimit() + '">' + esc(pageDraft ? pageDraft.text : (page.text || '')) + '</textarea>';
     }
 
     put(main, html);
@@ -1128,9 +1150,9 @@
     if (verb === 'save') {
       captureDraft(book);
       var raw = val('text');
-      if (raw.length > PAGE_CHARS) {
+      if (raw.length > pageLimit()) {
         var foot = root.querySelector('#' + ID + '-foot');
-        if (foot) { foot.textContent = 'That page is ' + raw.length + ' characters long and a page holds ' + PAGE_CHARS + '. Shorten it to save.'; }
+        if (foot) { foot.textContent = 'That page is ' + raw.length + ' characters long and a page holds ' + pageLimit() + '. Shorten it to save.'; }
         return;
       }
       var title = val('ptitle');
@@ -1197,6 +1219,7 @@
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('journal')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -1208,6 +1231,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
     clearGroupFieldError();
@@ -1219,6 +1243,27 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodJournal = {
+    escSections: escSections,
+    attachEsc: function (host, key) {
+      build();
+      var previous = escSection;
+      escSection = key || 'journal';
+      if (escSection !== previous || (!escHost && escSection !== 'journal')) {
+        openBook = ''; openGroup = ''; openPage = ''; readingShared = -1; editing = false;
+        onBoards = escSection === 'boards';
+        if (escSection === 'books' && data && data.group && data.group.books && data.group.books[0]) {
+          openGroup = data.group.books[0].id;
+        }
+      }
+      escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      resetDestructive(); destructiveHeld = ''; cancelLeave(false);
+    },
+    beforeEscLeave: function (next) { leavePage(next); },
     open: open,
     close: close,
     toggle: toggle,
@@ -1249,7 +1294,10 @@
       if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
       draw();
     },
-    setData: function (d) { took(function () { data = d || null; }); },
+    setData: function (d) {
+      took(function () { data = d || null; });
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
+    },
     // The journals, from their own property (#4485): see journalData.
     setJournals: function (j) { took(function () { journalData = j || null; }); }
   };

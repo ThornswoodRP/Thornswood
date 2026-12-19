@@ -420,14 +420,18 @@ attempt('the K panel', function () {
   menu.setOffice({ staff: true });
   menu.open();
   const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-  const nav = mroot.children[1], body = mroot.children[2];
+  const nav = mroot.children[3], body = mroot.children[4];
   const all = function (n, out) { out = out || []; out.push(n); (n.children || []).forEach(function (c) { all(c, out); }); return out; };
   const buttons = function (text) { return all(body).filter(function (n) { return n.className === 'stop' && n.textContent === text; }); };
   const goOffice = function () {
     if (!menu.isOpen()) { menu.open(); }
-    const r = nav.children.filter(function (x) { return x._text === 'Office'; })[0];
-    if (r) { r.onclick(); }
-    return nav.children.filter(function (x) { return x._text === 'Office'; })[0];
+    const group = mroot.children[1].children.find(function(x){return x._text==='Staff';});
+    if (group) group.onclick();
+    const section = mroot.children[2].children.find(function(x){return x._text==='World';});
+    if (section) section.onclick();
+    const r = nav.children.find(function(x){return x._text==='World move';});
+    if (r) r.onclick();
+    return r;
   };
   const base = { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0 };
   const show = function (v) { api.setData(null, { panel: Object.assign({}, base, { officePage: v }) }); };

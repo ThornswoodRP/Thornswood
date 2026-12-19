@@ -28,6 +28,24 @@ for (const server of ['dev', 'main']) {
     C.writeState(actor, s, true);
   }
   [tester, staff, admin, other].forEach(seed);
+  let changes = P.pickClass(P.fresh(), 'miner').state;
+  changes.points=12; changes.ranks.miner='expert';
+  let firstChange=P.changeChoice(changes,'class','hunter');
+  yes(server + ': ordinary class change is free once and loses old standing',
+    firstChange.ok && firstChange.state.points===12 && firstChange.state.ranks.hunter==='novice' &&
+    !firstChange.state.ranks.miner && P.changeCost(firstChange.state,'class')===5);
+  let secondChange=P.changeChoice(firstChange.state,'class','gatherer');
+  yes(server + ': second class change costs five and raises the next cost to ten',
+    secondChange.ok && secondChange.state.points===7 && P.changeCost(secondChange.state,'class')===10);
+  yes(server + ': insufficient points refuse a further class change without altering state',
+    !P.changeChoice(secondChange.state,'class','miner').ok && secondChange.state.cls==='gatherer');
+  let craft = P.pickProfession(P.fresh(),'warrior','berserker').state;
+  craft.points=8;
+  let profChange=P.changeChoice(craft,'profession','warrior','bulwark');
+  yes(server + ': profession choice has its own independent free change',
+    profChange.ok && profChange.state.points===8 && P.changeCost(profChange.state,'profession')===5 &&
+    P.changeCost(profChange.state,'class')===0);
+
   function state(actor) { return w.prop(actor, 'thornswoodCharacter'); }
   function rules(actor) { const s = state(actor); delete s.panel; delete s.asked; return JSON.stringify(s); }
   function records() {
@@ -40,6 +58,17 @@ for (const server of ['dev', 'main']) {
     command(actor, text);
     return before === rules(target) && records().length === n;
   }
+  const freeState=P.clone(C.stateOf(other)); freeState.choiceChanges={class:3,profession:2};
+  C.writeState(other,freeState,true);
+  command(admin,'/resetprogression class #1006');
+  yes(server + ': an admin can restore free class change without touching profession',P.changeCount(state(other),'class')===0 &&
+    P.changeCount(state(other),'profession')===2);
+  yes(server + ': ordinary characters cannot reset progression',denied(tester,'/resetprogression tree #1006',other));
+  const bought=P.clone(C.stateOf(other)); bought.tree.might=(bought.placed.might||0)+2; bought.points=3;
+  C.writeState(other,bought,true);
+  command(admin,'/resetprogression tree #1006');
+  yes(server + ': admin tree reset returns spent points but preserves placed ones',state(other).points===5 &&
+    state(other).tree.might===state(other).placed.might);
   const inventory = JSON.stringify(w.row(tester).inventory);
   const original = state(tester);
   command(tester, '/setclass hunter');
