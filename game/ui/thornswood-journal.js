@@ -1014,7 +1014,8 @@
     var book = bookOf(openBook);
     if (!book) {
       if (boardsShown()) { drawBoards(main); return; }
-      put(main, '<div class="none">Pick a journal on the left, or start one.</div>');
+      put(main, '<div class="none">' + (escHost && escSection === 'books' ? 'Choose a book or start a group.' :
+        'Pick a journal on the left, or start one.') + '</div>');
       return;
     }
 

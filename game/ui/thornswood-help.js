@@ -458,6 +458,7 @@
       prayerDraft = '';
       writingPrayer = false;
     }
+    if (escHost && window.thornswoodMenu) window.thornswoodMenu.close();
     prayerView = view;
     prayerPending = false;
     open();
