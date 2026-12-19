@@ -38,7 +38,7 @@ if (bannerVideo && bannerMotion) {
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1080px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:1320px)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -68,6 +68,29 @@ var here = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
 // cookie ageOk() reads (#4330, #5624). The same list as AGE_PAGES in
 // site/lib/pages.js, which site/tests/test-age-gate.js holds the same.
 var AGE_PAGES = { '/downloads': 1, '/join': 1 };
+
+/* The public header is cached. Ask for identity on this browser only. */
+(function publicSignIn() {
+  var box = document.getElementById('navAccount');
+  var link = document.getElementById('navSignIn');
+  if (!box || !link) return;
+  link.href = '/auth/discord?back=' + encodeURIComponent(here);
+  fetch('/api/hello', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (me) {
+    if (!me.name) return;
+    link.textContent = me.name;
+    if (me.admin || me.dev) link.href = '/hub';
+    else link.removeAttribute('href');
+    var out = document.createElement('button');
+    out.className = 'nav-sign-out';
+    out.type = 'button';
+    out.textContent = 'Sign out';
+    out.onclick = function () {
+      out.disabled = true;
+      fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); }, function () { out.disabled = false; });
+    };
+    box.appendChild(out);
+  }).catch(function (e) { console.warn('Could not read public sign-in status', e); });
+})();
 
 /* The open page's link in the top bar says so (#4127): aria-current="page"
    on the one link to where this is, and on no other. Only the breadcrumb
@@ -380,7 +403,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
      with the Send and Report parts once /api/gallery/who has said who is
      asking (#1096). They used to wait for both, so a signed in visitor saw
      nothing while the site asked Discord who they were. */
-  var galData = null, galWho = null;
+  var galData = null, galWho = null, galleryOrder = 'newest';
   request('/api/gallery/who', { credentials: 'same-origin' })
     .then(function (r) { return r.json(); })
     .catch(function () { return {}; })
@@ -419,7 +442,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         '</div></div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galBy">By</label>' +
-        '<input type="text" id="galBy" maxlength="40" placeholder="a name for the caption" autocomplete="nickname" aria-describedby="galTerms">' +
+        '<select id="galBy" aria-describedby="galTerms">' + (who.credits || []).map(function (name) { return '<option value="' + esc(name) + '">' + esc(name) + '</option>'; }).join('') + '</select>' +
         '</div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galNote">Note<span class="gal-opt">optional</span></label>' +
@@ -479,31 +502,43 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         return card;
       }).join('');
     }
+    out += '<div class="gallery-controls"><span>' + (d.galleryTotal || 0) + ' pictures</span><label for="pubGalleryOrder">Sort</label>' +
+      '<select id="pubGalleryOrder"><option value="newest"' + (galleryOrder === 'newest' ? ' selected' : '') + '>Newest first</option><option value="oldest"' + (galleryOrder === 'oldest' ? ' selected' : '') + '>Oldest first</option></select></div>';
     if (!shots.length) out += '<p class="faint-mt-28">No approved pictures are available yet.</p>';
     out += '<div class="gallery" id="galleryCards">' + galleryCards(shots, 0) + '</div>';
-    if (d.galleryNext !== null && d.galleryNext !== undefined) {
-      out += '<p><button class="btn ghost" type="button" id="galMore">Load more pictures</button></p>' +
-        '<p id="galMoreStatus" role="status" aria-live="polite"></p>';
-    }
+    out += '<p><button class="btn ghost" type="button" id="galMore"' + (d.galleryNext == null ? ' hidden' : '') + '>Load more pictures</button></p>' +
+      '<p id="galMoreStatus" role="status" aria-live="polite"></p>';
     show(out);
     var more = document.getElementById('galMore');
-    if (more && d.galleryNext !== null && d.galleryNext !== undefined) more.addEventListener('click', function () {
-      if (more.disabled) return;
-      more.disabled = true; more.textContent = 'Loading pictures';
-      request('/api/gallery?offset=' + d.galleryNext).then(function (r) { return r.json(); }).then(function (page) {
+    var sort = document.getElementById('pubGalleryOrder');
+    if (sort) sort.addEventListener('change', function () {
+      var selected = sort.value;
+      sort.disabled = true; if (more) more.disabled = true;
+      request('/api/gallery?offset=0&order=' + selected).then(function (r) { return r.json(); }).then(function (page) {
+        galleryOrder = selected;
+        d.gallery = page.gallery || []; d.galleryNext = page.next;
+        document.getElementById('galleryCards').innerHTML = galleryCards(d.gallery, 0);
+        bindGalleryReports(); if (more) more.hidden = page.next == null;
+      }).catch(function () { sort.value = galleryOrder; document.getElementById('galMoreStatus').textContent = 'Could not sort the gallery.'; })
+      .then(function () { sort.disabled = false; if (more) more.disabled = false; });
+    });
+    if (more) more.addEventListener('click', function () {
+      if (more.disabled || d.galleryNext == null) return;
+      more.disabled = true; if (sort) sort.disabled = true; more.textContent = 'Loading pictures';
+      request('/api/gallery?offset=' + d.galleryNext + '&order=' + galleryOrder).then(function (r) { return r.json(); }).then(function (page) {
         var before = galData.gallery.length;
         galData.gallery = galData.gallery.concat(page.gallery || []);
         galData.galleryNext = page.next;
         document.getElementById('galleryCards').insertAdjacentHTML('beforeend', galleryCards(page.gallery || [], before));
         bindGalleryReports();
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         var status = document.getElementById('galMoreStatus');
         status.textContent = 'Loaded ' + (page.gallery || []).length + ' more pictures.';
         if (page.next === null || page.next === undefined) {
           more.hidden = true; status.tabIndex = -1; status.focus();
         }
       }).catch(function () {
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         document.getElementById('galMoreStatus').textContent = 'Could not load more pictures. Try again.';
       });
     });
@@ -707,7 +742,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           preparePicture(list[i++]).then(function (file) {
             sent = file;
             var q = '/api/gallery/submit?name=' + encodeURIComponent(file.name) +
-            '&alt=' + encodeURIComponent(alt) +
+            '&alt=' + encodeURIComponent(alt) + '&credit=1' +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
             return request(q, { method: 'POST', credentials: 'same-origin',
@@ -1006,7 +1041,7 @@ function paintStatus(d) {
       if (n === 0) {
         /* Patrick's line, 28 Sep (#884). The second half goes to /join,
            which says how to apply. Built from nodes, not markup. */
-        t.textContent = 'The world is open, ';
+        t.textContent = '0 in the world now. The world is open, ';
         var apply = document.createElement('a');
         apply.href = '/join';
         /* With the one switch on (#428) there is nothing to apply for. */
@@ -1029,9 +1064,9 @@ function paintStatus(d) {
             (n < most ? ' and the rest of the seats are kept for staff' : '') +
             (waiting ? ', ' + waiting + ' waiting for a seat' : '');
         } else if (most) {
-          t.textContent = seen + ' of ' + most + ' people in the world';
+          t.textContent = n + ' in the world now · ' + most + ' seats';
         } else {
-          t.textContent = n === 1 ? '1 person in the world' : n + ' people in the world';
+          t.textContent = n + ' in the world now';
         }
       }
       var f = document.getElementById('figOnline');
@@ -1069,6 +1104,17 @@ window.addEventListener('pageshow', function (e) {
       if (dot) dot.className = 'dot';
     });
 });
+
+/* Refresh the status without reloading the gallery or news. */
+if (here === '/') {
+  var statusPending = false;
+  setInterval(function () {
+    if (document.hidden || statusPending) return;
+    statusPending = true;
+    request('/api/public/status').then(function (r) { return r.json(); })
+      .then(paintStatus).catch(function (e) { console.warn('Could not refresh online count', e); }).then(function () { statusPending = false; });
+  }, 5000);
+}
 
 /* The three live things on the front page, all of them honest about being
    empty rather than filled with something invented. */

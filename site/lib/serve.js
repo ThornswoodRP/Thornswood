@@ -51,7 +51,7 @@ const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bod
   crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
   streamFile, TYPES } = require('./http');
-const { LINKED, post } = require('./discord');
+const { LINKED, post, sendInboxReply } = require('./discord');
 const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
   ROSTER_HELD_FRESH_MS, slotsFor } = require('./roster');
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
@@ -237,7 +237,7 @@ async function launcherLetIn(t, server, said, by) {
   const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
   if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
   // Banned before the guild, as at /api/play/join (#1010).
-  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st) }] };
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) }] };
   if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
     'That Discord account is not in the Thornswood Discord.' }] };
   if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
@@ -348,7 +348,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -795,11 +795,16 @@ async function handle(req, res) {
   }
 
   // Everything the front page needs and nothing that is anybody's business.
+  if (route === '/api/public/status' && req.method === 'GET') {
+    return sendJson(res, 200, { open: cfg.open, status: { up: gameStatus.up, online: gameStatus.online, max: gameStatus.max || mostOnlineFallback(),
+      line: gameStatus.line, full: seatsFull(gameStatus) } });
+  }
   if (route === '/api/public' && req.method === 'GET') {
     const feed = publicJson(NEWS, { news: [] });
     // Installed launchers read the original full array. The website opts into
     // pagination until those clients can follow a continuation themselves.
-    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER);
+    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER,
+      url.searchParams.get('galleryLimit') === '24' ? 'newest' : '');
     // What the Downloads page is drawn from (downloads.js), so the two agree.
     const dl = downloadsFacts();
     // no-cache for the same reason as the public pages: the same answer for
@@ -927,8 +932,8 @@ async function handle(req, res) {
       by: reportLine(person ? w.name : o.by, 40),
       at: Date.now(),
       state: 'new',
-      from: person ? 'the public page, signed in' : 'the public page'
-    }, person ? { about: person.about, discordId: String(w.id) } : {}));
+      from: person || w.id ? 'the public page, signed in' : 'the public page'
+    }, person ? { about: person.about, discordId: String(w.id) } : (w.id && !w.lookupFailed ? { discordId: String(w.id) } : {})));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: REPORT_UNSAVED });
     }
@@ -1098,7 +1103,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {}));
+    }, problem || { discordId: accountOf(pid) || '' }));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1340,7 +1345,7 @@ async function handle(req, res) {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 60) {
       return sendJson(res, 400, {error:'Use a nonnegative offset and a limit from 1 to 60.'});
     }
-    return sendJson(res, 200, galleryPage(offset, limit));
+    return sendJson(res, 200, galleryPage(offset, limit, url.searchParams.get('order')));
   }
   const shot = route.match(/^\/shot\/([a-z0-9._ -]+)$/);
   if (shot && req.method === 'GET') {
@@ -1815,6 +1820,18 @@ async function handle(req, res) {
     path and the single-file path stay the same. A short queue serialises the
     pending.json write so two rapid submits cannot drop an entry.
   */
+  function galleryCredits(id, name) {
+    if (!id) return [];
+    const row = jsonFile(LINKED, {})[id];
+    const roster = jsonFile(ROSTER, { who: {} });
+    const names = ['main', 'dev'].flatMap((server) => {
+      const book = (roster.books || {})[server] || roster.who || {};
+      return chars.doorIds(row, server).map((pid) => (book[pid] || {}).name);
+    });
+    return [...new Set([name, ...names]
+      .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
+  }
+
   if (p === '/api/gallery/submit' && req.method === 'POST') {
     // Who is asking. A hub member, or a launcher ticket verified the way the
     // door verifies it: read it, ask Discord for the standing, and hold it to
@@ -1847,7 +1864,15 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const by = (url.searchParams.get('by') || '').slice(0, 40);
+    let by = (url.searchParams.get('by') || '').slice(0, 80);
+    if (discordId && (from === 'web' || url.searchParams.get('credit') === '1')) {
+      const credits = galleryCredits(discordId, who.name);
+      if (!by) by = credits[0] || '';
+      if (!credits.includes(by)) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, why: 'credit', error: 'Choose your Discord name or one of your characters.' });
+      }
+    }
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
@@ -2050,7 +2075,7 @@ async function handle(req, res) {
       if (srcset) already.srcset = srcset;
       if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt, at: (hit && Number(hit.at)) || Date.now() };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
@@ -2095,6 +2120,12 @@ async function handle(req, res) {
      shows under "about a person": /api/report's own words (#1097), and
      personInvite the Discord's invite when the account is not in it (#4937). */
   if (p === '/api/gallery/who' && req.method === 'GET') {
+    if (ticketOffered(req, url)) {
+      const sender = await gallerySender(req, url, w, 'Sign in first.');
+      if (!sender.ok) return sendJson(res, sender.code, sender.body);
+      return sendJson(res, 200, { signed: true, canSubmit: true, staff: sender.dev, name: sender.name,
+        credits: galleryCredits(sender.discordId, sender.name) });
+    }
     const no = personReportRefusal(w);
     return sendJson(res, 200, {
       signed: !!(w.id || w.member),
@@ -2102,10 +2133,57 @@ async function handle(req, res) {
       staff: !!w.dev,
       admin: !!w.admin,
       name: w.name || '',
+      credits: (w.play || w.member) ? galleryCredits(w.id, w.name) : [],
       asked: !(w.id && w.lookupFailed),
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
       personInvite: no && no.invite ? no.invite : ''
+    });
+  }
+
+  // A sender can read and withdraw only their own waiting submissions.
+  if ((p === '/api/gallery/mine' && req.method === 'GET') ||
+      (p === '/api/gallery/withdraw' && req.method === 'POST')) {
+    const sender = await gallerySender(req, url, w, 'Sign in first.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId) return sendJson(res, 403, { error: 'Sign in with Discord first.' });
+    let name = '';
+    if (p === '/api/gallery/withdraw') {
+      let o;
+      try { o = await bodyObject(req, 8192); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      name = String(o.name || '');
+      if (!submissionName(name)) return sendJson(res, 400, { error: 'Invalid submission name.' });
+    }
+    return withGalleryPending(() => {
+      const pending = jsonFile(GPENDING, fs.existsSync(GPENDING) ? null : []);
+      const gallery = jsonFile(GALLERY, fs.existsSync(GALLERY) ? null : []);
+      const notes = jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {});
+      if (!Array.isArray(pending) || !Array.isArray(gallery) || !notes || Array.isArray(notes))
+        return sendJson(res, 503, { error: 'Gallery records unavailable.' });
+      const approved = (n) => gallery.some((g) => g.name === n);
+      const own = (g) => g && String(g.discordId || '') === sender.discordId && !approved(g.name);
+      if (!name) {
+        return sendJson(res, 200, { pending: pending.filter(own).filter((g) =>
+          !(notes[g.name] && notes[g.name].removed)).map((g) =>
+          ({ name: g.name, by: g.by, note: g.note, alt: g.alt, at: g.at, copies: pendingCopies(g) })) });
+      }
+      const hit = pending.find((g) => g && g.name === name);
+      if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
+      const noteMap = new Map(Object.entries(notes));
+      const old = noteMap.get(name) || {};
+      if (old.discordId && String(old.discordId) !== sender.discordId)
+        return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
+      noteMap.set(name, { ...old, discordId: sender.discordId, removed: old.removed || Date.now() });
+      if (!putJson(UPMETA, Object.fromEntries(noteMap))) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
+        return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
+      const gone = deleteUpload(name);
+      if (gone.ok) {
+        noteMap.delete(name);
+        if (!putJson(UPMETA, Object.fromEntries(noteMap))) retentionSay('gallery', { event: 'note-write-failed', file: name });
+      }
+      return sendJson(res, 200, { ok: true, name });
     });
   }
 
@@ -2396,7 +2474,7 @@ async function handle(req, res) {
     // Banned before the guild (#1010): a staff ban answers from the file and
     // says nothing about the guild, so asked the other way round a banned
     // account was told it was not in the Discord.
-    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.inGuild) return sendJson(res, 403, { ok:false, why:'guild', message:
       'That Discord account is not in the Thornswood Discord.',
       invite: cfg.discord.invite || '' });
@@ -3480,7 +3558,9 @@ async function handle(req, res) {
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
     return sendJson(res, st.play && !st.banned ? 200 : 403, {
       ok: st.play && !st.banned, id: st.id, name: st.name || t.n,
-      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles
+      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles,
+      ...(st.banned ? { why: 'banned', message: accountBanned(st) } : {}),
+      ...(st.banned && st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {})
     });
   }
 
@@ -3515,7 +3595,7 @@ async function handle(req, res) {
       'This copy is not linked to a Discord account yet.' });
     const st = await within(standingCached(d), by - Date.now(), () => standingLate(d));
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message: notAcceptedYet() });
 
     const now = Date.now();
@@ -3562,7 +3642,7 @@ async function handle(req, res) {
     if (!d) return sendJson(res, 401, { ok: false, why: 'link', message:
       'This copy is not linked to a Discord account yet.' });
     const st = await standingCached(d);
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     const all = jsonFile(SETTINGS, {}) || {};
     const have = all[d] || {};
     if (String(o.op || '') === 'get') {
@@ -3615,8 +3695,8 @@ async function handle(req, res) {
         // nobody else's: a hub member without a staff role gets none.
         // With each account, the other accounts seen on one of its PCs in
         // the last 30 days (pcs.js), for staff only like the rest.
-        linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
-        records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
+        linked: w.admin ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
+        records: w.admin ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
         inbox: w.admin ? trimInbox(jsonFile(INBOX, []), Date.now()) : []
       });
@@ -3624,14 +3704,14 @@ async function handle(req, res) {
 
     /* The hub's Hold economy page (#3164): staff, the same as the page. */
     if (p === '/api/economy' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       return sendJson(res, 200, { keepDays: ECONOMY_KEEP_DAYS, servers: economyNow(Date.now()) });
     }
 
     /* The hub's Gold and trades page (#6270): staff, the same as the page.
        ?q= an account, a profile or a name; ?server= main or dev; ?flagged=1. */
     if (p === '/api/ledger' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       const u = new URL(req.url, 'http://x');
       const found = searchLedger(String(u.searchParams.get('q') || '').slice(0, 64),
         String(u.searchParams.get('server') || ''), u.searchParams.get('flagged') === '1', Date.now());
@@ -3688,6 +3768,8 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const ask = cleanTakeBackAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
+      if (!searchLedger(String(ask.pid), ask.server, false, Date.now()).rows.length)
+        return sendJson(res, 400, { error: 'This profile has no entries in the selected server ledger.' });
       const whoName = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 60);
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
@@ -3709,9 +3791,12 @@ async function handle(req, res) {
       const now = Date.now();
       const live = liveNow(srv, now);
       const linked = jsonFile(LINKED, {}) || {};
+      const sessions = sessionRows();
       live.people.forEach((p) => {
         const known = p.account ? linked[p.account] : null;
         p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+        const open = p.account ? openSessionOf(sessions, p.account, srv) : null;
+        p.sessionMinutes = open && Number(open.start) > 0 ? Math.max(0, Math.floor((now - Number(open.start)) / 60000)) : null;
       });
       const speaking = await voiceSpeakers(srv);
       const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
@@ -3748,7 +3833,7 @@ async function handle(req, res) {
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       return sendJson(res, 200, staffRecords(Date.now()));
     }
 
@@ -3784,11 +3869,7 @@ async function handle(req, res) {
     */
     const staffHub = /^\/api\/staff\/(ban|unban|note|pk|unpk)$/.exec(p);
     if (staffHub && req.method === 'POST') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
-      // Undoing a PK is the admin role's alone (Patrick, 29 September).
-      if (staffHub[1] === 'unpk' && !w.admin) {
-        return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
-      }
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       let o;
       try { o = await bodyObject(req, 8000); }
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
@@ -4032,6 +4113,39 @@ async function handle(req, res) {
       rows[at].noteAt = Date.now();
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (p === '/api/inbox/reply' && req.method === 'POST') {
+      let o;
+      try { o = await bodyObject(req, 4096); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      const id = String(o.id || ''), reply = String(o.reply || '').trim();
+      if (!id || !reply || reply.length > 1500) return sendJson(res, 400, { error: 'Enter a reply of up to 1500 characters.' });
+      const list = trimInbox(jsonFile(INBOX, []), Date.now());
+      const row = list.find((x) => x && x.id === id);
+      if (!row || !/^\d{15,25}$/.test(String(row.discordId || '')))
+        return sendJson(res, 400, { error: 'No verified Discord recipient for this report.' });
+      const history = Array.isArray(row.replies) ? row.replies : [];
+      if (history.some((r) => r.state === 'pending' && Date.now() - r.at < 60000))
+        return sendJson(res, 409, { error: 'A reply is already being sent. Check the existing reply first.' });
+      for (const previous of history) if (previous.state === 'pending') previous.state = 'unconfirmed';
+      if (history.length >= 50) return sendJson(res, 400, { error: 'Reply history limit reached.' });
+      const entry = { id: crypto.randomBytes(10).toString('hex'), text: reply, by: w.name || w.id, at: Date.now(), state: 'pending' };
+      row.replies = history.concat(entry);
+      if (!putJson(INBOX, list)) return sendJson(res, 500, { error: 'Could not record the reply.' });
+      let messageId = '', error = '';
+      try { messageId = await sendInboxReply(String(row.discordId), 'Thornswood staff reply to report ' + id + ':\n' + reply, entry.id); }
+      catch (e) { error = 'Discord did not confirm delivery. Check the DM before sending again.'; }
+      const current = trimInbox(jsonFile(INBOX, []), Date.now());
+      const savedRow = current.find((x) => x && x.id === id);
+      const saved = savedRow && Array.isArray(savedRow.replies) && savedRow.replies.find((r) => r.id === entry.id);
+      if (saved) {
+        saved.state = messageId ? 'sent' : 'unconfirmed';
+        if (messageId) saved.messageId = messageId;
+        if (!putJson(INBOX, current)) return sendJson(res, 500, { error: 'Could not record the delivery outcome. Check Discord before trying again.' });
+      }
+      modLog({ did: 'inboxreply', byId: w.id, byName: w.name || w.id, whoName: id });
+      return sendJson(res, error ? 502 : 200, { ok: !error, error, inbox: current });
     }
 
     if (p === '/api/inbox' && req.method === 'PUT') {

@@ -232,7 +232,7 @@ function get(port, where) {
   const gal = await runPage('/gallery', {
     '/api/gallery/who': { signed: true, canSubmit: true, staff: false, admin: false, name: 'Ama', asked: true },
     '/api/public?galleryLimit=24': { gallery: [shot('a', 'Ama'), shot('b', 'Ama'), shot('c', 'Bo')], galleryNext: 3 },
-    '/api/gallery?offset=3': { gallery: [shot('d', 'Ama')], next: null }
+    '/api/gallery?offset=3&order=newest': { gallery: [shot('d', 'Ama')], next: null }
   });
   yes('home.js runs at /gallery in the stand-in page' + (gal.threw ? ' (' + gal.threw.message + ')' : ''), !gal.threw);
   const galHtml = String((gal.el('pagebody') || { p_innerHTML: '' }).p_innerHTML || '');
@@ -270,11 +270,11 @@ function get(port, where) {
   for (const m of HOME_CSS.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) vars[m[1]] = m[2];
   const colourOf = (v) => { const m = /var\(--([a-z0-9-]+)\)/.exec(v || ''); return m ? vars[m[1]] : (/^#[0-9a-f]{6}$/i.test(v || '') ? v : null); };
   const rule = (sel) => { const at = HOME_CSS.indexOf(sel + '{'); return at < 0 ? '' : HOME_CSS.slice(at + sel.length + 1, HOME_CSS.indexOf('}', at)); };
-  const field = rule('.gal-box .form input[type=text]');
+  const field = rule('.gal-box .form input[type=text],.gal-box .form select');
   const ph = rule('.gal-box .form input[type=text]::placeholder');
   const fg = colourOf((/(?:^|;)\s*color:\s*([^;]+)/.exec(ph) || [])[1]);
-  const bgs = [(/background:\s*([^;]+)/.exec(field) || [])[1], (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:hover')) || [])[1],
-    (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:focus')) || [])[1]].map(colourOf).filter(Boolean);
+  const bgs = [(/background:\s*([^;]+)/.exec(field) || [])[1], (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:hover,.gal-box .form select:hover')) || [])[1],
+    (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:focus,.gal-box .form select:focus')) || [])[1]].map(colourOf).filter(Boolean);
   const worst = fg && bgs.length ? Math.min.apply(null, bgs.map((b) => ratio(fg, b))) : 0;
   yes('D1 the gallery placeholder (' + fg + ') is 4.5 to 1 or more on its field at rest, hovered and focused (' + worst.toFixed(2) + ' to 1)',
     !!fg && bgs.length === 3 && worst >= 4.5);

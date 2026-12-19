@@ -197,6 +197,8 @@ function box(extra) {
   if (HELLO && HELP) {
     yes('E4 /api/hello answering 401 shows the gate (' + await helloWith(() => Promise.resolve(answer(401, { discord: true }))) + ')',
       (await helloWith(() => Promise.resolve(answer(401, { discord: true })))) === 'gate');
+    yes('E4b a hub staff identity starts the hub despite the member-only 401',
+      (await helloWith(() => Promise.resolve(answer(401, { discord: true, dev: true })))) === 'start');
     yes('E5 /api/hello answering 502, not JSON, is unreachable (' + await helloWith(() => Promise.resolve(answer(502))) + ')',
       (await helloWith(() => Promise.resolve(answer(502)))) === 'unreachable');
     yes('E6 /api/hello not answering at all is unreachable',

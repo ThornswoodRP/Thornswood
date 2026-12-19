@@ -707,9 +707,9 @@ async function join(standing, status, channel) {
       return els;
     };
     let e = say({ up: true, online: 3, max: 25 });
-    yes("with a number: '3 of 25 people in the world'", e.livetext.textContent === '3 of 25 people in the world');
+    yes("with a number: '3 in the world now · 25 seats'", e.livetext.textContent === '3 in the world now · 25 seats');
     e = say({ up: true, online: 3, max: 30 });
-    yes("with the seats the server says: '3 of 30 people in the world'", e.livetext.textContent === '3 of 30 people in the world');
+    yes("with the seats the server says: '3 in the world now · 30 seats'", e.livetext.textContent === '3 in the world now · 30 seats');
     e = say({ up: true, online: 25, max: 30, line: 1, full: true });
     yes("full for people at 25 of 30 says the rest are kept for staff (got '" + e.livetext.textContent + "')",
         e.livetext.textContent === 'The world is full, 25 of 30 people are in it and the rest of the seats are kept for staff, 1 waiting for a seat' &&

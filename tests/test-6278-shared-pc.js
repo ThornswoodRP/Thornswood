@@ -193,10 +193,10 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
         rows.filter((x) => x.id === TESTER_ID).length === 1);
     yes('a row past its 30 days goes when the file is written', !rows.some((x) => x.id === '499999999999999999'));
 
-    let r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
+    let r = await ask('GET', '/api/all', { cookie: cookieFor(OWNER_ID, 'Owner') });
     const linked = (r.json && r.json.linked) || [];
     const by = (id) => linked.find((u) => String(u.id) === id) || {};
-    yes('staff see, with each account, the others that played from one of its PCs',
+    yes('admins see, with each account, the others that played from one of its PCs',
         r.status === 200 && JSON.stringify(by(OWNER_ID).sharesPc) === JSON.stringify([LORE_ID]) &&
         JSON.stringify(by(LORE_ID).sharesPc) === JSON.stringify([OWNER_ID]) && by(TESTER_ID).sharesPc === undefined);
     yes('  and never the PC itself', JSON.stringify(linked).indexOf(rows[0].pc) < 0);

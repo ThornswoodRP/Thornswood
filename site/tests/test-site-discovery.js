@@ -101,6 +101,10 @@ async function main() {
   fs.writeFileSync(path.join(work,'data','gallery.json'),JSON.stringify(galleryRows));
   const publicData=JSON.parse((await ask(port,'/api/public?galleryLimit=24')).body);
   assert.equal(publicData.gallery.length,24);assert.equal(publicData.galleryNext,24);
+  assert.equal(publicData.gallery[0].name,'shot-74.png');
+  const ordered=JSON.parse((await ask(port,'/api/gallery?offset=24&order=newest')).body);
+  assert.equal(ordered.gallery[0].name,'shot-50.png');
+  assert.equal(ordered.gallery[23].name,'shot-27.png');
   const legacyData=JSON.parse((await ask(port,'/api/public')).body);
   assert.equal(legacyData.gallery.length,75,'existing launcher still sees every approved picture');
   assert.equal(legacyData.galleryNext,null);

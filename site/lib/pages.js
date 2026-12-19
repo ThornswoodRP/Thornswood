@@ -62,8 +62,8 @@ const DOCS = {
    every staff role's in the game, so they are on the site; its server log
    is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
-  uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff', live: 'staff'
+  uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin',
+  ledger: 'admin', live: 'staff'
 };
 
 /* The public front lives at / and needs no password. The working area moved

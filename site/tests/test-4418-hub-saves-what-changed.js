@@ -135,7 +135,7 @@ function fnSource(src, name) {
 // Whichever of these the hub has: the inbox page, its buttons and how they
 // save, the test marks' save, and the page editor, with the shared readers
 // those saves use to say why the site refused (#4187).
-const LIFTED = ['each', 'siteSaid', 'whyWords', 'notSaved', 'drawInbox', 'saveInbox', 'inboxAct', 'inboxName', 'saveResult', 'drawEdit']
+const LIFTED = ['orderControl', 'wireOrder', 'dateOrder', 'each', 'siteSaid', 'whyWords', 'notSaved', 'drawInbox', 'saveInbox', 'inboxAct', 'inboxName', 'saveResult', 'drawEdit']
   .map((n) => fnSource(HUB, n)).filter(Boolean).join('\n');
 yes('the hub has its inbox page, the test marks\' save and the page editor',
     ['drawInbox', 'saveResult', 'drawEdit'].every((n) => fnSource(HUB, n)));
@@ -180,6 +180,7 @@ async function openHub(site, who) {
   els.page = page;
   const said = [];
   const sandbox = {
+    DATE_ORDER: {inbox:'newest'},
     S: {
       at: 'tests', editing: false, me: d.me || {},
       docs: d.docs || {}, docWas: d.docWas || {},

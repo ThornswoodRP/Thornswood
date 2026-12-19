@@ -141,10 +141,12 @@ header .bar{display:flex;align-items:center;gap:26px;height:64px}
   letter-spacing:.11em;text-transform:uppercase;color:var(--page);white-space:nowrap;
   flex-shrink:0}
 .mark img{width:28px;height:28px;border-radius:6px}
-nav.top{display:flex;gap:24px;margin-left:auto;align-items:center}
+nav.top{display:flex;gap:clamp(8px,1vw,18px);margin-left:auto;align-items:center}
 nav.top a{font:400 14px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;
   color:var(--quiet)}
 nav.top a:hover{color:var(--page)}
+.nav-account{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.nav-sign-out{background:none;border:0;color:var(--gold);cursor:pointer;font:inherit;padding:8px 0}
 .enter{padding:9px 17px;border:1px solid var(--gold);border-radius:2px;
   color:var(--gold);font:600 13px/1 var(--sans);letter-spacing:.11em;
   text-transform:uppercase}
@@ -171,7 +173,7 @@ nav.top a:hover{color:var(--page)}
 @media(max-width:900px){
   .mark{font-size:15px;letter-spacing:.04em;gap:7px}
 }
-@media(max-width:1080px){
+@media(max-width:1320px){
   header .bar{gap:12px}
   .mobile-cta{display:flex;align-items:center;min-height:44px;margin-left:auto;
     padding:0 10px;border:1px solid var(--gold);font:600 13px/1 var(--sans);color:var(--gold)}
@@ -179,13 +181,16 @@ nav.top a:hover{color:var(--page)}
 }
 /* Keep anchor destinations visible below the sticky header. */
 [id]{scroll-margin-top:100px}
-@media(max-width:1080px){
+@media(max-width:1320px){
   nav.top{position:fixed;inset:calc(64px + env(safe-area-inset-top,0px)) 0 auto 0;
     flex-direction:column;align-items:stretch;gap:0;background:var(--stone);
     border-bottom:1px solid var(--edge);margin:0;padding:6px 0 14px}
   nav.top[hidden]{display:none}
   nav.top a{padding:14px 24px;font-size:15px}
   nav.top .enter{margin:10px 24px 0;text-align:center}
+  .nav-account{padding:0 24px;justify-content:space-between}
+  .nav-account a{padding-left:0}
+  nav.top{max-height:calc(100dvh - 64px);overflow-y:auto}
   .burger{display:block}
 }
 
@@ -430,6 +435,9 @@ blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
 .gal-box .form .gal-label .gal-opt{font:400 12px/1.5 var(--serif);letter-spacing:0;
   text-transform:none;color:var(--faint);margin-left:6px}
 .gal-box .form label{color:var(--page)}
+.gallery-controls{display:flex;align-items:center;gap:12px;margin:28px 0 14px;color:var(--quiet)}
+.gallery-controls label{margin-left:auto}
+.gallery-controls select{background:var(--iron);color:var(--page);border:1px solid var(--edge2);padding:8px;color-scheme:dark}
 /* Native file control stays white on Windows; hide it and paint our own. */
 .gal-box .form input[type=file]{position:absolute;width:1px;height:1px;padding:0;
   margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;opacity:0}
@@ -465,7 +473,7 @@ blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
   border-color:var(--edge2);color:var(--gold)}
 .gal-box .form .btn.gal-chosen-x:hover{border-color:var(--gold);
   background:rgba(201,162,75,.12);color:var(--gold)}
-.gal-box .form input[type=text]{width:100%;box-sizing:border-box;padding:12px 14px;
+.gal-box .form input[type=text],.gal-box .form select{width:100%;box-sizing:border-box;padding:12px 14px;
   background:var(--iron);color:var(--page);border:1px solid var(--faint);
   border-radius:2px;font:15px/1.6 var(--serif);
   -webkit-appearance:none;appearance:none;color-scheme:dark;
@@ -474,8 +482,8 @@ blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
    4.12 to 1, under the 4.5 small text needs. --quiet is 5.86 to 1 there
    and more on the --night it turns on hover and focus. */
 .gal-box .form input[type=text]::placeholder{color:var(--quiet);opacity:1}
-.gal-box .form input[type=text]:hover{border-color:var(--edge2);background:var(--night)}
-.gal-box .form input[type=text]:focus{outline:none;border-color:var(--gold);
+.gal-box .form input[type=text]:hover,.gal-box .form select:hover{border-color:var(--edge2);background:var(--night)}
+.gal-box .form input[type=text]:focus,.gal-box .form select:focus{outline:none;border-color:var(--gold);
   background:var(--night);box-shadow:0 0 0 1px rgba(201,162,75,.28)}
 .gal-box .form .gal-drop.drag{border-color:var(--gold);background:rgba(201,162,75,.1);
   box-shadow:inset 0 0 0 1px rgba(201,162,75,.28)}

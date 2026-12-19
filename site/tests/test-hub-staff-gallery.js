@@ -70,8 +70,8 @@ function yes(what, cond) {
 // ---- what the files say ----------------------------------------------------
 // Linked accounts became a staff page with #1010: every staff role bans and
 // PKs there. Sessions and the inbox stay admin.
-yes('the hub Gallery and Linked accounts pages are staff pages and the other two stay admin',
-    /uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin'/.test(SERVER));
+yes('the hub Gallery is a staff page and Linked accounts, Sessions and Inbox are admin',
+    /uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin'/.test(SERVER));
 yes('the page gate reads admin as the admin pair and staff as w.dev',
     /LEVEL\[key\] === 'admin' \? !!w\.admin/.test(SERVER) &&
     /LEVEL\[key\] === 'staff' \? !!w\.dev/.test(SERVER));
@@ -143,6 +143,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-shot.png': { orig: 'a-shot.png', by: 'Djinn', note: '', at: Date.now() },
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
+fs.writeFileSync(path.join(dir, 'data', 'inbox.json'), JSON.stringify([{ id: 'report-test', kind: 'bug', title: 'Test report', at: Date.now(), state: 'new', discordId: TESTER_ID }]));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
   { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
@@ -168,7 +169,9 @@ function stub() {
     // In the Discord with no role yet (#4878).
     member(process.env.TS_STUB_GUEST, 'Guest', [])
   ];
-  function answer(where) {
+  function answer(where, data) {
+    if (where === '/api/v10/users/@me/channels' && data.recipient_id === process.env.TS_STUB_TESTER) return { id: '828282828282828282' };
+    if (where === '/api/v10/channels/828282828282828282/messages' && data.content.includes('Staff response') && data.enforce_nonce && data.allowed_mentions.parse.length === 0) return { id: '818181818181818181' };
     // The startup check, the roles and the whole member list: the three the
     // site asks for with a bot token set.
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
@@ -189,11 +192,11 @@ function stub() {
     req.setTimeout = () => req;
     req.destroy = () => { };
     req.write = () => true;
-    req.end = () => {
+    req.end = (data) => {
       if (ended) return;
       ended = true;
       // GitHub is not asked here: the copy asks it at 127.0.0.1:1 (#5547).
-      const body = host === 'discord.com' ? answer(where) : null;
+      const body = host === 'discord.com' ? answer(where, data ? JSON.parse(data) : {}) : null;
       say((body ? 'STUBBED ' : 'OUTBOUND ') + host + where);
       setImmediate(() => {
         if (!body) { req.emit('error', new Error('the harness lets no request leave this machine')); return; }
@@ -290,14 +293,42 @@ const asJson = { 'content-type': 'application/json' };
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
 
+    r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
+    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && r.json.credits.includes('Tester'));
+    r = await ask('POST', '/api/gallery/submit?by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
+    yes('a web sender cannot claim another identity as the gallery credit', r.status === 400 && r.json.why === 'credit');
+    const testerBearer = {authorization:'Bearer ' + ticket(TESTER_ID, 'Tester')};
+    r = await ask('GET', '/api/gallery/who', testerBearer);
+    yes('launcher ticket receives the same gallery credit choices', r.status === 200 && r.json.credits[0] === 'Tester');
+    r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', testerBearer, 'bad');
+    yes('strict launcher credit rejects any other name', r.status === 400 && r.json.why === 'credit');
+    const waitingName = 'tester-waiting.png';
+    const pendingPath = path.join(dir, 'data', 'gallery-pending.json');
+    const existing = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+    existing.push({name:waitingName, discordId:TESTER_ID, by:'Tester', alt:'Scene', at:Date.now()});
+    fs.writeFileSync(pendingPath, JSON.stringify(existing));
+    fs.writeFileSync(path.join(dir, 'uploads', waitingName), 'sample');
+    r = await ask('GET', '/api/gallery/mine', testerBearer);
+    yes('launcher sees only own waiting submission', r.status === 200 && r.json.pending.length === 1 && r.json.pending[0].name === waitingName && !r.json.pending[0].discordId);
+    r = await ask('POST', '/api/gallery/withdraw', {authorization:'Bearer ' + ticket(LORE_ID, 'Lore'), ...asJson}, JSON.stringify({name:waitingName}));
+    yes('other account including staff cannot withdraw from own pending route', r.status === 404);
+    r = await ask('POST', '/api/gallery/withdraw', {...testerBearer, ...asJson}, JSON.stringify({name:waitingName}));
+    yes('owner withdraw removes waiting entry and file', r.status === 200 && !fs.existsSync(path.join(dir, 'uploads', waitingName)) &&
+      !JSON.parse(fs.readFileSync(pendingPath, 'utf8')).some(x => x.name === waitingName));
+    const reply = JSON.stringify({id:'report-test', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(LORE_ID, 'Lore') }, asJson), reply);
+    yes('ordinary staff cannot send an admin inbox reply', r.status === 403);
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(OWNER_ID, 'Owner') }, asJson), reply);
+    yes('admin reply records the stubbed Discord delivery receipt', r.status === 200 && r.json.inbox.find(x=>x.id === 'report-test').replies[0].messageId === '818181818181818181');
+
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
     const lore = r.json || {};
     yes('a Loremaster opens the hub api (' + r.status + ')', r.status === 200);
     yes('and is told the Gallery page is a staff page',
         lore.level && lore.level.uploads === 'staff');
-    yes('and that Linked accounts is a staff page too (#1010), and the other two are admin',
-        lore.level && lore.level.linked === 'staff' && lore.level.sessions === 'admin' &&
+    yes('and that Linked accounts, Sessions and Inbox are admin',
+        lore.level && lore.level.linked === 'admin' && lore.level.sessions === 'admin' &&
         lore.level.inbox === 'admin');
     yes('and is handed who the server says they are, staff and not admin',
         lore.me && lore.me.dev === true && lore.me.admin === false);
@@ -308,11 +339,12 @@ const asJson = { 'content-type': 'application/json' };
     yes('and none of the admin material either',
         Array.isArray(lore.sessions) && lore.sessions.length === 0 &&
         Array.isArray(lore.inbox) && lore.inbox.length === 0);
-    yes('but the linked accounts and the staff records, bans, PKs and notes, do come to a Loremaster (#1010)',
-        Array.isArray(lore.linked) && lore.records && typeof lore.records.bans === 'object' &&
-        typeof lore.records.pk === 'object' && typeof lore.records.notes === 'object');
+    yes('the linked accounts, bans, PKs and notes are withheld from a Loremaster',
+        Array.isArray(lore.linked) && lore.linked.length === 0 && lore.records &&
+        Object.keys(lore.records.bans).length === 0 && Object.keys(lore.records.pk).length === 0 &&
+        Object.keys(lore.records.notes).length === 0);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('and a Loremaster reads the records directly (' + r.status + ')', r.status === 200 && r.json && !!r.json.notes);
+    yes('and a Loremaster cannot read the records directly (' + r.status + ')', r.status === 403);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(TESTER_ID, 'Tester') });
     yes('a Playtester cannot read the records, notes included (' + r.status + ')', r.status === 401 || r.status === 403);
     yes('and no document or board is sent to them',

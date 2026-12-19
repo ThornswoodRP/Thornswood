@@ -200,8 +200,9 @@ class Member(object):
         self.roles = [Role(r) for r in roles]
 
 
-yes('somebody who is neither a tester nor staff is turned away',
-    'playtesters and staff' in bot.problem_refusal(Member(1, ['Member']), 1000.0))
+yes('a Member may send a problem', bot.problem_refusal(Member(1, ['Member']), 1000.0) == '')
+yes('somebody without an eligible role is turned away',
+    'Member' in bot.problem_refusal(Member(9, []), 1000.0))
 tester = Member(2, ['Playtester'])
 yes('a Playtester may', bot.problem_refusal(tester, 1000.0) == '')
 yes('staff may', bot.problem_refusal(Member(3, ['Dev']), 1000.0) == '')
@@ -218,8 +219,8 @@ yes('it is counted before the first await, so two forms at once cannot both pass
 yes('the button outlives a restart and the panel is put up at start',
     'self.add_view(ProblemPanel())' in SRC and 'await ensure_problem_panel(g)' in SRC and
     'asyncio.create_task(watch_problems())' in SRC)
-yes('in #test-findings by default, a forum, as a pinned post of its own',
-    bot.PROBLEM_CHANNEL == 'test-findings' and "await th.edit(pinned=True)" in SRC and
+yes('in #report-a-problem by default',
+    bot.PROBLEM_CHANNEL == 'report-a-problem' and "await th.edit(pinned=True)" in SRC and
     "create_thread(name='Report a problem'" in SRC)
 yes('the report watcher leaves problems to the filer, so none is said twice',
     "row.get('kind') not in ('ticket', 'problem')" in SRC)
