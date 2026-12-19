@@ -201,7 +201,7 @@ Staff.
 | Command | What it does |
 | --- | --- |
 | `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
-| `/menustaff view`, `save` | The XP and Rest tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
+| `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
 
 ## Keeping order
 

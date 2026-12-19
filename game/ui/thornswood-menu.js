@@ -496,7 +496,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -534,12 +534,13 @@
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
     if (view && view.error) elBody.appendChild(el('div', 'said no', String(view.error)));
     if (!page) { elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return; }
-    elBody.appendChild(el('p', 'lead', String(page.lead || '')));
-    if (view.changed && view.changed.at) {
+    if (!character || character.creating) elBody.appendChild(el('p', 'lead', String(page.lead || '')));
+    if ((!character || character.creating) && view.changed && view.changed.at) {
       elBody.appendChild(el('p', 'lead', 'Last saved ' + String(view.changed.at).replace('T', ' ').slice(0, 16) + ' UTC' +
         (view.changed.by ? ', by ' + String(view.changed.by) : '') + '. Every save is in the staff log.'));
     }
     var mine = typed[key] || (typed[key] = {});
+    var resetAll = false;
     var boxes = [];
     var table = el('table');
     var group = null;
@@ -554,7 +555,9 @@
       }
       var tr = el('tr');
       tr.setAttribute('data-row-key', f.key);
-      tr.appendChild(el('td', '', String(f.label)));
+      var name=el('td','',String(f.label));
+      if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
+      tr.appendChild(name);
       var td = el('td');
       var box = el('input');
       box.setAttribute('type', 'number');
@@ -562,6 +565,7 @@
       box.setAttribute('min', String(f.min)); box.setAttribute('max', String(f.max)); box.setAttribute('step', String(f.step));
       box.value = Object.prototype.hasOwnProperty.call(mine, f.key) ? mine[f.key] : fmt(f.value);
       box.oninput = function () {
+        resetAll=false;
         if (box.value !== fmt(f.value)) mine[f.key] = box.value; else delete mine[f.key];
         if (character && !character.creating) updateDirty();
       };
@@ -580,13 +584,16 @@
       var pairs = [];
       for (var i = 0; i < boxes.length; i++) {
         var f = boxes[i].f, raw = String(boxes[i].box.value || '').trim(), n = Number(raw);
+        if(character&&!character.creating&&!Object.prototype.hasOwnProperty.call(mine,f.key))continue;
         var why = (!raw || !isFinite(n)) ? String(f.label) + ' needs a number.'
           : (n < f.min || n > f.max) ? String(f.label) + ' is from ' + f.min + ' to ' + f.max + '.'
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
         if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
         pairs.push(f.key + '=' + fmt(n));
       }
-      if (!net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '))) {
+      var command=resetAll?'/menustaff reset '+key+' '+String(view.session)+' '+String(view.revision):'/menustaff save '+key+' '+String(view.session)+' '+String(view.revision)+' '+pairs.join(' ');
+      if(command.length>8000){status='Too many edits for one save. Save one group at a time.';statusKind='no';drawFoot();return;}
+      if (!net(command)) {
         status = 'Could not send the changes. Try again.'; statusKind = 'no'; drawFoot(); return;
       }
       typed[key] = {};
@@ -598,6 +605,7 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
+      resetAll=!!(character&&!character.creating);
       boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
       updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';

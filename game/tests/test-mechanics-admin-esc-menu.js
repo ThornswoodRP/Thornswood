@@ -75,6 +75,7 @@ function rig(files, journalSettings) {
   box.__thornswoodToProfile = (pid, text) => told.push({ pid, text });
   box.__thornswoodStaff = { record: function () { records.push(Array.prototype.slice.call(arguments)); } };
   box.__thornswoodSocial = { together: () => false };
+  box.__thornswoodHurt = { HURT:{bleed:{open:2}}, EXPOSED:{food:{raw:.4}}, DISEASE:{food:{lasts:30}}, MEAL_GUARD:{cooked:{mult:.5,min:20}} };
   if (journalSettings) box.__thornswoodSocial.SOCIAL = {mostJournals:12,mostPages:60,pageChars:4000};
   const fakeFs = {
     readFileSync: (f) => { if (!(f in files)) { const e = new Error('no file'); e.code = 'ENOENT'; throw e; } return files[f]; },
@@ -138,6 +139,17 @@ yes('authorized report detail uses an exact, authenticated staff number',reportC
 reportRig.box.__thornswoodCommandRoles.staff=()=>false;reportCallbacks[0][1](true,{rows:[{title:'private evidence'}]});
 yes('role removal before the report response prevents data publication',!reportRig.view(STAFF).reports);
 
+const liveNeeds=rig();
+const liveView=liveNeeds.M.viewFor(STAFF).pages.exhaustion.fields;
+yes('Needs presents only real editable values, including live drink, water warmth and cloth', ['needs.drain.drink','needs.waterSource.river.thirst','needs.wear.material.fur','needs.place.snow','needs.cost.food.spent.health','needs.disease.food.raw','needs.injury.bleed.open'].every(k=>liveView.some(f=>f.key===k&&f.live===true)));
+liveNeeds.M.command(['save','exhaustion',liveNeeds.M.state.session,'0','needs.wear.material.fur=1.2','needs.place.snow=12','needs.drain.drink=40','needs.disease.food.raw=0.2'],STAFF,ACTOR[STAFF],'Name2');
+yes('Needs settings update actual live table',liveNeeds.N.NEEDS.wear.material.fur===1.2&&liveNeeds.N.NEEDS.place.snow===12&&liveNeeds.N.NEEDS.drain.drink===40&&liveNeeds.box.__thornswoodHurt.EXPOSED.food.raw===.2);
+const restartedNeeds=rig(liveNeeds.files);
+yes('Needs settings persist through reload',restartedNeeds.N.NEEDS.wear.material.fur===1.2&&restartedNeeds.N.NEEDS.place.snow===12);
+liveNeeds.M.command(['save','exhaustion',liveNeeds.M.state.session,'1','needs.settleMinutes=0'],STAFF,ACTOR[STAFF],'Name2');
+yes('Needs settings reject unsafe zero temperature settling time',liveNeeds.M.state.revision===1&&liveNeeds.N.NEEDS.settleMinutes>0);
+liveNeeds.M.command(['reset','exhaustion',liveNeeds.M.state.session,'1'],STAFF,ACTOR[STAFF],'Name2');
+yes('Reset restores every live Needs value through the same saved revision without a giant command',liveNeeds.N.NEEDS.wear.material.fur===1&&liveNeeds.box.__thornswoodHurt.EXPOSED.food.raw===.4&&liveNeeds.M.state.revision===2);
 let r0 = null;
 if (PROG && NEEDS && MENU) {
   try { r0 = rig(); } catch (e) { console.log('  (' + (e && e.stack || e) + ')'); }
