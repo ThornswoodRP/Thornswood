@@ -530,7 +530,7 @@ function worldPeople(settings, op, profiles) {
   }
 }
 
-const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
+const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
 
 function startDeletions(dir, now) {
   const out = [];

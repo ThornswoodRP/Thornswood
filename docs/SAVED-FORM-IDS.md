@@ -52,6 +52,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
+| `thornswoodPersonalRecord` | character.ts | no form id, activity counts and hold identifiers | state |
 | `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
 | `thornswoodLaidDown` | college.ts | no form id | order |
@@ -61,6 +63,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
+| `thornswoodEventRewards` | events-register.ts | event ids, no form id | state |
+| `thornswoodEventsView` | events-register.ts | private owner view, no form id | view |
 | `thornswoodDull` | durability.ts | no form id | state |
 | `thornswoodRepairView` | durability.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPlot` | farming.ts | descriptor (the crop) | state |
