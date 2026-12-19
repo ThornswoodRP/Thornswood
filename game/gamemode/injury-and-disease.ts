@@ -227,7 +227,7 @@
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
   function downFor() { return minutesWord(DOWN.minutes); }
-  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+  function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
   /*
     THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
@@ -254,7 +254,8 @@
   function fsOf() {
     try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
   }
-  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downMinutesOk(m) { return typeof m === 'number' && Number.isFinite(m) && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downSecondsOk(s) { return Number.isSafeInteger(s) && s>=1 && s<=DOWN_MOST*60; }
   function loadDownMinutes() {
     var fs = fsOf();
     if (!fs) { return; }
@@ -267,11 +268,12 @@
     var v = null;
     try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
     var m = v && typeof v === 'object' ? v.minutes : null;
-    if (!downMinutesOk(m)) {
+    var seconds = v && typeof v === 'object' && v.seconds != null ? v.seconds : downMinutesOk(m)?m*60:null;
+    if (!downSecondsOk(seconds)) {
       hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
       return;
     }
-    DOWN.minutes = m;
+    DOWN.minutes = seconds/60;
     hlog('the down clock is', downFor(), 'from', file);
   }
   /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
@@ -280,6 +282,11 @@
     if (!downMinutesOk(m)) {
       return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
     }
+    return setDownSeconds(m*60,by);
+  }
+  function setDownSeconds(seconds, by) {
+    if (!downSecondsOk(seconds)) return {ok:false,why:'Set a duration from 1 second to 30 minutes.'};
+    var m=seconds/60;
     var fs = fsOf();
     var file = downFile();
     try {
@@ -287,7 +294,7 @@
         var dir = file.slice(0, file.lastIndexOf('/'));
         if (dir) { fs.mkdirSync(dir, { recursive: true }); }
       }
-      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, seconds: seconds, at: Date.now(), by: String(by || '').slice(0, 60) }));
     } catch (e) {
       hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
       return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
@@ -1494,8 +1501,10 @@
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
+    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
+    var trade = g.__thornswoodTrade;
+    if (trade && trade.interrupted) { trade.interrupted(actorId); }
     showDown(actorId, true);
     redraw(actorId);
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
@@ -2066,8 +2075,18 @@
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    var wounds = [], illnesses = [];
+    for (var w=0;w<rec.wounds.length;w++) {
+      var wound=rec.wounds[w], kind=wound.k, state='Healing', urgency=1;
+      if (kind==='cut'||kind==='bite') { state=wound.bleed?(wound.cloth?'Bleeding, slowed':'Bleeding'):wound.closed?'Closed':wound.bandage?'Bandaged':'Open'; urgency=wound.bleed?3:2; }
+      else if(kind==='break'){state=wound.set?'Set':wound.splint?'Splinted, not set':'Not set';urgency=wound.set?1:2;}
+      else if(kind==='burn'){state=wound.dealt>=HURT.burn.bad?'Bad burn':'Burn';urgency=wound.dealt>=HURT.burn.bad?2:1;}
+      wounds.push({kind:kind,where:wound.limb||'',state:state,urgency:urgency});
+    }
+    for (var i=0;i<rec.ills.length;i++){var illness=rec.ills[i], stage=stageOf(illness,now);if(stage==='caught')continue;illnesses.push({name:WORDS[illness.k]||illness.k,stage:stage});}
+    wounds.sort(function(a,b){return b.urgency-a.urgency;});
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
+             lines: lines(rec, now), wounds:wounds, illnesses:illnesses, rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -2534,7 +2553,7 @@
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
-    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
     minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,

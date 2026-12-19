@@ -3138,11 +3138,14 @@ function drawInbox() {
       '<div class="mid">' +
         '<div class="t">' + (n.about ? 'About ' + esc(n.about) + ': ' : '') + esc(n.title) + '</div>' +
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
+        (n.kind === 'report' && n.targetPlace ? '<div class="d">Reported character: ' + esc(n.targetPlace.cell) + ' · ' + esc((n.targetPlace.pos || []).join(', ')) + '</div>' : '') +
+        (n.kind === 'report' && Array.isArray(n.nearbyChat) && n.nearbyChat.length ? '<details><summary>Nearby text evidence</summary>' + n.nearbyChat.map(function(row){return '<p>' + esc(new Date(row.at).toLocaleTimeString()) + ' · ' + esc(row.name) + ' #' + esc(row.profile) + ' · ' + esc(row.kind) + ' · ' + esc(row.text) + '</p>';}).join('') + '</details>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
           // A problem's issue on the public board names this row by its id
           // rather than who sent it or where (#5505), so the row shows it.
           (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
+          (n.ticket === 'launcher-support' ? '  &middot;  support ticket ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +

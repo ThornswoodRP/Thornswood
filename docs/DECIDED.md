@@ -105,11 +105,9 @@ link, and the old line goes.
   rent are untouched. (dec_KeEZi5BDMZQsgiEvKPzS0Q) 12 Nov 2026,
   [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
   recorded on [#6076](https://github.com/ThornswoodRP/Thornswood/issues/6076).
-- **Stalls are fixed market stalls, claimed like property.** 22 Oct 2026,
+- **Stalls are fixed market stalls.** 22 Oct 2026,
   [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
-- **A stall sells only while its owner is there** (Patrick: "No this is an
-  RP server"). 22 Oct 2026,
-  [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
+- **A stall can sell while its keeper is away.** The hold's Steward assigns stalls and sets their weekly rent (19 Dec round seven R53 to R58).
 - **People drive the carts** that move goods between holds. 22 Oct 2026,
   [#3158](https://github.com/EvilPatrick06/Thornswood/issues/3158#issuecomment-6335273986).
 - **A shipment is lost only when people raid it**, never by chance. 22 Oct
@@ -1200,6 +1198,10 @@ issue where the card did.
 
 ### After the plan
 
+- **The first Thornswood map marker list covers public civic places and
+  public Thornswood lore sites, not private claims.**
+  (dec_oAvOcwat73XadyFIRkVLqA) 18 Dec 2026,
+  [#4796](https://github.com/ThornswoodRP/Thornswood/issues/4796#issuecomment-7861991750).
 - **A commit is authored by the person the session works for, never by an
   AI**, so only the team and Dependabot are on the Contributors list
   (q-5231-identity). 1 Nov 2026,

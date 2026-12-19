@@ -31,6 +31,23 @@ const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
   loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
+// A staff account cannot read a report naming any of its characters.
+function reportVisibleTo(row, discordId) {
+  if (!row || row.kind !== 'report') return true;
+  const targets = [Number(row.aboutProfileId)].concat(Array.isArray(row.aboutCandidates) ? row.aboutCandidates : []);
+  return !targets.some(pid => pid > 0 && accountOf(pid) === String(discordId));
+}
+function reportInboxFor(rows, discordId) {
+  return rows.filter(row => reportVisibleTo(row,discordId)).map(row => {
+    if (row && row.kind==='report' && !(Number(row.aboutProfileId)>0)) {
+      // Unresolved typed names have no known target account. Keep the report,
+      // but do not reveal the added contextual evidence through this page.
+      const plain=Object.assign({},row);delete plain.nearbyChat;delete plain.targetPlace;return plain;
+    }
+    return row;
+  });
+}
+
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
 const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
@@ -237,7 +254,7 @@ async function launcherLetIn(t, server, said, by) {
   const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
   if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
   // Banned before the guild, as at /api/play/join (#1010).
-  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st) }] };
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) }] };
   if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
     'That Discord account is not in the Thornswood Discord.' }] };
   if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
@@ -858,6 +875,71 @@ async function handle(req, res) {
     return sendJson(res, 200, { turnstile: turnstileOn() && !w.member && !w.dev ? cfg.turnstileSiteKey : '' });
   }
 
+  // Explicitly submitted diagnostic text is a private support ticket. The
+  // existing Discord ticket retention and staff inbox apply, while the
+  // bot's public report and issue-board watchers exclude this kind.
+  if (route === '/api/support/launcher' && req.method === 'POST') {
+    const connection = reportFrom(req);
+    const refuse = (no) => send(res, 429, JSON.stringify({ error: no.error }), null,
+                                { 'Retry-After': String(no.wait) });
+    // Only the header may contain a launcher token at this new endpoint.
+    if (url.searchParams.has('ticket')) return sendJson(res, 400, { error: 'Send the ticket in the Authorization header.' });
+    const header = String(req.headers.authorization || '');
+    const sender = await gallerySender(req, new URL(route, url.origin), header ? {} : w,
+      'Sign in with Discord to send a private support ticket.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId || (header === '' && w.banned)) return sendJson(res, 403, { error: 'Sign in with a permitted Discord account first.' });
+    const account = 'acct:' + sender.discordId;
+    let o;
+    try { o = await bodyObject(req, 50000, PLAY_BODY_MS); }
+    catch (e) {
+      passBodyFailure(e);
+      return sendJson(res, 400, { error: REPORT_UNREAD });
+    }
+    if (!o || o.consent !== true || typeof o.subject !== 'string' || typeof o.details !== 'string') {
+      return sendJson(res, 400, { error: 'Review the diagnostic text and agree to send it to staff.' });
+    }
+    // Keep diagnostic lines useful while dropping commonly logged secrets.
+    // Do not echo the report in a response or record the body in a log.
+    const clean = (text, limit) => text.replace(/[^\S\n]+/g, ' ')
+      .replace(/[\p{Cf}\p{Cc}]/gu, (c) => c === '\n' ? '\n' : '')
+      .replace(/(?:tk1|jp1|v1|v2)\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,5}/g, '[redacted]')
+      .replace(/(?:[A-Za-z0-9_-]{20,}\.){2}[A-Za-z0-9_-]{15,}/g, '[redacted]')
+      .replace(/(?:https?:\/\/[^\s]+\b(?:token|ticket|key|code|secret|password|auth)=[^\s]+)/gi, '[redacted link]')
+      .replace(/^.*\b(?:authorization|cookie|password|passwd|access[_ -]?token|refresh[_ -]?token|api[_ -]?key|client[_ -]?secret|bot[_ -]?token|nexus[_ -]?key|x-thornswood-key|passkey|private[_ -]?key|secret)\s*[:=].*$/gim, '[redacted credential line]')
+      .replace(/\b[A-Fa-f0-9]{40,}\b/g, '[redacted long value]')
+      .replace(/([A-Za-z]:[\\/]{1,2}Users[\\/]{1,2})[^\\/:*?"<>|\r\n]+(?=[\\/])/gi, '$1[local user]')
+      .replace(/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z ]+ )?PRIVATE KEY-----|$)/g, '[redacted private key]')
+      .trim().slice(0, limit);
+    const title = reportLine(clean(o.subject, 200), 200);
+    const detail = clean(o.details, 8000);
+    if (!title || !detail) return sendJson(res, 400, { error: 'Enter a subject and review the support details.' });
+    // All admission and persistence below is synchronous. A duplicate retry
+    // for the same authenticated account returns the receipt already saved.
+    const items = jsonFile(INBOX, []);
+    if (!Array.isArray(items)) return sendJson(res, 500, { error: REPORT_UNSAVED });
+    const now = Date.now();
+    const prior = sender.discordId && items.find(row => row && row.kind === 'ticket' &&
+      row.ticket === 'launcher-support' && row.discordId === sender.discordId &&
+      row.title === title && row.detail === detail && row.at > now - 5 * 60000);
+    if (prior) return sendJson(res, 200, { ok: true, id: prior.id });
+    const late = reportRefusal(connection, now);
+    if (late) return refuse(late);
+    const mine = reportRefusal(account, now, 'your account');
+    if (mine) return refuse(mine);
+    const row = {
+      id: 'i' + now.toString(36) + crypto.randomBytes(8).toString('hex'),
+      kind: 'ticket', ticket: 'launcher-support', title, detail,
+      by: reportLine(sender.name, 60), discordId: String(sender.discordId || ''),
+      at: now, state: 'new', from: 'private launcher support'
+    };
+    items.unshift(row);
+    if (!putJson(INBOX, trimInbox(items))) return sendJson(res, 500, { error: REPORT_UNSAVED });
+    reportTaken(connection, now);
+    reportTaken(account, now);
+    return sendJson(res, 200, { ok: true, id: row.id });
+  }
+
   if (route === '/api/report' && req.method === 'POST') {
     const sender = reportFrom(req);
     const refuse = (no) => send(res, 429, JSON.stringify({ error: no.error }), null,
@@ -1043,7 +1125,7 @@ async function handle(req, res) {
       return sendJson(res, 401, { error: 'no' });
     }
     let o;
-    try { o = await bodyObject(req, 8000); }
+    try { o = await bodyObject(req, 32768); }
     catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
     const dev = route.indexOf('/dev/') === 0;
     const kind = o.kind === 'report' ? 'report' : (o.kind === 'help' ? 'help' : (o.kind === 'problem' ? 'problem' : ''));
@@ -1070,6 +1152,12 @@ async function handle(req, res) {
     const cell = String(o.cell || '').slice(0, 120);
     const pos = (Array.isArray(o.pos) ? o.pos : []).slice(0, 3).map((n) => Math.round((Number(n) || 0) * 10) / 10);
     const aboutPid = Number(o.aboutProfileId) || 0;
+    const reportContext = kind === 'report' ? {
+      aboutCandidates: (Array.isArray(o.aboutCandidates)?o.aboutCandidates:[]).filter(n=>Number.isSafeInteger(n)&&n>0).slice(0,100),
+      nearbyChat: (Array.isArray(o.reportChat) ? o.reportChat : []).filter(row => row && Number.isSafeInteger(row.profile) && row.profile>0 && Number.isFinite(row.at) && row.at>=now-130000 && row.at<=now+5000).slice(-20).map(row => ({at:row.at,profile:row.profile,name:reportLine(row.name,60),kind:reportLine(row.kind,20),text:reportLine(row.text,400)})),
+      targetPlace: o.targetPlace && Array.isArray(o.targetPlace.pos) && o.targetPlace.pos.length===3 && o.targetPlace.pos.every(Number.isFinite) ? {cell:reportLine(o.targetPlace.cell,120),pos:o.targetPlace.pos.map(n=>Math.round(n*10)/10)} : null
+    } : {};
+
     // Report a problem (#3155): the account holding the profile, and the
     // session its launcher has open, whose logs arrive when the game closes.
     // The bot files it on the board from here.
@@ -1098,7 +1186,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {}));
+    }, problem || {},reportContext));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1127,6 +1215,45 @@ async function handle(req, res) {
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
+  const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
+  if(gameReports && req.method==='POST') {
+    if(!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey)))return sendJson(res,401,{error:'no'});
+    let o;try{o=await bodyObject(req,4096);}catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const pid=Number(o.byProfileId), staffId=accountOf(pid);
+    if(!staffId)return sendJson(res,403,{error:'unlinked staff character'});
+    const permission=await standing(staffId);
+    if(permission.lookupFailed)return sendJson(res,503,{error:'could not confirm staff role'});
+    if(!permission.dev||permission.banned)return sendJson(res,403,{error:'staff only'});
+    const serverSource=gameReports[1]?'in game on the dev server':'in game';
+    const list=trimInbox(jsonFile(INBOX,[]),Date.now());
+    const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
+    const act=String(o.act||'view'), id=String(o.id||'');
+    if(!['view','detail','claim','close','reply'].includes(act))return sendJson(res,400,{error:'unknown action'});
+    let reply=null;
+    if(act!=='view'&&act!=='detail') {
+      const row=list.find(r=>r.id===id&&visible(r));
+      if(!row)return sendJson(res,404,{error:'report unavailable'});
+      if(row.state==='not doing this'||row.state==='closed')return sendJson(res,409,{error:'report closed'});
+      if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
+      const currentRevision=Number(row.revision)||0;
+      if(Number(o.revision)!==currentRevision)return sendJson(res,409,{error:'report changed; refresh'});
+      const text=reportLine(o.text,300);
+      if(act==='reply'&&!text)return sendJson(res,400,{error:'reply is required'});
+      if(act==='claim'){row.claimedById=staffId;row.claimedBy=permission.name||'Staff';row.state='taken';}
+      if(act==='close'){row.state='closed';row.closedBy=permission.name||'Staff';}
+      if(act==='reply') {
+        row.replies=(Array.isArray(row.replies)?row.replies:[]).concat([{by:permission.name||'Staff',text,at:Date.now()}]).slice(-20);
+        reply={profile:Number(row.profileId),text,report:row.id};
+      }
+      row.revision=currentRevision+1;
+      if(!putJson(INBOX,list))return sendJson(res,500,{error:'report could not be saved'});
+      modLog({did:'gameReport'+act,byId:staffId,byName:permission.name||'Staff',whoName:row.id});
+    }
+    const rows=list.filter(visible).slice(0,25).map(row=>({id:row.id,kind:row.kind,state:row.state||'new',at:row.at,
+      name:row.by,profile:row.profileId,title:row.title,target:row.about||'',targetProfile:row.aboutProfileId||0,cell:row.cell||'',pos:row.pos||[],targetPlace:row.targetPlace||null,nearbyChat:row.id===id?(row.nearbyChat||[]).slice(-20):[],claimedBy:row.claimedBy||'',owned:row.claimedById===staffId,revision:Number(row.revision)||0,replies:row.id===id?(row.replies||[]).slice(-20):[]}));
+    return sendJson(res,200,{ok:true,rows,reply});
+  }
+
   const staffGame = /^(\/dev)?\/api\/staff\/game\/(ban|unban|banaccount|unbanaccount|pk|unpk|note)$/.exec(route);
   if (staffGame && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
@@ -1815,6 +1942,18 @@ async function handle(req, res) {
     path and the single-file path stay the same. A short queue serialises the
     pending.json write so two rapid submits cannot drop an entry.
   */
+  function galleryCredits(id, name) {
+    if (!id) return [];
+    const row = jsonFile(LINKED, {})[id];
+    const roster = jsonFile(ROSTER, { who: {} });
+    const names = ['main', 'dev'].flatMap((server) => {
+      const book = (roster.books || {})[server] || roster.who || {};
+      return chars.doorIds(row, server).map((pid) => (book[pid] || {}).name);
+    });
+    return [...new Set([name, ...names]
+      .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
+  }
+
   if (p === '/api/gallery/submit' && req.method === 'POST') {
     // Who is asking. A hub member, or a launcher ticket verified the way the
     // door verifies it: read it, ask Discord for the standing, and hold it to
@@ -1847,7 +1986,16 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const by = (url.searchParams.get('by') || '').slice(0, 40);
+    const strictCredit = url.searchParams.get('credit') === '1';
+    let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
+    if (discordId && strictCredit) {
+      const credits = galleryCredits(discordId, who.name);
+      if (!by) by = credits[0] || '';
+      if (!credits.includes(by)) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, why: 'credit', error: 'Choose your Discord name or one of your characters.' });
+      }
+    }
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
@@ -2050,7 +2198,7 @@ async function handle(req, res) {
       if (srcset) already.srcset = srcset;
       if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt, at: (hit && Number(hit.at)) || Date.now() };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
@@ -2095,6 +2243,12 @@ async function handle(req, res) {
      shows under "about a person": /api/report's own words (#1097), and
      personInvite the Discord's invite when the account is not in it (#4937). */
   if (p === '/api/gallery/who' && req.method === 'GET') {
+    if (ticketOffered(req, url)) {
+      const sender = await gallerySender(req, url, w, 'Sign in first.');
+      if (!sender.ok) return sendJson(res, sender.code, sender.body);
+      return sendJson(res, 200, { signed: true, canSubmit: true, staff: sender.dev, name: sender.name,
+        credits: galleryCredits(sender.discordId, sender.name) });
+    }
     const no = personReportRefusal(w);
     return sendJson(res, 200, {
       signed: !!(w.id || w.member),
@@ -2102,10 +2256,57 @@ async function handle(req, res) {
       staff: !!w.dev,
       admin: !!w.admin,
       name: w.name || '',
+      credits: (w.play || w.member) ? galleryCredits(w.id, w.name) : [],
       asked: !(w.id && w.lookupFailed),
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
       personInvite: no && no.invite ? no.invite : ''
+    });
+  }
+
+  // A sender can read and withdraw only their own waiting submissions.
+  if ((p === '/api/gallery/mine' && req.method === 'GET') ||
+      (p === '/api/gallery/withdraw' && req.method === 'POST')) {
+    const sender = await gallerySender(req, url, w, 'Sign in first.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId) return sendJson(res, 403, { error: 'Sign in with Discord first.' });
+    let name = '';
+    if (p === '/api/gallery/withdraw') {
+      let o;
+      try { o = await bodyObject(req, 8192); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      name = String(o.name || '');
+      if (!submissionName(name)) return sendJson(res, 400, { error: 'Invalid submission name.' });
+    }
+    return withGalleryPending(() => {
+      const pending = jsonFile(GPENDING, fs.existsSync(GPENDING) ? null : []);
+      const gallery = jsonFile(GALLERY, fs.existsSync(GALLERY) ? null : []);
+      const notes = jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {});
+      if (!Array.isArray(pending) || !Array.isArray(gallery) || !notes || Array.isArray(notes))
+        return sendJson(res, 503, { error: 'Gallery records unavailable.' });
+      const approved = (n) => gallery.some((g) => g.name === n);
+      const own = (g) => g && String(g.discordId || '') === sender.discordId && !approved(g.name);
+      if (!name) {
+        return sendJson(res, 200, { pending: pending.filter(own).filter((g) =>
+          !(notes[g.name] && notes[g.name].removed)).map((g) =>
+          ({ name: g.name, by: g.by, note: g.note, alt: g.alt, at: g.at, copies: pendingCopies(g) })) });
+      }
+      const hit = pending.find((g) => g && g.name === name);
+      if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
+      const noteMap = new Map(Object.entries(notes));
+      const old = noteMap.get(name) || {};
+      if (old.discordId && String(old.discordId) !== sender.discordId)
+        return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
+      noteMap.set(name, { ...old, discordId: sender.discordId, removed: old.removed || Date.now() });
+      if (!putJson(UPMETA, Object.fromEntries(noteMap))) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
+        return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
+      const gone = deleteUpload(name);
+      if (gone.ok) {
+        noteMap.delete(name);
+        if (!putJson(UPMETA, Object.fromEntries(noteMap))) retentionSay('gallery', { event: 'note-write-failed', file: name });
+      }
+      return sendJson(res, 200, { ok: true, name });
     });
   }
 
@@ -2396,7 +2597,7 @@ async function handle(req, res) {
     // Banned before the guild (#1010): a staff ban answers from the file and
     // says nothing about the guild, so asked the other way round a banned
     // account was told it was not in the Discord.
-    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.inGuild) return sendJson(res, 403, { ok:false, why:'guild', message:
       'That Discord account is not in the Thornswood Discord.',
       invite: cfg.discord.invite || '' });
@@ -3163,7 +3364,9 @@ async function handle(req, res) {
       // many characters the account may have, which the game reads for the
       // starting purse, paid to as many of the account's characters as it has
       // slots, forgotten ones counted (#4670, #8982).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
+        roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],
+        patron: ['Sweetroll Thief', 'Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker'].find((r) => Array.isArray(st.roles) && st.roles.includes(r)) || '' });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
@@ -3480,7 +3683,9 @@ async function handle(req, res) {
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
     return sendJson(res, st.play && !st.banned ? 200 : 403, {
       ok: st.play && !st.banned, id: st.id, name: st.name || t.n,
-      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles
+      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles,
+      ...(st.banned ? { why: 'banned', message: accountBanned(st) } : {}),
+      ...(st.banned && st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {})
     });
   }
 
@@ -3515,7 +3720,7 @@ async function handle(req, res) {
       'This copy is not linked to a Discord account yet.' });
     const st = await within(standingCached(d), by - Date.now(), () => standingLate(d));
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message: notAcceptedYet() });
 
     const now = Date.now();
@@ -3562,7 +3767,7 @@ async function handle(req, res) {
     if (!d) return sendJson(res, 401, { ok: false, why: 'link', message:
       'This copy is not linked to a Discord account yet.' });
     const st = await standingCached(d);
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     const all = jsonFile(SETTINGS, {}) || {};
     const have = all[d] || {};
     if (String(o.op || '') === 'get') {
@@ -3618,7 +3823,7 @@ async function handle(req, res) {
         linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
         records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
-        inbox: w.admin ? trimInbox(jsonFile(INBOX, []), Date.now()) : []
+        inbox: w.admin ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }
 
@@ -4054,8 +4259,8 @@ async function handle(req, res) {
       // past it is not written back.
       const list = trimInbox(jsonFile(INBOX, []), Date.now());
       const at = list.findIndex((x) => x && x.id === id);
-      if (at < 0) {
-        return sendJson(res, 404, { error: 'gone', inbox: list,
+      if (at < 0 || !reportVisibleTo(list[at],w.id)) {
+        return sendJson(res, 404, { error: 'gone', inbox: reportInboxFor(list,w.id),
           message: 'That one is no longer in the inbox. It was deleted, aged out, or taken out by a deletion request.' });
       }
       const priorState = list[at].state;
@@ -4065,7 +4270,7 @@ async function handle(req, res) {
       if (act === 'delete' || priorState !== list[at].state) {
         modLog({ did: 'inbox' + act, byId: w.id, byName: w.name || w.id, whoName: id });
       }
-      return sendJson(res, 200, { ok: true, inbox: trimInbox(list, Date.now()) });
+      return sendJson(res, 200, { ok: true, inbox: reportInboxFor(trimInbox(list, Date.now()),w.id) });
     }
 
     return sendJson(res, 404, { error: 'no such endpoint' });

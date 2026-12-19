@@ -55,6 +55,7 @@ _MOD_DID = {
     'unfreeze': 'let %s move again',
     'bring': 'brought %s to them',
     'goto': 'went to %s',
+    'boardmove': 'moved the notice board in %s',
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
@@ -117,6 +118,9 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    'resetprogression': 'reset progression settings for %s',
+    'shiproutes': 'confirmed changes to the ship routes',
+    'cartroads': 'confirmed changes to the cart roads',
     # Staff on Who is down, the Office tab of the Esc menu (#6409): the why says where
     # the person lay, and for a held or run clock the time it had; the
     # downed minutes name nobody, and the why says from what to what.
@@ -128,6 +132,7 @@ _MOD_DID = {
     # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
     # package, 14 Dec 2026): names nobody, and the why lists each change.
     'settings': 'changed the game settings',
+    'furniture': 'changed furniture rules',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',

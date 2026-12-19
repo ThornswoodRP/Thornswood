@@ -17,11 +17,10 @@
                     is told to type them (Patrick, 4 Oct: no chat commands
                     for what people do).
 
-  WHAT IT SHOWS IS WHAT THE SERVER SENT. A free stall offers Claim. Its
+  WHAT IT SHOWS IS WHAT THE SERVER SENT. A free stall is assigned by the hold Steward. Its
   keeper lays out what they carry at a price, in gold or in goods, changes a
   price, takes goods back and lets the stall go. Anybody else sees the wares
-  and buys while the keeper is there (Patrick, 22 Oct: a stall sells only
-  while its keeper is there). A steward of the hold, or staff, also gets End
+  and buys while the keeper is away or present. A steward of the hold, or staff, also gets End
   this claim. The server decides who sees what; this page draws it.
 */
 (function () {
@@ -31,6 +30,8 @@
   var data = null;
   var shown = false;
   var root = null;
+  var tab = 'wares';
+  var clock = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'stall:' + what); }
@@ -62,9 +63,9 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:680px;max-width:calc(100vw - 48px);height:640px;',
+    '#' + ID + ' .panel{width:860px;max-width:calc(100vw - 48px);height:640px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
+    '  background:#18140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:-6px;box-shadow:0 24px 80px rgba(0,0,0,.7)}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
@@ -85,6 +86,8 @@
     '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
     '#' + ID + ' button[disabled]{opacity:.45;cursor:default}',
     '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
+    '#' + ID + ' .tabs{display:flex;gap:7px;margin:12px 0}',
+    '#' + ID + ' .tabs .selected{background:#534127;color:#f3d596}',
     '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
     '#' + ID + ' .said{border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);padding:8px 10px;margin:10px 0}',
     '#' + ID + ' input{font-family:inherit;font-size:16px;color:#d9cfb4;background:rgba(0,0,0,.25);',
@@ -153,10 +156,16 @@
 
     if (d.free) {
       out += '<h3>A free stall</h3>';
-      out += '<div class="line"><button class="go" data-do="claim">Claim this stall</button></div>';
-      out += '<div class="note">Claiming costs nothing. You lay out what you sell and name each price, ' +
-        'in gold or in goods, and the stall sells only while you are here.</div>';
+      out += '<div class="note">Given by the Steward.</div>';
     } else if (d.mine) {
+      out += '<div class="tabs"><button data-do="tab" data-tab="wares" class="'+(tab==='wares'?'selected':'')+'">On your stall</button><button data-do="tab" data-tab="visitors" class="'+(tab==='visitors'?'selected':'')+'">Visitors and sales</button><button data-do="tab" data-tab="rent" class="'+(tab==='rent'?'selected':'')+'">The stall</button></div>';
+      if (tab === 'visitors') {
+        (d.activity || []).slice().reverse().forEach(function (a) { out += '<div class="row"><span class="nm">'+esc(a.name)+' · '+esc(a.text)+'</span><span>'+esc(new Date(a.at).toLocaleString())+'</span></div>'; });
+        if (!(d.activity || []).length) { out += '<p class="none">No visits or sales yet.</p>'; }
+      } else if (tab === 'rent') {
+        out += '<h3>The stall</h3><div class="note">Given by '+esc(d.givenBy||'the Steward (name unavailable)')+'</div><div class="row">Rent '+esc(d.rent || 0)+' gold a week<span class="nm" data-clock></span>'+(d.rent ? '<button data-do="payrent">Pay rent</button>' : '')+'</div>';
+        out += '<button data-do="letgo">Let the stall go</button>';
+      } else {
       out += '<h3>On your stall (' + esc(String(lines.length)) + ' of ' + esc(String(d.max || 24)) + ' lines)</h3>';
       if (!lines.length) { out += '<div class="none">Nothing laid out.</div>'; }
       var found = d.found || [];
@@ -191,23 +200,22 @@
         'instead of gold.</div>';
       out += '<h3>The stall</h3>';
       out += '<div class="line"><button data-do="letgo">Let the stall go</button></div>';
-      out += '<div class="note">Your stall sells only while you are here. Being here keeps it yours; ' +
+      out += '<div class="note">Your stall can sell while you are away. Being here keeps it yours; ' +
         'it lapses after ' + esc(String(d.lapseDays || 14)) + ' days away, and what is on it goes to the ' +
         'hold\'s drop box for you, as it does when you let it go.</div>';
+      }
     } else {
       out += '<h3>The wares</h3>';
       if (!lines.length) { out += '<div class="none">Nothing laid out.</div>'; }
       for (var j = 0; j < lines.length; j++) {
         var w = lines[j];
         out += '<div class="row" data-row-key="line:' + esc(w.n) + '"><span class="nm">' + esc(w.count > 1 ? w.count + ' ' : '') + esc(w.what) +
-          ', ' + esc(w.words) + ' a piece</span><span class="tools">' +
+          ', ' + esc(w.words) + ' a piece' + (w.price && w.price.goods ? ' · You carry ' + esc(w.carried || 0) : '') + '</span><span class="tools">' +
           (w.count > 1 ? '<input class="n" id="' + ID + '-buy-' + esc(w.n) + '" aria-label="Count to buy" placeholder="1">' : '') +
-          '<button class="go" data-do="buy" data-n="' + esc(w.n) + '"' + (d.keeperHere ? '' : ' disabled') + '>Buy</button>' +
+          '<button class="go" data-do="buy" data-n="' + esc(w.n) + '"' + '' + '>Buy</button>' +
           '</span></div>';
       }
-      out += '<div class="note">' + (d.keeperHere
-        ? 'You carry ' + esc(String(d.packGold || 0)) + ' gold. What you pay goes to the keeper.'
-        : 'The keeper is not at the stall, so nothing is sold until they are.') + '</div>';
+      out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold. What you pay goes to the keeper.</div>';
       if (d.officer) {
         out += '<h3>For the hold</h3>';
         out += '<div class="line"><button data-do="end">End this claim</button></div>';
@@ -216,8 +224,13 @@
       }
     }
 
+    if (d.steward) {
+      out += '<h3>Steward</h3><div class="line"><input id="'+ID+'-rent" class="n" type="number" min="0" value="'+esc(d.rent || 0)+'" aria-label="Weekly gold rent"><button data-do="setrent">Set rent</button></div>';
+      if (d.free) { out += '<div class="line"><input id="'+ID+'-who" aria-label="Character name" placeholder="Character name"><button data-do="give">Give</button></div>'; }
+    }
     // In place, so what is being typed and its focus outlast the update (#4475).
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, (d.place || '') + (d.free ? ' free' : d.mine ? ' mine' : ' wares')); } else { body.innerHTML = out; }
+    tick();
     var buttons = body.querySelectorAll('button[data-do]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onDo; }
   }
@@ -225,7 +238,10 @@
   function onDo() {
     var verb = this.getAttribute('data-do');
     var n = num(this.getAttribute('data-n'));
-    if (verb === 'claim' || verb === 'letgo' || verb === 'end') { net('/stall ' + verb); return; }
+    if (verb === 'tab') { tab = this.getAttribute('data-tab'); draw(); return; }
+    if (verb === 'give') { var who = field(ID+'-who'); if (who && !/[\r\n]/.test(who)) net('/stall give '+who); return; }
+    if (verb === 'setrent') { var rent = field(ID+'-rent'); if (/^\d+$/.test(rent)) net('/stall rent '+rent); return; }
+    if (verb === 'payrent' || verb === 'letgo' || verb === 'end') { net('/stall ' + verb); return; }
     if (verb === 'find') {
       var words = field(ID + '-find').replace(/\s+/g, ' ').trim();
       if (words) { net('/stall find ' + words); }
@@ -253,6 +269,13 @@
     }
   }
 
+  function tick() {
+    if (!root || !data) { return; }
+    var item = root.querySelector('[data-clock]');
+    if (!item || !data.rent) { return; }
+    var seconds = Math.max(0, Math.ceil((Number(data.due) - Date.now()) / 1000));
+    item.textContent = seconds ? 'Due in '+ Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s' : 'Rent due';
+  }
   function open() {
     build();
     if (shown) { draw(); return; }
@@ -260,13 +283,16 @@
     root.className = 'on';
     draw();
     tell('opened');
+    clock = setInterval(tick, 1000);
   }
 
-  function close() {
+  function close(fromServer) {
     if (!shown) { return; }
     shown = false;
+    if (clock) { clearInterval(clock); clock = null; }
+    tab = 'wares';
     if (root) { root.className = ''; }
-    net('/stall close');
+    if (!fromServer) { net('/stall close'); }
     tell('closed');
   }
 
@@ -280,9 +306,10 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      if (d && d.refresh && (!shown || !data || data.id !== d.id)) { return; }
       data = d || null;
       if (!data || data.open === false) {
-        if (shown) { shown = false; if (root) { root.className = ''; } tell('closed'); }
+        close(true);
         return;
       }
       if (data.open) { open(); return; }

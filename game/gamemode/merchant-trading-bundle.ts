@@ -68,7 +68,8 @@ function goods(value) {
  return integer(value.reduce((sum,row)=>sum+row.count*row.unit,0),0,MAX_GOLD);
 }
 function cooldownAt(value){return Array.isArray(value)?value[0]:value;}
-function cooldownWait(value){return Array.isArray(value)?value[1]*3600000:WAIT;}
+function cooldownWait(value){return Array.isArray(value)?value.length===3?value[1]*1000:value[1]*3600000:WAIT;}
+function abandonedCooldown(value){return Array.isArray(value)&&value.length===3&&value[2]==='left';}
 function read(raw) {
  if(raw===undefined)return empty();
  function bad(){throw Error('Saved commission promises cannot be verified.');}
@@ -89,7 +90,8 @@ function read(raw) {
  }
  for(const name of Object.keys(raw.cool)) {
   const stamp=raw.cool[name],bundle=Array.isArray(stamp);
-  if(!keyParts(name)||bundle&&(raw.v!==2||stamp.length!==2||!owns(stamp,0)||!owns(stamp,1)||!CADENCES.includes(stamp[1]))||
+  if(!keyParts(name)||bundle&&(raw.v!==2||!owns(stamp,0)||!owns(stamp,1)||
+    !(stamp.length===2&&CADENCES.includes(stamp[1])||abandonedCooldown(stamp)&&integer(stamp[1],1,604800)))||
     !integer(cooldownAt(stamp),1))bad();
  }
  return copy(raw);
@@ -132,17 +134,19 @@ function reserve(raw,human,id,terms,at) {
  read(next);
  return {ok:true,next,token};
 }
-function close(raw,human,id,token,at,pay) {
+function close(raw,human,id,token,at,pay,leaveSeconds=0) {
+ if(!integer(leaveSeconds,0,604800))return {ok:false,why:'request'};
  const next=prepare(raw,at),name=key(human,id),row=name&&next.held[name];
  if(!row||!integer(token,1)||row.token!==token)return {ok:false,why:'session'};
  if(at<row.at)return {ok:false,why:'time'};
  if(pay&&Object.keys(next.cool).length>=MAX_COOL)return {ok:false,why:'capacity'};
  delete next.held[name];
  if(pay)next.cool[name]=owns(row,'goods')?[at,row.hours]:at;
+ else if(leaveSeconds){next.v=2;next.cool[name]=[at,leaveSeconds,'left'];}
  return {ok:true,next,gold:pay?row.gold:0,terms:row};
 }
-module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,
- cancel:(raw,human,id,token,at)=>close(raw,human,id,token,at,false),
+module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,abandonedCooldown,
+ cancel:(raw,human,id,token,at,leaveSeconds)=>close(raw,human,id,token,at,false,leaveSeconds),
  finish:(raw,human,id,token,at)=>close(raw,human,id,token,at,true)};
 return module.exports;})();
 const MERCHANT_SETTLEMENT = (function () { const module = {exports:{}};
@@ -817,7 +821,7 @@ function createSettlement(deps) {
         !Number.isSafeInteger(action.at)||action.at<=0||action.at>now())throw new Error('Commission metadata action cannot be verified.');
       var changed=action.kind==='reserve'?
         COMMISSION_STATE.reserve(state.commissions,human,action.job,action.terms,action.at):
-        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at);
+        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at,action.leaveSeconds);
       if(!changed.ok||!equal(canonical(changed.next),canonical(next.commissions)))
         throw new Error('Commission metadata transition cannot be verified.');
       return save(id,state,next,undefined,caller);
@@ -1240,6 +1244,7 @@ function createCommissions(deps) {
     goods:row.deliveryVersion===2?(row.goods.map((part,i)=>({count:part.count,name:quote?quote.goods[i].item.name:part.itemDesc}))):undefined,
     quoteToken:row.deliveryVersion===2&&quote&&!original?quote.argument:null,
     quotedUnit:row.deliveryVersion!==2&&quote?quote.goods[0].unit:null,token:original?original.token:null,waiting:waiting,
+    waitUntil:cooldown?STATE.cooldownWait(last)+STATE.cooldownAt(last):0,left:STATE.abandonedCooldown(last),
     waitMinutes:cooldown?Math.ceil((STATE.cooldownWait(last)-at+STATE.cooldownAt(last))/60000):0,
     canTake:!open&&!reason,canReturn:open&&!waiting&&ready&&enough,canAbandon:open&&!waiting&&ready});
   }
@@ -1291,9 +1296,9 @@ function createCommissions(deps) {
   const held=jobs.held[key];
   if(!held||held.token!==number)return {ok:false,why:'session'};
   if(verb==='abandon') {
-   const at=now(),released=STATE.cancel(jobs,human,id,number,at);if(!released.ok)return released;
+   const at=now(),leaveSeconds=typeof deps.leaveSeconds==='function'?deps.leaveSeconds():0,released=STATE.cancel(jobs,human,id,number,at,leaveSeconds);if(!released.ok)return released;
    const saved=deps.settlement.changeCommissions(merchant,state,Object.assign({},state,{commissions:released.next}),human,()=>current(false),
-     {kind:'cancel',job:id,token:number,at});
+     {kind:'cancel',job:id,token:number,at,leaveSeconds});
    return {ok:!!saved,why:saved?'':'session'};
   }
   if(verb!=='return')return {ok:false,why:'request'};
@@ -1654,7 +1659,7 @@ function createKillContracts(deps) {
           !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
       sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
-        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);if(!row.position)row.position=kept[3].slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -1678,7 +1683,7 @@ function createKillContracts(deps) {
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
       sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
+        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -2400,6 +2405,16 @@ function reserve(raw, key, amount, now) {
   next.held[key] = {gold: amount, at: now, token: token};
   return {ok: true, next: next, token: token};
 }
+function resize(raw, key, token, amount, now) {
+  if (!id(key) || !integer(token, 1) || !gold(amount)) return {ok: false, why: 'request'};
+  var result = prepare(raw, now);
+  if (!result.ok) return result;
+  var next = result.next, row = next.held[key];
+  if (!row || row.token !== token) return {ok: false, why: 'reservation'};
+  if (inspect(next, now).availableGold + row.gold < amount) return {ok: false, why: 'allowance'};
+  row.gold = amount;
+  return {ok: true, next: next};
+}
 function close(raw, key, token, now, pay) {
   if (!id(key) || !integer(token, 1)) return {ok: false, why: 'request'};
   var result = prepare(raw, now);
@@ -2410,7 +2425,7 @@ function close(raw, key, token, now, pay) {
   if (pay) next.paid.push([now, row.gold]);
   return {ok: true, next: next, gold: pay ? row.gold : 0};
 }
-module.exports = Object.freeze({reserve: reserve, inspect: inspect,
+module.exports = Object.freeze({reserve: reserve, inspect: inspect, resize: resize,
   complete: function(raw, key, token, now) { return close(raw, key, token, now, true); },
   cancel: function(raw, key, token, now) { return close(raw, key, token, now, false); }});
 return module.exports;})();
@@ -2649,7 +2664,8 @@ function createMerchantTrading(deps) {
   var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
-    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now});
+    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now,
+    leaveSeconds:function(){var quests=typeof deps.quests==='function'&&deps.quests();return quests&&quests.leaveSeconds?quests.leaveSeconds():0;}});
 
   /*
     What a piece that is not the plain one is, in words, for the line that
@@ -2884,7 +2900,7 @@ function createMerchantTrading(deps) {
       var pay = offers[k].buy * SUPPLY_COUNT;
       var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName)) : 0;
       var ready = !!owns && canTrade && availablePurse >= pay && (!last || at - last >= SUPPLY_WAIT);
-      supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, ready: ready });
+      supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, carried: offers[k].carried, ready: ready, waitUntil: last && last + SUPPLY_WAIT > at ? last + SUPPLY_WAIT : 0 });
     }
     var view = {
       open: true,
@@ -2895,6 +2911,8 @@ function createMerchantTrading(deps) {
       hold: place.bookHold,
       purse: state.purse,
       reservedPurse:state.purse-availablePurse,
+      gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
+      at: at,
       offers: offers,
       sellReason: offers.some(function (offer) { return offer.maxSell > 0; }) ? '' :
         !settlement.available() ? 'Trading is unavailable. Nothing has moved.' :

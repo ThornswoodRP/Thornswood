@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 13 December 2026.
+Last changed: on the day this wording reaches main.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -76,8 +76,17 @@ to read it, do not type it.
 **Reports and calls for help.** /helpme and /report in the game, and a report
 about a person on the site's report page, keep who sent it, who it is about,
 what they wrote and where they were standing, so staff can act on it. Only
-staff read them, the person reported is not told, and nothing else from
-the chat is copied into them.
+staff read them, and the person reported is not told. In-game reports also
+include where the reported character stood if online and up to 20 nearby
+text messages delivered to your authenticated connection during the previous
+two minutes. This evidence stays inside the private report for staff to read.
+
+**Launcher support tickets.** If you review and explicitly send diagnostic
+text from the launcher, staff receive the saved ticket number, your Discord
+identity, the subject and up to 8,000 characters of scrubbed diagnostic
+text. These tickets remain in the private staff inbox and are never posted
+to the public issue board automatically. The inbox keeps tickets for up to
+one year, subject to its 2,000-ticket limit.
 
 **Using /stuck.** Each use keeps your character, your profile, your Discord
 account, where you were and where it sent you, and when, so staff can see it

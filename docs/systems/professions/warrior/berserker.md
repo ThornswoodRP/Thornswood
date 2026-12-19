@@ -31,4 +31,4 @@ numbers, and what the server does with each, are on
 
 The half can be picked, the extra Might point lands, kills credit the
 half by how hard they were, and its four maneuvers are in. A Break or
-a Wreck staggers a person, and not yet a creature.
+a Wreck staggers a person or a creature when the engine has the server NPC stagger capability.

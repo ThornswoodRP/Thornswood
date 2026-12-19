@@ -159,6 +159,12 @@ function createTradeCargo(opts) {
 
   function empty() { return { v: 1, seq: 0, holds: {}, receipts: {} }; }
 
+  // Directional road keys survive edits to the currently offered routes.
+  function roadKey(key) {
+    var ends = String(key).split('>');
+    return ends.length === 2 && ends[0] !== ends[1] && ends.every(function (n) { return ID_RE.test(n); });
+  }
+
   function holdOf(state, id) {
     var h = has(state.holds, id) ? state.holds[id] : null;
     if (!h) { throw new Error('No hold ' + id + '.'); }
@@ -189,6 +195,9 @@ function createTradeCargo(opts) {
         !isObj(state.holds) || !isObj(state.receipts)) {
       throw new Error('The manifest cannot be verified.');
     }
+    if (has(state, 'roadRaids') && (!driven || !isObj(state.roadRaids) || Object.keys(state.roadRaids).some(function (key) {
+      return !roadKey(key) || !Number.isSafeInteger(state.roadRaids[key]) || state.roadRaids[key] < 1 || state.roadRaids[key] > state.seq;
+    }))) throw new Error('The road raid counts cannot be verified.');
     var seen = {}, used = {}, holds = 0, sailing = 0, aboard = 0, pending = 0, out = 0;
     function receipt(r) {
       if (!text(r, 200) || used[r] || state.receipts[r] !== true) { throw new Error('A receipt does not match the manifest.'); }
@@ -235,6 +244,12 @@ function createTradeCargo(opts) {
             !named(o.who) || !count(o.count) || !time(o.at) || !has(h.lines, String(o.line))) {
           throw new Error('Something that left hold ' + id + ' cannot be verified.');
         }
+        if (has(o, 'road') && (!driven || o.how !== 'taken' || !roadKey(o.road))) {
+          throw new Error('The raid road cannot be verified.');
+        }
+        if (has(o, 'raidNoticeTo') && (!driven || o.how !== 'taken' || o.receipt === null || !party(o.raidNoticeTo))) {
+          throw new Error('The pending raid notice cannot be verified.');
+        }
         seen[o.seq] = true;
         left[o.line] -= o.count;
         if (left[o.line] < 0) { throw new Error('More left hold ' + id + ' than was loaded.'); }
@@ -251,9 +266,42 @@ function createTradeCargo(opts) {
     return { holds: holds, sailing: sailing, aboard: aboard, pending: pending, out: out };
   }
 
+  // Earlier manifests have no road on their handouts. The ongoing journey
+  // identifies any completed raids still attributable to a specific road.
+  // Completed historical journeys cannot be reconstructed from the old data.
+  function roadRaidCounts(state) {
+    var totals = copy(state.roadRaids || {});
+    if (!driven) return totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      var road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at && o.receipt !== null)
+          totals[road] = (totals[road] || 0) + 1;
+      });
+    });
+    return totals;
+  }
+
+  function retainOldRoadRaids(state) {
+    if (!driven) return;
+    var totals = roadRaidCounts(state);
+    if (Object.keys(totals).length) state.roadRaids = totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at)
+          o.road = h.sailing.from + '>' + h.sailing.to;
+      });
+    });
+  }
+
   /* Every change works on a copy and replaces the state only once it audits. */
   function change(state, fn) {
     var next = copy(state);
+    retainOldRoadRaids(next);
     var result = fn(next);
     audit(next);
     Object.keys(state).forEach(function (k) { delete state[k]; });
@@ -391,6 +439,15 @@ function createTradeCargo(opts) {
         if (!same(me, h.sailing.driver)) { throw new Error('Only its driver brings a cart in.'); }
         if (now < h.sailing.arriveAt) { throw new Error('The road is not done yet.'); }
       }
+      // Docking ends the voyage, not the driver's claim to a private notice.
+      // Keep the recipient on the original take, in the same manifest write.
+      if (h.sailing.driver) {
+        h.outs.forEach(function (o) {
+          if (o.how === 'taken' && o.receipt !== null && o.seq > h.sailing.told) {
+            o.raidNoticeTo = copy(h.sailing.driver);
+          }
+        });
+      }
       h.port = h.sailing.to;
       h.sailing = null;
       return h.port;
@@ -475,7 +532,9 @@ function createTradeCargo(opts) {
       }
       l.aboard -= n;
       var seq = ++s.seq;
-      h.outs.push({ seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null });
+      var outgoing = { seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null };
+      if (driven && h.sailing && how === 'taken') outgoing.road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.push(outgoing);
       var e = copy(l.entry);
       e.count = n;
       return { out: seq, entry: e };
@@ -490,6 +549,13 @@ function createTradeCargo(opts) {
       if (!o || o.receipt !== null) { throw new Error('Nothing is waiting to be handed out under that number.'); }
       useReceipt(s, receipt);
       o.receipt = receipt;
+      // Count only a successful handout; undo and failed receipts do not add
+      // anything. Keep the road captured when the raid began even if staff
+      // bring the cart in before the handout is settled.
+      if (o.road) {
+        if (!s.roadRaids) s.roadRaids = {};
+        s.roadRaids[o.road] = (s.roadRaids[o.road] || 0) + 1;
+      }
       return o.seq;
     });
   }
@@ -533,7 +599,10 @@ function createTradeCargo(opts) {
           if (gone(l.by)) { l.by = null; c.loaders++; }
           if (gone(l.for)) { l.for = null; c.recipients++; }
         });
-        h.outs.forEach(function (o) { if (gone(o.who)) { o.who = null; c.receivers++; } });
+        h.outs.forEach(function (o) {
+          if (gone(o.who)) { o.who = null; c.receivers++; }
+          if (gone(o.raidNoticeTo)) { delete o.raidNoticeTo; c.drivers++; }
+        });
         if (driven && h.sailing && gone(h.sailing.driver)) { h.sailing.driver = null; c.drivers++; }
       });
       return c;
@@ -559,7 +628,8 @@ function createTradeCargo(opts) {
       Object.keys(h.lines).forEach(function (k) { if (h.lines[k].aboard === 0) { closedAt[k] = 0; } });
       h.outs.forEach(function (o) {
         var k = String(o.line);
-        if (o.receipt === null) { pending[k] = true; }
+        if (o.receipt === null || o.raidNoticeTo ||
+            (driven && h.sailing && h.sailing.driver && o.how === 'taken' && o.seq > h.sailing.told)) { pending[k] = true; }
         if (has(closedAt, k) && o.at > closedAt[k]) { closedAt[k] = o.at; }
       });
       return Object.keys(closedAt).filter(function (k) { return !pending[k] && closedAt[k] + keep <= now; });
@@ -602,6 +672,36 @@ function createTradeCargo(opts) {
         var e = copy(h.lines[String(o.line)].entry); e.count = o.count;
         return { seq: o.seq, count: o.count, entry: e };
       });
+  }
+
+  // The oldest undelivered take for this exact character in this cart,
+  // including takes from a journey that has already ended.
+  function raidNotice(state, id, driver) {
+    if (!driven || !party(driver)) { return null; }
+    var h = holdOf(state, id);
+    var active = h.sailing && same(h.sailing.driver, driver);
+    var first = null;
+    h.outs.forEach(function (o) {
+      if (o.how !== 'taken' || o.receipt === null || (first && first.seq <= o.seq)) { return; }
+      if (same(o.raidNoticeTo, driver) || (active && o.seq > h.sailing.told)) { first = o; }
+    });
+    if (!first) { return null; }
+    var entry = copy(h.lines[String(first.line)].entry);
+    entry.count = first.count;
+    return { seq: first.seq, count: first.count, entry: entry, docked: !!first.raidNoticeTo };
+  }
+
+  function confirmRaidNotice(state, id, driver, seq) {
+    return change(state, function (s) {
+      var notice = raidNotice(s, id, driver);
+      if (!notice || notice.seq !== seq) { throw new Error('The pending raid notice has changed.'); }
+      var h = holdOf(s, id);
+      if (notice.docked) {
+        delete h.outs.find(function (o) { return o.seq === seq; }).raidNoticeTo;
+      } else {
+        h.sailing.told = seq;
+      }
+    });
   }
 
   /* Its driver has been told of every take up to seq (#4677). Never back. */
@@ -647,7 +747,8 @@ function createTradeCargo(opts) {
   return {
     empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget, untold: untold, told: told,
+    forget: forget, untold: untold, told: told, roadRaidCounts: roadRaidCounts,
+    raidNotice: raidNotice, confirmRaidNotice: confirmRaidNotice,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven

@@ -306,7 +306,7 @@ async function partOne() {
   // The launcher reports, as the plugin pushes its state in.
   G.box.thornswoodVoice.setLauncherStatus(true, 2, false, 'local', false);
   yes('Gerdur\'s own microphone says SILENCED, because the silence was said before the overlay was on (' + G.mic() + ')',
-      G.mic() === 'SILENCED');
+      /^SILENCED (?:10:00|9:5[0-9])$/.test(G.mic()));
 
   // And it stays current, live, from there.
   const at = G.wire.length;

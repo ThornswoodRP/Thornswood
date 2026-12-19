@@ -249,12 +249,29 @@ try {
   await new Promise(resolve => setImmediate(resolve));
   yes('W11 a raid on a driver in the world is told at once', toldTo(w, 5001).length === 2 && /^Somebody takes 1 /.test(toldTo(w, 5001)[1]));
   yes('W12 and not told again', (await w.back(ACT.a)) === '' && toldTo(w, 5001).length === 2);
+  // Dock while a live raid notice is still in flight, then lose its reply.
+  let finishDock;
+  w.replies.push(new Promise(resolve => { finishDock = resolve; }));
+  w.say(ACT.c, '/cart take cart-1 1 1');
+  const dockNotice = w.attempts.at(-1);
   w.clock.now = 1000000 + 30 * MIN;
   w.at(ACT.a, [50010, 0, 0]);
   w.press(ACT.a, CRATE.riften);
   w.say(ACT.a, '/cart pullin cart-1');
   yes('W13 the driver drives on and brings the cart in at the far stop with what is left', w.disk().cargo.holds['cart-1'].sailing === null &&
-      w.disk().cargo.holds['cart-1'].port === 'riften' && w.disk().cargo.holds['cart-1'].lines['1'].aboard === 6);
+      w.disk().cargo.holds['cart-1'].port === 'riften' && w.disk().cargo.holds['cart-1'].lines['1'].aboard === 5);
+  finishDock('lost_reply');
+  await new Promise(resolve => setImmediate(resolve));
+  const savedDock = T.openRegister(JSON.stringify(w.disk()), { driven: true });
+  yes('W14 the docked register still names the pending notice after a lost reply',
+      typeof savedDock.ships.raidNotice === 'function' && !!savedDock.ships.raidNotice(savedDock.state, 'cart-1', A));
+  await w.back(ACT.b);
+  yes('W15 the docked notice stays private', w.attempts.at(-1) === dockNotice && toldTo(w, 5002).length === 0);
+  const attemptsAtDock = w.attempts.length;
+  await w.back(ACT.a);
+  await w.back(ACT.a);
+  yes('W16 the docked notice confirms under its original key without another line',
+      w.attempts.length === attemptsAtDock + 1 && w.attempts.at(-1) === dockNotice && toldTo(w, 5001).length === 3);
 
   // ================================================================== P
   const social = fs.readFileSync(path.join(REPO, 'game', 'gamemode', 'social.ts'), 'utf8');

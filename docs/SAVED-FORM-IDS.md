@@ -45,6 +45,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemy` | alchemy.ts | descriptors (eaten, known, recipes) | state |
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
+| `thornswoodLastRide` | carriages.ts | no form id (stop key) | state |
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
@@ -52,6 +53,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
+| `thornswoodPersonalRecord` | character.ts | no form id, activity counts and hold identifiers | state |
 | `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
 | `thornswoodLaidDown` | college.ts | no form id | order |
@@ -126,8 +129,10 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
+| `thornswoodCartJourney` | trade-carts-bundle.ts | no form id | view |
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
+| `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
 
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and

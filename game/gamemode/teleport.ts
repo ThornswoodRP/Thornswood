@@ -68,8 +68,10 @@
   var ROLL_MAX_DICE = 100;
   var ROLL_DEFAULT_SIDES = 20;
 
-  function toProfile(profileId, text) {
-    post('/say', { profileId: profileId, text: text });
+  function toProfile(profileId, text, channel) {
+    var msg = { profileId: profileId, text: text };
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
@@ -722,6 +724,21 @@
     }
     return hit;
   }
+  function searchThings(want) {
+    var query=String(want||'').trim().toLowerCase().slice(0,80);
+    if(!query)return [];
+    var idx=buildThings(),exact=byFormId(query),seen=new Set(),rows=[];
+    function include(item){
+      if(seen.has(item.desc))return;
+      if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
+      seen.add(item.desc);rows.push({name:item.name,desc:item.desc});
+    }
+    Object.keys(idx).sort().forEach(function(key){include(idx[key]);});
+    Object.keys(ADMIN_ITEMS).forEach(function(key){var item=ADMIN_ITEMS[key];include({name:item[0],desc:item[1]});});
+    if(exact&&!rows.length)rows.push(exact);
+    rows.sort(function(a,b){return a.name.localeCompare(b.name)||a.desc.localeCompare(b.desc);});
+    return rows.slice(0,40);
+  }
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodResolveItem = function (name) {
     var hit = findThing(name);
     if (!hit || !hit.desc) { return { error: (hit && hit.why) || 'That item is not known.' }; }
@@ -973,6 +990,8 @@
       return made.why || ('Started ' + made.journal.title + '.');
     }
 
+    if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
+
     if (verb === 'drop') {
       return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
     }
@@ -1019,7 +1038,11 @@
       return '';
     }
 
-    if (verb === 'share' || verb === 'unshare') {
+    if(verb==='delegate') {
+      if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
+      return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
+    }
+    if (verb === 'share' || verb === 'unshare' || verb === 'shareaccess') {
       var jid2 = String(parts[2] || '');
       var pid2 = String(parts[3] || '-');
       var who = parts.slice(4).join(' ').trim();
@@ -1038,6 +1061,11 @@
         return 'Not shared any more.';
       }
 
+      if(verb==='shareaccess') {
+        var mode=String(parts[4]||''), target=String(parts[5]||'');
+        if(parts.length!==6)return 'Choose one recipient and access level.';
+        return soc.share(actorId,jid2,pid2==='-'?'':pid2,target,mode)||'Share access saved.';
+      }
       var resolved = soc.resolveShare(actorId, who);
       if (!resolved.pid) { return resolved.why || 'Share with which friend?'; }
       var refused = soc.share(actorId, jid2, pid2 === '-' ? '' : pid2, resolved.pid);
@@ -1173,6 +1201,25 @@
       return;
     }
 
+    if(word==='/myquests'){
+      if(!needCharacter())return;
+      var questApi=g.__thornswoodQuests;
+      if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
+        var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
+        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+      }
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      }
+      var characterApi=g.__thornswoodCharacter;
+      if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
+      return;
+    }
+    if(word==='/jailoffice'){
+      if(!needCharacter())return;
+      var lawApi=g.__thornswoodProperty;if(lawApi&&lawApi.command)lawApi.command(word,parts,actorId,profileId,toProfile,cmd);
+      var ca=g.__thornswoodCharacter;if(ca&&ca.stateOf&&ca.writeState)ca.writeState(actorId,ca.stateOf(actorId),true);return;
+    }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal
       // backslashes. Nothing here passes through the legacy title/body codec.
@@ -1209,11 +1256,12 @@
 
     if (word === '/board-post-v1') {
       if (!needCharacter()) return;
-      var postPayload = savedTextPayload(cmd.text, word, 8200, 5);
+      var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted') ||
+      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
-          (postPayload[0] === 'notice' && postPayload[1] !== 0) ||
+          ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
+          (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
           typeof postPayload[2] !== 'string' || typeof postPayload[3] !== 'string' ||
           postPayload[2].length > 60 || postPayload[3].length > 600 ||
           typeof postPayload[4] !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(postPayload[4])) {
@@ -1225,7 +1273,7 @@
         return;
       }
       propertyPosts.postExact(postPayload[0], postPayload[1], postPayload[2], postPayload[3],
-                              postPayload[4], actorId, profileId, toProfile);
+                              postPayload[4], actorId, profileId, toProfile, postPayload[5]);
       return;
     }
 
@@ -1568,6 +1616,7 @@
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
              follower list. Somebody who said yes is a friend of the person
@@ -1761,6 +1810,15 @@
         telling somebody they have been muted turns it into an argument.
       */
       if (word === '/mute') {
+        var blockCommand = /^(block|unblock) ([1-9][0-9]*)$/.exec(rest);
+        if (blockCommand) {
+          var blockPid = Number(blockCommand[2]);
+          var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
+            soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
+          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
+            'Could not change the block.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -1919,7 +1977,7 @@
         return true;
       }
       if (!needCharacter()) { return true; }
-      toProfile(profileId, mvs.use(actorId, parts[1]));
+      toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
       return true;
     }
 
@@ -2076,10 +2134,35 @@
     if (staffCmd) {
       try {
         if (staffCmd.command(cmd, word, parts, profileId, actorId, isStaff,
-                             { findThing: findThing, findBeast: findBeast,
+                             { findThing: findThing, searchThings:searchThings, findBeast: findBeast,
                                byFormId: byFormId, findPlace: findPlace,
                                beastName: beastName })) { return; }
       } catch (eStaff) { log('staff command failed:', eStaff); }
+    }
+
+    if (word === '/p') {
+      if (!needCharacter()) { return; }
+      var partyChat = g.__thornswoodSocial;
+      var party = partyChat && partyChat.partyOf(profileId);
+      if (cmd.proven !== true) return;
+      if (!staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Party chat is unavailable right now.'); return;
+      }
+      if (!party || party.members.indexOf(profileId) === -1) {
+        toProfile(profileId, 'You are not in a party.'); return;
+      }
+      var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+        .replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      party.members.forEach(function (reader) {
+        var readerActor = partyChat.actorForProfile(reader);
+        if (!readerActor) return;
+        var record = partyChat.read(readerActor);
+        if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
+        toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
+      });
+      return;
     }
 
     if (word === '/tp' || word === '/goto') {
@@ -2534,7 +2617,7 @@
         return;
       }
       askStaff.ask(word === '/report' ? 'report' : 'help', parts, profileId, actorId,
-                   toProfile, isDev);
+                   toProfile, isDev, cmd.proven===true ? cmd.reportChat : undefined);
       return;
     }
 
@@ -2767,7 +2850,7 @@
     asked there finds the item or the place by the same names, and answers
     the same "Which one" and "No place called that".
   */
-  g.__thornswoodLookups = { findThing: findThing, findBeast: findBeast, byFormId: byFormId,
+  g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
                             findPlace: findPlace, beastName: beastName };
 
   /*

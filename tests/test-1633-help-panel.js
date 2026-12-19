@@ -88,7 +88,7 @@ function arrayOf(name) {
 
 // The commands that stay, as Patrick decided them on 4 October, and /needs,
 // the needs bars as text, on 11 October (#2267).
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/roll', '/needs'];
+const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
 const PLAYER_WORDS = arrayOf('PLAYER_WORDS') || [];
 const WORDS = arrayOf('WORDS') || [];
 
@@ -189,7 +189,7 @@ attempt('B', function () {
       'const STOP_KEY = iniNumber(ini, "StopKey", 49), VOICE_LOCK_KEY = iniNumber(ini, "VoiceLockKey", 24);\n' +
       'function deliverName() { return "E"; }\n';
     const api = new Function('T', 'claims', 'say', 'busyMenuOpen',
-      pieces.join('\n') + consts + 'return { press: helpKeyPressed, keys: helpKeys };')(
+      pieces.join('\n') + consts + require('./fixtures/look-actions')(front).bindings + 'return { press: helpKeyPressed, keys: helpKeys };')(
       { js: function (s) { w.js.push(s); }, hasFocus: function (who) { return !!w.claims[who]; } }, w.claims,
       function (t) { w.said.push(String(t)); }, function () { return w.busy; });
     w.api = api;

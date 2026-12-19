@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -301,8 +301,32 @@ const JOURNAL_COMMAND_CHARS = 25000;
 // proven says this connection's join token checked out, which the gamemode's
 // staff commands require (#412).
 function commandOut(c) {
-  return { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
-           relay: c.relay === true };
+  const out = { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
+                relay: c.relay === true };
+  if (c.reportChat) out.reportChat = c.reportChat;
+  return out;
+}
+
+// Keep only recent nearby text actually written to this proven game socket.
+// The bounded memory is not a second chat log and is dropped with the socket.
+const REPORT_WINDOW_MS = 120000;
+const REPORT_CHAT_LINES = 20;
+function recentReportChat(peer, now) {
+  if (!peer || !peer.proven || !peer.ws.reportChat) return [];
+  return peer.ws.reportChat.filter(row => row.at <= now && row.at >= now - REPORT_WINDOW_MS).slice(-REPORT_CHAT_LINES);
+}
+function deliverReportChat(recipient, sender, copy, local) {
+  if (!local || !recipient.proven || !sender || !sender.proven || !actorOf(recipient.profileId) || !actorOf(sender.profileId)) {
+    recipient.ws.send(copy); return;
+  }
+  recipient.ws.send(copy, function(written) {
+    if (!written || recipient.ws.closed) return;
+    const row = { at: copy.at, profile: Number(copy.profileId), name: String(copy.name).slice(0,60),
+                  kind: String(copy.kind || 'say').slice(0,20), text: String(copy.text || '').slice(0,400) };
+    const rows = recentReportChat(recipient, Date.now());
+    rows.push(row);
+    recipient.ws.reportChat = rows.slice(-REPORT_CHAT_LINES);
+  });
 }
 
 /*
@@ -690,6 +714,8 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/report(?:\s|$)/i.test(text)) return '/report [private player report]';
+  if (/^\/menustaff\s+reports(?:\s|$)/i.test(text)) return '/menustaff reports [private staff request]';
   if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
@@ -849,7 +875,7 @@ function hearers(myId, me, reach) {
  * here, as { t: 'caption', text }. This decides who sees it and nothing
  * else: it does not make words out of anything, and it does not keep them.
  *
- * OFF UNLESS THORNSWOOD_CAPTIONS IS on, and /health says which it is. The
+ * ON unless THORNSWOOD_CAPTIONS is off; /health reports the setting. The
  * decisions on #2475 and #4605 are made (18 Oct): the audio never leaves the
  * speaker's PC, your own voice as words is off until you turn it on, seeing
  * other people's is on unless you turn it off, captions are kept nowhere,
@@ -902,7 +928,7 @@ function captionNumber(v, fallback) {
   const n = Number(String(v == null ? '' : v).trim());
   return String(v == null ? '' : v).trim() !== '' && isFinite(n) && n >= 0 ? n : fallback;
 }
-const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || '').trim().toLowerCase() === 'on';
+const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || 'on').trim().toLowerCase() === 'on';
 const CAPTION_BURST = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_BURST, 3));
 const CAPTION_REFILL_MS = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_REFILL_MS, 1000));
 const CAPTION_TAIL_MS = captionNumber(process.env.THORNSWOOD_CAPTION_TAIL_MS, 2000);
@@ -2174,7 +2200,7 @@ function onJoin(ws, msg, profileId) {
 
   ws.send({ t: 'welcome', peer: id, profileId: profileId });
   if (profileId && silencedLeft(profileId, Date.now())) {
-    ws.send({ t: 'hush', profileId: profileId, on: true });
+    ws.send({ t: 'hush', profileId: profileId, on: true, remainingMs: silencedLeft(profileId, Date.now()) });
   }
   // Its caption choices, to every connection of the profile (#7843).
   tellCaptions(profileId);
@@ -3171,7 +3197,7 @@ const server = http.createServer((req, res) => {
       for (const pid of silenced.keys()) {
         const clear = { t: 'headclear', profileId: pid };
         const hush = { t: 'hush', profileId: Number(pid), on: true };
-        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(hush); }   // see tellHush
+        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(Number(p.profileId) === pid ? { ...hush, remainingMs: silencedLeft(pid, now) } : hush); }   // see tellHush
       }
       for (const pid of before) {
         if (!silenced.has(pid)) tellHush(pid, false);
@@ -3218,6 +3244,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
@@ -3780,7 +3807,7 @@ server.on('upgrade', (req, socket, head) => {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
           // The speaker's name as this reader knows it (#7476).
-          p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
+          deliverReportChat(p,me,Object.assign({},out,{name:nameFor(p,me)}),!!(heard&&heard.placed&&inSpeech(me.profileId,p.profileId,floated.reach)));
           if (Number(p.profileId) !== Number(out.profileId)) others.add(Number(p.profileId));
         }
         if (others.size === 0) {
@@ -3846,7 +3873,8 @@ server.on('upgrade', (req, socket, head) => {
           text: text,
           at: Date.now(),
           offers: 0,
-          proven: !!(me && me.proven)
+          proven: !!(me && me.proven),
+          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined
         });
         return;
       }
@@ -3907,7 +3935,7 @@ server.on('upgrade', (req, socket, head) => {
           copy.head = head;
           copy.actor = actor;
         }
-        p.ws.send(copy);
+        deliverReportChat(p,me,copy,inSpeech(profileId,p.profileId,CHAT_RANGE||headlines.SPEECH));
         return Number(p.profileId) !== Number(profileId);
       }
       if (CHAT_RANGE) {

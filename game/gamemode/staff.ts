@@ -111,7 +111,7 @@
   // What a silenced person cannot say through the game server. Plain lines,
   // /me, /do, /w, /s and /ooc are said by the voice service, which holds
   // them back itself, and never reach this server (#4238).
-  var SILENCED_WORDS = ['/roll', '/r'];
+  var SILENCED_WORDS = ['/roll', '/r', '/p'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -501,6 +501,40 @@
     }
   }
 
+  // Only the proven staff menu calls this reader; it never sends arbitrary log fields.
+  // Bound the filesystem read and result size even if the retained file grows.
+  function recentRecord(days) {
+    var limit = 256 * 1024, most = 250, fd;
+    days = Number(days);
+    if ([7, 30, 365].indexOf(days) === -1) return { days: 7, rows: [], error: 'Unknown record period.' };
+    if (!fs || !path) return { days: days, rows: [], error: 'Staff record unavailable.' };
+    try {
+      fd = fs.openSync(recordFile(), 'r');
+      var size = fs.fstatSync(fd).size, start = Math.max(0, size - limit);
+      var buffer = Buffer.alloc(size - start), count = fs.readSync(fd, buffer, 0, buffer.length, start);
+      var lines = buffer.subarray(0, count).toString('utf8').split('\n');
+      if (start) lines.shift(); // The first line may start partway through a JSON record.
+      var cutoff = Date.now() - days * 86400000, rows = [], skipped = 0;
+      for (var i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i].trim()) continue;
+        var row;
+        try { row = JSON.parse(lines[i]); } catch (e) { skipped++; continue; }
+        if (!row || !Number.isFinite(Date.parse(row.at)) || !row.did) { skipped++; continue; }
+        if (Date.parse(row.at) < cutoff) continue;
+        if (rows.length >= most) return { days: days, rows: rows, limited: true, skipped: skipped };
+        rows.push({ at: row.at, by: String(row.byName || '').slice(0, 80), byProfile: Number(row.by) || 0,
+          did: String(row.did).slice(0, 60), who: String(row.whoName || '').slice(0, 80), whoProfile: Number(row.who) || 0,
+          why: String(row.why || '').slice(0, 300), minutes: Math.max(0, Number(row.minutes) || 0) });
+      }
+      return { days: days, rows: rows, limited: start > 0, skipped: skipped };
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return { days: days, rows: [] };
+      return { days: days, rows: [], error: 'Staff record could not be read.' };
+    } finally {
+      if (fd !== undefined) try { fs.closeSync(fd); } catch (e) { /* no changes to the log */ }
+    }
+  }
+
   /*
     WHAT STAFF DO TO SOMEBODY, FROM THE GAME OR FROM THE SITE (#9079).
 
@@ -538,19 +572,29 @@
     }, KICK_AFTER_MS);
     return { ok: true, said: 'Removing ' + them.name + ' from the world.' };
   }
+  function silenceDuration(seconds) {
+    var mins = Math.floor(seconds / 60), rest = seconds % 60;
+    var words = mins ? mins + (mins === 1 ? ' minute' : ' minutes') : '';
+    if (rest) words += (words ? ' ' : '') + rest + (rest === 1 ? ' second' : ' seconds');
+    return words;
+  }
   function silencePerson(them, mins, reason, by, byName, extra) {
-    var until = Date.now() + mins * 60000;
+    var seconds = Math.round(mins * 60);
+    if (seconds < 1 || seconds > SILENCE_MAX_MIN * 60 || !Number.isFinite(seconds)) {
+      return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
+    }
+    var until = Date.now() + seconds * 1000;
     var why = restraintSaveWhy(function (doc) {
       doc.silenced[them.pid] = by > 0 ? { until: until, name: them.name, by: by }
                                       : { until: until, by: 0, byAccount: String((extra && extra.byId) || '') };
     });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have silenced you for ' + mins + ' minutes' +
+    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
                    (reason ? ': ' + reason + '.' : '.') +
                    ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
     record('silence', by, byName, them.pid, them.name, reason, mins, extra);
-    return { ok: true, said: 'Silenced ' + them.name + ' for ' + mins + ' minutes, on all their characters.' };
+    return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
   }
   function unsilencePerson(them, by, byName, extra) {
     var hushed = coveringOf(state.silenced, them.pid);
@@ -690,9 +734,9 @@
     if (more) { return fromSiteMore(act, ask, them, byName, extra, reason); }
     if (act === 'unsilence') { return unsilencePerson(them, 0, byName, extra); }
     if (act === 'silence') {
-      var mins = Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN);
-      if (!(mins >= 1 && mins <= SILENCE_MAX_MIN)) {
-        return { ok: false, said: 'A silence is 1 to ' + SILENCE_MAX_MIN + ' minutes. Nothing changed.' };
+      var mins = ask.seconds === undefined ? Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN) : Number(ask.seconds) / 60;
+      if (!(mins >= 1/60 && mins <= SILENCE_MAX_MIN)) {
+        return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
       }
       return silencePerson(them, mins, reason, 0, byName, extra);
     }
@@ -1600,6 +1644,10 @@
       }
     }
 
+    if (!staff && word === '/menustaff' && words[0] === 'view') {
+      var menu=g.__thornswoodServerMenu;
+      if(menu&&menu.isCouncil&&menu.isCouncil(pid)&&!unproven(cmd,pid))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+    }
     if (!staff) {
       tell(pid, REFUSED);
       log('staff: ' + word + ' refused profile ' + pid + ', who is not staff');
@@ -1760,12 +1808,13 @@
       var mins = SILENCE_DEFAULT_MIN;
       var rest = them.rest || [];
       if (rest.length) {
-        var length = banLength(rest[0]);
+        var time = /^(?:(\d+)m)?(?:(\d+)s)$/.exec(rest[0]);
+        var length = time ? (Number(time[1] || 0) * 60 + Number(time[2])) / 60 : banLength(rest[0]);
         if (length > 0 && Number.isFinite(length)) {
           mins = Math.min(SILENCE_MAX_MIN, length);
           reason = rest.slice(1).join(' ').trim();
         } else if (/^[+-]?(?:\d|\.)/.test(rest[0]) || length === 0) {
-          tell(pid, 'That silence length is not valid. Use minutes, 30m, 2h or 1d; a day at most. Nothing changed.');
+          tell(pid, 'That silence length is not valid. Use minutes, 30m, 1m30s, 45s, 2h or 1d; a day at most. Nothing changed.');
           return true;
         }
       }
@@ -1838,7 +1887,7 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor,
+    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

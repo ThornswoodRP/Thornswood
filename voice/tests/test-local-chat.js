@@ -475,9 +475,11 @@ async function on() {
     yes('ON and they are told nobody heard it',
         !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
 
+    // Away from the rounding boundary: Windows processes may observe
+    // slightly different wall-clock ticks while the service is busy.
     const hushed = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
+      body: JSON.stringify({ profiles: { 101: Date.now() + 4.5 * 60000 } })
     });
     yes('ON (staff silence Aela)', hushed.status === 200);
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
@@ -577,6 +579,16 @@ async function twice() {
     yes('  and she is not told nobody heard', !noteOf(a));
     yes('  and her own voice page is never told so either, only the connection that sent it',
         !noteOf(a2) && c.got.length === 0);
+
+    await place(svc,rows(['Aela','Brand','Cass']).map(row=>Object.assign(row,{actor:0xff000000+row.profileId})));
+    await say(svc,a,'Evidence near the reporter',['Aela','Aela, voice page','Brand']);
+    await say(svc,c,'Private distant conversation',['Cass']);
+    b.ws.send(JSON.stringify({t:'chat',text:'/report #101 report test'}));
+    let report;
+    for(let i=0;i<30&&!report;i++){await sleep(50);report=(await queued(svc)).find(row=>row.text==='/report #101 report test');}
+    yes('the reporter command carries only relay-written nearby evidence',report&&report.reportChat.some(row=>row.text==='Evidence near the reporter')&&!report.reportChat.some(row=>row.text==='Private distant conversation'||row.text==='Brand, are you listening?'));
+    yes('evidence reaches only the private game command queue',report&&report.proven===true&&report.profileId===102);
+
   } finally { await svc.stop(); }
 }
 

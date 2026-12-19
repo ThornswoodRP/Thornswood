@@ -191,8 +191,8 @@ yes('W2 the site takes them as an ask comes in for either door or the launcher\'
 const at = serve.indexOf('takeWipeRequests();');
 yes('W3 and before any route is answered', at > 0 && ["if ((route === '/api/allowed' || devDoor)", "if (p === '/api/play/characters'"].every((r) => serve.indexOf(r) > at) &&
     serve.lastIndexOf('takeWipeRequests();') === at);
-yes('W4 and nothing else in the site reads a server\'s list for the menu or the door',
-    (serve.match(/chars\.(?:doorIds|answer|settle)\(/g) || []).length === 4);
+yes('W4 server list readers include the owned gallery credit names',
+    (serve.match(/chars\.(?:doorIds|answer|settle)\(/g) || []).length === 5);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

@@ -448,7 +448,7 @@ function ticketOffered(req, url) {
    account cannot put a picture in the queue. signIn is what a caller with
    neither is told. dev is whether the account holds a staff role. */
 async function gallerySender(req, url, w, signIn) {
-  if (w.play || w.member) return { ok: true, from: 'web', discordId: w.id || '', dev: !!w.dev };
+  if (w.play || w.member) return { ok: true, from: 'web', discordId: w.id || '', name: w.name || '', dev: !!w.dev };
   const t = ticketFrom(req, url);
   // Signed in, and Discord did not answer in time (#467): say that.
   if (!t && w.id && w.lookupFailed) return { ok: false, code: 503, body: { ok: false, why: 'could not ask Discord', error:
@@ -465,7 +465,7 @@ async function gallerySender(req, url, w, signIn) {
     'That Discord account is not in the Thornswood Discord.' } };
   if (!st.play) return { ok: false, code: 403, body: { ok: false, why: 'role', error:
     'That Discord account has no role that lets it in yet.' } };
-  return { ok: true, from: 'launcher', discordId: String(t.d), dev: !!st.dev };
+  return { ok: true, from: 'launcher', discordId: String(t.d), name: st.name || '', dev: !!st.dev };
 }
 
 async function galleryStaff(req, url, w) {
