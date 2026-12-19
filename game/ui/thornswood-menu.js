@@ -492,7 +492,7 @@
       if (character && !character.creating && o.staff) {
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
-         ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
+         ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
@@ -1588,7 +1588,7 @@
     if (legacy && o.ships) wrap.appendChild(officeShips());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
     if (legacy && o.carts) wrap.appendChild(officeCarts());
-    if (o.steward) wrap.appendChild(officeBoards(o.boards));
+    if (o.steward) wrap.appendChild(officeBoards(o.boards,!!o.staff));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
     if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
@@ -2003,17 +2003,40 @@
     return card;
   }
 
-  /* Any of the boards, moved to where the steward stands. */
-  function officeBoards(boards) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The notice boards'));
-    card.appendChild(el('div', 'desc', 'Stand where a board should go and press its town. It moves to where you stand, and its box with it.'));
-    var row = officeRow(card, '', '', []);
-    (Array.isArray(boards) ? boards : []).forEach(function (h) {
-      var where = String(h.where || h.hold);
-      row.appendChild(officeButton(where, '/board move ' + String(h.hold), 'Press again to move ' + where + '\'s board here'));
+  /* Place the server-owned board and its drop box together, at the actor. */
+  var boardPlacement=null;
+  function officeBoards(boards,staff){
+    var card=el('div','card');card.appendChild(el('div','name','The notice boards'));
+    card.appendChild(el('div','desc','Stand where the board should go. Choose its town, then set the rotation.'));
+    (Array.isArray(boards)?boards:[]).forEach(function(h){
+      var where=String(h.where||h.hold), row=officeRow(card,where,h.posts===undefined?'':h.posts+' posts up',[]);
+      var start=el('button','tsbtn','Move it here');start.onclick=function(){
+        boardPlacement={hold:String(h.hold),where:where,rotation:0,staff:staff};draw(true);
+      };row.appendChild(start);
+      if(boardPlacement&&boardPlacement.hold===String(h.hold)){
+        var placement=boardPlacement;
+        card.appendChild(el('div','desc','Rotation: '+placement.rotation+'°'));
+        var tools=el('div','row');
+        [['Z −5°',-5],['X 180°',180],['C +5°',5]].forEach(function(spec){
+          var button=el('button','tsbtn',spec[0]);button.onclick=function(){turnBoard(spec[1]);};tools.appendChild(button);
+        });
+        var set=el('button','tsbtn primary','Enter · Set');set.onclick=setBoardPosition;
+        var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){boardPlacement=null;draw(true);};
+        tools.appendChild(set);tools.appendChild(cancel);card.appendChild(tools);
+      }
     });
     return card;
+  }
+  function turnBoard(amount){
+    if(!boardPlacement)return;
+    boardPlacement.rotation=((boardPlacement.rotation+amount)%360+360)%360;draw(true);
+  }
+  function setBoardPosition(){
+    if(!boardPlacement)return;
+    var placement=boardPlacement;
+    var send=function(reason){boardPlacement=null;officeSay('/board move '+placement.hold+' '+placement.rotation+(reason?' '+reason:''));draw(true);};
+    if(placement.staff)reasonAction('Move '+placement.where+' board',send);
+    else send('');
   }
 
   // ------------------------------------------------------------ drawing --
@@ -2119,7 +2142,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     whenLeave(function () {
-      tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
+      boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
       var selected=tabOf(tab);if(selected&&selected.source==='quests')net('/myquests');
@@ -2240,6 +2263,7 @@
     else if (tool === 'craft') officeCraft(wrap, o.craft);
     else if (tool === 'down') officeDown(wrap, o.down);
     else if (tool === 'quests') questSettings(wrap,o.quests);
+    else if(tool==='staffBoards')wrap.appendChild(officeBoards(o.staffBoards,true));
     elBody.appendChild(wrap);
   }
   function drawSearch() {
@@ -2584,7 +2608,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) return;
-    shown = false;
+    boardPlacement=null;shown = false;
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
@@ -2597,6 +2621,11 @@
 
   document.addEventListener('keydown', function (ev) {
     if (!shown || ev.defaultPrevented || ev.repeat) return;
+    if(boardPlacement&&!leaveChoice&&(!ev.target||!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName))){
+      var key=String(ev.key||'').toLowerCase();
+      if(['z','x','c','enter'].includes(key)){ev.preventDefault();if(key==='enter')setBoardPosition();else turnBoard(key==='z'?-5:key==='x'?180:5);return;}
+      if(key==='escape'){ev.preventDefault();boardPlacement=null;draw(true);return;}
+    }
     if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
   });
 

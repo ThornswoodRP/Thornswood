@@ -246,7 +246,7 @@ function server() {
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
     'function lapseDays() { return 14; }',
-    'function save() { reg.saves++; }',
+    'function save() { reg.saves++; return true; }',
     'function pushAll() { reg.pushes++; }',
     'function plog() { }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'claim', 'sleepHere', 'post', 'take', 'jobs',
@@ -902,14 +902,14 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     show(srv.view(STEW));
     goOffice();
     lines.length = 0;
-    const whiterun = buttons('Whiterun');
-    yes('H11 the only town on the page is the boards card\'s Whiterun: there is no box card (#2298)', whiterun.length === 1 &&
-        buttons('Riften').length === 0 && !/A hold's box/.test(body.textContent) && /The notice boards/.test(body.textContent));
-    if (whiterun.length === 1) { whiterun[0].onclick({}); }
-    yes('H12 a town under the boards asks first', lines.length === 0 && whiterun.length === 1 &&
-        whiterun[0].textContent === 'Press again to move Whiterun\'s board here');
-    if (whiterun.length === 1) { whiterun[0].onclick({}); }
-    yes('H12 and the second press sends /board move whiterun', lines.join() === '/board move whiterun');
+    const placement = function(text){return all(body).find(n=>n.tag==='button'&&n.textContent===text);};
+    yes("H11 only the Steward's own Whiterun board is available", placement('Move it here') &&
+        !/Riften/.test(body.textContent) && !/A hold's box/.test(body.textContent) && /The notice boards/.test(body.textContent));
+    if(placement('Move it here'))placement('Move it here').onclick({});
+    yes('H12 placement opens rotation controls without sending prematurely',lines.length===0&&placement('Z −5°')&&placement('Enter · Set'));
+    if(placement('Z −5°'))placement('Z −5°').onclick({});
+    if(placement('Enter · Set'))placement('Enter · Set').onclick({});
+    yes('H12 setting placement sends the selected rotation',lines.join()==='/board move whiterun 355');
     // A steward settles their own hold's buildings only (#2551): Riften's Steward at a Whiterun door.
     srv.roles[P_STEW].steward = [];
     srv.give(P_STEW, 'steward', 'riften');
