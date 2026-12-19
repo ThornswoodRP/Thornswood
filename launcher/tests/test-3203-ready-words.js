@@ -102,9 +102,14 @@ for (const r of rows) {
 }
 const all = lift(checksCs, 'public static List<Check> All(Config cfg, int collectionRevision = -1)');
 yes('Checks.All still has nine rows', !!all && (all.match(/l\.Add\(/g) || []).length === 9);
+// The Script Extender row is made in ScriptExtenderRow, which reads its
+// version from the file (#6448), and Checks.All adds it.
+const sse = lift(checksCs, 'public static Check ScriptExtenderRow(string game)');
+yes('Checks.All adds the Script Extender row ScriptExtenderRow makes', !!all && all.includes('l.Add(ScriptExtenderRow(game));') && !!sse);
+const allRows = (all || '') + (sse || '');
 for (const w of ['"Wrong Skyrim build"', '"Skyrim not found"', '"Script Extender missing"', '"Multiplayer client missing"',
                  '"Another server\'s client found"', '"Steam not running"']) {
-  yes('Checks.All says ' + w, !!all && all.includes(w));
+  yes('Checks.All says ' + w, !!all && allRows.includes(w));
 }
 yes('the Client row reads its words only when it fails, so the files are not read again on a good pass',
     !!all && /Problem = client \? null : ClientProblem\(\)/.test(all));
