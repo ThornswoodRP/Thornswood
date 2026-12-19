@@ -1,12 +1,12 @@
 {
   "note": "Thornswood's build of TrueHUD.dll (#4555), written by scripts/release/New-TrueHudRecord.ps1 from the Release below. Sync-TrueHud.ps1 puts that file in the game folder, Ship-Rules.ps1 packs the path only when its bytes are these, and Source-Notice.ps1 puts the notices in records/truehud-licences and where the source is in every pack that carries it.",
   "repository": "https://github.com/ThornswoodRP/Thornswood",
-  "commit": "75e8532f17a084d3e32f064afdd81bbc8108ecca",
-  "run": "47740141831",
+  "commit": "a54b31eae3fecad9850da701c04b4ebe79f5a9f8",
+  "run": "50048070313",
   "release": {
-    "tag": "truehud-75e8532f17a0",
-    "url": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-75e8532f17a0/TrueHUD.dll",
-    "licences": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-75e8532f17a0/TrueHUD-licences.zip"
+    "tag": "truehud-a54b31eae3fe",
+    "url": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-a54b31eae3fe/TrueHUD.dll",
+    "licences": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-a54b31eae3fe/TrueHUD-licences.zip"
   },
   "upstream": {
     "repository": "https://github.com/ersh1/TrueHUD",
@@ -24,12 +24,16 @@
     {
       "name": "0001-recent-loot-anchor-and-width.patch",
       "sha256": "0a643915394ea2ccc06fddfd94841197e2c48453378ce551c31b7804c1cd4aee"
+    },
+    {
+      "name": "0002-no-bars-over-others.patch",
+      "sha256": "c5b5dfc479c4a38d5a6254f40d1a06ce6c5e881a8e26c9d274a67a9ce9b01958"
     }
   ],
   "files": {
     "Data\\SKSE\\Plugins\\TrueHUD.dll": {
       "bytes": 940544,
-      "sha256": "d3a9ce7036383744a1f11aaec7ebb04d5d29a17dd1bbe8060870875310380d4c"
+      "sha256": "e3ec555f92b310ab4d9ef54f02b2a42dedbcc7b05c19673eb4bd783e217bbfb4"
     }
   },
   "licences": [

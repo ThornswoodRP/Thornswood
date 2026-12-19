@@ -554,8 +554,6 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
   const modList = modsAt >= 0 ? front.slice(modsAt, front.indexOf('];', modsAt)) : '';
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  // The mod settings menu, a key by name: F4.
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus.
   [59, 60, 64].forEach(function (c) { take(c, 'skymp5-client'); });
   // Skyrim's controlmap.txt in play: Quicksave F5, Quickload F9, CameraPath

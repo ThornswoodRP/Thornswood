@@ -14,7 +14,9 @@
        record's sha256.
     2. Sync-TrueHud.ps1 puts in only the recorded bytes: a file of other bytes
        stops it with the game folder untouched, the recorded one goes in, and
-       -Check says which the game folder holds.
+       -Check says which the game folder holds. A record of other patches than
+       game\truehud holds stops it before anything is touched, so a patch that
+       waits for main's build to be recorded never ships as the older build.
     3. Ship-Rules.ps1 calls the path ours only when its bytes are the recorded
        build, so the collection's own TrueHUD.dll is never packed.
     4. Go.ps1 puts it in, and fails the run when it cannot.
@@ -61,11 +63,17 @@ try {
         # autocrlf off, and a Windows checkout of this one may have made CRLF.
         function GitBytes([string]$p) { [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p)).Replace("`r`n", "`n")) }
         $patches = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game/truehud') -Filter *.patch | Sort-Object Name)
-        $same = (@($rec.patches).Count -eq $patches.Count)
-        for ($i = 0; $same -and $i -lt $patches.Count; $i++) {
+        # A patch reaches main before its build can be recorded: truehud.yml
+        # puts main's build on its Release, and New-TrueHudRecord.ps1 records
+        # it after. So the record holds the patches game/truehud holds, or the
+        # first of them with newer ones after, byte for byte. Sync-TrueHud.ps1
+        # (part 2) refuses to ship until they are the same.
+        $n = @($rec.patches).Count
+        $same = ($n -ge 1 -and $n -le $patches.Count)
+        for ($i = 0; $same -and $i -lt $n; $i++) {
             $same = ($rec.patches[$i].name -eq $patches[$i].Name -and $rec.patches[$i].sha256 -eq (Sha (GitBytes $patches[$i].FullName)))
         }
-        Yes '1  with the patches game/truehud holds now, byte for byte' $same
+        Yes ("1  with the patches game/truehud holds now, byte for byte" + $(if ($n -lt $patches.Count) { " (the first $n; $($patches.Count - $n) wait for main's build to be recorded)" } else { '' })) $same
         $libs = @($rec.licences)
         $bad = @($libs | Where-Object { $p = Join-Path $Repo ('records/truehud-licences/' + $_.name); -not (Test-Path -LiteralPath $p) -or (Sha ([IO.File]::ReadAllBytes($p))) -ne $_.sha256 })
         Yes "1  every one of its $($libs.Count) notices is in records/truehud-licences as recorded" ($libs.Count -gt 2 -and $bad.Count -eq 0)
@@ -98,6 +106,11 @@ try {
             [ordered]@{ name = 'TrueHUD-EXCEPTIONS.txt'; sha256 = (Sha $exc) },
             [ordered]@{ name = 'fmt.txt'; sha256 = (Sha $fmt) })
     }
+    $fxPatches = Join-Path $fx 'patches'
+    [void][IO.Directory]::CreateDirectory($fxPatches)
+    $p1 = [Text.Encoding]::UTF8.GetBytes("From 1`nthe first patch`n")
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0001-one.patch'), $p1)
+    $fxRec.patches = @([ordered]@{ name = '0001-one.patch'; sha256 = (Sha $p1) })
     $fxRecPath = Join-Path $fx 'truehud-build.json'
     [IO.File]::WriteAllText($fxRecPath, ($fxRec | ConvertTo-Json -Depth 6))
     $srcGood = Join-Path $T 'good.dll'; [IO.File]::WriteAllBytes($srcGood, $good)
@@ -109,15 +122,27 @@ try {
     [IO.File]::WriteAllBytes($dst, $collection)
     $sync = Join-Path $Repo 'scripts/release/Sync-TrueHud.ps1'
 
-    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Check', '-NoPause')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Check', '-NoPause')
     Yes '2  -Check says the collection''s copy is not the recorded build (exit 2)' ($r.Code -eq 2 -and $r.Out -match 'not the recorded build')
-    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Source', $srcOther, '-NoPause')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Source', $srcOther, '-NoPause')
     Yes '2  a file of other bytes stops it (exit 1) and says both hashes' ($r.Code -eq 1 -and $r.Out -match (Sha $other) -and $r.Out -match (Sha $good))
     Yes '2  and leaves the game folder''s file as it was, with no scratch beside it' ((Sha ([IO.File]::ReadAllBytes($dst))) -eq (Sha $collection) -and -not (Test-Path -LiteralPath ($dst -replace 'TrueHUD\.dll$', 'TrueHUD.dll.thornswood-new')))
-    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Source', $srcGood, '-NoPause')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Source', $srcGood, '-NoPause')
     Yes '2  the recorded bytes go in (exit 0)' ($r.Code -eq 0 -and (Sha ([IO.File]::ReadAllBytes($dst))) -eq (Sha $good))
-    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Check', '-NoPause')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Check', '-NoPause')
     Yes '2  and -Check then says the game folder holds them (exit 0)' ($r.Code -eq 0 -and $r.Out -match 'is the recorded build')
+    $before = Sha ([IO.File]::ReadAllBytes($dst))
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0002-two.patch'), [Text.Encoding]::UTF8.GetBytes("From 2`na newer patch`n"))
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Source', $srcGood, '-NoPause')
+    Yes '2  a record of fewer patches than the folder holds stops it (exit 1) and names both' ($r.Code -eq 1 -and $r.Out -match '0001-one\.patch' -and $r.Out -match '0002-two\.patch' -and $r.Out -match 'New-TrueHudRecord')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Check', '-NoPause')
+    Yes '2  -Check stops on it too, even with the recorded bytes in place' ($r.Code -eq 1)
+    Yes '2  and the game folder''s file is untouched' ((Sha ([IO.File]::ReadAllBytes($dst))) -eq $before)
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0001-one.patch'), [Text.Encoding]::UTF8.GetBytes("From 1`na changed first patch`n"))
+    Remove-Item -LiteralPath (Join-Path $fxPatches '0002-two.patch')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Patches', $fxPatches, '-Check', '-NoPause')
+    Yes '2  so does a patch changed since the record' ($r.Code -eq 1 -and $r.Out -match 'New-TrueHudRecord')
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0001-one.patch'), $p1)
     $r = Child @($sync, '-Game', $game, '-Record', (Join-Path $T 'none.json'), '-Check', '-NoPause')
     Yes '2  with no record it stops (exit 1)' ($r.Code -eq 1 -and $r.Out -match 'no record')
 

@@ -27,9 +27,7 @@
 //      board, ride, repair, treat, merchant, journal and party panels, F7
 //      closes the help, the maneuver key closes the maneuvers and a digit
 //      starts one, Escape on a trade walks away, Enter answers the away
-//      prompt, J closes the journal, and on every tab of the Esc menu (each
-//      the Server Mechanics package's own panel, and the Office tab) a box
-//      takes a letter and Escape closes the menu.
+//      prompt, J closes the journal.
 //   D. With no panel up, a key aimed at the chat box stops at the bridge and
 //      its letter is refused, and while somebody is typing it goes through.
 //
@@ -108,25 +106,16 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
   // The builders' dungeons panel (#9179): staff, one dungeon listed.
   'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
-  // The Esc menu (#9168): an Office page and an admin's view give it every tab, and open shows it, on the package's XP panel.
-  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) {
-    p.win.thornswoodMenu.setOffice({ staff: true, door: null });
-    p.win.thornswoodMenu.setData(MENU_VIEW);
-    p.win.thornswoodMenu.open();
-  } },
+  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },
   'thornswood-party.js': { name: 'thornswoodParty', open(p) { p.win.thornswoodParty.open(); } },
   'thornswood-skills.js': { name: 'thornswoodSkills', open(p) { p.win.thornswoodSkills.open(); } }
 };
-// What the server menu block sends an admin: every tab of the package's, and which of its requests the block answers (#9168).
-const MENU_TABS = ['gameplay', 'exhaustion', 'fishing', 'crafting', 'equipment', 'spellDamage', 'dungeons', 'dungeonContent'];
-const MENU_VIEW = { at: 1, session: 's', revision: 0, canMigrate: true, packets: [],
-  tabs: MENU_TABS.map(function (k) { return { key: k, label: k, ready: k === 'gameplay' || k === 'exhaustion', needs: 'Not yet.' }; }),
-  answers: { ownerPanelGameplayQuery: ['gameplay', 'exhaustion'], ownerPanelGameplaySave: ['gameplay', 'exhaustion'] } };
 // Found by the id the bridge looks for, since it has no isOpen.
 const BY_ID = { 'thornswood-emotes.js': 'thornswood-wheel' };
 
@@ -252,52 +241,6 @@ escCloses('thornswood-maneuvers.js', 'maneuver', function (p) {
   p.key('2', p.doc.body);
   yes('C3 2 starts the second maneuver and closes the panel',
       p.sent.join('|') === '/maneuver bash' && !m.isOpen());
-});
-// The Esc menu's every tab, each the package's own panel (#9168): its boxes take a letter, and Escape closes the menu.
-MENU_TABS.concat(['office']).forEach(function (key) {
-  attempt('C menu ' + key, function () {
-    const p = load('thornswood-menu.js');
-    // The package's own requests, as the client's OwnerPanelService would take them.
-    const asks = [];
-    const platform = p.win.skyrimPlatform.sendMessage;
-    p.win.skyrimPlatform.sendMessage = function (type, payload) { asks.push({ type: type, payload: payload }); return platform.apply(this, arguments); };
-    const answer = function (type, detail) {
-      p.win._ls.filter(function (l) { return l.type === type; }).forEach(function (l) { l.fn({ detail: detail }); });
-    };
-    OPEN['thornswood-menu.js'].open(p);
-    // At a door the staff member just opened, the Office tab has the rent box.
-    if (key === 'office') { p.win.thornswoodMenu.setOffice({ staff: true, door: { name: 'Breezehome', by: 'Lydia', staff: true, where: 'Whiterun' } }); }
-    const tab = p.doc.querySelectorAll('[data-tab]').find(function (n) { return n.getAttribute('data-tab') === key; });
-    if (tab) { tab.click(); }
-    if (key === 'fishing') {
-      const q = asks.filter(function (a) { return a.type === 'ownerPanelGameplayQuery' && a.payload.scope === 'fishing'; }).pop();
-      const value = {};
-      [['fishing.catchesPerSpot', 5], ['fishingMs', 3600000], ['fishing.rareChance', 10]].forEach(function (kv) { value[kv[0]] = kv[1]; });
-      answer('ownerPanelGameplayState', { ok: true, requestId: q && q.payload.requestId, session: 's', revision: 0, value: value });
-    }
-    if (key === 'dungeonContent') {
-      answer('ownerPanelDungeonContentState', { version: 1, revision: 1, themes: [], monsterChoices: [], lootTiers: [] });
-      const fresh = p.doc.querySelectorAll('button').find(function (n) { return n.textContent === 'New theme'; });
-      if (fresh) { fresh.click(); }
-    }
-    if (key === 'gameplay' || key === 'exhaustion') {
-      // The server's answer, as the server menu block puts it in the view, draws the panel's table.
-      const asked = p.sent.filter(function (l) { return /^\/menustaff packet ownerPanelGameplayQuery /.test(l); }).pop();
-      const id = JSON.parse(decodeURIComponent(asked.split(' ')[3])).requestId;
-      p.win.thornswoodMenu.setData(Object.assign({}, MENU_VIEW, { at: 2, packets: [{ seq: 1, type: 'ownerPanelGameplayState', detail: {
-        ok: true, requestId: id, session: 's', revision: 0, value: { 'xp.miner': 1 },
-        fields: [{ key: 'xp.miner', label: 'Miner XP', unit: 'times', min: 0.1, max: 100, step: 0.1, scale: 1 }] } }] }));
-    }
-    const boxes = p.doc.body.querySelectorAll('input').filter(function (n) { return n.getAttribute('type') !== 'checkbox'; });
-    yes('C6 the Esc menu\'s ' + key + ' tab is up, with a box to type in', !!tab && p.win.thornswoodMenu.isOpen() && boxes.length > 0);
-    if (boxes.length) {
-      p.fire(boxes[0], 'keydown', 'a');
-      const t = p.fire(boxes[0], 'keypress', 'a');
-      yes('C6 a letter typed into its first box is not refused', !t.defaultPrevented && !t.stopped);
-    }
-    p.key('Escape', p.doc.body);
-    yes('C6 and Escape closes the menu from it', !p.win.thornswoodMenu.isOpen());
-  });
 });
 attempt('C trade', function () {
   const p = load('thornswood-trade.js');

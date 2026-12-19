@@ -100,7 +100,9 @@ yml.forEach(function (l) {
 // #5958, #7117: "bot" runs the bot harnesses in a venv and builds nothing.
 // #6537: "landed" reads the privacy page's day from main's history on a
 // main build only, and builds nothing.
-const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot', 'landed'];
+// #5961: "map" keeps the merge queue's gate map from the shares' traces, and
+// builds nothing.
+const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot', 'landed', 'map'];
 const main = jobs.filter(function (j) { return NOT_BUILDS.indexOf(j.id) < 0; });
 yes('build.yml has exactly one build job beside its gate and checks (found ' + main.length + ': ' + main.map(function (j) { return j.id; }).join(', ') + ')', main.length === 1);
 // The required check of a pull request needs every job of build-pr.yml

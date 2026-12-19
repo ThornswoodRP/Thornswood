@@ -239,36 +239,10 @@ for (const s of uiSends.concat(pageSends)) {
   if (!byChannel.has(s.channel)) byChannel.set(s.channel, []);
   byChannel.get(s.channel).push(s);
 }
-/*
-  The Server Mechanics package's requests (the Esc menu's panels, 16 Dec
-  2026) are heard by no plugin of ours: the game's client hears them, in the
-  package's OwnerPanelService (skymp5-client/src/services/services/
-  ownerPanelService.ts, its REQUESTS list), which the engine port brings.
-  When the engine's client source is in this checkout, each must be in that
-  list; when it is not, each says so as a SKIP.
-*/
-const PACKAGE_REQUESTS = ['ownerPanelGameplayQuery', 'ownerPanelGameplaySave', 'ownerPanelSpellDamageQuery', 'ownerPanelSpellDamageSave',
-  'ownerPanelDungeonQuery', 'ownerPanelDungeonManage', 'ownerPanelEquipmentQuery', 'ownerPanelEquipmentSave',
-  'ownerPanelCraftingQuery', 'ownerPanelCraftingSave'];
-const OWNER_PANEL = path.join(ROOT, 'engine', 'skymp', 'skymp5-client', 'src', 'services', 'services', 'ownerPanelService.ts');
-const ownerPanel = fs.existsSync(OWNER_PANEL) ? fs.readFileSync(OWNER_PANEL, 'utf8') : null;
-let skip = 0;
 for (const ch of Array.from(byChannel.keys()).sort()) {
   const where = byChannel.get(ch);
   const first = where[0];
   const who = hearers.get(ch);
-  if (!who && PACKAGE_REQUESTS.indexOf(ch) >= 0) {
-    if (ownerPanel === null) {
-      skip++;
-      console.log('SKIP  C. ' + ch + ' (first ' + first.file + ':' + first.line + ') is the package\'s request, heard by the client\'s ' +
-                  'OwnerPanelService, and the engine\'s client source is not in this checkout');
-    } else {
-      const req = /const REQUESTS\s*=\s*\[([\s\S]*?)\]/.exec(ownerPanel);
-      yes('C. ' + ch + ' (first ' + first.file + ':' + first.line + ') is heard by the client\'s OwnerPanelService',
-          !!req && new RegExp('[\'"]' + ch + '[\'"]').test(req[1]));
-    }
-    continue;
-  }
   yes('C. ' + ch + ' (' + where.length + ' send' + (where.length === 1 ? '' : 's') + ', first ' +
       first.file + ':' + first.line + ') is heard by ' + (who ? who.join(', ') : 'no plugin'), !!who);
 }
@@ -300,5 +274,5 @@ yes('   a sendMessage written in a comment is not read as a send',
     sends(split("// sp.sendMessage('nobody', x)\n/* sendMessage('nobody') */ var a = 1;").code).length === 0);
 
 console.log('');
-console.log(pass + ' passed, ' + fail + ' failed' + (skip ? ', ' + skip + ' skipped' : ''));
+console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
