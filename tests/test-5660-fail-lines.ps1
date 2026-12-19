@@ -206,9 +206,24 @@ if (-not $canRun) {
         Put (Join-Path $a 'tests/test-1-two.ps1') ("Write-Host 'PASS  the first thing'`nWrite-Host 'FAIL  the door opens for the holder'`nWrite-Host '      the holder has no key'`n" +
             "Write-Host 'PASS  the second thing'`nWrite-Host 'FAIL  the key is kept'`nexit 1`n")
         Put (Join-Path $a 'tests/test-2-pass.ps1') ("Write-Host 'PASS  all good'`nexit 0`n")
-        # #5752: a harness whose child really dies, by .NET's own fail fast,
-        # and prints what the child said before its FAIL line.
-        Put (Join-Path $a 'tests/test-3-dies.ps1') ("`$said = @(& (Get-Process -Id `$PID).Path -NoProfile -NonInteractive -Command '[Environment]::FailFast(""planted for 5752"")' 2>&1 | ForEach-Object { ""`$_"" })`n" +
+        # #5752: a harness whose child dies, and prints what the child said
+        # before its FAIL line. On Linux the child really dies, by .NET's own
+        # fail fast, which shows nothing. On Windows it does not (#9002): a
+        # fail fast there is a hard error, and on a machine where Windows
+        # Error Reporting is off (One) that is a modal "Unknown Hard Error"
+        # box on the desktop that waits for a click, whatever error mode the
+        # child sets, so every run of this harness on One put one on Patrick's
+        # screen (12 of them from 4 to 13 Dec 2026). So on Windows the child
+        # writes what .NET 10's fail fast writes (case 11: "Process
+        # terminated.", the message on the next line, then the frame it died
+        # in) and exits with the code the Windows gate share measured for it
+        # on merge queue run 43780604606 (case 12): -2146232797 (0x80131623).
+        if ($OnWindows) {
+            $dies = "[Console]::Error.WriteLine(""Process terminated.""); [Console]::Error.WriteLine(""planted for 5752""); [Console]::Error.WriteLine(""   at System.Environment.FailFast(System.String)""); exit -2146232797"
+        } else {
+            $dies = '[Environment]::FailFast("planted for 5752")'
+        }
+        Put (Join-Path $a 'tests/test-3-dies.ps1') ("`$said = @(& (Get-Process -Id `$PID).Path -NoProfile -NonInteractive -Command '$dies' 2>&1 | ForEach-Object { ""`$_"" })`n" +
             "`$code = `$LASTEXITCODE`nforeach (`$s in `$said) { Write-Host `$s }`nWrite-Host ""FAIL  the child gave nothing back (exit `$code)""`nexit 1`n")
         $said = (@(& (Get-BoxPowerShell) -NoProfile -NonInteractive -File $runner -Root $a -OutDir (Join-Path $work 'out') 2>&1 | ForEach-Object { "$_" }) -join "`n")
         $code = $LASTEXITCODE
