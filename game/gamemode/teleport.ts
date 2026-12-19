@@ -1173,6 +1173,20 @@
       return;
     }
 
+    if(word==='/myquests'){
+      if(!needCharacter())return;
+      var questApi=g.__thornswoodQuests;
+      if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
+        var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
+        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+      }
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      }
+      var characterApi=g.__thornswoodCharacter;
+      if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
+      return;
+    }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal
       // backslashes. Nothing here passes through the legacy title/body codec.
@@ -1568,6 +1582,7 @@
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
              follower list. Somebody who said yes is a friend of the person
@@ -1761,6 +1776,15 @@
         telling somebody they have been muted turns it into an argument.
       */
       if (word === '/mute') {
+        var blockCommand = /^(block|unblock) ([1-9][0-9]*)$/.exec(rest);
+        if (blockCommand) {
+          var blockPid = Number(blockCommand[2]);
+          var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
+            soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
+          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
+            'Could not change the block.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);

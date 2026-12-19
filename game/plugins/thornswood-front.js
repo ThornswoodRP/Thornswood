@@ -8372,6 +8372,62 @@
     } catch (e) { }
   }
 
+  // The quest marker is local to this game, has no fast-travel permission,
+  // and lasts only in the world/cell its actual board occupies.
+  let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  function clearQuestMarker(){
+    questBearing=null;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
+    if(!questMarker)return;
+    try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    questMarker=null;questMarkerCell='';
+  }
+  function questWorld(){
+    const pc=sp.Game.getPlayer();
+    const w=pc&&pc.getWorldSpace();
+    const c=pc&&pc.getParentCell();
+    return mapDesc(w?w.getFormID():c?c.getFormID():0);
+  }
+  function placeQuestMarker(raw){
+    if(raw==='clear'){clearQuestMarker();return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){return;}
+    if(!row||typeof row.cell!=='string'||!Array.isArray(row.pos)||row.pos.length!==3||!row.pos.every(Number.isFinite))return;
+    if(questWorld()!==row.cell){note('This quest marker is in a different world or interior. Travel there first.');return;}
+    clearQuestMarker();
+    if(row.compass){questBearing=row;note('Quest bearing set.');return;}
+    try{
+      const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+      if(!pc||!base)return;
+      questMarker=pc.placeAtMe(base,1,false,false);
+      if(!questMarker)return;
+      questMarkerCell=row.cell;
+      questMarker.setDisplayName(String(row.title||'Quest').slice(0,80),true);
+      const placed=questMarker;
+      Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
+        if(questMarker!==placed||questMarkerCell!==row.cell)return;
+        placed.addToMap(false);
+        note('Quest marker placed on your map.');
+      }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
+    }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
+  }
+  sp.on('loadGame',guard('quest marker load',clearQuestMarker));
+  sp.on('update',guard('quest marker release',()=>{
+    const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
+    if(questMarker&&questWorld()!==questMarkerCell){clearQuestMarker();return;}
+    if(!questBearing)return;
+    if(questWorld()!==questBearing.cell){clearQuestMarker();return;}
+    let label='';
+    if(!busyMenuOpen()&&!sp.browser.isFocused()){
+      const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+      const dz=questBearing.pos[2]-pc.getPositionZ();
+      const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+      const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+      label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+String(questBearing.title||'Quest').slice(0,80)+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+    }
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }));
+
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
     if (now - partyAt < PARTY_EVERY) { return; }
@@ -9496,8 +9552,8 @@
     const a = event && event.arguments;
     if (!a || a[0] !== 'thornswood-front') { return; }
     const what = String(a[1] || '');
-    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; return; }
-    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); return; }
+    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
     if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
     if (what === 'menu:has 1' || what === 'menu:has 0') {
       escMenuIn = true;
@@ -9505,6 +9561,13 @@
       log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
       return;
     }
+    if (what.indexOf('menu:tabs ') === 0) {
+      menuAvailableTabs = what.slice('menu:tabs '.length).split(',').filter(function (key) {
+        return MENU_TAB_KEYS.indexOf(key) >= 0;
+      });
+      return;
+    }
+    if (what === 'menu:settings') { settingsToPage(''); return; }
     if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
     if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
     if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
@@ -10343,7 +10406,7 @@
     if (!e.isDown || e.isUp) return;
 
     // Skyrim's browser sends only left, right and middle mouse clicks.
-    if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
+    if ((e.code === 259 || e.code === 260) && (T.hasFocus('settings') || T.hasFocus('menu'))) {
       T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
       return;
     }
@@ -10381,6 +10444,7 @@
     if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
+    if (typeof menuTabKeyPress === 'function' && menuTabKeyPress(e)) return;
 
     /*
       The skills panel. Not while the chat has the keyboard, because the key
@@ -11480,6 +11544,7 @@
     }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
+    if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }
     if (what === 'board:opened') { T.claimFocus('board', true); return; }
@@ -12765,6 +12830,49 @@
     return out;
   }
 
+  const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
+    'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
+    'skill-property','skill-guides','online','party','friends','inbox','journal','boards','books','help','settings','office',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
+    'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
+  let menuAvailableTabs = [];
+  let menuBindingsCache = null, menuBindingsIni = null;
+  function menuLookSettings() {
+    return {
+      theme: iniNumber(ini,'MenuTheme',0), text: iniNumber(ini,'MenuTextSize',13),
+      opacity: iniNumber(ini,'MenuOpacity',100), corners: iniNumber(ini,'MenuCorners',8),
+      width: iniNumber(ini,'MenuWidth',1180)
+    };
+  }
+  function menuTabSetting(name) {
+    const hit = /^MenuTab_(.+)_([12])$/.exec(String(name || ''));
+    return hit && MENU_TAB_KEYS.indexOf(hit[1].replace(/_/g, '-')) >= 0 ? hit[1].replace(/_/g, '-') : '';
+  }
+  function menuTabIni(key, slot) { return 'MenuTab_' + key.replace(/-/g, '_') + '_' + slot; }
+  function menuTabBindings() {
+    if (menuBindingsCache && menuBindingsIni === ini) return menuBindingsCache;
+    const out = {};
+    MENU_TAB_KEYS.forEach(function (key) {
+      out[key] = [iniNumber(ini, menuTabIni(key, 1), 0), iniNumber(ini, menuTabIni(key, 2), 0)];
+    });
+    menuBindingsIni = ini; menuBindingsCache = out;
+    return out;
+  }
+  function menuTabKeyPress(e) {
+    if (!escMenuIn || !escMenuHas || !menuAvailableTabs.length || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        e.isHeld || e.isRepeating || !(e.code > 0)) return false;
+    const bindings = menuTabBindings();
+    const held = function (code) {
+      try { return !!(sp.Input.isKeyPressed && sp.Input.isKeyPressed(code)); }
+      catch (e) { return false; }
+    };
+    const chord = e.code + (held(42) || held(54) ? 1024 : 0) + (held(29) || held(157) ? 2048 : 0) +
+      (held(56) || held(184) ? 4096 : 0);
+    const tab = menuAvailableTabs.find(function (key) { return bindings[key] && bindings[key].indexOf(chord) >= 0; });
+    if (!tab) return false;
+    T.js('if(window.thornswoodMenu)window.thornswoodMenu.openTab(' + JSON.stringify(tab) + ');');
+    return true;
+  }
   function settingsState(said) {
     const keys = {};
     for (const k in SETTINGS_KEYS) { keys[k] = iniNumber(ini, k, SETTINGS_KEYS[k]); }
@@ -12772,12 +12880,13 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, mods: modKeys(), said: said || ''
+      keys: keys, menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
     };
   }
 
   function settingsToPage(said) {
-    T.js('try{window.thornswoodSettings&&window.thornswoodSettings.setState(' +
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.setLook&&window.thornswoodMenu.setLook(' +
+         JSON.stringify(menuLookSettings()) + ');window.thornswoodSettings&&window.thornswoodSettings.setState(' +
          JSON.stringify(settingsState(said)) + ');}catch(e){}');
   }
 
@@ -12861,6 +12970,37 @@
       const shown = String(raw) !== '0';
       value = shown ? null : '0';
       said = shown ? 'The needs bars are shown.' : 'The needs bars are hidden. The Body page on ' + keyName(SKILLS_KEY) + ' shows them.';
+    } else if (['MenuTheme','MenuTextSize','MenuOpacity','MenuCorners','MenuWidth'].indexOf(name) >= 0) {
+      const number = Number(raw);
+      const bounds = {MenuTheme:[0,3,0],MenuTextSize:[11,22,13],MenuOpacity:[70,100,100],
+        MenuCorners:[0,16,8],MenuWidth:[900,1600,1180]};
+      const range = bounds[name];
+      if (!Number.isInteger(number) || number < range[0] || number > range[1]) {
+        settingsToPage('That value is outside the available range.'); return;
+      }
+      value = number === range[2] ? null : String(number);
+      said = 'Menu appearance saved.';
+    } else if (/^MenuTab_/.test(name) && menuTabSetting(name)) {
+      const code = Number(raw);
+      const base = code % 1024;
+      if (!Number.isInteger(code) || code < 0 || code >= 8192 || (code !== 0 &&
+          ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0))) {
+        settingsToPage('That key cannot be used here.'); return;
+      }
+      const warning = code ? Object.keys(SETTINGS_KEYS).filter(function (k) {
+        return iniNumber(ini, k, SETTINGS_KEYS[k]) === base;
+      }).map(function (k) { return SETTINGS_LABELS[k]; }) : [];
+      if (code && CLIENT_KEYS[base]) warning.push(CLIENT_KEYS[base]);
+      const control = base ? gameControlOn(base) : '';
+      if (control) warning.push('Skyrim ' + control);
+      const all = menuTabBindings();
+      Object.keys(all).forEach(function (key) {
+        if (key !== menuTabSetting(name) && code && all[key].indexOf(code) >= 0) warning.push(key);
+      });
+      value = code ? String(code) : null;
+      const key = (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + keyName(base);
+      said = code ? 'Tab key set to ' + key + '.' : 'Tab key cleared.';
+      if (warning.length) said += ' Also used for ' + warning.join(', ') + '.';
     } else if (Object.prototype.hasOwnProperty.call(SETTINGS_KEYS, name)) {
       const code = Math.round(Number(raw));
       if (code === iniNumber(ini, name, SETTINGS_KEYS[name])) { settingsToPage('It is ' + keyName(code) + ' already.'); return; }
