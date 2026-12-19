@@ -355,12 +355,13 @@ attempt('the look prompt', function () {
     const T = { ready: true, js: function (src) { const m = /say\(("[^"]*")\)/.exec(src); if (m) { sent.push(JSON.parse(m[1])); } return true; } };
     const sp = { Input: { getMappedKey: function (name) { return name === 'Activate' ? (opts.activate || 18) : 0; } } };
     const make = new Function('T', 'sp', 'near', 'lookingAt', 'claims', 'busy',
-      'const DELIVER_KEY = ' + (opts.key || 0) + ';\n' +
+      'const DELIVER_KEY = 0; const ini = '+JSON.stringify('LookActionLetter='+(opts.key||18))+';\n' +
+      slice(front, '  function iniNumber(text, key, fallback) {', '\n  }\n') + require('./fixtures/look-actions')(front).bindings +
       'function nearList() { return near; }\n' +
       'function busyMenuOpenNow() { return busy; }\n' +
       'function note() { }\nfunction say() { }\n' +
       keyName + deliverName + lookVerb + deliverPress +
-      'return { press: deliverPress, name: deliverName };');
+      'return { press: deliverPress, name: function(){return lookKey("Letter");} };');
     const api = make(T, sp, opts.near || null, opts.looking || '', opts.claims || {}, opts.busy || '');
     api.sent = sent;
     return api;
@@ -386,17 +387,17 @@ attempt('the look prompt', function () {
   r = rig({ near: withLetter, looking: HEX, busy: 'InventoryMenu' });
   yes('P7 not over a menu', r.press(ACT) === false && r.sent.length === 0);
   r = rig({ near: withLetter, looking: HEX, key: 22 });
-  yes('P8 a scan code in DELIVER_KEY moves it to that key, the one-line change',
+  yes('P8 the saved Letter binding moves it to that key',
       r.press(ACT) === false && r.press({ code: 22 }) === true && r.sent[0] === '/deliver ' + HEX && r.name() === 'U');
-  yes('P9 the row names the key Activate is bound to, E by default', rig({}).name() === 'E' &&
-      rig({ activate: 19 }).name() === 'R');
+  yes('P9 the action key is independent of Skyrim Activate, E by default', rig({}).name() === 'E' &&
+      rig({ activate: 19 }).name() === 'E');
 
   const drawPrompt = slice(front, '  function drawPrompt(row) {', '\n  }\n');
   yes('P10 the prompt draws Hand over the letter only for a row the server marked, and redraws when the mark moves',
-      !!drawPrompt && /\(row\.d \? keyRow\(deliverName\(\), 'Hand over the letter', false\) : ''\)/.test(drawPrompt) &&
+      !!drawPrompt && /\(row\.d \? keyRow\('Letter', 'Hand over the letter', false\) : ''\)/.test(drawPrompt) &&
       /'\|' \+ \(row\.d \|\| 0\)/.test(drawPrompt));
   const keys = slice(front, "  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n');
-  const at = keys ? keys.indexOf('if (deliverPress(e)) return;') : -1;
+  const at = keys ? keys.indexOf('if (lookActionPress(e)) return;') : -1;
   yes('P11 the key handler asks it before the board, the driver and the trader take E',
       at > 0 && at < keys.indexOf('if (driverPress(e)) return;') && at < keys.indexOf('if (merchantPress(e)) return;'));
 });
@@ -407,7 +408,7 @@ attempt('Write a letter', function () {
   try { new vm.Script(page); new vm.Script(front); } catch (e) { parses = false; }
   yes('B1 the board panel and the front plugin parse', parses);
   yes('B2 the panel has Write a letter: who it is for, picked from your friends, and the words, held to 300',
-      page.indexOf("out += '<h3>Write a letter</h3>';") !== -1 &&
+      page.includes('Write a letter</h3>') &&
       /pickAddressee\('to', 'Letter recipient', letterTo\)/.test(page) && /id="' \+ ID \+ '-letter"[^>]*maxlength="300"/.test(page) &&
       /data-do="letter">Post the letter<\/button>/.test(page));
   const branch = slice(page, "    if (verb === 'letter') {", '\n    }\n');

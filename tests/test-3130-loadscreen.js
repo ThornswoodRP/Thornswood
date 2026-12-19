@@ -96,6 +96,8 @@ function stage(opts) {
   }
   const window = {
     THORNSWOOD_HINTS: opts.hints || ['Hint one.', 'Hint two.', 'Hint three.'],
+    THORNSWOOD_LORE: opts.lore || [],
+    thornswoodSelect: opts.select,
     skyrimPlatformLoading: opts.loading,
     skyrimPlatform: { sendMessage(to, what) { sent.push([to, what]); } },
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }
@@ -161,6 +163,36 @@ function stage(opts) {
   s.loading(true); const a = s.hint(); s.loading(false);
   s.loading(true); const b = s.hint(); s.loading(false);
   yes('never the same hint twice running, even when the pick repeats', a === 'Hint one.' && b === 'Hint two.');
+}
+
+{
+  const s = stage({ hints: ['Press F7 for help.'], lore: ['The holds are rebuilding.'], random: () => 0 });
+  s.loading(true);
+  const h = s.root().children.find(c => c.className === 'hint');
+  yes('key names draw as individual keycaps', h.children.some(c => c.className === 'kc' && c.textContent === 'F7'));
+  s.loading(false);
+  s.loading(true);
+  yes('lore can follow a hint and is styled independently', h.className === 'hint lore' && s.window.thornswoodLoadscreen.hint() === 'The holds are rebuilding.');
+}
+
+{
+  const s = stage({ hints: ['Enter opens chat, and / opens it. Press G. N stands up. (F7) and P. /helpme is a command.'], random: () => 0 });
+  s.loading(true);
+  const keys = s.root().children.find(c => c.className === 'hint').children.filter(c => c.className === 'kc').map(c => c.textContent);
+  yes('keys after punctuation and the slash key are drawn, while slash commands are not', keys.join(',') === 'Enter,/,G,N,F7,P');
+}
+
+{
+  let stops = 0;
+  const s = stage({ choice: 'up', select: { stopMusic() { stops++; } } });
+  s.loading(true); s.loading(false);
+  yes('a menu load behind character choice leaves the menu music playing', stops === 0);
+  s.loading(true); s.choiceGoes();
+  yes('the first world load keeps the menu theme and uses a muted video', s.up() && stops === 0 && s.video().muted);
+  s.loading(false);
+  yes('the menu theme stops when that first load ends', stops === 1);
+  s.loading(true); s.loading(false);
+  yes('later loads stay quiet without restarting or stopping the menu theme again', stops === 1 && s.video().muted);
 }
 
 {

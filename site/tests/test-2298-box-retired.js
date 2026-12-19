@@ -152,7 +152,7 @@ yes('the property block is in the gamemode, between its markers', prop.length > 
   const ui = strip(read('game/ui/thornswood-skills.js') + '\n' + read('game/ui/thornswood-menu.js'));
   yes('the Office tab has no box card', ui.indexOf('function officeBox') === -1 && ui.indexOf('officeBox(') === -1);
   yes('and sends no /box line', !/'\/box /.test(ui));
-  yes('and the boards card is still a steward\'s', /if \(o\.steward\) wrap\.appendChild\(officeBoards\(o\.boards\)\);/.test(ui));
+  yes('and the boards card is still a steward\'s', /if \(o\.steward\) wrap\.appendChild\(officeBoards\(o\.boards,!!o\.staff\)\);/.test(ui));
   const lead = read('game/ui/thornswood-skills.js');
   yes('the page\'s lead names no container made a box', !/makes a container a hold/.test(lead));
 }

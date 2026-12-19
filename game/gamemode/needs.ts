@@ -3045,11 +3045,14 @@
   /** What the panel draws. */
   function view(actorId) {
     var n = settle(actorId);
-    var t = tempBand(n.temp);
+    var t = tempBand(n.temp),now=Date.now();
+    var durations=[['Ale damage bonus',n.aleHelpUntil],['Cooked meal '+(n.mealHelp||''),n.mealHelpUntil],['Burnt meal',n.burntUntil],['Hangover',n.hangoverUntil],['Withdrawal',n.withdrawalUntil],['Drug effect',n.drugUntil],['Tea warmth',n.teaUntil]].filter(function(row){return Number(row[1])>now;}).map(function(row){return {name:row[0],remainingMs:row[1]-now};});
     return {
+      timedEffects:durations,
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
+      currentEffects: effects(actorId, n),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
       // Temperature says which way as well as how badly, because "cold" and
       // "hot" are different words on a bar and 34 means nothing on its own.
@@ -3743,6 +3746,21 @@
 
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
+
+  // A cooking pot is real furniture measured from winning content records;
+  // its heat is still checked from the fire table independently.
+  function preservingHeat(actorId) {
+    var at=whereNow(actorId);
+    var away=fireHere(actorId,at).away;
+    var fire=away>=0 && away<(NEEDS.fire.reach || 1);
+    if (!at.cell || !Array.isArray(at.pos)) return {fire:fire,pot:false};
+    var table=typeof FIRE_SPOTS!=='undefined' && FIRE_SPOTS && FIRE_SPOTS.cookingPots || {};
+    var spots=table[at.cell] || [], reach=NEEDS.fire.reach || 1;
+    var pot=spots.some(function(p){
+      return Math.hypot(p[0]-at.pos[0],p[1]-at.pos[1],p[2]-at.pos[2])<reach;
+    });
+    return {fire:fire,pot:pot};
+  }
 
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
@@ -5143,7 +5161,7 @@
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
     // The fire a hair dye steeps at (#2675).
-    fireNear: fireNear,
+    fireNear: fireNear, preservingHeat: preservingHeat,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own

@@ -52,6 +52,8 @@ if (admin && recipes && names && itemsLine && lookups) {
   const give = function (w) { return box.findThing(String(w).toLowerCase()); };
   const spawn = function (w) { return box.findBeast(String(w).toLowerCase()); };
   const size = function (o) { return Object.keys(o).length; };
+  const matches=box.searchThings('iron');
+  yes('staff item search supplies selectable descriptors rather than choosing an ambiguous name',matches.length>1&&matches.length<=40&&matches.every(x=>x.name&&x.desc));
 
   yes('the tables built without an error: ' + (logged.join('; ') || 'nothing logged'), logged.length === 0);
   yes('ADMIN_ITEMS holds thousands of items (' + size(box.ADMIN_ITEMS) + ')', size(box.ADMIN_ITEMS) > 5000);

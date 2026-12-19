@@ -38,12 +38,12 @@ archives before every Play (`launcher/app/MadeFromGame.cs`), byte for
 byte. `scripts/mods/Build-NoticeBoard.py` writes the recipe it follows,
 `launcher/app/FromGameBoard.cs`, on a machine with the game.
 
-A steward moves it. Standing where it should be, facing the way its
+A Steward or staff member moves it. Staff enter a reason. Standing where it should be, facing the way its
 notices should face, they press its town under the notice boards on the
 Office tab of the Esc menu, and press again. The server records the cell
 or worldspace, the point and the facing where they stand, and moves the
 board and its box there. A board a steward has walked to is saved, and a
-later seeding does not put it back.
+later seeding does not put it back. The board's placement panel offers Q and E rotation, with Shift for one-degree turns.
 
 Solitude, Whiterun, Windhelm, Riften and Markarth are walled cities, each
 its own worldspace inside the walls, and their boards stand inside them:
@@ -115,27 +115,21 @@ backslashes, line breaks, repeated spaces and indentation. A refused
 post leaves that draft in the form. If you reach another hold's board
 before the post arrives, nothing is posted and no gold is taken.
 
-A notice is 20 gold. It is read only. There is nothing to take.
+A notice defaults to 20 gold. Stewards set notice and job fees at their own board. It is read only. There is nothing to take.
 
-A job is 30 gold and its reward, a whole number of gold above nothing,
-taken together. The 30 is the board's. The reward is held on the
+A job defaults to 30 gold and its reward, a whole number of gold above nothing,
+taken together. The fee is the board's. The reward is held on the
 hold's ledger, the way a haul's pay is held, until the person who posted
 the job says it is done with Pay the reward on it, at that board. Then
 the whole reward goes to whoever took it. The server does not judge
 whether a job was done; its poster says so.
 
-A wanted poster is a job a person writes about somebody wanted (decided
-22 Oct, #4565). Make a post offers Wanted beside Notice and Job: a title,
-who is wanted and for what, and a bounty, a whole number of gold above
-nothing. It costs what a job costs, the 30 and the bounty, taken from the
-pack the same way, and the bounty is held on the hold's ledger. Anybody
-may put one up and anybody but its poster may take it, the way a job is
-taken. Then a guard of that hold, at its board, confirms it was earned
-with Confirm the bounty, and the whole bounty goes to whoever took it, or
-is held for them while they are away. Nobody else confirms one: not its
-poster, not the Jarl, and not a guard who took it themselves. The server
-does not judge whether it was earned; the guard says so. Nothing in the
-game notices a crime, and Skyrim's own bounty plays no part.
+A wanted poster names a person, what they are wanted for, and a written bounty.
+Pinning one costs the board's job fee. The bounty is agreed and settled in
+character. A guard, Steward or staff member can mark it Settled when it has
+been taken. That removes the paper and transfers no gold. Existing posters
+whose rewards were held before this change retain their original payout.
+The game does not detect crimes or use Skyrim's own bounty system.
 
 The fee and a job's reward are taken from the pack before it goes up. If
 the gold is not there, nothing is posted. They are counted on that
@@ -228,7 +222,7 @@ the ten says how many are older. The buttons use the numbers on the
 wall.
 
 A notice or a job shows its title, Job or Notice, a job's reward, who
-posted it and when, and who took it once somebody has. Read opens it:
+posted it and when. Regular readers see Taken; guards, Stewards and staff can see the taker's name. Read opens it:
 its body, and Take on a job. J shows the title and the body together.
 A letter line says it is a letter, and names who it is for.
 
@@ -265,11 +259,9 @@ is held for them and handed over when they are back. Whoever had taken
 it is told it is off their list. At another hold's board a guard or a
 Jarl is anybody. See [Offices](offices.md).
 
-A wanted poster comes down only by that hold's guards and its Jarl, taken
-or not; its poster cannot take it down. The 30 stays with the hold, and
-the held bounty goes back to whoever put the poster up, or is held for
-them while they are away and handed over when they are back. Whoever had
-taken it is told it is off their list, and no bounty is paid for it after.
+A guard or Steward of the hold, or staff, may take down a wanted poster.
+Its fee stays with the hold. Existing posters with escrow return that
+held reward to their poster. New written bounties do not have escrow.
 
 ## Where this is
 
