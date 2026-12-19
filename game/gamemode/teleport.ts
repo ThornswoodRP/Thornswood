@@ -1919,7 +1919,7 @@
         return true;
       }
       if (!needCharacter()) { return true; }
-      toProfile(profileId, mvs.use(actorId, parts[1]));
+      toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
       return true;
     }
 
