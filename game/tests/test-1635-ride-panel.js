@@ -181,8 +181,8 @@ if (R0) {
       v.v.open === true && v.v.driver === 'Bjorlam' && v.v.what === 'the carriage' && v.v.from === 'Whiterun' &&
       v.v.ledger === 'Whiterun' && v.v.note === '' && v.v.at > 0);
     yes('and every stop he goes to with its fare, and not his own stop',
-      names.length === 24 && names.indexOf('Solitude 20') >= 0 && names.indexOf('Markarth 20') >= 0 &&
-      names.indexOf('Riverwood 10') >= 0 && names.indexOf('Half-Moon Mill 20') >= 0 && names.indexOf('Lakeview Manor 20') < 0 &&
+      names.length === 27 && names.indexOf('Solitude 20') >= 0 && names.indexOf('Markarth 20') >= 0 &&
+      names.indexOf('Riverwood 10') >= 0 && names.indexOf('Half-Moon Mill 20') >= 0 && names.indexOf('Lakeview Manor 20') >= 0 &&
       names.indexOf('Winterhold 20') >= 0 && !names.some(function (n) { return /^Whiterun/.test(n); }));
     yes('pressing him did not move anybody or take a coin', !me.moved && gold(me) === 50 && !r.L.funds.whiterun);
 
@@ -193,7 +193,7 @@ if (R0) {
     yes('a short pack is refused with the server\'s line in the chat',
       refused === 'The ride to Solitude is 20 gold and you do not have it. Nothing was taken.');
     yes('and the panel stays, with the same stops and that line on it',
-      rv.open === true && rv.note === refused && rv.stops.length === 24 && rv.at > v.v.at);
+      rv.open === true && rv.note === refused && rv.stops.length === 27 && rv.at > v.v.at);
     yes('and nothing moved and nothing was taken', !me.moved && gold(me) === 19 && !r.L.funds.whiterun);
 
     // A stop the driver does not go to.
@@ -271,7 +271,7 @@ if (R0) {
     yes('and the panel at Whiterun offers it at 10', r.C.panelView(t, '').stops.some(function (s) {
       return s.name === 'Riverwood' && s.fare === 10;
     }));
-    yes('a stop nobody drives from takes nobody anywhere', r.C.destinations(v).length === 0);
+    yes('the village driver offers every other coach stop', r.C.destinations(v).length === 27);
     const me = person(r, t, 30, 50);
     say(r, '/ride Riverwood');
     yes('the 10 is taken onto Whiterun\'s ledger and the ride goes', r.L.funds.whiterun === 7 && gold(me) === 20 &&

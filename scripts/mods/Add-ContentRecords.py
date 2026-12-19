@@ -425,6 +425,7 @@ not verify, or, with --check, if the file at --out is not what it builds.
 """
 
 import argparse
+from pathlib import Path
 import hashlib
 import json
 import math
@@ -470,10 +471,10 @@ DESCRIPTION_MOST = 512
 CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
-    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
+    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
+    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'water buckets'),
     # The study desks, the writing desk and the tomes written at it (#4672) are
     # one row, because the description has 512 bytes.
     (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
@@ -482,6 +483,7 @@ CONTENTS = (
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
     (r'(REFR|CELL|WRLD) ', 'own', None),
+    (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
     (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
@@ -2627,6 +2629,26 @@ def placement(fid, base, pos, angle, edid=None):
                                      (b'DATA', struct.pack('<6f', x, y, z, 0.0, 0.0, math.radians(angle)))])
 
 
+VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                'game', 'data', 'village-drivers.json'))
+
+
+def village_drivers():
+    doc = json.load(open(VILLAGE_DRIVERS, encoding='utf-8'))
+    rows = doc['drivers']
+    if doc.get('version') != 1 or len(rows) != 19 or len({r['key'] for r in rows}) != len(rows):
+        raise ValueError('Village driver catalogue needs all 19 distinct stops')
+    for i, row in enumerate(rows):
+        if (row['ref'] != '%x:Thornswood-Content.esp' % (0x28000 + i) or row['world'] != '3c:Skyrim.esm' or
+                not row['cell'].endswith(':Skyrim.esm') or not row['marker'].endswith(':CFTO.esp') or
+                not row['base'].endswith((':Skyrim.esm', ':Dragonborn.esm')) or
+                len(row['pos']) != 3 or not all(math.isfinite(x) for x in row['pos']) or not math.isfinite(row['angle'])):
+            raise ValueError('Invalid authored village driver: ' + row['key'])
+    if len({r['base'] for r in rows}) != len(rows):
+        raise ValueError('Village drivers must have distinct NPC bases')
+    return rows
+
+
 def group_type(g):
     return struct.unpack_from('<i', g.label, 4)[0]
 
@@ -2641,7 +2663,7 @@ def placements_in(kids, cell=None):
     for k in kids:
         if isinstance(k, Grup):
             out += placements_in(k.kids, group_id(k) if group_type(k) in (6, 8, 9, 10) else cell)
-        elif k.tag == b'REFR':
+        elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
 
@@ -3322,6 +3344,24 @@ def main():
         want[fid] = placement(fid, base, row['pos'], row['angle'], edid)
         want_cell[fid] = cell
         want_world[fid] = None if row['interior'] else local_fid(row['space'], plugin_masters, PLUGIN)
+    # A coach stands on the measured road stop, using a new placed identity;
+    # the catalogue leaves the original vanilla reference cut. No quest linkage
+    # or enable parent is copied from the original reference.
+    driver_rows = village_drivers()
+    for row in driver_rows:
+        fid = local_fid(row['ref'], plugin_masters, PLUGIN)
+        base = local_fid(row['base'], plugin_masters, PLUGIN)
+        cell = local_fid(row['cell'], plugin_masters, PLUGIN)
+        if fid in want or fid in record_ids or (fid >> 24) != own_index or (base >> 24) >= own_index:
+            raise ValueError('Village driver would reuse a content identity: ' + row['key'])
+        # Confirm the selected master actually contains an NPC, not another object.
+        master = Path(args.masters) / row['base'].split(':')[1]
+        raw = master.read_bytes()
+        if record_in(raw, b'NPC_', (len(masters_of(raw)) << 24) | (base & 0xFFFFFF)) is None:
+            raise ValueError('Village driver NPC base is absent: ' + row['base'])
+        actor = placement(fid, base, row['pos'], row['angle'], 'ThornswoodCoach' + row['key'].split(':')[1].title())
+        actor.tag = b'ACHR'
+        want[fid], want_cell[fid], want_world[fid] = actor, cell, 0x3c
     # A shifted sea marker must remain in its declared exterior grid. Verify
     # against Bethesda's CELL data, rather than assuming its anchor's cell.
     exterior = {(b'CELL', local_fid(r['cell'], plugin_masters, PLUGIN))
@@ -3354,6 +3394,12 @@ def main():
         if want_world[f] is not None:
             need.add((b'WRLD', want_world[f]))
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
+
+    for row in driver_rows:
+        cell = local_fid(row['cell'], plugin_masters, PLUGIN)
+        data = dict(subrecords(copies[(b'CELL', cell)][1]))
+        if len(data.get(b'XCLC', b'')) < 8 or struct.unpack_from('<ii', data[b'XCLC']) != tuple(math.floor(x / 4096) for x in row['pos'][:2]):
+            raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
 
     # THE FILE. The top groups in their order, each record in the order this
     # writes them; then the worlds, the cells in their blocks and the
@@ -3428,6 +3474,7 @@ def main():
         kinds[b] = kinds.get(b, 0) + 1
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
+    print('  %d village coach driver placements' % len(driver_rows))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
