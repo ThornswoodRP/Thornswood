@@ -1287,6 +1287,7 @@
     // client's wait open. Both are needed for as long as the choice is up and
     // neither can be left to the page alone: see menuWatch.
     if (choiceUp()) { menuWatch(now); }
+    if (choiceUp()) lineCapacityTick(now);
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
@@ -1641,6 +1642,24 @@
   let lineTokenAt = 0;
   let lineToldLauncher = false;
   let lineAskedAt = 0;
+  let lineCapacityAt = 0;
+  let lineCapacityBusy = false;
+  function lineCapacityTick(now) {
+    if (lineCapacityBusy && now - lineCapacityAt < 15000) return;
+    if (now - lineCapacityAt < 5000 || !lineClient()) return;
+    lineCapacityAt = now;
+    const askedAt = now;
+    lineCapacityBusy = true;
+    try {
+      lineHttp.get('/online.json', undefined, guard('line capacity', (res) => {
+        if (askedAt !== lineCapacityAt) return;
+        lineCapacityBusy = false;
+        let info = null;
+        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) { log('menu: invalid seat capacity response'); }
+        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){console.warn("seat capacity could not be displayed");}');
+      }));
+    } catch (e) { lineCapacityBusy = false; }
+  }
   /* How often the line asks the launcher for this character's token again
      while it has none. The launcher's fetch is a request over the network,
      and one that fails writes nothing, so the ask is repeated rather than
@@ -1694,7 +1713,7 @@
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
     catch (e) { log('menu: could not write the choice for the launcher:', e); }
-    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify({ id: id }) + ');}catch(e){}');
+    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify(Object.assign({ id: id }, o || {})) + ');}catch(e){}');
     if (o) {
       log('menu: the world is full (' + (Number(o.now) || 0) + ' in it, ' + (Number(o.max) || 0) +
           ' seats, ' + (Number(o.line) || 0) + ' waiting), so profile', id, 'waits at the menu for a place in line');
@@ -11346,9 +11365,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -11359,12 +11377,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*

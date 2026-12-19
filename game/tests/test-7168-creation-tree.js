@@ -46,6 +46,17 @@ const P = box.__thornswoodProgression;
 yes('the progression rules load out of the gamemode', !!P && !!P.TUNING && !!P.TUNING.placed);
 if (!P || !P.TUNING) { done(); return; }
 
+{
+  const s = P.creationPoints(P.fresh());
+  yes('creation grants five free points once', s.points === 5 && P.creationPoints(s).points === 5);
+  const chosen = P.pickClass(s, 'miner').state;
+  const spent = P.spendPoint(chosen, 'vitality').state;
+  const refunded = P.refundCreationPoints(spent, 'vitality');
+  yes('creation returns a spent point without changing the placed ones', refunded.ok && refunded.state.points === 5 &&
+    JSON.stringify(refunded.state.placed) === JSON.stringify(chosen.placed));
+  yes('taking all back cannot return a class point', !P.refundCreationPoints(chosen, 'all').ok);
+}
+
 const character = read('game/gamemode/character.ts');
 yes('A the panel view carries the placing table while creating, and nothing in the world',
     /placing: creating && P\.TUNING \? P\.TUNING\.placed : undefined,/.test(character));
