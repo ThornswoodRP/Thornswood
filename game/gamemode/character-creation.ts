@@ -1349,6 +1349,9 @@ function chargenTick() {
   if (character && character.skirmishTick) {
     try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
   }
+  if (character && character.playedTick) {
+    try { character.playedTick(here, now); } catch(e) { log('character play time:',e); }
+  }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {
       firstSeen.delete(id);

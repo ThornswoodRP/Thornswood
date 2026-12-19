@@ -224,6 +224,92 @@
                  unit: 'points an hour', min: 0, max: 200, step: 1, integer: false, def: NE.bard,
                  set: function (v) { NE.bard = v; } });
     }
+    // Explicitly enumerate the server values that the active needs calculations read.
+    // Bounds are per unit and never allow zero divisors or unsupported files.
+    function numeric(table, path, label, group, unit, min, max, step) {
+      if (!table || typeof table[path] !== 'number' || !Number.isFinite(table[path])) return;
+      out.push({ key: 'needs.' + label, label: label.split('.').slice(-1)[0].replace(/([a-z])([A-Z])/g, '$1 $2'), group: group, unit: unit,
+        min: min, max: max, step: step, integer: step === 1, def: table[path], set: function(v){table[path]=v;} });
+    }
+    function list(table, prefix, group, unit, min, max, step) {
+      Object.keys(table || {}).forEach(function(k){numeric(table,k,prefix+'.'+k,group,unit,min,max,step);});
+    }
+    ['food','drink'].forEach(function(k){numeric(NE.drain,k,'drain.'+k,'Hunger and thirst','points an hour',0,200,.1);});
+    list(NE.food,'food','Food','points',0,100,.1);
+    list(NE.drink,'drink','Drink','points',1,100,.1);
+    Object.keys(NE.foodGroup || {}).forEach(function(k){
+      var row=NE.foodGroup[k];
+      ['food','drink'].forEach(function(m){numeric(row,m,'foodGroup.'+k+'.'+m,'Food · '+k,'points',0,100,.1);});
+      list(row.restore,'foodGroup.'+k+'.restore','Food · '+k+' · restoration','fraction',0,1,.01);
+    });
+    Object.keys(NE.waterSource || {}).forEach(function(k){numeric(NE.waterSource[k],'thirst','waterSource.'+k+'.thirst','Water · '+k,'points',1,100,.1);});
+    numeric(NE,'boilSeconds','boilSeconds','Water','seconds',1,3600,1);
+    numeric(NE,'comfort','comfort','Temperature','points',1,99,1);
+    numeric(NE,'settleMinutes','settleMinutes','Temperature','minutes',.05,60,.05);
+    numeric(NE,'settleWarmMinutes','settleWarmMinutes','Temperature','minutes',.05,60,.05);
+    list(NE.place,'place','Temperature · places','points',0,100,.1);
+    list(NE.water,'water','Temperature · water types','degrees',-100,100,.1);
+    ['at','master'].forEach(function(k){numeric(NE.fire,k,'fire.'+k,'Temperature · fire','degrees',0,100,.1);});
+    if(NE.wear){
+      list(NE.wear.perPart,'wear.perPart','Clothing · parts','fraction',0,1,.01);
+      list(NE.wear.material,'wear.material','Clothing · materials','factor',0,3,.01);
+      numeric(NE.wear,'most','wear.most','Clothing','factor',0,3,.01);
+      numeric(NE.wear,'heat','wear.heat','Clothing','factor',0,3,.01);
+      numeric(NE.wear,'degrees','wear.degrees','Clothing','degrees',0,100,.1);
+      numeric(NE.wear.weight,'adds','wear.weight.adds','Clothing','factor',0,3,.01);
+      numeric(NE.wear.woven,'degrees','wear.woven.degrees','Clothing · master woven','degrees',0,100,.1);
+    }
+    if(NE.weather){
+      ['wind','snow','rain','cloud','sun','night','highMost','highPer1000','storm'].forEach(function(k){numeric(NE.weather,k,'weather.'+k,'Temperature · exposure','points',0,100,.1);});
+      numeric(NE.weather,'townWind','weather.townWind','Temperature · exposure','fraction',0,1,.01);
+      numeric(NE.weather,'highFrom','weather.highFrom','Temperature · exposure','units',0,30000,1);
+    }
+    numeric(NE,'wetMinutes','wetMinutes','Temperature · wet clothing','minutes',.1,120,.1);
+    if(NE.wetWear){numeric(NE.wetWear,'clothes','wetWear.clothes','Temperature · wet clothing','fraction',0,1,.01);
+      numeric(NE.wetWear,'fireDries','wetWear.fireDries','Temperature · wet clothing','factor',1,20,.1);}
+    list(NE.coldDrain,'coldDrain','Temperature · hunger and thirst','factor',0,10,.1);
+    Object.keys(NE.away || {}).forEach(function(k){
+      var row=NE.away[k];
+      numeric(row,'drain','away.'+k+'.drain','Offline · '+(RECOVER_WORDS[k]||k),'fraction',0,1,.01);
+      ['floor','rest','food','drink'].forEach(function(m){numeric(row,m,'away.'+k+'.'+m,'Offline · '+(RECOVER_WORDS[k]||k),'points',0,100,.1);});
+    });
+    numeric(NE,'sleptFor','sleptFor','Offline','milliseconds',60000,86400000,1);
+    if(NE.mealHelp){numeric(NE.mealHelp,'minutes','mealHelp.minutes','Food · meal effects','minutes',1,1440,1);
+      numeric(NE.mealHelp,'warm','mealHelp.warm','Food · meal effects','degrees',0,100,.1);
+      numeric(NE.mealHelp,'stamina','mealHelp.stamina','Food · meal effects','points',0,100,.1);}
+    if(NE.potion){numeric(NE.potion,'def','potion.def','Drink · potion','points',0,100,.1);numeric(NE.potion,'windowSeconds','potion.windowSeconds','Drink · potion','seconds',1,3600,1);}
+    if(NE.meal){numeric(NE.meal,'eatSeconds','meal.eatSeconds','Food · fullness','seconds',1,300,1);numeric(NE.meal,'fullAt','meal.fullAt','Food · fullness','points',1,100,1);}
+    if(NE.activity){numeric(NE.activity,'run','activity.run','Temperature · activity','degrees',0,100,.1);numeric(NE.activity,'work','activity.work','Temperature · activity','degrees',0,100,.1);numeric(NE.activity,'still','activity.still','Temperature · activity','degrees',-100,0,.1);}
+    if(NE.drinkWarm){['tea','ale'].forEach(function(k){numeric(NE.drinkWarm,k,'drinkWarm.'+k,'Drink · warmth','degrees',0,100,.1);});['teaMinutes','aleMinutes'].forEach(function(k){numeric(NE.drinkWarm,k,'drinkWarm.'+k,'Drink · warmth','minutes',1,1440,1);});}
+    if(NE.tea){numeric(NE.tea,'holdMinutes','tea.holdMinutes','Drink · tea','minutes',1,1440,1);numeric(NE.tea,'share','tea.share','Drink · tea','fraction',0,1,.01);numeric(NE.tea,'crashRest','tea.crashRest','Drink · tea','points',0,100,.1);}
+    if(NE.drug){numeric(NE.drug,'holdMinutes','drug.holdMinutes','Stimulant','minutes',1,1440,1);['crashRest','crashFood'].forEach(function(k){numeric(NE.drug,k,'drug.'+k,'Stimulant','points',0,100,.1);});
+      if(NE.drug.withdrawal){numeric(NE.drug.withdrawal,'uses','drug.withdrawal.uses','Stimulant · withdrawal','uses',1,100,1);numeric(NE.drug.withdrawal,'dayHours','drug.withdrawal.dayHours','Stimulant · withdrawal','hours',1,168,1);numeric(NE.drug.withdrawal,'minutes','drug.withdrawal.minutes','Stimulant · withdrawal','minutes',1,1440,1);list(NE.drug.withdrawal.cost,'drug.withdrawal.cost','Stimulant · withdrawal','modifier',-100,0,.1);}}
+    if(NE.ale){numeric(NE.ale,'drink','ale.drink','Drink · alcohol','points',1,100,.1);['food','rest'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','points',-100,0,.1);});
+      ['worse','less'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','fraction',0,1,.01);});['sober','helpMinutes','hangoverMinutes'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','minutes',1,1440,1);});
+      ['drunkFrom','helpThrough'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','drinks',1,100,1);});numeric(NE.ale,'help','ale.help','Drink · alcohol','fraction',0,1,.01);list(NE.ale.hangover,'ale.hangover','Drink · hangover','modifier',-100,0,.1);}
+    if(NE.cookQuality){numeric(NE.cookQuality,'fineMinutes','cookQuality.fineMinutes','Food · quality','minutes',1,1440,1);
+      numeric(NE.cookQuality.burnt,'food','burnt.food','Food · quality','points',0,100,.1);
+      numeric(NE.cookQuality.burnt,'stamina','burnt.stamina','Food · quality','points',-100,0,.1);
+      numeric(NE.cookQuality.burnt,'minutes','burnt.minutes','Food · quality','minutes',1,1440,1);}
+    ['food','drink','rest'].forEach(function(k){
+      Object.keys(N.COST&&N.COST[k]||{}).forEach(function(band){Object.keys(N.COST[k][band]).forEach(function(key){numeric(N.COST[k][band],key,'cost.'+k+'.'+band+'.'+key,k+' · '+band,'modifier',key==='attackDamageMult'?-.9:-100,0,.01);});});
+    });
+    ['cold','hot'].forEach(function(k){Object.keys(N.TEMP_COST&&N.TEMP_COST[k]||{}).forEach(function(band){list(N.TEMP_COST[k][band],'tempCost.'+k+'.'+band,k+' · '+band,'modifier',-100,0,.01);});});
+    var hurt=g.__thornswoodHurt;
+    if(hurt){
+      var injury=hurt.HURT;
+      if(injury){
+        list(injury.bleed,'injury.bleed','Injury · bleeding','damage',0,100,.1);
+        numeric(injury,'feverAfter','injury.feverAfter','Injury','minutes',1,1440,1);
+        list(injury.fever,'injury.fever','Injury · fever','chance',0,1,.01);
+        list(injury.bite,'injury.bite','Injury · bite','chance',0,1,.01);
+        numeric(injury,'breakDays','injury.breakDays','Injury','days',1,30,1);
+        list(injury.eye,'injury.eye','Injury · eye','modifier',-100,0,.1);
+      }
+      Object.keys(hurt.EXPOSED||{}).forEach(function(k){list(hurt.EXPOSED[k],'disease.'+k,'Disease · '+k,'chance',0,1,.01);});
+      Object.keys(hurt.DISEASE||{}).forEach(function(k){var d=hurt.DISEASE[k];if(d.lasts>0)numeric(d,'lasts','disease.'+k+'.lasts','Disease · '+k,'minutes',1,1440,1);});
+      Object.keys(hurt.MEAL_GUARD||{}).forEach(function(k){var d=hurt.MEAL_GUARD[k];numeric(d,'mult','mealGuard.'+k+'.mult','Disease protection · '+k,'fraction',0,1,.01);numeric(d,'min','mealGuard.'+k+'.min','Disease protection · '+k,'minutes',1,1440,1);});
+    }
     return out;
   }
 
@@ -361,7 +447,15 @@
     state.values = next;
     state.revision = doc.revision;
     state.changed = { at: doc.changedAt, by: doc.changedBy };
+    if(scope==='exhaustion') {
+      var n=needs();
+      if(n&&n.settle) online().forEach(function(actor){try{n.settle(actor,Date.now());}catch(e){mlog('could not settle before needs change:',e);}});
+    }
     applyAll();
+    if(scope==='exhaustion') {
+      var n=needs();
+      if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
+    }
     return { ok: true };
   }
 
@@ -372,34 +466,59 @@
       lead: LEADS[scope],
       fields: (FIELDS[scope] || []).map(function (f) {
         return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
-                 integer: f.integer, def: f.def, value: v[f.key] };
+                 integer: f.integer, def: f.def, value: v[f.key], live:true };
       })
     };
   }
   var shownAt = 0;
-  function viewFor(pid, said, ok) {
+  function isCouncil(pid) {
+    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+  }
+  function healthView(pid) {
+    if(!isCouncil(pid))return null;
+    var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
+    list.forEach(function(actor){
+      try{
+        var user=mp.getUserByActor(actor), raw=mp.getConnectionStats&&mp.getConnectionStats(user);
+        if(!raw||!Number.isFinite(raw.lastPingMs))return;
+        rows.push({profile:profileOf(actor),name:String((mp.get(actor,'appearance')||{}).name||'Character'),ping:raw.lastPingMs,loss:Math.round(Number(raw.packetLoss||0)*1000)/10});
+      }catch(e){/* disconnected before the transport read */}
+    });
+    var uptime=null,rss=null,server='';
+    try{uptime=Math.floor(process.uptime());rss=Math.round(process.memoryUsage().rss/1048576);}catch(e){/* stand-in or unavailable */}
+    try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
+    return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
+  }
+  function viewFor(pid, said, ok, record, personalRecord, reports) {
     var tabs = tabsFor(pid);
+    var health=healthView(pid);
+    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
+    if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadRecord?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord, reports) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
+  var viewers={}, reportRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && tabsFor(pid).length) { show(all[i], pid, '', true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
@@ -411,11 +530,48 @@
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     if (verb === 'view') {
-      if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
+      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+        delete viewers[pid];show(actorId,pid,'',true);
+        tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
+      }
+      viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
     }
-    if (verb !== 'save') {
+    if(verb==='characterrecord') {
+      var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      var want=String(words[1]||'');
+      if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
+      var found=st.find(want);
+      if(!found.actorId){show(actorId,pid,'',true,null,{error:found.why||'Character is offline.'});return true;}
+      try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
+      catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
+      return true;
+    }
+    if(verb==='reports') {
+      var staff=g.__thornswoodStaff;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!staff||!staff.reportCall)return true;
+      var action=String(words[1]||'view'),id=String(words[2]||''),revision=Number(words[3])||0;
+      if(['view','detail','claim','close','reply'].indexOf(action)<0||((action!=='view')&&!/^i[a-z0-9]{3,40}$/i.test(id)))return true;
+      var request=(reportRequests[pid]||0)+1;reportRequests[pid]=request;
+      staff.reportCall({byProfileId:pid,act:action,id:id,revision:revision,text:words.slice(4).join(' ').slice(0,300)},function(ok,result){
+        // A successfully persisted reply still belongs to its reporting character,
+        // even if this staff member refreshed the page before the response arrived.
+        if(ok&&result.reply&&Number(result.reply.profile)>0){tell(result.reply.profile,'Staff replied to your report: '+String(result.reply.text||''));}
+        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||roleLevel(pid)>ROLE_HIERARCHY.gamemaster)return;
+        if(!ok){show(actorId,pid,'',false,null,null,{error:String(result||'Could not read reports').slice(0,200)});return;}
+        show(actorId,pid,'',true,null,null,{rows:result.rows});
+      });return true;
+    }
+    if (verb === 'record') {
+      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+        show(actorId,pid,'',false);
+        tell(pid,'You cannot read the staff record.');return true;
+      }
+      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
+    }
+    if (verb !== 'save' && verb !== 'reset') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
       mlog('refused an unknown line from profile', pid + ':', verb || '(nothing)');
       return true;
@@ -439,6 +595,10 @@
       return true;
     }
     var value = {};
+    if(verb==='reset'){
+      if(words.length!==4){fail('A reset names only the current tab and revision.');return true;}
+      (FIELDS[scope]||[]).forEach(function(f){value[f.key]=f.def;});
+    }
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
       if (!m) { fail('The line from the page did not read.'); return true; }
@@ -500,10 +660,10 @@
   applyAll();
   showStaff(0);
 
-  g.__thornswoodServerMenu = {
+  var apiRef = g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
-    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
-    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
+    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));

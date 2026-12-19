@@ -430,16 +430,23 @@
   var staffFilter = '';
   function drawStaffOnline(body) {
     var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
-    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Name or number" value="' + esc(staffFilter) + '">';
+    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Character, Discord name or account" value="' + esc(staffFilter) + '">';
     rows.filter(function (r) {
-      return !staffFilter || (String(r.name)+' #'+r.p).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
+      return !staffFilter || (String(r.name)+' #'+r.p+' '+(r.discordName||'')+' '+(r.account||'')).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
     }).forEach(function (r) {
       html += '<div class="row"><span class="nm">' + esc(r.name) + ' <small>#' + r.p + '</small>' +
-        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) + '</span>';
+        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) +
+        (r.tags||[]).map(function(t){return ' <span class="tag">'+esc(t)+'</span>';}).join('') +
+        (r.account?' <small>Discord: '+esc(r.discordName||'')+' · '+esc(r.account)+'</small>':'')+'</span>';
       if (!r.me) {
         html += '<span class="tools"><button data-staff="goto" data-pid="' + r.p + '">Go to</button>' +
           '<button data-staff="bring" data-pid="' + r.p + '">Bring</button>' +
-          '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>';
+          '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>'+
+          '<button data-staff="'+(r.frozen?'unfreeze':'freeze')+'" data-pid="'+r.p+'">'+(r.frozen?'Release':'Freeze')+'</button>'+
+          '<button data-staff="'+(r.silenced?'unsilence':'silence')+'" data-pid="'+r.p+'">'+(r.silenced?'Unsilence':'Silence')+'</button>'+
+          '<button data-staff="warn" data-pid="'+r.p+'">Warn</button>'+
+          '<button data-staff="ban" data-pid="'+r.p+'">Ban</button>'+
+          (r.down?'<button data-staff="stand" data-pid="'+r.p+'">Stand up</button>':'');
         if (data.staffAdmin) html += '<button data-staff="heal" data-pid="' + r.p + '">Heal</button>' +
           '<button data-staff="repair" data-pid="' + r.p + '">Repair gear</button>' +
           '<button data-staff="pk" data-pid="' + r.p + '">PK</button>' +
@@ -472,6 +479,12 @@
           window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
             net('/resetprogression ' + kind + ' #' + pid);
           });
+        } else if(action==='ban'||action==='silence'){
+          window.thornswoodMenu.durationReason(action==='ban'?'Ban character '+row.name:'Silence '+row.name,action==='ban',function(length,reason){net('/'+action+' #'+pid+' '+length+' '+reason);});
+        } else if(action==='stand'||action==='warn'||action==='freeze'){
+          window.thornswoodMenu.reasonAction((action==='stand'?'Stand up ':action==='warn'?'Warn ':'Freeze ')+row.name,function(reason){net(action==='stand'?'/downstaff up '+pid+' '+reason:'/'+action+' #'+pid+' '+reason);});
+        } else if(action==='unsilence'||action==='unfreeze'){
+          window.thornswoodMenu.confirmChoice('Confirm '+action,'Apply this action to '+row.name+'?',function(){net('/'+action+' #'+pid);});
         } else if (action === 'kick' || (action === 'pk' && data.staffAdmin)) {
           window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
             net('/' + action + ' #' + pid + ' ' + reason);
@@ -640,7 +653,8 @@
             (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
             dyeButtons(nearby.id) : '') +
             switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
-            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button></span>') + '</div>';
+            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
+            '<button data-do="report" data-who="'+esc(person.p)+'">Report</button></span>') + '</div>';
       });
       html += '</div>';
     }
@@ -746,6 +760,14 @@
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
         else if (verb === 'block' || verb === 'unblock') { net('/mute ' + verb + ' ' + who); }
+        else if(verb==='report') {
+          var pid=Number(who),target=(data.online||[]).find(function(row){return row.p===pid&&!row.me;});
+          if(!target||!Number.isSafeInteger(pid)||pid<=0||!window.thornswoodMenu)return;
+          var reporter=data.me;
+          window.thornswoodMenu.reasonAction('Report '+target.name+' #'+pid,function(reason){
+            if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
+          },'Send a private report to staff with recent nearby text and the reported character’s location if online. Describe what happened.');
+        }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }

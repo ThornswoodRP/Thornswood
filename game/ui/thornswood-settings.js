@@ -55,6 +55,14 @@
     template's scan code. The words are what the launcher's Controls page
     said, without the launcher.
   */
+  var LOOK_ACTIONS = [
+    ['Trade','Trade',35], ['Invite','Invite to party',25], ['Friend','Add or remove friend',21],
+    ['Mute','Mute or unmute',38], ['Treat','Tend their wounds',45], ['Letter','Hand over letter',18],
+    ['Rob','Rob',1042], ['Apprentice','Take on as apprentice',37], ['Hair','Dye their hair',1061],
+    ['Contract','Write or read a contract',2085], ['Mold','Press key mold into lock',22], ['Sleep','Let sleep here',1046]
+  ];
+  function actionCode(row) { return state.lookActions.keys.hasOwnProperty(row[0]) ? state.lookActions.keys[row[0]] : row[2]; }
+  function chordInput() { return /^(?:MenuTab_|LookAction)/.test(listening); }
   var KEYS = [
     { ini: 'ChatKey', def: 28, group: 'Panels and chat', label: 'Talk in chat',
       what: 'Hands the keyboard to the chat box and puts the cursor in it. Escape gives it back to the game.' },
@@ -63,7 +71,7 @@
     { ini: 'HelpKey', def: 65, group: 'Panels and chat', label: 'Help',
       what: 'Opens the help panel: talking, people, living, work, land and getting help, with every key named as it is bound here. Help on the K, P and J panels opens it too, and its Settings opens this panel.' },
     { ini: 'SkillsKey', def: 37, group: 'Panels and chat', label: 'Profession, class and skill tree',
-      what: 'Your profession, your class and the skill tree. A Master looking at somebody they could take on as an apprentice sees this key named under the crosshair. Looking at anybody else, it writes a contract with them.' },
+      what: 'Your profession, your class and the skill tree. Look actions have their own bindings below.' },
     { ini: 'PartyKey', def: 25, group: 'Panels and chat', label: 'Friends and party',
       what: 'Who your friends are, who is online, your party, and the bonus for working together.' },
     { ini: 'JournalKey', def: 36, group: 'Panels and chat', label: 'Journals',
@@ -71,20 +79,20 @@
     { ini: 'ManeuverKey', def: 10, group: 'Panels and chat', label: 'A warrior\'s maneuvers',
       what: 'Opens a small panel with the maneuvers you hold. Press a number or click one to start it.' },
 
-    { ini: 'FriendKey', def: 21, group: 'People and places', label: 'Add or remove a friend',
-      what: 'While you are looking at somebody, asks them to be friends, or takes them off your list.' },
-    { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Offer a trade',
-      what: 'While you are looking at somebody, offers to trade. In your inventory, while you have a wound to tend, the same key opens the panel that tends it.' },
+    { ini: 'FriendKey', def: 21, group: 'People and places', label: 'Preserve food',
+      what: 'Preserve food while the inventory is open. The friend action has its own binding below.' },
+    { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Tend your wounds',
+      what: 'In your inventory, opens treatment for your own wounds. The trade action has its own binding below.' },
     { ini: 'AcceptRequestKey', def: 201, group: 'People and places', label: 'Accept a request',
       what: 'Accepts the request shown on screen while you are in the world.' },
     { ini: 'RefuseRequestKey', def: 209, group: 'People and places', label: 'Refuse a request',
       what: 'Turns down the request shown on screen while you are in the world.' },
-    { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody',
-      what: 'While you are looking at somebody, stops you hearing them. Yours only: they are not told.' },
-    { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Press a key mold into a lock',
-      what: 'While you are looking at a building\'s door with a blank key mold in your pack, presses it into the lock. Looking at somebody inside a building you hold, lets them sleep there for a night, or ends their night. In your inventory, with a repair kit in your pack, opens the repair panel.' },
+    { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody (legacy binding)',
+      what: 'Existing profiles use this value until a separate Mute look-action key is saved.' },
+    { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Furniture, master keys and repair',
+      what: 'Move furniture, cut a master key or open the repair panel in inventory. Key molding and sleep invitations have their own bindings below.' },
     { ini: 'LockKey', def: 45, group: 'People and places', label: 'Claim, lock or unlock a door',
-      what: 'At a door of the building you just opened, claims the building when nobody holds it, and locks or unlocks it when it is yours. At a forge, carrying a key mold pressed into a door, it cuts a key from the mold. At a crop, it claims the farm around it. Looking at somebody with a wound to tend, opens the panel that tends it.' },
+      what: 'At a door of the building you just opened, claims the building when nobody holds it, and locks or unlocks it when it is yours. At a forge, carrying a key mold pressed into a door, it cuts a key from the mold. At a crop, it claims the farm around it. Treating another person uses the separate action binding below.' },
 
     { ini: 'WheelKey', def: 34, group: 'Emote wheel', label: 'The emote wheel',
       what: 'Eight quick slots in the middle, and every emote in a list you can search. While the wheel is open, 1 to 8 play a slot.' },
@@ -178,7 +186,7 @@
     return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + nameOf(code % 1024);
   }
   function withModifiers(code, ev) {
-    if (!/^MenuTab_/.test(listening)) return code;
+    if (!chordInput()) return code;
     return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0);
   }
   function nameOf(code) {
@@ -228,7 +236,7 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
+    keys: {}, lookActions:{keys:{},visible:{}}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
   };
 
   function tell(what) {
@@ -308,7 +316,7 @@
       if (listening) {
         if (ev.preventDefault) { ev.preventDefault(); }
         if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
-        if (/^MenuTab_/.test(listening) && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
+        if (chordInput() && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
         var code = codeOfKey(ev);
         if (code < 0) {
           state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
@@ -330,10 +338,10 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (ev.button === 1 && /^MenuTab_/.test(listening)) {
+      if (ev.button === 1 && chordInput()) {
         if (ev.preventDefault) ev.preventDefault();
         answer(withModifiers(258,ev));
-      } else if ((ev.button === 3 || ev.button === 4) && /^MenuTab_/.test(listening)) {
+      } else if ((ev.button === 3 || ev.button === 4) && chordInput()) {
         if (ev.preventDefault) ev.preventDefault();
         answer(withModifiers(ev.button === 3 ? 259 : 260,ev));
       } else if (ev.button === 3 || ev.button === 4) {
@@ -343,9 +351,9 @@
     return root;
   }
 
-  function captureThumbButton(code) {
+  function captureThumbButton(code, chord) {
     if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
-    answer(code);
+    answer(chordInput() && Number(chord) > 0 ? chord : code);
     return true;
   }
 
@@ -359,6 +367,8 @@
 
   function labelOf(ini) {
     for (var k = 0; k < KEYS.length; k++) { if (KEYS[k].ini === ini) { return KEYS[k].label; } }
+    var action = LOOK_ACTIONS.filter(function(row){return ini === 'LookAction'+row[0];})[0];
+    if (action) return action[1];
     var match = /^MenuTab_(.+)_([12])$/.exec(ini);
     if (match && window.thornswoodMenu && window.thornswoodMenu.availableTabs) {
       var key = match[1].replace(/_/g,'-');
@@ -382,6 +392,13 @@
         '<button data-key="' + esc(r.ini) + '"' + (wait ? ' class="go"' : '') + '>' +
         (wait ? 'Listening' : 'Change') + '</button></div>';
     }
+    out += '<div class="group">Look actions</div><p class="note">These controls apply only while you have an appropriate target under your crosshair. Modifiers and mouse thumb buttons are supported.</p>';
+    LOOK_ACTIONS.forEach(function(row){
+      var name='LookAction'+row[0], code=actionCode(row), wait=listening===name;
+      var clash=LOOK_ACTIONS.some(function(other){return other!==row && actionCode(other)===code;});
+      out += '<div class="row"><div class="key">'+esc(wait?'press a key':bindingName(code))+'</div><div class="label">'+esc(row[1])+
+        (clash?' <span class="what">Shared</span>':'')+'</div><button data-key="'+name+'"'+(wait?' class="go"':'')+'>'+(wait?'Listening':'Change')+'</button></div>';
+    });
     group = '';
     for (var m = 0; m < MODS.length; m++) {
       var o = MODS[m];
@@ -467,6 +484,11 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
+    out += '<div class="group">Look prompt rows</div><p class="note">Choose which available actions appear near your crosshair. Hiding a row leaves its key working.</p>';
+    LOOK_ACTIONS.forEach(function(row){
+      var shown=state.lookActions.visible[row[0]]!==false;
+      out += '<div class="row"><span></span><div class="label">'+esc(row[1])+'</div><button aria-pressed="'+shown+'" data-look-show="'+row[0]+'" data-visible="'+(shown?'0':'1')+'">'+(shown?'Shown':'Hidden')+'</button></div>';
+    });
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
     if (first) out += '<div class="group">First steps</div><div class="line"><span class="key">' +
@@ -509,6 +531,7 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-look-show]', function () { tell('set LookShow' + this.getAttribute('data-look-show') + ' ' + this.getAttribute('data-visible')); });
     each('button[data-theme]', function () { tell('set MenuTheme ' + this.getAttribute('data-theme')); });
     var lookFields = body.querySelectorAll('input[data-look]');
     for (var li=0;li<lookFields.length;li++) lookFields[li].onchange = function () {
@@ -537,6 +560,7 @@
     if (s.chatChoices && s.chatChoices.length) { state.chatChoices = s.chatChoices; }
     if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
     if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
+    if (s.lookActions && typeof s.lookActions === 'object') state.lookActions = s.lookActions;
     if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
     if (s.menuLook && typeof s.menuLook === 'object') {
       state.menuLook = s.menuLook;

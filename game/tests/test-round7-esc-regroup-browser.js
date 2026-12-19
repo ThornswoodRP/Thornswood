@@ -12,7 +12,7 @@ const expression = C.readText + ';(' + (function (sources) {
   sources.forEach(function (url) {(0,eval)(readText(url));});
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord'},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
   window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
     near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
@@ -23,6 +23,8 @@ const expression = C.readText + ';(' + (function (sources) {
   }
   var root = document.getElementById('ts-menu');
   yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
+  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','Days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
+  menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Caught from the water')&&root.textContent.includes('17')&&root.textContent.includes('Last in The Rift')&&root.textContent.includes('2.0 hours'));menu.openTab('identity');
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
   click('[data-section=Skills]');
   yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
@@ -48,6 +50,7 @@ const expression = C.readText + ';(' + (function (sources) {
     !root.querySelector('button[data-do=trade][data-who="42"]') && !!root.querySelector('button[data-do=trade][data-who=ff000043]'));
   click('button[data-do=sortnear]');
   yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
+  root.querySelector('[data-do=report][data-who="43"]').click();var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
   window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
   yes('inbox title displays pending request count',root.querySelector('.menu-inbox').textContent==='Inbox (1)');
   click('.menu-inbox');
@@ -113,9 +116,19 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
-  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false}]});
+  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false,account:'12345678910',discordName:'Snow Wolf',tags:['Guard','Milk Drinker'],down:true}]});
   click('[data-section=People]'); click('[data-tab=staff-online]');
   yes('staff roster has existing admin repair and heal actions',!!root.querySelector('[data-staff=repair]') && !!root.querySelector('[data-staff=heal]'));
+  yes('staff-only roster renders authenticated account name, number and tags',root.textContent.includes('Snow Wolf')&&root.textContent.includes('12345678910')&&root.textContent.includes('Guard'));
+  var rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='Snow Wolf';rosterSearch.dispatchEvent(new Event('input'));
+  yes('staff account search finds the character',!!root.querySelector('[data-staff=ban]'));
+  click('[data-staff=ban]');
+  yes('ban requires duration and reason',!!root.querySelector('[aria-label=Duration]')&&root.querySelector('.menu-leave .primary').disabled);
+  root.querySelector('[aria-label=Duration]').value='2h';root.querySelector('[aria-label=Reason]').value='Repeated abuse';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
+  yes('confirmed ban uses the existing character-specific audited command',lines.includes('/ban #43 2h Repeated abuse'));
+  click('[data-staff=stand]');root.querySelector('[aria-label=Reason]').value='Verified fault';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
+  yes('stand up uses the actual numeric down command and reason',lines.includes('/downstaff up 43 Verified fault'));
+  rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='';rosterSearch.dispatchEvent(new Event('input'));
   click('[data-staff=repair]');
   yes('staff repair sends the exact authorized character target',lines.includes('/repairgear for #43'));
   click('[data-staff=kick]');
@@ -138,8 +151,30 @@ const expression = C.readText + ';(' + (function (sources) {
   var reward=root.querySelector('input[aria-label="Tavern order gold"]'),mode=root.querySelector('select[aria-label="Tavern order reward scope"]');
   reward.value='25';mode.value='live';saves[1].click();
   yes('quest reward sends precise id, amount and scope',lines.includes('/questsettings pay cook-01 25 live'));
+  menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
+  menu.openTab('server-health');
+  yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
+  var recordTabs=[{key:'staff-record',label:'Record',ready:true,via:'record'}];
+  menu.setData({at:10.1,tabs:recordTabs});menu.openTab('staff-record');
+  yes('staff record requests the selected period',lines.includes('/menustaff record 7'));
+  menu.setData({at:10.2,tabs:recordTabs,record:{days:7,rows:[{at:new Date().toISOString(),by:'Aela',byProfile:41,did:'warn',who:'Bjorn',whoProfile:43,why:'Repeated disturbance'},{at:new Date().toISOString(),by:'Aela',byProfile:41,did:'freeze',who:'Brenna',whoProfile:44,why:'Scene'}]}});
+  var recordSearch=root.querySelector('input[aria-label="Find a person"]');recordSearch.value='#43';recordSearch.dispatchEvent(new Event('input'));
+  yes('staff records filter by numeric target and actual record fields',root.textContent.includes('Repeated disturbance')&&!root.textContent.includes('Brenna'));
+  var period=root.querySelector('select[aria-label="Record period"]');period.value='30';period.dispatchEvent(new Event('change'));
+  yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
+  var recordPid=root.querySelector('input[aria-label="Online character record number"]');recordPid.value='43';Array.from(root.querySelectorAll('button')).find(x=>x.textContent==='Read').click();
+  yes('staff requests an exact online character number for personal records',lines.includes('/menustaff characterrecord #43'));
+  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,deaths:1,holds:{riften:7200000}}}});
+  yes('staff sees owner gameplay counters only when server responds',root.textContent.includes('Bjorn #43')&&root.textContent.includes('45'));
+  var reportsTab=[{key:'staff-reports',label:'Reports',ready:true,via:'reports'}];menu.setData({at:10.4,tabs:reportsTab});menu.openTab('staff-reports');yes('Staff Reports requests private authorized case view',lines.includes('/menustaff reports view'));
+  menu.setData({at:10.5,tabs:reportsTab,reports:{rows:[{id:'ireport',kind:'report',state:'new',name:'Brenna',profile:43,title:'Agreed test report',target:'Bjorn',targetProfile:99,cell:'Riften',pos:[1,2,3],at:Date.now(),revision:0,nearbyChat:[{at:Date.now(),name:'Bjorn',profile:99,text:'Evidence from relay'}]}]}});
+  root.querySelectorAll('button').forEach(btn=>{if(btn.textContent==='Take it')btn.click();});yes('taking a report sends exact id and revision',lines.includes('/menustaff reports claim ireport 0')&&root.textContent.includes('Evidence from relay'));
+  menu.setData({at:11,tabs:[],health:null});yes('staff role loss clears old report content',!root.querySelector('[data-tab=staff-reports]')&&!root.textContent.includes('Evidence from relay'));
+
+  yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
+  yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
-  click('[data-tab=gameplay]');
+  menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');
   multiplier.value='3'; multiplier.dispatchEvent(new Event('input'));
   yes('staff editor flags an unsaved change',root.textContent.indexOf('1 unsaved')>=0);

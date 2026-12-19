@@ -31,6 +31,23 @@ const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
   loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
+// A staff account cannot read a report naming any of its characters.
+function reportVisibleTo(row, discordId) {
+  if (!row || row.kind !== 'report') return true;
+  const targets = [Number(row.aboutProfileId)].concat(Array.isArray(row.aboutCandidates) ? row.aboutCandidates : []);
+  return !targets.some(pid => pid > 0 && accountOf(pid) === String(discordId));
+}
+function reportInboxFor(rows, discordId) {
+  return rows.filter(row => reportVisibleTo(row,discordId)).map(row => {
+    if (row && row.kind==='report' && !(Number(row.aboutProfileId)>0)) {
+      // Unresolved typed names have no known target account. Keep the report,
+      // but do not reveal the added contextual evidence through this page.
+      const plain=Object.assign({},row);delete plain.nearbyChat;delete plain.targetPlace;return plain;
+    }
+    return row;
+  });
+}
+
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
 const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
@@ -1043,7 +1060,7 @@ async function handle(req, res) {
       return sendJson(res, 401, { error: 'no' });
     }
     let o;
-    try { o = await bodyObject(req, 8000); }
+    try { o = await bodyObject(req, 32768); }
     catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
     const dev = route.indexOf('/dev/') === 0;
     const kind = o.kind === 'report' ? 'report' : (o.kind === 'help' ? 'help' : (o.kind === 'problem' ? 'problem' : ''));
@@ -1070,6 +1087,12 @@ async function handle(req, res) {
     const cell = String(o.cell || '').slice(0, 120);
     const pos = (Array.isArray(o.pos) ? o.pos : []).slice(0, 3).map((n) => Math.round((Number(n) || 0) * 10) / 10);
     const aboutPid = Number(o.aboutProfileId) || 0;
+    const reportContext = kind === 'report' ? {
+      aboutCandidates: (Array.isArray(o.aboutCandidates)?o.aboutCandidates:[]).filter(n=>Number.isSafeInteger(n)&&n>0).slice(0,100),
+      nearbyChat: (Array.isArray(o.reportChat) ? o.reportChat : []).filter(row => row && Number.isSafeInteger(row.profile) && row.profile>0 && Number.isFinite(row.at) && row.at>=now-130000 && row.at<=now+5000).slice(-20).map(row => ({at:row.at,profile:row.profile,name:reportLine(row.name,60),kind:reportLine(row.kind,20),text:reportLine(row.text,400)})),
+      targetPlace: o.targetPlace && Array.isArray(o.targetPlace.pos) && o.targetPlace.pos.length===3 && o.targetPlace.pos.every(Number.isFinite) ? {cell:reportLine(o.targetPlace.cell,120),pos:o.targetPlace.pos.map(n=>Math.round(n*10)/10)} : null
+    } : {};
+
     // Report a problem (#3155): the account holding the profile, and the
     // session its launcher has open, whose logs arrive when the game closes.
     // The bot files it on the board from here.
@@ -1098,7 +1121,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {}));
+    }, problem || {},reportContext));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1127,6 +1150,45 @@ async function handle(req, res) {
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
+  const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
+  if(gameReports && req.method==='POST') {
+    if(!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey)))return sendJson(res,401,{error:'no'});
+    let o;try{o=await bodyObject(req,4096);}catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const pid=Number(o.byProfileId), staffId=accountOf(pid);
+    if(!staffId)return sendJson(res,403,{error:'unlinked staff character'});
+    const permission=await standing(staffId);
+    if(permission.lookupFailed)return sendJson(res,503,{error:'could not confirm staff role'});
+    if(!permission.dev||permission.banned)return sendJson(res,403,{error:'staff only'});
+    const serverSource=gameReports[1]?'in game on the dev server':'in game';
+    const list=trimInbox(jsonFile(INBOX,[]),Date.now());
+    const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
+    const act=String(o.act||'view'), id=String(o.id||'');
+    if(!['view','detail','claim','close','reply'].includes(act))return sendJson(res,400,{error:'unknown action'});
+    let reply=null;
+    if(act!=='view'&&act!=='detail') {
+      const row=list.find(r=>r.id===id&&visible(r));
+      if(!row)return sendJson(res,404,{error:'report unavailable'});
+      if(row.state==='not doing this'||row.state==='closed')return sendJson(res,409,{error:'report closed'});
+      if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
+      const currentRevision=Number(row.revision)||0;
+      if(Number(o.revision)!==currentRevision)return sendJson(res,409,{error:'report changed; refresh'});
+      const text=reportLine(o.text,300);
+      if(act==='reply'&&!text)return sendJson(res,400,{error:'reply is required'});
+      if(act==='claim'){row.claimedById=staffId;row.claimedBy=permission.name||'Staff';row.state='taken';}
+      if(act==='close'){row.state='closed';row.closedBy=permission.name||'Staff';}
+      if(act==='reply') {
+        row.replies=(Array.isArray(row.replies)?row.replies:[]).concat([{by:permission.name||'Staff',text,at:Date.now()}]).slice(-20);
+        reply={profile:Number(row.profileId),text,report:row.id};
+      }
+      row.revision=currentRevision+1;
+      if(!putJson(INBOX,list))return sendJson(res,500,{error:'report could not be saved'});
+      modLog({did:'gameReport'+act,byId:staffId,byName:permission.name||'Staff',whoName:row.id});
+    }
+    const rows=list.filter(visible).slice(0,25).map(row=>({id:row.id,kind:row.kind,state:row.state||'new',at:row.at,
+      name:row.by,profile:row.profileId,title:row.title,target:row.about||'',targetProfile:row.aboutProfileId||0,cell:row.cell||'',pos:row.pos||[],targetPlace:row.targetPlace||null,nearbyChat:row.id===id?(row.nearbyChat||[]).slice(-20):[],claimedBy:row.claimedBy||'',owned:row.claimedById===staffId,revision:Number(row.revision)||0,replies:row.id===id?(row.replies||[]).slice(-20):[]}));
+    return sendJson(res,200,{ok:true,rows,reply});
+  }
+
   const staffGame = /^(\/dev)?\/api\/staff\/game\/(ban|unban|banaccount|unbanaccount|pk|unpk|note)$/.exec(route);
   if (staffGame && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
@@ -3237,7 +3299,9 @@ async function handle(req, res) {
       // many characters the account may have, which the game reads for the
       // starting purse, paid to as many of the account's characters as it has
       // slots, forgotten ones counted (#4670, #8982).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
+        roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],
+        patron: ['Sweetroll Thief', 'Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker'].find((r) => Array.isArray(st.roles) && st.roles.includes(r)) || '' });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
@@ -3694,7 +3758,7 @@ async function handle(req, res) {
         linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
         records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
-        inbox: w.admin ? trimInbox(jsonFile(INBOX, []), Date.now()) : []
+        inbox: w.admin ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }
 
@@ -4130,8 +4194,8 @@ async function handle(req, res) {
       // past it is not written back.
       const list = trimInbox(jsonFile(INBOX, []), Date.now());
       const at = list.findIndex((x) => x && x.id === id);
-      if (at < 0) {
-        return sendJson(res, 404, { error: 'gone', inbox: list,
+      if (at < 0 || !reportVisibleTo(list[at],w.id)) {
+        return sendJson(res, 404, { error: 'gone', inbox: reportInboxFor(list,w.id),
           message: 'That one is no longer in the inbox. It was deleted, aged out, or taken out by a deletion request.' });
       }
       const priorState = list[at].state;
@@ -4141,7 +4205,7 @@ async function handle(req, res) {
       if (act === 'delete' || priorState !== list[at].state) {
         modLog({ did: 'inbox' + act, byId: w.id, byName: w.name || w.id, whoName: id });
       }
-      return sendJson(res, 200, { ok: true, inbox: trimInbox(list, Date.now()) });
+      return sendJson(res, 200, { ok: true, inbox: reportInboxFor(trimInbox(list, Date.now()),w.id) });
     }
 
     return sendJson(res, 404, { error: 'no such endpoint' });

@@ -6238,6 +6238,46 @@
   let lookingCamera = -1;  // the camera mode last recorded for that person
   let lookingSig = '';     // what the prompt says, so it is not redrawn per poll
 
+  // Each context action is independent of the panel and inventory keys.
+  const LOOK_ACTIONS = {
+    Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+  };
+  let lookActionsIni = null, lookActionsCache = null;
+  function lookActionState() {
+    if (lookActionsCache && lookActionsIni === ini) return lookActionsCache;
+    const defaults = Object.assign({}, LOOK_ACTIONS);
+    const legacy = {Trade:'TradeWithKey', Invite:'PartyKey', Friend:'FriendKey', Mute:'MuteThemKey',
+      Treat:'LockKey', Apprentice:'SkillsKey', Hair:'SkillsKey', Contract:'SkillsKey', Mold:'MoldKey', Sleep:'MoldKey'};
+    Object.keys(legacy).forEach(function(id){
+      const modifier = defaults[id] - defaults[id] % 1024;
+      defaults[id] = iniNumber(ini,legacy[id],defaults[id] % 1024) + modifier;
+    });
+    const keys = {}, visible = {};
+    Object.keys(LOOK_ACTIONS).forEach(function (id) {
+      keys[id] = iniNumber(ini, 'LookAction' + id, defaults[id]);
+      visible[id] = iniNumber(ini, 'LookShow' + id, 1) !== 0;
+    });
+    lookActionsIni = ini;
+    lookActionsCache = {keys:keys,visible:visible,defaults:defaults};
+    return lookActionsCache;
+  }
+  function actionChord(e) {
+    const held = function(code) {
+      try { return !!sp.Input.isKeyPressed(code); } catch (err) { return false; }
+    };
+    return e.code + (held(42)||held(54)?1024:0) + (held(29)||held(157)?2048:0) + (held(56)||held(184)?4096:0);
+  }
+  function lookMatches(id,e) {
+    return !!e && !e.isHeld && !e.isRepeating && lookActionState().keys[id] === actionChord(e);
+  }
+  function lookActionShown(id) { return lookActionState().visible[id]; }
+  function lookKey(id) {
+    const code = lookActionState().keys[id], base = code % 1024;
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') +
+      (base === 258 ? 'Middle mouse' : keyName(base));
+  }
+
   function nearList() {
     try {
       const w = globalThis.thornswoodNear;
@@ -6249,7 +6289,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.ct || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6261,7 +6301,9 @@
       is never asked to have a function for it, so an overlay from before this
       existed still draws it.
     */
-    const keyRow = function (key, what, on) {
+    const keyRow = function (id, what, on) {
+      if (!lookActionShown(id)) return '';
+      const key = escapeHtml(lookKey(id));
       return '<div style="margin-top:7px;white-space:nowrap">' +
              '<span style="display:inline-block;min-width:34px;text-align:center;' +
              'border:2px solid rgba(217,171,82,.75);border-radius:6px;padding:2px 7px;' +
@@ -6279,34 +6321,17 @@
       */
       (row.c ? '<div style="font-size:16px;font-style:italic;color:#c9b99a;margin-bottom:4px;' +
                'max-width:420px;white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
-      keyRow(FRIEND_NAME, row.f ? 'Remove friend' : 'Add friend', !!row.f) +
-      keyRow(TRADE_NAME, 'Trade', false) +
-      keyRow(MUTE_NAME, row.m ? 'Unmute' : 'Mute', !!row.m) +
-      keyRow(PARTY_NAME, row.y ? 'Party menu' : 'Ask to party', !!row.y) +
-      // Only for a holder looking at somebody inside a building they hold:
-      // the server's near list says so (#1603). See sleepPress.
-      (row.s ? keyRow(SLEEP_NAME, row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here',
-                      row.s === 2) : '') +
-      // Only while you carry a letter for them: the near list's d (#1595).
-      // See deliverPress.
-      (row.d ? keyRow(deliverName(), 'Hand over the letter', false) : '') +
-      // Only while you sneak within reach and E is not the letter's: rb, which
-      // the crosshair poll adds from the game (#8599). See robPress.
-      (row.rb && !row.d ? keyRow(deliverName(), 'Rob', false) : '') +
-      // Only for a Master looking at somebody they could take on: the
-      // server's near list says so, with the halves (#1634). See
-      // apprenticePress.
-      (Array.isArray(row.a) && row.a.length ? keyRow(APPRENTICE_NAME, 'Take on as apprentice', false) : '') +
-      // Only while you carry a hair dye, and the key is not Take on's: the
-      // near list's hd (#2675). See hairDyePress.
-      (row.hd && !(Array.isArray(row.a) && row.a.length) ? keyRow(HAIR_DYE_NAME, 'Dye their hair', false) : '') +
-      // K on anybody else writes a contract with them, or reads the one
-      // they wrote you: the near list's ct (#4561). See contractPress.
-      (!(Array.isArray(row.a) && row.a.length) && !row.hd
-        ? keyRow(CONTRACT_NAME, row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) : '') +
-      // Only while they have a wound somebody could tend: the near list's t
-      // (#1383). See treatPress.
-      (row.t ? keyRow(TREAT_NAME, 'Tend their wounds', false) : '');
+      keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
+      keyRow('Trade', 'Trade', false) +
+      keyRow('Mute', row.m ? 'Unmute' : 'Mute', !!row.m) +
+      keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
+      (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
+      (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
+      (row.rb ? keyRow('Rob', 'Rob', false) : '') +
+      (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
+      (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
+      keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
+      (row.t ? keyRow('Treat', 'Tend their wounds', false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6600,6 +6625,7 @@
   let lookingRob = false;
   // The person a Rob press asked for, activated in the next update.
   let robAsked = '';
+  globalThis.__thornswoodRobKeys = true;
 
   /*
     ROB (#8599). Patrick: robbery is called Rob, it is on this panel when you
@@ -6633,7 +6659,7 @@
      the game here: the activation goes out in the next update. */
   function robPress(e) {
     if (!e || !lookingAt || !lookingRob) { return false; }
-    if (e.userEventName !== 'Activate') { return false; }
+    if (!lookMatches('Rob',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     robAsked = lookingAt;
@@ -6654,7 +6680,13 @@
     } catch (e) { hex = ''; }
     if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
-      ref.activate(sp.Game.getPlayer(), false);
+      const request = globalThis.__thornswoodRequestRobbery;
+      if (typeof request === 'function') {
+        if (!request(ref.getFormID() >>> 0)) return;
+      } else {
+        // An older engine can still perform the explicit action by activation.
+        ref.activate(sp.Game.getPlayer(), false);
+      }
       say('rob on ' + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
@@ -6720,7 +6752,7 @@
   */
   function deliverPress(e) {
     if (!e || !lookingAt) { return false; }
-    if (DELIVER_KEY ? e.code !== DELIVER_KEY : e.userEventName !== 'Activate') { return false; }
+    if (!lookMatches('Letter',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
@@ -6803,7 +6835,7 @@
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    if (!row || (Array.isArray(row.a) && row.a.length) || row.hd) { return false; }
+    if (!row) { return false; }
     const who = { id: lookingAt, name: String(row.n || '') };
     T.js('try{if(window.thornswoodSkills&&window.thornswoodSkills.contractWith){' +
          'window.thornswoodSkills.contractWith(' + JSON.stringify(who) + ');}}catch(e){}');
@@ -7019,6 +7051,7 @@
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
+    on = !!on && lookActionShown('Mold');
     if (on === moldShown) { return; }
     if (!on) {
       if (T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){}')) {
@@ -7029,7 +7062,7 @@
     const html =
       '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
       'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -10374,13 +10407,36 @@
          'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
   }));
 
+  function lookActionPress(e) {
+    if (anyClaim() || !lookingAt) return false;
+    const near = nearList(), row = near && near[lookingAt];
+    if (!row) return false;
+    const opened = lookMatches('Invite',e) ? magicOnP.openedBy(e) : '';
+    if (busyMenuOpenNow(opened)) return false;
+    if (lookMatches('Letter',e) && deliverPress(e)) return true;
+    if (lookMatches('Rob',e) && robPress(e)) return true;
+    if (lookMatches('Trade',e)) return lookVerb('trade');
+    if (lookMatches('Friend',e)) return lookVerb('friend');
+    if (lookMatches('Mute',e)) return lookVerb('mute');
+    if (lookMatches('Invite',e)) {
+      if (!partyPress()) T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){console.error("Party action failed",e);}');
+      magicOnP.shutFor(e);
+      return true;
+    }
+    if (lookMatches('Sleep',e) && sleepPress()) return true;
+    if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Apprentice',e) && apprenticePress()) return true;
+    if (lookMatches('Hair',e) && hairDyePress()) return true;
+    return lookMatches('Contract',e) && contractPress();
+  }
+
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
     if (!e.isDown || e.isUp) return;
 
     // Skyrim's browser sends only left, right and middle mouse clicks.
     if ((e.code === 259 || e.code === 260) && (T.hasFocus('settings') || T.hasFocus('menu'))) {
-      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
+      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ',' + actionChord(e) + ');');
       return;
     }
 
@@ -10405,11 +10461,8 @@
 
     if (returnFromHallWalk(e)) return;
 
-    // E on somebody you carry a letter for hands it over (#1595), before the
-    // trader's E below takes any press on a person.
-    if (deliverPress(e)) return;
-    // E on a person while sneaking within reach robs them (#8599).
-    if (robPress(e)) return;
+    // Independent look actions take priority only when they apply to this target.
+    if (lookActionPress(e)) return;
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
@@ -10439,16 +10492,12 @@
     // furniture. See furniturePress and arrangePress.
     if ((e.code === MOLD_KEY || e.code === LOCK_KEY) && furniturePress(e.code)) { return; }
     if (e.code === LOCK_KEY && arrangePress()) { return; }
-    if (e.code === MOLD_KEY && moldPress()) { return; }
-    // The same key on a person inside a building you hold. See SLEEP_KEY.
-    if (e.code === SLEEP_KEY && sleepPress()) { return; }
+    if (lookMatches('Mold',e) && moldPress()) { return; }
     // The same key in the inventory, with a repair kit in the pack (#1384).
     if (e.code === MOLD_KEY && repairPress()) { return; }
     // The same key at a forge with a stamped mold: the master key (#2254).
     if (e.code === MOLD_KEY && masterPress()) { return; }
     if (e.code === LOCK_KEY && lockPress()) { return; }
-    // The same key on a hurt person under the crosshair (#1383). See TREAT_KEY.
-    if (e.code === TREAT_KEY && treatPress()) { return; }
     // The trade key in the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
     if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }
     // The friend key in the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
@@ -10486,16 +10535,9 @@
         }
       }
     }
-    if (e.code === FRIEND_KEY) { lookVerb('friend'); return; }
-    if (e.code === TRADE_KEY) { lookVerb('trade'); return; }
-    if (e.code === MUTE_KEY) { lookVerb('mute'); return; }
     if (e.code === PARTY_KEY) {
-      // On somebody not in your party it asks them (#1629); otherwise it is
-      // the panel. While the panel holds the keyboard no buttonEvent comes,
-      // and the page closes itself on P (#1919).
-      if (T.hasFocus('party') || !partyPress()) {
-        T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
-      }
+      // Open the party panel when the separate invitation action did not consume the press.
+      T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
       // The game took this same press as its Quick Magic: shut that menu,
       // whichever of the two P did.
       magicOnP.shutFor(e);
@@ -10512,12 +10554,6 @@
     if (e.code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
     if (e.code === HELP_KEY) { helpKeyPressed(); return; }
 
-    // K on a person a Master could take on opens K on them (#1634).
-    if (e.code === APPRENTICE_KEY && apprenticePress()) { return; }
-    // K on a person while you carry a hair dye opens K's Hair dye on them (#2675).
-    if (e.code === HAIR_DYE_KEY && hairDyePress()) { return; }
-    // K on anybody else opens K's Contracts on them (#4561).
-    if (e.code === CONTRACT_KEY && contractPress()) { return; }
     if (e.code === SKILLS_KEY) {
       if (claims.chat) { return; }
       const busyNow = busyMenuOpen();
@@ -12640,7 +12676,7 @@
     return {
       help: HELP_NAME, chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
       skills: keyName(SKILLS_KEY), party: PARTY_NAME, journal: keyName(JOURNAL_KEY),
-      friend: FRIEND_NAME, trade: TRADE_NAME, mute: MUTE_NAME, mold: MOLD_NAME,
+      friend: lookKey('Friend'), trade: lookKey('Trade'), mute: lookKey('Mute'), mold: lookKey('Mold'),
       lock: LOCK_NAME, maneuver: MANEUVER_NAME, talk: keyName(TALK_KEY),
       voiceMode: keyName(VOICE_MODE_KEY), wheel: keyName(WHEEL_KEY), activate: deliverName(),
       stop: keyName(STOP_KEY), voiceLock: keyName(VOICE_LOCK_KEY)
@@ -12861,7 +12897,7 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
+      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
     };
   }
 
@@ -12961,6 +12997,23 @@
       }
       value = number === range[2] ? null : String(number);
       said = 'Menu appearance saved.';
+    } else if (/^Look(?:Action|Show)/.test(name)) {
+      const id = name.replace(/^Look(?:Action|Show)/,'');
+      if (!Object.prototype.hasOwnProperty.call(LOOK_ACTIONS,id)) return;
+      const state = lookActionState(), code = Number(raw), base = code % 1024;
+      if (name.indexOf('LookShow') === 0) {
+        if (code !== 0 && code !== 1) return;
+        value = code ? null : '0';
+        said = code ? 'Prompt shown.' : 'Prompt hidden. Its action key still works.';
+      } else {
+        if (!Number.isInteger(code) || code <= 0 || code >= 8192 ||
+            ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0)) {
+          settingsToPage('That key cannot be used here.'); return;
+        }
+        value = String(code);
+        const clashes = Object.keys(state.keys).filter(function(other){return other !== id && state.keys[other] === code;});
+        said = clashes.length ? 'Action key saved. Shared with ' + clashes.join(', ') + '.' : 'Action key saved.';
+      }
     } else if (/^MenuTab_/.test(name) && menuTabSetting(name)) {
       const code = Number(raw);
       const base = code % 1024;
@@ -13016,6 +13069,12 @@
     const journalWas = JOURNAL_KEY;
     const commandWas = COMMAND_KEY;
     readKeys(text);
+    // Both prompt caches must be cleared even if the looked-at reference remains the same.
+    if (typeof lookingSig !== 'undefined') lookingSig = '';
+    if (typeof moldShown !== 'undefined' && moldShown) {
+      T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){console.error("Mold prompt refresh failed",e);}');
+      moldShown = false;
+    }
     // The game's menu opener ignores our key while it is blocked, so the old
     // key is let go and the new one held on the next frame.
     if (journalWas !== JOURNAL_KEY && journalKeyKept) {

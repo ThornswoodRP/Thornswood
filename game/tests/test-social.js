@@ -155,6 +155,17 @@ function world() {
 if (social && trade) {
   const GOLD = 0x0000000F;
 
+  {
+    const w=world();
+    const A=w.person(0xff000001,'Staff',101),B=w.person(0xff000002,'Other',102);
+    w.g.__thornswoodCommandRoles={staff:p=>p===101,admin:p=>p===101};
+    w.g.__thornswoodStaffRoleFacts=(viewer,target)=>viewer===101&&target===102?{roles:['Guard of Riften'],patron:'Milk Drinker',account:'12345',discordName:'Snow Wolf'}:null;
+    w.g.__thornswoodStaff={silencedFor:p=>p===102?5:0};
+    const staffRow=w.soc.view(A).staffOnline.find(r=>r.p===102), other=w.soc.view(B);
+    yes('only staff roster lists account facts and server-derived tags',staffRow.account==='12345'&&staffRow.discordName==='Snow Wolf'&&staffRow.tags.includes('Guard')&&staffRow.tags.includes('Muted'));
+    yes('ordinary roster receives neither staff roster nor Discord account facts',other.staffOnline===null&&!JSON.stringify(other.online).includes('12345'));
+  }
+
   // --------------------------------------------- who is near, which is the loop
   {
     const w = world();

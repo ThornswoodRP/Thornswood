@@ -724,6 +724,21 @@
     }
     return hit;
   }
+  function searchThings(want) {
+    var query=String(want||'').trim().toLowerCase().slice(0,80);
+    if(!query)return [];
+    var idx=buildThings(),exact=byFormId(query),seen=new Set(),rows=[];
+    function include(item){
+      if(seen.has(item.desc))return;
+      if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
+      seen.add(item.desc);rows.push({name:item.name,desc:item.desc});
+    }
+    Object.keys(idx).sort().forEach(function(key){include(idx[key]);});
+    Object.keys(ADMIN_ITEMS).forEach(function(key){var item=ADMIN_ITEMS[key];include({name:item[0],desc:item[1]});});
+    if(exact&&!rows.length)rows.push(exact);
+    rows.sort(function(a,b){return a.name.localeCompare(b.name)||a.desc.localeCompare(b.desc);});
+    return rows.slice(0,40);
+  }
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodResolveItem = function (name) {
     var hit = findThing(name);
     if (!hit || !hit.desc) { return { error: (hit && hit.why) || 'That item is not known.' }; }
@@ -2088,7 +2103,7 @@
     if (staffCmd) {
       try {
         if (staffCmd.command(cmd, word, parts, profileId, actorId, isStaff,
-                             { findThing: findThing, findBeast: findBeast,
+                             { findThing: findThing, searchThings:searchThings, findBeast: findBeast,
                                byFormId: byFormId, findPlace: findPlace,
                                beastName: beastName })) { return; }
       } catch (eStaff) { log('staff command failed:', eStaff); }
@@ -2571,7 +2586,7 @@
         return;
       }
       askStaff.ask(word === '/report' ? 'report' : 'help', parts, profileId, actorId,
-                   toProfile, isDev);
+                   toProfile, isDev, cmd.proven===true ? cmd.reportChat : undefined);
       return;
     }
 
@@ -2804,7 +2819,7 @@
     asked there finds the item or the place by the same names, and answers
     the same "Which one" and "No place called that".
   */
-  g.__thornswoodLookups = { findThing: findThing, findBeast: findBeast, byFormId: byFormId,
+  g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
                             findPlace: findPlace, beastName: beastName };
 
   /*

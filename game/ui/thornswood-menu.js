@@ -48,6 +48,7 @@
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
+  var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
@@ -458,6 +459,7 @@
       }
       if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
       if (character.identity) add('identity','Character','You','You','identity','');
+      if (character.records) add('records','Records','You','You','records','');
       var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
@@ -494,7 +496,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -532,12 +534,13 @@
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
     if (view && view.error) elBody.appendChild(el('div', 'said no', String(view.error)));
     if (!page) { elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return; }
-    elBody.appendChild(el('p', 'lead', String(page.lead || '')));
-    if (view.changed && view.changed.at) {
+    if (!character || character.creating) elBody.appendChild(el('p', 'lead', String(page.lead || '')));
+    if ((!character || character.creating) && view.changed && view.changed.at) {
       elBody.appendChild(el('p', 'lead', 'Last saved ' + String(view.changed.at).replace('T', ' ').slice(0, 16) + ' UTC' +
         (view.changed.by ? ', by ' + String(view.changed.by) : '') + '. Every save is in the staff log.'));
     }
     var mine = typed[key] || (typed[key] = {});
+    var resetAll = false;
     var boxes = [];
     var table = el('table');
     var group = null;
@@ -552,7 +555,9 @@
       }
       var tr = el('tr');
       tr.setAttribute('data-row-key', f.key);
-      tr.appendChild(el('td', '', String(f.label)));
+      var name=el('td','',String(f.label));
+      if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
+      tr.appendChild(name);
       var td = el('td');
       var box = el('input');
       box.setAttribute('type', 'number');
@@ -560,6 +565,7 @@
       box.setAttribute('min', String(f.min)); box.setAttribute('max', String(f.max)); box.setAttribute('step', String(f.step));
       box.value = Object.prototype.hasOwnProperty.call(mine, f.key) ? mine[f.key] : fmt(f.value);
       box.oninput = function () {
+        resetAll=false;
         if (box.value !== fmt(f.value)) mine[f.key] = box.value; else delete mine[f.key];
         if (character && !character.creating) updateDirty();
       };
@@ -578,13 +584,16 @@
       var pairs = [];
       for (var i = 0; i < boxes.length; i++) {
         var f = boxes[i].f, raw = String(boxes[i].box.value || '').trim(), n = Number(raw);
+        if(character&&!character.creating&&!Object.prototype.hasOwnProperty.call(mine,f.key))continue;
         var why = (!raw || !isFinite(n)) ? String(f.label) + ' needs a number.'
           : (n < f.min || n > f.max) ? String(f.label) + ' is from ' + f.min + ' to ' + f.max + '.'
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
         if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
         pairs.push(f.key + '=' + fmt(n));
       }
-      if (!net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '))) {
+      var command=resetAll?'/menustaff reset '+key+' '+String(view.session)+' '+String(view.revision):'/menustaff save '+key+' '+String(view.session)+' '+String(view.revision)+' '+pairs.join(' ');
+      if(command.length>8000){status='Too many edits for one save. Save one group at a time.';statusKind='no';drawFoot();return;}
+      if (!net(command)) {
         status = 'Could not send the changes. Try again.'; statusKind = 'no'; drawFoot(); return;
       }
       typed[key] = {};
@@ -596,6 +605,7 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
+      resetAll=!!(character&&!character.creating);
       boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
       updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
@@ -1806,7 +1816,19 @@
       'the item, how many, and why: the reason goes in the staff log with your name, and ' + who + ' is told.'));
     var item = document.createElement('input');
     item.setAttribute('aria-label', 'Item to give back');
-    item.placeholder = 'item';
+    item.placeholder = 'Search name or form ID';
+    var search=officeButton('Search',function(){return '/craftstaff items '+pid+' '+String(item.value||'').trim();});
+    var result=them.itemSearch;
+    if(result&&result.query)item.value=result.query;
+    item.onkeydown=function(ev){if(ev&&ev.key==='Enter')search.onclick(ev);};
+    var matches=el('div','card');
+    if(result&&Array.isArray(result.rows)){
+      if(!result.rows.length)matches.appendChild(el('div','desc','No items found. Try a more specific name or ID.'));
+      result.rows.forEach(function(row){
+        var pick=el('button','tsbtn','Select');pick.onclick=function(){item.value=String(row.desc);};
+        officeRow(matches,row.name,row.desc,[pick]);
+      });
+    }
     var count = document.createElement('input');
     count.setAttribute('aria-label', 'Count to give back');
     count.placeholder = 'how many';
@@ -1823,7 +1845,8 @@
       if (no) { status = no; statusKind = 'no'; drawFoot(); return ''; }
       return '/craftstaff give ' + pid + ' ' + n + ' ' + thing.replace(/\|/g, ' ') + ' | ' + because;
     }, 'Press again to give it back to ' + who);
-    officeRow(gb, '', '', [item, count]);
+    officeRow(gb, '', '', [item,search,count]);
+    if(result)gb.appendChild(matches);
     officeRow(gb, '', '', [why, give]);
     wrap.appendChild(gb);
   }
@@ -2031,10 +2054,11 @@
     row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); back.focus();
   }
-  function reasonAction(title, run) {
+  function reasonAction(title, run, detail) {
     cancelLeave();
     leaveChoice = el('div','menu-leave');
     var card = el('div','card'); card.appendChild(el('div','name',title));
+    if(detail)card.appendChild(el('div','desc',detail));
     var reason = document.createElement('textarea'); reason.setAttribute('aria-label','Reason'); reason.maxLength = 300;
     card.appendChild(reason);
     var row = el('div','row');
@@ -2049,6 +2073,20 @@
     };
     row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); reason.focus();
+  }
+  function durationReason(title, ban, run) {
+    cancelLeave();
+    leaveChoice=el('div','menu-leave');
+    var card=el('div','card');card.appendChild(el('div','name',title));
+    var length=document.createElement('select');length.setAttribute('aria-label','Duration');
+    var choices=ban?[['30m','30 minutes'],['2h','2 hours'],['1d','1 day'],['3d','3 days'],['1w','1 week'],['forever','Permanent']]:[['5m','5 minutes'],['15m','15 minutes'],['30m','30 minutes'],['2h','2 hours'],['1d','1 day']];
+    choices.forEach(function(pair){var option=el('option','',pair[1]);option.value=pair[0];length.appendChild(option);});
+    card.appendChild(length);
+    var reason=document.createElement('textarea');reason.setAttribute('aria-label','Reason');reason.maxLength=300;card.appendChild(reason);
+    var row=el('div','row'),back=el('button','tsbtn','Back'),confirm=el('button','tsbtn primary','Confirm');
+    confirm.disabled=true;reason.oninput=function(){confirm.disabled=!String(reason.value||'').trim();};back.onclick=cancelLeave;
+    confirm.onclick=function(){var text=String(reason.value||'').replace(/\s+/g,' ').trim().slice(0,300);if(!text)return;var duration=length.value;cancelLeave();run(duration,text);};
+    row.appendChild(back);row.appendChild(confirm);card.appendChild(row);leaveChoice.appendChild(card);root.appendChild(leaveChoice);reason.focus();
   }
   function cancelLeave() {
     if (!leaveChoice) return;
@@ -2077,6 +2115,8 @@
     if (key === tab || !tabOf(key)) return;
     whenLeave(function () {
       tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+      if(tab==='staff-record')requestRecord();
+      if(tab==='staff-reports')requestReports();
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2176,6 +2216,103 @@
     });
     if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
   }
+  var selectedReport='', reportSearch='', reportState='open';
+  function requestReports(){net('/menustaff reports view');}
+  function reportsView(){
+    var data=view&&view.reports,rows=data&&Array.isArray(data.rows)?data.rows:[];
+    var bar=el('div','row'), list=el('div','card'), detail=el('div','card');
+    [['open','Open'],['taken','Taken'],['closed','Closed']].forEach(function(item){var n=rows.filter(function(r){return reportMatches(r,item[0]);}).length,b=el('button','tsbtn'+(reportState===item[0]?' primary':''),item[1]+' ('+n+')');b.onclick=function(){reportState=item[0];selectedReport='';draw(true);};bar.appendChild(b);});
+    var search=el('input','');search.placeholder='Find';search.setAttribute('aria-label','Find report');search.value=reportSearch;search.oninput=function(){reportSearch=search.value;drawList();};bar.appendChild(search);
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=requestReports;bar.appendChild(refresh);elBody.appendChild(bar);
+    var cols=el('div','');cols.style.cssText='display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px';cols.appendChild(list);cols.appendChild(detail);elBody.appendChild(cols);
+    function reportMatches(row,state){var v=row.state||'new';return state==='open'?v==='new':state==='taken'?v==='taken':v!=='new'&&v!=='taken';}
+    function details(r){
+      detail.textContent='';if(!r){detail.appendChild(el('div','dim','Choose a report.'));return;}
+      detail.appendChild(el('div','name',(r.kind==='help'?'Call for help':'Report')+' from '+r.name));
+      detail.appendChild(el('div','desc',r.title));if(r.target)officeRow(detail,'About',r.target+' #'+r.targetProfile,[]);
+      officeRow(detail,'Where',String(r.cell||'')+' '+(r.pos||[]).join(', '),[]);if(r.targetPlace)officeRow(detail,'Other character',String(r.targetPlace.cell||'')+' '+(r.targetPlace.pos||[]).join(', '),[]);
+      if(r.claimedBy)officeRow(detail,'Taken by',r.claimedBy,[]);
+      var load=el('button','tsbtn','Read case details');load.onclick=function(){net('/menustaff reports detail '+r.id+' '+r.revision);};detail.appendChild(load);
+      (r.replies||[]).forEach(function(reply){officeRow(detail,reply.by,reply.text,[]);});
+      if(r.nearbyChat&&r.nearbyChat.length){var evidence=el('details','');evidence.appendChild(el('summary','','Nearby text evidence'));r.nearbyChat.forEach(function(line){evidence.appendChild(el('p','dim',new Date(line.at).toLocaleTimeString()+' · '+line.name+' #'+line.profile+' · '+line.text));});detail.appendChild(evidence);}
+      if(r.state==='closed'||r.state==='not doing this')return;
+      var commands=el('div','row'),act=function(word,text){net('/menustaff reports '+word+' '+r.id+' '+r.revision+(text?' '+text:''));};
+      if(!r.claimedBy){var claim=el('button','tsbtn','Take it');claim.onclick=function(){act('claim');};commands.appendChild(claim);}
+      if(r.owned||!r.claimedBy){var reply=el('button','tsbtn','Reply');reply.onclick=function(){reasonAction('Reply to '+r.name,function(text){act('reply',text);},'The reply is saved in the staff case and sent to the reporting character when online.');};commands.appendChild(reply);var close=el('button','tsbtn','Close');close.onclick=function(){confirmChoice('Close this report','Mark this case closed?',function(){act('close');});};commands.appendChild(close);}
+      if(Number.isSafeInteger(r.profile)&&r.profile>0){var go=el('button','tsbtn','Go to them');go.onclick=function(){net('/goto #'+r.profile);};commands.appendChild(go);}
+      detail.appendChild(commands);
+    }
+    function drawList(){list.textContent='';var result=rows.filter(function(r){return reportMatches(r,reportState)&&[r.name,r.title,r.target,r.profile,r.targetProfile].join(' ').toLowerCase().indexOf(reportSearch.toLowerCase())>=0;});
+      if(!result.length)list.appendChild(el('p','dim',data?(data.error||'No reports in this view.'):'Loading reports…'));
+      if(!result.some(function(r){return r.id===selectedReport;}))selectedReport=result.length?result[0].id:'';
+      result.forEach(function(r){var b=el('button','tsbtn'+(r.id===selectedReport?' primary':''),new Date(r.at).toLocaleTimeString()+' · '+r.name+' · '+r.title);b.style.cssText='display:block;width:100%;white-space:normal;text-align:left;margin-bottom:6px';b.onclick=function(){selectedReport=r.id;drawList();net('/menustaff reports detail '+r.id+' '+r.revision);};list.appendChild(b);});details(result.find(function(r){return r.id===selectedReport;}));
+    }
+    drawList();
+  }
+  function requestRecord() { net('/menustaff record '+recordFilters.days); }
+  function staffRecordView() {
+    var d=view&&view.record, rows=d&&Array.isArray(d.rows)?d.rows:[];
+    var bar=el('div','row'), table=el('table','table'), body=el('tbody','');
+    function filterSelect(label,key,items,changed) {
+      var box=el('select','');box.setAttribute('aria-label',label);
+      items.forEach(function(item){var o=el('option','',item[1]);o.value=item[0];box.appendChild(o);});
+      if(!items.some(function(item){return String(item[0])===String(recordFilters[key]);}))recordFilters[key]='';
+      box.value=String(recordFilters[key]);box.onchange=function(){recordFilters[key]=box.value;changed();};bar.appendChild(box);
+    }
+    function values(key){return Array.from(new Set(rows.map(function(r){return r[key];}).filter(Boolean))).sort();}
+    function drawRows(){
+      body.textContent='';var search=recordFilters.person.toLowerCase();
+      rows.forEach(function(r){
+        if(recordFilters.action&&r.did!==recordFilters.action || recordFilters.staff&&r.by!==recordFilters.staff)return;
+        if(search&&[r.by,r.who,r.byProfile?'#'+r.byProfile:'',r.whoProfile?'#'+r.whoProfile:''].join(' ').toLowerCase().indexOf(search)<0)return;
+        var row=el('tr',''), date=new Date(r.at);[date.toLocaleString(),r.by+(r.byProfile?' #'+r.byProfile:''),cap(r.did)+(r.minutes?' '+r.minutes+' min':''),r.who+(r.whoProfile?' #'+r.whoProfile:''),r.why].forEach(function(value){row.appendChild(el('td','',value));});body.appendChild(row);
+      });
+      if(!body.children.length){var empty=el('tr',''),cell=el('td','dim',d?(d.error||'No matching actions.'):'Loading the staff record…');cell.colSpan=5;empty.appendChild(cell);body.appendChild(empty);}
+    }
+    filterSelect('Every action','action',[['','Every action']].concat(values('did').map(function(v){return [v,cap(v)];})),drawRows);
+    filterSelect('Every staff member','staff',[['','Every staff member']].concat(values('by').map(function(v){return [v,v];})),drawRows);
+    filterSelect('Record period','days',[[7,'Last 7 days'],[30,'Last 30 days'],[365,'Last year']],requestRecord);
+    var search=el('input','');search.type='search';search.setAttribute('aria-label','Find a person');search.placeholder='Find a person';search.value=recordFilters.person;search.oninput=function(){recordFilters.person=search.value;drawRows();};bar.appendChild(search);
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=requestRecord;bar.appendChild(refresh);elBody.appendChild(bar);
+    var heading=el('tr','');['When','Staff','Did','To','Why'].forEach(function(v){heading.appendChild(el('th','',v));});table.appendChild(heading);table.appendChild(body);elBody.appendChild(table);drawRows();
+    if(d&&d.limited)elBody.appendChild(el('p','dim','The most recent 250 actions from the last 256 KB of the retained log. Older actions may be omitted.'));
+    if(d&&d.skipped)elBody.appendChild(el('p','dim',d.skipped+' unreadable record lines were skipped.'));
+    var detail=el('div','card'),profile=el('input','');profile.type='number';profile.min='1';profile.step='1';profile.placeholder='Character number';profile.setAttribute('aria-label','Online character record number');
+    detail.appendChild(el('div','name','Character record'));detail.appendChild(profile);
+    var read=el('button','tsbtn','Read');read.onclick=function(){var n=Number(profile.value);if(Number.isSafeInteger(n)&&n>0)net('/menustaff characterrecord #'+n);};detail.appendChild(read);elBody.appendChild(detail);
+    var current=view&&view.personalRecord;
+    if(current){if(current.error)detail.appendChild(el('div','dim',current.error));else{detail.appendChild(el('div','name',current.name+' #'+current.profile));personalRecordView(current.data);}}
+
+  }
+  function serverHealthView() {
+    var d=view&&view.health;if(!d)return;
+    var card=el('div','card');card.appendChild(el('div','name',(d.server||'Current server').toUpperCase()));
+    var fmtValue=function(n,unit){return Number.isFinite(n)?n+unit:'Unavailable';};
+    var up=Number.isFinite(d.uptime)?Math.floor(d.uptime/3600)+'h '+Math.floor(d.uptime%3600/60)+'m':'Unavailable';
+    var s=d.sample||{},loop=s.loop||{};
+    [['Uptime',up],['People online',String(d.online)],['Memory (process)',fmtValue(d.rssMB,' MB')],['CPU (one core)',fmtValue(s.cpu,'%')],['Event loop busy',s.busy||'Unavailable'],['Gamemode CPU',fmtValue(s.gameMode,'%')],['Loop delay p50',fmtValue(loop.p50,' ms')],['Loop delay p99',fmtValue(loop.p99,' ms')],['Loop delay worst',fmtValue(loop.worst,' ms')],['Sample time',s.at?new Date(s.at).toLocaleTimeString():'No sample yet']].forEach(function(r){officeRow(card,r[0],r[1],[]);});
+    card.appendChild(officeButton('Refresh','/menustaff view'));
+    elBody.appendChild(card);
+    var people=el('div','card');people.appendChild(el('div','name','Transport'));(d.connections||[]).forEach(function(r){officeRow(people,r.name+' #'+r.profile,r.ping+' ms · '+r.loss+'% packet loss',[]);});
+    if(!d.connections||!d.connections.length)people.appendChild(el('div','dim','No connection measurements.'));
+    elBody.appendChild(people);
+  }
+  function personalRecordView(model){
+    var d=model||character.records||{},tile=el('div','record-tiles');tile.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+    var holdNames={falkreath:'Falkreath',solitude:'Haafingar',morthal:'Hjaalmarch',windhelm:'Eastmarch',whiterun:'Whiterun',winterhold:'Winterhold',dawnstar:'The Pale',markarth:'The Reach',riften:'The Rift',ravenrock:'Solstheim',elsewhere:'Elsewhere'};
+    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Deaths',d.deaths]].forEach(function(row){
+      if(!Number.isFinite(row[1]))return;var card=el('div','card');card.appendChild(el('div','dim',row[0]));card.appendChild(el('div','name',String(row[1])));
+      if(row[0]==='Deaths'&&d.lastDeath)card.appendChild(el('div','desc','Last in '+(holdNames[d.lastDeath]||d.lastDeath)));tile.appendChild(card);
+    });
+    elBody.appendChild(tile);elBody.appendChild(el('p','dim','Recorded since tracking began.'));
+    var holds=el('div','card'),values=d.holds||{};holds.appendChild(el('div','name','Time in each hold'));
+    var most=Math.max(1,...Object.values(values));
+    Object.keys(values).sort(function(a,b){return values[b]-values[a];}).forEach(function(k){var ms=values[k];if(!Number.isFinite(ms)||ms<=0)return;var hours=ms/3600000;
+      officeRow(holds,holdNames[k]||k,hours>=24?(hours/24).toFixed(1)+' days':hours>=1?hours.toFixed(1)+' hours':Math.floor(ms/60000)+' minutes',[]);var track=el('div','track');track.style.cssText='height:4px;background:var(--menu-edge,#906839);margin:0 0 8px';var fill=el('div','');fill.style.cssText='width:'+Math.round(100*ms/most)+'%;background:var(--menu-acc,#d9b25f);height:100%';track.appendChild(fill);holds.appendChild(track);
+    });
+    if(!Object.keys(values).length)holds.appendChild(el('div','dim','No hold time recorded yet.'));
+    elBody.appendChild(holds);
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -2185,6 +2322,11 @@
       ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
       if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
     });
+    if(Number.isFinite(id.created)&&id.created>0) officeRow(card,'Days since creation',String(Math.max(0,Math.floor((Date.now()-id.created)/86400000))),[]);
+    if(Number.isFinite(id.trackedMs)) officeRow(card,'Time played (since tracking began)',(id.trackedMs/3600000).toFixed(1)+' h',[]);
+    (id.memberships||[]).forEach(function(row){officeRow(card,row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank,[]);});
+    if(Array.isArray(id.offices)&&id.offices.length)officeRow(card,'Offices',id.offices.join(', '),[]);
+    if(id.discord){officeRow(card,'Discord roles',(id.discord.roles||[]).join(', ')||'None',[]);officeRow(card,'Patron tier',id.discord.patron||'None',[]);}
     if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
       var row=officeRow(card,'Hair',id.hair.current.name,[]);
       var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
@@ -2206,7 +2348,7 @@
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2258,7 +2400,11 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'health') serverHealthView();
+    else if (t.via === 'record') staffRecordView();
+    else if (t.via === 'reports') reportsView();
     else if (t.source === 'identity') identityView();
+    else if (t.source === 'records') personalRecordView();
     else if (t.source === 'health') healthView();
     else if (t.source === 'contracts') staffContractsView();
     else if (t.officeTool) staffOfficeTool(t.officeTool);
@@ -2281,7 +2427,9 @@
       status = ''; statusKind = '';
       draw(true);
       net('/pick refresh');
-      if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
+      if(tab==='staff-record')requestRecord();
+      else if(tab==='staff-reports')requestReports();
+      else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
     } else draw(true);
@@ -2326,6 +2474,7 @@
       applyLook();
     },
     reasonAction: reasonAction,
+    durationReason: durationReason,
     confirmChoice: confirmChoice,
     availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
       return {key:t.key,label:t.label,group:t.group};
@@ -2353,7 +2502,10 @@
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {
+      var previousRecord=view&&view.record,priorPersonal=view&&view.personalRecord;
       view = (v && typeof v === 'object') ? v : null;
+      if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
+      if(!view||!Array.isArray(view.tabs)||!view.tabs.some(function(t){return t.key==='staff-reports';}))selectedReport='';
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
