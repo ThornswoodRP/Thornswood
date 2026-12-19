@@ -10390,7 +10390,7 @@
     if (lookMatches('Friend',e)) return lookVerb('friend');
     if (lookMatches('Mute',e)) return lookVerb('mute');
     if (lookMatches('Invite',e)) {
-      if (!partyPress()) T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
+      if (!partyPress()) T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){console.error("Party action failed",e);}');
       magicOnP.shutFor(e);
       return true;
     }
@@ -13034,7 +13034,7 @@
     // Both prompt caches must be cleared even if the looked-at reference remains the same.
     if (typeof lookingSig !== 'undefined') lookingSig = '';
     if (typeof moldShown !== 'undefined' && moldShown) {
-      T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){}');
+      T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){console.error("Mold prompt refresh failed",e);}');
       moldShown = false;
     }
     // The game's menu opener ignores our key while it is blocked, so the old
