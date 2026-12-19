@@ -415,7 +415,7 @@ let s = srv.C.stateOf(W);
     /c\.beginCreation\(actorId\)/.test(OPEN) &&
     /if \(!openCreation\(actorId\)\)/.test(FNS.chargenTick) && /const opened = openCreation\(actorId\);/.test(FNS.beginChoosing));
   yes('C2 beginCreation writes as a redraw',
-    /function beginCreation\(actorId\) \{[\s\S]{0,700}writeState\(actorId, stateOf\(actorId\), true\);/.test(CHARACTER));
+    /function beginCreation\(actorId\) \{[\s\S]{0,700}writeState\(actorId, (?:stateOf\(actorId\)|state), true\);/.test(CHARACTER));
   yes('C3 every write that carries a panel carries a new sent mark, after the signature is worked out, and one with no panel none',
     /var sig = drawn\(view\);[\s\S]{0,2200}s\.panel = view;\n\s*s\.sent = sentNow\(\);\n\s*\} else \{[\s\S]{0,200}delete s\.panel;\n\s*delete s\.sent;/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1);
