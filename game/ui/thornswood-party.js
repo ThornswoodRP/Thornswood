@@ -36,7 +36,7 @@
 
   var ID = 'ts-party';
   var data = null;
-  var shown = false, escHost = null, escSection = 'party';
+  var shown = false, escHost = null, escSection = 'party', onlineSort = 'name';
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
@@ -557,11 +557,24 @@
       return b;
     }
     if (escHost && Array.isArray(data.online)) {
-      html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>';
-      data.online.forEach(function (person) {
+      html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>' +
+        '<div class="row"><span class="nm">Sort</span><span class="tools">' +
+        '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
+        '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button></span></div>';
+      var roster = data.online.slice().sort(function (a,b) {
+        return Number(b.me) - Number(a.me) ||
+          (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
+          Number(a.p) - Number(b.p);
+      });
+      roster.forEach(function (person) {
+        var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
         html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
           ' <small>#' + esc(person.p) + '</small></span>' +
-          (person.me ? '<span class="tag">You</span>' : '') + '</div>';
+          (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
+            (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
+            (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') : '') +
+            switches(person) + '</span>') + '</div>';
       });
       html += '</div>';
     }
@@ -657,6 +670,7 @@
           if (!shown || !root.contains(this)) return;
           answerRequest(verb, this.getAttribute('data-offer') || '');
         }
+        else if (verb === 'sortname' || verb === 'sortnear') { onlineSort = verb === 'sortnear' ? 'near' : 'name'; draw(); }
         else if (verb === 'leave') { net('/party leave'); }
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }

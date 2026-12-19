@@ -13,6 +13,8 @@ const expression = C.readText + ';(' + (function (sources) {
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
   skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',identity:{name:'Ada',profile:41,race:'Nord'}}});
+  window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
+    near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
   function click(selector) {
     var b = document.querySelector(selector);
@@ -28,7 +30,15 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('class view stays in the one menu',root.querySelector('#ts-skills.esc-embedded') !== null);
   click('[data-group=People]');
   yes('actual party module mounts and skills detach',root.querySelector('#ts-party.esc-embedded') !== null && !root.querySelector('#ts-skills'));
-  click('[data-tab=journal]');
+  yes('online roster only enables direct trade for a person in reach',
+    !root.querySelector('button[data-do=trade][data-who="42"]') && !!root.querySelector('button[data-do=trade][data-who=ff000043]'));
+  click('button[data-do=sortnear]');
+  yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
+  var search = root.querySelector('input[aria-label="Find a tab"]');
+  search.value='journal'; search.dispatchEvent(new Event('input'));
+  yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent === 'People / Journal');
+  click('.tab-search-results button');
+
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
   click('[data-group=Help]');
   click('[data-tab=settings]');

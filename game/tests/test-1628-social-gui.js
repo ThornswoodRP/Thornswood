@@ -205,6 +205,17 @@ if (social && trade && commands) {
     w.person(D, 'Far', 104, [90000, 0, 0]);
     w.soc.nearTick();
     const v = w.soc.view(A);
+    yes('the online roster includes self first, and only Stranger names for unknown characters',
+        v.online[0].me && v.online[0].name === 'Bjorn' && v.online.length === 4 &&
+        v.online.slice(1).every(function (row) { return row.name === 'Stranger'; }));
+    yes('relative nearest order carries no coordinates, and uses same-cell distance',
+        v.online.find(function (row) { return row.p === 102; }).nearest <
+        v.online.find(function (row) { return row.p === 104; }).nearest &&
+        v.online.every(function (row) { return !row.pos && !row.cell; }));
+    w.g.__thornswoodStaffTools = { isInvisible: function (id) { return id === D; } };
+    yes('the online roster omits invisible staff', !w.soc.view(A).online.some(function (row) { return row.p === 104; }));
+    yes('an invisible character can still see their own roster entry', w.soc.view(D).online[0].me);
+    delete w.g.__thornswoodStaffTools;
     const ids = (v.near || []).map(function (r) { return r.id; });
     yes('N1 Near you is the look prompt\'s near list: the two standing close',
         ids.length === 2 && ids.indexOf(hexB) !== -1 && ids.indexOf(hexC) !== -1);

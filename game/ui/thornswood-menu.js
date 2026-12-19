@@ -52,6 +52,7 @@
   var hadTabs = null;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
+  var searchBox, searchResults, heading, headingWho;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -149,9 +150,16 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + '.grouped>.panel{width:1280px;max-height:860px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
+    '#' + ID + '.grouped>.panel{width:1180px;max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:12px;background:linear-gradient(180deg,#1b1712,#100e0b);font:13px "Segoe UI",Tahoma,Arial,sans-serif;color:#e4d8bd;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
-    '#' + ID + '.grouped>.panel>h2{grid-row:1}',
+    '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
+    '#' + ID + ' .menu-who,#' + ID + ' .tab-search{display:none}',
+    '#' + ID + '.grouped>.panel>h2 .menu-who{display:block;font:12.5px "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2 .tab-search{display:block;position:relative;margin-left:auto}',
+    '#' + ID + ' .tab-search input{box-sizing:border-box;width:280px;max-width:35vw;height:32px;border:1px solid rgba(214,178,108,.3);border-radius:99px;background:#0c0a08;color:#fbf0d4;font:12.5px "Segoe UI",sans-serif;padding:0 12px}',
+    '#' + ID + ' .tab-search-results{position:absolute;top:37px;right:0;background:#1b1712;border:1px solid rgba(214,178,108,.4);z-index:5;width:280px;max-height:240px;overflow:auto}',
+    '#' + ID + ' .tab-search-results:empty{display:none}',
+    '#' + ID + ' .tab-search-results button{display:block;width:100%;border:0;border-bottom:1px solid rgba(214,178,108,.2);padding:8px 12px;text-align:left;background:none;color:#fbf0d4;cursor:pointer;font:12.5px "Segoe UI",sans-serif}',
     '#' + ID + '.grouped>.panel>.group-nav{grid-row:2}',
     '#' + ID + '.grouped>.panel>.section-nav{grid-row:3}',
     '#' + ID + '.grouped>.panel>.nav{grid-row:4}',
@@ -162,6 +170,17 @@
     '#' + ID + '.grouped>.panel>.group-nav button,#' + ID + '.grouped>.panel>.section-nav button,#' + ID + '.grouped>.panel>.nav>button{width:auto;padding:8px 14px;border:0;background:none;color:#d9cfb4;cursor:pointer;font:inherit;white-space:nowrap;text-align:left}',
     '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on,#' + ID + '.grouped>.panel>.nav>button.on{background:rgba(198,170,109,.14);color:#f6e9c8;border-bottom:2px solid #e9d19b}',
     '#' + ID + '.grouped>.panel>.group-nav button[data-group="Staff"]{margin-left:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav{gap:6px;padding:0;border-bottom:1px solid rgba(214,178,108,.2)}',
+    '#' + ID + '.grouped>.panel>.group-nav button{font:15px Georgia,serif;letter-spacing:.04em;padding:8px 16px 10px;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on{background:none;border-bottom:2px solid #d9b25f;color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.section-nav{gap:4px;padding:12px 0 0;border:0}',
+    '#' + ID + '.grouped>.panel>.section-nav button{padding:6px 14px;border:1px solid transparent;border-radius:99px;color:#a99c80;font:12.5px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.section-nav button.on{border:1px solid rgba(214,178,108,.42);background:rgba(217,178,95,.13);color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.nav{gap:20px;padding:12px 2px 0}',
+    '#' + ID + '.grouped>.panel>.nav>button{padding:0 0 9px;color:#a99c80;font:13px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{background:none;color:#d9b25f;border-bottom:2px solid #d9b25f}',
+    '#' + ID + '.grouped>.panel>.body{padding:16px 0 18px}',
+    '#' + ID + '.grouped>.panel>.foot{padding:12px 0}',
     '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
     '#' + ID + ' .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;box-shadow:none!important;outline:0!important;border:0!important;background:none!important}',
     '#' + ID + ' .esc-embedded>.panel>h2,#' + ID + ' .esc-embedded>.panel>.head{display:none!important}',
@@ -353,7 +372,23 @@
     root = el('div');
     root.id = ID;
     var panel = el('div', 'panel');
-    panel.appendChild(el('h2', '', 'Menu'));
+    heading = el('h2', '', 'Thornswood');
+    headingWho = el('span', 'menu-who');
+    heading.appendChild(headingWho);
+    var search = el('span','tab-search');
+    searchBox = document.createElement('input'); searchBox.type = 'search'; searchBox.placeholder = 'Find a tab';
+    searchBox.setAttribute('aria-label','Find a tab');
+    searchResults = el('span','tab-search-results');
+    search.appendChild(searchBox); search.appendChild(searchResults); heading.appendChild(search);
+    searchBox.oninput = drawSearch;
+    searchBox.onkeydown = function (ev) {
+      if (ev.key === 'Escape' && searchBox.value) {
+        ev.preventDefault(); searchBox.value = ''; drawSearch();
+      } else if (ev.key === 'Enter' && searchResults.firstElementChild) {
+        ev.preventDefault(); searchResults.firstElementChild.click();
+      }
+    };
+    panel.appendChild(heading);
     groupsNav = el('div', 'group-nav'); groupsNav.setAttribute('role', 'tablist'); groupsNav.setAttribute('aria-label', 'Menu groups');
     sectionsNav = el('div', 'section-nav'); sectionsNav.setAttribute('role', 'tablist'); sectionsNav.setAttribute('aria-label', 'Menu sections');
     panel.appendChild(groupsNav); panel.appendChild(sectionsNav);
@@ -1919,6 +1954,18 @@
     else if (tool === 'down') officeDown(wrap, o.down);
     elBody.appendChild(wrap);
   }
+  function drawSearch() {
+    searchResults.textContent = '';
+    var query = searchBox.value.toLowerCase().trim();
+    if (!query) return;
+    tabs().filter(function (item) {
+      return (item.group + ' ' + item.section + ' ' + item.label).toLowerCase().indexOf(query) >= 0;
+    }).forEach(function (item) {
+      var result = el('button','',item.group + ' / ' + item.label);
+      result.onclick = function () { choose(item.key); searchBox.value = ''; drawSearch(); };
+      searchResults.appendChild(result);
+    });
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -1937,6 +1984,8 @@
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
     root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
+    drawSearch();
     var key = JSON.stringify([tab, list, (tab === 'office' || t && t.officeTool) ? office : (tab === 'identity' ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
@@ -1963,6 +2012,7 @@
       if (item.key === 'office' && !grouped) b.appendChild(el('span', 'sum', officeSummary()));
       else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
+    elNav.style.display = grouped && list.length === 1 ? 'none' : '';
     if (!force && key === drawnKey) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
@@ -2029,6 +2079,7 @@
     detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
+    searchBox.value = ''; drawSearch();
     tell('closed');
     if (how) tell(how);
   }
