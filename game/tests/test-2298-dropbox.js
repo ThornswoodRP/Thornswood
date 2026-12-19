@@ -135,6 +135,7 @@ function makeMp() {
   };
 }
 const logged = [];
+let failBoxSave=false;
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -154,6 +155,8 @@ function makeBlock() {
       writeState: function () { }
     }
   };
+  const write=box.mp.writeFileWhole;
+  box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
@@ -194,6 +197,12 @@ yes('  and it shows what Alice carries to put in: her gold, and not her worn swo
 refs[BOB.a].pos = [5000, 0, 0];
 r = box(BOB, ['open']);
 yes('away from any board, the box does not open', /Stand at a hold's notice board/.test(r.said) && !shown[BOB.a]);
+at(BOB, 'whiterun');
+const refreshed = box(BOB, ['refresh', 'records']);
+yes('refresh rechecks the current board and keeps records restricted to its Steward', refreshed.view.refresh === true && !refreshed.view.records);
+refs[BOB.a].pos = [5000, 0, 0];
+const gone = box(BOB, ['refresh']);
+yes('refresh out of reach closes the panel without a repeating chat error', gone.view.open === false && gone.view.refresh && !gone.said);
 at(BOB, 'whiterun');
 
 // ----------------------------------------------------------------- gold in, with rent
@@ -285,6 +294,7 @@ yes('  the steward takes it out to hand to Dagny', swords(STEWARD) === 1);
 // ------------------------------------------------------------------ the records
 r = box(STEWARD, ['records']);
 const recs = r.view.records || [];
+yes('an authorized Steward can refresh the record list while it is open', box(STEWARD, ['refresh', 'records']).view.records.length === recs.length);
 function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + x.act + ' ' + x.count + ' ' + x.what + ' ' + x.forName + ' ' + x.by + ' ' + x.note); }); }
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
@@ -369,6 +379,10 @@ const bound = inDir(function () { return W.boxShipped('whiterun', {baseId:SWORD,
 const bobBefore = swords(BOB);
 yes('recipient sees their bound shipment', !!rowOf(box(BOB,['open']).view, x=>x.n===bound && x.forYou));
 yes('another ordinary character cannot see the bound shipment', !rowOf(box(ALICE,['open']).view, x=>x.n===bound));
+failBoxSave=true;
+const refused=box(BOB,['take',String(bound)]);
+failBoxSave=false;
+yes('a failed durable collection retains the parcel and does not grant it',/could not be saved/.test(refused.view.said)&&swords(BOB)===bobBefore&&W.dropbox().whiterun.items.some(x=>x.n===bound));
 box(BOB,['take',String(bound)]);
 yes('recipient collects the registered parcel', swords(BOB)===bobBefore+1 && !W.dropbox().whiterun.items.some(x=>x.n===bound));
 
