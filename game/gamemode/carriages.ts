@@ -725,7 +725,8 @@
     if (typeof prop.rideJourney === 'function') {
       var ferry=RIDE_LINES[from.line].kind==='ferry';
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() });
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
       return answer('Your fare is being recorded. Travel begins when it is saved.',from,true);
@@ -748,7 +749,8 @@
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
-                            ', profile ' + profileId, rideRules.shares[fareKind(from,to)] || [33,33,34], to.hold);
+                            ', profile ' + profileId, rideRules.shares[fareKind(from,to)] || [33,33,34], to.hold, undefined,
+                            { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
     if (!paid || paid.why) {
       try { moveTo(actorId, from); } catch (e2) {
         plog('profile', profileId, 'could not be put back at', from.key + ':', e2);

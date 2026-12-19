@@ -41,7 +41,8 @@ const depositSrc = slice(gm, '  var LEDGER_HOLDS = [', '\n  }\n');
 yes('the carriages block is in the gamemode', block !== null);
 yes('payFare and deposit are in the property block', takeSrc.every(Boolean) && !!depositSrc && depositSrc.indexOf('function deposit(') > 0);
 
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
+                '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {

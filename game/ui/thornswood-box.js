@@ -31,6 +31,7 @@
   var filter = 'all';
   var query = '';
   var recordKind = 'all';
+  var openFare = null;
   var goldPending = null;
   var goldNotice = '';
   var goldSequence = 0;
@@ -218,10 +219,23 @@
       if (showRecords && recs) {
         out += '<div class="filters">'+[['all','All'],['fare','Fares'],['rent','Rent'],['item','Items']].map(function (f) {return '<button data-do="recordfilter" data-n="'+f[0]+'" class="'+(recordKind===f[0]?'go':'')+'">'+f[1]+'</button>';}).join('')+'</div>';
         if (!recs.length) { out += '<div class="none">Nothing has gone in or out yet.</div>'; }
+        if (recordKind === 'all' || recordKind === 'fare') {
+          (d.fareGroups || []).forEach(function (group) {
+            var expanded = openFare === group.key;
+            out += '<div class="row" data-row-key="fare:' + esc(group.key) + '"><span class="nm">' + esc(group.driver) + ' · ' + esc(group.total) + ' gold</span><button data-do="faregroup" data-n="' + esc(group.key) + '" aria-expanded="' + expanded + '">' + (expanded ? 'Hide fares' : 'Show fares') + '</button></div>';
+            if (expanded) {
+              group.rows.forEach(function (fare) {
+                out += '<div class="row"><span class="nm">' + esc(when(fare.at)) + ' · ' + esc(fare.route) + '</span><span>' + esc(fare.count) + ' gold</span></div>';
+              });
+              if (!group.rows.length) out += '<div class="none">No recent fare entries.</div>';
+            }
+          });
+        }
         for (var k = 0; k < recs.length; k++) {
           var x = recs[k];
           var kind = /fare/i.test(x.who+' '+x.by) ? 'fare' : /rent/i.test(x.act+' '+x.note) ? 'rent' : 'item';
           if(recordKind!=='all' && kind!==recordKind) continue;
+          if (d.fareGroups && x.act === 'in' && x.by === 'Carriage and ferry fares') continue;
           // Rent handed to a steward in person (#3895) is a payment too, kept beside the box's own.
           var line = x.act === 'rent'
             ? esc(when(x.at)) + ': ' + esc(x.who) + ' was handed ' + esc(x.count) + ' gold of rent by ' + esc(x.by || 'somebody')
@@ -247,6 +261,7 @@
     var n = this.getAttribute('data-n');
     if (verb === 'filter') { filter=n; draw(); return; }
     if (verb === 'recordfilter') { recordKind=n; draw(); return; }
+    if (verb === 'faregroup') { openFare = openFare === n ? null : n; draw(); return; }
     if (verb === 'letter' && n) { net('/dropbox letter '+n); return; }
     if (verb === 'gold') {
       if (!shown || goldPending) { return; }
@@ -307,6 +322,7 @@
     if (!shown) { return; }
     shown = false;
     showRecords = false;
+    openFare = null;
     if (refreshTimer !== null && typeof window.clearInterval === 'function') { window.clearInterval(refreshTimer); refreshTimer = null; }
     if (root) { root.className = ''; }
     tell('closed');

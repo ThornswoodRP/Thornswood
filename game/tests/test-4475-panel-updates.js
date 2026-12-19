@@ -95,6 +95,16 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   yes('drop box: a pick in the list is the same option when the pack above it changes', pick.querySelectorAll('option').length === 1 && pick.querySelectorAll('option')[0] === salt);
   p.feed(v => { v.hold = 'windhelm'; v.where = 'Windhelm'; });
   yes('drop box: another hold\'s box gets new fields', p.doc.getElementById('ts-box-take-2') !== take);
+  p.feed(v => { v.steward = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
+    v.fareGroups = [{ key: 'carriage:whiterun', driver: 'Bjorlam', total: 5, rows: [{ at: 1000, route: 'Whiterun to Riverwood', count: 5 }] }]; });
+  p.doc.querySelector('[data-do="records"]').click();
+  p.feed();
+  const group = p.doc.querySelector('[data-do="faregroup"]');
+  yes('drop box: a driver has an expandable running fare row', group && group.getAttribute('aria-expanded') === 'false');
+  group.click();
+  yes('drop box: the selected driver remains expanded through a live refresh', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
+  p.feed(v => { v.fareGroups[0].total = 9; });
+  yes('drop box: refresh retains the selected driver', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
 }
 
 // ------------------------------------------------------ a market stall --

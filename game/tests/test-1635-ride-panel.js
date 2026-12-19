@@ -53,7 +53,8 @@ yes('the carriages block, payFare and deposit are where this expects them', !!bl
     /function payFare\(/.test(takeSrc) && /function goldCut\(/.test(takeSrc) && /function landFare\(/.test(takeSrc));
 
 // ===================================================================== the server
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
+                '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
