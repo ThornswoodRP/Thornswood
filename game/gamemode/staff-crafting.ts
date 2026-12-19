@@ -48,6 +48,7 @@
     raise <profile> <key>                one rank up in that class, half or school
     recipe <profile> <words>             what the gate says about owned recipes and kept smelts making that
     recipes <profile>                    hand their game the gate's list now
+    items <profile> <name or id>         search the item catalogue
     give <profile> <n> <item> | <why>    give back n of an item, with the reason
 */
 (function () {
@@ -64,6 +65,7 @@
   // offering the people again.
   if (!g.__thornswoodStaffCraftState) { g.__thornswoodStaffCraftState = { picked: {}, checks: {} }; }
   var state = g.__thornswoodStaffCraftState;
+  state.items=state.items||{};
 
   function clog() {
     log.apply(null, ['staff crafting:'].concat(Array.prototype.slice.call(arguments)));
@@ -200,7 +202,8 @@
     view.them = {
       pid: picked, name: nameOfActor(actorId), self: picked === pid,
       ranks: ranksOf(r, actorId, r.C.stateOf(actorId)),
-      check: (check && check.pid === picked) ? checkOf(actorId, check.want) : null
+      check: (check && check.pid === picked) ? checkOf(actorId, check.want) : null,
+      itemSearch:state.items[pid]&&state.items[pid].pid===picked?state.items[pid]:null
     };
     return view;
   }
@@ -228,7 +231,7 @@
     }
     if (verb === 'pick') {
       var want = String(words[1] || '');
-      delete state.checks[pid];
+      delete state.checks[pid];delete state.items[pid];
       if (want === '-') { delete state.picked[pid]; redraw(actorId); return true; }
       var n = /^\d+$/.test(want) ? Number(want) : 0;
       if (!n || !actorOf(n)) { tell(pid, 'That person is not in the world now.'); redraw(actorId); return true; }
@@ -265,6 +268,12 @@
       }
       redraw(actorId);
       return true;
+    }
+
+    if(verb==='items'){
+      var query=words.slice(2).join(' ').trim().slice(0,80);
+      var rows=query&&look&&look.searchThings?look.searchThings(query):[];
+      state.items[pid]={pid:whoPid,query:query,rows:rows};redraw(actorId);return true;
     }
 
     // Everything below changes the person, so it is never your own.
@@ -307,12 +316,13 @@
       if (!why) { tell(pid, 'Say why: what they lost, and how. It goes in the staff log. Nothing changed.'); return true; }
       var hit = (look && look.findThing) ? look.findThing(thing) : { why: 'The server has no item list right now.' };
       if (!hit.desc && look && look.byFormId) { hit = look.byFormId(thing) || hit; }
+      if(hit.desc&&look&&look.searchThings){var match=look.searchThings(hit.desc).find(function(row){return row.desc===hit.desc;});if(match)hit=match;}
       if (!hit.desc) { tell(pid, String(hit.why || 'Nothing is called that.') + ' Nothing changed.'); return true; }
       if (!addItem(them, hit.desc, count)) {
         tell(pid, hit.name + '\'s plugin is not in this load order, so there is nothing to give back.');
         return true;
       }
-      tell(whoPid, 'Staff gave you back ' + count + ' ' + hit.name + '.');
+      tell(whoPid, 'Staff gave you back ' + count + ' ' + hit.name + '. Reason: ' + why);
       tell(pid, 'Gave ' + name + ' back ' + count + ' ' + hit.name + '. They carry ' + carried(them, hit.desc) +
                 ' now. It is in the staff log.');
       st.record('craftgive', pid, me, whoPid, name, count + ' ' + hit.name + ': ' + why, 0,
