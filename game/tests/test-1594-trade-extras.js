@@ -81,6 +81,7 @@ RECORDS[ARROW] = { type: 'AMMO', name: 'Iron Arrow' };
 function tradeWorld() {
   const store = {};
   const writes = [];
+  const saleKinds = [];
   const g = {};
   const mp = {
     get: function (id, prop) {
@@ -99,7 +100,8 @@ function tradeWorld() {
       if (store[id]) { store[id][prop] = value; }
     },
     // The fork's two-pack write (#5814): both packs, each as set keeps it.
-    setInventoriesTogether: function (a, packA, b, packB) {
+    setInventoriesTogether: function (a, packA, b, packB, saleKind) {
+      saleKinds.push(saleKind);
       if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
       mp.set(a, 'inventory', packA);
       mp.set(b, 'inventory', packB);
@@ -123,6 +125,7 @@ function tradeWorld() {
     runtime: g,
     store: store,
     writes: writes,
+    saleKinds: saleKinds,
     said: said,
     person: function (id, pack) {
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], inventory: asEngineKeeps({ entries: pack }) };
@@ -294,6 +297,7 @@ attempt('a company sale of one named piece from a stack', function () {
   const B = w.person(0xff000002, [{ baseId: SWORD, count: 2, name: 'Iron Sword (85%)' }]);
   yes('the sale goes through',
       w.trade.saleById(B, A, [{ id: SWORD, c: 1, n: 'Iron Sword' }], 40, 45) === true);
+  yes('the company sale selects the native atomic sale counter',w.saleKinds.join() === '3');
   yes('the sword the seller keeps is still at 85%',
       !!entry(w.pack(B), { baseId: SWORD, count: 1, name: 'Iron Sword (85%)' }));
 });
@@ -319,6 +323,7 @@ attempt('mirrored trade exposes limits, safe details and private receipts', func
   w.trade.gold(B, 11);
   yes('a changed offer clears both confirmations', !t.okA && !t.okB);
   w.trade.confirm(A, observedOfferVersion(w.trade, A)); w.trade.confirm(B, observedOfferVersion(w.trade, B));
+  yes('approved goods for gold select the native seller record',w.saleKinds.join() === '1');
   const aReceipt = w.store[A].thornswoodTradeReceipts[0], bReceipt = w.store[B].thornswoodTradeReceipts[0];
   yes('the receipt is held privately per character and mirrors the completed item and gold exchange', aReceipt.id === bReceipt.id && aReceipt.gave.length === 48 && bReceipt.got.length === 48 && aReceipt.goldGot === 11 && bReceipt.goldGave === 11 && !w.store[C].thornswoodTradeReceipts);
   w.trade.begin(A, B);
@@ -329,6 +334,17 @@ attempt('mirrored trade exposes limits, safe details and private receipts', func
   w.runtime.__thornswoodHurt = {read: id => ({down: id === B})};
   w.trade.tick();
   yes('a downed party closes the trade and cannot reopen it while down', !w.trade.tradeOf(A) && /on their feet/.test(w.trade.begin(A, B)));
+});
+
+attempt('only direct sales select a native seller record', function () {
+  const w = tradeWorld();
+  const A = w.person(0xff000001,[{baseId:GOLD,count:30},{baseId:SWORD,count:2}]);
+  const B = w.person(0xff000002,[{baseId:GOLD,count:30},{baseId:DAGGER,count:2}]);
+  yes('seller on the second side is recorded against that side',w.trade.moveById(A,B,[[GOLD,5]],[[DAGGER,1]]) && w.saleKinds.pop()===2);
+  yes('barter does not count as a sale',w.trade.moveById(A,B,[[SWORD,1]],[[DAGGER,1]]) && w.saleKinds.pop()===0);
+  yes('a gift does not count as a sale',w.trade.moveById(A,B,[[SWORD,1]],[]) && w.saleKinds.pop()===0);
+  yes('gold on both sides does not count as a sale',w.trade.moveById(A,B,[[GOLD,2]],[[GOLD,1]]) && w.saleKinds.pop()===0);
+  yes('refused missing item does not reach the inventory transaction',!w.trade.moveById(A,B,[[SWORD,1]],[[GOLD,3]]) && !w.saleKinds.length);
 });
 
 // ------------------------------------------------- 7. the code itself --

@@ -168,8 +168,9 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
   var recordPid=root.querySelector('input[aria-label="Online character record number"]');recordPid.value='43';Array.from(root.querySelectorAll('button')).find(x=>x.textContent==='Read').click();
   yes('staff requests an exact online character number for personal records',lines.includes('/menustaff characterrecord #43'));
-  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,deaths:1,holds:{riften:7200000}}}});
+  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,potions:2,sold:5,saleGold:30,deaths:1,holds:{riften:7200000}}}});
   yes('staff sees owner gameplay counters only when server responds',root.textContent.includes('Bjorn #43')&&root.textContent.includes('45'));
+  yes('the actual native counters show private sales and potion output',root.textContent.includes('Things sold directly')&&root.textContent.includes('30 gold received')&&root.textContent.includes('Potions and poisons made'));
   var reportsTab=[{key:'staff-reports',label:'Reports',ready:true,via:'reports'}];menu.setData({at:10.4,tabs:reportsTab});menu.openTab('staff-reports');yes('Staff Reports requests private authorized case view',lines.includes('/menustaff reports view'));
   menu.setData({at:10.5,tabs:reportsTab,reports:{rows:[{id:'ireport',kind:'report',state:'new',name:'Brenna',profile:43,title:'Agreed test report',target:'Bjorn',targetProfile:99,cell:'Riften',pos:[1,2,3],at:Date.now(),revision:0,nearbyChat:[{at:Date.now(),name:'Bjorn',profile:99,text:'Evidence from relay'}]}]}});
   root.querySelectorAll('button').forEach(btn=>{if(btn.textContent==='Take it')btn.click();});yes('taking a report sends exact id and revision',lines.includes('/menustaff reports claim ireport 0')&&root.textContent.includes('Evidence from relay'));
