@@ -283,7 +283,7 @@ yes('every gathering yield counts itself beside its creditWork (' + (gathered - 
 yes('a quest\'s own draw is left to the quest: the pearl beds and longfin waters are not counted here',
     /if \(!selected\) \{ economyGathered\(actorId, caught\.produce, got\); \}/.test(GM));
 yes('a crop is counted only when the pack took it, and never a quest crop',
-    (GM.match(/if\(!grant && addItem\(actorId, crop\.produce, [1n]\)\)economyGathered\(actorId, crop\.produce, [1n]\);/g) || []).length === 2);
+    (GM.match(/if\(!grant && addItem\(actorId, crop\.produce, [1n]\)\)\s*\{?\s*economyGathered\(actorId, crop\.produce, [1n]\);/g) || []).length === 2);
 const craftAt = GM.indexOf("mp.onCraft = guard('onCraft'");
 const wrapAt = GM.indexOf('(function countCrafts() {');
 yes('a craft is counted after mp.onCraft answers, never when it answers false',
