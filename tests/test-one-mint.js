@@ -645,7 +645,7 @@ for (const at of Object.keys(WRITERS)) {
       'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
       cuts.slice().sort().join(',') === 'cost,cost,cost,cost,n,n' &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
-      /\bvar fee = isJob \? JOB_FEE : NOTICE_FEE;\s*\n\s*var cost = fee \+ reward;/.test(code) &&
+      /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
       /reward = \/\^\\d\+\$\/\.test\(first\) \? Number\(first\) : 0;\s*\n\s*if \(!\(reward > 0\)/.test(code) &&
       /\bvar cost = LETTER_FEE \+ LETTER_PAY;/.test(code) &&
       /if \(!Number\.isSafeInteger\(pay\) \|\| pay < PARCEL_PAY_MIN\) \{/.test(code) && /\bvar PARCEL_PAY_MIN = 15;/.test(code) &&
