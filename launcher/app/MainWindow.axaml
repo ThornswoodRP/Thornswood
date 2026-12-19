@@ -1313,10 +1313,10 @@
                   <StackPanel Spacing="6">
                     <TextBlock Text="Audio" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
                     <TextBlock Text="Microphone" Theme="{StaticResource Small}" FontSize="13"/>
-                    <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Voice microphone" HorizontalAlignment="Stretch"/>
+                    <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Voice microphone" AutomationProperties.HelpText="Changes take effect after you restart the launcher." HorizontalAlignment="Stretch"/>
                     <TextBlock x:Name="TxtMicrophoneNote" Theme="{StaticResource Small}" FontSize="13" Text="Audio device changes take effect after you restart the launcher." TextWrapping="Wrap"/>
                     <TextBlock Text="Audio output" Theme="{StaticResource Small}" FontSize="13"/>
-                    <ComboBox x:Name="BoxAudioOutput" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Audio output" HorizontalAlignment="Stretch"/>
+                    <ComboBox x:Name="BoxAudioOutput" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Audio output" AutomationProperties.HelpText="Changes take effect after you restart the launcher." HorizontalAlignment="Stretch"/>
                     <Button x:Name="BtnRefreshMicrophones" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Refresh devices" HorizontalAlignment="Left"/>
                   </StackPanel>
                 </Border>
