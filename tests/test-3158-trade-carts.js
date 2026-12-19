@@ -407,7 +407,7 @@ try {
   const sv = w.view(ACT.staff);
   yes('W23 a stop at the crate staff just opened, and a road, are a draft and change nothing', sv.draft.ports.length === 3 &&
       w.disk().routes.ports.length === 2 && sv.canConfirm);
-  w.say(ACT.staff, '/cart confirm ' + sv.base);
+  w.say(ACT.staff, '/cart confirm ' + sv.base + ' Test reason');
   yes('W24 confirmed: the list in force, written', w.disk().routes.ports.length === 3 && w.disk().routes.ports[2].crate === '1b009:Skyrim.esm' &&
       w.logged.some(function (l) { return /staff confirmed the cart stops: 3 stop\(s\), 3 road\(s\)/.test(l); }));
   w.say(ACT.staff, '/cart add whiterun');
