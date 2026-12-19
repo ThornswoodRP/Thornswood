@@ -90,6 +90,11 @@ A day comes off when its place's day turns. A steak put in a chest an
 hour before that chest's day turns loses that day. A day is always a
 whole day, never a share of one.
 
+The preserving panel identifies a cooking pot by its placed furniture
+record. The pot's card shows Hot only when the server measures a nearby
+lit fire, and Cold when the pot lacks that heat. Cooking pots and open
+fires share the same smoking cost.
+
 ## Cold storage
 
 Patrick decided this on his report page on 26 October (B).

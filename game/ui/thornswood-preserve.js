@@ -126,7 +126,7 @@
     title.textContent = 'Preserve food';
     var out = '<div class="tiles"><div class="tile">Salt Piles<b>'+esc(d.salt||0)+'</b><small>Cook traders and general goods</small></div>' +
         '<div class="tile">Firewood<b>'+esc(d.wood||0)+'</b><small>Smokes '+esc((d.wood||0)*per)+' pieces</small></div>' +
-        '<div class="tile">Fire<b>'+esc(d.fire?'Lit':'No fire')+'</b></div></div>';
+        '<div class="tile">'+(d.pot?'Cooking pot':'Fire')+'<b>'+esc(d.fire?(d.pot?'Hot':'Lit'):(d.pot?'Cold':'None'))+'</b></div></div>';
     out += '<div class="tabs">'+['raw','smoking','kept'].map(function (name) { return '<button data-tab="'+name+'" aria-pressed="'+(tab===name)+'">'+({raw:'Raw',smoking:'Smoking',kept:'Preserved'}[name])+'</button>'; }).join('')+'<span style="flex:1"></span>'+(d.may&&d.salt>0&&rows.length?'<button data-salt-all="true">'+(allArmed?'Confirm salt all':'Salt all')+'</button>':'')+'</div>';
     out += '<div'+(tab==='raw'?'':' hidden')+'>';
     if (d.note) { out += '<div class="none">' + esc(d.note) + '</div>'; }
@@ -177,7 +177,7 @@
   function tick() {
     if (!root) return;
     var food=root.querySelectorAll('[data-food-left]');
-    for(var f=0;f<food.length;f++){var ms=Math.max(0,Number(food[f].getAttribute('data-food-left'))-(Date.now()-viewedAt));var seconds=Math.ceil(ms/1000);food[f].textContent=Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m left';}
+    for(var f=0;f<food.length;f++){var ms=Math.max(0,Number(food[f].getAttribute('data-food-left'))-(Date.now()-viewedAt));var seconds=Math.ceil(ms/1000);food[f].textContent=Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m '+String(seconds%60).padStart(2,'0')+'s left';}
     var rows=root.querySelectorAll('[data-left]');
     var expired=false;
     for (var i=0;i<rows.length;i++) {

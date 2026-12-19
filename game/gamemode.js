@@ -61042,8 +61042,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var may = mayPreserve(actorId);
       var salt = heldOf(entries, idOfDesc(table.salt));
       var wood = heldOf(entries, idOfDesc(table.firewood));
-      var fire = false;
-      try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
+      var heat = {fire:false,pot:false};
+      try { heat = api.preservingHeat ? api.preservingHeat(actorId) : {fire:!!api.fireNear(actorId),pot:false}; } catch (e) { api.log('preserving heat unavailable:',e); }
       var clock = null;
       try { clock = api.packClock(actorId); } catch (e) { clock = null; }
       var dayRemainder = Math.max(0, Math.min(DAY_MS, Number(clock && clock.ms) || 0));
@@ -61066,7 +61066,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           else kept.push({name: bareName(e), count: e.count, how: 'smoked'});
         } else if (keptOf(e)) kept.push({name: bareName(e), count: e.count, how: keptOf(e)});
       });
-      return { open: true, may: may, salt: salt, wood: wood, fire: fire, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
+      return { open: true, may: may, salt: salt, wood: wood, fire: !!heat.fire, pot: !!heat.pot, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
 
     }
 
@@ -61114,8 +61114,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         spent = n === 1 ? 'a Salt Pile' : n + ' Salt Piles';
       } else {
         var fire = false;
-        try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
-        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a cooking spit or a hearth.'); }
+        try { fire = api.preservingHeat ? !!api.preservingHeat(actorId).fire : !!api.fireNear(actorId); } catch (e) { fire = false; }
+        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a hot cooking pot or a hearth.'); }
         var woodId = idOfDesc(table.firewood);
         var wood = heldOf(entries, woodId);
         if (!wood) { return no('Smoking takes one Firewood for every ' + SMOKE_PER_WOOD + ' pieces, and you have none.'); }
@@ -61356,6 +61356,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     canWork: function (state, half) {
       var P = g.__thornswoodProgression;
       return !!(P && P.canWork && P.canWork(state, half, 'novice'));
+    },
+    preservingHeat: function (actorId) {
+      var N=g.__thornswoodNeeds;
+      return N && N.preservingHeat ? N.preservingHeat(actorId) : {fire:false,pot:false};
     },
     fireNear: function (actorId) {
       var N = g.__thornswoodNeeds;
@@ -66453,6 +66457,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
 
+  // A cooking pot is real furniture measured from winning content records;
+  // its heat is still checked from the fire table independently.
+  function preservingHeat(actorId) {
+    var at=whereNow(actorId);
+    var away=fireHere(actorId,at).away;
+    var fire=away>=0 && away<(NEEDS.fire.reach || 1);
+    if (!at.cell || !Array.isArray(at.pos)) return {fire:fire,pot:false};
+    var table=typeof FIRE_SPOTS!=='undefined' && FIRE_SPOTS && FIRE_SPOTS.cookingPots || {};
+    var spots=table[at.cell] || [], reach=NEEDS.fire.reach || 1;
+    var pot=spots.some(function(p){
+      return Math.hypot(p[0]-at.pos[0],p[1]-at.pos[1],p[2]-at.pos[2])<reach;
+    });
+    return {fire:fire,pot:pot};
+  }
+
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
     river's row unless a boil finished as it went down, Glacier Water is
@@ -67846,7 +67865,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
     // The fire a hair dye steeps at (#2675).
-    fireNear: fireNear,
+    fireNear: fireNear, preservingHeat: preservingHeat,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own

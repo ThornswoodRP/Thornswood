@@ -114,9 +114,10 @@ try {
     group('STAT', 0, [base('STAT', OUT, 'Campfire01Off', 'Clutter\\WoodFires\\Campfire01Off.nif'),
                       base('STAT', ROCK, 'RockPile01', 'Landscape\\Rocks\\RockPile01.nif')]),
     group('FURN', 0, CRAFT.map(function (e, i) { return base('FURN', FORGE + i, e, 'Furniture\\' + e + '.nif'); })
-      .concat([base('FURN', SKYFORGE, 'CraftingBlackSmithForgeSkyforge', 'Furniture\\BlackSmithingSkyforgeMarker.nif')])),
+      .concat([base('FURN', 0x1010b3, 'CraftingCookingPotSm','Furniture\\SmallCookingPot.nif'),base('FURN', SKYFORGE, 'CraftingBlackSmithForgeSkyforge', 'Furniture\\BlackSmithingSkyforgeMarker.nif')])),
     interior(ROOM, [
       refr(0x200, 0, FLAME, [10, 20, 30], 0.5),       // moved by Update.esm
+      refr(0x208, 0, 0x1010b3, [44,45,46]), // measured pot, separate from heat
       refr(0x201, 0, ROCK, [0, 0, 0]),                 // no fire
       refr(0x206, 0, OUT, [5, 5, 5]),                  // a fire that is out
       refr(0x205, 0, FLAME, [40, 40, 40])              // given a rock by Update.esm
@@ -159,6 +160,7 @@ try {
   const world = items['3c:Skyrim.esm'] || [];
   yes('1b the forge in the open is a spot of the worldspace, kind 1 (a working heat)',
     world.some(function (s) { return JSON.stringify(s) === JSON.stringify([5000, 5000, 0, 1, 1]); }));
+  yes('1c the actual cooking pot is measured separately from warmth', JSON.stringify(t.cookingPots['100:Skyrim.esm'])===JSON.stringify([[44,45,46]]));
   // 2
   yes('2a the moved flame is not also where it was', !room.some(function (s) { return s[0] === 10; }));
   yes('2b Dawnguard\'s own flame stands in Skyrim\'s room, at scale 2',

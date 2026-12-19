@@ -164,6 +164,7 @@ function world() {
     stateOf: function (id) { return { id: id }; },
     canWork: function (state, half) { return !!(w.cooks[state.id] && w.cooks[state.id] === half); },
     fireNear: function () { return w.fire; },
+    preservingHeat: function () { return {fire:w.fire, pot:!!w.pot}; },
     setLine: function (id, on) { w.lines[id] = on; },
     show: function (id, v) { w.shown.push({ id: id, v: v }); },
     say: function (id, line) { w.said.push({ id: id, line: line }); },
@@ -417,7 +418,10 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H5 smoking away from a fire is refused, and nothing is used',
       !w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 2, name: 'Venison' }).ok &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; })[0].count === 1);
+  w.pot = true;
+  yes('H5 a cold pot cannot start smoking', w.rot.view(COOK).pot && !w.rot.view(COOK).fire && !w.rot.preserve(COOK,'smoke',{baseId:VENISON,left:4,name:'Venison'}).ok);
   w.fire = true;
+  yes('H6 the hot pot view permits smoke', w.rot.view(COOK).pot && w.rot.view(COOK).fire);
   w.inv[COOK].push(e(VENISON, 7, 'Venison (4 days left)'));
   const k = w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 4, name: 'Venison' });
   const pendingSmoke = w.inv[COOK].find(function (x) { return /Venison \(smoking until \d+\)$/.test(x.name || ''); });
