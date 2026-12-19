@@ -8436,6 +8436,62 @@
     } catch (e) { }
   }
 
+  // The quest marker is local to this game, has no fast-travel permission,
+  // and lasts only in the world/cell its actual board occupies.
+  let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  function clearQuestMarker(){
+    questBearing=null;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
+    if(!questMarker)return;
+    try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    questMarker=null;questMarkerCell='';
+  }
+  function questWorld(){
+    const pc=sp.Game.getPlayer();
+    const w=pc&&pc.getWorldSpace();
+    const c=pc&&pc.getParentCell();
+    return mapDesc(w?w.getFormID():c?c.getFormID():0);
+  }
+  function placeQuestMarker(raw){
+    if(raw==='clear'){clearQuestMarker();return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){return;}
+    if(!row||typeof row.cell!=='string'||!Array.isArray(row.pos)||row.pos.length!==3||!row.pos.every(Number.isFinite))return;
+    if(questWorld()!==row.cell){note('This quest marker is in a different world or interior. Travel there first.');return;}
+    clearQuestMarker();
+    if(row.compass){questBearing=row;note('Quest bearing set.');return;}
+    try{
+      const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+      if(!pc||!base)return;
+      questMarker=pc.placeAtMe(base,1,false,false);
+      if(!questMarker)return;
+      questMarkerCell=row.cell;
+      questMarker.setDisplayName(String(row.title||'Quest').slice(0,80),true);
+      const placed=questMarker;
+      Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
+        if(questMarker!==placed||questMarkerCell!==row.cell)return;
+        placed.addToMap(false);
+        note('Quest marker placed on your map.');
+      }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
+    }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
+  }
+  sp.on('loadGame',guard('quest marker load',clearQuestMarker));
+  sp.on('update',guard('quest marker release',()=>{
+    const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
+    if(questMarker&&questWorld()!==questMarkerCell){clearQuestMarker();return;}
+    if(!questBearing)return;
+    if(questWorld()!==questBearing.cell){clearQuestMarker();return;}
+    let label='';
+    if(!busyMenuOpen()&&!sp.browser.isFocused()){
+      const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+      const dz=questBearing.pos[2]-pc.getPositionZ();
+      const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+      const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+      label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+String(questBearing.title||'Quest').slice(0,80)+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+    }
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }));
+
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
     if (now - partyAt < PARTY_EVERY) { return; }
@@ -11555,6 +11611,7 @@
     }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
+    if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }
     if (what === 'board:opened') { T.claimFocus('board', true); return; }
