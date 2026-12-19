@@ -195,6 +195,7 @@ namespace Thornswood.Tests
             MethodInfo show = winType.GetMethod("ShowInstalling", Any, null, Type.EmptyTypes, null);
             if (show == null) throw new InvalidOperationException("InstallWindow has no ShowInstalling");
             show.Invoke(w, null);
+            winType.GetMethod("ToggleLog", Any).Invoke(w, null);
             var log = (TextBox)Field(w, "txtLog");
             log.Text = string.Join("\n", Enumerable.Range(1, 40).Select(i =>
                 "Copying Data\\Thornswood-Content.esp, line " + i + " of what the install says, long enough to wrap at a large text size"));
@@ -232,6 +233,7 @@ namespace Thornswood.Tests
                 {
                     // Supply a discovery result so the enabled button can be inspected.
                     winType.GetField("skyrimPath", Any).SetValue(w, "skyrim-fixture");
+                    winType.GetMethod("ShowReady", Any).Invoke(w, null);
                     ((CheckBox)Field(w, "chkAge")).IsChecked = true;
                     foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
                     Settle(w);

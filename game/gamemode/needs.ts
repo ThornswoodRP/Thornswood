@@ -2916,6 +2916,7 @@
     idlelutestart: 'dabab:Skyrim.esm',
     idleflutestart: 'daba7:Skyrim.esm',
     idledrumstart: 'daba9:Skyrim.esm',
+    idleblowhornstormcloak: ['200b6:Skyrim.esm', '200ba:Skyrim.esm'],
     idledialoguehappystart: ''
   };
 
@@ -2939,7 +2940,8 @@
     var ev = '';
     try { ev = String(mp.get(actorId, 'lastAnimEvent') || '').toLowerCase(); } catch (e) { return false; }
     if (!ev || !Object.prototype.hasOwnProperty.call(BARD_PLAYS, ev)) { return false; }
-    return !BARD_PLAYS[ev] || carries(actorId, BARD_PLAYS[ev]);
+    var needed = BARD_PLAYS[ev];
+    return !needed || (Array.isArray(needed) ? needed.some(function (desc) { return carries(actorId, desc); }) : carries(actorId, needed));
   }
 
   /* Everybody online the server sees playing is a bard from now. Asked by

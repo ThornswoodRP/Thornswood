@@ -14,7 +14,7 @@
   Minidump in the install's CrashLogger.ini, launcher\app\CrashDump.cs),
   written before every Play to match Settings, Crash snapshots:
 
-    1. off for everybody until ticked (Config.CrashSnapshots is false);
+    1. on by default, with an explicit opt-out (Config.CrashSnapshots is true);
     2. turning it off stops new snapshots and deletes none already saved;
     3. on: Max Minidumps = 2, and the launcher deletes all but the newest
        two, in Crash Logger's folder and the chosen one;
@@ -164,7 +164,7 @@ try {
     # ------------------------------------------- by the source, on every machine
     # 1. off until ticked
     $cfgText = Read 'launcher\app\Config.cs'
-    Yes 'the setting is off for everybody until ticked (Config.CrashSnapshots = false)' ($cfgText -match '\[JsonInclude\] public bool CrashSnapshots = false;')
+    Yes 'the setting is on by default (Config.CrashSnapshots = true)' ($cfgText -match '\[JsonInclude\] public bool CrashSnapshots = true;')
     # 4. nothing in the registry
     $src = Read 'launcher\app\CrashDump.cs'
     $code = [regex]::Replace($src, '(?m)^\s*///?.*$', '')
@@ -176,17 +176,17 @@ try {
     $iEnf = $body.IndexOf('Enforce.Apply()'); $iDump = $body.IndexOf('CrashDump.Apply(cfg)'); $iSaid = $body.IndexOf('foreach (string note in Enforce.Said)'); $iNote = $body.IndexOf('Keep.LeaveNote')
     Yes 'Play writes it every time, after the other held settings and before the game starts' ($play.Success -and $iEnf -ge 0 -and $iDump -gt $iEnf -and $iSaid -gt $iDump -and $iNote -gt $iDump)
     Yes 'the game closing works from what Crash Logger was told at Play, off the window''s thread' ($shell -match 'bool keptAtPlay = CrashDump\.AppliedAtPlay;' -and $shell -match 'ThreadPool\.QueueUserWorkItem\(delegate\s*\{\s*string snapshot = null, crashed = null;' -and $shell -match 'CrashDump\.AfterSession\(crashSince, keptAtPlay, keptIn, out snapshot\)')
-    # The question is Ask.YesNo, Windows' own box over the launcher's window
-    # (Ask.Owner), since Avalonia has none (#4823).
-    $ask = [regex]::Match($shell, '(?s)static void AskKeepSnapshot\(string snapshot, string keptIn\)\s*\{(.*?)\n        \}\r?\n')
+    # The question awaits the painted overlay, with Windows as a fallback.
+    # A pending crash receipt waits for an existing modal.
+    $ask = [regex]::Match($shell, '(?s)static async void AskKeepSnapshot\(string snapshot, string keptIn\)\s*\{(.*?)\n        \}\r?\n')
     $askBody = $ask.Groups[1].Value
     $askCs = Read 'launcher\app\Ask.cs'
-    Yes 'and asks about a saved snapshot back on the window''s thread, in a box over the launcher''s window' ($shell -match '(?s)Dispatcher\.UIThread\.Post\(new Action\(delegate\s*\{[^{}]*if \(snapshot != null\) AskKeepSnapshot\(snapshot, keptIn\);' -and $askBody -match 'bool r = Ask\.YesNo\(' -and $askCs -match 'return MessageBoxW\(Owner, ')
+    Yes 'and asks about a saved snapshot back on the window''s thread, in a box over the launcher''s window' ($shell -match '(?s)Dispatcher\.UIThread\.Post\(new Action\(delegate\s*\{[^{}]*if \(snapshot != null\) AskKeepSnapshot\(snapshot, keptIn\);' -and $askBody -match 'bool r = await Ask\.YesNoAsync\(' -and $askCs -match 'int r = MessageBoxW\(Owner,' -and $askCs -match 'int got = await painted\(box\);' -and $askBody -match 'waitForOverlay: true' -and (Read 'launcher\app\AskBox.cs') -match '!box\.WaitForOverlay')
     Yes 'Apply remembers what it wrote at Play' ($src -match 'AppliedAtPlay = Wanted\(cfg\);')
     Yes 'asking: Yes keeps it and only then tidies older ones, No deletes it' ($ask.Success -and $askBody -match '(?s)if \(r\)\s*\{.*?int gone = CrashDump\.Tidy\(keptIn, out looked\);.*?return;' -and $askBody.IndexOf('File.Delete(snapshot);') -gt $askBody.IndexOf('CrashDump.Tidy(keptIn'))
     Yes 'Wanted(cfg) is the person''s own setting and nothing else' ($src -match 'return cfg != null && cfg\.CrashSnapshots;' -and $src -notmatch 'Discord\.' -and $src -notmatch 'IsDev')
     $ui = Read 'launcher\app\MainWindow.axaml'
-    Yes 'Settings has the box, the size said beside it, and a folder button' ($ui -match 'x:Name="ChkCrashSnapshots"' -and $ui -match 'One can be 9 GB or more' -and $ui -match 'x:Name="BtnCrashFolder"' -and $ui -match 'x:Name="TxtCrashFolder"')
+    Yes 'Settings has the box, the size said beside it, and a folder button' ($ui -match 'x:Name="ChkCrashSnapshots"' -and $ui -match '9 GB or more'  -and $ui -match 'x:Name="BtnCrashFolder"' -and $ui -match 'x:Name="TxtCrashFolder"')
     Yes 'the box and the folder are saved to the config when changed' ($shell -match 'cfg\.CrashSnapshots = chkCrashSnapshots\.IsChecked == true;' -and $shell -match 'cfg\.CrashSnapshotFolder = chosen;')
     $files = Read 'launcher\app\Files.cs'
     Yes 'Crash Logger''s folder is the crash log folder (the stand-in above says what Files.cs says)' ($files -match 'public static string SkseLogDir \{ get \{ return Path\.Combine\(Paths\.LiveMyGames, "SKSE"\); \} \}' -and $src -match 'return Files\.SkseLogDir;')
@@ -198,10 +198,10 @@ try {
     # 7. kept until looked at (#2319)
     Yes 'the check in sends the sessions held and takes the site''s lookedAt only from an answer that carried it' ($discord -match 'string held = CrashDump\.HeldSessions\(\);' -and $discord -match '",\\"snapshots\\":\\"" \+ Escape\(held\)' -and $discord -match 'if \(st\.Ok && reply\.Contains\("\\"lookedAt\\""\)\) CrashDump\.NoteLookedAt\(Field\(reply, "lookedAt"\)\);')
     Yes 'the captured session ID is used to remember its crash before the logs go up' ($discord -match 'CrashDump\.Remember\(want\[1\]\[1\], id\);' -and $discord.IndexOf('CrashDump.Remember(') -lt $discord.IndexOf('/api/play/logs", sb.ToString()'))
-    Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Yes keeps it until staff mark this crash looked at on the sessions page' -and $shell -match 'Two are kept at most')
+    Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Keep snapshot saves it until staff mark this crash looked at' -and $shell -match 'two kept at most')
     # The words people read are MainWindow.axaml's, the one copy (#4632 took
     # out a second copy in CrashDump.cs that nothing showed).
-    Yes 'and the setting says so before it is ticked' ($ui -match 'Each is kept until staff have looked at that crash, two at most\.')
+    Yes 'and the setting says so before it is ticked' ($ui -match '2 kept until staff have looked' )
 
     # ------------------------------------------- driven, on Windows
     if (-not $OnWindows) {

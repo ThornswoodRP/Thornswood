@@ -101,7 +101,7 @@ namespace Thornswood
             var image = new Image { Stretch = Stretch.Uniform, MaxHeight = 480, IsVisible = false };
             AutomationProperties.SetName(image, picture.Alt);
             var caption = new TextBlock { Text = picture.Alt, TextWrapping = TextWrapping.Wrap, Foreground = ink, FontSize = 12 };
-            var state = new TextBlock { Text = "Loading screenshot...", Foreground = ink, TextWrapping = TextWrapping.Wrap, FontSize = 11 };
+            var state = new TextBlock { Text = "Loading screenshot...", Foreground = ink, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
             var link = new Button { Content = "Open full screenshot", HorizontalAlignment = HorizontalAlignment.Left };
             link.Click += delegate { open(picture.Url); };
             panel.Children.Add(image); panel.Children.Add(caption); panel.Children.Add(state); panel.Children.Add(link);

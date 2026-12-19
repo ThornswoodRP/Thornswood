@@ -45,7 +45,7 @@ $EnginePinBranch = 'engine-pin/next'
 $EnginePinThornswood = 'ThornswoodRP/Thornswood'
 $EnginePinPages = @('THIRD-PARTY.md', 'site/data/site/credits.md')
 $EnginePinBlockNames = [ordered]@{
-    'THIRD-PARTY.md'            = @('fork', 'front', 'servers', 'source', 'ports', 'libraries')
+    'THIRD-PARTY.md'            = @('fork', 'front', 'front-packages', 'servers', 'source', 'ports', 'libraries')
     'site/data/site/credits.md' = @('credits')
 }
 
@@ -107,6 +107,16 @@ function Get-EnginePinFacts([string]$Repo) {
     if (-not $js) { throw 'records\front-build.json holds no build.js' }
     $jsSha = ([string]$js.sha256).ToLowerInvariant()
     if ($jsSha -notmatch '^[0-9a-f]{64}$') { throw 'records\front-build.json gives no SHA256 of build.js' }
+    $packageNames = [string[]]@($f.packages.PSObject.Properties.Name)
+    if (-not $packageNames.Count) { throw 'records/front-build.json names no bundled packages' }
+    [Array]::Sort($packageNames, [StringComparer]::Ordinal)
+    $packageRows = @('| Package | Version | Licence, as its package.json declares it | Text |', '|---|---|---|---|')
+    foreach ($name in $packageNames) {
+        $p = $f.packages.PSObject.Properties[$name].Value
+        if (-not $p.package -or -not $p.version) { throw "records/front-build.json gives no package or version for $name" }
+        $licence = if ($p.licence) { [string]$p.licence } else { 'not declared' }
+        $packageRows += '| ' + $p.package + ' | ' + $p.version + ' | ' + $licence + ' | `' + $name + '.txt` |'
+    }
     return [pscustomobject]@{
         Commit = $commit; Short = $commit.Substring(0, 8)
         Base = $base; BaseShort = $base.Substring(0, 8)
@@ -114,6 +124,7 @@ function Get-EnginePinFacts([string]$Repo) {
         Fork = $repoUrl; Branch = [string]$s.source.branch
         FrontFiles = $files.Count; FrontBytes = $bytes
         FrontJsBytes = [long]$js.bytes; FrontJsSha256 = $jsSha
+        FrontPackageRows = $packageRows
         PortRows = @(Get-EnginePinLicenceRows $l 'ports')
         LibraryRows = @(Get-EnginePinLicenceRows $l 'libraries')
     }
@@ -227,6 +238,7 @@ function Get-EnginePinBlocks($Facts, [string]$Main) {
             ('Its build.js is {0}' -f $Facts.FrontJsBytes.ToString('N0', [Globalization.CultureInfo]::InvariantCulture)),
             'bytes, sha256',
             "``$($Facts.FrontJsSha256)``, and every")
+        'front-packages' = @($Facts.FrontPackageRows)
         servers = @(
             '- The game server''s native module, `scam_native.node`, recorded in',
             '  `records\server-build.json`, is AGPL-3.0. That record and the client record',

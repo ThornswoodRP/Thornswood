@@ -71,7 +71,7 @@ const auto = read('launcher/app/AutoJoin.cs');
 yes('SetChooseAtMenu still puts the profile id inside gameData, and its reason is with it',
   /EnsureInGameData\(before, "profileId", lastProfileId\.ToString\(\)\)/.test(auto) &&
   /isOfflineMode = Number\.isInteger\(settingsGameData\?\.profileId\)/.test(auto));
-yes('Settings still says how big a snapshot is', /One can be 9 GB or more/.test(read('launcher/app/MainWindow.axaml')));
+yes('Settings still says how big a snapshot is', /9 GB or more each/.test(read('launcher/app/MainWindow.axaml')));
 yes('Scale still stops at 225%', /p > 225\) return 1\.0;/.test(read('launcher/app/SystemLook.cs')));
 yes('VoiceStun.cs names nothing from System.Net.Sockets now, and no longer uses it',
   !/using System\.Net\.Sockets;/.test(read('launcher/app/VoiceStun.cs')) && !/AddressFamily|SocketException/.test(read('launcher/app/VoiceStun.cs')));

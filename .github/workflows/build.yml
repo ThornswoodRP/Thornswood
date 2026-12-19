@@ -157,11 +157,14 @@ jobs:
   # run on GitHub's test merge, and a squash merge gives main the same tree
   # in a new commit with a new date, so a wording change checked before
   # midnight UTC and landed after it passed with yesterday's date, and the
-  # job "tested" above let main skip every check on that tree. This job
-  # waits for nothing and nothing skips it: on every main build it reads
-  # the day from the history that landed (scripts/dev/Check-PrivacyDay.js,
-  # the code site/tests/test-page-changed.js uses on the gate) and fails
-  # when the page or its rows say another day. It needs the page's whole
+  # job "tested" above let main skip every check on that tree. Since #8195
+  # the page in the tree says no day: App-Part.ps1 puts it in, with its
+  # rows, when each merge's Release packs the site. This job waits for
+  # nothing and nothing skips it: on every main build it stamps the page
+  # from the history that landed (scripts/dev/Check-PrivacyDay.js, the code
+  # site/tests/test-page-changed.js uses on the gate) and fails when the
+  # tree writes a day of its own or a row in it gives a stamped hash another
+  # day, before the Release packs it. It needs the page's whole
   # first-parent history, without the old file contents of everything
   # else. A pull request's build has no such job (Build-PrWorkflow.js):
   # its commit is not the one that lands. tests/test-6537-landed-privacy.js

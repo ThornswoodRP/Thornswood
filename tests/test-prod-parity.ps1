@@ -197,6 +197,32 @@ try {
     T ($x.Out -match 'REVIEW  listener udp 8082: expected not listed in the record, found address node') 'an unlisted listener on an IPv6 address is caught'
     T ($x.Out -notmatch 'listener tcp 8083' -and $x.Out -notmatch 'listener tcp 8084') 'an unlisted loopback listener, 127.0.0.2 or ::1, gives no row'
 
+    # #8953: the TURN relay opens one port for each voice allocation, inside
+    # each role's minPort to maxPort in records\turn\relay-policy.json. A port
+    # it holds there is no row, open or not; anything else on one of those
+    # ports is a row, and the relay outside its range is still unlisted.
+    $pol = Get-Content (Join-Path $repo 'records\turn\relay-policy.json') -Raw | ConvertFrom-Json
+    $rng = @((Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json).listenerRanges)
+    T ($rng.Count -eq 1 -and $rng[0].proto -eq 'udp' -and $rng[0].process -eq 'thornswood-turn' -and $rng[0].from -eq 'records/turn/relay-policy.json' -and $rng[0].why) 'records\prod-parity.json reads the TURN relay range from the relay policy, with a reason'
+    $tr = Facts
+    foreach ($port in @($pol.roles.dev.minPort, ($pol.roles.dev.minPort + 7), $pol.roles.dev.maxPort, $pol.roles.main.minPort, $pol.roles.main.maxPort)) {
+        $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = [int]$port; process = 'thornswood-turn' }
+    }
+    $tr.listeners += @{ proto = 'udp'; address = '203.0.113.5'; port = ($pol.roles.main.minPort + 3); process = 'thornswood-turn' }
+    $x = Run $tr ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') ('relay ports the TURN server opened inside both roles'' ranges give no row (' + (($x.Out -split "`n" | Where-Object { $_ -match 'REVIEW' }) -join '; ') + ')')
+    T ($x.Report -notmatch ('udp ' + $pol.roles.dev.minPort + ' ')) '  and are not in the report at all, so the next deploy that finds other ports open files nothing'
+    $x = Run (Facts) ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'with no allocation open, the range gives no row either'
+    $tr = Facts
+    $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = ($pol.roles.dev.minPort + 2); process = 'node' }
+    $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = ($pol.roles.main.maxPort + 1); process = 'thornswood-turn' }
+    $tr.listeners += @{ proto = 'tcp'; address = '0.0.0.0'; port = ($pol.roles.dev.minPort + 4); process = 'thornswood-turn' }
+    $x = Run $tr ''
+    T ($x.Code -eq 1 -and $x.Out -match ('REVIEW  listener udp ' + ($pol.roles.dev.minPort + 2) + ': expected thornswood-turn only, in dev''s ' + $pol.roles.dev.minPort + ' to ' + $pol.roles.dev.maxPort + ' \(records/turn/relay-policy\.json\), found public node')) 'another program on a port in the relay range is a row'
+    T ($x.Out -match ('REVIEW  listener udp ' + ($pol.roles.main.maxPort + 1) + ': expected not listed in the record, found public thornswood-turn')) 'the relay on a udp port past its range is still a port nobody wrote down'
+    T ($x.Out -match ('REVIEW  listener tcp ' + ($pol.roles.dev.minPort + 4) + ': expected not listed in the record')) 'a tcp port with a relay port''s number is not in the udp range'
+
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
     $m.files.'C:\Thornswood-Docs\lib\serve.js' = ('0' * 64)
@@ -316,7 +342,7 @@ try {
     # of the check in a repository of its own, with two commits: the one
     # deployed, and one after it that changes voice-server.js.
     $dr = Join-Path $scratch 'deployed-repo'
-    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
+    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
         $to = Join-Path $dr $rel; New-Item -ItemType Directory -Path (Split-Path -Parent $to) -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $rel) -Destination $to
     }

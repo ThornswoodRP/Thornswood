@@ -37,11 +37,11 @@ namespace Thornswood
                 if (Checks.OtherSkyrimRunning())
                 {
                     if (!askIfVisible) return true;
-                    bool other = Ask.YesNo(
+                    bool other = await Ask.YesNoAsync(
                         "A different Skyrim is already running, from another folder on this PC.\n\n" +
-                        "Steam will not run two at once. Close that one first.\n\nTry to start this one anyway?",
-                        "Thornswood", Ask.Icon.Warning);
-                    if (!other) { Log("Left the other Skyrim alone."); return false; }
+                        "Close it before trying again.",
+                        "Thornswood", Ask.Icon.Warning, yes: "Try again", no: "Not now");
+                    if (!other || Checks.OtherSkyrimRunning()) { Log("Left the other Skyrim alone."); return false; }
                 }
                 if (playing && !Checks.GameStillRunning()) FinishGameSession();
                 return true;
@@ -50,10 +50,10 @@ namespace Thornswood
             if (Checks.GameVisible())
             {
                 if (!askIfVisible) return false;
-                bool close = Ask.YesNo(
+                bool close = await Ask.YesNoAsync(
                     "Skyrim is already open.\n\n" +
                     "Close it and carry on? Anything not saved in that session is lost.",
-                    "Thornswood", Ask.Icon.Warning);
+                    "Thornswood", Ask.Icon.Warning, yes: "Close Skyrim", no: "Keep open");
                 if (!close) { Log("Left the game where it was."); return false; }
             }
 
@@ -136,14 +136,9 @@ namespace Thornswood
 
                 if (!SkyMp.IsLocal(cfg))
                 {
-                    bool anyway = Ask.YesNo(
-                        "The server is not answering.\n\n" +
-                        "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
-                        "no character creation, and nothing anyone else can see.\n\nStart the game anyway?",
-                        "Thornswood", Ask.Icon.Warning);
-                    if (!anyway) { Log("Not starting. The server is not answering."); return false; }
-                    Log("Starting anyway. The server is not answering.");
-                    return true;
+                    Log("The server is not answering.");
+                    await Ask.TellAsync("The server is not answering. Try again when it is available.", "Thornswood", Ask.Icon.Warning, ok: "Try again");
+                    return SkyMp.Up(cfg);
                 }
 
                 // Up to forty eight seconds of waiting on the server to answer,
@@ -180,6 +175,7 @@ namespace Thornswood
         {
             try
             {
+                if (!termsAccepted && !playing) { CheckTerms(); return; }
                 // The button is not the only way in here. StartPlay, after the
                 // Discord check, and a session coming back call this too, and
                 // greying out btnPlay does nothing for those, so the three
@@ -333,8 +329,8 @@ namespace Thornswood
                             "\n\nThe usual reason is that a different profile is active in Vortex. Open Vortex, go to " +
                             "Profiles, and press Enable under Thornswood. Close Skyrim first if it is open.\n\n" +
                             "Pressing Fix will not help with this one. Fix repairs the plugin list, it cannot install a mod." +
-                            (canOpen ? "\n\nIf you have never installed the collection, press Yes to open it and install it in Vortex." : "");
-                        if (canOpen) open = Ask.YesNo(missing, "Thornswood", Ask.Icon.Warning);
+                            (canOpen ? "\n\nIf you have never installed the collection, press Open Vortex to open and install it." : "");
+                        if (canOpen) open = await Ask.YesNoAsync(missing, "Thornswood", Ask.Icon.Warning, yes: "Open Vortex", no: "Not now");
                         else Ask.Tell(missing, "Thornswood", Ask.Icon.Warning);
                         if (canOpen && open)
                         {

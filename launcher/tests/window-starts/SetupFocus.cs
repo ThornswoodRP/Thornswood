@@ -85,10 +85,11 @@ namespace Thornswood.Tests
                 if (w == null) continue;
                 try
                 {
-                    Check(look + ", as it opens, every control Tab reaches has a focus mark of 3 to 1 or more against what it sits on", () => Marks(w, 6));
+                    Check(look + ", as it opens, every control Tab reaches has a focus mark of 3 to 1 or more against what it sits on", () => Marks(w, 3, "btnPick", "btnClose"));
                     Check(look + ", with every box ticked so Install is on, the same", () =>
                     {
                         winType.GetField("skyrimPath", Any).SetValue(w, "skyrim-fixture");
+                        winType.GetMethod("ShowReady", Any).Invoke(w, null);
                         ((CheckBox)Field(w, "chkAge")).IsChecked = true;
                         foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
                         Settle(w);
@@ -100,6 +101,7 @@ namespace Thornswood.Tests
                         MethodInfo show = winType.GetMethod("ShowInstalling", Any, null, Type.EmptyTypes, null);
                         if (show == null) throw new InvalidOperationException("InstallWindow has no ShowInstalling");
                         show.Invoke(w, null);
+                        winType.GetMethod("ToggleLog", Any).Invoke(w, null);
                         Settle(w);
                         Marks(w, 1, "txtLog");
                     });
@@ -169,10 +171,12 @@ namespace Thornswood.Tests
                 c.Focus(NavigationMethod.Tab);
                 Settle(w);
                 if (!c.IsFocused) { low.Add(Name(c) + " takes no focus"); continue; }
-                Color under = Under(c, w);
-                double best;
-                string what = Mark(c, under, accent, out best);
-                if (best < Least) low.Add(Name(c) + " " + what + " on " + Hex(under) + " is " + Ratio(best));
+                foreach (Color under in Under(c, w))
+                {
+                    double best;
+                    string what = Mark(c, under, accent, out best);
+                    if (best < Least) low.Add(Name(c) + " " + what + " on " + Hex(under) + " is " + Ratio(best));
+                }
             }
             if (low.Count > 0) throw new InvalidOperationException(low.Count + " of " + reached.Count + ": " + string.Join("; ", low));
         }
@@ -230,7 +234,7 @@ namespace Thornswood.Tests
         }
 
         /// <summary>The ground a control sits on: the first solid ground of what holds it, over the window's.</summary>
-        static Color Under(Control c, Window w)
+        static IEnumerable<Color> Under(Control c, Window w)
         {
             Color ground;
             if (!Solid(w.Background, out ground)) ground = Colors.Black;
@@ -239,9 +243,13 @@ namespace Thornswood.Tests
             {
                 IBrush bg = p is Border b ? b.Background : p is Panel pa ? pa.Background : p is ContentPresenter cp ? cp.Background : p is TemplatedControl tc ? tc.Background : null;
                 Color col;
-                if (bg != null && Solid(bg, out col) && col.A > 0) return Over(col, ground);
+                if (bg != null && Solid(bg, out col) && col.A > 0) return new[] { Over(col, ground) };
+                // A focus outline must be readable across all the colours of
+                // the setup page's opaque gradient, even where it is darkest.
+                if (bg is IGradientBrush gradient && gradient.GradientStops.Count > 0)
+                    return gradient.GradientStops.Select(stop => Over(stop.Color, ground)).ToArray();
             }
-            return ground;
+            return new[] { ground };
         }
 
         static bool Solid(IBrush b, out Color c)

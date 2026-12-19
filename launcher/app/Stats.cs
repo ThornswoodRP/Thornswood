@@ -13,6 +13,7 @@ namespace Thornswood
         // (#4954). Older stats files wrote local time with its offset, which
         // Load reads back to the same instant.
         public static DateTime LastPlayed = DateTime.MinValue;
+        public static DateTime NewsRead = DateTime.MinValue;
         public static string LastUpdate = "";
 
         static string File_ { get { return Path.Combine(Paths.ProfileDir, "stats.txt"); } }
@@ -37,6 +38,11 @@ namespace Thornswood
                         LastPlayed = at.Kind == DateTimeKind.Local ? at.ToUniversalTime() : at;
                     }
                     else if (k == "lastUpdate") LastUpdate = v;
+                    else if (k == "newsRead")
+                    {
+                        DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime at);
+                        NewsRead = at.Kind == DateTimeKind.Local ? at.ToUniversalTime() : at;
+                    }
                 }
             }
             catch (Exception ex) { Swallow.Note("Stats.Load", ex); }
@@ -51,7 +57,8 @@ namespace Thornswood
                     "sessions=" + Sessions + Environment.NewLine +
                     "minutes=" + Minutes.ToString("F1", CultureInfo.InvariantCulture) + Environment.NewLine +
                     "lastPlayed=" + (LastPlayed == DateTime.MinValue ? "" : LastPlayed.ToString("o")) + Environment.NewLine +
-                    "lastUpdate=" + LastUpdate + Environment.NewLine);
+                    "lastUpdate=" + LastUpdate + Environment.NewLine +
+                    "newsRead=" + (NewsRead == DateTime.MinValue ? "" : NewsRead.ToString("o")) + Environment.NewLine);
             }
             catch (Exception ex) { Swallow.Note("Stats.Save", ex); }
         }

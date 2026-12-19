@@ -336,7 +336,7 @@ Yes 'MainWindow.axaml: the fill sits over the face and under the words' ($fillAt
 $fillTag = if ($fillAt -ge 0) { $primary.Substring($primary.LastIndexOf('<', $fillAt), $primary.IndexOf('>', $fillAt) - $primary.LastIndexOf('<', $fillAt)) } else { '' }
 Yes 'MainWindow.axaml: the fill starts hidden, empty, from the left, and takes no clicks' ($fillTag -match 'IsVisible="False"' -and $fillTag -match 'Width="0"' -and $fillTag -match 'HorizontalAlignment="Left"' -and $fillTag -match 'IsHitTestVisible="False"')
 Yes 'MainWindow.axaml: the fill is the launcher''s accent colour, so every theme keeps its look' (([regex]::Matches($primary, 'Background="\{DynamicResource Accent\}"')).Count -ge 3)
-Yes 'MainWindow.axaml: the button keeps its height' ($primary -match '<Setter Property="Height" Value="56"/>')
+Yes 'MainWindow.axaml: the button keeps its height' ($primary -match '<Setter Property="Height" Value="66"/>')
 try {
     $doc = New-Object Xml.XmlDocument
     $doc.LoadXml($xamlText)

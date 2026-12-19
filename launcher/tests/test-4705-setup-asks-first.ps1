@@ -55,7 +55,7 @@ Yes 'and the name it moves the folder to (ParkedName)' ($parkedName.Length -gt 0
 Yes 'the old Game folder block is found in InstallSteps.Run' ($move.Length -gt 0)
 Yes 'and so is the question it asks (MoveOldGameQuestion)' ($question.Length -gt 0)
 Yes 'InstallWindow hands the steps a Yes or No box' (
-    [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs')).Contains('new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)),'))
+    [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs')).Contains('new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),'))
 if (-not $move -or -not $question -or -not $parkedName) { Write-Host "$pass passed, $fail failed"; exit 1 }
 
 # Process is the fake for the whole compilation; the waits are the real code's.

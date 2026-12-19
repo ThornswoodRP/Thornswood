@@ -206,7 +206,7 @@ namespace Thornswood
         }
 
         /// <summary>The message box, kept here so the wording lives in one place.</summary>
-        public static void Explain(Standing st, Action connect)
+        public static async void Explain(Standing st, Action connect)
         {
             string title = "Thornswood";
             string body = st.Message ?? "Discord said no.";
@@ -223,7 +223,7 @@ namespace Thornswood
             if (ask != null)
             {
                 body += "\n\n" + ask;
-                if (Ask.YesNo(body, title, Ask.Icon.Info))
+                if (await Ask.YesNoAsync(body, title, Ask.Icon.Info, yes: "Open Discord", no: "Not now"))
                 {
                     try
                     {

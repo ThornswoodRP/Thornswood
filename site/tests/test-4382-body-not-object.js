@@ -38,6 +38,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.resolve(process.argv[2] || path.join(ROOT, 'site', 'server.js'));
 const LIB = path.join(path.dirname(SITE), 'lib');
 const TEMP = process.env.THORNSWOOD_TEMP || os.tmpdir();
+// Unit imports may initialize the release feed. Use the same offline API
+// endpoint as the spawned fixture, including in the parent test process.
+process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
 
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -72,19 +75,32 @@ function post(port, where, text, extra) {
 (async function main() {
   // ---------------------------------------------------------------- A --
   console.log('A. bodyObject:');
-  const h = require(path.join(LIB, 'http.js'));
-  yes('lib/http.js gives bodyObject', typeof h.bodyObject === 'function');
-  if (typeof h.bodyObject === 'function') {
-    const got = await h.bodyObject(fakeReq('{"title":"a"}'), 100);
-    yes('an object comes back as it was sent', got && got.title === 'a');
-    for (const t of NOT_OBJECTS) {
-      let e = null;
-      try { await h.bodyObject(fakeReq(t), 100); } catch (x) { e = x; }
-      yes('the body ' + t + ' is refused as a body that is not JSON is (a SyntaxError)', e instanceof SyntaxError, e);
+  const unitDir = fs.mkdtempSync(path.join(TEMP, 'ts-4382-unit-'));
+  try {
+    // Loading http.js also loads the site's auth/config modules. Import only
+    // the isolated copy, so its first-start configuration stays in the fixture.
+    siteFiles.copy(unitDir, SITE);
+    fs.writeFileSync(path.join(unitDir, 'config.json'), JSON.stringify({
+      secret: crypto.randomBytes(32).toString('hex'),
+      passKey: crypto.randomBytes(32).toString('hex'),
+      password: crypto.randomBytes(24).toString('hex')
+    }));
+    const h = require(path.join(unitDir, 'lib', 'http.js'));
+    yes('lib/http.js gives bodyObject', typeof h.bodyObject === 'function');
+    if (typeof h.bodyObject === 'function') {
+      const got = await h.bodyObject(fakeReq('{"title":"a"}'), 100);
+      yes('an object comes back as it was sent', got && got.title === 'a');
+      for (const t of NOT_OBJECTS) {
+        let e = null;
+        try { await h.bodyObject(fakeReq(t), 100); } catch (x) { e = x; }
+        yes('the body ' + t + ' is refused as a body that is not JSON is (a SyntaxError)', e instanceof SyntaxError, e);
+      }
+      let big = null;
+      try { await h.bodyObject(fakeReq('{"title":"' + 'a'.repeat(200) + '"}'), 50); } catch (x) { big = x; }
+      yes('a body over the cap goes through as the BodyFailed it is, 413', !!big && big instanceof h.BodyFailed && big.status === 413, big);
     }
-    let big = null;
-    try { await h.bodyObject(fakeReq('{"title":"' + 'a'.repeat(200) + '"}'), 50); } catch (x) { big = x; }
-    yes('a body over the cap goes through as the BodyFailed it is, 413', !!big && big instanceof h.BodyFailed && big.status === 413, big);
+  } finally {
+    fs.rmSync(unitDir, { recursive: true, force: true });
   }
 
   // ---------------------------------------------------------------- B --

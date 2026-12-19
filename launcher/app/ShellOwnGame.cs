@@ -54,12 +54,12 @@ namespace Thornswood
                 OwnGameAtStart();
             });
 
-            win.Closing += delegate(object s, WindowClosingEventArgs e)
+            win.Closing += async delegate(object s, WindowClosingEventArgs e)
             {
                 if (!ownGameBusy || restarting) return;
-                if (!Ask.YesNo(
+                if (!await Ask.YesNoAsync(
                     "Thornswood's own Skyrim folder is still being prepared.\n\nClose anyway? It starts again from where it can the next time the launcher opens.",
-                    "Thornswood", Ask.Icon.Warning)) e.Cancel = true;
+                    "Thornswood", Ask.Icon.Warning, yes: "Close launcher", no: "Keep open")) e.Cancel = true;
             };
 
             DrawOwnGame();
@@ -384,7 +384,7 @@ namespace Thornswood
             return false;
         }
 
-        static void AskOwnGame(bool atStart)
+        static async void AskOwnGame(bool atStart)
         {
             if (OwnGame.Active) { Log("Thornswood already runs from its own Skyrim folder, " + OwnGame.Folder + "."); return; }
             string src = OwnGame.DeploysInto(cfg);
@@ -411,7 +411,7 @@ namespace Thornswood
                 return;
             }
 
-            bool yes = Ask.YesNo(
+            bool yes = await Ask.YesNoAsync(
                 "Give Thornswood a Skyrim folder of its own?\n\n" +
                 "Thornswood and other servers are sharing one Skyrim right now, which is how their menus, plugins and mods get into each other. " +
                 "With a folder of its own, Thornswood only ever starts from " + OwnGame.Folder + ", and switching profiles in Vortex no longer reaches it.\n\n" +
@@ -421,7 +421,7 @@ namespace Thornswood
                 ". The big files are links, so the collection is not on the disk twice. " +
                 "It takes a few minutes, and the launcher restarts when it is done." +
                 (atStart ? "\n\nSay no and the button stays in Settings, under Maintenance." : ""),
-                "Thornswood", Ask.Icon.Question);
+                "Thornswood", Ask.Icon.Question, yes: "Make folder", no: "Not now");
             if (!yes)
             {
                 if (atStart)

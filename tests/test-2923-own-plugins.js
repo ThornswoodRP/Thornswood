@@ -304,7 +304,9 @@ for (const s of steps) {
     // goes up whole, as git ls-tree gives it (ContentPaths.ps1).
     if (!fs.existsSync(path.join(ROOT, f))) { badUses.push(s.tool + ' uses ' + f + ', which is not a file or folder here'); }
     if (under(f, written)) { badUses.push(s.tool + ' uses ' + f + ', which a step writes: that is a read'); }
-    if (under(f, SENT) || /^scripts\//.test(f)) { badUses.push(s.tool + ' uses ' + f + ', which goes up anyway'); }
+    // ContentPaths includes scripts/mods and scripts/dev automatically. Other
+    // script folders only go up if their file is discovered or declared.
+    if (under(f, SENT.concat(['scripts/mods', 'scripts/dev']))) { badUses.push(s.tool + ' uses ' + f + ', which goes up anyway'); }
   }
 }
 yes('C11 each use is a file or folder here that no step writes and the box would not get otherwise' + (badUses.length ? ' (' + badUses.slice(0, 3).join('; ') + ')' : ''),

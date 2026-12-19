@@ -316,7 +316,7 @@ try {
     $vu = [IO.File]::ReadAllText((Join-Path $app 'VeloUpdate.cs'))
     Yes 'U1 the install takes the modlist of the Release the channel is on, held to its signed record' ($vu.Contains('ChannelOn = on;') -and $ms.Contains('VeloRecord.Modlist(m, file);') -and $sm.Contains('ModlistSetup.FromRelease(on, steps)') -and $sm.Contains('Updater.ChannelOn'))
     Yes 'U2 it runs off the window''s thread, says each step, and Stop stops it after the file it is on' ($sm.Contains('await Task.Run(') -and $sm.Contains('steps.Stop = () => modlistStop;') -and $sm.Contains('Dispatcher.UIThread.Post'))
-    Yes 'U3 once the mods come from Mod Organizer 2 the collection card and button are its install''s, and Vortex''s card offers it until then' ($sc.Contains('if (OwnGame.FromMods) return ModlistStatusCard();') -and $sh.Contains('if (OwnGame.FromMods) { InstallModlist(); return; }') -and $sh.Contains('if (OwnGame.FromMods) return ModlistButtonText(mine);') -and $sm.Contains('if (!OwnGame.FromMods) diagCollection.Children.Add(ModlistOfferCard());'))
+    Yes 'U3 once the mods come from Mod Organizer 2 the collection card and button are its install''s, and Vortex''s card offers it until then' ($sc.Contains('if (OwnGame.FromMods) return ModlistStatusCard();') -and $sh.Contains('if (OwnGame.FromMods) { InstallModlist(); return; }') -and $sh.Contains('if (OwnGame.FromMods) return ModlistButtonText(mine);') -and $sm.Contains('OwnGame.FromMods || modlistRunning ? ModlistStatusCard() : ModlistOfferCard()'))
 
     $dl2 = Join-Path $T 'downloads-short'
     New-Item -ItemType Directory -Path $dl2 -Force | Out-Null

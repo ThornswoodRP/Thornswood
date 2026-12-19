@@ -57,7 +57,7 @@ const HELPERS = [
   grab('class BodyFailed'), grab('function passBodyFailure('), grab('function within('),
   grab('function standingLate('), grab('function discordUnasked('),
   grab('async function hasLeft('), grab('async function departed('),
-  grab('function notAcceptedYet('), grab('function accountBanned('), grab('function pkActive('),
+  grab('function notAcceptedYet('), grab('function accountBanned('), grab('function banUntilText('), grab('function pkActive('),
 ];
 const ROUTES = {
   owns: grab("  if (p === '/api/play/owns' && req.method === 'POST') {"),
@@ -147,6 +147,15 @@ const said = (r, code, ok, why) => r.code === code && r.obj.ok === ok && (why ==
   r = await ask('who', { body: { ticket: '111' }, standing: { 111: { banned: true } } });
   yes('a banned account with the play role: 403', r.code === 403, r);
   yes('  and ok is false', r.obj.ok === false && r.obj.banned === true, r);
+  const until = 1893456000000;
+  r = await ask('who', { body: { ticket: '111', id: '222' }, standing: { 111: { banned: true, byFile: true, reason: 'own reason', until }, 222: { banned: true, byFile: true, reason: 'other reason' } } });
+  yes('a file-backed ban tells only the ticket holder their reason and end', r.obj.reason === 'own reason' && r.obj.until === until && /2030-01-01 00:00 UTC/.test(r.obj.message) && !r.obj.message.includes('other reason'), r);
+  r = await ask('who', { body: { ticket: '111' }, standing: { 111: { banned: true, byFile: true, reason: 'permanent reason', until: 0 } } });
+  yes('a permanent ban says so and has a zero end', r.obj.until === 0 && /for good/.test(r.obj.message), r);
+  r = await ask('who', { body: { ticket: '111' }, standing: { 111: { banned: true, byFile: true, bansBroken: true, reason: 'broken', until: 0 } } });
+  yes('a broken list remains refused without presenting a personal ban', r.code === 403 && /cannot be read/.test(r.obj.message) && !Object.hasOwn(r.obj, 'until') && !Object.hasOwn(r.obj, 'reason'), r);
+  r = await ask('who', { body: { ticket: '111' }, standing: { 111: { banned: true } } });
+  yes('a Discord role ban does not invent dates or reasons', r.code === 403 && !Object.hasOwn(r.obj,'until') && !Object.hasOwn(r.obj,'reason') && /banned/.test(r.obj.message), r);
 
   // ---------------------------------------------------------- /api/play/roster
   console.log('\n/api/play/roster:');

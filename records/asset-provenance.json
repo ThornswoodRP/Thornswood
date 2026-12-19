@@ -19,6 +19,34 @@
   },
   "assets": [
     {
+      "path": "launcher/launcher-banner.jpg",
+      "sha256": "4ccb6be09c3de7ebda269ffe3cbc9f11e17affc8360bff6bf9a9c6d1f5286589",
+      "what": "Full still backdrop on Play.",
+      "published": "Embedded in the launcher",
+      "source": "Byte-for-byte copy of site/public/banner.jpg",
+      "creator": "Djinn, for Thornswood",
+      "licence": "Thornswood's, under the contributor terms in LICENSING.md (#1331): Djinn keeps the copyright and gives the owner of Thornswood a permanent, worldwide, free licence to use, copy, change, publish and distribute it",
+      "attribution": "None asked; the contributor terms ask for none",
+      "approved": "Patrick, 15 Oct 2026 (#2177): Djinn made all the art with no recorded maker",
+      "evidence": "Round seven launcher selection (18 Dec 2026); original source documented in this register.",
+      "status": "ours",
+      "from": "site/public/banner.jpg"
+    },
+    {
+      "path": "launcher/launcher-banner.webp",
+      "sha256": "f0d1a24b393d28b53097f92870cd3bb4f65d31777dba361e20376e999fd3d59c",
+      "what": "Full animated Play backdrop, animated WebP.",
+      "published": "Embedded in the launcher",
+      "source": "Converted from site/public/banner.mp4",
+      "creator": "Djinn, for Thornswood",
+      "licence": "Thornswood's, under the contributor terms in LICENSING.md (#1331): Djinn keeps the copyright and gives the owner of Thornswood a permanent, worldwide, free licence to use, copy, change, publish and distribute it",
+      "attribution": "None asked; the contributor terms ask for none",
+      "approved": "Patrick, 15 Oct 2026 (#2177): Djinn made all the art with no recorded maker",
+      "evidence": "Round seven launcher selection (18 Dec 2026); original source documented in this register.",
+      "status": "ours",
+      "from": "site/public/banner.mp4"
+    },
+    {
       "path": "site/public/banner.jpg",
       "sha256": "4ccb6be09c3de7ebda269ffe3cbc9f11e17affc8360bff6bf9a9c6d1f5286589",
       "what": "The home page's still picture behind the title.",

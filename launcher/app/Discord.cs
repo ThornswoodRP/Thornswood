@@ -1412,7 +1412,7 @@ namespace Thornswood
         /// The values are read here and not kept, so a test can hand
         /// ScrubFor its own.
         /// </summary>
-        static string Scrub(string text)
+        internal static string Scrub(string text)
         {
             return ScrubFor(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                             Environment.UserName, Environment.MachineName);

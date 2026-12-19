@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -93,13 +94,19 @@ namespace Thornswood.Tests
             {
                 Window w = Open();
                 Task<string> done = Done(w);
+                var painted = typeof(App).Assembly.GetType("Thornswood.Ask").GetField("Painted", BindingFlags.Static | BindingFlags.Public);
+                object previous = painted.GetValue(null);
                 try
                 {
+                    painted.SetValue(null, Reply(painted.FieldType, 1));
+                    Press(w, PhysicalKey.Escape);
+                    if (done.IsCompleted) throw new InvalidOperationException("cancel did not keep the window open");
+                    painted.SetValue(null, Reply(painted.FieldType, 0));
                     Press(w, PhysicalKey.Escape);
                     if (!done.IsCompleted) throw new InvalidOperationException("the window is still open");
                     if (done.Result != null) throw new InvalidOperationException("it closed with a folder, " + done.Result);
                 }
-                finally { if (!done.IsCompleted) w.Close(); }
+                finally { painted.SetValue(null, previous); if (!done.IsCompleted) w.Close(); }
             });
         }
 
@@ -115,9 +122,11 @@ namespace Thornswood.Tests
                 // Skyrim's drive is cleared, so no question about another
                 // drive is asked, and the folder is the planted one.
                 Set(w, "skyrimDrive", "");
+                Set(w, "earlier", null);
                 // Supply the discovery result without pointing at a real Steam install.
                 Set(w, "skyrimPath", Path.Combine(Path.GetTempPath(), "skyrim-fixture"));
                 Set(w, "installRoot", "C:\\Thornswood\0planted");
+                winType.GetMethod("ShowReady", Any).Invoke(w, null);
                 var age = (CheckBox)Field(w, "chkAge");
                 age.IsChecked = true;
                 foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
@@ -126,9 +135,9 @@ namespace Thornswood.Tests
                 if (!age.Focus(NavigationMethod.Tab)) throw new InvalidOperationException("the tick box took no focus");
                 Settle(w);
                 Press(w, PhysicalKey.Enter);
-                started = ((Control)Field(w, "txtLog")).IsVisible;
+                started = ((Control)Field(w, "btnLog")).IsVisible && !((Control)Field(w, "txtLog")).IsVisible;
                 if (age.IsChecked != true) throw new InvalidOperationException("Enter unticked the box instead");
-                if (!started) throw new InvalidOperationException("the install did not start: its log is not shown");
+                if (!started) throw new InvalidOperationException("the install did not start with an optional log");
             });
             if (w == null) return;
             try
@@ -137,7 +146,7 @@ namespace Thornswood.Tests
                 {
                     if (!started) throw new InvalidOperationException("the install never started");
                     object now = Focused(w);
-                    if (!ReferenceEquals(now, Field(w, "txtLog")) && !ReferenceEquals(now, Field(w, "btnClose")))
+                    if (!ReferenceEquals(now, Field(w, "btnLog")) && !ReferenceEquals(now, Field(w, "btnClose")))
                         throw new InvalidOperationException("focus is on " + Name(now));
                 });
                 Check("when the install stops, focus moves to Close", () =>
@@ -176,7 +185,7 @@ namespace Thornswood.Tests
             Check("successful setup holds its next steps and gives Close the keyboard", () =>
             {
                 w = Open();
-                const string next = "Installed.\n\nNext, in the launcher:\nPress Play.";
+                const string next = "Installed.\n\nNext, in the launcher:\n1. Press Play.";
                 winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
                 var log = (TextBox)Field(w, "txtLog");
                 log.Text = next;
@@ -184,7 +193,7 @@ namespace Thornswood.Tests
                 Settle(w);
                 Task<string> done = Done(w);
                 var close = (Button)Field(w, "btnClose");
-                if (done.IsCompleted || !log.IsEffectivelyVisible || log.Text != next)
+                if (done.IsCompleted || log.IsEffectivelyVisible || log.Text != next || !((StackPanel)Field(w, "followUp")).Children.OfType<TextBlock>().Any(x => x.Text == "1. Press Play."))
                     throw new InvalidOperationException("the next steps did not stay on screen");
                 if (!Acts(close) || !Equals(close.Content, "Close") || !ReferenceEquals(Focused(w), close))
                     throw new InvalidOperationException("Close did not take focus");
@@ -254,6 +263,11 @@ namespace Thornswood.Tests
         }
 
         // ------------------------------------------------------------ helpers
+
+        static Delegate Reply(Type callback, int result)
+        {
+            return Expression.Lambda(callback, Expression.Constant(Task.FromResult(result)), Expression.Parameter(callback.GetGenericArguments()[0])).Compile();
+        }
 
         static Window Open()
         {

@@ -94,9 +94,10 @@
   <!-- Every resource under the name the code asks for. -->
   <ItemGroup>
     <EmbeddedResource Include="..\logo.png"><LogicalName>logo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\logo-192.png"><LogicalName>logo-192.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\logo-dev.png"><LogicalName>logo-dev.png</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\launcher-header.jpg"><LogicalName>launcher-header.jpg</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\launcher-header.webp"><LogicalName>launcher-header.webp</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\launcher-banner.jpg"><LogicalName>launcher-banner.jpg</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\launcher-banner.webp"><LogicalName>launcher-banner.webp</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app.ico"><LogicalName>app.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app-dev.ico"><LogicalName>app-dev.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\Thornswood.ini"><LogicalName>Thornswood.ini</LogicalName></EmbeddedResource>

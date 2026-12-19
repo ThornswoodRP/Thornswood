@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -70,6 +70,17 @@ namespace Thornswood
             wantVol = Clamp(volume);
             if (!string.IsNullOrEmpty(name)) mixerName = name;
             mixerIcon = icon;
+        }
+
+        public static string NowPlaying
+        {
+            get
+            {
+                var current = playback;
+                if (current == null || !current.Audible) return "";
+                TimeSpan elapsed = current.Elapsed;
+                return "Now playing: Thornswood theme · " + ((int)elapsed.TotalMinutes) + ":" + elapsed.Seconds.ToString("00");
+            }
         }
 
         /// <summary>
@@ -183,6 +194,18 @@ namespace Thornswood
             readonly System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
             volatile bool play, stop, begun;
             double vol;
+            volatile bool audible;
+            long playedTicks, durationTicks;
+            public bool Audible { get { return audible && play && !stop; } }
+            public TimeSpan Elapsed
+            {
+                get
+                {
+                    long ticks = Interlocked.Read(ref playedTicks);
+                    long duration = Interlocked.Read(ref durationTicks);
+                    return TimeSpan.FromTicks(duration > 0 ? ticks % duration : ticks);
+                }
+            }
 
             /// <summary>
             /// One line for each step the playback reaches on its way to the
@@ -256,6 +279,7 @@ namespace Thornswood
                     file = new NLayer.MpegFile(path);
                     int channels = file.Channels;
                     int rate = file.SampleRate;
+                    Interlocked.Exchange(ref durationTicks, file.Duration.Ticks);
                     int bytes = FramesPerBuffer * channels * 2;
 
                     var fmt = new WaveFormat
@@ -303,6 +327,7 @@ namespace Thornswood
                         r = waveOutWrite(dev, heads[i], HeaderSize);
                         if (r != 0) { Stamp("Menu music: waveOutWrite " + r); return; }
                     }
+                    audible = true;
                     Stamp("Menu music: the theme is on, from " + path + After());
 
                     var waits = new WaitHandle[] { done, wake };
@@ -318,6 +343,7 @@ namespace Thornswood
                         for (int i = 0; i < Buffers; i++)
                         {
                             if ((Marshal.ReadInt32(heads[i], FlagsAt) & HeaderDone) == 0) continue;
+                            Interlocked.Add(ref playedTicks, TimeSpan.TicksPerSecond * FramesPerBuffer / rate);
                             if (!Fill(file, floats, pcm, heads[i], datas[i])) return;
                             r = waveOutWrite(dev, heads[i], HeaderSize);
                             if (r != 0) { Stamp("Menu music: waveOutWrite " + r); return; }
@@ -333,6 +359,7 @@ namespace Thornswood
                     // The track first, before the sound device: End waits for
                     // this, and closing a file never waits on a driver.
                     if (file != null) { try { file.Dispose(); } catch (Exception ex) { Swallow.Note("MenuMusic.Playback, dispose", ex); } }
+                    audible = false;
                     released.Set();
                     if (dev != IntPtr.Zero)
                     {

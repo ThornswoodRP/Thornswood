@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Globalization;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -31,6 +33,7 @@ namespace Thornswood
         static string mainLive = "";
         static bool mainReading;
         static bool mainFailSaid;
+        static bool olderNewsOpen;
 
         static string DevHeadText()
         {
@@ -81,16 +84,42 @@ namespace Thornswood
         // ------------------------------------------------------------- news
         static void BuildNews()
         {
+            if (cfg == null || newsList == null) return;
+            DrawNews(Updater.News, cfg.IsDev, Stats.NewsRead > Stats.LastPlayed ? Stats.NewsRead : Stats.LastPlayed);
+            if (cfg.IsDev)
+            {
+                if (pages != null && pages[PageNews].IsVisible) ReadMainVersion();
+            }
+        }
+
+        static void MarkNewsRead()
+        {
+            Stats.NewsRead = DateTime.UtcNow;
+            Stats.Save();
+            BuildNews();
+        }
+
+        static bool IsNewPost(NewsItem item, DateTime since)
+        {
+            if (since == DateTime.MinValue) return false;
+            return DateTime.TryParse(item.DateText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTime at) &&
+                at.ToUniversalTime() > since.ToUniversalTime();
+        }
+
+        // The fixture can supply released notes through the same renderer.
+        static void DrawNews(NewsItem[] published, bool dev, DateTime readSince)
+        {
             newsList.Children.Clear();
             newsHead = null;
-            NewsItem[] items = Updater.News;
+            NewsItem[] items = published.Where(n => n != null && (dev || !n.IsDev)).ToArray();
+            int unread = items.Count(n => IsNewPost(n, readSince));
+            win.TxtNewsCount.Text = items.Length + (items.Length == 1 ? " post" : " posts") + (unread > 0 ? " · " + unread + " new" : "");
+            win.BtnNewsRead.IsEnabled = unread > 0;
 
             if (items.Length == 0)
             {
                 var empty = new TextBlock();
-                empty.Text = cfg.IsDev
-                    ? "Nothing posted yet. The notes of each release turn up here once the dev server runs it."
-                    : "Nothing posted yet. The notes of each release turn up here once the live server runs it.";
+                empty.Text = "Nothing posted yet.";
                 empty.Foreground = Res("Faint"); empty.FontSize = 12.5;
                 empty.TextWrapping = TextWrapping.Wrap;
                 newsList.Children.Add(empty);
@@ -107,7 +136,7 @@ namespace Thornswood
             int ahead = 0;
             for (int i = 0; i < items.Length; i++) { if (items[i].IsDev) ahead++; }
 
-            if (cfg.IsDev)
+            if (dev)
             {
                 var head = new StackPanel();
 
@@ -122,17 +151,14 @@ namespace Thornswood
                 // is shown (#2434, #5385). BuildNews also runs when a check lands and
                 // after a theme change; the read goes out only while the tab is
                 // the page in front of somebody.
-                if (pages != null && pages[PageNews].IsVisible) ReadMainVersion();
-
                 var hb = new TextBlock();
                 if (ahead == 0)
                 {
-                    hb.Text = "Nothing below is dev only. Everything here has gone out on main as well, so there is nothing waiting to be tested.";
+                    hb.Text = "No Dev-only posts.";
                 }
                 else
                 {
-                    hb.Text = (ahead == 1 ? "One note below is marked DEV. It is" : ahead + " notes below are marked DEV. They are")
-                            + " on this build and not on main yet, so that is what wants testing before dev goes over.";
+                    hb.Text = ahead + (ahead == 1 ? " Dev-only post." : " Dev-only posts.");
                 }
                 hb.FontSize = 12; hb.Foreground = Res("Muted");
                 hb.TextWrapping = TextWrapping.Wrap; hb.LineHeight = 18;
@@ -149,9 +175,9 @@ namespace Thornswood
                 newsList.Children.Add(hc);
             }
 
-            foreach (NewsItem n in items)
+            foreach (NewsItem n in olderNewsOpen ? items : items.Take(10))
             {
-                var sp = new StackPanel();
+                var sp = new StackPanel { Spacing = 3 };
 
                 if (!string.IsNullOrEmpty(n.DateText) || n.IsDev)
                 {
@@ -163,7 +189,7 @@ namespace Thornswood
                     {
                         var d = new TextBlock();
                         d.Text = n.DateText.ToUpperInvariant();
-                        d.FontSize = 9.5; d.FontWeight = FontWeight.SemiBold;
+                        d.FontSize = 12; d.FontWeight = FontWeight.SemiBold;
                         d.Foreground = Res("Accent");
                         d.VerticalAlignment = VerticalAlignment.Center;
                         stamp.Children.Add(d);
@@ -175,7 +201,7 @@ namespace Thornswood
                     {
                         var ct = new TextBlock();
                         ct.Text = "DEV";
-                        ct.FontSize = 8.5; ct.FontWeight = FontWeight.Bold;
+                        ct.FontSize = 12; ct.FontWeight = FontWeight.Bold;
                         ct.Foreground = Res("Warn");
 
                         var chip = new Border();
@@ -189,11 +215,17 @@ namespace Thornswood
                         stamp.Children.Add(chip);
                     }
 
+                    if (IsNewPost(n, readSince))
+                    {
+                        var fresh = new TextBlock { Text = "New", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Res("AccentInk") };
+                        stamp.Children.Add(new Border { Child = fresh, Background = Res("Accent"), Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(6, 1), CornerRadius = new CornerRadius(3) });
+                    }
+
                     sp.Children.Add(stamp);
                 }
 
                 var t = new TextBlock();
-                t.Text = n.title; t.FontSize = 15; t.FontWeight = FontWeight.SemiBold;
+                t.Text = n.title; t.FontSize = 22; t.FontFamily = new FontFamily("Constantia, Georgia"); t.FontWeight = FontWeight.SemiBold;
                 t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
                 sp.Children.Add(t);
 
@@ -215,8 +247,7 @@ namespace Thornswood
                         string line = n.details[i];
                         if (string.IsNullOrEmpty(line)) continue;
 
-                        var row = new StackPanel();
-                        row.Orientation = Orientation.Horizontal;
+                        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("18,*") };
                         row.Margin = new Thickness(0, 0, 0, 4);
 
                         var dot = new TextBlock();
@@ -228,10 +259,10 @@ namespace Thornswood
 
                         var dt = new TextBlock();
                         dt.Text = line;
-                        dt.FontSize = 11.5;
-                        dt.Foreground = Res("Faint");
+                        dt.FontSize = 12.5;
+                        dt.Foreground = Res("Muted");
                         dt.TextWrapping = TextWrapping.Wrap;
-                        dt.MaxWidth = 520;
+                        Grid.SetColumn(dt, 1);
                         row.Children.Add(dt);
 
                         box.Children.Add(row);
@@ -242,12 +273,17 @@ namespace Thornswood
                 if (n.image != null) sp.Children.Add(NewsPictures.View(n.image, Res("Muted"), Open));
 
                 var b = new Border();
-                b.BorderBrush = Res("Line");
-                b.BorderThickness = new Thickness(0, 0, 0, 1);
-                b.Padding = new Thickness(0, 0, 0, 20);
-                b.Margin = new Thickness(0, 0, 0, 20);
+                b.Theme = Look("Slab");
+                b.Padding = new Thickness(20, 18);
+                b.Margin = new Thickness(0, 0, 0, 14);
                 b.Child = sp;
                 newsList.Children.Add(b);
+            }
+            if (items.Length > 10)
+            {
+                var fold = new Button { Theme = Look("Ghost"), Content = olderNewsOpen ? "Fold older posts" : (items.Length - 10) + " older posts", HorizontalAlignment = HorizontalAlignment.Center };
+                fold.Click += delegate { olderNewsOpen = !olderNewsOpen; DrawNews(published, dev, readSince); };
+                newsList.Children.Add(fold);
             }
         }
     }

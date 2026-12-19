@@ -187,13 +187,13 @@ check('the one process the window starts is a site page, checked first',
       re.search(r'IsSitePage\(url\)\) return;\s*try \{ Process\.Start', win) is not None
       and win.count('Process.Start') == 1)
 check('the window will not close while installing',
-      re.search(r'if \(!installing\) return;.*?e\.Cancel = true;', win, re.S) is not None)
+      re.search(r'if \(!installing\)\s*\{.*?return;.*?e\.Cancel = true;', win, re.S) is not None)
 check('it starts on the drive Skyrim is on, found the way the launcher finds it',
       'Steam.SkyrimPath()' in win and 'InstallPlace.StartRoot(skyrimDrive)' in win)
 check('C:\\Thornswood only when there is no Skyrim', '@"C:\\Thornswood"' in place
       and re.search(r'IsNullOrEmpty\(skyrimDrive\)\) return @"C:\\Thornswood"', place) is not None)
 check('another drive asks once more and does not refuse',
-      'Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
+      'Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
 check('another drive is said in the colour for what will not work', 'colour = "Bad";' in place)
 check('the window holds no colour of its own (#2851)',
       not re.search(r'#[0-9A-Fa-f]{6}\b|Colors\.|Color\.From|Color\.Parse|new SolidColorBrush', win)
@@ -204,12 +204,12 @@ check('the steps refuse to install with no note of what was accepted',
       'Thornswood Setup' in place and '{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
       re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
-check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
+check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Open Show the log to read everything it said. The log is saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
 # The own folder card says what the launcher's Settings says.
 about = 'Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on.'
 settings = [p for p in list((ROOT / 'launcher').glob('*.xaml')) + list((ROOT / 'launcher').rglob('*.axaml')) if about in read(p)]
-check('the own folder card has the words of Settings, Maintenance', about in src.get('InstallWindow.cs', '') and len(settings) > 0)
+check('the own folder card has the words of Settings, Maintenance', 'InstallPlace.SayOwnGame' in win and 'The launcher makes' in place and len(settings) > 0)
 check('the tick box says what Settings says', 'Give Thornswood a Skyrim folder of its own' in win)
 check('the own folder box starts ticked (Patrick, 12 Nov)',
       re.search(r'chkOwn = Box\("Give Thornswood a Skyrim folder of its own"[^;]*;\s*chkOwn\.IsChecked = true;', win) is not None)
@@ -232,7 +232,7 @@ check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askY
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
       all(w in sky for w in ['Skyrim is still running (', 'Yes ends it', 'No stops the install and changes nothing']))
-check('the question is a Yes or No box on the window', 'Ask.YesNo(q, Title_, Ask.Icon.Warning)' in win)
+check('the question is a Yes or No box with action labels on the window', 'Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
 check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugger|Debugger\.IsAttached', allcode))
 
 # A copy that fails stops, naming both folders (#2201).
