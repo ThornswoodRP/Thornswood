@@ -105,11 +105,9 @@ link, and the old line goes.
   rent are untouched. (dec_KeEZi5BDMZQsgiEvKPzS0Q) 12 Nov 2026,
   [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
   recorded on [#6076](https://github.com/ThornswoodRP/Thornswood/issues/6076).
-- **Stalls are fixed market stalls, claimed like property.** 22 Oct 2026,
+- **Stalls are fixed market stalls.** 22 Oct 2026,
   [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
-- **A stall sells only while its owner is there** (Patrick: "No this is an
-  RP server"). 22 Oct 2026,
-  [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
+- **A stall can sell while its keeper is away.** The hold's Steward assigns stalls and sets their weekly rent (19 Dec round seven R53 to R58).
 - **People drive the carts** that move goods between holds. 22 Oct 2026,
   [#3158](https://github.com/EvilPatrick06/Thornswood/issues/3158#issuecomment-6335273986).
 - **A shipment is lost only when people raid it**, never by chance. 22 Oct

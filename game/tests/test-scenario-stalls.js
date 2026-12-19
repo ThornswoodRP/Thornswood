@@ -140,11 +140,15 @@ w.moveTo(ALICE, CITY, at(0));
 v = stall(ALICE, 'open ' + HERS);
 yes('B2 at the stall a free stall offers Claim', v.open && v.free && !v.mine && v.place === ROW.place);
 v = stall(ALICE, 'claim');
-yes('B3 Claim makes it hers, for nothing (' + v.said + ')', v.mine && !v.free && /^The stall is yours/.test(v.said) &&
+yes('B3 Alice cannot claim the stall', /Steward/.test(v.said));
+w.say(HROKI, '/office hold steward whiterun');
+function giveAlice() { stall(HROKI, 'open ' + HERS); stall(HROKI, 'give Alice'); return stall(ALICE, 'open ' + HERS); }
+v = giveAlice();
+yes('B3 Steward gives the stall to Alice', v.mine && !v.free &&
     count(ALICE, GOLD) === 100 && book().stalls[HERS].keeper.profile === 1000);
 stall(BOB, 'open ' + HERS);
 v = stall(BOB, 'claim');
-yes('B4 Bob cannot claim it while she keeps it (' + v.said + ')', /already keeps/.test(v.said) && !v.mine);
+yes('B4 Bob cannot claim it while she keeps it (' + v.said + ')', /Steward/.test(v.said) && !v.mine);
 yes('B4 and is never told who keeps it', JSON.stringify(v).indexOf('Alice') < 0);
 
 // ----------------------------------------------------- C. laying out --
@@ -189,14 +193,14 @@ w.give(BOB, GOLD, 60);
 w.moveTo(ALICE, CITY, AWAY);
 v = stall(BOB, 'open ' + HERS);
 yes('E1 with Alice walked away, Bob\'s panel says the keeper is away', v.keeperHere === false);
-v = stall(BOB, 'buy ' + sword.n + ' 1');
-yes('E1 and nothing is sold, and nothing moves (' + v.said + ')',
-    v.said === 'The keeper is not at the stall, so nothing is sold.' && count(BOB, GOLD) === 70 && count(BOB, SWORD) === 1);
+v = stall(BOB, 'buy ' + salt.n + ' 1');
+yes('E1 the away keeper is not required, but insufficient goods are refused (' + v.said + ')',
+    /do not carry/.test(v.said) && count(BOB, GOLD) === 70 && count(BOB, SWORD) === 1);
 w.moveTo(ALICE, CITY, at(0));
 w.leave(ALICE);
-v = stall(BOB, 'buy ' + sword.n + ' 1');
-yes('E2 out of the world, even standing there, nothing is sold (' + v.said + ')',
-    v.said === 'The keeper is not at the stall, so nothing is sold.' && count(BOB, SWORD) === 1);
+v = stall(BOB, 'buy ' + salt.n + ' 1');
+yes('E2 when keeper offline insufficient goods are still refused (' + v.said + ')',
+    /do not carry/.test(v.said) && count(BOB, SWORD) === 1);
 w.arrive(ALICE);
 w.run(30000);
 stall(ALICE, 'open ' + HERS);
@@ -226,7 +230,7 @@ EVERYONE.forEach(w.arrive);
 w.run(30000);
 v = stall(BOB, 'open ' + HERS);
 yes('G1 the stall is still hers, with what is on it, and she is at it (' + v.lines.length + ' line)',
-    JSON.stringify(book()) === kept && v.lines.length === 1 && v.keeperHere === true);
+    JSON.stringify(book().stalls[HERS].lines) === JSON.stringify(saved.stalls[HERS].lines) && v.lines.length === 1 && v.keeperHere === true);
 w.give(BOB, INGOT, 1);
 v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
 yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(BOB, SALT) === 3 && count(BOB, INGOT) === 0 && count(ALICE, INGOT) === 6);
@@ -239,7 +243,7 @@ yes('G3 she lays out one more salt, at 5 gold (' + v.said + ')', lineOf(v, 'Salt
 v = stall(BOB, 'end');
 yes('H1 Bob cannot end her keeping (' + v.said + ')', /^Only this hold's steward, or staff/.test(v.said) && !v.free);
 w.say(HROKI, '/office hold steward whiterun');
-yes('H2 Hroki chooses this character for Steward of Whiterun (' + last(HROKI) + ')', /holds Steward of Whiterun now/.test(last(HROKI)));
+yes('H2 Hroki chooses this character for Steward of Whiterun (' + last(HROKI) + ')', /holds Steward of Whiterun (now|already)/.test(last(HROKI)));
 stall(HROKI, 'open ' + HERS);
 const boxWas = boxItems().length;
 v = stall(HROKI, 'end');
@@ -248,13 +252,13 @@ yes('H2 the salt left on it is in Whiterun\'s drop box for her, and the staff lo
     boxItems().length === boxWas + 1 && boxItems().slice(-1)[0].baseId === SALT && boxItems().slice(-1)[0].by === 1000 &&
     staffLines().length === 0);
 stall(ALICE, 'open ' + HERS);
-stall(ALICE, 'claim');
+giveAlice();
 stall(SAM, 'open ' + HERS);
 v = stall(SAM, 'end');
 yes('H3 Sam ends it as staff, and the press is one line in the staff log, an eviction naming the stall (' + staffLines().join(' | ') + ')',
     v.free === true && staffLines().length === 1 && /Sam \(profile 1006\) evict Alice \(profile 1000\): the market stall Whiterun/.test(staffLines()[0]));
 stall(ALICE, 'open ' + HERS);
-stall(ALICE, 'claim');
+giveAlice();
 v = stall(ALICE, 'letgo');
 yes('H4 she lets it go, and it is free (' + v.said + ')', v.free === true && v.said === 'You let the stall go.' && !book().stalls[HERS]);
 
