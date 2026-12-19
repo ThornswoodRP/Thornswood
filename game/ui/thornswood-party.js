@@ -573,11 +573,14 @@
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
-            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') : '') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
+            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
+            dyeButtons(nearby.id) : '') +
             switches(person) + '</span>') + '</div>';
       });
       html += '</div>';
     }
+    if (!escHost || !Array.isArray(data.online)) {
     html += '<div data-esc-part="online"><h3>Near you</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody close enough to look at.</div>';
@@ -598,6 +601,7 @@
       }
     }
     html += '</div>';
+    }
 
     html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
