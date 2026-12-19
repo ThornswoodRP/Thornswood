@@ -244,7 +244,7 @@ for who, m in (('staff (Support)', support),
 # bot adds write in it; nobody opens a thread of their own there.
 DESKS = ['#' + s['name'] for _c, specs in B.PLAN for s in specs
          if s.get('key') in B.TICKET_KEYS]
-yes('the five ticket desks are found', len(DESKS) == 5)
+yes('the unified and five legacy ticket desks are found', len(DESKS) == 6)
 for p in DESKS:
     for who, m in (('a Member', member), ('a Playtester', tester),
                    ('Support', support), ('a Moderator', Member([roles['Moderator']]))):

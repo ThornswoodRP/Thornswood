@@ -176,7 +176,7 @@ yes('#announcements is the Information category\'s, as Apply-Discord.py plans it
     "('Information', [" in _plan and "name='announcements'" in _plan
     and bot.ANNOUNCEMENTS_CATEGORY == 'information' and bot.ANNOUNCEMENTS_NAME == 'announcements')
 yes('the ping role is the one the button in #welcome hands out',
-    ('announcements', bot.ANNOUNCEMENTS_PING_ROLE, 'Announcements pings') in bot.PINGS)
+    ('announcements', bot.ANNOUNCEMENTS_PING_ROLE, 'Announcements') in bot.PINGS)
 
 # ---- the dev channel is #staff-updates -------------------------------------
 # Patrick, 15 Nov 2026: the dev restart of 12:42 PM and its "back up" went to
