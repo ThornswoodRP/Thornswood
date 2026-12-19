@@ -568,10 +568,12 @@ for (const at of Object.keys(WRITERS)) {
   }
   naming.sort();
   // Payouts write no pack since #4258: they are owed, and packFirst pays them (above).
+  // moveById checks the existing offer for gold solely to select which
+  // successful atomic sale counts in the private record. Its inventory math is unchanged.
   // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
-  yes('of the writers, only purse and a company sale name gold' +
+  yes('of the writers, only purse and the two trade paths name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'spoils/purse,trade/saleById');
+      naming.join(',') === 'spoils/purse,trade/moveById,trade/saleById');
 }
 
 {
