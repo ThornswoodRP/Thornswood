@@ -113,7 +113,7 @@ function world(opts) {
     __thornswoodStaff: { record: function () { w.staffLog.push(Array.prototype.slice.call(arguments)); } }
   };
   g.globalThis = g;
-  const ctx = vm.createContext({ mp: mp, globalThis: g, require: require, console: { log: function (s) { w.logs.push(String(s)); } },
+  const ctx = vm.createContext({ guard: function (name, fn) { return fn; }, mp: mp, globalThis: g, require: require, console: { log: function (s) { w.logs.push(String(s)); } },
                                  craftRow: function (desc) { return desc === 'db89e:Skyrim.esm' ? { owner: 'Smith' } : null; },
                                  JSON: JSON, Date: Date, Math: Math, Object: Object, Array: Array, String: String, Number: Number,
                                  Error: Error, isFinite: isFinite, parseInt: parseInt });
@@ -288,4 +288,4 @@ function only(sent, type) { return sent.filter(function (s) { return s.packet.cu
 }
 
 console.log(failed ? failed + ' failed' : 'all passed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
