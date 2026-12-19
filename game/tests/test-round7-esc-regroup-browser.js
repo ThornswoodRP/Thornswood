@@ -12,7 +12,7 @@ const expression = C.readText + ';(' + (function (sources) {
   sources.forEach(function (url) {(0,eval)(readText(url));});
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
   window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
     near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
@@ -24,6 +24,7 @@ const expression = C.readText + ';(' + (function (sources) {
   var root = document.getElementById('ts-menu');
   yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
   yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','Days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
+  menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Caught from the water')&&root.textContent.includes('17')&&root.textContent.includes('Last in The Rift')&&root.textContent.includes('2.0 hours'));menu.openTab('identity');
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
   click('[data-section=Skills]');
   yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
@@ -160,6 +161,10 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('staff records filter by numeric target and actual record fields',root.textContent.includes('Repeated disturbance')&&!root.textContent.includes('Brenna'));
   var period=root.querySelector('select[aria-label="Record period"]');period.value='30';period.dispatchEvent(new Event('change'));
   yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
+  var recordPid=root.querySelector('input[aria-label="Online character record number"]');recordPid.value='43';Array.from(root.querySelectorAll('button')).find(x=>x.textContent==='Read').click();
+  yes('staff requests an exact online character number for personal records',lines.includes('/menustaff characterrecord #43'));
+  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,deaths:1,holds:{riften:7200000}}}});
+  yes('staff sees owner gameplay counters only when server responds',root.textContent.includes('Bjorn #43')&&root.textContent.includes('45'));
   menu.setData({at:11,tabs:[],health:null});
   yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));

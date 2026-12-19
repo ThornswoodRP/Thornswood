@@ -4023,9 +4023,11 @@ function mineOre(actorId, refrId, baseDesc) {
       If it was the last one there, this swing is the one that ends the seam.
     */
     economyGathered(actorId, seam.ore, yielded);
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',yielded);
     const extra = oreExtra(seam, rankStep(actorId, 'miner'), Math.random());
     if (extra && depositLeft(refrId, backMs) > 0 && addItem(actorId, extra.ore, 1)) {
       economyGathered(actorId, extra.ore, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',1);
       if (takeFromDeposit(refrId, backMs) === 1) { took = 1; }
     }
     const rank = creditWork(actorId, 'mine');
@@ -6947,6 +6949,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
+  try {
+    const economyDeath=globalThis.__thornswoodEconomy;
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
+  } catch(eRecord) { log('could not read death location for record:',eRecord); }
   // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
   const cairn = globalThis.__thornswoodSoulCairn;
   const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
@@ -8475,7 +8481,7 @@ function collectFishTrap(actorId, refrId) {
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
     return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
-  if (got > 0) { economyGathered(actorId, caught.produce, got); }
+  if (got > 0) { economyGathered(actorId, caught.produce, got); globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got); }
   let raised = null;
   try { raised = creditWork(actorId, 'fish'); } catch (e2) { raised = null; }
   const word = season && season.yieldWord ? season.yieldWord() : '';
@@ -8651,6 +8657,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
+  if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
   /*
@@ -9253,6 +9260,7 @@ function loot(actorId, refrId, baseDesc) {
     if(!quests || typeof quests.dressMammoth!=='function')return 'This mammoth ground is unavailable for now.';
     const result=quests.dressMammoth(actorId,refrId,baseDesc);
     if(!result || !result.ok)return result && result.text || 'This mammoth ground is unavailable for now.';
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
@@ -9337,6 +9345,7 @@ function loot(actorId, refrId, baseDesc) {
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
+  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
     ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
@@ -22745,7 +22754,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       plot they sowed themselves; a row somebody else planted and walked away
       from pays what is on it and no more.
     */
-    if(!grant && addItem(actorId, crop.produce, 1))economyGathered(actorId, crop.produce, 1);
+    if(!grant && addItem(actorId,crop.produce,1)){economyGathered(actorId,crop.produce,1);globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);}
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
     if(grant && !grant.current())return "The orchard work has changed.";
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -22986,7 +22996,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       keeping the plot's state off whoever is looking at it: a Master walking a
       Novice's row brings in a Novice's crop.
     */
-    if(!grant && addItem(actorId, crop.produce, n))economyGathered(actorId, crop.produce, n);
+    if(!grant && addItem(actorId,crop.produce,n)){economyGathered(actorId,crop.produce,n);globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);}
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
     if(grant && !grant.current())return 'The orchard work has changed.';
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -45529,6 +45540,10 @@ return module.exports;
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
   var PLAYED_PROPERTY = 'thornswoodPlayTime';
+  var RECORD_PROPERTY = 'thornswoodPersonalRecord';
+  var RECORD_KEYS = ['fish','ore','crops','carcasses','deaths'];
+  var RECORD_HOLDS = ['falkreath','solitude','morthal','windhelm','whiterun','winterhold','dawnstar','markarth','riften','ravenrock','elsewhere'];
+  try { mp.makeProperty(RECORD_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
   try { mp.makeProperty(PLAYED_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
@@ -46580,12 +46595,46 @@ return module.exports;
 
   /* Session time is a private field on the character. Each checkpoint counts only
      a continuously observed, authenticated session. Missing historical time is unknown. */
+  function recordValue(actorId) {
+    var raw=mp.get(actorId,RECORD_PROPERTY)||{},out={};
+    RECORD_KEYS.forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>=0?n:0;});
+    out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
+    out.holds={};
+    RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
+    return out;
+  }
+  function recordActivity(actorId,key,count,detail) {
+    if(RECORD_KEYS.indexOf(key)<0||!Number.isSafeInteger(count)||count<1)return false;
+    try {
+      if(!(Number(mp.get(actorId,'profileId'))>0))return false;
+      var doc=recordValue(actorId);doc[key]=Math.min(Number.MAX_SAFE_INTEGER,doc[key]+count);
+      if(key==='deaths')doc.lastDeath=String(detail||'').slice(0,100);
+      mp.set(actorId,RECORD_PROPERTY,doc);return true;
+    }catch(e){clog('could not record character activity',key,e);return false;}
+  }
+  function holdHere(actorId){
+    try {var economy=g.__thornswoodEconomy;var key=economy&&economy.holdOf&&economy.holdOf(actorId);return RECORD_HOLDS.indexOf(key)>=0?key:'elsewhere';}
+    catch(e){return 'elsewhere';}
+  }
+  function flushHolds(actorId,session){
+    if(playedIdentity(actorId)!==session.identity||!session.holds||!Object.keys(session.holds).length)return;
+    var doc=recordValue(actorId);
+    Object.keys(session.holds).forEach(function(k){doc.holds[k]=Math.min(Number.MAX_SAFE_INTEGER,(doc.holds[k]||0)+session.holds[k]);});
+    mp.set(actorId,RECORD_PROPERTY,doc);session.holds={};
+  }
+  function recordsFor(actorId){
+    var doc=recordValue(actorId),session=playedSessions.get(actorId);
+    if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    return doc;
+  }
   function flushPlayed(actorId, session) {
-    if (!session.carry || playedIdentity(actorId) !== session.identity) return;
+    if (playedIdentity(actorId) !== session.identity) return;
+    if (!session.carry) { flushHolds(actorId,session); return; }
     var total = Number(mp.get(actorId, PLAYED_PROPERTY));
     if (!Number.isFinite(total) || total < 0) total = 0;
     mp.set(actorId, PLAYED_PROPERTY, total + session.carry);
     session.carry = 0;
+    flushHolds(actorId,session);
   }
 
   function playedIdentity(actorId) {
@@ -46613,12 +46662,17 @@ return module.exports;
         var identity = playedIdentity(actorId);
         var previous = playedSessions.get(actorId);
         if (!previous || previous.identity !== identity) {
-          playedSessions.set(actorId, {identity: identity, at: now, carry: 0});
+          playedSessions.set(actorId, {identity: identity, at: now, carry: 0, hold:holdHere(actorId), holds:{}});
           continue;
         }
         var step = now - previous.at;
         previous.at = now;
-        if (step > 0 && step <= 5000) previous.carry += step;
+        var hold=holdHere(actorId);
+        if (step > 0 && step <= 5000) {
+          previous.carry += step;
+          if(previous.hold===hold){previous.holds=previous.holds||{};previous.holds[hold]=(previous.holds[hold]||0)+step;}
+        }
+        previous.hold=hold;
         if (previous.carry >= 30000) flushPlayed(actorId, previous);
       } catch (e) { clog('could not checkpoint character play time', actorId, e); }
     }
@@ -46746,7 +46800,7 @@ return module.exports;
           }, 0);
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
-        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs; }catch(eTime){clog('could not read character time',eTime);}
+        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
@@ -48230,7 +48284,7 @@ return module.exports;
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
@@ -80434,7 +80488,7 @@ module.exports = {
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok, record) {
+  function viewFor(pid, said, ok, record, personalRecord) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
@@ -80446,11 +80500,11 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, record:mayReadRecord?(record||null):null, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
@@ -80480,6 +80534,17 @@ module.exports = {
       }
       viewers[pid]=true;
       show(actorId, pid, '', true);
+      return true;
+    }
+    if(verb==='characterrecord') {
+      var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      var want=String(words[1]||'');
+      if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
+      var found=st.find(want);
+      if(!found.actorId){show(actorId,pid,'',true,null,{error:found.why||'Character is offline.'});return true;}
+      try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
+      catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
       return true;
     }
     if (verb === 'record') {

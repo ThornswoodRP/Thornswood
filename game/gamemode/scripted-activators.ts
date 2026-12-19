@@ -1453,7 +1453,7 @@ function collectFishTrap(actorId, refrId) {
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
     return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
-  if (got > 0) { economyGathered(actorId, caught.produce, got); }
+  if (got > 0) { economyGathered(actorId, caught.produce, got); globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got); }
   let raised = null;
   try { raised = creditWork(actorId, 'fish'); } catch (e2) { raised = null; }
   const word = season && season.yieldWord ? season.yieldWord() : '';
@@ -1629,6 +1629,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
+  if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
   /*
@@ -2231,6 +2232,7 @@ function loot(actorId, refrId, baseDesc) {
     if(!quests || typeof quests.dressMammoth!=='function')return 'This mammoth ground is unavailable for now.';
     const result=quests.dressMammoth(actorId,refrId,baseDesc);
     if(!result || !result.ok)return result && result.text || 'This mammoth ground is unavailable for now.';
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
@@ -2315,6 +2317,7 @@ function loot(actorId, refrId, baseDesc) {
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
+  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
     ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';

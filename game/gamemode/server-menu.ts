@@ -395,7 +395,7 @@
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok, record) {
+  function viewFor(pid, said, ok, record, personalRecord) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
@@ -407,11 +407,11 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, record:mayReadRecord?(record||null):null, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
@@ -441,6 +441,17 @@
       }
       viewers[pid]=true;
       show(actorId, pid, '', true);
+      return true;
+    }
+    if(verb==='characterrecord') {
+      var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      var want=String(words[1]||'');
+      if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
+      var found=st.find(want);
+      if(!found.actorId){show(actorId,pid,'',true,null,{error:found.why||'Character is offline.'});return true;}
+      try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
+      catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
       return true;
     }
     if (verb === 'record') {

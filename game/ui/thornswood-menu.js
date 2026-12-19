@@ -459,6 +459,7 @@
       }
       if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
       if (character.identity) add('identity','Character','You','You','identity','');
+      if (character.records) add('records','Records','You','You','records','');
       var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
@@ -2233,6 +2234,12 @@
     var heading=el('tr','');['When','Staff','Did','To','Why'].forEach(function(v){heading.appendChild(el('th','',v));});table.appendChild(heading);table.appendChild(body);elBody.appendChild(table);drawRows();
     if(d&&d.limited)elBody.appendChild(el('p','dim','The most recent 250 actions from the last 256 KB of the retained log. Older actions may be omitted.'));
     if(d&&d.skipped)elBody.appendChild(el('p','dim',d.skipped+' unreadable record lines were skipped.'));
+    var detail=el('div','card'),profile=el('input','');profile.type='number';profile.min='1';profile.step='1';profile.placeholder='Character number';profile.setAttribute('aria-label','Online character record number');
+    detail.appendChild(el('div','name','Character record'));detail.appendChild(profile);
+    var read=el('button','tsbtn','Read');read.onclick=function(){var n=Number(profile.value);if(Number.isSafeInteger(n)&&n>0)net('/menustaff characterrecord #'+n);};detail.appendChild(read);elBody.appendChild(detail);
+    var current=view&&view.personalRecord;
+    if(current){if(current.error)detail.appendChild(el('div','dim',current.error));else{detail.appendChild(el('div','name',current.name+' #'+current.profile));personalRecordView(current.data);}}
+
   }
   function serverHealthView() {
     var d=view&&view.health;if(!d)return;
@@ -2246,6 +2253,22 @@
     var people=el('div','card');people.appendChild(el('div','name','Transport'));(d.connections||[]).forEach(function(r){officeRow(people,r.name+' #'+r.profile,r.ping+' ms · '+r.loss+'% packet loss',[]);});
     if(!d.connections||!d.connections.length)people.appendChild(el('div','dim','No connection measurements.'));
     elBody.appendChild(people);
+  }
+  function personalRecordView(model){
+    var d=model||character.records||{},tile=el('div','record-tiles');tile.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
+    var holdNames={falkreath:'Falkreath',solitude:'Haafingar',morthal:'Hjaalmarch',windhelm:'Eastmarch',whiterun:'Whiterun',winterhold:'Winterhold',dawnstar:'The Pale',markarth:'The Reach',riften:'The Rift',ravenrock:'Solstheim',elsewhere:'Elsewhere'};
+    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Deaths',d.deaths]].forEach(function(row){
+      if(!Number.isFinite(row[1]))return;var card=el('div','card');card.appendChild(el('div','dim',row[0]));card.appendChild(el('div','name',String(row[1])));
+      if(row[0]==='Deaths'&&d.lastDeath)card.appendChild(el('div','desc','Last in '+(holdNames[d.lastDeath]||d.lastDeath)));tile.appendChild(card);
+    });
+    elBody.appendChild(tile);elBody.appendChild(el('p','dim','Recorded since tracking began.'));
+    var holds=el('div','card'),values=d.holds||{};holds.appendChild(el('div','name','Time in each hold'));
+    var most=Math.max(1,...Object.values(values));
+    Object.keys(values).sort(function(a,b){return values[b]-values[a];}).forEach(function(k){var ms=values[k];if(!Number.isFinite(ms)||ms<=0)return;var hours=ms/3600000;
+      officeRow(holds,holdNames[k]||k,hours>=24?(hours/24).toFixed(1)+' days':hours>=1?hours.toFixed(1)+' hours':Math.floor(ms/60000)+' minutes',[]);var track=el('div','track');track.style.cssText='height:4px;background:var(--menu-edge,#906839);margin:0 0 8px';var fill=el('div','');fill.style.cssText='width:'+Math.round(100*ms/most)+'%;background:var(--menu-acc,#d9b25f);height:100%';track.appendChild(fill);holds.appendChild(track);
+    });
+    if(!Object.keys(values).length)holds.appendChild(el('div','dim','No hold time recorded yet.'));
+    elBody.appendChild(holds);
   }
   function identityView() {
     var id = character.identity || {};
@@ -2282,7 +2305,7 @@
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2337,6 +2360,7 @@
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.source === 'identity') identityView();
+    else if (t.source === 'records') personalRecordView();
     else if (t.source === 'health') healthView();
     else if (t.source === 'contracts') staffContractsView();
     else if (t.officeTool) staffOfficeTool(t.officeTool);
@@ -2433,9 +2457,9 @@
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {
-      var previousRecord=view&&view.record;
+      var previousRecord=view&&view.record,priorPersonal=view&&view.personalRecord;
       view = (v && typeof v === 'object') ? v : null;
-      if(view&&!view.record&&previousRecord&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';}))view.record=previousRecord;
+      if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
