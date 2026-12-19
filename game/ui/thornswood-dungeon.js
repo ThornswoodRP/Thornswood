@@ -28,6 +28,7 @@
   var shown = false;
   var root = null;
   var sent = false;
+  var refreshTimer = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'dungeon:' + what); }
@@ -59,9 +60,9 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:520px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
+    '#' + ID + ' .panel{width:760px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
     '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
+    '  background:#17140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
@@ -127,9 +128,16 @@
     if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
     if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
     if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
+    if (Number.isInteger(d.runsLeft)) { out += '<p>Tier 1 runs: '+ esc(d.runsLeft) +' of 3 left</p>'; }
+    if (d.partyCount > 1) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+' ready</div><button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button> <button data-action="solo">Go in without the party</button>'; }
+
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('.foot button');
     for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = false; }
+    root.querySelector('[data-do="enter"]').disabled = d.canEnter === false;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-action]'), function (button) {
+      button.onclick = function () { net('/dungeon '+button.getAttribute('data-action')); };
+    });
   }
 
   // One press, one answer: the server's view (open false) closes the panel.
@@ -156,11 +164,13 @@
     root.className = 'on';
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
+    if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 1) net('/dungeon refresh'); }, 1500);
   }
 
   function close() {
     if (!shown) { return; }
     shown = false;
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
     if (root) { root.className = ''; }
     tell('closed');
   }

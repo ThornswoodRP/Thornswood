@@ -37566,6 +37566,7 @@ module.exports = {
     onStand: onStand,
     tierOf: tierOf,
     runsLine: runsLine,
+    runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
     payTierFor: payTierFor,
     ranksFor: ranksFor,
@@ -37650,6 +37651,7 @@ module.exports = {
   g.__thornswoodDungeonEntryState = state;
   // The one press Enter makes, let through by onActivate below.
   var entering = null;
+  var ASK_MS = 120000;
 
   function dlog() {
     var a = ['[dungeon door]'];
@@ -37769,25 +37771,56 @@ module.exports = {
 
   function insideLine(who) {
     if (!who.people) return 'Nobody else is inside now.';
-    var line = who.people === 1 ? '1 other person is inside now' : who.people + ' other people are inside now';
-    if (who.party === who.people) line += who.people === 1 ? ', from your party.' : ', all from your party.';
-    else if (who.party) line += ', ' + who.party + ' of them from your party.';
-    else line += '.';
-    return line;
+    return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
+  }
+
+  function engineState(cell) {
+    var system = g.__thornswoodDungeons;
+    return system && system.entryState ? system.entryState(cell) : null;
+  }
+
+  function partyAtDoor(actorId, ask) {
+    var soc = g.__thornswoodSocial, pid = profileOf(actorId);
+    var party = soc && soc.partyOf && soc.partyOf(pid);
+    if (!party || party.members.length < 2 || !ask) return [];
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+    return online.filter(function (other) { return party.members.indexOf(profileOf(other)) >= 0 && near(other, ask.door); });
+  }
+
+  function isReady(actorId, ask) {
+    var value = state.asked[actorId];
+    return !!(value && value.ready && value.door === ask.door && Date.now() - value.at < ASK_MS);
+  }
+
+  function refreshParty(actorId, ask) {
+    var others = partyAtDoor(actorId, ask);
+    others.forEach(function (id) {
+      var value = state.asked[id];
+      if (value && value.door === ask.door) show(id, view(value.building, id, ''));
+    });
+    return others;
   }
 
   /* What the panel shows for this door. */
   function view(building, actorId, note) {
     var cell = lower(building);
-    var tier = tierOfCell(cell);
+    var engine = engineState(cell);
+    var tier = engine && engine.tier || tierOfCell(cell);
     var who = inside(placeOf(cell), actorId);
     // Tier 1: how many of the character's runs are left (#8103).
     var l = loot();
     var runs = tier === 1 && l && typeof l.runsLine === 'function' ? l.runsLine(actorId, cell) : '';
+    var ask = state.asked[actorId];
+    var members = partyAtDoor(actorId, ask);
+    var readyCount = members.filter(function (id) { return isReady(id, ask); }).length;
+    var limit = tier === 1 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
       open: true, name: placeName(building), tier: tier, tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, runs: runs || '', note: note || runs || ''
+      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      partyCount: members.length, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canEnter: members.length < 2 || readyCount === members.length
     };
   }
 
@@ -37841,8 +37874,11 @@ module.exports = {
     var p = prop();
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
+    var dungeonState = engineState(cell);
+    if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now() };
     show(actorId, view(building, actorId, ''));
+    if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
@@ -37862,7 +37898,7 @@ module.exports = {
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
-    if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -37885,15 +37921,35 @@ module.exports = {
   function command(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
-    if (what === 'enter') {
-      var done = enter(actorId);
-      if (done.line) toProfile(profileId, done.line);
-      show(actorId, { open: false });
+    var ask = state.asked[actorId];
+    if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
+      ask.ready = !ask.ready;
+      refreshParty(actorId, ask);
+      return true;
+    }
+    if (what === 'refresh' && ask && near(actorId, ask.door) && Date.now() - ask.at < ASK_MS) {
+      show(actorId, view(ask.building, actorId, ''));
+      return true;
+    }
+    if (what === 'enter' || what === 'solo') {
+      var group = what === 'enter' && ask ? partyAtDoor(actorId, ask) : [];
+      if (group.length > 1 && !group.every(function (id) { return isReady(id, ask); })) {
+        toProfile(profileId, 'Everyone at the door must be ready. You may go in alone.');
+        show(actorId, view(ask.building, actorId, 'Waiting for the party.'));
+        return true;
+      }
+      if (group.length < 2) group = [actorId];
+      group.forEach(function (id) {
+        var done = enter(id);
+        if (done.line) toProfile(profileOf(id), done.line);
+        show(id, { open: false });
+      });
       return true;
     }
     if (what === 'back') {
       delete state.asked[actorId];
       show(actorId, { open: false });
+      if (ask && partyAtDoor(actorId, ask).length > 1) refreshParty(actorId, ask);
       return true;
     }
     return true;
@@ -40262,9 +40318,7 @@ module.exports = {
               if (st.status === 'alive') { self.spawner.destroy(st.actorId, st.instance, { runId: run.id, slotId: s.id }); st.status = 'suspended'; delete st.actorId; delete st.instance; }
             });
             run.grants = createGrants(run); run.status = 'reward_pending';
-            var rnd = seededRandom(run.id + ':cooldown');
-            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
-              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+            run.cooldownEndsAt = 0;
             this.save(run);
           }
           if (run.status === 'reward_pending') {
@@ -40278,6 +40332,15 @@ module.exports = {
               this.save(run);
             }
             if (run.grants.some(function (gr) { return !gr.opened; })) { continue; }
+            // Keep cleared rewards open until their actual inventories are empty.
+            var empty = run.grants.every(function (gr) {
+              var inv = mp.get(chestRef(gr.chest), 'inventory');
+              return inv && Array.isArray(inv.entries) && !inv.entries.some(function (e) { return Number(e.count) > 0; });
+            });
+            if (!empty) { continue; }
+            var rnd = seededRandom(run.id + ':cooldown');
+            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
+              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
             run.status = 'cooldown'; this.save(run);
             dlog(run.definition.name, 'cleared; reopens', new Date(run.cooldownEndsAt).toISOString());
             continue;
@@ -41105,6 +41168,13 @@ module.exports = {
 
   g.__thornswoodDungeons = {
     command: command, pressed: pressed, ownsChest: ownsChest, tick: tickOnce, engine: engine, store: store, walks: walks,
+    entryState: function (cell) {
+      var key = String(cell || '').toLowerCase();
+      var def = Array.from(engine.definitions.values()).find(function (d) { return d.enabled && d.segments.some(function (s) { return String(s.cell).toLowerCase() === key && s.interior !== false; }); });
+      if (!def) return null;
+      var run = engine.runs.get(def.id);
+      return { tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+    },
     viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,

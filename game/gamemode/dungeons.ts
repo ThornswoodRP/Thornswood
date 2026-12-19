@@ -881,9 +881,7 @@
               if (st.status === 'alive') { self.spawner.destroy(st.actorId, st.instance, { runId: run.id, slotId: s.id }); st.status = 'suspended'; delete st.actorId; delete st.instance; }
             });
             run.grants = createGrants(run); run.status = 'reward_pending';
-            var rnd = seededRandom(run.id + ':cooldown');
-            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
-              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+            run.cooldownEndsAt = 0;
             this.save(run);
           }
           if (run.status === 'reward_pending') {
@@ -897,6 +895,15 @@
               this.save(run);
             }
             if (run.grants.some(function (gr) { return !gr.opened; })) { continue; }
+            // Keep cleared rewards open until their actual inventories are empty.
+            var empty = run.grants.every(function (gr) {
+              var inv = mp.get(chestRef(gr.chest), 'inventory');
+              return inv && Array.isArray(inv.entries) && !inv.entries.some(function (e) { return Number(e.count) > 0; });
+            });
+            if (!empty) { continue; }
+            var rnd = seededRandom(run.id + ':cooldown');
+            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
+              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
             run.status = 'cooldown'; this.save(run);
             dlog(run.definition.name, 'cleared; reopens', new Date(run.cooldownEndsAt).toISOString());
             continue;
@@ -1724,6 +1731,13 @@
 
   g.__thornswoodDungeons = {
     command: command, pressed: pressed, ownsChest: ownsChest, tick: tickOnce, engine: engine, store: store, walks: walks,
+    entryState: function (cell) {
+      var key = String(cell || '').toLowerCase();
+      var def = Array.from(engine.definitions.values()).find(function (d) { return d.enabled && d.segments.some(function (s) { return String(s.cell).toLowerCase() === key && s.interior !== false; }); });
+      if (!def) return null;
+      var run = engine.runs.get(def.id);
+      return { tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+    },
     viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,

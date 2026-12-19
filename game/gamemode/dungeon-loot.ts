@@ -1178,6 +1178,7 @@
     onStand: onStand,
     tierOf: tierOf,
     runsLine: runsLine,
+    runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
     payTierFor: payTierFor,
     ranksFor: ranksFor,
