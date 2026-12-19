@@ -34760,7 +34760,7 @@ module.exports = {
       if (staff && !c && !Object.prototype.hasOwnProperty.call(arrears,id) && id!==current) return;
       if (isPublicDungeon(id) && !c) return;
       var f=g.__thornswoodFurniture, furniture=null;
-      try {if(staff&&f&&f.buildingView) furniture=f.buildingView(id);}catch(e){}
+      try {if(staff&&f&&f.buildingView) furniture=f.buildingView(id);}catch(e){plog('could not read the furniture cap for',id,e);}
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
         owing:rentOwing(id,true),furniture:furniture});
