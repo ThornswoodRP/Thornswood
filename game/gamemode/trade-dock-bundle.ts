@@ -197,7 +197,7 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
@@ -1176,10 +1176,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The ship register could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var n = TRADE_CARGO.countsOf(reg);
-        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s)');
+        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('shiproutes',profileId,nameOf(partyOf(actorId))||'staff',0,'ship routes',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {

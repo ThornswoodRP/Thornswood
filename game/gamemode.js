@@ -25205,14 +25205,17 @@ module.exports = {
     offices say who holds an office, and they are not written back.
   */
   function loadLaw() {
-    var out = { cells: {}, held: {} };
+    var out = { cells: {}, held: {}, cellTimes:{} };
     var raw = lawRead.doc;
     if (!raw) { return out; }
     var dropped = 0;
     var cs = (raw && raw.cells && typeof raw.cells === 'object') ? raw.cells : {};
     for (var d in cs) {
       if (!Object.prototype.hasOwnProperty.call(cs, d)) { continue; }
-      if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) { out.cells[d] = cs[d] === true; }
+      if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
+        out.cells[d] = cs[d] === true;
+        var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
+      }
       else { dropped++; }
     }
     // Which character of an account holds each office (#2551). The ten
@@ -25246,7 +25249,7 @@ module.exports = {
 
   function saveLaw() {
     try {
-      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held }, null, 1), lawRead);
+      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held,cellTimes:law.cellTimes||{} }, null, 1), lawRead);
       return true;
     } catch (e) {
       plog('law: could not write the register:', e);
@@ -25520,11 +25523,14 @@ module.exports = {
     locked at its door: /lock or /unlock with the door's id, which nobody is
     told to type. Only a guard of the jail's hold.
   */
-  function lockCell(actorId, profileId, toProfile, on, doorDesc) {
+  function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
     var v = null;
     try { v = mp.get(actorId, DOOR_PROPERTY); } catch (e) { v = null; }
-    if (!hold || !v || typeof v !== 'object' || String(v.door || '') !== doorDesc ||
+    if(fromOffice){
+      var distance=distanceTo(actorId,idOf(doorDesc));
+      if(distance<0||distance>1050){toProfile(profileId,'Too far. Stand within 15 m of that cell.');return true;}
+    }else if (!hold || !v || typeof v !== 'object' || String(v.door || '') !== doorDesc ||
         (Date.now() - (Number(v.at) || 0)) > DOOR_MEMORY_MS) {
       toProfile(profileId, 'Open the cell door you mean first.');
       return true;
@@ -25540,8 +25546,12 @@ module.exports = {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
-    saveLaw();
+    var had=Object.prototype.hasOwnProperty.call(law.cells,doorDesc),prior=law.cells[doorDesc];
+    law.cellTimes=law.cellTimes||{};var priorTime=law.cellTimes[doorDesc];
+    law.cells[doorDesc]=!!on;
+    if(on)law.cellTimes[doorDesc]=Date.now();else delete law.cellTimes[doorDesc];
+    if(saveLaw()===false){if(had)law.cells[doorDesc]=prior;else delete law.cells[doorDesc];if(priorTime)law.cellTimes[doorDesc]=priorTime;else delete law.cellTimes[doorDesc];toProfile(profileId,'Could not save the cell lock.');return true;}
+
     pushAll();
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
@@ -28479,6 +28489,21 @@ module.exports = {
     somebody who is not an officer is sent their own rows and nothing else,
     and never the box's total.
   */
+  function boxRecipient(it, actorId, profileId) {
+    // Only a bound character can collect a named delivery. Older name-only
+    // deliveries remain available through the steward, who can identify them.
+    return Number(it.forPid) > 0 && Number(it.forPid) === Number(profileId);
+  }
+
+  function boxAllowed(it, actorId, profileId, hold) {
+    var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
+    if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
+    if (own || boxRecipient(it, actorId, profileId)) { return true; }
+    if (isStewardOf(profileId, hold)) { return true; }
+    var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
+    return rent && isCourtOf(profileId, hold);
+  }
+
   function boxView(actorId, profileId, hold, said, withRecords) {
     var d = dropboxOf(hold);
     var officer = boxOfficer(hold, profileId);
@@ -28965,8 +28990,8 @@ module.exports = {
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building) {
-    rentDue();
+  function rentOwing(building,settled) {
+    if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
     if (held && held.rent && (Number(held.rent.owed) || 0) > 0) {
@@ -29052,7 +29077,22 @@ module.exports = {
   var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
-    var building = here(actorId);
+    var building = here(actorId), reason='', remoteStaff=false;
+    if (parts[1]==='building') {
+      if (!isStaffHere(profileId) || !(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[2])||Object.prototype.hasOwnProperty.call(claims,parts[2])||Object.prototype.hasOwnProperty.call(arrears,parts[2]))) {
+        toProfile(profileId,'Only staff may settle a building by its ID.'); return true;
+      }
+      var proof=g.__thornswoodStaff;
+      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+      if(unproven){toProfile(profileId,unproven);return true;}
+      remoteStaff=true; building=parts[2];
+      var tail=parts.slice(3);
+      if(tail[0]==='paid') {parts=[parts[0]].concat(tail);} else {
+        reason=tail.slice(1).join(' ').trim().slice(0,300);
+        if(!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
+        parts=[parts[0],tail[0]];
+      }
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -29085,7 +29125,7 @@ module.exports = {
       toProfile(profileId, how.why);
       return true;
     }
-    var asStaff = how.as === 'staff';
+    var asStaff = how.as === 'staff' || remoteStaff;
     // Somebody who held it before may still owe on it while nobody holds it (#3893).
     if (arg.toLowerCase() === 'paid') {
       return rentPaid(parts, actorId, profileId, toProfile, building, held, asStaff);
@@ -29098,7 +29138,7 @@ module.exports = {
       delete held.rent;
       save();
       if (asStaff) {
-        staffRecord('norent', actorId, profileId, building, held, settleWhere(building));
+        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' — '+reason:''));
       } else {
         plog('a steward waived the rent on', nameOf(building));
       }
@@ -29108,7 +29148,7 @@ module.exports = {
       return true;
     }
     var amount = Number(arg) || 0;
-    if (amount <= 0) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
       toProfile(profileId, 'The rent is a number of gold above 0.');
       return true;
     }
@@ -29128,7 +29168,7 @@ module.exports = {
     }
     save();
     if (asStaff) {
-      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building));
+      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' — '+reason:''));
     } else {
       plog('a steward set the rent on', nameOf(building), 'to', amount);
     }
@@ -30776,8 +30816,9 @@ module.exports = {
     Steward of one hold, so they move its board and no other, and its Jarl
     keeps the hold too.
   */
-  function moveBoard(hold, actorId, profileId, toProfile) {
-    if (!isSteward(profileId)) {
+  function moveBoard(hold, actorId, profileId, toProfile, rotation, reason, cmd) {
+    var staff = isStaffHere(profileId);
+    if (!isSteward(profileId) && !staff) {
       toProfile(profileId, 'Only a steward moves a board.');
       return true;
     }
@@ -30796,6 +30837,12 @@ module.exports = {
                 '\'s board. Its Steward or its Jarl moves it.');
       return true;
     }
+    if(staff){
+      var authority=g.__thornswoodStaff;
+      var denied=!authority||typeof authority.unproven!=='function'?'Staff proof is unavailable.':authority.unproven(cmd,profileId);
+      if(denied){toProfile(profileId,denied);return true;}
+    }
+    if (staff && !String(reason || '').trim()) { toProfile(profileId, 'Staff must give a reason to move a board.'); return true; }
     var cell = null, pos = null;
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { cell = null; }
     try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
@@ -31927,7 +31974,7 @@ module.exports = {
     return { ok: true, holds: keys, office: who, title: head };
   }
 
-  function board(parts, actorId, profileId, toProfile) {
+  function board(parts, actorId, profileId, toProfile, cmd) {
     var arg = (parts && parts.length > 1) ? String(parts[1]).trim().toLowerCase() : '';
     var standing = boardHere(actorId);
 
@@ -31960,7 +32007,7 @@ module.exports = {
         toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
         return true;
       }
-      return moveBoard(which, actorId, profileId, toProfile);
+      return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
     }
 
     /*
@@ -32415,8 +32462,8 @@ module.exports = {
     away. Whoever had taken it is told it is off their list.
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
-    var how = isGuard(profileId, hold) ? 'guard' : 'jarl';
-    var byWhom = how === 'guard' ? 'a guard' : 'the Jarl';
+    var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId,hold)?'jarl':isStewardOf(profileId, hold) ? 'steward' : 'staff';
+    var byWhom = how === 'guard' ? 'a guard' : how==='jarl'?'the Jarl':how === 'steward' ? 'a Steward' : 'staff';
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -33851,6 +33898,11 @@ module.exports = {
       answer draws the line at the door again, so the key's next word is the
       one that is true now, whatever this one did.
     */
+    if(word==='/jailoffice'){
+      var door=cellOfId(parts[2]);if(!door){toProfile(profileId,'Choose a known jail cell.');return true;}
+      if(parts[1]!=='lock'&&parts[1]!=='unlock')return true;
+      return lockCell(actorId,profileId,toProfile,parts[1]==='lock',door,true);
+    }
     if (word === '/lock' || word === '/unlock') {
       // At a cell door the key turns the cell's lock (#502), not the jail's.
       var cellAt = cellOfId(parts && parts[1]);
@@ -33885,7 +33937,7 @@ module.exports = {
     }
     // A Jarl gives or takes an office of their hold (#2551): the Office tab sends it.
     if (word === '/office') { return officeCmd(parts, actorId, profileId, toProfile, cmd); }
-    if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }
+    if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd, parts); }
     // The world's card on the Office tab, for staff (#513): the world stage block answers it.
     if (word === '/world') {
       var worldStage = g['__thornswoodWorldStage'];
@@ -33928,7 +33980,7 @@ module.exports = {
       }
       return post(parts, actorId, profileId, toProfile, true);
     }
-    if (word === '/board') { return board(parts, actorId, profileId, toProfile); }
+    if (word === '/board') { return board(parts, actorId, profileId, toProfile, cmd); }
     if (word === '/take') { return take(parts, actorId, profileId, toProfile); }
     if (word === '/dropjob') { return dropJob(parts, actorId, profileId, toProfile); }
     if (word === '/unpin') { return unpin(parts, actorId, profileId, toProfile); }
@@ -34627,13 +34679,22 @@ module.exports = {
     is the squatter story Patrick asked for, and it falls out of the constraint
     rather than being written.
   */
-  function evict(actorId, profileId, toProfile, cmd) {
+  function evict(actorId, profileId, toProfile, cmd, parts) {
     // A steward, or staff at any door (#2551, settleAs).
     if (!isSteward(profileId) && !isStaffHere(profileId)) {
       toProfile(profileId, 'Only a steward ends a claim.');
       return true;
     }
     var building = here(actorId);
+    if(parts&&parts[1]) {
+      if(!isStaffHere(profileId)||!(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[1])||Object.prototype.hasOwnProperty.call(claims,parts[1]))){
+        toProfile(profileId,'Only staff may end a claim by its ID.');return true;
+      }
+      var proof=g.__thornswoodStaff;
+      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+      if(unproven){toProfile(profileId,unproven);return true;}
+      building=parts[1];
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -34654,7 +34715,7 @@ module.exports = {
     delete claims[building];
     save();
     pushAll();
-    if (how.as === 'staff') {
+    if (how.as === 'staff' || (parts&&parts[1])) {
       staffRecord('evict', actorId, profileId, building, held, settleWhere(building));
       toProfile(profileId, 'As staff, you end ' + was + '\'s claim on ' + nameOf(building) +
                 '. What is inside is untouched, and any key they hold still works. It is in the staff log.');
@@ -34739,6 +34800,26 @@ module.exports = {
     return out;
   }
 
+  function officeBuildings(actorId,pid,holds,staff) {
+    var current=here(actorId), seen={}, rows=[];
+    rentDue();
+    Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
+      if(seen[id])return;
+      seen[id]=true;
+      var hold=holdOfBuilding(id), c=holderOf(id);
+      if (!staff && holds.indexOf(hold)<0) return;
+      if (staff && !c && !Object.prototype.hasOwnProperty.call(arrears,id) && id!==current) return;
+      if (isPublicDungeon(id) && !c) return;
+      var f=g.__thornswoodFurniture, furniture=null;
+      try {if(staff&&f&&f.buildingView) furniture=f.buildingView(id);}catch(e){plog('could not read the furniture cap for',id,e);}
+      rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
+        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
+        owing:rentOwing(id,true),furniture:furniture});
+    });
+    rows.sort(function(a,b){return Number(b.current)-Number(a.current)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);});
+    return rows;
+  }
+
   function officeView(actorId, profileId) {
     var pid = Number(profileId) || 0;
     if (!pid || !actorId) { return null; }
@@ -34784,10 +34865,26 @@ module.exports = {
                             by: t.by ? t.by.name : null };
                  }),
                  steward: keeps.length > 0, staff: staff, door: null, boards: [],
+                 buildings: (staff||keeps.length)?officeBuildings(actorId,pid,keeps,staff):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: staff && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
                  carts: staff && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
+    var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
+    if(guardHolds.length)view.jails=guardHolds.map(function(h){
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:cellLocked(d),lockedAt:law.cellTimes&&law.cellTimes[d]||0,canLock:canLock&&distance>=0&&distance<=1050};})};
+    });
+    var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
+    if(boxHolds.length)view.courtBoxes=boxHolds.map(function(h){
+      var data=boxView(actorId,pid,h,'',isStewardOf(pid,h));
+      var court=o.court.includes(h)||isStewardOf(pid,h),rent=0;
+      if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
+      return {hold:h,where:data.where,rows:data.rows,records:data.records||[],rent:court?rent:null};
+    });
+    var stallsApi=g.__thornswoodStalls;
+    view.stalls=staff&&stallsApi&&stallsApi.claimsView?stallsApi.claimsView(pid):[];
     // Where the world is, for staff only (#513): the world stage block's staff card.
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (staff && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
@@ -34842,15 +34939,16 @@ module.exports = {
       // staff there; it says whose it is to anybody else.
       var bhold = holdOfBuilding(building);
       var ours = !!bhold && keeps.indexOf(bhold) !== -1;
-      view.door = { name: nameOf(building), by: held ? held.name : null,
+      var doorMemory=mp.get(actorId,DOOR_PROPERTY)||{};
+      view.door = { id:building,openedAt:Number(doorMemory.at)||0,openedAge:Math.max(0,Date.now()-Number(doorMemory.at)),name: nameOf(building), by: held ? held.name : null,
                     hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null,
                     ours: ours, staff: staff && !ours,
-                    rent: (held && held.rent) ? { amount: Number(held.rent.amount) || 0,
+                    rent: ((ours || staff) && held && held.rent) ? { amount: Number(held.rent.amount) || 0,
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
                     // each with Rent paid beside them (#3895).
-                    owing: rentOwing(building) };
+                    owing: (ours || staff) ? rentOwing(building) : [] };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
@@ -34858,6 +34956,9 @@ module.exports = {
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
     }
+    if(staff)view.staffBoards=LEDGER_HOLDS.filter(function(h){return Object.prototype.hasOwnProperty.call(boards,h);}).map(function(h){
+      return {hold:h,where:boards[h].where||h,posts:(notices[h]||[]).filter(function(n){return !n.down;}).length};
+    });
     // The boards are a steward's own hold's; staff are no steward.
     if (!view.steward) { return view; }
     // The boards of the holds this person keeps, and no other (#2551).
@@ -42410,7 +42511,7 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
@@ -43389,10 +43490,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The ship register could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var n = TRADE_CARGO.countsOf(reg);
-        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s)');
+        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('shiproutes',profileId,nameOf(partyOf(actorId))||'staff',0,'ship routes',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -43730,7 +43833,10 @@ function openRegister(text) {
     });
     if (lines.length > MAX_LINES) { throw new Error('Stall ' + id + ' holds more than ' + MAX_LINES + ' lines.'); }
     if (r.keeper === null && lines.length) { throw new Error('Stall ' + id + ' holds goods with no keeper.'); }
-    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines };
+    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines,
+      due: Number.isSafeInteger(r.due) ? r.due : r.since + 7 * DAY,
+      givenBy:typeof r.givenBy==='string'?r.givenBy.slice(0,80):'',
+      activity: Array.isArray(r.activity) ? r.activity.filter(function (a) { return isObj(a) && party(a.who) && Number.isSafeInteger(a.at) && typeof a.text === 'string'; }).slice(-80) : [] };
   });
   s.out.forEach(function (x) {
     if (!isObj(x) || typeof x.receipt !== 'string' || !/^stall:[0-9]+$/.test(x.receipt) || HOLDS.indexOf(x.hold) < 0 ||
@@ -43784,13 +43890,13 @@ function mine(state, id, who) {
 }
 
 /* Claiming costs nothing, and only a free stall can be claimed (property.md). */
-function claim(state, stall, who, now) {
+function claim(state, stall, who, now, givenBy) {
   if (!party(who)) { throw new Error('Who is claiming cannot be read.'); }
   var r = rec(state, stall.id);
   if (r && r.keeper) {
     throw new Error(same(r.keeper, who) ? 'This stall is already yours.' : 'Somebody already keeps this stall.');
   }
-  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [] };
+  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, givenBy:typeof givenBy==='string'?givenBy.slice(0,80):'', activity: [] };
 }
 
 /* The keeper was here: the 14 day clock starts again, the way living in a house keeps it. */
@@ -44079,6 +44185,7 @@ function stallView(input) {
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
   }
+  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
   if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
@@ -44829,11 +44936,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd) {
-    var id = sessions[actorId].id, st = stalls[id];
+  function endBy(actorId, profileId, cmd, explicitId) {
+    var id = explicitId || sessions[actorId].id, st = stalls[id];
+    if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
     var as = officer(profileId, st);
+    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=typeof staffCheck==='function'&&staffCheck(profileId)?'staff':null;}
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -44856,6 +44965,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
     // The items come back as the words the view gave them (#6245).
+    if (Array.isArray(parts) && parts[1]==='endby') {
+      var id=String(parts[2]||'');
+      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id);
+        var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
+      } catch(e) {return String(e.message||e);}
+    }
     if (Array.isArray(parts)) {
       var verb = String(parts[1] || '').toLowerCase();
       var goodsAt = verb === 'lay' ? 5 : verb === 'price' ? 3 : -1;
@@ -44922,7 +45038,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     command: command,
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
-    keeperHere: keeperHere
+    keeperHere: keeperHere,
+    claimsView: function(pid) {
+      var check=g.__thornswoodIsStaff;
+      if(typeof check!=='function'||!check(pid))return [];
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id),st=stalls[id];
+        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;
+      }).filter(Boolean);
+    }
   };
 })();
 // ==== end thornswood market stalls ====
@@ -45101,7 +45225,7 @@ function parse(parts) {
     return whole(r.driver) ? r : { why: 'Say whose cart.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', stop: key(p[2]) };
     return a.stop ? a : { why: 'Say which stop.' };
@@ -45512,10 +45636,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The carts\' book could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var c = TRADE_CARGO.countsOf(reg);
-        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s)');
+        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('cartroads',profileId,H.nameOf(H.partyOf(actorId))||'staff',0,'cart roads',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -46142,7 +46268,7 @@ return module.exports;
         seen[b] = true;
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
-                                 owed: Number(held.rent.owed) || 0 } : null;
+                                 owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
@@ -46216,6 +46342,8 @@ return module.exports;
       if (a.mine !== b.mine) { return a.mine ? -1 : 1; }
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
+    var stalls=g.__thornswoodStalls;
+    if(stalls&&stalls.ownerClaims)rows=rows.concat(stalls.ownerClaims(actorId,profileId));
     return rows;
   }
 
@@ -54568,7 +54696,7 @@ function thornswoodBooks(env) {
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -56060,6 +56188,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var characterApi=g.__thornswoodCharacter;
       if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
       return;
+    }
+    if(word==='/jailoffice'){
+      if(!needCharacter())return;
+      var lawApi=g.__thornswoodProperty;if(lawApi&&lawApi.command)lawApi.command(word,parts,actorId,profileId,toProfile,cmd);
+      var ca=g.__thornswoodCharacter;if(ca&&ca.stateOf&&ca.writeState)ca.writeState(actorId,ca.stateOf(actorId),true);return;
     }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal

@@ -2582,8 +2582,9 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
+      name.appendChild(el('span', 'tag', r.stall?'stall':r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
       card.appendChild(name);
+      if(r.stall){card.appendChild(el('div','desc','Given by '+(r.givenBy||'the Steward (name unavailable)')));card.appendChild(el('div','desc','Rent '+r.rent+' gold per week'));if(r.rent)appendRentClock(card,r.due);wrap.appendChild(card);return;}
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
         card.appendChild(el('div', 'desc', (r.by ? 'Held by ' + r.by + ' now. ' : 'Nobody holds it now. ') + owesLine(r.owes)));
@@ -2622,6 +2623,7 @@
                     : (r.locked ? 'Your key opens the door.'
                                 : 'It is not locked, so your key is not needed yet.')) +
           (r.owes ? ' ' + owesLine(r.owes) : '')));
+      if(r.mine&&r.rent&&r.rent.due)appendRentClock(card,r.rent.due);
       if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
       if (r.mine) drawGiveUp(card, '/giveup property ' + String(r.b || ''), String(r.name || 'this place'));
@@ -2670,6 +2672,12 @@
   }
 
   /* The rent on a place you hold, and what is owed on it now (#1637). */
+  function appendRentClock(card,due){
+    if(!Number.isFinite(due)||due<=0)return;
+    var row=el('div','desc','');card.appendChild(row);
+    function tick(){var left=Math.max(0,Math.ceil((due-Date.now())/1000));row.textContent=left?'Rent due in '+Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m '+left%60+'s':'Rent due';return left;}
+    tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(section!=='property'||row.isConnected===false||!tick())clearInterval(id);},1000);}
+  }
   function rentLine(rent) {
     if (!rent) return ' No rent on it.';
     var owed = Number(rent.owed) || 0;
