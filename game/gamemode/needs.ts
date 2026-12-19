@@ -3744,6 +3744,21 @@
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
 
+  // A cooking pot is real furniture measured from winning content records;
+  // its heat is still checked from the fire table independently.
+  function preservingHeat(actorId) {
+    var at=whereNow(actorId);
+    var away=fireHere(actorId,at).away;
+    var fire=away>=0 && away<(NEEDS.fire.reach || 1);
+    if (!at.cell || !Array.isArray(at.pos)) return {fire:fire,pot:false};
+    var table=typeof FIRE_SPOTS!=='undefined' && FIRE_SPOTS && FIRE_SPOTS.cookingPots || {};
+    var spots=table[at.cell] || [], reach=NEEDS.fire.reach || 1;
+    var pot=spots.some(function(p){
+      return Math.hypot(p[0]-at.pos[0],p[1]-at.pos[1],p[2]-at.pos[2])<reach;
+    });
+    return {fire:fire,pot:pot};
+  }
+
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
     river's row unless a boil finished as it went down, Glacier Water is
@@ -5143,7 +5158,7 @@
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
     // The fire a hair dye steeps at (#2675).
-    fireNear: fireNear,
+    fireNear: fireNear, preservingHeat: preservingHeat,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own
