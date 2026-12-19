@@ -49807,21 +49807,24 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     already counts (samePartyNear), so the two rows agree on who they guard.
     0 when nobody in your party is that near.
   */
-  function coverWho(actorId) {
+  function coverChoices(actorId) {
     var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return 0; }
-    var best = 0, bestD = Infinity;
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+    var result = [];
     var mine = null;
-    try { mine = mp.get(actorId, 'pos'); } catch (e) { return 0; }
+    try { mine = mp.get(actorId, 'pos'); } catch (e) { return []; }
+    var social = g.__thornswoodSocial;
     for (var i = 0; i < online.length; i++) {
       var id = online[i];
-      if (id === actorId || deadOf(id) || !samePartyNear(actorId, id, MANEUVERS.cover.metres)) { continue; }
-      var q = null;
+      if (id === actorId || deadOf(id) || !samePartyNear(actorId, id, MANEUVERS.cover.metres)) continue;
+      var q;
       try { q = mp.get(id, 'pos'); } catch (e) { continue; }
-      var d = (q[0] - mine[0]) * (q[0] - mine[0]) + (q[1] - mine[1]) * (q[1] - mine[1]) + (q[2] - mine[2]) * (q[2] - mine[2]);
-      if (d < bestD) { bestD = d; best = id; }
+      var d = Math.sqrt((q[0] - mine[0]) * (q[0] - mine[0]) + (q[1] - mine[1]) * (q[1] - mine[1]) + (q[2] - mine[2]) * (q[2] - mine[2]));
+      var pid = social.profileOf(id);
+      var label = social.nameSeenBy ? social.nameSeenBy(actorId, id) : nameOf(id);
+      if (pid) result.push({ id: id, profile: pid, name: label, metres: Math.round(d / UNITS_PER_METRE * 10) / 10 });
     }
-    return best;
+    return result.sort(function (a, b) { return a.metres - b.metres; });
   }
 
   /*
@@ -49859,19 +49862,12 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       var key = ORDER[i];
       if (!mine[key]) { continue; }
       var m = MANEUVERS[key];
-      var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, ready: !(readyAt(actorId, key) > t) };
-      /*
-        PLANT IS ON, for the front plugin, which refuses every stagger on
-        the person's own machine while it is (#1386). on moves twice a use,
-        like ready: the start redraws (push in use) and so does the end
-        (tick). seconds never moves; it is how long the front holds it if
-        the end never reaches it.
-      */
-      if (key === 'plant') {
-        var rec = onOf(actorId, false);
-        row.seconds = m.seconds;
-        if (rec && rec.plant && rec.plant > t) { row.on = true; }
-      }
+      var rec = onOf(actorId, false);
+      var until = rec && (key === 'cover' ? rec.cover && rec.cover.until : rec[key]);
+      var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, seconds: m.seconds,
+        ready: !(readyAt(actorId, key) > t), waitMs: Math.max(0, readyAt(actorId, key) - t), activeMs: Math.max(0, (until || 0) - t) };
+      if (row.activeMs) row.on = true;
+      if (key === 'cover') row.choices = coverChoices(actorId);
       out.push(row);
     }
     return out.length ? out : null;
@@ -49907,7 +49903,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
 
   /** /maneuver <name>, as the maneuver panel sends it. Answers the line to
       say, always. */
-  function use(actorId, word) {
+  function use(actorId, word, targetProfile) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
     if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
@@ -49928,7 +49924,16 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       if (!partyOfActor(actorId)) {
         return 'Cover is for somebody in your party, and you are not in one. Nothing happens.';
       }
-      who = coverWho(actorId);
+      var choices = coverChoices(actorId);
+      if (targetProfile !== undefined && targetProfile !== '') {
+        var target = Number(targetProfile);
+        var picked = choices.find(function (c) { return c.profile === target; });
+        if (!picked) return 'That party member is no longer within 3 metres. Nothing happens.';
+        who = picked.id;
+      } else if (choices.length) {
+        // Compatibility with the previous client; current panels always pick.
+        who = choices[0].id;
+      }
       if (!who) { return 'Cover is for somebody in your party within 3 metres of you, and nobody is. Nothing happens.'; }
     }
     var paid = spend(actorId, m.stamina);
@@ -49946,7 +49951,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       ST.block[actorId] = false;
       mlog(actorId.toString(16), 'Cover on', who.toString(16));
       push(actorId);
-      return 'Cover on ' + nameOf(who) + ', of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
+      return 'Cover on ' + (g.__thornswoodSocial.nameSeenBy ? g.__thornswoodSocial.nameSeenBy(actorId, who) : nameOf(who)) + ', of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
     }
     rec[key] = t + m.seconds * 1000;
     mlog(actorId.toString(16), m.name);
@@ -49955,7 +49960,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     if (key === 'rush') {
       setTimeout(function () { push(actorId); }, m.seconds * 1000 + 50);
     }
-    return STARTED[key];
+    return typeof mp.staggerNpc === 'function' ? STARTED[key].replace('staggers a person. Staggering a creature is not in the game yet.', 'staggers a person or creature.') : STARTED[key];
   }
 
   // -------------------------------------------------------------- the hits --
@@ -50257,7 +50262,13 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     this stagger, and so does Unshakeable while the person blocks (#1385).
   */
   function staggerOf(target) {
-    if (!personOf(target) || deadOf(target)) { return; }
+    if (deadOf(target)) return;
+    if (!personOf(target)) {
+      if (typeof mp.staggerNpc === 'function') {
+        try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
+      }
+      return;
+    }
     var rec = onOf(target, false);
     if (rec && rec.plant && rec.plant > now()) { return; }
     if (unshaken(target)) { return; }
@@ -50304,6 +50315,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       var h = share(target, 'health');
       if (list.length && list[list.length - 1].after === null) { list[list.length - 1].after = h; }
       var change = 0, killer = 0, stagger = false, tired = 0;
+      var usedBy = new Set();
       for (var i = 0; i < list.length; i++) {
         var e = list[i];
         var took = e.before - e.after;
@@ -50318,12 +50330,14 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
         // The reduction belongs to the defender, regardless of who now owns
         // the attacker's ID. Only the attacker's effects need this identity.
         if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { continue; }
+        if (e.used && e.used.length) usedBy.add(e.by);
         if (e.more) { change -= took * e.more; killer = e; }
         if (e.stagger) { stagger = true; }
       }
       if (h > 0 && change !== 0) { setHealth(target, h, change, killer); }
       if (tired > 0) { tire(target, tired); }
       if (stagger) { staggerOf(target); }
+      usedBy.forEach(function (id) { if (onlineOf(id)) push(id); });
     }
   }
 
@@ -56305,7 +56319,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         return true;
       }
       if (!needCharacter()) { return true; }
-      toProfile(profileId, mvs.use(actorId, parts[1]));
+      toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
       return true;
     }
 
@@ -65579,6 +65593,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     idlelutestart: 'dabab:Skyrim.esm',
     idleflutestart: 'daba7:Skyrim.esm',
     idledrumstart: 'daba9:Skyrim.esm',
+    idleblowhornstormcloak: ['200b6:Skyrim.esm', '200ba:Skyrim.esm'],
     idledialoguehappystart: ''
   };
 
@@ -65602,7 +65617,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var ev = '';
     try { ev = String(mp.get(actorId, 'lastAnimEvent') || '').toLowerCase(); } catch (e) { return false; }
     if (!ev || !Object.prototype.hasOwnProperty.call(BARD_PLAYS, ev)) { return false; }
-    return !BARD_PLAYS[ev] || carries(actorId, BARD_PLAYS[ev]);
+    var needed = BARD_PLAYS[ev];
+    return !needed || (Array.isArray(needed) ? needed.some(function (desc) { return carries(actorId, desc); }) : carries(actorId, needed));
   }
 
   /* Everybody online the server sees playing is a bard from now. Asked by
@@ -81843,6 +81859,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
+    if(s.isStaggered) return;
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk

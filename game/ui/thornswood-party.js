@@ -477,6 +477,8 @@
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + '</span>' +
                 (m.leader ? '<span class="tag p">leader</span>' : '') +
+                (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
+                  ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
                 (!m.me && iLead
                   ? '<span class="tools"><button data-do="kick" data-who="' + esc(whoId) + '">Kick</button>' +
                     '<button data-do="lead" data-who="' + esc(whoId) + '">Lead</button></span>'
@@ -647,6 +649,7 @@
           answerRequest(verb, this.getAttribute('data-offer') || '');
         }
         else if (verb === 'leave') { net('/party leave'); }
+        else if (verb === 'cover') { window.thornswoodManeuvers.cover(Number(who)); close(); }
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }

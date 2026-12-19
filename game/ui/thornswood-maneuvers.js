@@ -29,6 +29,10 @@
   var keyName = '';
   var shown = false;
   var root = null;
+  var picking = false;
+  var hud = null;
+  var clock = 0;
+  var lastHud = '';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', what); } catch (e) { }
@@ -57,6 +61,10 @@
     '#' + ID + ' .cost{color:rgba(217,207,180,.75);font-size:16px}',
     '#' + ID + ' .ready{color:#8fb85e;font-size:16px;min-width:64px;text-align:right}',
     '#' + ID + ' .wait{color:rgba(217,207,180,.7);font-size:16px;min-width:64px;text-align:right}',
+    '#' + ID + ' .cover-title{color:#c6aa6d;font-size:14px;letter-spacing:.14em;text-transform:uppercase;margin:10px 0}',
+    '#ts-maneuver-hud{position:fixed;right:25px;bottom:70px;display:flex;gap:5px;z-index:2147482000;pointer-events:none}',
+    '#ts-maneuver-hud span{font:15px Georgia,serif;color:#f6e9c8;background:#17120d;border:1px solid #c6aa6d;padding:3px 8px;min-width:70px}',
+    '#ts-maneuver-hud i{display:block;background:#e9d19b;height:3px;margin-top:3px}',
     '#' + ID + ' .foot{margin-top:8px;font-size:14px;color:rgba(217,207,180,.7);font-style:italic}'
   ].join('\n');
 
@@ -68,10 +76,14 @@
     root = document.createElement('div');
     root.id = ID;
     document.body.appendChild(root);
+    hud = document.createElement('div');
+    hud.id = 'ts-maneuver-hud';
+    document.body.appendChild(hud);
     root.addEventListener('click', function (ev) {
       var el = ev.target;
-      while (el && el !== root && !el.getAttribute('data-n')) { el = el.parentNode; }
+      while (el && el !== root && !el.getAttribute('data-n') && !el.getAttribute('data-profile')) { el = el.parentNode; }
       if (!el || el === root) { return; }
+      if (el.getAttribute('data-profile')) { send('cover ' + Number(el.getAttribute('data-profile'))); return; }
       pick(Number(el.getAttribute('data-n')));
     });
     document.addEventListener('keydown', function (ev) {
@@ -79,14 +91,14 @@
       var k = String(ev.key || '');
       if (k === 'Escape' || (keyName && k.toUpperCase() === keyName.toUpperCase())) {
         ev.preventDefault();
-        close();
+        if (picking && k === 'Escape') { picking = false; draw(); } else { close(); }
         return;
       }
       if (ev.target && ev.target.tagName === 'BUTTON' && (k === 'Enter' || k === ' ')) {
         if (ev.repeat) ev.preventDefault();
         return;
       }
-      if (/^[1-9]$/.test(k)) {
+      if (!picking && !ev.repeat && /^[1-9]$/.test(k)) {
         ev.preventDefault();
         pick(Number(k) - 1);
       }
@@ -99,6 +111,25 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function seconds(until) { return Math.max(0, Math.ceil((Number(until) - Date.now()) / 1000)); }
+
+  function updateClock() {
+    if (!hud) return;
+    if (shown && root) {
+      Array.prototype.forEach.call(root.querySelectorAll('[data-countdown]'), function (el) {
+        var r = rows[Number(el.getAttribute('data-countdown'))];
+        var n = r ? seconds(r.waitUntil) : 0;
+        el.textContent = n ? n + ' s' : 'ready';
+        el.className = n ? 'wait' : 'ready';
+      });
+    }
+    var active = rows.filter(function (r) { return seconds(r.activeUntil) > 0; }).map(function (r) {
+      var width = Math.max(0, Math.min(100, (r.activeUntil - Date.now()) / (Math.max(1, r.seconds) * 10)));
+      return '<span>' + esc(r.name) + ' ' + seconds(r.activeUntil) + ' s<i style="width:' + width + '%"></i></span>';
+    }).join('');
+    if (active !== lastHud) { lastHud = active; hud.innerHTML = active; }
+  }
+
   function draw() {
     build();
     var html = '<div class="title" id="' + ID + '-title">Maneuvers</div>';
@@ -107,22 +138,44 @@
       html += '<button type="button" class="row" data-focus-key="' + esc(r.key) + '" data-n="' + i + '">' +
         '<span class="key">' + (i + 1) + '</span>' +
         '<span class="name">' + esc(r.name) + '</span>' +
-        '<span class="cost">' + esc(r.stamina) + ' stamina</span>' +
-        (r.ready ? '<span class="ready">ready</span>' : '<span class="wait">waiting</span>') +
+        '<span class="cost">' + esc(r.stamina) + ' stamina · ' + esc(r.seconds || 0) + ' s</span>' +
+        '<span data-countdown="' + i + '" class="' + (seconds(r.waitUntil) ? 'wait' : 'ready') + '">' + (seconds(r.waitUntil) ? seconds(r.waitUntil) + ' s' : 'ready') + '</span>' +
         '</button>';
     }
-    html += '<div class="foot">A number or a click starts one. ' +
+    if (picking) {
+      var cover = rows.find(function (r) { return r.key === 'cover'; });
+      var choices = cover && cover.choices || [];
+      html = '<div class="title" id="' + ID + '-title">Cover who?</div>' +
+        choices.map(function (c) {
+          return '<button type="button" class="row" data-focus-key="cover-' + Number(c.profile) + '" data-profile="' + Number(c.profile) + '"><span class="name">' + esc(c.name) + '</span><span class="cost">#' + Number(c.profile) + ' · ' + esc(c.metres) + ' m</span></button>';
+        }).join('') + (choices.length ? '' : '<div class="foot">No party member within 3 metres.</div>') +
+        '<div class="foot">Escape returns to maneuvers.</div>';
+    }
+    if (!picking) html += '<div class="foot">A number or a click starts one. ' +
       (keyName ? esc(keyName) + ' or ' : '') + 'Escape closes this.</div>';
     put(root, html);
+    updateClock();
   }
 
   function pick(n) {
     var r = rows[n];
-    if (!r) { return; }
+    if (!r) return;
+    if (r.key === 'cover') {
+      picking = true;
+      tell('maneuvers:refresh');
+      draw();
+      var first = root.querySelector && root.querySelector('[data-profile]');
+      if (first) first.focus();
+      return;
+    }
+    send(r.key);
+  }
+
+  function send(key) {
     var sent = false;
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) {
-        window.thornswoodNet.say('/maneuver ' + r.key);
+        window.thornswoodNet.say('/maneuver ' + key);
         sent = true;
       }
     } catch (e) { sent = false; }
@@ -132,6 +185,7 @@
 
   function open() {
     if (shown) return;
+    picking = false;
     if (!rows.length) { close(); return; }
     draw();
     root.className = 'on';
@@ -142,13 +196,22 @@
     }
   }
   function close() {
+    picking = false;
     if (root) { root.className = ''; }
     if (shown) { shown = false; tell('maneuvers:closed'); }
   }
   function toggle() { if (shown) { close(); } else { open(); } }
 
   function setRows(next, name) {
-    rows = Array.isArray(next) ? next.filter(function (r) { return r && r.key && r.name; }) : [];
+    var now = Date.now();
+    rows = Array.isArray(next) ? next.filter(function (r) { return r && r.key && r.name; }).map(function (r) {
+      r.waitUntil = now + Math.max(0, Number(r.waitMs) || 0);
+      r.activeUntil = now + Math.max(0, Number(r.activeMs) || 0);
+      return r;
+    }) : [];
+    build();
+    if (!clock) clock = setInterval(updateClock, 250);
+    updateClock();
     if (typeof name === 'string') { keyName = name; }
     if (!shown) { return; }
     if (!rows.length) { close(); return; }
@@ -157,6 +220,10 @@
 
   window.thornswoodManeuvers = {
     setRows: setRows, toggle: toggle, open: open, close: close,
+    canCover: function () { return rows.some(function (r) { return r.key === 'cover' && !seconds(r.waitUntil); }); },
+    cover: function (profile) {
+      if (Number.isSafeInteger(Number(profile)) && Number(profile) > 0) send('cover ' + Number(profile));
+    },
     isOpen: function () { return shown; }
   };
   tell('maneuvers:ready');

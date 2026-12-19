@@ -1934,6 +1934,8 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    maneuverRows = [];
+    maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
     T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
@@ -11525,6 +11527,7 @@
     if (what === 'maneuvers:opened') { T.claimFocus('maneuvers', true); return; }
     if (what === 'maneuvers:closed') { T.claimFocus('maneuvers', false); return; }
     if (what === 'maneuvers:ready') { log('the maneuver panel is in'); maneuversToPage(); return; }
+    if (what === 'maneuvers:refresh') { treeForwardInstall(); tellServer('/pick refresh'); return; }
     if (what === 'help:opened') { T.claimFocus('help', true); return; }
     if (what === 'help:closed') { T.claimFocus('help', false); return; }
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
@@ -12475,9 +12478,12 @@
   */
   let maneuverRows = [];
 
+  let maneuverSeenAt = 0;
   function maneuversToPage() {
+    const elapsed = Math.max(0, Date.now() - maneuverSeenAt);
+    const rows = maneuverRows.map(r => Object.assign({}, r, { waitMs: Math.max(0, r.waitMs - elapsed), activeMs: Math.max(0, r.activeMs - elapsed) }));
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.setRows(' +
-         JSON.stringify(maneuverRows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
+         JSON.stringify(rows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
   }
 
   /* The whole panel view, as treeFromView takes it. Only v.panel.maneuvers
@@ -12493,12 +12499,15 @@
       const r = list[i];
       if (!r || typeof r.key !== 'string' || !/^[a-z]+$/.test(r.key)) { continue; }
       rows.push({ key: r.key, name: String(r.name || r.key), stamina: Number(r.stamina) || 0,
-                  cooldown: Number(r.cooldown) || 0, ready: !!r.ready });
-      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.seconds) || 0); }
+                  cooldown: Number(r.cooldown) || 0, seconds: Number(r.seconds) || 0, ready: !!r.ready,
+                  waitMs: Math.max(0, Number(r.waitMs) || 0), activeMs: Math.max(0, Number(r.activeMs) || 0),
+                  choices: Array.isArray(r.choices) ? r.choices : [] });
+      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.activeMs) / 1000 || Number(r.seconds) || 0); }
     }
     if (!list.some(function (r) { return r && r.key === 'plant'; })) { plantSeen(false, 0); }
     const was = JSON.stringify(maneuverRows);
     maneuverRows = rows;
+    maneuverSeenAt = Date.now();
     if (JSON.stringify(rows) !== was) { maneuversToPage(); }
   }
 
@@ -12571,6 +12580,8 @@
       note('You have no maneuvers. They are a warrior\'s, on the half you picked.');
       return;
     }
+    treeForwardInstall();
+    tellServer('/pick refresh');
     maneuversToPage();
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.open();}catch(e){}');
   }
