@@ -98,7 +98,7 @@ function line(re) {
   return m ? m[0] : null;
 }
 
-const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'officeDoes',
+const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'officeDoes',
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
@@ -623,6 +623,19 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     yes('S6 the Jarl of Riften, who is not staff, is still refused at a Whiterun door, as #2634 built (' + rj.told + ')',
         rj.told === 'Breezehome answers to Whiterun. Only the Steward of Whiterun or its Jarl ends a claim or sets rent there.' &&
         !!srv.claims[HOUSE] && srv.view(RJARL).door.staff === false && srv.staffLog.length === 1);
+  }
+
+  {
+    const srv=world();
+    srv.claims[HOUSE]={by:P_ALICE,name:'Alice',at:Date.now(),touched:Date.now(),locked:false};
+    yes('Staff list claims without opening the door',srv.view(ADMIN).buildings.some(r=>r.id===HOUSE&&r.by==='Alice'));
+    yes('A staff rent change by ID requires an explicit reason', /why the rent/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25').told)&&!srv.claims[HOUSE].rent);
+    yes('An unproven remote staff command is refused', /proved who you are/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment',{proven:false,profileId:P_ADMIN}).told));
+    srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment');
+    yes('Staff by-ID rent change stores the real amount and reason in audit',srv.claims[HOUSE].rent.amount===25&&srv.staffLog.some(r=>r[0]==='rent'&&r[5].indexOf('weekly adjustment')>=0));
+    yes('A regular player cannot evict by ID',/Only a steward/.test(srv.say(ALICE,'/evict '+HOUSE).told)&&!!srv.claims[HOUSE]);
+    srv.say(ADMIN,'/evict '+HOUSE);
+    yes('Staff by-ID eviction ends the real claim',!srv.claims[HOUSE]);
   }
 
   // ------------------------------------------- F. no box but the board's
