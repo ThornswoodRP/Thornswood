@@ -2046,10 +2046,11 @@
     row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); back.focus();
   }
-  function reasonAction(title, run) {
+  function reasonAction(title, run, detail) {
     cancelLeave();
     leaveChoice = el('div','menu-leave');
     var card = el('div','card'); card.appendChild(el('div','name',title));
+    if(detail)card.appendChild(el('div','desc',detail));
     var reason = document.createElement('textarea'); reason.setAttribute('aria-label','Reason'); reason.maxLength = 300;
     card.appendChild(reason);
     var row = el('div','row');

@@ -50,6 +50,7 @@ const expression = C.readText + ';(' + (function (sources) {
     !root.querySelector('button[data-do=trade][data-who="42"]') && !!root.querySelector('button[data-do=trade][data-who=ff000043]'));
   click('button[data-do=sortnear]');
   yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
+  root.querySelector('[data-do=report][data-who="43"]').click();var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
   window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
   yes('inbox title displays pending request count',root.querySelector('.menu-inbox').textContent==='Inbox (1)');
   click('.menu-inbox');

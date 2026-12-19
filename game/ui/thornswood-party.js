@@ -653,7 +653,8 @@
             (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
             dyeButtons(nearby.id) : '') +
             switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
-            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button></span>') + '</div>';
+            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
+            '<button data-do="report" data-who="'+esc(person.p)+'">Report</button></span>') + '</div>';
       });
       html += '</div>';
     }
@@ -759,6 +760,14 @@
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
         else if (verb === 'block' || verb === 'unblock') { net('/mute ' + verb + ' ' + who); }
+        else if(verb==='report') {
+          var pid=Number(who),target=(data.online||[]).find(function(row){return row.p===pid&&!row.me;});
+          if(!target||!Number.isSafeInteger(pid)||pid<=0||!window.thornswoodMenu)return;
+          var reporter=data.me;
+          window.thornswoodMenu.reasonAction('Report '+target.name+' #'+pid,function(reason){
+            if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
+          },'Send a private report to staff. Describe what happened.');
+        }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
