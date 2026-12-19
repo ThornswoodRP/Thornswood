@@ -451,7 +451,9 @@ w.refuseWrites = false;
     w.H.goDown(A_OTHER, 0);
     run(w, STAFFER, '/downstaff hold ' + OTHER);
     minutes(w, 0.5);
-    show(view(w, STAFFER));
+    const oldView = Object.assign({},view(w, STAFFER));
+    delete oldView.seconds; delete oldView.leastSeconds; delete oldView.mostSeconds;
+    show(oldView);
     goOffice();
     const text = body.textContent;
     yes('K1 staff see Who is down with each person, where, who put them down and the time left (' + text.slice(0, 400) + ')',
