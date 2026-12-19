@@ -88,7 +88,7 @@ function arrayOf(name) {
 
 // The commands that stay, as Patrick decided them on 4 October, and /needs,
 // the needs bars as text, on 11 October (#2267).
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/roll', '/needs'];
+const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
 const PLAYER_WORDS = arrayOf('PLAYER_WORDS') || [];
 const WORDS = arrayOf('WORDS') || [];
 

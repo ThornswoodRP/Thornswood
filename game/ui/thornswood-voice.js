@@ -89,6 +89,7 @@
      position row. It is not a personal mute: the launcher sends nothing
      from a silenced person, and their mark is not drawn for anybody. */
   var hushed = {};
+  var hushUntil = 0;
   function noteHush(pid, on) {
     pid = Number(pid) || 0;
     if (!pid) return;
@@ -241,7 +242,9 @@
       no voice, not a voice you can only listen to. LISTENING ONLY is the
       launcher saying it plays the room but has no microphone.
     */
-    var word = silenced ? 'SILENCED'
+    var remaining = hushUntil > Date.now() ? Math.ceil((hushUntil - Date.now()) / 1000) : 0;
+    var clock = remaining ? ' ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : '';
+    var word = silenced ? 'SILENCED' + clock
              : silent ? 'MIC SILENT'
              : usable ? modeOf(myMode).label.toUpperCase()
              : launcher.heard ? 'LISTENING ONLY' : 'NO VOICE';
@@ -315,7 +318,14 @@
       // voice/voice-server.js). The party strip reads the same table. When
       // this page got on after that first tick, board hands over the view
       // the chat kept for it, with every move since (#1924).
-      if (m.t === 'hush') { noteHush(m.profileId, m.on); publishMarks(); drawMic(); return; }
+      if (m.t === 'hush') {
+        noteHush(m.profileId, m.on);
+        if (Number(m.profileId) === Number(cfg.profileId)) {
+          if (!m.on) hushUntil = 0;
+          else if (Number.isFinite(m.remainingMs)) hushUntil = Date.now() + Math.max(0, m.remainingMs);
+        }
+        publishMarks(); drawMic(); return;
+      }
       if (m.t === 'pos') { lastWho = m.who || {}; noteRows(lastWho); publishMarks(); drawMic(); return; }
       if (m.t === 'moved') { applyMoved(lastWho, m); noteRows(m.who || {}, lastWho); publishMarks(); drawMic(); return; }
     };
@@ -390,7 +400,11 @@
   window.thornswoodVoice = {
     configure: function (o) {
       o = o || {};
-      if (o.profileId != null) cfg.profileId = Number(o.profileId) || 0;
+      if (o.profileId != null) {
+        var nextProfile = Number(o.profileId) || 0;
+        if (cfg.profileId !== nextProfile) hushUntil = 0;
+        cfg.profileId = nextProfile;
+      }
       report('config', 'profile ' + cfg.profileId);
       publishMarks();
       drawMic();

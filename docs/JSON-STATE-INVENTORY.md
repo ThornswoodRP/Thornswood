@@ -59,7 +59,7 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `pcs.json` | site, from each join pass the launcher asks for (POST /api/play/pass, #6278) | site, for the Linked page | Medium: which accounts played from the same PC, a hash of a hash, 30 days | its own: only 64 hex characters from the launcher are kept, hashed again with the site's secret (`site/lib/pcs.js`), rows past 30 days dropped on every write and on the hourly sweep, never written over while it will not read (`putJson`) |
 | `files/files.json` (the downloads list) | by hand on the box; nothing in the repository writes it since the installer moved to its GitHub Release (#4824) | site (`/file/` and the Downloads page) | Medium: what `/file/` serves (#3798) | none |
 | `news.json` | the site (from the build Releases main has reached, #5801), Set-DevNews | site | Low | named on a bad read (#2119) |
-| `public/page-versions.json` | by hand, committed | site | Low | `site\tests\test-page-changed.js` |
+| `public/page-versions.json` | by hand, committed; since #8195 the privacy rows are added when the release or the deploy packs it (`scripts/dev/Check-PrivacyDay.js`) | site | Low | `site\tests\test-page-changed.js`, `tests\test-6537-landed-privacy.js` |
 | `config.json` (the site's own folder) | by hand on the box; the site writes its secret and password into it once when they are missing | site | High: holds secrets, never in the repository | never written over while it will not read (`site/lib/config.js`) |
 | `from-bot/lists.json` | bot (the known issues and roadmap it reads from GitHub) | site (its Known issues and Roadmap pages) | Low | none |
 | `joins.json` | bot | bot, `bot\backfill.py`, `bot\redraw.py` | Medium: each member's join number | none |

@@ -108,4 +108,12 @@ function rig(){
   p.pins()[0].focus();p.press('ArrowLeft');yes('left arrow stays on the first pin at its boundary',p.doc.activeElement===p.pins()[0]);
   p.press('ArrowRight',{repeat:true});yes('held arrow keys still navigate without assigning',p.doc.activeElement===p.pins()[1]&&!p.assignments().length);
 }
+{
+  const p=rig();
+  yes('the new wheel exposes sixteen assignable slots',p.pins().length===16);
+  p.pins()[15].click();p.filter('Horn');p.rows()[0].click();p.flush();
+  yes('the outer-ring assignment persists exactly like an inner slot',JSON.parse(p.assignments().at(-1)?.text||'[]')[15]==='Horn');
+  p.pins()[15].click();p.find().blur();p.press('*',{shiftKey:true});
+  yes('shifted digit chooses the outer slot and closes the wheel',p.told.includes('thornswood-emote __slot 16')&&!p.claimed);
+}
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

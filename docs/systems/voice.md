@@ -120,17 +120,14 @@ is on [Factions and businesses](factions.md). It does not hide their
 name. The three switches above stay personal, and a personal mute
 does not lift a silence.
 
-## Voice as words (not on yet)
+## Voice as words
 
 The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
-line stays. It is off. It stays off until staff turn it on with
-`THORNSWOOD_CAPTIONS=on`, and the launcher does not make words out of
-speech yet.
+line stays. It is on by default. Staff can disable captions through the service setting. The launcher uses Windows desktop speech recognition with the existing in-game push-to-talk microphone stream.
 
 P has two switches for it under Voice as words, kept on your
-character. Show my voice as words starts off: nobody sees your words
-until you turn it on. See other people's words starts on. The game
+character. Both switches start on for a new character and your saved choice is retained. If Windows has no desktop recognizer for your installed languages, captions cannot be produced. The game
 tells the voice service both each time it connects and whenever you
 press one. Words never go in the chat box.
 
@@ -153,11 +150,7 @@ Staff can tune it without a release:
 `/health` on the voice service shows whether it is on, how many lines
 went out and how many were dropped, and each setting.
 
-Patrick decided it on 18 Oct: the sound never leaves your PC, your own
-voice as words is off until you turn it on, other people's are shown
-unless you turn them off, nothing keeps them, they reach as far as
-voice does, and a Voice or Text mute hides someone's words. What is
-left is the launcher turning speech into words.
+Patrick's updated choice makes both caption switches start on. Speech recognition must stay on your PC, captions are never saved, they reach as far as voice, and a Voice or Text mute hides someone's words. The launcher recognizes bounded chunks locally in memory and sends only the resulting text to the voice relay.
 
 ## Where this is
 

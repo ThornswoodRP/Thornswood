@@ -174,8 +174,8 @@ panel = P.PingPanel()
 yes('P the panel includes a persistent opt-in button for roleplay connections',
     [c.custom_id for c in panel.children] == ['thornswood:ping:updates',
         'thornswood:ping:announcements', 'thornswood:ping:roleplay-connections']
-    and [c.label for c in panel.children] == ['Updates pings', 'Announcements pings',
-        'Roleplay connections pings'])
+    and [c.label for c in panel.children] == ['Updates', 'Announcements',
+        'Roleplay Connections'])
 yes('P they go in #welcome', P.PING_CHANNEL == ['welcome'])
 yes('P the words say what #updates and #announcements get: changes to the live server, and a '
     'warning before the live game server restarts',

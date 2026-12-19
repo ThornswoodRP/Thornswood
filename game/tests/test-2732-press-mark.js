@@ -192,7 +192,7 @@ const PANELS = {
 };
 /* What the free names in a call stand for when it is run. */
 const SAMPLE = {
-  line: '/party leave', text: '/me waves',
+  line: '/party leave', text: '/me waves', key: 'shove',
   r: { key: 'shove', b: 'b1' }, gst: { pid: 5 },
   h: { text: '/me waves', at: Date.now() },
   target: { line: '/board-unpin-v1 ["windhelm",1,1000]' }
@@ -230,8 +230,8 @@ for (const s of sites) {
   const c = chatPage();
   const run = function () {
     const held = ['/me waves'];
-    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
-      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h);
+    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'key', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
+      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h, SAMPLE.key);
   };
   let threw = '';
   try { run(); } catch (e) { threw = String(e && e.message); }

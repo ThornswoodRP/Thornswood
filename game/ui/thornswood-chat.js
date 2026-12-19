@@ -188,7 +188,7 @@
     if (msg.t === 'hush') {
       var pid = Number(msg.profileId) || 0;
       if (!pid) return;
-      if (msg.on) { heldHush[pid] = true; } else { delete heldHush[pid]; }
+      if (msg.on) { heldHush[pid] = msg; } else { delete heldHush[pid]; }
       return;
     }
   }
@@ -252,7 +252,62 @@
   function fromServer(msg) {
     return !Number(msg.from) && !Number(msg.profileId);
   }
+  var lootRows = [];
+  var lootTimer = 0, lootSignature = "";
+  function drawLoot() {
+    if (typeof document === 'undefined') return;
+    var now = Date.now();
+    lootRows = lootRows.filter(function (row) { return row.until > now; });
+    var signature = lootRows.map(function (row) { return row.name + ':' + row.count; }).join('|');
+    if (signature === lootSignature) return;
+    lootSignature = signature;
+    var host = document.getElementById('ts-corner-loot');
+    if (!host && lootRows.length) {
+      host = document.createElement('div');
+      host.id = 'ts-corner-loot';
+      host.style.cssText = 'position:fixed;right:5%;top:9%;max-width:33%;z-index:2147483400;pointer-events:none;font:16px Georgia,serif;text-align:right;color:#efe4cb;text-shadow:1px 1px 3px #000';
+      document.body.appendChild(host);
+    }
+    if (host) {
+      host.textContent = '';
+      lootRows.forEach(function (row) {
+        var line = document.createElement('div');
+        line.textContent = row.name + ' × ' + row.count;
+        line.style.cssText = 'padding:5px 10px;margin-bottom:3px;background:rgba(14,12,10,.65);border-right:2px solid #c6aa6d';
+        host.appendChild(line);
+      });
+      host.hidden = !lootRows.length;
+    }
+    if (!lootRows.length && lootTimer) { clearInterval(lootTimer); lootTimer = 0; }
+  }
+  function showLoot(text) {
+    var parsed = /^(.*) × (\d+)$/.exec(String(text || ''));
+    if (!parsed || !parsed[1] || !Number.isSafeInteger(Number(parsed[2]))) return;
+    var name = parsed[1], count = Number(parsed[2]), now = Date.now();
+    var row = lootRows.find(function (entry) { return entry.name === name && entry.until > now; });
+    if (row) {
+      row.count += count;
+      row.until = now + 6000;
+    } else {
+      lootRows.push({name:name, count:count, until:now + 6000});
+      if (lootRows.length > 6) lootRows.shift();
+    }
+    if (!lootTimer) lootTimer = setInterval(drawLoot, 1000);
+    drawLoot();
+  }
+
+  var CHANNEL_COLOURS = { party: '#a6d6ad', staff: '#f2a5a4', faction: '#9fcee9', business: '#b8d59b' };
+  function privateChannel(msg) {
+    var name = String(msg.channel || '');
+    return fromServer(msg) && Object.prototype.hasOwnProperty.call(CHANNEL_COLOURS, name) ? name : '';
+  }
   function serverParts(msg) {
+    var channel = privateChannel(msg);
+    if (channel) {
+      var text = String(msg.text || '').replace(channel === 'staff' ? /^\[staff\]\s*/i : /^$/, '');
+      return [{ text: channel.charAt(0).toUpperCase() + channel.slice(1), color: CHANNEL_COLOURS[channel], type: [SERVER_MARK] },
+              { text: ' ' + text, color: CHANNEL_COLOURS[channel] }];
+    }
     return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
             { text: ' ' + String(msg.text || ''), color: C_TEXT }];
   }
@@ -469,10 +524,11 @@
       // There was a second `if (msg.t === 'chat')` wrapped round all of this,
       // which could never be false.
       {
+        if (fromServer(msg) && msg.channel === 'loot') { showLoot(msg.text); return; }
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), 'plain');
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), privateChannel(msg) || 'plain');
         return;
       }
 
@@ -777,7 +833,7 @@
       if (heldView) { missed.push({ t: 'pos', at: heldViewAt, who: heldView }); }
       for (var h in heldHush) {
         if (Object.prototype.hasOwnProperty.call(heldHush, h)) {
-          missed.push({ t: 'hush', profileId: Number(h), on: true });
+          missed.push(heldHush[h]);
         }
       }
       forget();
@@ -853,6 +909,11 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // The private channel history belongs to the character leaving.
+      lootRows = [];
+      drawLoot();
+      var previousChat = chat();
+      if (previousChat && previousChat.clear) previousChat.clear();
       // The Voice as words switches are the character's (#7845): nothing is
       // said for the new one until its own P view comes.
       captionChoice = null;

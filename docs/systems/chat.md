@@ -8,8 +8,7 @@ holds, a box at a time, and Page Down comes forward again. A line that
 arrives meanwhile is kept without moving what you are reading, and the
 box says "Page Down for newer lines" until you are back at the newest.
 Shutting the box goes back to the newest line. The chat holds the last
-50 lines; older ones are gone. There is no scrollbar, because nothing
-in the chat needs the mouse (#4420).
+50 lines; older ones are gone. Open the chat to filter by Local, Faction, Business or Staff. The tabs filter history; the command you type still chooses where your line goes. Each private channel has its own colour. Page Up and Page Down still read back through the chosen tab (#4420).
 
 If the chat input refuses Enter, its text stays in the open box. You can
 edit it, press Enter again, or use Escape to return to the game.
@@ -84,6 +83,7 @@ What floats:
 - `/me`, and what the character does.
 - `/do`, and what there is to see.
 - `/ooc` and `/o`.
+- `/p` sends a message to the current party across cells. It appears in Party chat and stays off overhead text.
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
 

@@ -78,7 +78,7 @@ const P = window.thornswoodParty;
 yes('and hands over setWhere and setData', !!P && typeof P.setWhere === 'function');
 if (P) {
   P.setData({ me: 1 });
-  P.setWhere([{ n: 'Friend', id: 0xff000002 }]);
+  P.setWhere([{ n: 'Friend', a: 'ff000002', id: 2 }]);
   const strip = timers.filter(function (t) { return t.ms === 200; })[0];
   yes('the strip redraws on a 200 ms timer', !!strip);
   if (strip) {
@@ -108,7 +108,7 @@ if (a >= 0 && b > a) {
     'var launcher = { heard: true, silent: false, get mic() { return st.mic; } };' +
     'function micSvg(c) { return "<svg data-c=\\"" + c + "\\"></svg>"; }' +
     'function modeOf() { return { label: "push to talk" }; }' +
-    'var myMode = "ptt";' +
+    'var myMode = "ptt", hushUntil = 0;' +
     // The page's one test for a voice going out (#4773), as it reads here.
     'function voiceOut() { return !!(st.mic && st.talking); }' +
     'function selfHushed() { return false; }' +

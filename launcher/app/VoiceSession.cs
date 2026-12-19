@@ -86,6 +86,11 @@ namespace Thornswood
         readonly IOpusEncoder encoder;
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
+        VoiceCaptions captions;
+        volatile VoiceCaptions captionInput;
+        bool captionAllowed;
+        long captionTailUntil;
+        int captionEpoch;
         long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
@@ -217,9 +222,47 @@ namespace Thornswood
         void ApplyMicTrack()
         {
             bool now = MicLive();
+            bool permitted = !Closing && !mix.Silent && myPeer > 0 && captionAllowed && !hushed.Contains(myProfile);
+            if (!permitted) ResetCaptions();
+            else
+            {
+                if (captions == null && now)
+                {
+                    int epoch = captionEpoch;
+                    captions = new VoiceCaptions(text => Post(() => Caption(epoch, text)),
+                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }));
+                }
+                if (captions != null)
+                {
+                    if (now) captionInput = captions;
+                    else
+                    {
+                        captionInput = null;
+                        if (micLive) captionTailUntil = Now() + 2000;
+                    }
+                    captions.Talking(now);
+                }
+            }
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
             micLive = now;
             Host("talking", now ? "1" : "0");
+        }
+
+        void ResetCaptions()
+        {
+            captionInput = null;
+            captionTailUntil = 0;
+            if (captions == null) return;
+            captionEpoch++;
+            captions.Dispose();
+            captions = null;
+        }
+
+        void Caption(int epoch, string text)
+        {
+            if (Closing || mix.Silent || !captionAllowed || myPeer <= 0 || captionEpoch != epoch ||
+                hushed.Contains(myProfile) || (!talking && Now() > captionTailUntil)) return;
+            Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 
         // ----------------------------------------------------------- ranges
@@ -317,6 +360,7 @@ namespace Thornswood
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
+            captionInput?.Frame(pcm);
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
@@ -480,6 +524,8 @@ namespace Thornswood
             Host("status", "disconnected");
             foreach (int id in new List<int>(conns.Keys)) Drop(id);
             myPeer = 0;
+            captionAllowed = false;
+            ResetCaptions();
             Later(RetryIn());
         }
 
@@ -591,6 +637,8 @@ namespace Thornswood
                 Close(old);
                 foreach (int id in new List<int>(conns.Keys)) Drop(id);
                 myPeer = 0;
+                captionAllowed = false;
+                ResetCaptions();
             }
 
             // No token of its own yet: ask, and the answer calls this again.
@@ -808,6 +856,12 @@ namespace Thornswood
                     if (m.TryGetProperty("gone", out gone) && gone.ValueKind == JsonValueKind.Array)
                         foreach (JsonElement g in gone.EnumerateArray()) places.Remove(g.ValueKind == JsonValueKind.String ? g.GetString() : g.GetRawText());
                     Placed();
+                    ApplyMicTrack();
+                    return;
+                }
+                if (t == "captions")
+                {
+                    captionAllowed = Truthy(m, "on") && Truthy(m, "share");
                     ApplyMicTrack();
                     return;
                 }
@@ -1272,6 +1326,8 @@ namespace Thornswood
             Post(delegate
             {
                 asking = false;
+                captionAllowed = false;
+                ResetCaptions();
                 cfg = new Cfg { ProfileId = profileId, Name = name ?? "", Token = token ?? "", Base = vbase ?? "", Socket = vsocket ?? "" };
                 myProfile = cfg.ProfileId;
                 Say("configured as profile " + cfg.ProfileId + (cfg.Token.Length > 0 ? "" : ", with no join token"));
@@ -1346,7 +1402,7 @@ namespace Thornswood
             });
         }
 
-        public void Silence() { mix.Silence(); }
+        public void Silence() { mix.Silence(); captionInput = null; }
 
         public void Dispose()
         {
@@ -1358,6 +1414,7 @@ namespace Thornswood
             // the outstanding workers and their encoder until they return.
             loop.Finish(delegate
             {
+                ResetCaptions();
                 audio?.Dispose();
                 try
                 {

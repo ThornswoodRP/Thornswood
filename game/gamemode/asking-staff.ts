@@ -392,7 +392,7 @@
         try { staff = !!isStaff(p.profileId); } catch (e) { staff = false; }
         if (!staff) { continue; }
         if (about && about.could.some(function (c) { return c.profileId === p.profileId; })) { keptOut++; continue; }
-        toProfile(p.profileId, line);
+        toProfile(p.profileId, line, 'staff');
         told++;
       }
     }

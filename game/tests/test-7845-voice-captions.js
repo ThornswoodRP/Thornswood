@@ -163,8 +163,8 @@ if (w.loaded()) {
   const told = function (p) { const l = w.toVoice.filter(function (x) { return x.path === p; }); return l.length ? l[l.length - 1].body : null; };
   const listOf = function (p, pid) { const b = told(p); return (b && b.by && b.by[pid]) || []; };
 
-  yes('B1 Brenna\'s P view starts with her voice as words off and other people\'s on: ' + caps(BRENNA),
-      caps(BRENNA) === '{"share":false,"see":true}');
+  yes('B1 Brenna\'s P view starts with both voice-as-words switches on: ' + caps(BRENNA),
+      caps(BRENNA) === '{"share":true,"see":true}');
   let line = said(BRENNA, '/captions share on');
   yes('B2 Show my voice as words, on: she is told (' + line + ')',
       line === 'Your voice shows as words above your head to people who can hear you.' && caps(BRENNA) === '{"share":true,"see":true}');
@@ -173,7 +173,7 @@ if (w.loaded()) {
       line === 'You no longer see other people\'s voices as words.' && caps(BRENNA) === '{"share":true,"see":false}');
   line = said(BRENNA, '/captions see off');
   yes('B2 the same press again leaves it as it is (' + line + ')', caps(BRENNA) === '{"share":true,"see":false}');
-  yes('B2 Aldis\'s are his own: ' + caps(ALDIS), caps(ALDIS) === '{"share":false,"see":true}');
+  yes('B2 Aldis\'s are his own: ' + caps(ALDIS), caps(ALDIS) === '{"share":true,"see":true}');
   line = said(BRENNA, '/captions loud');
   yes('B2 a line the buttons never send changes nothing (' + line + ')', caps(BRENNA) === '{"share":true,"see":false}');
 
@@ -204,12 +204,14 @@ if (w.loaded()) {
   said(BRENNA, '/mute 1001');
   w.run(1500);
 
+  said(BRENNA, '/captions share off');
+  yes('An explicit opt-out is honored', caps(BRENNA) === '{"share":false,"see":false}');
   const posted = w.toVoice.length;
   const r = w.restart();
   yes('B2 the server restarts', r.loaded);
   [BRENNA, ALDIS].forEach(w.arrive);
   w.run(30000);
-  yes('B2 her switches are kept on the character: ' + caps(BRENNA), caps(BRENNA) === '{"share":true,"see":false}');
+  yes('B2 her switches are kept on the character: ' + caps(BRENNA), caps(BRENNA) === '{"share":false,"see":false}');
   yes('B4 and the voice service is told the voice mutes again after a restart', w.toVoice.slice(posted).some(function (x) {
     return x.path === '/voicemute' && (x.body.by[1000] || []).indexOf(1001) !== -1;
   }));
