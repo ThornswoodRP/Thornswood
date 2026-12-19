@@ -193,7 +193,7 @@ check('it starts on the drive Skyrim is on, found the way the launcher finds it'
 check('C:\\Thornswood only when there is no Skyrim', '@"C:\\Thornswood"' in place
       and re.search(r'IsNullOrEmpty\(skyrimDrive\)\) return @"C:\\Thornswood"', place) is not None)
 check('another drive asks once more and does not refuse',
-      'Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
+      'Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
 check('another drive is said in the colour for what will not work', 'colour = "Bad";' in place)
 check('the window holds no colour of its own (#2851)',
       not re.search(r'#[0-9A-Fa-f]{6}\b|Colors\.|Color\.From|Color\.Parse|new SolidColorBrush', win)
@@ -232,7 +232,7 @@ check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askY
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
       all(w in sky for w in ['Skyrim is still running (', 'Yes ends it', 'No stops the install and changes nothing']))
-check('the question is a Yes or No box with action labels on the window', 'Ask.YesNo(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
+check('the question is a Yes or No box with action labels on the window', 'Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
 check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugger|Debugger\.IsAttached', allcode))
 
 # A copy that fails stops, naming both folders (#2201).

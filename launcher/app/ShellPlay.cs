@@ -329,7 +329,7 @@ namespace Thornswood
                             "\n\nThe usual reason is that a different profile is active in Vortex. Open Vortex, go to " +
                             "Profiles, and press Enable under Thornswood. Close Skyrim first if it is open.\n\n" +
                             "Pressing Fix will not help with this one. Fix repairs the plugin list, it cannot install a mod." +
-                            (canOpen ? "\n\nIf you have never installed the collection, press Yes to open it and install it in Vortex." : "");
+                            (canOpen ? "\n\nIf you have never installed the collection, press Open Vortex to open and install it." : "");
                         if (canOpen) open = await Ask.YesNoAsync(missing, "Thornswood", Ask.Icon.Warning, yes: "Open Vortex", no: "Not now");
                         else Ask.Tell(missing, "Thornswood", Ask.Icon.Warning);
                         if (canOpen && open)
