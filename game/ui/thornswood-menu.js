@@ -2382,7 +2382,7 @@
         var button=el('button','tsbtn',label);
         button.disabled=!Array.isArray(r.position)||!r.cell;
         if(button.disabled)button.title='This work has no verified marker location.';
-        else button.onclick=function(){tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,compass:label==='Compass'}));};
+        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,compass:label==='Compass',openMap:label==='Map'}));});};
         card.appendChild(button);
       });
       wrap.appendChild(card);
