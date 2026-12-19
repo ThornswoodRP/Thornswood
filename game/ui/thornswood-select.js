@@ -32,9 +32,9 @@
   for exactly that and logs in as that profile. thornswood-front.js hears the
   same message and writes the choice to disk for the launcher, which fetches
   the voice token for it and keeps the books. A delete is a line to the
-  plugin, 'select:forget <id>', which the launcher reads the same way and
-  drops the character from its list; the character itself stays on the
-  server, the way the old launcher's Delete worked.
+  plugin, 'select:forget <request>', which the launcher reads the same way and
+  requests deletion with typed confirmation. The site retires the number
+  and the selected server releases the character and holdings at restart.
 
   MUSIC: the launcher passes a file name when the build carries the theme,
   and the page plays it on a loop from the menu through the loading screen.
@@ -700,15 +700,15 @@
         stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
         card.appendChild(stats);
         var bin = el('div', 'bin');
-        bin.title = 'Forget this character';
+        bin.title = 'Delete this character';
         bin.innerHTML = BIN;
         bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
         bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
         card.appendChild(bin);
         if (asking === e.id) {
           var strip = el('div', 'confirm');
-          var q = el('div', 'q', 'Forget ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'This launcher drops it from the list. The character itself stays on the server.'));
+          var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
           var entry = el('input', 'forgetname');
           entry.type = 'text';
           entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
@@ -718,7 +718,7 @@
           q.appendChild(entry);
           strip.appendChild(q);
           var b = el('div', 'b');
-          var yes = el('div', 'btn2 danger', 'Forget');
+          var yes = el('div', 'btn2 danger', 'Delete permanently');
           yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
           function changed() { forgetText = entry.value; yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true'); }
@@ -792,12 +792,13 @@
 
   function forget(id) {
     if (!forgetMatches(id)) return;
+    var confirmation = forgetText;
     asking = 0;
     forgetText = '';
     forgetInput = null;
     chars = chars.filter(function (c) { return Number(c.profileId) !== id; });
     if (last === id) last = 0;
-    tell('forget ' + id);
+    tell('forget ' + JSON.stringify({ id: id, name: confirmation, at: Date.now() }));
     draw();
   }
 

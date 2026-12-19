@@ -267,28 +267,28 @@ namespace Thornswood
         /// at close. The settings file is never touched
         /// here: a write to it hot reloads every plugin under the running game.
         /// </summary>
-        static readonly HashSet<int> forgotten = new HashSet<int>();
+        static readonly HashSet<string> forgotten = new HashSet<string>();
 
         static void PollChoice()
         {
             // The delete icon at the menu. Each id once, whatever the file says
             // on later ticks; the file itself goes at the next Prepare.
-            List<int> gone = null;
-            try { gone = Chars.ReadForgets(); } catch { gone = null; }
+            List<Chars.Deletion> gone = null;
+            try { gone = Chars.ReadForgets(); } catch (Exception ex) { Swallow.Note("ShellChars, reading deletions", ex); }
             if (gone != null)
             {
-                foreach (int g in gone)
+                foreach (Chars.Deletion g in gone)
                 {
-                    if (!forgotten.Add(g)) continue;
-                    int forget = g;
+                    if (!forgotten.Add(g.Key)) continue;
+                    Chars.Deletion forget = g;
                     // On the site, which keeps the list (#5938), so off the
                     // window's thread. The menu can come back in this same
                     // session now (Change character, #3128), and its list is
                     // the file Relist writes from the site's answer.
                     ThreadPool.QueueUserWorkItem(delegate
                     {
-                        try { Chars.Forget(forget); PresenceLog("forgot character " + forget + " at the menu"); }
-                        catch (Exception ex) { PresenceLog("Could not forget character " + forget + ": " + Failure.Say("ShellChars, forgetting " + forget, ex, "thornswood.net")); }
+                        try { Chars.Forget(forget); PresenceLog("queued character deletion " + forget.Id + " at the menu"); }
+                        catch (Exception ex) { PresenceLog("Could not delete character " + forget.Id + ": " + Failure.Say("ShellChars, deleting " + forget.Id, ex, "thornswood.net")); }
                         Chars.Relist(cfg);
                     });
                 }

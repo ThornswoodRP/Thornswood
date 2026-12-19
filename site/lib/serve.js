@@ -2832,8 +2832,6 @@ async function handle(req, res) {
     characters.json off the resource port, which has been a 404 since the
     file moved into the private folder on the 18th.
   */
-  // The dev server's door.json names the site as https://thornswood.net/dev,
-  // so its roster lands on /dev/api/roster (#955). Until that route was here
   // Character deletion is fetched only by the authenticated game host at
   // startup. Acknowledgments name the world whose release has finished.
   if ((route === '/api/character-deletions' || route === '/dev/api/character-deletions') && req.method === 'POST') {
@@ -2850,7 +2848,8 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, pending: queue.pending });
   }
 
-  // the dev server's pushes had no door to come in by.
+  // Dev's door.json names the site as https://thornswood.net/dev, so its
+  // roster lands on /dev/api/roster (#955).
   if ((route === '/api/roster' || route === '/dev/api/roster') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     let o = {};
@@ -3542,6 +3541,7 @@ async function handle(req, res) {
     if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now);
     else if (op === 'played') refused = chars.played(linked, d, srv, o.profileId, o.seconds, now);
     else if (op === 'forget') refused = chars.forget(linked, d, srv, o.profileId);
+    else if (op === 'delete' && o.channel !== 'main' && o.channel !== 'dev') refused = 'choose the world to delete from';
     else if (op === 'delete') {
       const store = jsonFile(ROSTER, { who: {} });
       const book = store.books && store.books[srv];
