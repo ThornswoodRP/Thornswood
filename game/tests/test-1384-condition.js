@@ -593,6 +593,17 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
       v.kits.every(function (k) { return !k.made && k.count === 0; }) && v.rows[0].can === false);
 }
 
+{
+  const w = world();
+  w.states[PERSON] = EDGE_NOVICE;
+  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 3, name: 'Iron Sword (40%)' },
+                     { baseId: WEAPON_KIT, count: 2 }];
+  const said = w.api.panel(PERSON, ['mend-all']);
+  yes('mend all repairs only as many pieces as kits, preserving the remaining stack',
+      /2 pieces mended/.test(said) && w.count(PERSON, IRON_SWORD, '') === 2 &&
+      w.count(PERSON, IRON_SWORD, 'Iron Sword (40%)') === 1 && w.count(PERSON, WEAPON_KIT) === 0);
+}
+
 // ---------------------------------------------------------- the dull clock --
 
 function stocked(w) {
