@@ -1067,7 +1067,7 @@ const tradeBlock = lift('// ==== thornswood trade ====', '// ==== end thornswood
 yes('the trade block is in the gamemode', tradeBlock !== null);
 
 function tradeWorld() {
-  const store = {};
+  const store = { 0: { onlinePlayers: [] } };
   const g = {};
   const mp = fakeMp(store, {
     lookupEspmRecordById: function (baseId) {
@@ -1084,6 +1084,7 @@ function tradeWorld() {
     trade: g.__thornswoodTrade,
     store: store,
     person: function (id, pack) {
+      store[0].onlinePlayers.push(id);
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], inventory: { entries: pack } };
       return id;
     },
