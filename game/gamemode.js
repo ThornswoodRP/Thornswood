@@ -36481,7 +36481,7 @@ module.exports = {
             !Array.isArray(saved.runs) || saved.runs.length>TIER1_RUNS ||
             !saved.runs.every(function (r) {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
-                Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
+                (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
                 Array.isArray(r.chests) && r.chests.length<=500 && r.chests.every(function (c) {
                   return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
                 });
@@ -37155,8 +37155,10 @@ module.exports = {
   */
   function runFor(actorId, place, now, chest) {
     var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(place);
+    var managedId=managed&&managed.tier===1&&managed.runId;
     for (var i = 0; i < runs.length; i++) {
-      if (runs[i].place === place && now - runs[i].last < rest) {
+      if (runs[i].place === place && (managedId?runs[i].managed===managedId:!runs[i].managed && now-runs[i].last<rest)) {
         var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
         return { kind: had ? 'had' : 'same', at: i, runs: runs };
       }
@@ -37165,12 +37167,29 @@ module.exports = {
   }
   /* The record a paid run leaves, put into next.entries with what paid. */
   function keepRun(next, actorId, place, run, now, chest) {
-    var runs = run.runs.map(function (r) { return { place: r.place, at: r.at, last: r.last, chests: r.chests.slice() }; });
+    var runs = run.runs.map(function (r) { return Object.assign({},r,{chests:r.chests.slice()}); });
     if (run.kind !== 'same') { runs.push({ place: place, at: now, last: now, chests: [] }); }
     var kept = runs[run.kind === 'same' ? run.at : runs.length - 1];
     kept.last = now;
     if (chest && kept.chests.indexOf(chest) < 0) kept.chests.push(chest);
     next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0, runs: runs };
+  }
+  function canEnterManaged(actor,cell,runId) {
+    if(!active||!ledger||!actor)return false;
+    var runs=runsOf(actor);
+    return runs.some(r=>runId&&r.managed===runId&&r.place===placeKey(cell))||runs.length<TIER1_RUNS;
+  }
+  function reserveManaged(actors,cell,runId){
+    if(!active||!ledger||typeof runId!=='string'||!runId||runId.length>80||!actors.length||!actors.every(actor=>canEnterManaged(actor,cell,runId)))return false;
+    var next=JSON.parse(JSON.stringify(ledger)),now=Date.now(),place=placeKey(cell), changed=false;
+    Array.from(new Set(actors)).forEach(function(actor){
+      var runs=runsOf(actor);
+      if(runs.some(r=>r.managed===runId&&r.place===place))return;
+      next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,last:now,chests:[],managed:runId}])};
+      changed=true;
+    });
+    if(!changed)return true;
+    try{storage.save(next);ledger=next;return true;}catch(error){console.log('[dungeon] managed reservation failed: '+error);return false;}
   }
   var SPENT_LINE = 'You have used your three tier 1 runs, so tier 1 pays you nothing now. Tier 2 places are next.';
   var HAD_LINE = 'This chest already paid you on this run.';
@@ -37205,7 +37224,9 @@ module.exports = {
     } catch(error) {return null;}
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    var tier = tierOf(cell);
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
@@ -37241,6 +37262,7 @@ module.exports = {
     }
     var runPlace = tier === 1 ? placeKey(cell) : '';
     var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
+    if (managed&&managed.runId&&tier===1&&run&&run.kind==='new')return null;
     if (run && (run.kind === 'spent' || run.kind === 'had')) {
       try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
       return null;
@@ -37565,7 +37587,7 @@ module.exports = {
     onBody: onBody,
     onStand: onStand,
     tierOf: tierOf,
-    runsLine: runsLine,
+    runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
     payTierFor: payTierFor,
@@ -37790,7 +37812,7 @@ module.exports = {
 
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
-    return !!(value && value.ready && value.door === ask.door && Date.now() - value.at < ASK_MS);
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS);
   }
 
   function refreshParty(actorId, ask) {
@@ -37806,21 +37828,23 @@ module.exports = {
   function view(building, actorId, note) {
     var cell = lower(building);
     var engine = engineState(cell);
-    var tier = engine && engine.tier || tierOfCell(cell);
+    var ask=state.asked[actorId];
+    var choices=engine && engine.offered || [engine && engine.tier || tierOfCell(cell)];
+    var tier=ask && choices.indexOf(ask.tier)>=0?ask.tier:engine && engine.tier || tierOfCell(cell);
+    if(ask && choices.indexOf(ask.tier)<0){ask.tier=tier;ask.ready=false;}
     var who = inside(placeOf(cell), actorId);
     // Tier 1: how many of the character's runs are left (#8103).
     var l = loot();
-    var runs = tier === 1 && l && typeof l.runsLine === 'function' ? l.runsLine(actorId, cell) : '';
-    var ask = state.asked[actorId];
+    var runs = tier === 1 && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, cell) : '';
     var members = partyAtDoor(actorId, ask);
     var readyCount = members.filter(function (id) { return isReady(id, ask); }).length;
-    var limit = tier === 1 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
+    var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: placeName(building), tier: tier, tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: placeName(building), tier: tier, offered:choices.map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       partyCount: members.length, readyCount: readyCount, ready: !!(ask && ask.ready),
-      canEnter: members.length < 2 || readyCount === members.length
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (members.length < 2 || readyCount === members.length)
     };
   }
 
@@ -37876,7 +37900,7 @@ module.exports = {
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
-    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now() };
+    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier:dungeonState&&dungeonState.tier||tierOfCell(cell) };
     show(actorId, view(building, actorId, ''));
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
@@ -37922,6 +37946,14 @@ module.exports = {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
     var ask = state.asked[actorId];
+    if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+      var stateAtDoor=engineState(lower(ask.building)), choice=Number(parts[2]);
+      if(stateAtDoor && stateAtDoor.offered && stateAtDoor.offered.indexOf(choice)>=0){
+        ask.tier=choice;ask.ready=false;
+        refreshParty(actorId,ask);show(actorId,view(ask.building,actorId,''));
+      }
+      return true;
+    }
     if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
       ask.ready = !ask.ready;
       refreshParty(actorId, ask);
@@ -37939,6 +37971,19 @@ module.exports = {
         return true;
       }
       if (group.length < 2) group = [actorId];
+      if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+        var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
+        if(current && director && director.selectEntryTier) {
+          var tier=ask.tier||current.tier;
+          if(tier===1 && l && l.canEnterManaged && group.some(id=>!l.canEnterManaged(id,cell,current.runId))){
+            show(actorId,view(ask.building,actorId,'Tier 1 is locked for a member of the party.'));return true;
+          }
+          var run=director.selectEntryTier(cell,tier);
+          if(!run || tier===1 && l && l.reserveManaged && !l.reserveManaged(group,cell,run.id)){
+            show(actorId,view(ask.building,actorId,'The selected run could not be reserved. Choose again.'));return true;
+          }
+        }
+      }
       group.forEach(function (id) {
         var done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
@@ -39776,6 +39821,9 @@ module.exports = {
   function validateDefinition(v) {
     if (!v || v.version !== 1 || !text(v.id) || !text(v.name) || typeof v.enabled !== 'boolean' || typeof v.verified !== 'boolean' ||
         !int(v.revision) || v.revision < 1 || !(int(v.tier) && v.tier >= 1 && v.tier <= TOP_TIER)) { throw new Error('Invalid dungeon identity'); }
+    if(v.offeredTiers!==undefined && (!Array.isArray(v.offeredTiers)||!v.offeredTiers.length||
+        v.offeredTiers.some(t=>!int(t)||t<1||t>TOP_TIER)||uniq(v.offeredTiers).length!==v.offeredTiers.length||
+        v.offeredTiers.indexOf(v.tier)<0))throw new Error('Invalid offered dungeon tiers');
     if (!bounded(v.maxAlive, 1, 24) || !int(v.maxAlive) || !bounded(v.activationDistance, 256, 8192) ||
         !bounded(v.suspendAfterMs, 1000, 86400000) || !bounded(v.cooldownMinSeconds, 0, 86400) ||
         !bounded(v.cooldownMaxSeconds, v.cooldownMinSeconds, 86400) || !bounded(v.healthMultiplier, 0.1, 20) ||
@@ -40029,6 +40077,18 @@ module.exports = {
     var chest = find(d.chestLootTier || 1), barrel = find(d.barrelLootTier || 1);
     if (!chest || !barrel) { throw new Error('The chosen chest or barrel loot tier is missing. Make it first.'); }
     return { chest: clone(chest.chest), barrel: clone(barrel.barrel) };
+  }
+  function definitionForTier(def,tier) {
+    if(tier===def.tier)return def;
+    var next=clone(def);
+    next.tier=tier;next.chestLootTier=tier;next.barrelLootTier=tier;
+    validateDefinition(next);assertLootCapacity(next,containerLootFor(next));
+    return next;
+  }
+  function offeredTiers(def) {
+    return (def.offeredTiers||[def.tier]).filter(function(tier){
+      try { definitionForTier(def,tier);return true; } catch(e){return false;}
+    });
   }
   function createGrants(run) {
     if (!run.containerLoot) { throw new Error('Dungeon container loot snapshot missing'); }
@@ -40333,10 +40393,7 @@ module.exports = {
             }
             if (run.grants.some(function (gr) { return !gr.opened; })) { continue; }
             // Keep cleared rewards open until their actual inventories are empty.
-            var empty = run.grants.every(function (gr) {
-              var inv = mp.get(chestRef(gr.chest), 'inventory');
-              return inv && Array.isArray(inv.entries) && !inv.entries.some(function (e) { return Number(e.count) > 0; });
-            });
+            var empty = run.grants.every(grantEmpty);
             if (!empty) { continue; }
             var rnd = seededRandom(run.id + ':cooldown');
             run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
@@ -40700,11 +40757,21 @@ module.exports = {
       var prev = definitionOf(id), d = clone(prev);
       if (!mayManage(pid, d)) { throw new Error('That dungeon is not yours to change.'); }
       checkRevision(d, rev);
-      applySettings(d, readSettings(words));
+      var offered=words.find(w=>String(w).startsWith('offeredTiers='));
+      var numeric=words.filter(w=>!String(w).startsWith('offeredTiers='));
+      var changed=readSettings(numeric);
+      applySettings(d, changed);
+      if(offered!==undefined){
+        if(!isDungeonAdmin(pid))throw Error('Only admins can change offered tiers.');
+        var value=String(offered).slice('offeredTiers='.length);
+        if(!/^[1-5](,[1-5])*$/.test(value))throw Error('Select at least one offered tier.');
+        d.offeredTiers=uniq(value.split(',').map(Number)).sort((a,b)=>a-b);
+      } else if(d.offeredTiers && d.offeredTiers.indexOf(d.tier)<0) d.offeredTiers=[d.tier];
       if (d.cooldownMaxSeconds < d.cooldownMinSeconds) { throw new Error('The longest cooldown is at least the shortest.'); }
       d.revision++;
       validateDefinition(d);
       assertLootCapacity(d, containerLootFor(d));
+      (d.offeredTiers||[d.tier]).forEach(tier=>definitionForTier(d,tier));
       commit([d]);
       return d;
     });
@@ -40822,6 +40889,7 @@ module.exports = {
       var changes = picked.map(function (prev) {
         var d = clone(prev);
         Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+        if(d.offeredTiers && d.offeredTiers.indexOf(d.tier)<0)d.offeredTiers=[d.tier];
         d.revision++;
         validateDefinition(d);
         assertLootCapacity(d, containerLootFor(d));
@@ -40975,6 +41043,25 @@ module.exports = {
     tell(pid, 'This chest stays shut until every enemy in ' + owner.d.name + ' is down.');
     return 'held';
   }
+  function grantEmpty(gr) {
+    if(!gr.opened)return false;
+    try { var inv=mp.get(chestRef(gr.chest),'inventory');return !!(inv&&Array.isArray(inv.entries)&&!inv.entries.some(e=>Number(e.count)>0)); }
+    catch(error){return false;}
+  }
+  function noteLoot(actor,source,baseId,count) {
+    if(!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(baseId)||baseId<=0)return;
+    var holder=chestOwner(descOf(source));
+    if(!holder||!holder.run||holder.run.status!=='reward_pending')return;
+    var run=holder.run, pid=profileOf(actor), social=g.__thornswoodSocial;
+    if(!pid)return;
+    var party=social&&social.partyOf&&social.partyOf(pid);
+    var item=g.__thornswoodProperty&&g.__thornswoodProperty.itemName;
+    var label=item?item({baseId:baseId}):'';
+    if(!label)return;
+    var previous=run.lootLog||[];
+    run.lootLog=previous.concat([{profile:pid,name:nameOf(actor),item:String(label).slice(0,100),count:count,audience:party?party.members.slice():[pid]}]).slice(-40);
+    try {engine.save(run);}catch(error){dlog('Dungeon loot receipt was not saved:',error);}
+  }
   function ownsChest(refrId) { var desc = descOf(refrId); return !!desc && !!chestOwner(desc); }
 
   // ------------------------------------------------------------ the zone title --
@@ -40985,9 +41072,14 @@ module.exports = {
     players.forEach(function (p) {
       seen[p.id] = true;
       var v = engine.playerView(p);
+      var run=v&&engine.runs.get(v.dungeonId), pid=profileOf(p.id), social=g.__thornswoodSocial;
+      var party=pid&&social&&social.partyOf&&social.partyOf(pid), known=pid&&social&&social.knownOf?social.knownOf(pid):[];
+      var receipts=run&&(run.lootLog||[]).filter(row=>row.audience.includes(pid)&&(!party?row.profile===pid:party.members.includes(row.profile))).map(row=>({item:row.item,count:row.count,who:row.profile===pid?'You':known.includes(row.profile)?row.name:'Stranger'}));
+      var chests=run?run.definition.chests.length:0, looted=run?run.grants.filter(grantEmpty).length:0;
+      var partyInside=party&&run?players.filter(other=>party.members.includes(profileOf(other.id))&&run.definition.segments.some(seg=>seg.interior!==false&&seg.cell===other.cell)).length:0;
       var payload = v ? { protocolVersion: 3, zoneName: v.name, isDungeon: true, tier: v.tier, defeated: v.defeated, total: v.total,
-        status: v.status, cooldownRemainingSeconds: Math.max(0, Math.ceil((v.cooldownEndsAt - now) / 1000)) } : null;
-      var sig = v ? JSON.stringify([v.dungeonId, v.tier, v.defeated, v.total, v.status, v.cooldownEndsAt]) : '';
+        status: v.status, chests:chests,looted:looted,partyInside:partyInside,receipts:receipts||[],cooldownRemainingSeconds: Math.max(0, Math.ceil((v.cooldownEndsAt - now) / 1000)) } : null;
+      var sig = v ? JSON.stringify([v.dungeonId, v.tier, v.defeated, v.total, v.status, v.cooldownEndsAt,chests,looted,partyInside,receipts]) : '';
       if ((zone.sig[p.id] || '') === sig) { return; }
       zone.sig[p.id] = sig;
       try { mp.set(p.id, ZONE_PROPERTY, { sequence: ++zone.seq, payload: payload }); } catch (e) { zone.sig[p.id] = ''; dlog('the zone title was not sent to', Number(p.id).toString(16) + '; it is sent again next tick:', e); }
@@ -41010,7 +41102,7 @@ module.exports = {
     return { id: d.id, name: d.name, kind: d.kind, kindWord: KIND_WORDS[d.kind], revision: d.revision, tier: d.tier, enabled: d.enabled,
       verified: d.verified, mine: !!(d.owner && d.owner.profile === pid), owner: d.owner ? d.owner.name : '', may: mayManage(pid, d),
       themeId: t ? t.id : '', themeName: t ? t.name : '', monsters: d.monsters.map(function (k) { return { key: k, name: MONSTERS[k] ? MONSTERS[k].name : k }; }),
-      warnings: d.warnings, sourceChanged: sourcesChanged(d),
+      offeredTiers:offeredTiers(d),warnings: d.warnings, sourceChanged: sourcesChanged(d),
       points: d.slots.map(function (s) { return { id: s.id, role: s.role, monster: MONSTERS[s.monsterKey] ? MONSTERS[s.monsterKey].name : s.monsterKey }; }),
       chests: d.chests.map(function (c) { return { id: c.id, kind: c.kind || 'chest' }; }),
       settings: { tier: d.tier, maxAlive: d.maxAlive, activationDistance: d.activationDistance, suspendAfterSeconds: Math.round(d.suspendAfterMs / 1000),
@@ -41166,16 +41258,28 @@ module.exports = {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
 
+  function entryDefinition(cell) {
+    var key=String(cell||'').toLowerCase();
+    return Array.from(engine.definitions.values()).find(function(d){return d.enabled && d.segments.some(function(s){return String(s.cell).toLowerCase()===key && s.interior!==false;});});
+  }
+  function selectEntryTier(cell,tier) {
+    var def=entryDefinition(cell);
+    if(!def||store.error)return null;
+    var run=engine.runs.get(def.id);
+    if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
+    if(offeredTiers(def).indexOf(tier)<0)return null;
+    try { assertSources(def);return engine.create(definitionForTier(def,tier),Date.now()); }
+    catch(error){dlog('Could not select dungeon tier:',error);return null;}
+  }
   g.__thornswoodDungeons = {
-    command: command, pressed: pressed, ownsChest: ownsChest, tick: tickOnce, engine: engine, store: store, walks: walks,
+    command: command, pressed: pressed, ownsChest: ownsChest,noteLoot:noteLoot, tick: tickOnce, engine: engine, store: store, walks: walks,
     entryState: function (cell) {
-      var key = String(cell || '').toLowerCase();
-      var def = Array.from(engine.definitions.values()).find(function (d) { return d.enabled && d.segments.some(function (s) { return String(s.cell).toLowerCase() === key && s.interior !== false; }); });
+      var def=entryDefinition(cell);
       if (!def) return null;
       var run = engine.runs.get(def.id);
-      return { tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
     },
-    viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    selectEntryTier:selectEntryTier,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,
