@@ -377,29 +377,53 @@
     };
   }
   var shownAt = 0;
-  function viewFor(pid, said, ok) {
+  function isCouncil(pid) {
+    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+  }
+  function healthView(pid) {
+    if(!isCouncil(pid))return null;
+    var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
+    list.forEach(function(actor){
+      try{
+        var user=mp.getUserByActor(actor), raw=mp.getConnectionStats&&mp.getConnectionStats(user);
+        if(!raw||!Number.isFinite(raw.lastPingMs))return;
+        rows.push({profile:profileOf(actor),name:String((mp.get(actor,'appearance')||{}).name||'Character'),ping:raw.lastPingMs,loss:Math.round(Number(raw.packetLoss||0)*1000)/10});
+      }catch(e){/* disconnected before the transport read */}
+    });
+    var uptime=null,rss=null,server='';
+    try{uptime=Math.floor(process.uptime());rss=Math.round(process.memoryUsage().rss/1048576);}catch(e){/* stand-in or unavailable */}
+    try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
+    return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
+  }
+  function viewFor(pid, said, ok, record) {
     var tabs = tabsFor(pid);
+    var health=healthView(pid);
+    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
+    if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+  function show(actorId, pid, said, ok, record) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
+  var viewers={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && tabsFor(pid).length) { show(all[i], pid, '', true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
@@ -411,9 +435,20 @@
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     if (verb === 'view') {
-      if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
+      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+        delete viewers[pid];show(actorId,pid,'',true);
+        tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
+      }
+      viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
+    }
+    if (verb === 'record') {
+      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+        show(actorId,pid,'',false);
+        tell(pid,'You cannot read the staff record.');return true;
+      }
+      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
     }
     if (verb !== 'save') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
@@ -502,8 +537,8 @@
 
   g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
-    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
-    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
+    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));

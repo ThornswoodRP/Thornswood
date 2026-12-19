@@ -48,6 +48,7 @@
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
+  var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
@@ -494,7 +495,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:t.key==='server-health'?'Server':t.key==='staff-record'?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -2092,6 +2093,7 @@
     if (key === tab || !tabOf(key)) return;
     whenLeave(function () {
       tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+      if(tab==='staff-record')requestRecord();
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2191,6 +2193,48 @@
     });
     if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
   }
+  function requestRecord() { net('/menustaff record '+recordFilters.days); }
+  function staffRecordView() {
+    var d=view&&view.record, rows=d&&Array.isArray(d.rows)?d.rows:[];
+    var bar=el('div','row'), table=el('table','table'), body=el('tbody','');
+    function filterSelect(label,key,items,changed) {
+      var box=el('select','');box.setAttribute('aria-label',label);
+      items.forEach(function(item){var o=el('option','',item[1]);o.value=item[0];box.appendChild(o);});
+      if(!items.some(function(item){return String(item[0])===String(recordFilters[key]);}))recordFilters[key]='';
+      box.value=String(recordFilters[key]);box.onchange=function(){recordFilters[key]=box.value;changed();};bar.appendChild(box);
+    }
+    function values(key){return Array.from(new Set(rows.map(function(r){return r[key];}).filter(Boolean))).sort();}
+    function drawRows(){
+      body.textContent='';var search=recordFilters.person.toLowerCase();
+      rows.forEach(function(r){
+        if(recordFilters.action&&r.did!==recordFilters.action || recordFilters.staff&&r.by!==recordFilters.staff)return;
+        if(search&&[r.by,r.who,r.byProfile?'#'+r.byProfile:'',r.whoProfile?'#'+r.whoProfile:''].join(' ').toLowerCase().indexOf(search)<0)return;
+        var row=el('tr',''), date=new Date(r.at);[date.toLocaleString(),r.by+(r.byProfile?' #'+r.byProfile:''),cap(r.did)+(r.minutes?' '+r.minutes+' min':''),r.who+(r.whoProfile?' #'+r.whoProfile:''),r.why].forEach(function(value){row.appendChild(el('td','',value));});body.appendChild(row);
+      });
+      if(!body.children.length){var empty=el('tr',''),cell=el('td','dim',d?(d.error||'No matching actions.'):'Loading the staff record…');cell.colSpan=5;empty.appendChild(cell);body.appendChild(empty);}
+    }
+    filterSelect('Every action','action',[['','Every action']].concat(values('did').map(function(v){return [v,cap(v)];})),drawRows);
+    filterSelect('Every staff member','staff',[['','Every staff member']].concat(values('by').map(function(v){return [v,v];})),drawRows);
+    filterSelect('Record period','days',[[7,'Last 7 days'],[30,'Last 30 days'],[365,'Last year']],requestRecord);
+    var search=el('input','');search.type='search';search.setAttribute('aria-label','Find a person');search.placeholder='Find a person';search.value=recordFilters.person;search.oninput=function(){recordFilters.person=search.value;drawRows();};bar.appendChild(search);
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=requestRecord;bar.appendChild(refresh);elBody.appendChild(bar);
+    var heading=el('tr','');['When','Staff','Did','To','Why'].forEach(function(v){heading.appendChild(el('th','',v));});table.appendChild(heading);table.appendChild(body);elBody.appendChild(table);drawRows();
+    if(d&&d.limited)elBody.appendChild(el('p','dim','The most recent 250 actions from the last 256 KB of the retained log. Older actions may be omitted.'));
+    if(d&&d.skipped)elBody.appendChild(el('p','dim',d.skipped+' unreadable record lines were skipped.'));
+  }
+  function serverHealthView() {
+    var d=view&&view.health;if(!d)return;
+    var card=el('div','card');card.appendChild(el('div','name',(d.server||'Current server').toUpperCase()));
+    var fmtValue=function(n,unit){return Number.isFinite(n)?n+unit:'Unavailable';};
+    var up=Number.isFinite(d.uptime)?Math.floor(d.uptime/3600)+'h '+Math.floor(d.uptime%3600/60)+'m':'Unavailable';
+    var s=d.sample||{},loop=s.loop||{};
+    [['Uptime',up],['People online',String(d.online)],['Memory (process)',fmtValue(d.rssMB,' MB')],['CPU (one core)',fmtValue(s.cpu,'%')],['Event loop busy',s.busy||'Unavailable'],['Gamemode CPU',fmtValue(s.gameMode,'%')],['Loop delay p50',fmtValue(loop.p50,' ms')],['Loop delay p99',fmtValue(loop.p99,' ms')],['Loop delay worst',fmtValue(loop.worst,' ms')],['Sample time',s.at?new Date(s.at).toLocaleTimeString():'No sample yet']].forEach(function(r){officeRow(card,r[0],r[1],[]);});
+    card.appendChild(officeButton('Refresh','/menustaff view'));
+    elBody.appendChild(card);
+    var people=el('div','card');people.appendChild(el('div','name','Transport'));(d.connections||[]).forEach(function(r){officeRow(people,r.name+' #'+r.profile,r.ping+' ms · '+r.loss+'% packet loss',[]);});
+    if(!d.connections||!d.connections.length)people.appendChild(el('div','dim','No connection measurements.'));
+    elBody.appendChild(people);
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -2278,6 +2322,8 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'health') serverHealthView();
+    else if (t.via === 'record') staffRecordView();
     else if (t.source === 'identity') identityView();
     else if (t.source === 'health') healthView();
     else if (t.source === 'contracts') staffContractsView();
@@ -2301,7 +2347,8 @@
       status = ''; statusKind = '';
       draw(true);
       net('/pick refresh');
-      if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
+      if(tab==='staff-record')requestRecord();
+      else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
     } else draw(true);
@@ -2374,7 +2421,9 @@
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {
+      var previousRecord=view&&view.record;
       view = (v && typeof v === 'object') ? v : null;
+      if(view&&!view.record&&previousRecord&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';}))view.record=previousRecord;
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
