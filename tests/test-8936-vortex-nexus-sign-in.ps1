@@ -127,7 +127,7 @@ try {
 
   # ---- 3. the buttons ask first, and the words say how ---------------------------
   $shell = Get-Content -Raw (Join-Path $repo 'launcher\app\Shell.cs')
-  $open = $shell.IndexOf('static void OpenCollection()')
+  $open = $shell.IndexOf('static async void OpenCollection()')
   $end = $shell.IndexOf('static string VortexOpenNote(', $open)
   $body = $shell.Substring($open, $end - $open)
   $read = $body.IndexOf('Checks.VortexNexusSignIn(')
@@ -144,7 +144,7 @@ try {
   Yes 'and told why it did not update itself: Check now shows nothing on it' ($coll -match 'its Check now button shows nothing')
   $old = $body.IndexOf('OldVortexBox(signIn, vortexVersion)')
   Yes 'the update box comes before anything is handed over, and choosing the page hands nothing over' (
-    $old -gt $read -and $old -lt $nxm -and $old -lt $exe -and $body.Contains('if (OldVortexBox(signIn, vortexVersion)) return;'))
+    $old -gt $read -and $old -lt $nxm -and $old -lt $exe -and $body.Contains('if (await OldVortexBox(signIn, vortexVersion)) return;'))
   Yes 'a signed-out Vortex handed the link gets no box: Vortex asks to log in itself' ($coll -match 'NexusSignIn\.SignedOut && !handsLink')
   Yes 'no token or key is written to the log' (-not ($body -match 'OAuthCredentials|APIKey'))
 }

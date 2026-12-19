@@ -22,7 +22,7 @@ const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'de
   { encoding: 'utf8', timeout: 120000 });
 const out = String(r.stdout || '');
 yes('the audit runs to its end (exit ' + r.status + ')' + (r.status ? ': ' + String(r.stderr || '').trim().split('\n').slice(-1)[0] : ''),
-    r.status === 0 && /the tables inside/.test(out));
+    r.status === 0 && /the tables the gamemode reads/.test(out));
 
 const rows = {};
 for (const line of out.split(/\r?\n/)) {

@@ -128,6 +128,7 @@ _MOD_DID = {
     # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
     # package, 14 Dec 2026): names nobody, and the why lists each change.
     'settings': 'changed the game settings',
+    'furniture': 'changed furniture rules',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',

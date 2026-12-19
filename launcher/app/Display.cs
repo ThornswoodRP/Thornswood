@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -278,6 +278,26 @@ namespace Thornswood
         {
             public int Width, Height, Hz;
             public override string ToString() { return Width + "x" + Height; }
+        }
+
+        /// <summary>Distinct resolutions advertised by the primary display driver.</summary>
+        public static System.Collections.Generic.List<string> Modes()
+        {
+            var modes = new System.Collections.Generic.List<string>();
+            try
+            {
+                for (int i = 0; i < 4096; i++)
+                {
+                    var dm = new DEVMODE();
+                    dm.dmSize = (short)Marshal.SizeOf<DEVMODE>();
+                    if (!EnumDisplaySettings(null, i, ref dm)) break;
+                    if (dm.dmPelsWidth < 800 || dm.dmPelsHeight < 600 || dm.dmPelsWidth > 16384 || dm.dmPelsHeight > 16384) continue;
+                    string name = dm.dmPelsWidth + "x" + dm.dmPelsHeight;
+                    if (!modes.Contains(name)) modes.Add(name);
+                }
+            }
+            catch (Exception ex) { Swallow.Note("Display.Modes", ex); }
+            return modes;
         }
 
         /// <summary>The primary display's current mode, or null if it cannot be read.</summary>

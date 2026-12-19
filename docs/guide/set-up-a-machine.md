@@ -179,7 +179,7 @@ the first worked. The nightly does the same into a venv of its own on the VPS,
 because the live bot runs on that box's Python.
 
 Every change goes to the dev channel first. To play on it, switch the launcher:
-on the Play page, the Server dropdown, "Dev". It checks your Discord roles,
+on the Play page, the Realm list, "Dev". It checks your Discord roles,
 then puts the install on the dev channel and takes the dev launcher from
 GitHub; there is no second launcher for dev since #5608. To ship it, this
 machine builds the dev release from a release folder of its own, recorded once

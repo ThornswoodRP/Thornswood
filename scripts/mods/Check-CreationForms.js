@@ -48,7 +48,8 @@
 //      record that is itself one of them (an override) is left alone: it
 //      changes something nobody places. So is a reference Update.esm's own
 //      copy of the same record already makes: that is the base game's.
-//   3. The gamemode (game\gamemode.js, its tables in game\gamemode-tables,
+//   3. The gamemode (its parts in game\gamemode as the build has them, its
+//      tables in game\gamemode-tables,
 //      game\data\*.json, game\plugins\*.js):
 //      no form key names a paid Creation Club file, and none names one of those
 //      records outside the tables that only describe a record (DESCRIBE_ONLY
@@ -301,7 +302,7 @@ const LEFT_OUT_ROWS = {
   'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
 };
 
-/** The table a line of gamemode.js sits in: the nearest declaration at or above it. */
+/** The table a line of the gamemode sits in: the nearest declaration at or above it. */
 function tableAt(lines, i) {
   for (let j = i; j >= 0; j--) {
     const m = /^\s*(?:const|var|let)\s+([A-Z][A-Z0-9_]*)\s*=/.exec(lines[j]);
@@ -332,7 +333,12 @@ function sectionAt(lines, i) {
  */
 function gamemodeUses(cc, files, all) {
   if (!files) {
-    files = [path.join(REPO, 'game', 'gamemode.js')];
+    // Each part of the gamemode as the build has it, types stripped, so a
+    // hit names its part and the line in it (#5348: what reads the gamemode
+    // reads its source, not the built file).
+    const source = require(path.join(REPO, 'scripts', 'dev', 'gamemode-source.js'));
+    const parts = path.join(REPO, 'game', 'gamemode');
+    files = source.builtParts(parts).map(function (p) { return { name: path.join(parts, p.name), text: p.text }; });
     for (const dir of [path.join(REPO, 'game', 'gamemode-tables'), path.join(REPO, 'game', 'data'), path.join(REPO, 'game', 'plugins')]) {
       for (const f of fs.readdirSync(dir)) {
         if (/\.(json|js)$/i.test(f)) { files.push(path.join(dir, f)); }

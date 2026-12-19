@@ -1145,6 +1145,8 @@ def is_ticket_thread(ch):
     if not isinstance(ch, discord.Thread):
         return False
     name = getattr(ch.parent, 'name', None)
+    if name and name.lower() == 'tickets':
+        return getattr(getattr(ch.parent, 'category', None), 'name', '') == 'Tickets'
     return bool(name) and name.lower() in TICKET_NAMES
 
 
@@ -1320,11 +1322,56 @@ async def close_here(interaction, why=None):
             log('could not post archive failure in staff log:\n' + traceback.format_exc())
 
 
+async def manage_ticket(interaction, reopen=False):
+    ch = interaction.channel
+    if not is_ticket_thread(ch) or not is_staff(interaction.user):
+        await interaction.response.send_message(
+            'Only staff can claim or reopen tickets, from inside the ticket.', ephemeral=True)
+        return
+    try:
+        if reopen:
+            await ch.edit(archived=False, locked=False)
+        else:
+            if ch.archived:
+                await interaction.response.send_message('Reopen the ticket first.', ephemeral=True)
+                return
+            marker = ' | Claimed by '
+            name = ' '.join(interaction.user.display_name.split()).replace(marker, ' ')
+            suffix = marker + name[:50]
+            base = ch.name.split(marker, 1)[0]
+            await ch.edit(name=base[:100-len(suffix)] + suffix)
+        await interaction.response.send_message(
+            'Ticket reopened.' if reopen else 'Ticket claimed.', ephemeral=True)
+    except discord.HTTPException:
+        await interaction.response.send_message(
+            'Discord could not update the ticket. Check permissions and try again.', ephemeral=True)
+
+
+@tree.command(name='reopen', description='Reopen this ticket. Staff only.')
+async def reopen_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction, reopen=True)
+
+
+@tree.command(name='claim', description='Claim this ticket. Staff only.')
+async def claim_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction)
+
+
 class TicketTools(discord.ui.View):
     """Sits on the ticket's first message. Persistent, so it still works after
        the bot restarts rather than going dead the moment anything updates."""
     def __init__(self):
         super().__init__(timeout=None)
+
+    @discord.ui.button(label='Claim ticket', style=discord.ButtonStyle.primary,
+                       custom_id='thornswood:ticket:claim')
+    async def claim(self, interaction, button):
+        await manage_ticket(interaction)
+
+    @discord.ui.button(label='Reopen ticket', style=discord.ButtonStyle.secondary,
+                       custom_id='thornswood:ticket:reopen')
+    async def reopen(self, interaction, button):
+        await manage_ticket(interaction, reopen=True)
 
     @discord.ui.button(label='Close ticket', style=discord.ButtonStyle.secondary,
                        custom_id='thornswood:close')

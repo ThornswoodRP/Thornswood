@@ -440,8 +440,8 @@ const B1 = 'b1:Skyrim.esm';
   const said = F.command(0x30, ['place', 'bedroll']);
   const k = Object.keys(F.pieces())[0];
   const p = k ? F.pieces()[k] : null;
-  yes('R3 a bedroll is laid in front of its owner, who is told it stays theirs and goes at the restart (' + said + ')',
-      /stays yours until you pick it up/.test(said) && /restart/.test(said) && !!p && p.road === T && p.owner === 10 &&
+  yes('R3 a bedroll is laid in front of its owner, who is told it stays theirs until its time expires (' + said + ')',
+      /stays yours until you pick it up/.test(said) && /time runs out/.test(said) && !!p && p.road === T && p.owner === 10 &&
       W.actors[0x30].pack[ROLL] === 1 && W.refs[p.ref] && W.refs[p.ref].cell === T &&
       Math.abs(W.refs[p.ref].pos[1] - (50000 + doc.limits.reach)) < 0.01 && W.refs[p.ref].angle === 180);
   yes('R3 the register keeps its owner and its worldspace, and no building', W.book.pieces[k].owner === 10 &&
@@ -486,8 +486,13 @@ const B1 = 'b1:Skyrim.esm';
   const ref3 = F.pieces()[k3].ref;
   const kept = create(W.api).standAll(false);
   yes('R9 a gamemode loaded again into the running server leaves it', kept.gone === 0 && !!W.book.pieces[k3] && !!W.refs[ref3]);
+  const restarted = create(W.api);
+  yes('R9 a restart preserves an unexpired bedroll', restarted.standAll(true).gone === 0 && !!W.book.pieces[k3]);
+  yes('R9 ordinary characters cannot change bedroll lifetime', /somebody else/.test(F.command(0x30, ['hours','4'])));
+  yes('R9 staff can persist a lifetime of four hours', F.command(0x32, ['hours','4'], {proven:true}) === '' && W.book.bedrollHours === 4);
+  W.t = W.book.pieces[k3].expires + 1;
   const gone = create(W.api).standAll(true);
-  yes('R9 a server that starts takes it out of the world and off the register, item and all',
+  yes('R9 an expired bedroll is removed at the next startup',
       gone.gone === 1 && !W.book.pieces[k3] && !W.refs[ref3] && !W.actors[0x30].pack[ROLL]);
   yes('R9 the restart is told apart from a reload by a mark on globalThis',
       block.indexOf('var restart = !g.__thornswoodFurnitureStartedAt;') >= 0 &&

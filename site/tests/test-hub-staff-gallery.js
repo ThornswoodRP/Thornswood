@@ -290,6 +290,42 @@ const asJson = { 'content-type': 'application/json' };
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
 
+    const linkedPath = path.join(dir, 'data', 'linked.json');
+    const rosterPath = path.join(dir, 'data', 'roster.json');
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: { chars: [{id: 7000}], dev: {chars: [{id: 7001}]} },
+      [LORE_ID]: { chars: [{id: 7002}] }
+    }));
+    fs.writeFileSync(rosterPath, JSON.stringify({books: {main: {7000: {name: 'Main Character'}, 7002: {name: 'Someone Else'}}, dev: {7001: {name: 'Dev Character'}}}}));
+    r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
+    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
+    r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
+    yes('an opted-in web sender cannot claim another identity', r.status === 400 && r.json.why === 'credit');
+    const testerBearer = {authorization:'Bearer ' + ticket(TESTER_ID, 'Tester')};
+    r = await ask('GET', '/api/gallery/who', testerBearer);
+    yes('launcher ticket receives the same gallery credit choices', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
+    r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', testerBearer, 'bad');
+    yes('strict launcher credit rejects any other name', r.status === 400 && r.json.why === 'credit');
+    const legacy = await ask('POST', '/api/gallery/submit?by=Original%20Caption&alt=Scene', testerBearer, 'bad');
+    yes('legacy clients retain their freeform credit and reach file validation', legacy.status === 415 && legacy.json.why !== 'credit');
+    const selected = await ask('POST', '/api/gallery/submit?credit=1&by=Main%20Character&alt=Scene', testerBearer, 'bad');
+    yes('a selected owned character credit reaches file validation', selected.status === 415 && selected.json.why !== 'credit');
+    const forbidden = await ask('POST', '/api/gallery/submit?credit=1&by=Someone%20Else&alt=Scene', testerBearer, 'bad');
+    yes('another account’s character is not a permitted credit', forbidden.status === 400 && forbidden.json.why === 'credit');
+    const waitingName = 'tester-waiting.png';
+    const pendingPath = path.join(dir, 'data', 'gallery-pending.json');
+    const existing = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+    existing.push({name:waitingName, discordId:TESTER_ID, by:'Tester', alt:'Scene', at:Date.now()});
+    fs.writeFileSync(pendingPath, JSON.stringify(existing));
+    fs.writeFileSync(path.join(dir, 'uploads', waitingName), 'sample');
+    r = await ask('GET', '/api/gallery/mine', testerBearer);
+    yes('launcher sees only own waiting submission', r.status === 200 && r.json.pending.length === 1 && r.json.pending[0].name === waitingName && !r.json.pending[0].discordId);
+    r = await ask('POST', '/api/gallery/withdraw', {authorization:'Bearer ' + ticket(LORE_ID, 'Lore'), ...asJson}, JSON.stringify({name:waitingName}));
+    yes('other account including staff cannot withdraw from own pending route', r.status === 404);
+    r = await ask('POST', '/api/gallery/withdraw', {...testerBearer, ...asJson}, JSON.stringify({name:waitingName}));
+    yes('owner withdraw removes waiting entry and file', r.status === 200 && !fs.existsSync(path.join(dir, 'uploads', waitingName)) &&
+      !JSON.parse(fs.readFileSync(pendingPath, 'utf8')).some(x => x.name === waitingName));
+
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
     const lore = r.json || {};

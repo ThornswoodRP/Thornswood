@@ -39,6 +39,7 @@
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
+  var receivedAt = 0, requestTick = null;
   var requestAnswers = Object.create(null);
   var acceptKey = '', refuseKey = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
@@ -133,7 +134,7 @@
     '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
     '#' + ID + ' .ask{border:1px solid #e9d19b;background:rgba(201,162,75,.16);',
     '  padding:14px 16px;display:flex;gap:12px;align-items:center}',
-    '#ts-ask{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483200;',
+    '#ts-ask{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483200;',
     '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#ts-ask .card{pointer-events:auto;min-width:420px;max-width:calc(100vw - 48px);',
     '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
@@ -147,6 +148,8 @@
     '  padding:8px 18px;font-size:16px;line-height:22px;letter-spacing:.14em;text-transform:uppercase}',
     '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:4px}',
     '#ts-ask button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#ts-ask .request-clock,#' + ID + ' .request-clock{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#d9cfb4}',
+    '#ts-ask progress,#' + ID + ' progress{width:100%;height:5px;accent-color:#c6aa6d}',
     '#' + ID + ' .ask .who{flex:1}',
     '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
     '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5}',
@@ -247,25 +250,10 @@
       var row = where[i];
       var name = esc2(row.n || 'somebody');
 
-      /*
-        Match the server's row to the voice feed's by NAME, because the two
-        are keyed differently: the server's party list carries the form id the
-        plugin needs for the map marker, and the voice feed is keyed by
-        profile id. Names on this server are unique per character and the
-        alternative is a third table nobody needs.
-
-        Somebody the voice feed has not seen yet gets a name and no arrow,
-        which is honest: it says they are in your party and does not pretend
-        to know where.
-      */
-      var them = null;
-      for (var pid in byProfile) {
-        if (!Object.prototype.hasOwnProperty.call(byProfile, pid)) { continue; }
-        if (String(byProfile[pid].name || '') === String(row.n || '')) {
-          them = byProfile[pid];
-          break;
-        }
-      }
+      // The authenticated party row and position feed share the profile ID.
+      // Names are display strings and multiple members may be Stranger.
+      // An old server's row can still provide its own marker position.
+      var them = byProfile[row.id] || { pos: row.p, cell: row.c };
 
       if (!them || !them.pos || !mine || !mine.pos) {
         bits.push('<span style="margin:0 14px;color:' + STRIP_MUTED + '">' + name + '</span>');
@@ -477,6 +465,8 @@
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + '</span>' +
                 (m.leader ? '<span class="tag p">leader</span>' : '') +
+                (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
+                  ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
                 (!m.me && iLead
                   ? '<span class="tools"><button data-do="kick" data-who="' + esc(whoId) + '">Kick</button>' +
                     '<button data-do="lead" data-who="' + esc(whoId) + '">Lead</button></span>'
@@ -603,10 +593,10 @@
     */
     /*
       VOICE AS WORDS (#7845). Your own voice shown as words above your head
-      starts off, other people's start on (decided on #2475 and #4605). Each
+      starts on, other people's start on (decided on #2475 and #4605). Each
       button sends the state it names, so a second press before the server
-      answers cannot flip it back. A server too old to say them is read as
-      the two starting states.
+      answers cannot flip it back. An older server that does not send a choice keeps sharing off
+      until it sends the character’s saved preference.
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
@@ -647,6 +637,7 @@
           answerRequest(verb, this.getAttribute('data-offer') || '');
         }
         else if (verb === 'leave') { net('/party leave'); }
+        else if (verb === 'cover') { window.thornswoodManeuvers.cover(Number(who)); close(); }
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
@@ -745,13 +736,19 @@
     return data.offer ? [data.offer] : [];
   }
 
+  function requestLeft(offer) {
+    return Number.isFinite(offer.expiresAt) && Number.isFinite(data.at) ?
+      Math.max(0, offer.expiresAt - data.at - (Date.now() - receivedAt)) : null;
+  }
+
   function requestCard(offer, hotkeys, more) {
     var id = offer.id ? ' data-offer="' + esc(offer.id) + '"' : '';
     var accept = hotkeys && acceptKey ? '<kbd>' + esc(acceptKey) + '</kbd>' : '';
     var refuse = hotkeys && refuseKey ? '<kbd>' + esc(refuseKey) + '</kbd>' : '';
     var additional = more ? ' · ' + more + ' more on ' + esc(keyName || 'Friends and party') : '';
     return '<span class="who"><span class="kicker">Request' + additional + '</span><b>' + esc(offer.name) + '</b> ' +
-      offerWords(offer.kind, offer.about) + '</span>' +
+      offerWords(offer.kind, offer.about) + (Number.isFinite(offer.expiresAt) && Number.isFinite(data.at) ?
+        '<span class="request-clock" data-clock="' + esc(offer.id) + '"><progress value="' + Math.max(0, offer.durationMs || 45000) + '" max="' + Math.max(1, offer.durationMs || 45000) + '" aria-label="Time remaining"></progress><span></span></span>' : '') + '</span>' +
       '<button class="go" data-do="yes"' + id + '>Accept' + accept + '</button>' +
       '<button data-do="no"' + id + '>Refuse' + refuse + '</button>';
   }
@@ -763,13 +760,13 @@
       if (!id && offers.length) net('/' + verb);
       return;
     }
-    if (!id || requestAnswers[id] || !offers.some(function (o) { return o.id === id; })) return;
+    if (!id || requestAnswers[id] || !offers.some(function (o) { return o.id === id && requestLeft(o) !== 0; })) return;
     if (net('/request-answer-v1 ' + verb + ' ' + id)) requestAnswers[id] = true;
   }
 
   function drawAsk() {
     if (!askEl) return;
-    var offers = shown ? [] : incomingOffers();
+    var offers = shown ? [] : incomingOffers().filter(function (o) { return requestLeft(o) !== 0; });
     // Keep the prompt stable when another request arrives. The P panel lists
     // every request and can answer them in any order.
     var offer = offers.find(function (o) { return o.id === shownRequest; }) || offers[0];
@@ -793,6 +790,44 @@
     tell('request ' + (id || 'none'));
   }
 
+  function tickRequests() {
+    if (!data) return;
+    var offers = incomingOffers();
+    if (!offers.length || offers.every(function (o) { return requestLeft(o) === null; })) {
+      if (requestTick) { clearInterval(requestTick); requestTick = null; }
+      return;
+    }
+    var clocks = document.querySelectorAll ? document.querySelectorAll('.request-clock') : [];
+    for (var i = 0; i < clocks.length; i++) {
+      var clock = clocks[i];
+      var offer = offers.find(function (o) { return o.id === clock.getAttribute('data-clock'); });
+      if (!offer) continue;
+      var left = requestLeft(offer);
+      var progress = clock.querySelector('progress');
+      var words = clock.querySelector('span');
+      if (progress) progress.value = left;
+      if (words) words.textContent = left ? Math.ceil(left / 1000) + 's' : 'Expired';
+      if (!left && clock.closest) {
+        var card = clock.closest('.ask');
+        if (card) Array.prototype.forEach.call(card.querySelectorAll('button[data-do]'), function (button) { button.disabled = true; });
+      }
+    }
+    drawAsk();
+    if (!shown) {
+      var current = offers.find(function (o) { return o.id === shownRequest; });
+      var clock = askEl && askEl.querySelector('.request-clock');
+      if (current && clock) {
+        var progress = clock.querySelector('progress'), words = clock.querySelector('span');
+        var left = requestLeft(current);
+        if (progress) progress.value = left;
+        if (words) words.textContent = Math.ceil(left / 1000) + 's';
+      }
+    }
+    if (offers.every(function (o) { return requestLeft(o) === 0; }) && requestTick) {
+      clearInterval(requestTick); requestTick = null;
+    }
+  }
+
   function open() {
     build();
     if (shown) { return; }
@@ -800,6 +835,7 @@
     root.className = 'on';
     drawAsk();
     draw();
+    tickRequests();
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
@@ -815,6 +851,7 @@
       root.className = '';
     }
     drawAsk();
+    tickRequests();
     tell('closed');
   }
 
@@ -863,14 +900,18 @@
     },
     setData: function (d) {
       if (!d || !data || d.me !== data.me) requestAnswers = Object.create(null);
+      if (!data || !d || data.me !== d.me || data.at !== d.at) receivedAt = Date.now();
       data = d || null;
       var active = incomingOffers();
+      if (active.some(function (o) { return requestLeft(o) > 0; }) && !requestTick) requestTick = setInterval(tickRequests, 250);
+      if (!active.length && requestTick) { clearInterval(requestTick); requestTick = null; }
       Object.keys(requestAnswers).forEach(function (id) {
         if (!active.some(function (o) { return o.id === id; })) delete requestAnswers[id];
       });
       build();
       drawAsk();
       if (shown) { draw(); }
+      tickRequests();
     },
 
     /*
