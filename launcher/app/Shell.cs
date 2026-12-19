@@ -5185,7 +5185,7 @@ namespace Thornswood
         /// When Vortex is done the card comes down by itself and Scan and Fix
         /// run (ShellVortexWatch.cs, VortexChanged).
         /// </summary>
-        static void OpenCollection()
+        static async void OpenCollection()
         {
             // The mods come from the launcher's own Mod Organizer 2 (#6244):
             // the button installs, updates or stops that install.
@@ -5202,7 +5202,7 @@ namespace Thornswood
             {
                 // A Vortex too old to keep the account goes first: the
                 // person may update it before anything is handed over.
-                if (OldVortexBox(signIn, vortexVersion)) return;
+                if (await OldVortexBox(signIn, vortexVersion)) return;
                 if (mine > 0 || Checks.CollectionStateLocked)
                 {
                     VortexSignInBox(signIn, vortexOpen, vortexVersion, false);

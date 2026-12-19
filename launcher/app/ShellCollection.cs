@@ -148,12 +148,12 @@ namespace Thornswood
         /// True when the person chose to open the download page, so the
         /// button does not also hand the old Vortex the collection.
         /// </summary>
-        static bool OldVortexBox(VortexProfileState.NexusSignIn signIn, string version)
+        static async System.Threading.Tasks.Task<bool> OldVortexBox(VortexProfileState.NexusSignIn signIn, string version)
         {
             string text = OldVortexWords(signIn, version);
             if (text.Length == 0) return false;
             LogOnly(text.Replace("\n\n", " "));
-            if (!Ask.YesNo(text, "Update Vortex", Ask.Icon.Warning)) return false;
+            if (!await Ask.YesNoAsync(text, "Update Vortex", Ask.Icon.Warning, true, "Update Vortex", "Not now")) return false;
             try { Process.Start(new ProcessStartInfo(VortexPage) { UseShellExecute = true }); }
             catch (Exception ex) { Log("Could not open " + VortexPage + ": " + Failure.Say("Shell.OldVortexBox, opening the page", ex)); return false; }
             Log("Opened Vortex's download page. Run what it downloads, then press this button again.");

@@ -77,7 +77,7 @@ Yes 'nothing opens the bare collection address any more' (-not ([regex]::IsMatch
 # Since #5200 each button is OpenCollection, which opens Vortex at the same
 # revision where Vortex answers Nexus links, and CollectionLink otherwise
 # (test-5200-collection-in-vortex.ps1).
-$open = Method $shell 'static void OpenCollection()'
+$open = Method $shell 'static async void OpenCollection()'
 Yes 'the bar''s button, the missing-mods box and the cards open the revision, through OpenCollection' (
     ([regex]::Matches($update, 'OpenCollection\(\);')).Count -eq 1 -and
     ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 1 -and
