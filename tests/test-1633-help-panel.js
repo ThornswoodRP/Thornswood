@@ -189,7 +189,7 @@ attempt('B', function () {
       'const STOP_KEY = iniNumber(ini, "StopKey", 49), VOICE_LOCK_KEY = iniNumber(ini, "VoiceLockKey", 24);\n' +
       'function deliverName() { return "E"; }\n';
     const api = new Function('T', 'claims', 'say', 'busyMenuOpen',
-      pieces.join('\n') + consts + 'return { press: helpKeyPressed, keys: helpKeys };')(
+      pieces.join('\n') + consts + require('./fixtures/look-actions')(front).bindings + 'return { press: helpKeyPressed, keys: helpKeys };')(
       { js: function (s) { w.js.push(s); }, hasFocus: function (who) { return !!w.claims[who]; } }, w.claims,
       function (t) { w.said.push(String(t)); }, function () { return w.busy; });
     w.api = api;
