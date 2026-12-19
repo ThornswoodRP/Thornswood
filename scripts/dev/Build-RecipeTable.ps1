@@ -2340,7 +2340,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$parts, [string]$builder) {
+function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
@@ -2349,7 +2349,7 @@ function ReadStationVerbs([string]$parts, [string]$builder) {
         $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $parts))
         return $res
     }
-    $built = [IO.Path]::GetTempFileName()
+    $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
     try {
         $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -ne 0) {
@@ -4462,7 +4462,7 @@ foreach ($t in $PRODUCER_TABLES) {
 # The stations this repository put in the world, which are in no json table at
 # all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above
