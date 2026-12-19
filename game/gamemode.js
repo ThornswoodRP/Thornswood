@@ -4815,6 +4815,17 @@ const SHIFT = CHARGEN.shift;
  * the shift. See dressForRace, beside giveShift. */
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
+function startingProvisions() {
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+}
+
+// The same plain outfit and provisions granted by beginAppearance and giveShift.
+function startingBasics(actorId) {
+  const race = typeof raceOf === 'function' ? raceOf(actorId) : '';
+  const clothes = race.includes('riekling') && RIEKLING_SHIFT.length ? RIEKLING_SHIFT : SHIFT;
+  return clothes.map(([item, count]) => ({ item, count })).concat(startingProvisions());
+}
+
 /* Nine towns, each with the inn a new arrival wakes up in. The one table left
  * of the sixteen trades and their kits. The class, the profession and the
  * half are the character block's (progression, further down), and nothing is
@@ -5407,6 +5418,7 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
   activateHallDoor: activateHallDoor,
@@ -5789,7 +5801,7 @@ function beginAppearance(actorId) {
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
   try {
-    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    const provisions = startingProvisions();
     if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
   } catch (err) {
     log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
@@ -23531,14 +23543,18 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
-  function giveSeeds(actorId) {
+  function startingSeedGoods() {
     var t = tuning();
+    return t.startingCrops.filter(function (d) { return P.has(CROPS, d); }).map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
+  function giveSeeds(actorId) {
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
-      if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
-        given.push(t.startingSeeds + ' ' + CROPS[d].name);
+    for (var seed of startingSeedGoods()) {
+      if (addItem(actorId, seed.item, seed.count)) {
+        given.push(seed.count + ' ' + seed.name);
       }
     }
     if (!given.length) {
@@ -23718,7 +23734,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     // The look of the sown plots, looked at again (#7472): the timer's work,
     // for a harness to run without waiting on it.
     lookAgain: lookAgain,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
     // For the property block's /claim (#2250): is this id a crop plot, and is
@@ -36951,6 +36967,26 @@ module.exports = {
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
+  // Permanent deletion removes the character's saved purse mark. The
+  // offline release worker keeps paid profile numbers, without names or
+  // other character data, so retiring/remaking cannot mint the purse again.
+  var removedPurses;
+  function removedPurseMarks() {
+    if (removedPurses !== undefined) return removedPurses;
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) return null;
+      removedPurses = new Set(marks);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') removedPurses = new Set();
+      else return null;
+    }
+    return removedPurses;
+  }
+
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
   // null when that cannot be told, which is treated as yes. why says which.
@@ -36970,10 +37006,13 @@ module.exports = {
     try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
     if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
     var had = [];
+    var removed = removedPurseMarks();
+    if (!removed) return { paid: null, why: 'the deleted purse marks could not be read' };
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
       try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!actors.length && removed.has(Number(kin[k]))) had.push(String(kin[k]));
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
         try {
@@ -36995,6 +37034,14 @@ module.exports = {
     run, because purse() runs for everybody online every tick.
   */
   var purseRefusalSaid = Object.create(null);
+
+  // A read-only account eligibility preview for character creation.
+  function startingPurse(actorId) {
+    try {
+      if (mp.get(actorId, PURSE_PROPERTY)) return PURSE;
+      return accountPaid(actorId).paid === false ? PURSE : 0;
+    } catch (e) { return 0; }
+  }
 
   function purse(actorId) {
     try {
@@ -37046,7 +37093,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
@@ -47155,6 +47202,7 @@ return module.exports;
         server has them. In the world every pick is already sent and in tree.
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
+      starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
@@ -48520,6 +48568,54 @@ return module.exports;
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
+  function starterGoods(kind, prof, half) {
+    return (kind === 'class' ? starterClassGoods[prof] : starterProfessionGoods[prof] || starterProfessionGoods[half]) || [];
+  }
+  function starterRobe(actorId) {
+    return typeof raceOf === 'function' && raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+  }
+
+  // The Review page can change its soft picks without writing server state;
+  // send the actual grant catalog only during creation. No kit is issued here.
+  function starterKitCatalog(actorId) {
+    var clothing = g.__thornswoodChargen;
+    var spoils = g.__thornswoodSpoils;
+    var farm = g.__thornswoodFarming;
+    var property = g.__thornswoodProperty;
+    function describe(goods) {
+      return goods.map(function (entry) {
+        var name = entry.name;
+        // The two petty gems share a display name in the generated name table.
+        if (!name && entry.item === '2e4e3:Skyrim.esm') name = 'Filled Petty Soul Gem';
+        if (!name && property && property.baseItemName) name = property.baseItemName(idOf(entry.item));
+        return { item: entry.item, name: name || entry.item, count: entry.count };
+      });
+    }
+    function tool(key) {
+      if (typeof toolFor !== 'function') return [];
+      var found = toolFor(key);
+      return found ? [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }] : [];
+    }
+    var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
+    var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
+    if (gold) basics.unshift({ item: 'f:Skyrim.esm', name: 'Gold', count: gold });
+    var classes = {}, professions = {};
+    for (var cls in P.TABLE.classes) {
+      var goods = starterGoods('class', cls);
+      if (cls === 'farmer' && farm && farm.startingSeedGoods) goods = goods.concat(farm.startingSeedGoods());
+      classes[cls] = tool(cls).concat(describe(goods));
+    }
+    for (var prof in P.TABLE.professions) {
+      if (prof === 'mage') {
+        professions.mage = describe([{ item: starterRobe(actorId), count: 1 }]);
+        continue;
+      }
+      for (var half of P.halvesOf(prof)) {
+        professions[half] = tool(prof).concat(describe(starterGoods('profession', prof, half)));
+      }
+    }
+    return { basics: basics, gold: gold, classes: classes, professions: professions };
+  }
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -48933,13 +49029,14 @@ return module.exports;
       }
     }
 
-    let goods = about === 'class' ? starterClassGoods[st.cls] :
-                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    let goods = about === 'class' ? starterGoods('class', st.cls) :
+                  about === 'profession' ? starterGoods('profession', st.prof, st.half) : [];
+    if (!goods.length) goods = null;
     const choseMage = about === 'profession' && st.prof === 'mage';
     if (goods || choseMage) {
       try {
         if (choseMage) {
-          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robe = starterRobe(actorId);
           const robeId = idOf(robe);
           const inventory = mp.get(actorId, 'inventory');
           if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
