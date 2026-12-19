@@ -166,7 +166,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   feed();
   menu.open();
   const office = p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office');
-  if (office) office.onclick();
+  if (office) office.onclick(); else menu.openTab('office');
   const rent = () => p.doc.querySelectorAll('input').find(n => n.getAttribute('aria-label') === 'Weekly rent in gold') || null;
   const field = rent();
   yes('K: the Esc menu\'s Office tab has the rent box', !!field);
@@ -199,7 +199,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
       const button = { tagName: 'BUTTON', click() { st.clicks++; } };
       const doc = { activeElement: button };
       const make = new Function('root', 'introKey', 'slots', 'draw', 'play', 'forget', 'tell', 'Date', 'setTimeout', 'clearTimeout', 'frontHere', 'document',
-        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
+        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true, forgetInput = null;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
       const api = make({ className: 'waiting turn', contains(n) { return n === button; } }, () => false, () => [{ id: 1, c: 1 }], () => { }, () => { st.played++; }, () => { },
         s => st.told.push(s), { now: () => st.now }, () => ({}), () => { }, () => { }, doc);
       const key = k => { let stopped = false; api.onKey({ key: k, preventDefault() { stopped = true; } }); return stopped; };

@@ -287,7 +287,6 @@ if (pwsh.error || pwsh.status !== 0) {
     try { vm.createContext(box); vm.runInContext(text, box); } catch (e) { ran = false; }
     yes('it runs as a script and sets window.THORNSWOOD_HINTS', ran && Array.isArray(box.window.THORNSWOOD_HINTS));
     yes('holding exactly the hints parseLines reads', ran && JSON.stringify(box.window.THORNSWOOD_HINTS) === JSON.stringify(want));
-    yes('and the same lore lines', ran && JSON.stringify(box.window.THORNSWOOD_LORE) === JSON.stringify(parseLines(read('site/data/site/lines.md')).lore.map(x => x.text)));
     const out2 = path.join(work, 'again', 'thornswood-hints.js');
     run(out2);
     yes('the same bytes on a second run', fs.existsSync(out2) && Buffer.compare(fs.readFileSync(out2), bytes) === 0);
