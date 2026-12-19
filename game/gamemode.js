@@ -73547,8 +73547,8 @@ module.exports = {
     if (identityOf(t.a) === t.identityA) sendView(t.a, Object.assign({}, view));
     if (identityOf(t.b) === t.identityB) sendView(t.b, view);
     if (why) {
-      if (identityOf(t.a) === t.identityA) { try { say(t.a, lineFor(why, t.a)); } catch (e) { } }
-      if (identityOf(t.b) === t.identityB) { try { say(t.b, lineFor(why, t.b)); } catch (e) { } }
+      if (identityOf(t.a) === t.identityA) { try { say(t.a, lineFor(why, t.a)); } catch (e) { tlog('Could not tell the first trader why the exchange closed', String(e)); } }
+      if (identityOf(t.b) === t.identityB) { try { say(t.b, lineFor(why, t.b)); } catch (e) { tlog('Could not tell the second trader why the exchange closed', String(e)); } }
     }
   }
 
@@ -73957,10 +73957,10 @@ module.exports = {
   */
   // viewer: who pressed Agree last, and is told what swap answers.
   function swap(t, viewer) {
-    var why = checkOpen(t); if (why) { return why; }
     if(t.offerA.concat(t.offerB).some(function(row){return questItemBlocked(row.id);})) {
       unconfirm(t);push(t);return 'Quest items stay with their assigned work.';
     }
+    var why = checkOpen(t); if (why) { return why; }
     if (!within(t.a, t.b)) {
       unconfirm(t); push(t);
       return 'You have moved too far apart.';
@@ -74317,7 +74317,7 @@ module.exports = {
       var poison = value('poisonId');
       if (poison) { out.push('Poison: ' + labelOf(poison)); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
-    } catch (e) { }
+    } catch (e) { tlog('Could not read item details', String(e)); }
     return out;
   }
 
@@ -74448,7 +74448,7 @@ module.exports = {
 
   if (g.__thornswoodTradeTimer) { try { clearInterval(g.__thornswoodTradeTimer); } catch (e) { } }
   g.__thornswoodTradeTimer = setInterval(guard('tradeTick', tick), TRADE.every);
-  if (g.__thornswoodTradeSafetyTimer) { try { clearInterval(g.__thornswoodTradeSafetyTimer); } catch (e) { } }
+  if (g.__thornswoodTradeSafetyTimer) { try { clearInterval(g.__thornswoodTradeSafetyTimer); } catch (e) { tlog('Could not clear the previous trade safety timer', String(e)); } }
   g.__thornswoodTradeSafetyTimer = setInterval(guard('tradeSafetyTick', safetyTick), 250);
 
   g.__thornswoodTrade = {
