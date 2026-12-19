@@ -264,8 +264,9 @@ $samples = @('.github/workflows/build.yml', '.github/workflows/build-pr.yml', '.
     'tests/Harness.psm1', 'tests/helper.ps1', 'tests/helper.js', 'tests/helper.cjs', 'tests/helper.mjs', 'tests/helper.py', 'tests/helper.c',
     'tests/test-4009-gate-map.ps1', 'tests/test-3182-tested-tree.js', 'tests/test-x.py', 'tests/fixtures/a.ps1', 'tests/notes.md',
     'records/build-runners.json', 'records/github-repo-settings.json', '.gitattributes', '.gitmodules', 'game/gamemode.js',
-    # #5600: the list script, a product's own test helpers and every runner
-    # record force too, and a product's harnesses and fixtures folders do not.
+    # #5600: the list script and a product's own test helpers force too, and
+    # a product's harnesses and fixtures folders, and since #9159 the runner
+    # records, do not.
     'scripts/dev/Harness-Files.ps1', 'records/pr-build-runners.json', 'records/check-runners.json', 'records/runners.json',
     'bot/tests/helper.py', 'site/tests/helper.js', 'launcher/tests/Helper.psm1', 'site/tests/test-4406-signin-failure-line.js',
     'launcher/tests/fixtures/a.ps1', 'site/tests/notes.md', 'site/public/hub.js')
