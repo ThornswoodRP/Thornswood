@@ -27,6 +27,7 @@
   var shown = false;
   var root = null;
   var showRecords = false;
+  var refreshTimer = null;
   var filter = 'all';
   var query = '';
   var recordKind = 'all';
@@ -191,8 +192,7 @@
       '<button class="go" data-do="gold"' + (goldPending ? ' disabled aria-busy="true"' : '') + '>' +
       (goldPending ? 'Putting in...' : 'Put in') + '</button></div>';
     if (goldNotice) { out += '<div class="note" role="status" aria-live="polite">' + esc(goldNotice) + '</div>'; }
-    out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold. Gold you put in pays what you owe ' +
-      'on your rent first. You may take your own back, and then the rent is owed again.</div>';
+    out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold.</div>';
 
     var pack = d.pack || [];
     out += '<h3>Leave something for somebody</h3>';
@@ -207,8 +207,7 @@
       out += '<div class="line"><select id="' + ID + '-slot" aria-label="Item to leave">' + opts + '</select>' +
         '<input class="n" id="' + ID + '-count" aria-label="Count to leave" placeholder="1">' +
         '<input class="who" id="' + ID + '-for" aria-label="Recipient" placeholder="who it is for"></div>';
-      out += '<div class="line"><button class="go" data-do="leave">Leave it</button></div>';
-      out += '<div class="note">Leave a delivery for 20 gold. A named character can collect a bound delivery.</div>';
+      out += '<div class="line"><button class="go" data-do="leave">Leave it · 20 gold</button></div>';
     }
 
     out += '</section></div>';
@@ -297,12 +296,18 @@
     draw();
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
+    if (typeof window.setInterval === 'function' && !refreshTimer) {
+      refreshTimer = window.setInterval(function () {
+        if (shown && !goldPending) net('/dropbox refresh' + (showRecords ? ' records' : ''));
+      }, 4000);
+    }
   }
 
   function close() {
     if (!shown) { return; }
     shown = false;
     showRecords = false;
+    if (refreshTimer !== null && typeof window.clearInterval === 'function') { window.clearInterval(refreshTimer); refreshTimer = null; }
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -327,6 +332,9 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      // A periodic read can arrive after the player has closed or changed boxes.
+      if (d && d.refresh && (!shown || (d.open && data && d.hold !== data.hold))) return;
+      if (d && d.refresh && data && d.open && !d.said) d.said = data.said || '';
       // Only this gold action's receipt at its box answers its pending press.
       // A balance change, records refresh or an earlier receipt is unrelated.
       if (goldPending && d && d.goldRequest === goldPending.request &&

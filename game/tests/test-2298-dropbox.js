@@ -198,6 +198,12 @@ refs[BOB.a].pos = [5000, 0, 0];
 r = box(BOB, ['open']);
 yes('away from any board, the box does not open', /Stand at a hold's notice board/.test(r.said) && !shown[BOB.a]);
 at(BOB, 'whiterun');
+const refreshed = box(BOB, ['refresh', 'records']);
+yes('refresh rechecks the current board and keeps records restricted to its Steward', refreshed.view.refresh === true && !refreshed.view.records);
+refs[BOB.a].pos = [5000, 0, 0];
+const gone = box(BOB, ['refresh']);
+yes('refresh out of reach closes the panel without a repeating chat error', gone.view.open === false && gone.view.refresh && !gone.said);
+at(BOB, 'whiterun');
 
 // ----------------------------------------------------------------- gold in, with rent
 r = box(ALICE, ['gold', '40']);
@@ -288,6 +294,7 @@ yes('  the steward takes it out to hand to Dagny', swords(STEWARD) === 1);
 // ------------------------------------------------------------------ the records
 r = box(STEWARD, ['records']);
 const recs = r.view.records || [];
+yes('an authorized Steward can refresh the record list while it is open', box(STEWARD, ['refresh', 'records']).view.records.length === recs.length);
 function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + x.act + ' ' + x.count + ' ' + x.what + ' ' + x.forName + ' ' + x.by + ' ' + x.note); }); }
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
