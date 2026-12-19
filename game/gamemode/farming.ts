@@ -1717,18 +1717,23 @@
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
   function startingSeedGoods() {
     var t = tuning();
-    return t.startingCrops.filter(function (d) { return P.has(CROPS, d); }).map(function (d) {
+    return startingSeedCrops().map(function (d) {
       return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
     });
   }
 
   function giveSeeds(actorId) {
+    var t = tuning();
     var given = [];
-    for (var seed of startingSeedGoods()) {
-      if (addItem(actorId, seed.item, seed.count)) {
-        given.push(seed.count + ' ' + seed.name);
+    for (var d of startingSeedCrops()) {
+      if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
+        given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
     }
     if (!given.length) {

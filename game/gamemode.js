@@ -23405,18 +23405,23 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
   function startingSeedGoods() {
     var t = tuning();
-    return t.startingCrops.filter(function (d) { return P.has(CROPS, d); }).map(function (d) {
+    return startingSeedCrops().map(function (d) {
       return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
     });
   }
 
   function giveSeeds(actorId) {
+    var t = tuning();
     var given = [];
-    for (var seed of startingSeedGoods()) {
-      if (addItem(actorId, seed.item, seed.count)) {
-        given.push(seed.count + ' ' + seed.name);
+    for (var d of startingSeedCrops()) {
+      if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
+        given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
     }
     if (!given.length) {
@@ -47622,7 +47627,7 @@ return module.exports;
     }
     var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
     var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
-    if (gold) basics.unshift({ item: 'f:Skyrim.esm', name: 'Gold', count: gold });
+    if (gold) basics.unshift({ item: mp.getDescFromId(spoils.GOLD), name: 'Gold', count: gold });
     var classes = {}, professions = {};
     for (var cls in P.TABLE.classes) {
       var goods = starterGoods('class', cls);

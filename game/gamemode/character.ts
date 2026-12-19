@@ -2090,7 +2090,7 @@
     }
     var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
     var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
-    if (gold) basics.unshift({ item: 'f:Skyrim.esm', name: 'Gold', count: gold });
+    if (gold) basics.unshift({ item: mp.getDescFromId(spoils.GOLD), name: 'Gold', count: gold });
     var classes = {}, professions = {};
     for (var cls in P.TABLE.classes) {
       var goods = starterGoods('class', cls);
