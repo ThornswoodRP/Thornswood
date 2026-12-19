@@ -435,6 +435,9 @@ blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
 .gal-box .form .gal-label .gal-opt{font:400 12px/1.5 var(--serif);letter-spacing:0;
   text-transform:none;color:var(--faint);margin-left:6px}
 .gal-box .form label{color:var(--page)}
+.gallery-controls{display:flex;align-items:center;gap:12px;margin:28px 0 14px;color:var(--quiet)}
+.gallery-controls label{margin-left:auto}
+.gallery-controls select{background:var(--iron);color:var(--page);border:1px solid var(--edge2);padding:8px;color-scheme:dark}
 /* Native file control stays white on Windows; hide it and paint our own. */
 .gal-box .form input[type=file]{position:absolute;width:1px;height:1px;padding:0;
   margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;opacity:0}

@@ -803,7 +803,8 @@ async function handle(req, res) {
     const feed = publicJson(NEWS, { news: [] });
     // Installed launchers read the original full array. The website opts into
     // pagination until those clients can follow a continuation themselves.
-    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER);
+    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER,
+      url.searchParams.get('galleryLimit') === '24' ? 'newest' : '');
     // What the Downloads page is drawn from (downloads.js), so the two agree.
     const dl = downloadsFacts();
     // no-cache for the same reason as the public pages: the same answer for
@@ -1344,7 +1345,7 @@ async function handle(req, res) {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 60) {
       return sendJson(res, 400, {error:'Use a nonnegative offset and a limit from 1 to 60.'});
     }
-    return sendJson(res, 200, galleryPage(offset, limit));
+    return sendJson(res, 200, galleryPage(offset, limit, url.searchParams.get('order')));
   }
   const shot = route.match(/^\/shot\/([a-z0-9._ -]+)$/);
   if (shot && req.method === 'GET') {

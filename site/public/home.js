@@ -403,7 +403,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
      with the Send and Report parts once /api/gallery/who has said who is
      asking (#1096). They used to wait for both, so a signed in visitor saw
      nothing while the site asked Discord who they were. */
-  var galData = null, galWho = null;
+  var galData = null, galWho = null, galleryOrder = 'newest';
   request('/api/gallery/who', { credentials: 'same-origin' })
     .then(function (r) { return r.json(); })
     .catch(function () { return {}; })
@@ -502,31 +502,43 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         return card;
       }).join('');
     }
+    out += '<div class="gallery-controls"><span>' + (d.galleryTotal || 0) + ' pictures</span><label for="pubGalleryOrder">Sort</label>' +
+      '<select id="pubGalleryOrder"><option value="newest"' + (galleryOrder === 'newest' ? ' selected' : '') + '>Newest first</option><option value="oldest"' + (galleryOrder === 'oldest' ? ' selected' : '') + '>Oldest first</option></select></div>';
     if (!shots.length) out += '<p class="faint-mt-28">No approved pictures are available yet.</p>';
     out += '<div class="gallery" id="galleryCards">' + galleryCards(shots, 0) + '</div>';
-    if (d.galleryNext !== null && d.galleryNext !== undefined) {
-      out += '<p><button class="btn ghost" type="button" id="galMore">Load more pictures</button></p>' +
-        '<p id="galMoreStatus" role="status" aria-live="polite"></p>';
-    }
+    out += '<p><button class="btn ghost" type="button" id="galMore"' + (d.galleryNext == null ? ' hidden' : '') + '>Load more pictures</button></p>' +
+      '<p id="galMoreStatus" role="status" aria-live="polite"></p>';
     show(out);
     var more = document.getElementById('galMore');
-    if (more && d.galleryNext !== null && d.galleryNext !== undefined) more.addEventListener('click', function () {
-      if (more.disabled) return;
-      more.disabled = true; more.textContent = 'Loading pictures';
-      request('/api/gallery?offset=' + d.galleryNext).then(function (r) { return r.json(); }).then(function (page) {
+    var sort = document.getElementById('pubGalleryOrder');
+    if (sort) sort.addEventListener('change', function () {
+      var selected = sort.value;
+      sort.disabled = true; if (more) more.disabled = true;
+      request('/api/gallery?offset=0&order=' + selected).then(function (r) { return r.json(); }).then(function (page) {
+        galleryOrder = selected;
+        d.gallery = page.gallery || []; d.galleryNext = page.next;
+        document.getElementById('galleryCards').innerHTML = galleryCards(d.gallery, 0);
+        bindGalleryReports(); if (more) more.hidden = page.next == null;
+      }).catch(function () { sort.value = galleryOrder; document.getElementById('galMoreStatus').textContent = 'Could not sort the gallery.'; })
+      .then(function () { sort.disabled = false; if (more) more.disabled = false; });
+    });
+    if (more) more.addEventListener('click', function () {
+      if (more.disabled || d.galleryNext == null) return;
+      more.disabled = true; if (sort) sort.disabled = true; more.textContent = 'Loading pictures';
+      request('/api/gallery?offset=' + d.galleryNext + '&order=' + galleryOrder).then(function (r) { return r.json(); }).then(function (page) {
         var before = galData.gallery.length;
         galData.gallery = galData.gallery.concat(page.gallery || []);
         galData.galleryNext = page.next;
         document.getElementById('galleryCards').insertAdjacentHTML('beforeend', galleryCards(page.gallery || [], before));
         bindGalleryReports();
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         var status = document.getElementById('galMoreStatus');
         status.textContent = 'Loaded ' + (page.gallery || []).length + ' more pictures.';
         if (page.next === null || page.next === undefined) {
           more.hidden = true; status.tabIndex = -1; status.focus();
         }
       }).catch(function () {
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         document.getElementById('galMoreStatus').textContent = 'Could not load more pictures. Try again.';
       });
     });

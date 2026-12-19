@@ -181,10 +181,10 @@ function get(port, where, headers) {
     const pub = r.asked.filter((u) => u.startsWith('/api/public'));
     yes('C1 /gallery draws its pictures from the one answer' + (r.threw ? ' [home.js threw: ' + r.threw.message + ']' : ''),
       /<h1>From the world<\/h1>/.test(r.first.body) && !/Could not load it/.test(r.first.body), r.first.body.slice(0, 200));
-    yes('C2 and the status line draws from it too (' + JSON.stringify(r.first.live) + ')', r.first.live === '3 of 30 people in the world');
+    yes('C2 and the status line draws from it too (' + JSON.stringify(r.first.live) + ')', r.first.live === '3 in the world now · 30 seats');
     yes('C3 and so does the news (' + JSON.stringify(r.first.news) + ')', /Nothing shipped yet/.test(r.first.news));
     yes('C4 back to the page (pageshow) asks afresh (' + pub.length + ' asks in all)', pub.length === 2);
-    yes('C5 and draws the status line again (' + JSON.stringify(r.back && r.back.live) + ')', !!r.back && r.back.live === '3 of 30 people in the world');
+    yes('C5 and draws the status line again (' + JSON.stringify(r.back && r.back.live) + ')', !!r.back && r.back.live === '3 in the world now · 30 seats');
   }
 
   // ---- B. 304 when nothing changed ----------------------------------------

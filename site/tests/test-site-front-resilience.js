@@ -43,10 +43,10 @@ async function main(){
     galBy:{value:'Draft author'},galNote:{value:'Draft note'},galSend:{disabled:true},galChosen:{html:'blob:preview'}};
   const draft={...controls};let calls=0,bound=0;
   const data={gallery:[{name:'first'}],galleryNext:24};
-  const pagination={document:{getElementById:id=>controls[id]},d:data,galData:data,
+  const pagination={document:{getElementById:id=>controls[id]},d:data,galData:data,galleryOrder:'newest',
     galleryCards:items=>items.map(item=>item.name).join(','),bindGalleryReports(){bound++;},
     drawGallery(){throw new Error('Pagination replaced the submission form');},
-    request:async url=>{calls++;assert.equal(url,'/api/gallery?offset=24');return{json:async()=>({gallery:[{name:'second'}],next:null})};}};
+    request:async url=>{calls++;assert.equal(url,'/api/gallery?offset=24&order=newest');return{json:async()=>({gallery:[{name:'second'}],next:null})};}};
   vm.createContext(pagination);
   vm.runInContext(source.slice(source.indexOf("    var more = document.getElementById('galMore');"),source.indexOf('    function said(msg, bad)',source.indexOf('  function drawGallery()'))),pagination);
   controls.galMore.click();controls.galMore.click();
