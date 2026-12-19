@@ -494,7 +494,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:t.key==='server-health'?'Server':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -2176,6 +2176,19 @@
     });
     if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
   }
+  function serverHealthView() {
+    var d=view&&view.health;if(!d)return;
+    var card=el('div','card');card.appendChild(el('div','name',(d.server||'Current server').toUpperCase()));
+    var fmtValue=function(n,unit){return Number.isFinite(n)?n+unit:'Unavailable';};
+    var up=Number.isFinite(d.uptime)?Math.floor(d.uptime/3600)+'h '+Math.floor(d.uptime%3600/60)+'m':'Unavailable';
+    var s=d.sample||{},loop=s.loop||{};
+    [['Uptime',up],['People online',String(d.online)],['Memory (process)',fmtValue(d.rssMB,' MB')],['CPU (one core)',fmtValue(s.cpu,'%')],['Event loop busy',s.busy||'Unavailable'],['Gamemode CPU',fmtValue(s.gameMode,'%')],['Loop delay p50',fmtValue(loop.p50,' ms')],['Loop delay p99',fmtValue(loop.p99,' ms')],['Loop delay worst',fmtValue(loop.worst,' ms')],['Sample time',s.at?new Date(s.at).toLocaleTimeString():'No sample yet']].forEach(function(r){officeRow(card,r[0],r[1],[]);});
+    card.appendChild(officeButton('Refresh','/menustaff view'));
+    elBody.appendChild(card);
+    var people=el('div','card');people.appendChild(el('div','name','Transport'));(d.connections||[]).forEach(function(r){officeRow(people,r.name+' #'+r.profile,r.ping+' ms · '+r.loss+'% packet loss',[]);});
+    if(!d.connections||!d.connections.length)people.appendChild(el('div','dim','No connection measurements.'));
+    elBody.appendChild(people);
+  }
   function identityView() {
     var id = character.identity || {};
     var card = el('div', 'card');
@@ -2263,6 +2276,7 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'health') serverHealthView();
     else if (t.source === 'identity') identityView();
     else if (t.source === 'health') healthView();
     else if (t.source === 'contracts') staffContractsView();

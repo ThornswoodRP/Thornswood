@@ -139,8 +139,13 @@ const expression = C.readText + ';(' + (function (sources) {
   var reward=root.querySelector('input[aria-label="Tavern order gold"]'),mode=root.querySelector('select[aria-label="Tavern order reward scope"]');
   reward.value='25';mode.value='live';saves[1].click();
   yes('quest reward sends precise id, amount and scope',lines.includes('/questsettings pay cook-01 25 live'));
+  menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
+  menu.openTab('server-health');
+  yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
+  menu.setData({at:11,tabs:[],health:null});
+  yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
-  click('[data-tab=gameplay]');
+  menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');
   multiplier.value='3'; multiplier.dispatchEvent(new Event('input'));
   yes('staff editor flags an unsaved change',root.textContent.indexOf('1 unsaved')>=0);

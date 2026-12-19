@@ -334,6 +334,10 @@
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
   };
+  globalThis.__thornswoodIsCouncil = function (pid) {
+    var facts=globalThis.__thornswoodOwnRoleFacts(pid);
+    return !!(facts&&facts.roles.some(function(name){return /^(?:Owner|Co[- ]Owner)$/i.test(name)||/^Lead(?: |$)/i.test(name);}));
+  };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBookRoles = function (profileId) {
@@ -1091,6 +1095,8 @@
             if (typeof heard === 'function') {
               try { heard(); } catch (e) { note('the offices could not read the new roles: ' + e); }
             }
+            var menu=globalThis.__thornswoodServerMenu;
+            if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);

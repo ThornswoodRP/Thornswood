@@ -121,6 +121,14 @@ const reloadedJournals = rig(journalRig.files,true);
 yes('journal limits survive reload',reloadedJournals.box.__thornswoodSocial.SOCIAL.mostPages===45);
 jMenu.command(['save','journals',jMenu.state.session,'1','journal.characters=4001'], STAFF,ACTOR[STAFF],'Name2');
 yes('journal limits cannot exceed the validated transport size',journalRig.box.__thornswoodSocial.SOCIAL.pageChars===3200);
+const healthRig=rig();
+healthRig.box.__thornswoodIsCouncil=p=>p===ADMIN;
+healthRig.box.__thornswoodHealthSample={at:1234,cpu:5,rssMB:400,loop:{p50:4,p99:9,worst:40}};
+healthRig.box.mp.getUserByActor=()=>1;
+healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
+yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
+healthRig.box.__thornswoodIsCouncil=()=>false;
+yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
 let r0 = null;
 if (PROG && NEEDS && MENU) {
   try { r0 = rig(); } catch (e) { console.log('  (' + (e && e.stack || e) + ')'); }
