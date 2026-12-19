@@ -17,7 +17,8 @@
 //      tree is HEAD's, counts under the same rules, and is read before any
 //      pull request's own run; a run of another tree, of another workflow,
 //      of a fork, of a gate that ran less, or one that is not the queue's
-//      does not.
+//      does not. A queue run still going counts once every job those rules
+//      name has passed (#8973); one with any of them still running does not.
 //   2. build.yml asks first, on push only, on a light runner, with nothing
 //      but actions, contents and pull-requests read; the launcher job waits
 //      for it and builds when it found nothing; the note is the last step of
@@ -58,8 +59,8 @@ function github(o) {
   const get = async p => {
     asked.push(p);
     if (o.down) { throw new Error('GET answered 502'); }
-    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&status=success&per_page=50$/.exec(p);
-    if (m) { return { workflow_runs: o.groups || [] }; }
+    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&status=(success|in_progress)&per_page=50$/.exec(p);
+    if (m) { return { workflow_runs: (m[1] === 'success' ? o.groups : o.running) || [] }; }
     m = /^repos\/[^/]+\/[^/]+\/commits\/([0-9a-f]{40})\/pulls\?per_page=100$/.exec(p);
     if (m) { return m[1] === COMMIT ? (o.pulls || []) : []; }
     m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=pull_request&head_sha=([0-9a-f]{40})&per_page=100$/.exec(p);
@@ -231,7 +232,26 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40) })] }));
   yes('  so does one of another commit with HEAD\'s tree, if the queue lands a new commit: ' + r.why, r.run.endsWith('/31'));
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40), head_commit: { id: 'f'.repeat(40), tree_id: OTHER } })] }));
-  yes('  one of another commit and tree is not read at all: ' + r.why, r.run === '' && /no passed merge queue run/.test(r.why));
+  yes('  one of another commit and tree is not read at all: ' + r.why, r.run === '' && /no passed or running merge queue run/.test(r.why));
+  // #8973: the queue lands a group once its Build check result passes, and
+  // main's build can ask while that run is still writing its Gate report.
+  const going = queueWorld(32, { groups: [], running: [group(32, { status: 'in_progress', conclusion: null })] });
+  r = await ask(going);
+  yes('  a queue run of HEAD still going, every job these rules name passed, counts: ' + r.why, r.run.endsWith('/32') && /merge queue/.test(r.why));
+  const stillShare = queueWorld(32, { groups: [], running: [group(32, { status: 'in_progress', conclusion: null })] });
+  stillShare.jobs[32] = jobs(32, 'Launcher builds', 'success', 'success', shares((g, i) => i === 2 ? Object.assign(g, { conclusion: null }) : g));
+  r = await ask(stillShare);
+  yes('  but not while one of its gate shares is still running: ' + r.why, r.run === '' && /gate share 3 of 5 did not pass/.test(r.why));
+  const stillResult = queueWorld(32, { groups: [], running: [group(32, { status: 'in_progress', conclusion: null })] });
+  stillResult.jobs[32] = stillResult.jobs[32].map(x => x.name === T.RESULT ? Object.assign({}, x, { conclusion: null }) : x);
+  r = await ask(stillResult);
+  yes('  nor while its Build check result has not passed: ' + r.why, r.run === '' && /Build check result job did not pass/.test(r.why));
+  r = await ask(queueWorld(32, { groups: [], running: [group(32, { status: 'completed', conclusion: 'failure' })] }));
+  yes('  and a run that ended red between the two lists does not: ' + r.why, r.run === '' && /no passed or running merge queue run/.test(r.why));
+  const twice = queueWorld(32, { groups: [group(32)], running: [group(32, { status: 'in_progress' })] });
+  const gb = github(twice);
+  r = await T.find({ tree: TREE, commit: COMMIT, repo: REPO_NAME, get: gb, getText: gb });
+  yes('  a run in both lists is read once', r.run.endsWith('/32') && gb.asked.filter(p => /runs\/32\/jobs/.test(p)).length === 1);
   r = await ask(queueWorld(31, { logs: { 310: jobLog(OTHER) } }));
   yes('  one whose note names another tree does not: ' + r.why, r.run === '' && /another tree/.test(r.why));
   r = await ask(queueWorld(31, { groups: [group(31, { head_branch: 'main' })] }));

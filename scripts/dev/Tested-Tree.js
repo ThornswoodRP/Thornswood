@@ -65,6 +65,15 @@
 // log. A pull request's own run is still read after it, for a merge made
 // before the queue.
 //
+// A QUEUE RUN STILL GOING (#8973). The queue lands a group once its Build
+// check result passes, while the run's Gate report is still being written,
+// and main's build can ask before that run ends: on 13 Dec main's run
+// 49171116728 asked 19 seconds before the queue's run 49168687112 finished,
+// found no passed run, and ran all 15 jobs again. So the runs still in
+// progress are read beside the passed ones, and one counts under the same
+// rules: every job those rules name has to have passed already, and a job
+// still running is not a pass.
+//
 // WHY THE TREE IS ENOUGH. actions/checkout fetches one commit, so a check
 // sees the same files and no history on both builds; what differs is the
 // commit's own id, message and date, the branch name and the event, and no
@@ -167,9 +176,15 @@ async function find(o) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(String(o.repo || ''))) { return { run: '', why: 'no repository was given' }; }
   const whys = [];
   // A run of the merge queue (#5182) on this very commit, or on this tree.
-  const queued = await o.get('repos/' + o.repo + '/actions/workflows/' + WORKFLOW.split('/').pop() + '/runs?event=merge_group&status=success&per_page=50');
-  const groups = (queued && Array.isArray(queued.workflow_runs) ? queued.workflow_runs : []).filter(r => r &&
-    (r.head_sha === o.commit || (r.head_commit && r.head_commit.tree_id === o.tree))).sort((a, b) => b.id - a.id);
+  const listed = [];
+  for (const status of ['success', 'in_progress']) {
+    const queued = await o.get('repos/' + o.repo + '/actions/workflows/' + WORKFLOW.split('/').pop() + '/runs?event=merge_group&status=' + status + '&per_page=50');
+    for (const r of (queued && Array.isArray(queued.workflow_runs) ? queued.workflow_runs : [])) {
+      if (r && listed.every(x => x.id !== r.id)) { listed.push(r); }
+    }
+  }
+  const groups = listed.filter(r => (r.head_sha === o.commit || (r.head_commit && r.head_commit.tree_id === o.tree)) &&
+    (r.status === 'completed' ? r.conclusion === 'success' : true)).sort((a, b) => b.id - a.id);
   for (const r of groups) {
     const id = r.id;
     if (r.path !== WORKFLOW) { whys.push('run ' + id + ': not ' + WORKFLOW); continue; }
@@ -181,7 +196,7 @@ async function find(o) {
     if (got.tree) { return { run: String(r.html_url || ''), why: 'the merge queue\'s run ' + id + ' passed every check on this tree' }; }
     whys.push('run ' + id + ': ' + got.why);
   }
-  if (groups.length === 0) { whys.push('no passed merge queue run of this commit or tree'); }
+  if (groups.length === 0) { whys.push('no passed or running merge queue run of this commit or tree'); }
   const prs = await o.get('repos/' + o.repo + '/commits/' + o.commit + '/pulls?per_page=100');
   const merged = (Array.isArray(prs) ? prs : []).filter(p => p && p.merged_at && p.head && SHA.test(String(p.head.sha || '')) &&
     p.head.repo && p.head.repo.full_name === o.repo);
