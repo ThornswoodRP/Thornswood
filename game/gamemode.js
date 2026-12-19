@@ -7668,7 +7668,7 @@ const SHRINES = {
   'd987d:Skyrim.esm': { spell: 'fb999:Skyrim.esm', who: 'Stendarr' },
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
-  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal', tradition: 'daedric' },
   /*
     THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
     Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
@@ -7680,10 +7680,14 @@ const SHRINES = {
     another shrine's blessing or letting this one run out takes them off.
     OneHandedPowerMod is the engine's name for the value Fortify One-handed
     raises, "one-handed weapons do X% more damage".
+
+    tradition: the faction whose semester this shrine's window also offers
+    to its members (#8583, Patrick, 13 December): a Daedric prince's shrine
+    is the Daedric Cults' place, as the study desks are the College's.
   */
-  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
-  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
-  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -9836,7 +9840,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     } else {
       const prayers = globalThis.__thornswoodAskStaff;
       if (prayers && prayers.offerPrayer) {
-        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc); }
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc, SHRINES[baseDesc].tradition || ''); }
         catch (error) { log('could not offer shrine prayer:', error); }
       }
     }
@@ -17963,6 +17967,155 @@ log('gamemode loaded:',
   var SPELL_IDS = table('SPELL_IDS');
 
   /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
+    page: q-8583-spells A, three short lists of a tradition's own spells,
+    taken from spells already in the load order that the College's book does
+    not list; q-8583-daedric B, the Daedric list belongs to a Daedric Cults
+    faction with a Leader role. docs/systems/magic.md, "Magic outside the
+    College".
+
+    A tradition spell is learned under the same three gates as the book's
+    (a spell point, the rank in its school, a spell of that school one rank
+    down), and only by a member of that faction's book on J, which the
+    faction's Leader keeps. The College never teaches one, and dungeon loot
+    never drops their tomes (the loot block hands out only the Skyrim tomes
+    it lists).
+
+    Each spell is named here with the tome that teaches it, a form id desc
+    read out of the load order's records by Build-ItemNameTable
+    (game/gamemode-tables/ADMIN_ITEMS.json, "Spell Tome: <name>"). The spell
+    itself, its form id, school and rank, are read out of that tome's record
+    when the server first asks (setTraditionReader, from the spell tomes
+    block), the same reading a tome gets when somebody reads it, so no form
+    id here is typed from memory. A spell whose tome cannot be read is not
+    offered and not granted, and the log says which.
+
+    The names are the spells' own, the ones their tomes carry, because a
+    Dawnguard spell's record keeps its name in a string table the server does
+    not read. leader is the faction's Leader role in Discord (bot/factions.json
+    and Apply-Discord's faction_roles): the faction book on J that role owns
+    is the membership list.
+  */
+  var TRADITIONS = {
+    volkihar: {
+      name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
+      tomes: {
+        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
+        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
+        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
+        'Black Hand': 'a2725:Skyrim.esm',
+        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
+        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
+        'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Boneman': '45b0:Dawnguard.esm',
+        'Conjure Mistman': '45b1:Dawnguard.esm',
+        'Conjure Wrathman': '45b2:Dawnguard.esm'
+      }
+    },
+    forsworn: {
+      name: 'the Forsworn', leader: 'Forsworn Leader',
+      tomes: {
+        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
+        'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
+        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
+        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
+        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
+        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
+        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
+        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
+        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
+        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
+        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+      }
+    },
+    daedric: {
+      name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
+      tomes: {
+        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+      }
+    }
+  };
+
+  /*
+    tomeDesc -> { desc, school, rank } of the spell that tome teaches, or
+    null. The spell tomes block sets it, because it owns the record readers.
+    Each tome is read once, the first time a spell of it is asked about, and
+    the answer kept: the server's records are open before a person can ask.
+  */
+  var traditionReader = null;
+  var traditionRead = {};
+  function setTraditionReader(fn) {
+    traditionReader = (typeof fn === 'function') ? fn : null;
+    traditionRead = {};
+  }
+
+  /** The tradition key and the spell's own name for a name somebody gave, or null. */
+  function traditionName(name) {
+    var want = String(name || '').trim().toLowerCase();
+    if (!want) { return null; }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      var tomes = TRADITIONS[key].tomes;
+      for (var spell in tomes) {
+        if (own(tomes, spell) && spell.toLowerCase() === want) { return { tradition: key, name: spell }; }
+      }
+    }
+    return null;
+  }
+
+  /** A tradition spell as the rules want it, { name, school, rank, desc, tradition, tome }, or null. */
+  function traditionSpell(name) {
+    var t = traditionName(name);
+    if (!t) { return null; }
+    var tome = TRADITIONS[t.tradition].tomes[t.name];
+    if (!own(traditionRead, t.name)) {
+      if (!traditionReader) { return null; }
+      var got = null;
+      try { got = traditionReader(tome) || null; } catch (e) { got = null; }
+      if (!got || !got.desc || SCHOOLS.indexOf(got.school) === -1 || RANKS.indexOf(got.rank) === -1) { got = null; }
+      // A record never changes under a running server, so a tome read once,
+      // or found unreadable once, is answered from here after that.
+      traditionRead[t.name] = got;
+    }
+    var got2 = traditionRead[t.name];
+    if (!got2) { return null; }
+    var got = got2;
+    return { name: t.name, school: got.school, rank: got.rank, desc: got.desc, tradition: t.tradition, tome: tome };
+  }
+
+  /** Every spell of a tradition that could be read, in the order its list gives them. */
+  function traditionSpells(key) {
+    var out = [];
+    if (!own(TRADITIONS, key)) { return out; }
+    var tomes = TRADITIONS[key].tomes;
+    for (var spell in tomes) {
+      if (!own(tomes, spell)) { continue; }
+      var got = traditionSpell(spell);
+      if (got) { out.push(got); }
+    }
+    return out;
+  }
+
+  /** A member of that tradition, by the list of keys the caller read off the faction books. */
+  function memberOf(member, key) {
+    return Array.isArray(member) && member.indexOf(key) !== -1;
+  }
+
+  function notMember(spell) {
+    var r = no(spell.name + ' is a spell of ' + TRADITIONS[spell.tradition].name +
+               ', and only its members learn it');
+    r.notMember = true;
+    return r;
+  }
+
+  /*
     HOW MUCH WORK A RANK TAKES, AND WHAT A RANK GIVES. The tuning knob.
 
     THE RULEBOOK DOES NOT SET THESE. classes.md says rank comes from doing the
@@ -19241,7 +19394,8 @@ log('gamemode loaded:',
         }
       }
     }
-    return null;
+    // A tradition's own spell (#8583), when its tome can be read.
+    return traditionSpell(want);
   }
 
   /**
@@ -19252,12 +19406,11 @@ log('gamemode loaded:',
   function knowsRank(state, school, rank) {
     var s = state || fresh();
     var known = (s.spells && s.spells.known) || [];
-    var book = own(SPELLS, school) ? SPELLS[school] : {};
-    var names = (own(book, rank) && book[rank]) || [];
     for (var i = 0; i < known.length; i++) {
-      for (var j = 0; j < names.length; j++) {
-        if (known[i] === names[j]) { return true; }
-      }
+      // A tradition spell (#8583) is a spell of its school like any other,
+      // so it opens the rank above it in that school.
+      var spell = spellAt(known[i]);
+      if (spell && spell.school === school && spell.rank === rank) { return true; }
     }
     return false;
   }
@@ -19345,13 +19498,17 @@ log('gamemode loaded:',
         return MASTER_TOMES[key];
       }
     }
-    return '';
+    var t = traditionName(want);
+    return t ? TRADITIONS[t.tradition].tomes[t.name] : '';
   }
 
-  function pickSpell(state, name, holdsTome) {
+  function pickSpell(state, name, holdsTome, member) {
     var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    // A tradition's spell is its members' (#8583): member is the list of
+    // traditions whose faction book holds this character.
+    if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
 
     var mine = schoolsOf(s);
     if (!mine.length) {
@@ -19482,7 +19639,22 @@ log('gamemode loaded:',
         return spellAt(name);
       }
     }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      for (var spell in TRADITIONS[key].tomes) {
+        if (!own(TRADITIONS[key].tomes, spell)) { continue; }
+        var t = traditionSpell(spell);
+        if (t && String(t.desc).toLowerCase() === want) { return t; }
+      }
+    }
     return null;
+  }
+
+  /** The form id desc a spell is put on a character with: the book's (SPELL_IDS), or a tradition's, or ''. */
+  function spellDesc(name) {
+    if (own(SPELL_IDS, name) && SPELL_IDS[name]) { return String(SPELL_IDS[name]); }
+    var t = traditionSpell(name);
+    return t ? t.desc : '';
   }
 
   function word(key) { return String(key).charAt(0).toUpperCase() + String(key).slice(1); }
@@ -19525,7 +19697,7 @@ log('gamemode loaded:',
     three that stands in the way. A spell already in the book is a no with
     why 'you already know that one' and nothing missing.
   */
-  function learnFromTome(state, spell) {
+  function learnFromTome(state, spell, member) {
     if (!spell || !spell.name || SCHOOLS.indexOf(spell.school) === -1 || rankIndex(spell.rank) < 0) {
       return no('that tome\'s spell has no school and rank the rules can read');
     }
@@ -19537,6 +19709,7 @@ log('gamemode loaded:',
       off.offBook = true;
       return off;
     }
+    if (listed.tradition && !memberOf(member, listed.tradition)) { return notMember(listed); }
     var missing = tomeMissing(s, spell);
     if (missing.length) {
       var r = no('missing ' + missing.map(function (m) { return m.what; }).join(', '));
@@ -19561,7 +19734,9 @@ log('gamemode loaded:',
     var known = (s.spells && s.spells.known) || [];
     var keep = [], gone = [];
     for (var i = 0; i < known.length; i++) {
-      if (spellAt(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
+      // A tradition spell (#8583) stays by its name, so a record that could
+      // not be read this once never takes a learned spell back.
+      if (spellAt(known[i]) || traditionName(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
     }
     var out = yes(s);
     out.removed = gone;
@@ -19607,13 +19782,13 @@ log('gamemode loaded:',
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {
@@ -19860,7 +20035,9 @@ log('gamemode loaded:',
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
-    rankForLevel: rankForLevel, spellByDesc: spellByDesc,
+    rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
+    TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
+    traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
     study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,
@@ -46334,6 +46511,15 @@ return module.exports;
       var PKV = g.__thornswoodPerks;
       var perkClocks = (PKV && PKV.clocks && actorId) ? PKV.clocks(actorId, s) : null;
       if (perkClocks) { view.perkClocks = perkClocks; }
+      /*
+        Magic outside the College (#8583): each tradition this character's
+        faction books hold them in, with its spells, for the spell book page.
+        The college block owns the reading and loads after this one.
+      */
+      var CO = g.__thornswoodCollege;
+      var trad = (CO && CO.traditionView && CO.traditionsOf && actorId)
+        ? CO.traditionView(CO.traditionsOf(actorId)) : null;
+      if (trad) { view.traditions = trad; }
       // Masters and apprentices (#1634): see apprenticeView.
       var taughtView = apprenticeView(actorId, s);
       if (taughtView) { view.apprentice = taughtView; }
@@ -46849,8 +47035,10 @@ return module.exports;
     // hasOwnProperty, not a bare lookup: a spell called 'constructor' would
     // otherwise find something on Object.prototype and hand a function to
     // Papyrus as a form id.
-    var desc = Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name)
-      ? P.SPELL_IDS[name] : null;
+    // The book's id (SPELL_IDS), or a tradition spell's read off its tome
+    // (#8583).
+    var desc = P.spellDesc ? (P.spellDesc(name) || null)
+      : (Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name) ? P.SPELL_IDS[name] : null);
     if (!desc) {
       clog('no form id for', name, 'yet, so it is known and not granted');
       return false;
@@ -47688,8 +47876,21 @@ return module.exports;
           }
           holdsTome = held > 0;
         }
-        r = P.pickSpell(s, wanted, holdsTome);
-        if (r.ok && bookWanted && bookWanted.rank === 'master') {
+        // The traditions this character's faction books hold them in (#8583).
+        var collegeBlock = g.__thornswoodCollege;
+        var member = (collegeBlock && collegeBlock.traditionsOf) ? collegeBlock.traditionsOf(actorId) : [];
+        // A faction's place teaches its spells (#8583, A on q-8583-teachers):
+        // standing there, a master spell of its list needs no tome.
+        var placeTeaches = false;
+        if (!holdsTome && bookWanted && bookWanted.tradition) {
+          var placeBlock = g.__thornswoodAskStaff;
+          try {
+            placeTeaches = !!(placeBlock && placeBlock.atFactionPlace &&
+                              placeBlock.atFactionPlace(actorId, bookWanted.tradition));
+          } catch (ePlace) { placeTeaches = false; }
+        }
+        r = P.pickSpell(s, wanted, holdsTome || placeTeaches, member);
+        if (r.ok && bookWanted && bookWanted.rank === 'master' && !placeTeaches) {
           var spentTome = false;
           try {
             spentTome = !!(typeof takeItemById === 'function' &&
@@ -50711,7 +50912,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       return enchNote ? { refused: false, line: 'You know ' + spell.name + ' already.' + enchNote } : null;
     }
 
-    var r = P.learnFromTome(s, spell);
+    var r = P.learnFromTome(s, spell, traditionsOf(actorId));
     if (!r.ok) {
       tlog(Number(actorId).toString(16), 'was refused', spell.name, spell.desc + ':', r.why);
       if (outsider) {
@@ -50759,11 +50960,50 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   }
 
   /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). The spell a tradition's tome teaches,
+    for the rules' TRADITIONS list: { desc, school, rank } read out of the
+    tome's BOOK record and its SPEL record, the same reading tomeSpell gives
+    a tome somebody reads, or null. Kept apart from tomeSpell because that
+    one asks the rules for the spell by its desc, and the rules ask this.
+    A tome that cannot be read is said once in the log.
+  */
+  var traditionMissed = {};
+  function readTradition(tomeDesc) {
+    var id = 0;
+    try { id = Number(mp.getIdFromDesc(String(tomeDesc))) || 0; } catch (e) { id = 0; }
+    var book = lookup(id);
+    var data = field(book, 'DATA');
+    var out = null;
+    if (book && book.record && String(book.record.type) === 'BOOK' && data && (data[0] & TEACHES_SPELL)) {
+      var spellId = globalOf(book, u32(data, 4));
+      var desc = '';
+      try { desc = String(mp.getDescFromId(spellId) || ''); } catch (e) { desc = ''; }
+      var res = lookup(spellId);
+      var sr = res ? schoolAndRank(g.__thornswoodProgression, res) : null;
+      if (desc && sr && sr.school && sr.rank) { out = { desc: desc, school: sr.school, rank: sr.rank }; }
+    }
+    if (!out && !traditionMissed[tomeDesc]) {
+      traditionMissed[tomeDesc] = true;
+      tlog('could not read the spell of the tradition tome', tomeDesc + ', so it is not offered');
+    }
+    return out;
+  }
+  if (g.__thornswoodProgression && g.__thornswoodProgression.setTraditionReader) {
+    g.__thornswoodProgression.setTraditionReader(readTradition);
+  }
+
+  /** The traditions this reader belongs to (#8583), from the college block's reading of the faction books. */
+  function traditionsOf(actorId) {
+    var college = g.__thornswoodCollege;
+    try { return (college && college.traditionsOf) ? college.traditionsOf(actorId) : []; } catch (e) { return []; }
+  }
+
+  /*
     The record readers, for the college block (#1387): what kind of spell is
     on a character, and whether a spell raises the dead.
   */
   g.__thornswoodTomes = {
-    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf,
+    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf, readTradition: readTradition,
     schoolAndRank: function (spellRes) { return schoolAndRank(g.__thornswoodProgression, spellRes); },
     record: { lookup: lookup, field: field, fieldsOf: fieldsOf, u32: u32, globalOf: globalOf }
   };
@@ -50949,6 +51189,37 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return r.line;
   }
 
+  /*
+    A FACTION'S SEMESTER (#8583, Patrick, 13 December, A and B on
+    q-8583-teachers, B on q-8583-daedric). A member of a faction with its own
+    spell list takes a semester at that faction's place instead of the
+    College's desk: the same points, the same 24 hours, and the one clock,
+    so nobody takes both. The Daedric Cults' place is a Daedric shrine
+    (scripted-activators.ts SHRINES, tradition), offered in the shrine's
+    window. Answers the line for the chat; a refusal changes nothing.
+  */
+  function traditionStudy(actorId, key, where) {
+    var t = P.TRADITIONS[key];
+    if (!t) { return null; }
+    var C = char();
+    if (!C || !C.stateOf || !C.writeState) { return 'Magic is not running on this server right now.'; }
+    if (traditionsOf(actorId).indexOf(key) === -1) {
+      return 'No: only members of ' + t.name + ' study here.';
+    }
+    var r = P.study(C.stateOf(actorId), now(), t.name);
+    if (!r.ok) { return 'No: ' + r.why + '.'; }
+    var left = P.spellPoints(r.state);
+    var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
+    return 'A semester with ' + t.name + ', ' + where + ': ' + got +
+      (r.school ? ', for a Novice spell of ' + r.school.charAt(0).toUpperCase() + r.school.slice(1) + ' from its tome' : '') +
+      '. ' + (left ? 'You have ' + left + ' to spend.'
+                   : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
+      ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
   /** What the College page on K draws, or null for somebody magic is not open to. */
   function view(s) {
     if (!s) { return null; }
@@ -50987,10 +51258,55 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return out;
   }
 
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583): which traditions somebody belongs to.
+    A tradition is a faction (P.TRADITIONS, leader its Leader role), and its
+    members are the people in the faction book that role owns on J, which
+    its Leader keeps (docs/systems/factions.md). The books block holds them
+    by profile id; an empty list when it is not running.
+  */
+  function traditionsOf(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    return pid > 0 ? traditionsOfProfile(pid) : [];
+  }
+  function traditionsOfProfile(pid) {
+    var B = g.__thornswoodBooks;
+    var roles = [];
+    try { roles = (B && B.factionsOf) ? B.factionsOf(pid) : []; } catch (e) { roles = []; }
+    var out = [];
+    for (var key in P.TRADITIONS) {
+      if (own(P.TRADITIONS, key) && roles.indexOf(P.TRADITIONS[key].leader) !== -1) { out.push(key); }
+    }
+    return out;
+  }
+
+  /*
+    What the spell book page on K draws for a tradition (#8583): one entry
+    per tradition this character is in, with its spells that could be read,
+    or null for somebody in none.
+      [ { key, name, spells: [ { name, school, rank } ] } ]
+  */
+  function traditionView(member) {
+    if (!member || !member.length) { return null; }
+    var out = [];
+    for (var i = 0; i < member.length; i++) {
+      var t = P.TRADITIONS[member[i]];
+      if (!t) { continue; }
+      var spells = P.traditionSpells(member[i]).map(function (sp) {
+        return { name: sp.name, school: sp.school, rank: sp.rank };
+      });
+      out.push({ key: member[i], name: t.name, spells: spells });
+    }
+    return out.length ? out : null;
+  }
+
   /** True when this spell on this character is one the book does not grant. */
   function offBook(s, desc, kind) {
     if (!kind || kind.type !== SPELL_TYPE || !kind.school) { return false; }
-    if (P.spellByDesc(desc)) { return false; }
+    var listed = P.spellByDesc(desc);
+    // A tradition's spell (#8583) is granted only to somebody who learned it.
+    if (listed) { return !!listed.tradition && !P.knowsSpell(s, listed.name); }
     if (P.staffKnown && P.staffKnown(s).indexOf(desc) !== -1) { return false; }
     if (typeof INSTRUMENT_SPELL !== 'undefined' && String(INSTRUMENT_SPELL).toLowerCase() === String(desc).toLowerCase()) { return false; }
     return true;
@@ -51472,6 +51788,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
+    traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,
@@ -53992,6 +54310,17 @@ function thornswoodBooks(env) {
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
+    // The Leader roles of the faction books this profile is a member of
+    // (#8583), read without copying the store: magic outside the College
+    // asks it whenever K is drawn.
+    factionsOf: function (pid) {
+      var out = [];
+      if (!active) { return out; }
+      for (var i = 0; i < store.length; i++) {
+        if (store[i].kind === 'faction' && store[i].leader && memberOf(store[i], pid)) { out.push(String(store[i].leader)); }
+      }
+      return out;
+    },
     guildPrice: guildPrice,
     catalog: catalog,
     rewardPrice: rewardPrice,
@@ -54123,7 +54452,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem', '/shrine-prayer', '/shrine-blessing',
+               '/problem', '/shrine-prayer', '/shrine-blessing', '/shrine-study',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -56926,10 +57255,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && word === '/shrine-blessing') {
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
         prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
       } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
@@ -75110,7 +75441,8 @@ module.exports = {
     prayerAt = Math.max(Date.now(), prayerAt + 1);
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
-      choice: draft.choice || '', result: result || '', at: prayerAt
+      choice: draft.choice || '', result: result || '', at: prayerAt,
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
     });
   }
 
@@ -75129,7 +75461,22 @@ module.exports = {
   if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
   g.__thornswoodShrineVisitTimer = null;
 
-  function offerPrayer(actorId, shrine, deity, baseDesc) {
+  /*
+    The faction semester a shrine's window offers (#8583): the faction's name
+    when this shrine is that faction's place and the visitor is one of its
+    members, '' otherwise. Asked at each press, so a member taken in or put
+    out since the last visit sees it the next time.
+  */
+  function studyOffered(actorId, tradition) {
+    const CO = g.__thornswoodCollege;
+    const P = g.__thornswoodProgression;
+    if (!tradition || !CO || !CO.traditionsOf || !P || !P.TRADITIONS || !P.TRADITIONS[tradition]) return '';
+    let member = [];
+    try { member = CO.traditionsOf(actorId); } catch (e) { member = []; }
+    return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
+  }
+
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -75147,6 +75494,8 @@ module.exports = {
     } else {
       draft.until = now + prayerLifetime;
     }
+    draft.tradition = tradition || '';
+    draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
   }
@@ -75171,6 +75520,42 @@ module.exports = {
     showPrayer(actorId, draft, draft.result);
   }
 
+  /*
+    The faction's semester at its shrine (#8583). Beside the blessing and the
+    prayer, not instead of one: a semester keeps its own 24-hour clock, the
+    one the College's desks share. Once a visit.
+  */
+  function studyAtShrine(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.studied) return;
+    draft.study = studyOffered(actorId, draft.tradition);
+    const CO = g.__thornswoodCollege;
+    if (!draft.study || !CO || !CO.traditionStudy) {
+      toProfile(profileId, 'Nobody studies at this shrine.');
+      return;
+    }
+    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    if (!line) return;
+    toProfile(profileId, line);
+    draft.studyLine = line;
+    draft.studied = line.indexOf('No: ') !== 0;
+    showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    Is this character, a member of this faction, standing at a place of the
+    faction's with its window open (#8583)? The place teaches the faction's spells: a master spell of
+    the faction's list is learned there without its tome (character.ts, the
+    spell pick).
+  */
+  function atFactionPlace(actorId, tradition) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    return !!(tradition && draft && visits.get(draft.shrine) === draft && draft.tradition === tradition &&
+              draft.until > Date.now() && withinResourceReach(actorId, draft.shrine) &&
+              studyOffered(actorId, tradition));
+  }
+
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
     if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
@@ -75193,7 +75578,7 @@ module.exports = {
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();
