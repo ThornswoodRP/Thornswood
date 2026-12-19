@@ -63,7 +63,7 @@ namespace Thornswood
         /// <summary>The install folder once it is installed; null when closed without one.</summary>
         public Task<string> Done { get { return done.Task; } }
 
-        TextBlock txtBody, txtRoot, txtEarlier, txtRoom, txtSkyrim, txtOwn, txtStat, stepTitle, readySummary;
+        TextBlock intro, txtBody, txtRoot, txtEarlier, txtRoom, txtSkyrim, txtOwn, txtStat, stepTitle, readySummary;
         TextBlock[] stepNames;
         Border[] seals;
         WrapPanel driveRow;
@@ -441,7 +441,8 @@ namespace Thornswood
                 IsVisible = false,
             };
             body.Children.Add(txtBody);
-            body.Children.Add(new TextBlock { Text = "This puts Thornswood's own content on your PC. With its own Skyrim folder selected, your Steam copy is left as it is, for you to play and mod however you like.", Foreground = B("Muted"), FontSize = S(12), TextWrapping = TextWrapping.Wrap });
+            intro = new TextBlock { Text = "Thornswood will install its content on your PC.", Foreground = B("Muted"), FontSize = S(12), TextWrapping = TextWrapping.Wrap };
+            body.Children.Add(intro);
 
             // Install to: the folder, Another folder, the drive buttons, and
             // the lines on Skyrim's drive and the room.
@@ -1084,7 +1085,7 @@ namespace Thornswood
         {
             finished = false;
             SetStage(Stage.Choices);
-            rootBox.IsVisible = ownBox.IsVisible = true;
+            rootBox.IsVisible = ownBox.IsVisible = intro.IsVisible = true;
             readyPanel.IsVisible = followUp.IsVisible = false;
             txtBody.IsVisible = txtLog.IsVisible = bar.IsVisible = btnLog.IsVisible = btnCopyLog.IsVisible = btnSendLog.IsVisible = false;
             txtStat.Text = "";
@@ -1103,7 +1104,7 @@ namespace Thornswood
         void ShowReady()
         {
             SetStage(Stage.Ready);
-            rootBox.IsVisible = ownBox.IsVisible = false;
+            rootBox.IsVisible = ownBox.IsVisible = intro.IsVisible = false;
             readyPanel.IsVisible = true;
             readySummary.Text = installRoot + "\n" + (chkOwn.IsChecked == true ? "Thornswood's own Skyrim folder" : "Steam Skyrim folder") + "\n" + txtRoom.Text;
             btnGo.Content = "Install";
@@ -1374,6 +1375,7 @@ namespace Thornswood
         void ShowInstalling()
         {
             SetStage(Stage.Installing);
+            intro.IsVisible = false;
             rootBox.IsVisible = false;
             ownBox.IsVisible = false;
             readyPanel.IsVisible = followUp.IsVisible = false;
@@ -1386,7 +1388,7 @@ namespace Thornswood
             middle.RowDefinitions[1].Height = GridLength.Auto;
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Installing. You can follow the progress below.";
+            txtBody.Text = "Installing";
             btnLog.Focus(NavigationMethod.Tab);
         }
 
@@ -1543,6 +1545,8 @@ namespace Thornswood
                 txtLog.Text = (txtLog.Text ?? "") + s + "\n";
                 txtLog.CaretIndex = txtLog.Text.Length;
                 if (t.Trim('-').Length > 0 && stage == Stage.Installing && !finished) txtStat.Text = t;
+                if (txtLog.IsVisible && stage == Stage.Installing && (Height < 620 || look.TextScale > 1.5))
+                    Dispatcher.UIThread.Post(() => { if (txtLog.IsVisible) ShowFocused(txtLog); }, DispatcherPriority.Background);
             });
         }
 
