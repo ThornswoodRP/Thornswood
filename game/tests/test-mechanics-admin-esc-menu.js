@@ -395,10 +395,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0);
+      { now: () => now }, 0, () => {}, [], []);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;
