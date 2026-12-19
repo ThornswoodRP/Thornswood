@@ -2755,11 +2755,62 @@
   }
 
   /*
+    THE LOCKS THIS FILE KEEPS, AND THE SERVER'S (#9062). The server keeps
+    every lock in the world for everybody: a lock one person picks is open
+    for all, and stays open over a restart (MpObjectReference::HasLock in
+    the engine). A claimed building's doors and the jails' cell doors lock
+    per person here instead (shutFor, cellLists and the lock script), which
+    one shared lock cannot do, so the server is told to leave those to this
+    file (lockHeldByGamemode): it then tells no game about their lock,
+    refuses no press for it and opens it for nobody. A building whose claim
+    ends gives its doors back, with the lock the server kept for them. Not
+    saved by the server, so said again at every start, and after every
+    change to the claims, which is when pushAll runs.
+  */
+  var lockHeld = {};
+  function holdLocks() {
+    var want = {};
+    var add = function (desc) {
+      var id = idOf(desc);
+      if (id) { want[id] = desc; }
+    };
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
+      var doors = doorsOf(b);
+      for (var i = 0; i < doors.length; i++) { add(doors[i]); }
+    }
+    for (var d in JAIL_DOOR) {
+      if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) { add(d); }
+    }
+    var turn = function (id, on) {
+      try {
+        mp.set(Number(id), 'lockHeldByGamemode', on);
+        return true;
+      } catch (e) {
+        plog('could not', on ? 'hold' : 'let go of', 'the lock of', (want[id] || id), e);
+        return false;
+      }
+    };
+    for (var w in want) {
+      if (Object.prototype.hasOwnProperty.call(want, w) && !lockHeld[w] && turn(w, true)) {
+        lockHeld[w] = true;
+      }
+    }
+    for (var h in lockHeld) {
+      if (Object.prototype.hasOwnProperty.call(lockHeld, h) && !Object.prototype.hasOwnProperty.call(want, h) &&
+          turn(h, false)) {
+        delete lockHeld[h];
+      }
+    }
+  }
+
+  /*
     Tell everybody, because one person locking a door changes what every other
     person in the world sees. Done on a change rather than on a tick: a lock is
     changed a handful of times a day and there is nothing to poll for.
   */
   function pushAll() {
+    holdLocks();
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
     for (var i = 0; i < online.length; i++) {
@@ -10670,6 +10721,7 @@
   rolesRead();
 
   ready();
+  holdLocks();
   g.__thornswoodProperty = {
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,

@@ -128,7 +128,11 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
-  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds'];
+  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // #9062: IsLockedBinding and LockHeldByGamemodeBinding, booleans
+  // (NapiHelper::ExtractBoolean). The hold is kept in the server's memory
+  // only (MpObjectReference::SetLockHeldByGamemode).
+  'isLocked', 'lockHeldByGamemode'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -677,6 +681,8 @@ function world(opts) {
         // persisted custom flag. Reloading an actor cannot inherit the grant.
         case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
+        case 'isLocked': return !!row.isLocked;
+        case 'lockHeldByGamemode': return !!row.lockHeldByGamemode;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
@@ -699,6 +705,10 @@ function world(opts) {
         return;
       }
       switch (k) {
+        case 'isLocked': case 'lockHeldByGamemode':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row[k] = v;
+          return;
         case 'isGodMode':
           // SetGodMode and NapiHelper::ExtractBoolean refuse malformed input
           // and enabling protection on the dead, rather than coercing either.
@@ -1335,7 +1345,8 @@ function world(opts) {
   w.restart = function () {
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
     // valueAdds is kept in the server's memory only (#8416).
-    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
+    // So is the gamemode's hold on a lock (#9062).
+    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; delete row.lockHeldByGamemode; }
     const was = online.slice();
     online = [];
     boot();
