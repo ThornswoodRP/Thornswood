@@ -226,6 +226,7 @@ is written as typed.
 | `/shrine-blessing <visit>` | Take blessing in the shrine panel | Grants the shrine's usual benefit as the choice for that visit | `teleport.ts`, then `asking-staff.ts` |
 | `/shrine-prayer <draft> <prayer>` | Send prayer in the shrine panel | Saves an in-character prayer for the Aetherials while the character is near the shrine | `teleport.ts`, then `asking-staff.ts` |
 | `/problem <what went wrong>` | Send under Report a problem on the help panel (#3155) | A problem for the board: the site takes it with where you are and the open launcher session, and the bot files it as an issue | `gamemode.js:if (word === '/problem') {`, then the asking staff block's `ask` |
+| `/jailoffice <lock\|unlock> <cell-id>` | Office jail panel for the character holding the Guard role in that hold, within local reach | Turns the selected jail cell lock with a fifteen-minute guard lock period | `lockCell` in the property block |
 | `/dropbox open` | E on a hold's drop box (#2298) | Open the box's panel, filtered for who opened it | `dropboxCmd` in the property block |
 | `/stall open <id>` | X at a market stall (#3160) | Open that stall's panel, for who opened it | `command` in the market stalls block |
 | `/ride e <id>`, `/merchant e <id>` | E on a driver or a trader | Which one was pressed | `gamemode.js:if (word === '/ride') {`, `gamemode.js:if (word === '/merchant') {` |
