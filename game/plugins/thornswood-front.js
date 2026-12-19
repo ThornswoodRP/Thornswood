@@ -10409,7 +10409,7 @@
     if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
-    if (menuTabKeyPress(e)) return;
+    if (typeof menuTabKeyPress === 'function' && menuTabKeyPress(e)) return;
 
     /*
       The skills panel. Not while the chat has the keyboard, because the key

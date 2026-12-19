@@ -44,7 +44,7 @@ yes('the numbers are all found (page ' + pageChars + ', title ' + titleCut + ', 
 yes('the panel holds a page to the server\'s pageChars', panelPage === pageChars);
 yes('the panel holds a title to the server\'s title cut', panelTitle === titleCut);
 yes('the text box and the title box carry those maxlengths',
-    /'-text"[^>]*maxlength="' \+ PAGE_CHARS \+ '"/.test(journal) && /'-ptitle"[^>]*maxlength="' \+ TITLE_CHARS \+ '"/.test(journal));
+    /'-text"[^>]*maxlength="' \+ pageLimit\(\) \+ '"/.test(journal) && /'-ptitle"[^>]*maxlength="' \+ TITLE_CHARS \+ '"/.test(journal));
 
 // The longest line Save can send: the ids the server makes, the longest title, a page of all newlines.
 const jid = 'j' + (Math.pow(36, 9) - 1).toString(36) + (999).toString(36);
@@ -90,8 +90,8 @@ if (wp) {
 // The panel refuses before sending.
 const save = /if \(verb === 'save'\) \{([\s\S]*?)\n    \}/.exec(journal);
 yes('Save checks the length and tells the footer before it sends',
-    !!save && /raw\.length > PAGE_CHARS/.test(save[1]) && /-foot/.test(save[1]) &&
-    save[1].indexOf('raw.length > PAGE_CHARS') < save[1].indexOf('net('));
+    !!save && /raw\.length > pageLimit\(\)/.test(save[1]) && /-foot/.test(save[1]) &&
+    save[1].indexOf('raw.length > pageLimit()') < save[1].indexOf('net('));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
