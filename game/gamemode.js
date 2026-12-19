@@ -13815,6 +13815,7 @@ log('gamemode loaded:',
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;
+  globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);
@@ -18741,6 +18742,24 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) { return Math.min(1000000, changeCount(state,kind) * 5); }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    next.points = (Number(next.points)||0)-cost;
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -19847,7 +19866,7 @@ log('gamemode loaded:',
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
@@ -24527,7 +24546,7 @@ module.exports = {
   function save(durable) {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees,
         owing: owing, storage: storage };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
@@ -24992,14 +25011,17 @@ module.exports = {
     offices say who holds an office, and they are not written back.
   */
   function loadLaw() {
-    var out = { cells: {}, held: {} };
+    var out = { cells: {}, held: {}, cellTimes:{} };
     var raw = lawRead.doc;
     if (!raw) { return out; }
     var dropped = 0;
     var cs = (raw && raw.cells && typeof raw.cells === 'object') ? raw.cells : {};
     for (var d in cs) {
       if (!Object.prototype.hasOwnProperty.call(cs, d)) { continue; }
-      if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) { out.cells[d] = cs[d] === true; }
+      if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
+        out.cells[d] = cs[d] === true;
+        var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
+      }
       else { dropped++; }
     }
     // Which character of an account holds each office (#2551). The ten
@@ -25033,7 +25055,7 @@ module.exports = {
 
   function saveLaw() {
     try {
-      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held }, null, 1), lawRead);
+      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held,cellTimes:law.cellTimes||{} }, null, 1), lawRead);
       return true;
     } catch (e) {
       plog('law: could not write the register:', e);
@@ -25307,11 +25329,14 @@ module.exports = {
     locked at its door: /lock or /unlock with the door's id, which nobody is
     told to type. Only a guard of the jail's hold.
   */
-  function lockCell(actorId, profileId, toProfile, on, doorDesc) {
+  function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
     var v = null;
     try { v = mp.get(actorId, DOOR_PROPERTY); } catch (e) { v = null; }
-    if (!hold || !v || typeof v !== 'object' || String(v.door || '') !== doorDesc ||
+    if(fromOffice){
+      var distance=distanceTo(actorId,idOf(doorDesc));
+      if(distance<0||distance>1050){toProfile(profileId,'Too far. Stand within 15 m of that cell.');return true;}
+    }else if (!hold || !v || typeof v !== 'object' || String(v.door || '') !== doorDesc ||
         (Date.now() - (Number(v.at) || 0)) > DOOR_MEMORY_MS) {
       toProfile(profileId, 'Open the cell door you mean first.');
       return true;
@@ -25327,8 +25352,12 @@ module.exports = {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
-    saveLaw();
+    var had=Object.prototype.hasOwnProperty.call(law.cells,doorDesc),prior=law.cells[doorDesc];
+    law.cellTimes=law.cellTimes||{};var priorTime=law.cellTimes[doorDesc];
+    law.cells[doorDesc]=!!on;
+    if(on)law.cellTimes[doorDesc]=Date.now();else delete law.cellTimes[doorDesc];
+    if(saveLaw()===false){if(had)law.cells[doorDesc]=prior;else delete law.cells[doorDesc];if(priorTime)law.cellTimes[doorDesc]=priorTime;else delete law.cellTimes[doorDesc];toProfile(profileId,'Could not save the cell lock.');return true;}
+
     pushAll();
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
@@ -27967,6 +27996,11 @@ module.exports = {
   var GOLD_ID = 0x0000000F;
   var NOTICE_FEE = 20;
   var JOB_FEE = 30;
+  var boardFees = loadPart('boardFees', {});
+  function boardFee(hold, type, fallback) {
+    var value = boardFees[hold] && boardFees[hold][type];
+    return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+  }
   /*
     A POST HAS A TITLE AND A BODY (#2554). Patrick, 15 Oct: "the Jobs and
     Notices need a title and a body", the title up to 60 characters and the
@@ -28266,22 +28300,42 @@ module.exports = {
     somebody who is not an officer is sent their own rows and nothing else,
     and never the box's total.
   */
+  function boxRecipient(it, actorId, profileId) {
+    // Only a bound character can collect a named delivery. Older name-only
+    // deliveries remain available through the steward, who can identify them.
+    return Number(it.forPid) > 0 && Number(it.forPid) === Number(profileId);
+  }
+
+  function boxAllowed(it, actorId, profileId, hold) {
+    var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
+    if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
+    if (own || boxRecipient(it, actorId, profileId)) { return true; }
+    if (isStewardOf(profileId, hold)) { return true; }
+    var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
+    return rent && isCourtOf(profileId, hold);
+  }
+
   function boxView(actorId, profileId, hold, said, withRecords) {
     var d = dropboxOf(hold);
     var officer = boxOfficer(hold, profileId);
+    var steward = isStewardOf(profileId, hold);
     var rows = [];
     var mineGold = 0;
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
       var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
-      allGold += gold;
       var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
       if (mine) { mineGold += gold; }
-      if (!mine && !officer) { continue; }
+      if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
+      var countVisible = Number(it.count) || 0;
+      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+        countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
+      }
+      if (gold) allGold += countVisible;
       rows.push({ n: it.n, who: it.name || 'somebody', what: it.what || 'something',
-                  count: Number(it.count) || 0, at: Number(it.at) || 0, forName: it.forName || '',
-                  kind: it.kind || '', mine: mine, gold: !!gold });
+                  count: countVisible, at: Number(it.at) || 0, forName: it.forName || '',
+                  kind: it.kind || '', mine: mine, forYou: boxRecipient(it, actorId, profileId), gold: !!gold, rent: Array.isArray(it.rent) && it.rent.length > 0 });
     }
     var pack = [];
     var packGold = 0;
@@ -28295,14 +28349,17 @@ module.exports = {
       if (e.worn || e.wornLeft) { continue; }
       pack.push({ slot: p, what: itemName(e), count: Number(e.count) || 0 });
     }
+    var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
+      return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
+    }).map(function (x) { return { index: x.index + 1, from: x.n.name, at: x.n.at }; });
     var view = {
       open: true, hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold,
-      officer: officer, rows: rows, mineGold: mineGold, packGold: packGold, pack: pack,
+      officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
       said: said || ''
     };
     if (officer) {
       view.allGold = allGold;
-      if (withRecords) {
+      if (withRecords && steward) {
         var recs = [];
         for (var r = d.log.length - 1; r >= 0 && recs.length < BOX_RECORDS_SHOWN; r--) {
           var l = d.log[r];
@@ -28406,6 +28463,14 @@ module.exports = {
     if (e.worn || e.wornLeft) { return 'Take it off first.'; }
     var n = Math.floor(Number(count));
     if (!(n > 0) || n > (Number(e.count) || 0)) { return 'You do not have that many.'; }
+    var toPid = 0;
+    var social = g.__thornswoodSocial;
+    if (social && social.findPerson) {
+      var recipient = social.findPerson(to);
+      if (recipient && recipient.actorId && String(characterName(recipient.actorId)).toLowerCase() === to.toLowerCase()) {
+        toPid = profileOf(recipient.actorId);
+      }
+    }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
       var it = list[at];
@@ -28417,8 +28482,10 @@ module.exports = {
       kept.count = n;
       it.count = (Number(it.count) || 0) - n;
       if (it.count <= 0) { list.splice(at, 1); }
-      return { entries: list, taken: [kept] };
-    }, 'box-left', { hold: hold, to: to, who: characterName(actorId) });
+      var fee = goldCut(20, 'Leaving something costs 20 gold.')(list);
+      if (typeof fee === 'string') { return fee; }
+      return { entries: fee.entries, taken: [kept].concat(fee.taken) };
+    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: 20, who: characterName(actorId) });
     if (r.why) { return r.why; }
     return r.line || 'It goes in the box for ' + to + ' once your pack is saved, in a moment.';
   }
@@ -28436,8 +28503,9 @@ module.exports = {
     }
     var d = dropboxOf(hold);
     var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
-                 count: n, what: what, entry: kept, forName: to, at: Date.now() };
+                 count: n, what: what, entry: kept, forName: to, forPid: Number(row.data.toPid) || 0, at: Date.now() };
     d.items.push(item);
+    if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
                    what: what, count: n, forName: to });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
@@ -28492,12 +28560,22 @@ module.exports = {
     if (at < 0) { return 'That is not in the box.'; }
     var it = d.items[at];
     var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
-    if (!own && !boxOfficer(hold, profileId)) {
-      return 'That is not yours to take. Only what you put in, unless you are one of this hold\'s officers.';
+    if (!boxAllowed(it, actorId, profileId, hold)) {
+      return 'That is not yours to take.';
     }
     var have = Number(it.count) || 0;
     var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
+    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+      var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
+      if (count === undefined || count === null || count === '') n = rentAvailable;
+      if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
+    }
+    var beforeBox=JSON.parse(JSON.stringify(d)), beforeOwing=JSON.parse(JSON.stringify(owing)), beforeClaims={}, beforeArrears={};
+    (it.rent||[]).forEach(function(row){
+      if(claims[row.building])beforeClaims[row.building]=JSON.parse(JSON.stringify(claims[row.building]));
+      beforeArrears[row.building]=Object.prototype.hasOwnProperty.call(arrears,row.building)?JSON.parse(JSON.stringify(arrears[row.building])):null;
+    });
     // Owed to them in the register, with the row down by the same, in one
     // write; the pack takes it from there once its own save says so (#4258).
     var give = boxGold(it.baseId) ? { baseId: GOLD_ID }
@@ -28505,6 +28583,11 @@ module.exports = {
     give.count = n;
     if (!owe(profileId, give, '')) { return 'The server cannot tell who you are right now. Nothing was taken.'; }
     var back = 0;
+    if (!own && Array.isArray(it.rent)) {
+      var rentLeft = n;
+      it.rent.forEach(function (r) { var part = Math.min(rentLeft, Number(r.amount) || 0); r.amount -= part; rentLeft -= part; });
+      it.rent = it.rent.filter(function (r) { return r.amount > 0; });
+    }
     if (own && Array.isArray(it.rent)) {
       /*
         The rent this gold paid, owed again, newest place first, never more
@@ -28539,7 +28622,12 @@ module.exports = {
     boxLog(hold, { act: 'out', n: it.n, who: profileId, whoName: who, by: it.by, byName: it.name || '',
                    what: it.what || '', count: n, forName: it.forName || '',
                    note: back ? back + ' of it rent, owed again' : '' });
-    save();
+    if(!save(true)){
+      dropbox[hold]=beforeBox;owing=beforeOwing;
+      Object.keys(beforeClaims).forEach(function(key){claims[key]=beforeClaims[key];});
+      Object.keys(beforeArrears).forEach(function(key){if(beforeArrears[key]===null)delete arrears[key];else arrears[key]=beforeArrears[key];});
+      return 'The box could not be saved. Nothing was taken.';
+    }
     plog(who, '(profile ' + profileId + ') took', n, it.what, 'out of', hold + '\'s drop box, put in by', it.name,
          back ? '(' + back + ' rent owed again)' : '');
     return 'You took ' + (n > 1 ? n + ' ' : '') + (it.what || 'it') + ' out of the box.' +
@@ -28607,7 +28695,7 @@ module.exports = {
     anything left for somebody. Answers the box row's number, or 0 when it
     is not in the box (and then nothing in the box changed).
   */
-  function boxShipped(hold, entry, forName, fromName) {
+  function boxShipped(hold, entry, forName, fromName, forPid) {
     var key = String(hold || '').toLowerCase();
     var to = String(forName || '').trim().replace(/\s+/g, ' ');
     var n = Number(entry && entry.count);
@@ -28619,7 +28707,7 @@ module.exports = {
     var name = String(fromName || 'A trade ship');
     var what = itemName(kept);
     var item = { n: d.next++, by: 0, name: name, kind: 'shipped', baseId: Number(kept.baseId),
-                 count: n, what: what, entry: kept, forName: to, at: Date.now() };
+                 count: n, what: what, entry: kept, forName: to, forPid: Number(forPid) || 0, at: Date.now() };
     var logWas = d.log.slice();
     d.items.push(item);
     boxLog(key, { act: 'in', n: item.n, who: 0, whoName: name, by: 0, byName: name,
@@ -28662,9 +28750,27 @@ module.exports = {
       said = boxLeave(hold, actorId, profileId, parts[2], parts[3], (parts.slice(4) || []).join(' '));
     } else if (sub === 'take') {
       said = boxTake(hold, actorId, profileId, parts[2], parts[3]);
+    } else if (sub === 'letter') {
+      var letterAt = Number(parts[2]) - 1;
+      var letter = (notices[hold] || [])[letterAt];
+      if (!Number.isInteger(letterAt) || !letter || !letter.letter || letter.parcel || letter.down || letter.taken || Number(letter.toPid) !== Number(profileId)) {
+        said = 'That sealed letter is not available to you.';
+      } else {
+        var sender = Number(letter.by) || 0;
+        var refund = Math.floor(Number(letter.pay) || 0);
+        var priorOwing = JSON.parse(JSON.stringify(owing)), before = JSON.parse(JSON.stringify(letter)), priorFunds = Number(funds[hold]) || 0;
+        if (refund && (!sender || priorFunds < refund || !owe(sender, { baseId: GOLD_ID, count: refund }, 'Your unneeded delivery pay was returned.'))) {
+          said = 'The letter could not be collected right now.';
+        } else {
+          funds[hold] = priorFunds - refund;
+          letter.pay = 0; letter.delivered = Date.now(); letter.deliveredTo = profileId; letter.down = letter.delivered; letter.downBy = profileId;
+          if (!save(true)) { owing = priorOwing; funds[hold] = priorFunds; (notices[hold] || [])[letterAt] = before; said = 'The letter could not be saved as collected.'; }
+          else { toProfile(profileId, 'A letter from ' + letter.name + ':\n' + letter.text); said = 'Letter collected.'; }
+        }
+      }
     } else if (sub === 'records') {
-      records = boxOfficer(hold, profileId);
-      if (!records) { said = 'Only this hold\'s officers keep the records.'; }
+      records = isStewardOf(profileId, hold);
+      if (!records) { said = 'Only this hold\'s Steward keeps the records.'; }
     } else if (sub !== 'open') {
       said = 'The box does not know that.';
     }
@@ -28752,8 +28858,8 @@ module.exports = {
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building) {
-    rentDue();
+  function rentOwing(building,settled) {
+    if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
     if (held && held.rent && (Number(held.rent.owed) || 0) > 0) {
@@ -28839,7 +28945,22 @@ module.exports = {
   var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
-    var building = here(actorId);
+    var building = here(actorId), reason='', remoteStaff=false;
+    if (parts[1]==='building') {
+      if (!isStaffHere(profileId) || !(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[2])||Object.prototype.hasOwnProperty.call(claims,parts[2])||Object.prototype.hasOwnProperty.call(arrears,parts[2]))) {
+        toProfile(profileId,'Only staff may settle a building by its ID.'); return true;
+      }
+      var proof=g.__thornswoodStaff;
+      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+      if(unproven){toProfile(profileId,unproven);return true;}
+      remoteStaff=true; building=parts[2];
+      var tail=parts.slice(3);
+      if(tail[0]==='paid') {parts=[parts[0]].concat(tail);} else {
+        reason=tail.slice(1).join(' ').trim().slice(0,300);
+        if(!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
+        parts=[parts[0],tail[0]];
+      }
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -28872,7 +28993,7 @@ module.exports = {
       toProfile(profileId, how.why);
       return true;
     }
-    var asStaff = how.as === 'staff';
+    var asStaff = how.as === 'staff' || remoteStaff;
     // Somebody who held it before may still owe on it while nobody holds it (#3893).
     if (arg.toLowerCase() === 'paid') {
       return rentPaid(parts, actorId, profileId, toProfile, building, held, asStaff);
@@ -28885,7 +29006,7 @@ module.exports = {
       delete held.rent;
       save();
       if (asStaff) {
-        staffRecord('norent', actorId, profileId, building, held, settleWhere(building));
+        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' — '+reason:''));
       } else {
         plog('a steward waived the rent on', nameOf(building));
       }
@@ -28895,7 +29016,7 @@ module.exports = {
       return true;
     }
     var amount = Number(arg) || 0;
-    if (amount <= 0) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
       toProfile(profileId, 'The rent is a number of gold above 0.');
       return true;
     }
@@ -28915,7 +29036,7 @@ module.exports = {
     }
     save();
     if (asStaff) {
-      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building));
+      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' — '+reason:''));
     } else {
       plog('a steward set the rent on', nameOf(building), 'to', amount);
     }
@@ -30333,7 +30454,7 @@ module.exports = {
     var up = 0;
     for (var i = list.length - 1; i >= 0; i--) {
       var n = list[i];
-      if (n.down) { continue; }
+      if (n.down || (n.office && Number(n.expiresAt) > 0 && Number(n.expiresAt) <= Date.now())) { continue; }
       up++;
       if (rows.length >= 10) { continue; }
       /*
@@ -30349,16 +30470,18 @@ module.exports = {
         letter: !!n.letter,
         name: n.name || 'somebody',
         title: plain ? String(n.title || '') : '',
-        reward: (plain && n.job) ? (Math.floor(Number(n.pay)) || 0) : 0,
+        reward: (plain && n.job) ? (Math.floor(Number(n.wanted && n.bounty != null ? n.bounty : n.pay)) || 0) : 0,
         at: Number(n.at) || 0,
         text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
-        taken: n.taken ? (n.takenName || 'somebody') : '',
+        taken: n.taken ? (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId) ? (n.takenName || 'somebody') : 'Taken') : '',
+        office: !!n.office, expiresAt: Number(n.expiresAt) || 0,
         mine: Number(n.by) === Number(profileId),
         held: !!(n.job && Number(n.taken) === Number(profileId)),
         haul: !!n.haul,
         parcel: !!n.parcel,
         // A wanted poster (#4565): a job whose reward a guard of the hold pays out.
-        wanted: !!(n.wanted && n.job && plain)
+        wanted: !!(n.wanted && n.job && plain),
+        writtenBounty: n.wanted && n.bounty != null
       });
     }
     return { rows: rows, older: up - rows.length };
@@ -30488,12 +30611,17 @@ module.exports = {
       x: b.pos[0], y: b.pos[1], z: b.pos[2],
       here: here,
       paid: Number(funds[hold]) || 0,
+      fees: { notice: boardFee(hold, 'notice', NOTICE_FEE), job: boardFee(hold, 'job', JOB_FEE) },
       wall: wall,
       older: older,
       jobs: mine,
       submit: submit,
+      pricePapers: here && g.__thornswoodBooks && g.__thornswoodBooks.ledgers ? Object.values((g.__thornswoodBooks.ledgers() || {})[hold] || {}).map(function (list) { return { name: list.name, at: list.at, prices: list.prices || [] }; }) : [],
       steward: steward,
       guard: guard,
+      staff: here && isStaffHere(profileId),
+      company: here && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId),
+      court: here && (isCourtOf(profileId, hold) || isJarlOf(profileId, hold)),
       bountyGuard: bountyGuard,
       dests: dests,
       arrivals: arrivals,
@@ -30563,8 +30691,9 @@ module.exports = {
     Steward of one hold, so they move its board and no other, and its Jarl
     keeps the hold too.
   */
-  function moveBoard(hold, actorId, profileId, toProfile) {
-    if (!isSteward(profileId)) {
+  function moveBoard(hold, actorId, profileId, toProfile, rotation, reason, cmd) {
+    var staff = isStaffHere(profileId);
+    if (!isSteward(profileId) && !staff) {
       toProfile(profileId, 'Only a steward moves a board.');
       return true;
     }
@@ -30578,11 +30707,17 @@ module.exports = {
                 Object.keys(boards).join(', ') + '.');
       return true;
     }
-    if (!isStewardOf(profileId, hold)) {
+    if (!isStewardOf(profileId, hold) && !staff) {
       toProfile(profileId, 'That is ' + ((boards[hold] && boards[hold].where) || hold) +
                 '\'s board. Its Steward or its Jarl moves it.');
       return true;
     }
+    if(staff){
+      var authority=g.__thornswoodStaff;
+      var denied=!authority||typeof authority.unproven!=='function'?'Staff proof is unavailable.':authority.unproven(cmd,profileId);
+      if(denied){toProfile(profileId,denied);return true;}
+    }
+    if (staff && !String(reason || '').trim()) { toProfile(profileId, 'Staff must give a reason to move a board.'); return true; }
     var cell = null, pos = null;
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { cell = null; }
     try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
@@ -30597,6 +30732,10 @@ module.exports = {
       Keep the name the board already had rather than the hold key, so a board
       moved twice does not lose 'Whiterun' and become 'whiterun'.
     */
+    if (staff) {
+      try { g.__thornswoodStaff.record('boardmove', profileId, personName(actorId), 0, hold, String(reason).slice(0,200), 0, { hold:hold }); }
+      catch (e) { toProfile(profileId, 'Could not record this staff move.'); return true; }
+    }
     var was = boards[hold];
     // The facing too (#2516): the way the steward looks is the way a reader
     // looks, so the board is turned to face them (boardAngle, facing + 180).
@@ -30604,11 +30743,11 @@ module.exports = {
     try { var ang = mp.get(actorId, 'angle'); face = ang ? Number(ang[2]) : null; } catch (e) { face = null; }
     boards[hold] = { cell: cell, pos: [pos[0], pos[1], pos[2]],
                      where: (was && was.where) || hold, placed: Date.now() };
-    if (face !== null && isFinite(face)) { boards[hold].facing = ((face % 360) + 360) % 360; }
+    if (face !== null && isFinite(face)) { boards[hold].facing = (((face + (Number(rotation) || 0)) % 360) + 360) % 360; }
     if (was && was.ref) { boards[hold].ref = was.ref; }
     if (was && was.boxRef) { boards[hold].boxRef = was.boxRef; }
-    save();
-    plog('a steward put', hold + '\'s board where they stood, at',
+    if (!save(true)) { boards[hold] = was; toProfile(profileId, 'Could not save the board placement.'); return true; }
+    plog(staff ? 'staff moved board: ' + String(reason).slice(0, 200) : 'a steward put', hold + '\'s board where they stood, at',
          cell, pos[0] + ',' + pos[1] + ',' + pos[2], 'facing', boards[hold].facing);
     standBoard(hold, actorId);
     toProfile(profileId, hold + '\'s board is here now.');
@@ -31521,7 +31660,15 @@ module.exports = {
     };
   }
 
-  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile) {
+  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile, days) {
+    if (kind === 'proclamation') {
+      var hold = boardHere(actorId);
+      if (hold !== expectedHold || !(isCourtOf(profileId, hold) || isJarlOf(profileId, hold)) || [0, 7, 30].indexOf(days) < 0) {
+        toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
+      }
+      var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days);
+      toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
+    }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
         (kind === 'notice' && reward !== 0) || typeof title !== 'string' || typeof body !== 'string') {
       toProfile(profileId, 'That post request is invalid. Nothing was posted or taken.');
@@ -31592,9 +31739,9 @@ module.exports = {
                 words.body.length + '. Nothing was taken.');
       return true;
     }
-    var fee = isJob ? JOB_FEE : NOTICE_FEE;
-    var cost = fee + reward;
-    var short = isJob
+    var fee = isJob ? boardFee(hold, 'job', JOB_FEE) : boardFee(hold, 'notice', NOTICE_FEE);
+    var cost = fee + (wanted ? 0 : reward);
+    var short = wanted ? 'That costs ' + fee + ' gold to pin; the bounty is settled in play.' : isJob
       ? 'That costs ' + cost + ' gold, ' + fee + ' for the board and the ' + reward +
         ' reward, and you do not have it. Nothing was taken.'
       : 'That costs ' + fee + ' gold and you do not have it.';
@@ -31611,7 +31758,8 @@ module.exports = {
                  job: !!isJob, taken: 0 };
     // The reward is held on the ledger in pay, the way a letter's 15 and a
     // haul's pay are (noticeHolds), until the poster says it is done.
-    if (isJob) { made.pay = reward; }
+    if (isJob) { made.pay = wanted ? 0 : reward; }
+    if (wanted) made.bounty = reward;
     /*
       A WANTED POSTER (#4565). Decided 22 Oct: written by a person, nothing
       in the game detects a crime and Skyrim's own bounty stays out of it.
@@ -31645,9 +31793,7 @@ module.exports = {
     funds[hold] = (Number(funds[hold]) || 0) + cost;
     plog(made.name, 'posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
     if (made.wanted) {
-      return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold: ' + fee +
-        ' for the board, and the ' + reward + ' reward, held until a guard of ' + hold +
-        ' confirms it was earned. Then it goes to whoever took it.';
+      return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold for the board. Settle its written bounty in play.';
     }
     return isJob
       ? 'Your job is on the board in ' + hold + '. That cost ' + cost + ' gold: ' + fee +
@@ -31673,7 +31819,7 @@ module.exports = {
     whole call is refused and nothing is written. 'all' is every hold that
     has a board. A hold named twice gets one notice.
   */
-  function officePost(holdList, office, title, body) {
+  function officePost(holdList, office, title, body, days) {
     var named = holdList === 'all'
       ? LEDGER_HOLDS.filter(function (h) { return Object.prototype.hasOwnProperty.call(boards, h); })
       : (typeof holdList === 'string' ? [holdList] : holdList);
@@ -31706,7 +31852,7 @@ module.exports = {
     var at = Date.now();
     for (var j = 0; j < keys.length; j++) {
       if (!notices[keys[j]]) { notices[keys[j]] = []; }
-      notices[keys[j]].push({ by: 0, office: true, name: who, title: head, text: text, at: at,
+      notices[keys[j]].push({ by: 0, office: true, name: who, title: head, text: text, at: at, expiresAt: days ? at + days * 86400000 : 0,
                               job: false, taken: 0 });
     }
     save();
@@ -31714,10 +31860,23 @@ module.exports = {
     return { ok: true, holds: keys, office: who, title: head };
   }
 
-  function board(parts, actorId, profileId, toProfile) {
+  function board(parts, actorId, profileId, toProfile, cmd) {
     var arg = (parts && parts.length > 1) ? String(parts[1]).trim().toLowerCase() : '';
     var standing = boardHere(actorId);
 
+    if (arg === 'fees') {
+      var feeHold = String(parts[2] || '').toLowerCase(), type = String(parts[3] || '');
+      var amount = /^\d+$/.test(String(parts[4] || '')) ? Number(parts[4]) : -1;
+      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) ||
+          ['notice','job'].indexOf(type) < 0 || !Number.isSafeInteger(amount) || amount < 0 || amount > 1000000) {
+        toProfile(profileId, 'A Steward sets a whole non-negative fee at their own board.'); return true;
+      }
+      if (!boardFees[standing]) boardFees[standing] = {};
+      var oldFees = Object.assign({}, boardFees[standing]);
+      boardFees[standing][type] = amount;
+      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fee.'); return true; }
+      toProfile(profileId, 'Board fee set.'); refreshPanel(actorId); return true;
+    }
     // /board here moves it, and only a steward may.
     if (arg === 'here') {
       if (!standing) {
@@ -31747,7 +31906,7 @@ module.exports = {
         toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
         return true;
       }
-      return moveBoard(which, actorId, profileId, toProfile);
+      return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
     }
 
     /*
@@ -31810,8 +31969,12 @@ module.exports = {
       toProfile(profileId, 'That is a notice, not a job. There is nothing to take.');
       return true;
     }
+    if (n.haul && !(typeof g.__thornswoodIsCompany === 'function' && g.__thornswoodIsCompany(profileId))) {
+      toProfile(profileId, 'Only the Free Skyrim Trading Company takes hauls.');
+      return true;
+    }
     if (n.taken) {
-      toProfile(profileId, n.takenName + ' has that one.');
+      toProfile(profileId, 'That one has already been taken.');
       return true;
     }
     if (n.by === profileId) {
@@ -31845,6 +32008,11 @@ module.exports = {
       return true;
     }
     plog(who, 'took a job in', hold + ':', n.title);
+    if (n.wanted && n.bounty != null) {
+      toProfile(profileId, 'You take it: ' + n.title + '. Settle the written bounty in play.');
+      refreshPanel(actorId);
+      return true;
+    }
     toProfile(profileId, 'You take it: ' + n.title + '. Go and see ' + n.name + ' about it. The ' +
               (Math.floor(Number(n.pay)) || 0) + ' gold reward is held until ' + n.name + ' says it is done.');
     refreshPanel(actorId);
@@ -31897,7 +32065,7 @@ module.exports = {
       the taker and paid into their pack once it is saved.
     */
     var wanted = !!n.wanted;
-    if (wanted && !isGuard(profileId, hold)) {
+    if (wanted && !(isGuard(profileId, hold) || (n.bounty != null && (isStewardOf(profileId, hold) || isStaffHere(profileId))))) {
       toProfile(profileId, 'Only a guard of ' + hold + ' confirms a wanted poster\'s bounty was earned.');
       return true;
     }
@@ -31916,6 +32084,14 @@ module.exports = {
     }
     if (!n.taken) {
       toProfile(profileId, 'Nobody has taken that job yet.');
+      return true;
+    }
+    if (wanted && n.bounty != null) {
+      n.done = Date.now();
+      n.doneBy = profileId;
+      takedown(hold, at, profileId);
+      toProfile(profileId, 'Bounty settled in play. The paper was taken down.');
+      refreshPanel(actorId);
       return true;
     }
     var reward = Math.floor(Number(n.pay)) || 0;
@@ -32111,7 +32287,7 @@ module.exports = {
       held for them while they are away (guardTakedown). The fee stays.
     */
     if (n.wanted) {
-      if (isGuard(profileId, hold) || isJarlOf(profileId, hold)) {
+      if (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId)) {
         return guardTakedown(hold, at, n, actorId, profileId, toProfile);
       }
       toProfile(profileId, 'Only a guard of ' + hold + ' or its Jarl takes a wanted poster down.');
@@ -32126,7 +32302,7 @@ module.exports = {
     var stewardHaul = !!n.haul && isStewardOf(profileId, hold);
     // That hold's Guard or Jarl takes down any post on its board (#502,
     // #2551), and on no other hold's.
-    if (n.by !== profileId && !stewardHaul && (isGuard(profileId, hold) || isJarlOf(profileId, hold))) {
+    if (n.by !== profileId && !stewardHaul && (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId))) {
       return guardTakedown(hold, at, n, actorId, profileId, toProfile);
     }
     if (n.by !== profileId && !stewardHaul) {
@@ -32134,7 +32310,7 @@ module.exports = {
       return true;
     }
     if (n.job && n.taken && !stewardHaul) {
-      toProfile(profileId, n.takenName + ' has taken that job. It can come down once they hand it back.');
+      toProfile(profileId, 'That job is taken. It can come down once they hand it back.');
       return true;
     }
     if (n.haul) {
@@ -32187,8 +32363,8 @@ module.exports = {
     away. Whoever had taken it is told it is off their list.
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
-    var how = isGuard(profileId, hold) ? 'guard' : 'jarl';
-    var byWhom = how === 'guard' ? 'a guard' : 'the Jarl';
+    var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId,hold)?'jarl':isStewardOf(profileId, hold) ? 'steward' : 'staff';
+    var byWhom = how === 'guard' ? 'a guard' : how==='jarl'?'the Jarl':how === 'steward' ? 'a Steward' : 'staff';
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -32513,7 +32689,7 @@ module.exports = {
     var name = n.name || 'somebody';
     var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: p.entry.baseId,
                  count: Number(p.count) || 0, what: p.what || itemName(p.entry),
-                 entry: JSON.parse(JSON.stringify(p.entry)), forName: name, at: Date.now() };
+                 entry: JSON.parse(JSON.stringify(p.entry)), forName: name, forPid: by, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: by, whoName: name, by: by, byName: name,
                    what: item.what, count: item.count, forName: name, note: 'a parcel taken down off the board' });
@@ -33623,6 +33799,11 @@ module.exports = {
       answer draws the line at the door again, so the key's next word is the
       one that is true now, whatever this one did.
     */
+    if(word==='/jailoffice'){
+      var door=cellOfId(parts[2]);if(!door){toProfile(profileId,'Choose a known jail cell.');return true;}
+      if(parts[1]!=='lock'&&parts[1]!=='unlock')return true;
+      return lockCell(actorId,profileId,toProfile,parts[1]==='lock',door,true);
+    }
     if (word === '/lock' || word === '/unlock') {
       // At a cell door the key turns the cell's lock (#502), not the jail's.
       var cellAt = cellOfId(parts && parts[1]);
@@ -33657,7 +33838,7 @@ module.exports = {
     }
     // A Jarl gives or takes an office of their hold (#2551): the Office tab sends it.
     if (word === '/office') { return officeCmd(parts, actorId, profileId, toProfile, cmd); }
-    if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }
+    if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd, parts); }
     // The world's card on the Office tab, for staff (#513): the world stage block answers it.
     if (word === '/world') {
       var worldStage = g['__thornswoodWorldStage'];
@@ -33700,7 +33881,7 @@ module.exports = {
       }
       return post(parts, actorId, profileId, toProfile, true);
     }
-    if (word === '/board') { return board(parts, actorId, profileId, toProfile); }
+    if (word === '/board') { return board(parts, actorId, profileId, toProfile, cmd); }
     if (word === '/take') { return take(parts, actorId, profileId, toProfile); }
     if (word === '/dropjob') { return dropJob(parts, actorId, profileId, toProfile); }
     if (word === '/unpin') { return unpin(parts, actorId, profileId, toProfile); }
@@ -34399,13 +34580,22 @@ module.exports = {
     is the squatter story Patrick asked for, and it falls out of the constraint
     rather than being written.
   */
-  function evict(actorId, profileId, toProfile, cmd) {
+  function evict(actorId, profileId, toProfile, cmd, parts) {
     // A steward, or staff at any door (#2551, settleAs).
     if (!isSteward(profileId) && !isStaffHere(profileId)) {
       toProfile(profileId, 'Only a steward ends a claim.');
       return true;
     }
     var building = here(actorId);
+    if(parts&&parts[1]) {
+      if(!isStaffHere(profileId)||!(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[1])||Object.prototype.hasOwnProperty.call(claims,parts[1]))){
+        toProfile(profileId,'Only staff may end a claim by its ID.');return true;
+      }
+      var proof=g.__thornswoodStaff;
+      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+      if(unproven){toProfile(profileId,unproven);return true;}
+      building=parts[1];
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -34426,7 +34616,7 @@ module.exports = {
     delete claims[building];
     save();
     pushAll();
-    if (how.as === 'staff') {
+    if (how.as === 'staff' || (parts&&parts[1])) {
       staffRecord('evict', actorId, profileId, building, held, settleWhere(building));
       toProfile(profileId, 'As staff, you end ' + was + '\'s claim on ' + nameOf(building) +
                 '. What is inside is untouched, and any key they hold still works. It is in the staff log.');
@@ -34511,6 +34701,26 @@ module.exports = {
     return out;
   }
 
+  function officeBuildings(actorId,pid,holds,staff) {
+    var current=here(actorId), seen={}, rows=[];
+    rentDue();
+    Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
+      if(seen[id])return;
+      seen[id]=true;
+      var hold=holdOfBuilding(id), c=holderOf(id);
+      if (!staff && holds.indexOf(hold)<0) return;
+      if (staff && !c && !Object.prototype.hasOwnProperty.call(arrears,id) && id!==current) return;
+      if (isPublicDungeon(id) && !c) return;
+      var f=g.__thornswoodFurniture, furniture=null;
+      try {if(staff&&f&&f.buildingView) furniture=f.buildingView(id);}catch(e){plog('could not read the furniture cap for',id,e);}
+      rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
+        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
+        owing:rentOwing(id,true),furniture:furniture});
+    });
+    rows.sort(function(a,b){return Number(b.current)-Number(a.current)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);});
+    return rows;
+  }
+
   function officeView(actorId, profileId) {
     var pid = Number(profileId) || 0;
     if (!pid || !actorId) { return null; }
@@ -34556,10 +34766,26 @@ module.exports = {
                             by: t.by ? t.by.name : null };
                  }),
                  steward: keeps.length > 0, staff: staff, door: null, boards: [],
+                 buildings: (staff||keeps.length)?officeBuildings(actorId,pid,keeps,staff):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: staff && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
                  carts: staff && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
+    var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
+    if(guardHolds.length)view.jails=guardHolds.map(function(h){
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:cellLocked(d),lockedAt:law.cellTimes&&law.cellTimes[d]||0,canLock:canLock&&distance>=0&&distance<=1050};})};
+    });
+    var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
+    if(boxHolds.length)view.courtBoxes=boxHolds.map(function(h){
+      var data=boxView(actorId,pid,h,'',isStewardOf(pid,h));
+      var court=o.court.includes(h)||isStewardOf(pid,h),rent=0;
+      if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
+      return {hold:h,where:data.where,rows:data.rows,records:data.records||[],rent:court?rent:null};
+    });
+    var stallsApi=g.__thornswoodStalls;
+    view.stalls=staff&&stallsApi&&stallsApi.claimsView?stallsApi.claimsView(pid):[];
     // Where the world is, for staff only (#513): the world stage block's staff card.
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (staff && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
@@ -34614,7 +34840,8 @@ module.exports = {
       // staff there; it says whose it is to anybody else.
       var bhold = holdOfBuilding(building);
       var ours = !!bhold && keeps.indexOf(bhold) !== -1;
-      view.door = { name: nameOf(building), by: held ? held.name : null,
+      var doorMemory=mp.get(actorId,DOOR_PROPERTY)||{};
+      view.door = { id:building,openedAt:Number(doorMemory.at)||0,name: nameOf(building), by: held ? held.name : null,
                     hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null,
                     ours: ours, staff: staff && !ours,
                     rent: (held && held.rent) ? { amount: Number(held.rent.amount) || 0,
@@ -34630,6 +34857,9 @@ module.exports = {
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
     }
+    if(staff)view.staffBoards=LEDGER_HOLDS.filter(function(h){return Object.prototype.hasOwnProperty.call(boards,h);}).map(function(h){
+      return {hold:h,where:boards[h].where||h,posts:(notices[h]||[]).filter(function(n){return !n.down;}).length};
+    });
     // The boards are a steward's own hold's; staff are no steward.
     if (!view.steward) { return view; }
     // The boards of the holds this person keeps, and no other (#2551).
@@ -34774,6 +35004,7 @@ module.exports = {
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         if (it && mine(it.by)) { it.by = 0; it.name = 'somebody'; delete it.rent; c.box++; reg = true; }
+        if (it && mine(it.forPid)) { it.forPid = 0; c.box++; reg = true; }
       }
       var record = Array.isArray(d.log) ? d.log : [];
       for (var k = 0; k < record.length; k++) {
@@ -43090,7 +43321,7 @@ return module.exports;
         var out = null;
         try { out = act('begin')(d.hold, d.line, d.count, 'left', d.for, now); } catch (eBegin) { waiting++; return; }
         var n = 0;
-        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold); } catch (eBox) { n = 0; }
+        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold, d.for.profile); } catch (eBox) { n = 0; }
         if (!n) {
           try { act('undo')(d.hold, out.out); } catch (eUndo) {
             slog('a line nobody collected could not go into the drop box and could not go back aboard', d.hold + ':', (eUndo && eUndo.message) || eUndo);
@@ -44601,11 +44832,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd) {
-    var id = sessions[actorId].id, st = stalls[id];
+  function endBy(actorId, profileId, cmd, explicitId) {
+    var id = explicitId || sessions[actorId].id, st = stalls[id];
+    if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
     var as = officer(profileId, st);
+    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=typeof staffCheck==='function'&&staffCheck(profileId)?'staff':null;}
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -44628,6 +44861,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
     // The items come back as the words the view gave them (#6245).
+    if (Array.isArray(parts) && parts[1]==='endby') {
+      var id=String(parts[2]||'');
+      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id);
+        var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
+      } catch(e) {return String(e.message||e);}
+    }
     if (Array.isArray(parts)) {
       var verb = String(parts[1] || '').toLowerCase();
       var goodsAt = verb === 'lay' ? 5 : verb === 'price' ? 3 : -1;
@@ -44694,7 +44934,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     command: command,
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
-    keeperHere: keeperHere
+    keeperHere: keeperHere,
+    claimsView: function(pid) {
+      var check=g.__thornswoodIsStaff;
+      if(typeof check!=='function'||!check(pid))return [];
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id),st=stalls[id];
+        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;
+      }).filter(Boolean);
+    }
   };
 })();
 // ==== end thornswood market stalls ====
@@ -46254,6 +46502,10 @@ return module.exports;
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -46533,6 +46785,12 @@ return module.exports;
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      view.identity = { profile: pid, name: personName(actorId), race: race };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -46544,9 +46802,20 @@ return module.exports;
       */
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
-      if (desk) { view.officePage = desk; }
+      if (desk) {
+        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
+        try {
+          if (desk.staff && role && role.admin && role.admin(pid) && questRules && questRules.staffSettings) {
+            desk.quests=questRules.staffSettings();
+          }
+        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
+        view.officePage = desk;
+      }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
@@ -46555,6 +46824,7 @@ return module.exports;
       var firstSteps = null;
       try { firstSteps = (FS && FS.view) ? FS.view(actorId, s) : null; } catch (eSteps) { firstSteps = null; }
       if (firstSteps) { view.firstSteps = firstSteps; }
+      view.firstStepsAvailable = !!(FS && FS.available && FS.available(actorId));
       // The Alchemy journal page (#3142): what was eaten and brewed, or nothing at all.
       var AJ = g.__thornswoodAlchemy;
       var alchemyPage = null;
@@ -46577,8 +46847,23 @@ return module.exports;
         redraw again. K asks for the panel outright as it opens (/pick
         refresh), so the page reads as of that moment.
       */
+      if (view && view.identity) {
+        var gold = null;
+        try {
+          var pack = mp.get(actorId, 'inventory');
+          if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+            return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+          }, 0);
+        } catch (ePack) { gold = null; }
+        view.identity.gold = gold;
+      }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      var H = g.__thornswoodHurt;
+      if (view && !view.creating && H && H.read && H.lines) {
+        var health = H.read(actorId);
+        if (health) view.health = H.lines(health, Date.now());
+      }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -47604,10 +47889,14 @@ return module.exports;
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
         var hid = false;
-        try { hid = !!(FSH && FSH.hide && String(parts[2] || '').toLowerCase() === 'hide' && FSH.hide(actorId)); }
+        var firstAction = String(parts[2] || '').toLowerCase();
+        try {
+          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+        }
         catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, 'Put away. The first steps are off your panel.'); }
+        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
@@ -47642,7 +47931,20 @@ return module.exports;
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {
@@ -48367,9 +48669,19 @@ return module.exports;
     return true;
   }
 
+  function show(actorId) {
+    var rec = read(actorId);
+    if (!rec || rec.done || !rec.hidden) return false;
+    delete rec.hidden;
+    return write(actorId, rec);
+  }
+  function available(actorId) {
+    var rec = read(actorId);
+    return !!(rec && !rec.done);
+  }
   g.__thornswoodFirstSteps = {
     PROPERTY: PROPERTY, REACH: REACH,
-    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide,
+    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide, show: show, available: available,
     cookOf: function (townKey) { var t = TRADERS[townKey]; return (t && t.Cook) ? t.Cook.ref : ''; }
   };
 })();
@@ -54108,7 +54420,7 @@ function thornswoodBooks(env) {
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/jailoffice','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -55559,6 +55871,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
+    if(word==='/jailoffice'){
+      if(!needCharacter())return;
+      var lawApi=g.__thornswoodProperty;if(lawApi&&lawApi.command)lawApi.command(word,parts,actorId,profileId,toProfile,cmd);
+      var ca=g.__thornswoodCharacter;if(ca&&ca.stateOf&&ca.writeState)ca.writeState(actorId,ca.stateOf(actorId),true);return;
+    }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal
       // backslashes. Nothing here passes through the legacy title/body codec.
@@ -55595,11 +55912,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/board-post-v1') {
       if (!needCharacter()) return;
-      var postPayload = savedTextPayload(cmd.text, word, 8200, 5);
+      var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted') ||
+      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
-          (postPayload[0] === 'notice' && postPayload[1] !== 0) ||
+          ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
+          (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
           typeof postPayload[2] !== 'string' || typeof postPayload[3] !== 'string' ||
           postPayload[2].length > 60 || postPayload[3].length > 600 ||
           typeof postPayload[4] !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(postPayload[4])) {
@@ -55611,7 +55929,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         return;
       }
       propertyPosts.postExact(postPayload[0], postPayload[1], postPayload[2], postPayload[3],
-                              postPayload[4], actorId, profileId, toProfile);
+                              postPayload[4], actorId, profileId, toProfile, postPayload[5]);
       return;
     }
 
@@ -55954,6 +56272,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
              follower list. Somebody who said yes is a friend of the person
@@ -56147,6 +56466,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         telling somebody they have been muted turns it into an argument.
       */
       if (word === '/mute') {
+        var blockCommand = /^(block|unblock) ([1-9][0-9]*)$/.exec(rest);
+        if (blockCommand) {
+          var blockPid = Number(blockCommand[2]);
+          var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
+            soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
+          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
+            'Could not change the block.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -65711,6 +66039,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
+      currentEffects: effects(actorId, n),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
       // Temperature says which way as well as how badly, because "cold" and
       // "hot" are different words on a bar and 34 means nothing on its own.
@@ -68513,6 +68842,29 @@ module.exports = {
 
   // ------------------------------------------------------------- the view --
   // The Hair dye page of K: the dyes carried and a steep under way, or null.
+  function colourName(rgb) {
+    if (!Number.isSafeInteger(rgb)) return '';
+    var r=(rgb>>>16)&255,g=(rgb>>>8)&255,b=rgb&255;
+    if (Math.max(r,g,b)<45) return 'Black';
+    if (Math.min(r,g,b)>185) return Math.max(r,g,b)-Math.min(r,g,b)>25 ? 'Blonde' : 'White';
+    if (r>g*1.35 && r>b*1.45) return 'Red';
+    if (g>r*1.2 && g>b*1.2) return 'Green';
+    if (b>r*1.2 && b>g*1.2) return 'Blue';
+    if (r>100 && b>g*1.3) return 'Purple';
+    if (r>g && g>b && r>130 && g>100) return 'Blonde';
+    if (r>g && r>b) return 'Brown';
+    return 'Grey';
+  }
+  function colourView(actorId) {
+    var appearance;
+    try { appearance=mp.get(actorId,'appearance'); } catch(e) { appearance=null; }
+    var rgb=appearance && appearance.hairColor;
+    if (!Number.isSafeInteger(rgb)) return null;
+    var made=madeOf(actorId);
+    if (made===null) made=rgb;
+    function field(value) { return {name:colourName(value),colour:'#'+('000000'+((value>>>0)&0xffffff).toString(16)).slice(-6)}; }
+    return {current:field(rgb),made:field(made)};
+  }
   function view(actorId) {
     if (!LIST) { return null; }
     var dyes = carried(actorId);
@@ -68520,13 +68872,19 @@ module.exports = {
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
       left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
     if (!dyes.length && !steeping) { return null; }
-    return { dyes: dyes, steeping: steeping };
+    var colours=colourView(actorId);
+    dyes=dyes.map(function(d){
+      var def=byId(d.id);
+      return Object.assign({},d,{colour:def && !def.wash ? def.colour : (colours && colours.made.colour || ''),
+        washTo:def && def.wash && colours ? colours.made.name : ''});
+    });
+    return { dyes: dyes, steeping: steeping, colours:colours };
   }
 
   g.__thornswoodHairDye = {
     list: function () { return LIST; },
     pressed: pressed, fireCheck: fireCheck, command: command, accept: accept,
-    view: view, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
+    view: view, colourView:colourView, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
     steeps: steeps
   };
   hlog(LIST ? 'ready: ' + LIST.dyes.length + ' dyes on the list' : 'not ready: the list was refused');
@@ -68763,7 +69121,7 @@ module.exports = {
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
   function downFor() { return minutesWord(DOWN.minutes); }
-  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+  function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
 
   /*
     THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
@@ -68790,7 +69148,8 @@ module.exports = {
   function fsOf() {
     try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
   }
-  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downMinutesOk(m) { return typeof m === 'number' && Number.isFinite(m) && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downSecondsOk(s) { return Number.isSafeInteger(s) && s>=1 && s<=DOWN_MOST*60; }
   function loadDownMinutes() {
     var fs = fsOf();
     if (!fs) { return; }
@@ -68803,11 +69162,12 @@ module.exports = {
     var v = null;
     try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
     var m = v && typeof v === 'object' ? v.minutes : null;
-    if (!downMinutesOk(m)) {
+    var seconds = v && typeof v === 'object' && v.seconds != null ? v.seconds : downMinutesOk(m)?m*60:null;
+    if (!downSecondsOk(seconds)) {
       hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
       return;
     }
-    DOWN.minutes = m;
+    DOWN.minutes = seconds/60;
     hlog('the down clock is', downFor(), 'from', file);
   }
   /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
@@ -68816,6 +69176,11 @@ module.exports = {
     if (!downMinutesOk(m)) {
       return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
     }
+    return setDownSeconds(m*60,by);
+  }
+  function setDownSeconds(seconds, by) {
+    if (!downSecondsOk(seconds)) return {ok:false,why:'Set a duration from 1 second to 30 minutes.'};
+    var m=seconds/60;
     var fs = fsOf();
     var file = downFile();
     try {
@@ -68823,7 +69188,7 @@ module.exports = {
         var dir = file.slice(0, file.lastIndexOf('/'));
         if (dir) { fs.mkdirSync(dir, { recursive: true }); }
       }
-      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, seconds: seconds, at: Date.now(), by: String(by || '').slice(0, 60) }));
     } catch (e) {
       hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
       return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
@@ -70030,7 +70395,7 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
+    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -70602,8 +70967,18 @@ module.exports = {
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
+    var wounds = [], illnesses = [];
+    for (var w=0;w<rec.wounds.length;w++) {
+      var wound=rec.wounds[w], kind=wound.k, state='Healing', urgency=1;
+      if (kind==='cut'||kind==='bite') { state=wound.bleed?(wound.cloth?'Bleeding, slowed':'Bleeding'):wound.closed?'Closed':wound.bandage?'Bandaged':'Open'; urgency=wound.bleed?3:2; }
+      else if(kind==='break'){state=wound.set?'Set':wound.splint?'Splinted, not set':'Not set';urgency=wound.set?1:2;}
+      else if(kind==='burn'){state=wound.dealt>=HURT.burn.bad?'Bad burn':'Burn';urgency=wound.dealt>=HURT.burn.bad?2:1;}
+      wounds.push({kind:kind,where:wound.limb||'',state:state,urgency:urgency});
+    }
+    for (var i=0;i<rec.ills.length;i++){var illness=rec.ills[i], stage=stageOf(illness,now);if(stage==='caught')continue;illnesses.push({name:WORDS[illness.k]||illness.k,stage:stage});}
+    wounds.sort(function(a,b){return b.urgency-a.urgency;});
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
+             lines: lines(rec, now), wounds:wounds, illnesses:illnesses, rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -71070,7 +71445,7 @@ module.exports = {
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
-    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
     minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
@@ -71181,7 +71556,7 @@ module.exports = {
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): your own voice as words starts off, other people's on.
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
              captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
@@ -71242,6 +71617,7 @@ module.exports = {
     */
     var out = fresh();
     if (v.friends && typeof v.friends === 'object') { out.friends = v.friends; }
+    if (v.blocked && typeof v.blocked === 'object') { out.blocked = v.blocked; }
     if (v.muted && typeof v.muted === 'object') { out.muted = v.muted; }
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
@@ -71697,6 +72073,7 @@ module.exports = {
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
+    if (blockedBetween(fromActor, toActor)) return 'That person is not accepting your requests.';
     // The books service stores one pending invite per recipient. Supersede it
     // here too so an old prompt cannot answer on behalf of a different book.
     var pending = standingOffers(toPid).filter(function (o) {
@@ -71831,6 +72208,52 @@ module.exports = {
     server enforced would be a mute everybody got, which is a moderation tool
     and not what was asked for.
   */
+  function blockedBetween(a, b) {
+    var left = read(a), right = read(b);
+    return !!(left && left.blocked && left.blocked[profileOf(b)] ||
+      right && right.blocked && right.blocked[profileOf(a)]);
+  }
+  function setBlocked(actorId, pid, name, on) {
+    if (!pid || pid === profileOf(actorId)) return false;
+    var s = stateOf(actorId);
+    if (!s.blocked) s.blocked = {};
+    if (on) {
+      s.blocked[pid] = name || true;
+      s.muted[pid] = name || true;
+      s.textOff[pid] = name || true;
+    } else {
+      delete s.blocked[pid];
+    }
+    if (!write(actorId,s)) return false;
+    if (on) {
+      var mine = profileOf(actorId);
+      [mine,pid].forEach(function (recipient) {
+        var sender = recipient === mine ? pid : mine;
+        var keep = standingOffers(recipient).filter(function (o) { return o.from !== sender; });
+        if (keep.length) offers[recipient] = keep; else delete offers[recipient];
+      });
+    }
+    pushMutes();
+    return true;
+  }
+  function effectiveMute(actorId, s, field) {
+    var out = Object.assign({}, s[field] || {});
+    var mine = profileOf(actorId);
+    var reverse = memo('reverseBlocks', function () {
+      var result = {};
+      online().forEach(function (other) {
+        var theirs = read(other);
+        if (!theirs || !theirs.blocked) return;
+        var pid = profileOf(other);
+        Object.keys(theirs.blocked).forEach(function (target) {
+          if (theirs.blocked[target]) (result[target] || (result[target] = [])).push(pid);
+        });
+      });
+      return result;
+    });
+    (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    return out;
+  }
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
@@ -71974,7 +72397,7 @@ module.exports = {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      var kept = s && s[field];
+      var kept = s && effectiveMute(all[i],s,field);
       if (!kept) { continue; }
       var list = [];
       for (var k in kept) {
@@ -72548,7 +72971,8 @@ module.exports = {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+      SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
@@ -72563,6 +72987,7 @@ module.exports = {
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
     };
@@ -72577,6 +73002,37 @@ module.exports = {
     var here = {};
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
+
+    var visible = memo('visibleOnline', function () {
+      var tools = g.__thornswoodStaffTools;
+      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+    });
+    var myWhere = whereIs(actorId);
+    function distance(id) {
+      var other = whereIs(id);
+      if (!myWhere.pos || !other.pos || !myWhere.cell || myWhere.cell !== other.cell) return Infinity;
+      var dx = myWhere.pos[0] - other.pos[0], dy = myWhere.pos[1] - other.pos[1], dz = myWhere.pos[2] - other.pos[2];
+      return dx * dx + dy * dy + dz * dz;
+    }
+    var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
+    var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
+      var pid = profileOf(id);
+      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
+        me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
+    }).filter(function (entry) { return entry.p > 0; });
+    var roles = g.__thornswoodCommandRoles;
+    var staffOnline = null, staffAdmin = false;
+    try {
+      if (roles && roles.staff && roles.staff(mine)) {
+        staffAdmin = !!(roles.admin && roles.admin(mine));
+        staffOnline = all.map(function (id) {
+          var pid = profileOf(id);
+          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid))};
+        }).filter(function (row) {return row.p>0;});
+        staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
+      }
+    } catch (eStaff) { staffOnline = null; staffAdmin = false; }
+    world.sort(function (a, b) { return Number(b.me) - Number(a.me) || a.name.localeCompare(b.name) || a.p - b.p; });
 
     var friends = [];
     for (var pid in s.friends) {
@@ -72681,6 +73137,9 @@ module.exports = {
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      online: world,
+      staffOnline: staffOnline,
+      staffAdmin: staffAdmin,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
@@ -72696,7 +73155,7 @@ module.exports = {
           return (HDv && HDv.carried) ? HDv.carried(actorId) : [];
         } catch (eDyes) { return []; }
       })(),
-      muted: s.muted,
+      muted: effectiveMute(actorId,s,'muted'),
       group: (function () {
         try {
           var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
@@ -72915,9 +73374,9 @@ module.exports = {
     does not take leaves the part waiting for the next start, where it runs
     again and finds only what is left.
   */
-  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff', 'blocked'];
   function releaseDeleted(who) {
-    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, blocked: 0, shares: 0 };
     var forms = mp.getAllForms(0xff);
     for (var i = 0; i < forms.length; i++) {
       var id = forms[i];
@@ -72941,6 +73400,7 @@ module.exports = {
       if (!write(id, s)) { return { saved: false }; }
       counts.characters++;
     }
+    if (!counts.blocked) delete counts.blocked;
     return { saved: true, counts: counts };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
@@ -72969,6 +73429,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
+    blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
@@ -73104,16 +73565,32 @@ module.exports = {
     var d = contractsRead.doc || {};
     return {
       next: Math.max(1, Math.floor(Number(d.next)) || 1),
+      numbers:d.numbers&&typeof d.numbers==='object'?d.numbers:{},
       offers: Array.isArray(d.offers) ? d.offers.filter(function (c) { return c && c.n; }) : [],
       signed: Array.isArray(d.signed) ? d.signed.filter(function (c) { return c && c.n; }) : []
     };
   })();
 
   function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, offers: book.offers, signed: book.signed }, null, 1),
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
                contractsRead);
   }
 
+  // Assign any older rows once, in their original order, without reusing
+  // a number when a pending offer has since been removed.
+  book.offers.concat(book.signed).sort(function(a,b){return Number(a.n)-Number(b.n);}).forEach(function(c){
+    [['from','fromNumber'],['to','toNumber']].forEach(function(pair){
+      var pid=Number(c[pair[0]]);
+      if (!pid) return;
+      if (Number.isSafeInteger(c[pair[1]]) && c[pair[1]]>0) book.numbers[pid]=Math.max(Number(book.numbers[pid])||0,c[pair[1]]);
+      else c[pair[1]]=nextNumber(pid);
+    });
+  });
+  function nextNumber(pid) {
+    var n=Number(book.numbers[pid])||0;
+
+    book.numbers[pid]=n+1;return n+1;
+  }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
     var f = g.__thornswoodIsStaff;
@@ -73187,6 +73664,7 @@ module.exports = {
     }
     var c = {
       n: book.next++,
+      fromNumber: nextNumber(Number(a.profileId)), toNumber: nextNumber(theirPid),
       from: Number(a.profileId), fromName: soc.nameOfPerson(a.actorId),
       to: theirPid, toName: soc.nameOfPerson(them),
       terms: terms, at: Date.now()
@@ -73229,20 +73707,48 @@ module.exports = {
     return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on K.';
   }
 
+  function mark(a) {
+    var i=findIn(book.signed,a.parts[2]), state=String(a.parts[3]||'').toLowerCase();
+    if (i<0 || ['kept','broken'].indexOf(state)<0) return 'Choose a signed contract and whether it was kept or broken.';
+    var c=book.signed[i], me=Number(a.profileId);
+    if (me!==Number(c.from) && me!==Number(c.to)) return 'Only a signer can mark their contract.';
+    c.marks=c.marks||{};
+    if (c.marks[me]===state) return 'You already marked it that way.';
+    var before=c.marks[me];
+    c.marks[me]=state;
+    try { save(); } catch(e) {
+      if (before) c.marks[me]=before; else delete c.marks[me];
+      return 'The mark could not be saved.';
+    }
+    var soc=social(), other=me===Number(c.from)?Number(c.to):Number(c.from);
+    if (soc && soc.actorForProfile) { var actor=soc.actorForProfile(other); if(actor) redraw(actor); }
+    return 'Marked your contract '+state+'.';
+  }
   function command(a) {
     var soc = social();
     if (!soc || !soc.findPerson || !soc.profileOf || !soc.nameOfPerson) { return 'That is not running on this server.'; }
     var verb = String(a.parts[1] || '');
     var said = 'Contracts are written and signed under Contracts on K.';
     if (verb === 'offer') { said = offer(a); }
+    else if (verb === 'mark') { said = mark(a); }
     else if (verb === 'sign' || verb === 'refuse' || verb === 'withdraw') { said = answer(a, verb); }
     redraw(a.actorId);
     return said;
   }
 
-  function row(c) {
+  function row(c, me, number) {
     var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at };
-    if (c.signedAt) { r.signedAt = c.signedAt; }
+    if (c.signedAt) {
+      r.signedAt = c.signedAt;
+      if (me) {
+        r.mark = c.marks && c.marks[me] || '';
+        var other = Number(c.from)===me ? Number(c.to) : Number(c.from);
+        r.otherMark = c.marks && c.marks[other] || '';
+      } else {
+        r.mark=c.marks&&c.marks[c.from]||'';r.otherMark=c.marks&&c.marks[c.to]||'';
+      }
+    }
+    if (number) r.number=number;
     return r;
   }
 
@@ -73257,15 +73763,16 @@ module.exports = {
     var me = Number(pid) || 0;
     if (!me) { return null; }
     var mine = function (c) { return Number(c.from) === me || Number(c.to) === me; };
+    function ownRow(c) { return row(c,me,(Number(c.from)===me?c.fromNumber:c.toNumber)); }
     var v = {
       chars: TERMS_CHARS,
-      waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(row),
-      sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(row),
-      signed: book.signed.filter(mine).map(row)
+      waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(ownRow),
+      sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(ownRow),
+      signed: book.signed.filter(mine).map(ownRow)
     };
     var any = v.waiting.length || v.sent.length || v.signed.length;
     if (isStaff(me)) {
-      v.all = book.signed.filter(function (c) { return !mine(c); }).map(row);
+      v.all = book.signed.filter(function(c){return !mine(c);}).map(function(c){return row(c,0,0);});
       any = any || v.all.length;
     }
     return any ? v : null;
@@ -78136,7 +78643,39 @@ module.exports = {
   var g = globalThis;
   var USAGE = 'Use /rankup class [for <person>] or /rankup profession [school] [for <person>].';
 
+  function resetChoices(cmd,parts,pid,actorId) {
+    var staff = g.__thornswoodStaff, P = g.__thornswoodProgression, C = g.__thornswoodCharacter;
+    if (!staff || !P || !C) return true;
+    var denied = staff.authorizeTool(cmd,pid,actorId,'admin');
+    if (denied) { staff.tell(pid,denied); return true; }
+    var kind=String(parts[1]||'').toLowerCase();
+    var target=staff.takePerson(parts.slice(2));
+    if (['class','profession','tree'].indexOf(kind)<0 || !target.actorId || target.rest.length) {
+      staff.tell(pid,'Choose class, profession or tree and one character.'); return true;
+    }
+    var s=P.clone(C.stateOf(target.actorId));
+    if (kind==='tree') {
+      var returned=0;
+      Object.keys(s.tree || {}).forEach(function(key) {
+        var keep=Number((s.placed||{})[key])||0;
+        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
+        if (keep) s.tree[key]=keep; else delete s.tree[key];
+      });
+      s.points=(Number(s.points)||0)+returned;
+    } else {
+      s.choiceChanges=Object.assign({},s.choiceChanges || {});
+      s.choiceChanges[kind]=0;
+    }
+    try { C.writeState(target.actorId,s,true); }
+    catch(e) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    if (!C.writeSucceeded(target.actorId)) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    staff.record('resetprogression',pid,staff.nameOf(actorId),target.pid,target.name,kind,0);
+    staff.tell(pid,'Reset ' + kind + ' for ' + target.name + '.');
+    return true;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
+    if (word === '/resetprogression') return resetChoices(cmd,parts,pid,actorId);
     var settingClass = word === '/setclass';
     var settingProfession = word === '/setprofession';
     if (word !== '/rankup' && !settingClass && !settingProfession) { return false; }
@@ -78281,7 +78820,9 @@ module.exports = {
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
         text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' }] });
+        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+      {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
+        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====
@@ -79247,7 +79788,7 @@ module.exports = {
     var H = hurt();
     if (!H) { return null; }
     var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
-    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, seconds:Math.round(H.DOWN.minutes*60), leastSeconds:1, mostSeconds:H.DOWN_MOST*60, people: people };
   }
 
   /* The K panel of every staff member in the world again, so the list says what is true now. */
@@ -79298,9 +79839,9 @@ module.exports = {
       return true;
     }
 
-    if (verb === 'minutes') {
+    if (verb === 'minutes' || verb === 'seconds') {
       var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
-      var set = H.setDownMinutes(n, me);
+      var set = verb === 'seconds' && H.setDownSeconds ? H.setDownSeconds(n,me) : H.setDownMinutes(n, me);
       if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
       tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
                 'now keeps the clock they have. It is in the staff log.');
@@ -79328,11 +79869,12 @@ module.exports = {
     var where = whereOf(them);
 
     if (verb === 'up') {
-      var said = H.standUp(them, 'staff stood them up');
+      var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
       if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
-      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
     }
     if (verb === 'wake') {
@@ -79381,7 +79923,8 @@ module.exports = {
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
       and fishing panels; Admins get the recipe and damage panels;
     - recipes: staff edits are laid over the generated recipe table every
-      time it is rebuilt (that panel waits for the engine).
+      time it is rebuilt (server-menu-engine.ts: the class and profession
+      gate still answers each craft by its recipe).
 
   ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
   1, admin 2, everybody else above 2; unknown commands and unverified people
@@ -79422,8 +79965,12 @@ module.exports = {
                  port. Shown, not yet usable.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
-                 damage (with the package's damage over time fix). Each needs
-                 the engine update first. Shown to admins, not yet usable.
+                 damage (with the package's damage over time fix). Admin
+                 tabs, run by server-menu-engine.ts over the engine's own
+                 natives and the package's packets (via 'panel': the page
+                 talks to them with window.skyrimPlatform.sendMessage, not
+                 /menustaff). On a server without those natives the tab
+                 says so and does nothing.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
@@ -79440,6 +79987,7 @@ module.exports = {
     'panel.gameplay': ROLE_HIERARCHY.gamemaster,
     'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.journals': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
     'panel.spellDamage': ROLE_HIERARCHY.admin
@@ -79451,11 +79999,11 @@ module.exports = {
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
-      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
-      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.', via: 'panel' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.', via: 'panel' }
   ];
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
@@ -79589,8 +80137,24 @@ module.exports = {
     return out;
   }
 
+  function journalFields() {
+    var social = g.__thornswoodSocial && g.__thornswoodSocial.SOCIAL;
+    if (!social) return [];
+    return [
+      {key:'journal.count',label:'Journals per character',field:'mostJournals',max:32,unit:'journals'},
+      {key:'journal.pages',label:'Pages per journal',field:'mostPages',max:120,unit:'pages'},
+      {key:'journal.characters',label:'Characters per page',field:'pageChars',max:4000,unit:'characters'}
+    ].map(function (f) {
+      return {key:f.key,label:f.label,group:'Journal limits',unit:f.unit,min:1,max:f.max,step:1,
+        integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
+    });
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  if (FIELDS.journals.length) {
+    TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
+    LEADS.journals = 'Journal and page limits.';
+  }
   function fieldOf(scope, key) {
     var list = FIELDS[scope] || [];
     for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
@@ -79616,7 +80180,7 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -79640,7 +80204,7 @@ module.exports = {
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -79667,7 +80231,7 @@ module.exports = {
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion'];
+      var pages = ['gameplay', 'exhaustion', 'journals'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -79679,7 +80243,7 @@ module.exports = {
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -79687,9 +80251,9 @@ module.exports = {
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -79726,11 +80290,11 @@ module.exports = {
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
     var pages = {};
-    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
-      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
       pages: pages, said: said || '', ok: ok !== false
     };
   }
@@ -79769,7 +80333,7 @@ module.exports = {
     var scope = String(words[1] || '');
     var tab = null;
     for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
-    if (!tab || !tab.ready) {
+    if (!tab || !tab.ready || tab.via) {
       tell(pid, 'That tab saves nothing yet, so nothing changed.');
       return true;
     }
@@ -79855,6 +80419,733 @@ module.exports = {
        (state.error ? ', saving off: ' + state.error : ''));
 })();
 // ==== end thornswood server menu ====
+// ==== thornswood server menu: the engine's panels ====
+/*
+  THE ESC MENU'S RECIPE, WEAPON DAMAGE AND SPELL DAMAGE TABS, which run on
+  the engine's own numbers.
+
+  The bought Server Mechanics package (14 Dec 2026) ships these three as
+  server systems (craftingEditorSystem, equipmentBalanceSystem and
+  spellDamageSystem) over natives the engine did not have. The fork has them
+  now (skymp5-server/cpp/addon/MechanicsApi.cpp and CraftingEditorApi.cpp):
+    mp.getSpellDamageCatalog / setSpellDamageOverrides
+        the base damage of every spell that hurts, and a value of its own
+        for any of them. The server's damage formula scales each effect
+        of the spell by it, then the caster's perks and the target's
+        resistances as before, and counts a damage over time effect's whole
+        duration (the package's fix).
+    mp.getEquipmentBaseCatalog / setEquipmentBaseOverrides
+        weapon and arrow base damage. Every blow, bash, block and shot reads
+        it, and the client puts it on the form too (EquipmentBalanceService),
+        so the inventory shows what the server deals.
+    mp.getCraftingEditorCatalog / setCraftingEditorOverrides
+        a recipe's inputs, output, count, bench and whether it is made at
+        all. The server's CraftService matches and makes the edited recipe,
+        and the client puts it on the game's record (CraftingEditorService)
+        so the crafting menu lists it. The class and profession gate
+        (crafting.ts) still answers every craft by its recipe, so an edit is
+        laid over the generated recipe table, as Patrick asked.
+  This block is the package's three systems, on Thornswood's roles: all
+  three are admin tabs (server-menu.ts says who is an admin). A person who
+  is not gets no answer at all, as the package does.
+
+  THE PROTOCOL. The page asks with window.skyrimPlatform.sendMessage(type,
+  payload); the client's OwnerPanelService sends that as a custom packet,
+  which the server hands to mp.onCustomPacket(userId, type, content); the
+  answer comes back to the page as a window event named for its type, the
+  packet in event.detail. These are the package's own packets:
+    ownerPanelSpellDamageQuery {requestId, search, page, onlyChanged}
+    ownerPanelSpellDamageSave  {requestId, session, expectedRevision, desc,
+                                value | reset: true, search, page, onlyChanged}
+      -> ownerPanelSpellDamageState {ok, requestId, session, revision, rows
+         [{id, desc, editorId, name, original, value, overridden}], page,
+         pages, message}
+    ownerPanelEquipmentQuery {requestId, search, page, kind, plugin, onlyChanged}
+      -> ownerPanelEquipmentState {ok, requestId, session, revision, rows
+         [{id, desc, kind, editorId, name, original, value, overridden,
+         changedBy, changedAt}], page, total, plugins}
+    ownerPanelEquipmentSave {requestId, session, expectedRevision, desc, kind,
+                             value | reset: true, filter}
+      -> ownerPanelEquipmentResult {ok, requestId, message, revision}, then a
+         fresh ownerPanelEquipmentState for filter
+    ownerPanelCraftingQuery {requestId, search, page, plugin, onlyChanged,
+                             target: 'choices', choiceKind: item|station|gate}
+      -> ownerPanelCraftingState {ok, requestId, session, revision, rows, refs,
+         page, total, globals, plugins, history}
+         or, for target 'choices', ownerPanelCraftingChoices {ok, requestId, rows}
+    ownerPanelCraftingSave {requestId, session, expectedRevision, kind:
+                            'recipe', desc, value | reset: true, filter}
+      value: {enabled, inputs [{desc, count}], output, count, station,
+              gates: null | [desc], replaceNativeConditions?}
+      -> ownerPanelCraftingResult {ok, requestId, message, revision}, then a
+         fresh ownerPanelCraftingState
+  Every refusal is the same answer type with ok false and a message. The
+  game's own two: the client asks equipmentBalanceSync and
+  craftingEditorSync when it joins, and is sent equipmentBalanceSnapshot
+  and craftingEditorSnapshot, again to everybody after each save.
+
+  THE FILES are private/spell-damage.json, private/equipment-balance.json
+  and private/crafting-editor.json, the package's own shapes, written whole
+  with mp.writeFileWhole. A file that does not read, or names a record the
+  load order no longer has, is kept as it is, said in the log and on the tab,
+  and the tab saves nothing until it is fixed. The engine's values change
+  first and the file second; when the file cannot be written the engine is
+  put back, so the two never differ.
+
+  Before the engine has these natives (a server on an older build) each tab
+  says so and does nothing; mp.onCustomPacket is still set and harmless.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var SPELL_FILE = 'spell-damage.json';
+  var EQUIP_FILE = 'equipment-balance.json';
+  var CRAFT_FILE = 'crafting-editor.json';
+  var SPELL_MAX = 10000, SPELL_PAGE = 24, SPELL_LIMIT = 20000;
+  var EQUIP_MAX = 32767, EQUIP_PAGE = 40, EQUIP_CHUNK = 100, EQUIP_LIMIT = 20000;
+  var CRAFT_PAGE = 20, CRAFT_CHUNK = 10, CRAFT_LIMIT = 10000;
+  var session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
+
+  function elog() {
+    var a = ['[thornswood server menu engine]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    try { console.log(a.join(' ')); } catch (e) { /* no console: nothing else to say it on */ }
+  }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function has(name) { try { return typeof mp[name] === 'function'; } catch (e) { return false; } }
+  function errText(e) { return (e && e.message) ? String(e.message) : String(e); }
+  function privFile(name) {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* the server's own default folder */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + name;
+  }
+  function fsOf() { try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; } }
+  /* The file's JSON; null when there is none; throws when it does not read. */
+  function readJson(name) {
+    var fs = fsOf();
+    if (!fs) { return null; }
+    var text;
+    try { text = fs.readFileSync(privFile(name), 'utf8'); } catch (e) {
+      if (e && e.code === 'ENOENT') { return null; }
+      throw e;
+    }
+    return JSON.parse(String(text).replace(/^\uFEFF/, ''));
+  }
+  function writeJson(name, doc) {
+    var file = privFile(name);
+    var fs = fsOf();
+    if (fs) { var dir = file.slice(0, file.lastIndexOf('/')); if (dir) { fs.mkdirSync(dir, { recursive: true }); } }
+    mp.writeFileWhole(file, JSON.stringify(doc, null, 2));
+  }
+  function nameOf(id, fallback) {
+    try { var s = mp.getLocalizedString(id); if (s) { return String(s); } } catch (e) { /* no string table entry */ }
+    return fallback;
+  }
+  function identity(desc) {
+    if (typeof desc !== 'string' || desc.length > 300) { return null; }
+    var m = /^([0-9a-f]{1,6}):([^\\/:\x00-\x1f]+\.(?:esm|esp|esl))$/i.exec(desc);
+    return m ? { localId: parseInt(m[1], 16), plugin: m[2] } : null;
+  }
+  function pluginOf(desc) { var i = identity(desc); return i ? i.plugin : ''; }
+  function uniqueSorted(list) {
+    var seen = {}, out = [];
+    list.forEach(function (x) { if (!seen[x]) { seen[x] = true; out.push(x); } });
+    return out.sort();
+  }
+  function int(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi; }
+  function reqId(content) { return typeof content.requestId === 'string' ? content.requestId.slice(0, 100) : ''; }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function lowerHas(text, needle) { return !needle || String(text).toLowerCase().indexOf(needle) !== -1; }
+
+  function send(userId, type, body) {
+    var packet = { customPacketType: type };
+    for (var k in body) { if (own(body, k)) { packet[k] = body[k]; } }
+    packet.customPacketType = type;
+    try { if (mp.isConnected(userId)) { mp.sendCustomPacket(userId, JSON.stringify(packet)); } }
+    catch (e) { elog('could not send', type, 'to user', userId + ':', errText(e)); }
+  }
+  function sendRaw(userId, json) {
+    try { if (mp.isConnected(userId)) { mp.sendCustomPacket(userId, json); } }
+    catch (e) { elog('could not send a snapshot to user', userId + ':', errText(e)); }
+  }
+  function onlineUsers() {
+    var out = [];
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    for (var i = 0; i < all.length; i++) {
+      var u = -1;
+      try { u = mp.getUserByActor(all[i]); } catch (e2) { u = -1; }
+      if (typeof u === 'number' && u >= 0) { out.push(u); }
+    }
+    return out;
+  }
+  /* Who sent it: the profile behind the user's character, and a name for the files. */
+  function who(userId) {
+    var actorId = 0, pid = 0;
+    try { actorId = mp.getUserActor(userId) || 0; } catch (e) { actorId = 0; }
+    try { pid = actorId ? (Number(mp.get(actorId, 'profileId')) || 0) : 0; } catch (e2) { pid = 0; }
+    var name = '';
+    try { name = actorId ? String(mp.getActorName(actorId) || '') : ''; } catch (e3) { name = ''; }
+    return { actorId: actorId, pid: pid, name: (name || ('profile ' + pid)).slice(0, 60) };
+  }
+  function allowed(person, permission) {
+    var m = g.__thornswoodServerMenu;
+    return !!(m && typeof m.allows === 'function' && person.pid && m.allows(person.pid, permission));
+  }
+  function staffLog(person, tabLabel, said, detail) {
+    var st = g.__thornswoodStaff;
+    if (!st || !st.record) { return; }
+    try { st.record('settings', person.pid, person.name, 0, '', tabLabel + ': ' + said, 0, detail); }
+    catch (e) { elog('could not write the staff log:', errText(e)); }
+  }
+  /* A person's queries: at most one each 80 ms of a kind, so a held key cannot flood the server. */
+  var lastAsk = {};
+  function tooSoon(userId, kind, ms) {
+    var k = userId + ':' + kind, now = Date.now();
+    if (lastAsk[k] && now - lastAsk[k] < ms) { return true; }
+    lastAsk[k] = now;
+    return false;
+  }
+
+  // ============================================================ spell damage
+  var spell = { ready: false, error: 'Spell damage needs the engine update first.', catalog: [], byDesc: {},
+                overrides: {}, revision: 0 };
+  function spellApply(values) {
+    var rows = [];
+    for (var k in values) { if (own(values, k) && spell.byDesc[k]) { rows.push({ id: spell.byDesc[k].id, value: values[k] }); } }
+    mp.setSpellDamageOverrides(rows);
+  }
+  function spellInit() {
+    if (!has('getSpellDamageCatalog') || !has('setSpellDamageOverrides')) { return; }
+    spell.engine = true;
+    try {
+      spell.catalog = mp.getSpellDamageCatalog().map(function (r) {
+        return { id: r.id, desc: r.desc, editorId: r.editorId || '', original: r.original,
+                 name: nameOf(r.id, r.name || r.editorId || r.desc) };
+      }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : (a.desc < b.desc ? -1 : 1); });
+      spell.byDesc = {};
+      spell.catalog.forEach(function (r) { spell.byDesc[r.desc.toLowerCase()] = r; });
+      var doc = readJson(SPELL_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > SPELL_LIMIT) { throw new Error('its version, revision or entries do not read'); }
+        var values = {};
+        doc.entries.forEach(function (e) {
+          var key = e && typeof e.desc === 'string' ? e.desc.toLowerCase() : '';
+          if (!spell.byDesc[key]) { throw new Error('it names a spell the load order does not have (' + (e && e.desc) + ')'); }
+          if (typeof e.value !== 'number' || !isFinite(e.value) || e.value < 0 || e.value > SPELL_MAX || own(values, key)) {
+            throw new Error('a value for ' + e.desc + ' does not read');
+          }
+          values[key] = e.value;
+        });
+        spell.overrides = values;
+        spell.revision = doc.revision;
+      }
+      spellApply(spell.overrides);
+      spell.ready = true;
+      spell.error = '';
+      elog('spell damage:', spell.catalog.length, 'spells,', Object.keys(spell.overrides).length, 'set, revision', spell.revision);
+    } catch (e) {
+      spell.error = 'The spell damage file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(spell.error);
+    }
+  }
+  function spellPacket(userId, type, content) {
+    var person = who(userId);
+    if (!allowed(person, 'panel.spellDamage')) { return; }
+    var requestId = reqId(content);
+    var saving = type === 'ownerPanelSpellDamageSave';
+    if (!saving && tooSoon(userId, 'spell', 80)) { return; }
+    try {
+      if (!spell.ready) { throw new Error(spell.error); }
+      var message = '';
+      if (saving) {
+        if (content.session !== session || content.expectedRevision !== spell.revision) {
+          throw new Error('Settings have changed. Refresh and try again.');
+        }
+        var key = typeof content.desc === 'string' ? content.desc.toLowerCase() : '';
+        var row = spell.byDesc[key];
+        if (!row) { throw new Error('That spell is not in the load order.'); }
+        var reset = content.reset === true;
+        if (!reset && (typeof content.value !== 'number' || !isFinite(content.value) || content.value < 0 || content.value > SPELL_MAX)) {
+          throw new Error('Damage is from 0 to ' + SPELL_MAX + '.');
+        }
+        var next = clone(spell.overrides);
+        var before = own(next, key) ? next[key] : row.original;
+        if (reset) { delete next[key]; } else { next[key] = content.value; }
+        if (Object.keys(next).length > SPELL_LIMIT) { throw new Error('The spell damage list is full.'); }
+        spellApply(next);
+        try {
+          writeJson(SPELL_FILE, { version: 1, revision: spell.revision + 1,
+            entries: Object.keys(next).map(function (k) { return { desc: spell.byDesc[k].desc, value: next[k] }; }),
+            changedBy: person.name, changedByProfile: person.pid, changedAt: new Date().toISOString() });
+        } catch (we) {
+          spellApply(spell.overrides);
+          elog('could not write', SPELL_FILE + ':', errText(we));
+          throw new Error('The server could not keep the setting, so nothing changed. The server log says why.');
+        }
+        spell.overrides = next;
+        spell.revision++;
+        var after = reset ? row.original : content.value;
+        staffLog(person, 'Spell damage', row.name + ' ' + before + ' to ' + after + (reset ? ' (its own)' : ''),
+                 { tab: 'spellDamage', revision: spell.revision, desc: row.desc });
+        elog(person.name, '(profile ' + person.pid + ') set', row.name, row.desc, 'to', after, 'revision', spell.revision);
+        message = 'Spell damage saved.';
+      }
+      var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+      var matches = spell.catalog.filter(function (r) {
+        var k = r.desc.toLowerCase();
+        return (!content.onlyChanged || own(spell.overrides, k)) &&
+          lowerHas(r.name + ' ' + r.editorId + ' ' + k + ' 0x' + r.id.toString(16), needle);
+      });
+      var pages = Math.max(1, Math.ceil(matches.length / SPELL_PAGE));
+      var page = int(content.page, 0, 1e9) ? Math.min(pages - 1, content.page) : 0;
+      var rows = matches.slice(page * SPELL_PAGE, (page + 1) * SPELL_PAGE).map(function (r) {
+        var k = r.desc.toLowerCase();
+        return { id: r.id, desc: r.desc, editorId: r.editorId, name: r.name, original: r.original,
+                 value: own(spell.overrides, k) ? spell.overrides[k] : r.original, overridden: own(spell.overrides, k) };
+      });
+      send(userId, 'ownerPanelSpellDamageState', { ok: true, requestId: requestId, session: session, revision: spell.revision,
+        rows: rows, page: page, pages: pages, message: message });
+    } catch (e) {
+      send(userId, 'ownerPanelSpellDamageState', { ok: false, requestId: requestId, message: errText(e) });
+    }
+  }
+
+  // ======================================================= weapon damage
+  var equip = { ready: false, error: 'Weapon damage needs the engine update first.', catalog: [], byDesc: {},
+                state: { version: 1, revision: 0, entries: [] }, snapshots: [], extended: [], extendedUsers: {} };
+  function equipApply(entries) {
+    mp.setEquipmentBaseOverrides(entries.map(function (e) {
+      return { id: equip.byDesc[e.desc.toLowerCase()].id, kind: e.kind, value: e.value };
+    }));
+  }
+  function snapshotPackets(type, sess, revision, entries, chunk, extra) {
+    var count = Math.max(1, Math.ceil(entries.length / chunk));
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var p = { customPacketType: type, session: sess, revision: revision, index: i, count: count,
+                entries: entries.slice(i * chunk, (i + 1) * chunk) };
+      for (var k in extra) { if (own(extra, k)) { p[k] = extra[k]; } }
+      out.push(JSON.stringify(p));
+    }
+    return out;
+  }
+  function equipBuild() {
+    var entries = equip.state.entries.map(function (e) { return { desc: e.desc, kind: e.kind, value: e.value }; });
+    // An older client knows weapons only; the one that asks for more gets arrows too.
+    equip.snapshots = snapshotPackets('equipmentBalanceSnapshot', session, equip.state.revision,
+      entries.filter(function (e) { return e.kind === 'WEAP'; }), EQUIP_CHUNK, {});
+    equip.extended = snapshotPackets('equipmentBalanceSnapshot', session + ':forms', equip.state.revision,
+      entries, EQUIP_CHUNK, { extended: true });
+  }
+  function equipSync(userId) {
+    if (!equip.ready) { return; }
+    (equip.extendedUsers[userId] ? equip.extended : equip.snapshots).forEach(function (j) { sendRaw(userId, j); });
+  }
+  function equipInit() {
+    if (!has('getEquipmentBaseCatalog') || !has('setEquipmentBaseOverrides')) { return; }
+    equip.engine = true;
+    try {
+      equip.catalog = mp.getEquipmentBaseCatalog().filter(function (r) { return r.kind === 'WEAP' || r.kind === 'AMMO'; })
+        .map(function (r) {
+          return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId || '', original: r.original,
+                   name: nameOf(r.id, r.name || r.editorId || r.desc) };
+        }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      equip.byDesc = {};
+      equip.catalog.forEach(function (r) { equip.byDesc[r.desc.toLowerCase()] = r; });
+      var doc = readJson(EQUIP_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > EQUIP_LIMIT) { throw new Error('its version, revision or entries do not read'); }
+        var seen = {};
+        doc.entries.forEach(function (e) {
+          var row = e && typeof e.desc === 'string' ? equip.byDesc[e.desc.toLowerCase()] : null;
+          if (!row || row.kind !== e.kind || !int(e.value, 0, EQUIP_MAX) || seen[row.desc]) {
+            throw new Error('it names an item the load order does not have, or a value that does not read (' + (e && e.desc) + ')');
+          }
+          e.desc = row.desc;
+          seen[row.desc] = true;
+        });
+        equip.state = doc;
+      }
+      equipApply(equip.state.entries);
+      equipBuild();
+      equip.ready = true;
+      equip.error = '';
+      onlineUsers().forEach(equipSync);
+      elog('weapon damage:', equip.catalog.length, 'items,', equip.state.entries.length, 'set, revision', equip.state.revision);
+    } catch (e) {
+      equip.error = 'The weapon damage file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(equip.error);
+    }
+  }
+  function equipQuery(userId, content) {
+    var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+    var plugin = typeof content.plugin === 'string' ? content.plugin.toLowerCase() : '';
+    var over = {};
+    equip.state.entries.forEach(function (e) { over[e.desc] = e; });
+    var rows = equip.catalog.filter(function (r) {
+      return (!content.kind || r.kind === content.kind) && (!plugin || pluginOf(r.desc).toLowerCase() === plugin) &&
+        (!content.onlyChanged || own(over, r.desc)) &&
+        lowerHas(r.name + ' ' + r.editorId + ' ' + r.desc + ' ' + r.id.toString(16), needle);
+    });
+    var last = Math.max(0, Math.ceil(rows.length / EQUIP_PAGE) - 1);
+    var page = int(content.page, 0, 1e9) ? Math.min(last, content.page) : 0;
+    send(userId, 'ownerPanelEquipmentState', { ok: true, requestId: reqId(content), session: session,
+      revision: equip.state.revision, page: page, total: rows.length,
+      plugins: uniqueSorted(equip.catalog.map(function (r) { return pluginOf(r.desc); })),
+      rows: rows.slice(page * EQUIP_PAGE, (page + 1) * EQUIP_PAGE).map(function (r) {
+        var o = own(over, r.desc) ? over[r.desc] : null;
+        return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId, name: r.name, original: r.original,
+                 value: o ? o.value : r.original, overridden: !!o, changedBy: o ? o.changedBy : undefined,
+                 changedAt: o ? o.changedAt : undefined };
+      }) });
+  }
+  function equipPacket(userId, type, content) {
+    if (type === 'equipmentBalanceSync') {
+      var upgrade = content.extended === true && !equip.extendedUsers[userId];
+      if (upgrade) { equip.extendedUsers[userId] = true; }
+      if (!upgrade && tooSoon(userId, 'equipSync', 2000)) { return; }
+      equipSync(userId);
+      return;
+    }
+    var person = who(userId);
+    if (!allowed(person, 'panel.equipment')) { return; }
+    var saving = type === 'ownerPanelEquipmentSave';
+    try {
+      if (!equip.ready) { throw new Error(equip.error); }
+      if (!saving) { if (!tooSoon(userId, 'equip', 80)) { equipQuery(userId, content); } return; }
+      if (content.session !== session || content.expectedRevision !== equip.state.revision) {
+        throw new Error('Another admin changed the settings. Refresh the list and save again.');
+      }
+      var row = identity(content.desc) ? equip.byDesc[content.desc.toLowerCase()] : null;
+      if (!row || row.kind !== content.kind) { throw new Error('That item is not in the load order.'); }
+      var reset = content.reset === true;
+      if (!reset && !int(content.value, 0, EQUIP_MAX)) { throw new Error('Enter a whole number from 0 to ' + EQUIP_MAX + '.'); }
+      var before = row.original;
+      var entries = equip.state.entries.filter(function (e) {
+        if (e.desc === row.desc) { before = e.value; return false; }
+        return true;
+      });
+      if (!reset) {
+        entries.push({ desc: row.desc, kind: row.kind, value: content.value, changedBy: person.name,
+                       changedAt: new Date().toISOString() });
+      }
+      if (entries.length > EQUIP_LIMIT) { throw new Error('The weapon damage list is full.'); }
+      var next = { version: 1, revision: equip.state.revision + 1, entries: entries };
+      equipApply(entries);
+      try { writeJson(EQUIP_FILE, next); } catch (we) {
+        equipApply(equip.state.entries);
+        elog('could not write', EQUIP_FILE + ':', errText(we));
+        throw new Error('The server could not keep the setting, so nothing changed. The server log says why.');
+      }
+      equip.state = next;
+      equipBuild();
+      onlineUsers().forEach(equipSync);
+      var after = reset ? row.original : content.value;
+      staffLog(person, 'Weapon damage', row.name + ' ' + before + ' to ' + after + (reset ? ' (its own)' : ''),
+               { tab: 'equipment', revision: next.revision, desc: row.desc });
+      elog(person.name, '(profile ' + person.pid + ') set', row.name, row.desc, 'to', after, 'revision', next.revision);
+      send(userId, 'ownerPanelEquipmentResult', { ok: true, requestId: reqId(content), revision: next.revision,
+        message: 'Saved, and sent to everybody in the world.' });
+      var filter = (content.filter && typeof content.filter === 'object') ? content.filter : {};
+      filter.requestId = content.requestId;
+      equipQuery(userId, filter);
+    } catch (e) {
+      send(userId, saving ? 'ownerPanelEquipmentResult' : 'ownerPanelEquipmentState',
+           { ok: false, requestId: reqId(content), message: errText(e) });
+    }
+  }
+
+  // ============================================================ recipes
+  var craft = { ready: false, error: 'The recipe editor needs the engine update first.', rows: [], byKey: {},
+                choices: [], byDesc: {}, state: { version: 1, revision: 0, entries: [], history: [] }, snapshots: [] };
+  function craftKey(kind, desc) { return kind + ':' + String(desc).toLowerCase(); }
+  function canonical(desc, type) {
+    var row = typeof desc === 'string' ? craft.byDesc[desc.toLowerCase()] : null;
+    var ok = row && (type === 'station' ? row.kind === 'KYWD' : type === 'gate' ? row.kind === 'GLOB'
+      : ['KYWD', 'GLOB', 'MGEF'].indexOf(row.kind) === -1);
+    if (!ok) { throw new Error('Could not find that ' + (type === 'item' ? 'item' : type === 'station' ? 'bench' : 'perk gate') + ' in the load order (' + desc + ').'); }
+    return row.desc;
+  }
+  function craftValid(entry) {
+    var v = entry && entry.value;
+    if (!entry || entry.kind !== 'recipe' || !identity(entry.desc) || !v || typeof v !== 'object' ||
+        typeof v.enabled !== 'boolean' || !int(v.count, 1, 65535) || !Array.isArray(v.inputs) ||
+        v.inputs.length < 1 || v.inputs.length > 32 ||
+        !(v.gates === null || (Array.isArray(v.gates) && v.gates.length <= 16)) ||
+        !(v.replaceNativeConditions === undefined || (v.replaceNativeConditions === true && Array.isArray(v.gates) && v.gates.length > 0))) {
+      throw new Error('That recipe does not read.');
+    }
+    var row = craft.byKey[craftKey(entry.kind, entry.desc)];
+    if (!row) { throw new Error('That recipe is not in the load order.'); }
+    var seen = {};
+    var value = {
+      enabled: v.enabled, count: v.count,
+      inputs: v.inputs.map(function (i) {
+        if (!i || !int(i.count, 1, 100000)) { throw new Error('An ingredient count is from 1 to 100000.'); }
+        var d = canonical(i.desc, 'item');
+        if (seen[d]) { throw new Error('An ingredient is listed twice.'); }
+        seen[d] = true;
+        return { desc: d, count: i.count };
+      }),
+      output: canonical(v.output, 'item'), station: canonical(v.station, 'station'), gates: null
+    };
+    if (seen[value.output]) { throw new Error('A recipe cannot use what it makes.'); }
+    var bench = craft.byDesc[value.station.toLowerCase()].id & 0xffffff;
+    if (bench === 0xadb78 || bench === 0x88108) { throw new Error('The armour table and the grindstone are not recipe benches.'); }
+    if (v.gates !== null) {
+      if (!row.gateEditable && v.replaceNativeConditions !== true) {
+        throw new Error('This recipe has conditions of its own: confirm that the gates replace them.');
+      }
+      var gs = {};
+      value.gates = v.gates.map(function (d) {
+        var c = canonical(d, 'gate');
+        if (gs[c]) { throw new Error('A gate is listed twice.'); }
+        gs[c] = true;
+        return c;
+      });
+      if (v.replaceNativeConditions === true) { value.replaceNativeConditions = true; }
+    }
+    return { desc: row.desc, kind: 'recipe', value: value };
+  }
+  function craftApply(entries) {
+    var id = function (d) { return craft.byDesc[d.toLowerCase()].id; };
+    mp.setCraftingEditorOverrides(JSON.stringify({ recipes: entries.map(function (e) {
+      var v = e.value;
+      var r = { id: craft.byKey[craftKey(e.kind, e.desc)].id, enabled: v.enabled, count: v.count, output: id(v.output),
+                station: id(v.station), inputs: v.inputs.map(function (i) { return { id: id(i.desc), count: i.count }; }),
+                gates: v.gates ? v.gates.map(id) : null };
+      if (v.replaceNativeConditions) { r.replaceNativeConditions = true; }
+      return r;
+    }) }));
+  }
+  function craftBuild() {
+    craft.snapshots = snapshotPackets('craftingEditorSnapshot', session, craft.state.revision,
+      craft.state.entries.map(function (e) { return { desc: e.desc, kind: e.kind, value: e.value }; }), CRAFT_CHUNK, {});
+  }
+  function craftSync(userId) {
+    if (!craft.ready) { return; }
+    craft.snapshots.forEach(function (j) { sendRaw(userId, j); });
+  }
+  function craftInit() {
+    if (!has('getCraftingEditorCatalog') || !has('setCraftingEditorOverrides')) { return; }
+    craft.engine = true;
+    try {
+      var catalog = JSON.parse(mp.getCraftingEditorCatalog());
+      craft.choices = catalog.choices.map(function (c) {
+        c.name = nameOf(c.id, c.name || c.editorId || c.desc);
+        return c;
+      });
+      craft.byDesc = {};
+      craft.choices.forEach(function (c) { craft.byDesc[c.desc.toLowerCase()] = c; });
+      catalog.rows.forEach(function (r) {
+        if (r.kind === 'global') { r.kind = 'GLOB'; craft.byDesc[r.desc.toLowerCase()] = r; }
+      });
+      craft.rows = catalog.rows.filter(function (r) { return r.kind === 'recipe'; });
+      craft.byKey = {};
+      craft.rows.forEach(function (r) {
+        r.name = nameOf(r.productId || r.id, r.name || r.editorId || r.desc);
+        craft.byKey[craftKey(r.kind, r.desc)] = r;
+      });
+      craft.rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      var doc = readJson(CRAFT_FILE);
+      if (doc) {
+        if (doc.version !== 1 || !int(doc.revision, 0, 9007199254740991) || !Array.isArray(doc.entries) ||
+            doc.entries.length > CRAFT_LIMIT || !Array.isArray(doc.history) || doc.history.length > 100) {
+          throw new Error('its version, revision, entries or history do not read');
+        }
+        var seen = {};
+        doc.entries.forEach(function (e) {
+          var v = craftValid(e);
+          var k = craftKey(v.kind, v.desc);
+          if (seen[k]) { throw new Error('it lists ' + v.desc + ' twice'); }
+          seen[k] = true;
+          e.desc = v.desc;
+          e.value = v.value;
+        });
+        craft.state = doc;
+      }
+      craftApply(craft.state.entries);
+      craftBuild();
+      craft.ready = true;
+      craft.error = '';
+      onlineUsers().forEach(craftSync);
+      elog('recipes:', craft.rows.length, 'recipes,', craft.state.entries.length, 'edited, revision', craft.state.revision);
+    } catch (e) {
+      craft.error = 'The recipe file is refused (' + errText(e) + ') and kept as it was. Saving is off until it is fixed.';
+      elog(craft.error);
+    }
+  }
+  function craftQuery(userId, content) {
+    var needle = typeof content.search === 'string' ? content.search.slice(0, 100).trim().toLowerCase() : '';
+    var match = function (r) { return lowerHas(r.name + ' ' + (r.editorId || '') + ' ' + r.desc, needle); };
+    if (content.target === 'choices') {
+      var list = [];
+      if (content.choiceKind === 'gate') {
+        for (var k in craft.byDesc) { if (own(craft.byDesc, k) && craft.byDesc[k].kind === 'GLOB') { list.push(craft.byDesc[k]); } }
+      } else if (content.choiceKind === 'station') {
+        list = craft.choices.filter(function (c) { return c.kind === 'KYWD' && /craft|cook|loom|forge|smelt|tann|bench/i.test(c.editorId || ''); });
+      } else {
+        list = craft.choices.filter(function (c) { return ['KYWD', 'GLOB', 'MGEF'].indexOf(c.kind) === -1; });
+      }
+      send(userId, 'ownerPanelCraftingChoices', { ok: true, requestId: reqId(content),
+        rows: list.filter(match).slice(0, 40).map(function (c) {
+          return { desc: c.desc, id: c.id, name: c.name, editorId: c.editorId, kind: c.kind };
+        }) });
+      return;
+    }
+    var over = {};
+    craft.state.entries.forEach(function (e) { over[craftKey(e.kind, e.desc)] = e; });
+    var plugin = typeof content.plugin === 'string' ? content.plugin.toLowerCase() : '';
+    function ownership(r) {
+      var author = typeof craftRow === 'function' ? craftRow(r.desc) : null;
+      return author && author.owner ? author.owner : 'Other';
+    }
+    var profession = typeof content.profession === 'string' ? content.profession : '';
+    var filtered = craft.rows.filter(function (r) {
+      if (plugin && pluginOf(r.desc).toLowerCase() !== plugin) { return false; }
+      if (content.onlyChanged && !own(over, craftKey(r.kind, r.desc))) { return false; }
+      if (profession && ownership(r) !== profession) { return false; }
+      if (content.onlyAmmo) {
+        var changed = over[craftKey(r.kind, r.desc)];
+        var output = (changed ? changed.value : r.original).output;
+        var record = craft.byDesc[String(output).toLowerCase()];
+        if (!record || record.kind !== 'AMMO') return false;
+      }
+      return match(r);
+    });
+    var last = Math.max(0, Math.ceil(filtered.length / CRAFT_PAGE) - 1);
+    var page = int(content.page, 0, 1e9) ? Math.min(last, content.page) : 0;
+    var rows = filtered.slice(page * CRAFT_PAGE, (page + 1) * CRAFT_PAGE).map(function (r) {
+      var o = over[craftKey(r.kind, r.desc)];
+      return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId, name: r.name, original: r.original,
+               profession: ownership(r),
+               value: o ? o.value : r.original, overridden: !!o, gateEditable: !!r.gateEditable,
+               canReplaceNativeConditions: !!r.canReplaceNativeConditions, sourceGates: r.sourceGates || [],
+               changedBy: o ? o.changedBy : undefined, changedAt: o ? o.changedAt : undefined };
+    });
+    var refs = {};
+    rows.forEach(function (r) {
+      [r.value, r.original].forEach(function (v) {
+        [v.output, v.station].concat(v.inputs.map(function (i) { return i.desc; }), v.gates || []).forEach(function (d) {
+          var c = craft.byDesc[String(d).toLowerCase()];
+          refs[d] = c ? c.name : d;
+        });
+      });
+    });
+    var globals = [];
+    for (var gk in craft.byDesc) {
+      if (own(craft.byDesc, gk) && craft.byDesc[gk].kind === 'GLOB') { globals.push({ desc: craft.byDesc[gk].desc, name: craft.byDesc[gk].editorId }); }
+    }
+    send(userId, 'ownerPanelCraftingState', { ok: true, requestId: reqId(content), session: session,
+      revision: craft.state.revision, rows: rows, refs: refs, page: page, total: filtered.length, globals: globals,
+      plugins: uniqueSorted(craft.rows.map(function (r) { return pluginOf(r.desc); })),
+      professions: uniqueSorted(craft.rows.map(ownership)),
+      history: craft.state.history.slice(-20).reverse() });
+  }
+  function craftPacket(userId, type, content) {
+    if (type === 'craftingEditorSync') {
+      if (!tooSoon(userId, 'craftSync', 2000)) { craftSync(userId); }
+      return;
+    }
+    var person = who(userId);
+    if (!allowed(person, 'panel.crafting')) { return; }
+    var saving = type === 'ownerPanelCraftingSave';
+    try {
+      if (!craft.ready) { throw new Error(craft.error); }
+      if (!saving) {
+        if (!tooSoon(userId, 'craft:' + (content.target === 'choices' ? 'choices' : 'rows'), 80)) { craftQuery(userId, content); }
+        return;
+      }
+      if (content.session !== session || content.expectedRevision !== craft.state.revision) {
+        throw new Error('Another admin changed the recipes. Refresh and save again.');
+      }
+      var row = craft.byKey[craftKey(String(content.kind), String(content.desc))];
+      if (!row) { throw new Error('Could not find that recipe.'); }
+      var key = craftKey(row.kind, row.desc);
+      var before = null;
+      var entries = craft.state.entries.filter(function (e) {
+        if (craftKey(e.kind, e.desc) === key) { before = e; return false; }
+        return true;
+      });
+      var at = new Date().toISOString();
+      var after = null;
+      if (content.reset !== true) {
+        var v = craftValid({ desc: row.desc, kind: row.kind, value: content.value });
+        after = { desc: v.desc, kind: v.kind, value: v.value, changedBy: person.name, changedAt: at };
+        entries.push(after);
+      }
+      if (entries.length > CRAFT_LIMIT) { throw new Error('The recipe edit list is full.'); }
+      var revision = craft.state.revision + 1;
+      var next = { version: 1, revision: revision, entries: entries,
+                   history: craft.state.history.concat([{ revision: revision, desc: row.desc, kind: row.kind,
+                     before: before, after: after, by: person.name, at: at }]).slice(-100) };
+      craftApply(entries);
+      try { writeJson(CRAFT_FILE, next); } catch (we) {
+        craftApply(craft.state.entries);
+        elog('could not write', CRAFT_FILE + ':', errText(we));
+        throw new Error('The server could not keep the recipe, so nothing changed. The server log says why.');
+      }
+      craft.state = next;
+      craftBuild();
+      onlineUsers().forEach(craftSync);
+      staffLog(person, 'Recipes', row.name + (after ? (after.value.enabled ? ' edited' : ' turned off') : ' put back as its plugin has it'),
+               { tab: 'crafting', revision: revision, desc: row.desc });
+      elog(person.name, '(profile ' + person.pid + ')', after ? 'edited' : 'reset', 'recipe', row.name, row.desc, 'revision', revision);
+      send(userId, 'ownerPanelCraftingResult', { ok: true, requestId: reqId(content), revision: revision,
+        message: 'Saved, and sent to everybody in the world. A crafting menu already open shows it once it is opened again.' });
+      var filter = (content.filter && typeof content.filter === 'object') ? content.filter : {};
+      filter.requestId = content.requestId;
+      craftQuery(userId, filter);
+    } catch (e) {
+      send(userId, saving ? 'ownerPanelCraftingResult' : (content.target === 'choices' ? 'ownerPanelCraftingChoices' : 'ownerPanelCraftingState'),
+           { ok: false, requestId: reqId(content), message: errText(e) });
+    }
+  }
+
+  // ======================================================= the packets
+  /*
+    mp.onCustomPacket is the engine's one door for a client's custom packets
+    to the gamemode (skymp5-server/ts/index.ts). Other blocks add a handler
+    for their types to g.__thornswoodCustomPackets rather than set it again.
+  */
+  var handlers = g.__thornswoodCustomPackets = g.__thornswoodCustomPackets || {};
+  ['ownerPanelSpellDamageQuery', 'ownerPanelSpellDamageSave'].forEach(function (t) { handlers[t] = spellPacket; });
+  ['equipmentBalanceSync', 'ownerPanelEquipmentQuery', 'ownerPanelEquipmentSave'].forEach(function (t) { handlers[t] = equipPacket; });
+  ['craftingEditorSync', 'ownerPanelCraftingQuery', 'ownerPanelCraftingSave'].forEach(function (t) { handlers[t] = craftPacket; });
+  mp.onCustomPacket = guard('onCustomPacket', function (userId, type, content) {
+    var h = own(handlers, type) ? handlers[type] : null;
+    if (!h) { return; }
+    h(userId, type, (content && typeof content === 'object') ? content : {});
+  });
+
+  spellInit();
+  equipInit();
+  craftInit();
+
+  var menu = g.__thornswoodServerMenu;
+  if (menu && menu.TABS) {
+    var states = { spellDamage: spell, equipment: equip, crafting: craft };
+    menu.TABS.forEach(function (t) {
+      if (!own(states, t.key)) { return; }
+      // Without the natives the tab keeps server-menu.ts's own words.
+      if (!states[t.key].engine) { return; }
+      t.ready = states[t.key].ready;
+      t.via = 'panel';
+      t.needs = states[t.key].ready ? '' : states[t.key].error;
+    });
+  }
+  g.__thornswoodServerMenuEngine = {
+    session: session, spell: spell, equip: equip, craft: craft, handlers: handlers,
+    spellPacket: spellPacket, equipPacket: equipPacket, craftPacket: craftPacket
+  };
+})();
+// ==== end thornswood server menu: the engine's panels ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';

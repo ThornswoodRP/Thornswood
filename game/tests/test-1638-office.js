@@ -98,7 +98,7 @@ function line(re) {
   return m ? m[0] : null;
 }
 
-const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'officeDoes',
+const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'officeDoes',
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
@@ -236,6 +236,7 @@ function server() {
   });
   const body = [
     'var claims = {}; var funds = {}; var notices = {}; var arrears = {}; var dropbox = {};',
+    'var JAIL_DOOR={};function jailOfBuilding(){return null;}function boxOfficer(){return false;}function boxView(){return {rows:[]};}',
     // Which character of an account holds each office (#2551, Patrick, 16 Oct).
     'var law = { cells: {}, held: {} };',
     'function saveLaw() { reg.lawSaves = (reg.lawSaves || 0) + 1; }',
@@ -246,7 +247,7 @@ function server() {
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
     'function lapseDays() { return 14; }',
-    'function save() { reg.saves++; }',
+    'function save() { reg.saves++; return true; }',
     'function pushAll() { reg.pushes++; }',
     'function plog() { }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'claim', 'sleepHere', 'post', 'take', 'jobs',
@@ -625,6 +626,19 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         !!srv.claims[HOUSE] && srv.view(RJARL).door.staff === false && srv.staffLog.length === 1);
   }
 
+  {
+    const srv=world();
+    srv.claims[HOUSE]={by:P_ALICE,name:'Alice',at:Date.now(),touched:Date.now(),locked:false};
+    yes('Staff list claims without opening the door',srv.view(ADMIN).buildings.some(r=>r.id===HOUSE&&r.by==='Alice'));
+    yes('A staff rent change by ID requires an explicit reason', /why the rent/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25').told)&&!srv.claims[HOUSE].rent);
+    yes('An unproven remote staff command is refused', /proved who you are/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment',{proven:false,profileId:P_ADMIN}).told));
+    srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment');
+    yes('Staff by-ID rent change stores the real amount and reason in audit',srv.claims[HOUSE].rent.amount===25&&srv.staffLog.some(r=>r[0]==='rent'&&r[5].indexOf('weekly adjustment')>=0));
+    yes('A regular player cannot evict by ID',/Only a steward/.test(srv.say(ALICE,'/evict '+HOUSE).told)&&!!srv.claims[HOUSE]);
+    srv.say(ADMIN,'/evict '+HOUSE);
+    yes('Staff by-ID eviction ends the real claim',!srv.claims[HOUSE]);
+  }
+
   // ------------------------------------------- F. no box but the board's
   // The steward-marked chest is retired (#2298, Patrick, 15 Oct, decision
   // 3 A). The page has no box card to draw, and /box is a line the property
@@ -771,14 +785,16 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     menu.open();
     const root = docu.body.children.filter(function (n) { return n.id === 'ts-menu'; })[0];
     const panel = root.children[0];
-    const nav = panel.children[1], body = panel.children[2], status = panel.children[3].children[0];
+    const nav = panel.children[3], body = panel.children[4], status = panel.children[5].children[0];
     const navRows = function () { return nav.children; };
-    const navNames = function () { return menu.isOpen() ? navRows().map(function (r) { return r._text; }) : []; };
+    const navNames = function () { return menu.isOpen() ? panel.children[1].children.map(function (r) { return r._text; }) : []; };
     const goOffice = function () {
       if (!menu.isOpen()) { menu.open(); }
-      const r = navRows().filter(function (x) { return x._text === 'Office'; })[0];
-      if (r) { r.onclick(); }
-      return navRows().filter(function (x) { return x._text === 'Office'; })[0];
+      const group = panel.children[1].children.find(function(x){return x._text==='Office';});
+      if (group) group.onclick();
+      const r = navRows().find(function (x) { return x._text === 'Office'; });
+      if (r) r.onclick();
+      return r;
     };
     const all = function (n, out) {
       out = out || [];
@@ -887,14 +903,14 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     show(srv.view(STEW));
     goOffice();
     lines.length = 0;
-    const whiterun = buttons('Whiterun');
-    yes('H11 the only town on the page is the boards card\'s Whiterun: there is no box card (#2298)', whiterun.length === 1 &&
-        buttons('Riften').length === 0 && !/A hold's box/.test(body.textContent) && /The notice boards/.test(body.textContent));
-    if (whiterun.length === 1) { whiterun[0].onclick({}); }
-    yes('H12 a town under the boards asks first', lines.length === 0 && whiterun.length === 1 &&
-        whiterun[0].textContent === 'Press again to move Whiterun\'s board here');
-    if (whiterun.length === 1) { whiterun[0].onclick({}); }
-    yes('H12 and the second press sends /board move whiterun', lines.join() === '/board move whiterun');
+    const placement = function(text){return all(body).find(n=>n.tag==='button'&&n.textContent===text);};
+    yes("H11 only the Steward's own Whiterun board is available", placement('Move it here') &&
+        !/Riften/.test(body.textContent) && !/A hold's box/.test(body.textContent) && /The notice boards/.test(body.textContent));
+    if(placement('Move it here'))placement('Move it here').onclick({});
+    yes('H12 placement opens rotation controls without sending prematurely',lines.length===0&&placement('Z −5°')&&placement('Enter · Set'));
+    if(placement('Z −5°'))placement('Z −5°').onclick({});
+    if(placement('Enter · Set'))placement('Enter · Set').onclick({});
+    yes('H12 setting placement sends the selected rotation',lines.join()==='/board move whiterun 355');
     // A steward settles their own hold's buildings only (#2551): Riften's Steward at a Whiterun door.
     srv.roles[P_STEW].steward = [];
     srv.give(P_STEW, 'steward', 'riften');
@@ -953,9 +969,11 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false };
     srv.atDoor(ADMIN);
     show(srv.view(ADMIN));
-    const strow = goOffice();
-    yes('H18 staff with no office have an Office tab that says they are staff (' + (strow ? strow.textContent : '') + ')',
-        !!strow && /staff, at any door/.test(strow.textContent) && /Staff hold no office/.test(body.textContent));
+    const staffGroup = panel.children[1].children.find(function(x){return x._text==='Staff';});
+    if (staffGroup) staffGroup.onclick();
+    const claims = navRows().find(function(x){return x._text==='Claims';});
+    if (claims) claims.onclick();
+    yes('H18 staff with no office use Staff Claims',!!staffGroup && !!claims && navNames().indexOf('Office')===-1);
     yes('H18 and at a Whiterun door the card says they act as staff, with Evict and the rent',
         /It answers to Whiterun\. You act as staff here: what you press goes in the staff log with your name\./.test(body.textContent) &&
         buttons('Evict').length === 1 && buttons('Set rent').length === 1);

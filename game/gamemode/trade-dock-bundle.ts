@@ -1105,7 +1105,7 @@ return module.exports;
         var out = null;
         try { out = act('begin')(d.hold, d.line, d.count, 'left', d.for, now); } catch (eBegin) { waiting++; return; }
         var n = 0;
-        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold); } catch (eBox) { n = 0; }
+        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold, d.for.profile); } catch (eBox) { n = 0; }
         if (!n) {
           try { act('undo')(d.hold, out.out); } catch (eUndo) {
             slog('a line nobody collected could not go into the drop box and could not go back aboard', d.hold + ':', (eUndo && eUndo.message) || eUndo);

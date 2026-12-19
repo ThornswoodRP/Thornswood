@@ -407,7 +407,7 @@ attempt('Write a letter', function () {
   try { new vm.Script(page); new vm.Script(front); } catch (e) { parses = false; }
   yes('B1 the board panel and the front plugin parse', parses);
   yes('B2 the panel has Write a letter: who it is for, picked from your friends, and the words, held to 300',
-      page.indexOf("out += '<h3>Write a letter</h3>';") !== -1 &&
+      page.includes('Write a letter</h3>') &&
       /pickAddressee\('to', 'Letter recipient', letterTo\)/.test(page) && /id="' \+ ID \+ '-letter"[^>]*maxlength="300"/.test(page) &&
       /data-do="letter">Post the letter<\/button>/.test(page));
   const branch = slice(page, "    if (verb === 'letter') {", '\n    }\n');

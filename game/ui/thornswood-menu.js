@@ -49,8 +49,11 @@
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var drawnKey = '';
-  var hadTabs = null;
+  var hadTabs = null, lastTabKeys = '';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
+  var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
+  var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
+  var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -101,19 +104,19 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
+    '#' + ID + '>.panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
     '  display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:210px 1fr;',
     '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
+    '#' + ID + '>.panel>h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
-    '#' + ID + ' .nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
+    '#' + ID + '>.panel>.nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
+    '#' + ID + '>.panel>.nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
     '  background:none;color:#d9cfb4;padding:8px 16px;font-family:inherit;font-size:15px;cursor:pointer}',
-    '#' + ID + ' .nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
-    '#' + ID + ' .nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#' + ID + ' .nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
+    '#' + ID + '>.panel>.nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
+    '#' + ID + '>.panel>.nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#' + ID + '>.panel>.nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
+    '#' + ID + '>.panel>.body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
     '#' + ID + ' .lead{margin:0 0 12px;color:rgba(217,207,180,.85)}',
     '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
     '#' + ID + ' .said.no{border-color:#e9a27a;color:#f6c9b0}',
@@ -140,25 +143,293 @@
     '  border:1px solid rgba(198,170,109,.42);padding:1px 6px}',
     '#' + ID + ' td.dim{color:rgba(217,207,180,.6);font-size:12.5px}',
     '#' + ID + ' .row{display:flex;gap:10px;margin:6px 0 14px}',
-    '#' + ID + ' .foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
+    '#' + ID + '>.panel>.foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
     '  display:flex;gap:10px;align-items:center}',
     '#' + ID + ' .foot .status{flex:1;font-size:13px;color:rgba(217,207,180,.75)}',
     '#' + ID + ' .foot .status.no{color:#f6c9b0}',
     '#' + ID + ' .foot .status.ok{color:#9fcf92}',
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}'
+    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
+    '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
+    '#' + ID + ' .menu-who,#' + ID + ' .tab-search,#' + ID + ' .menu-inbox{display:none}',
+    '#' + ID + '.grouped>.panel .menu-inbox{display:inline-block;min-width:34px;height:32px;border:1px solid var(--menu-edge,#906839);border-radius:99px;font:12px "Segoe UI",sans-serif;color:var(--menu-text,#e4d8bd);background:none;cursor:pointer;letter-spacing:normal;text-transform:none}',
+    '#' + ID + '.grouped>.panel>h2 .menu-who{display:block;font:12.5px "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2 .tab-search{display:block;position:relative;margin-left:auto}',
+    '#' + ID + ' .tab-search input{box-sizing:border-box;width:280px;max-width:35vw;height:32px;border:1px solid rgba(214,178,108,.3);border-radius:99px;background:#0c0a08;color:#fbf0d4;font:12.5px "Segoe UI",sans-serif;padding:0 12px}',
+    '#' + ID + ' .tab-search-results{position:absolute;top:37px;right:0;background:#1b1712;border:1px solid rgba(214,178,108,.4);z-index:5;width:280px;max-height:240px;overflow:auto}',
+    '#' + ID + ' .tab-search-results:empty{display:none}',
+    '#' + ID + ' .menu-leave{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.65);z-index:20}',
+    '#' + ID + ' .menu-leave .card{width:350px;background:#1b1712;box-shadow:0 15px 60px #000;padding:20px}',
+    '#' + ID + ' .menu-leave .row{margin-bottom:0}',
+    '#' + ID + ' .tab-search-results button{display:block;width:100%;border:0;border-bottom:1px solid rgba(214,178,108,.2);padding:8px 12px;text-align:left;background:none;color:#fbf0d4;cursor:pointer;font:12.5px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.group-nav{grid-row:2}',
+    '#' + ID + '.grouped>.panel>.section-nav{grid-row:3}',
+    '#' + ID + '.grouped>.panel>.nav{grid-row:4}',
+    '#' + ID + '.grouped>.panel>.body{grid-row:5}',
+    '#' + ID + '.grouped>.panel>.foot{grid-row:6}',
+    '#' + ID + ' .group-nav,#' + ID + ' .section-nav{display:none}',
+    '#' + ID + '.grouped>.panel>.group-nav,#' + ID + '.grouped>.panel>.section-nav,#' + ID + '.grouped>.panel>.nav{display:flex;align-items:center;gap:5px;padding:6px 20px;border:0;border-bottom:1px solid rgba(198,170,109,.22);overflow:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav button,#' + ID + '.grouped>.panel>.section-nav button,#' + ID + '.grouped>.panel>.nav>button{width:auto;padding:8px 14px;border:0;background:none;color:#d9cfb4;cursor:pointer;font:inherit;white-space:nowrap;text-align:left}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on,#' + ID + '.grouped>.panel>.nav>button.on{background:rgba(198,170,109,.14);color:#f6e9c8;border-bottom:2px solid #e9d19b}',
+    '#' + ID + '.grouped>.panel>.group-nav button[data-group="Staff"]{margin-left:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav{gap:6px;padding:0;border-bottom:1px solid rgba(214,178,108,.2)}',
+    '#' + ID + '.grouped>.panel>.group-nav button{font:15px Georgia,serif;letter-spacing:.04em;padding:8px 16px 10px;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on{background:none;border-bottom:2px solid #d9b25f;color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.section-nav{gap:4px;padding:12px 0 0;border:0}',
+    '#' + ID + '.grouped>.panel>.section-nav button{padding:6px 14px;border:1px solid transparent;border-radius:99px;color:#a99c80;font:12.5px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.section-nav button.on{border:1px solid rgba(214,178,108,.42);background:rgba(217,178,95,.13);color:#fbf0d4}',
+    '#' + ID + '.grouped>.panel>.nav{gap:20px;padding:12px 2px 0}',
+    '#' + ID + '.grouped>.panel>.nav>button{padding:0 0 9px;color:#a99c80;font:13px "Segoe UI",sans-serif}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{background:none;color:#d9b25f;border-bottom:2px solid #d9b25f}',
+    '#' + ID + '.grouped>.panel>.body{padding:16px 0 18px}',
+    '#' + ID + '.grouped>.panel>.foot{padding:12px 0}',
+    '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
+    '#' + ID + ' .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;box-shadow:none!important;outline:0!important;border:0!important;background:none!important}',
+    '#' + ID + ' .esc-embedded>.panel>h2,#' + ID + ' .esc-embedded>.panel>.head{display:none!important}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.nav{display:none}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.body,#' + ID + ' #ts-skills.esc-embedded>.panel>.foot{grid-column:1}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel,#' + ID + ' #ts-journal.esc-embedded>.panel{grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-help.esc-embedded>.panel,#' + ID + ' #ts-settings.esc-embedded>.panel{grid-template-rows:auto minmax(0,1fr) auto}',
+    '#' + ID + ' .esc-embedded [data-act="help"],#' + ID + ' .esc-embedded [data-act="settings"],#' + ID + ' .esc-embedded [data-act="close"],#' + ID + ' .esc-embedded button[id$="-close"],#' + ID + ' .esc-embedded button[id$="-settings"],#' + ID + ' .esc-embedded button[id$="-help"]{display:none!important}',
+    '#' + ID + ' .esc-embedded{font:13px "Segoe UI",Tahoma,Arial,sans-serif;color:#e4d8bd}',
+    '#' + ID + ' .esc-embedded .panel button{font:12.5px "Segoe UI",Tahoma,Arial,sans-serif;letter-spacing:normal;text-transform:none;border-radius:5px}',
+    '#' + ID + ' .esc-embedded .panel h3{font:14px Georgia,serif;letter-spacing:normal;text-transform:none;color:#d9b25f}',
+    '#' + ID + ' .esc-embedded .panel .row{margin:0}',
+    '#' + ID + ' .esc-embedded .panel .card{border-radius:8px;padding:12px;background:rgba(255,236,200,.035)}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel>.body{padding:16px 0;gap:10px;font:13px "Segoe UI",sans-serif}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row{gap:10px;padding:4px 10px;min-height:34px;border-width:0 0 1px;background:none}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .dot{width:8px;height:8px;border-radius:50%}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:11px;color:#a99c80}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools{gap:5px}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools button{padding:4px 10px;min-height:26px}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.body{font:13px "Segoe UI",sans-serif;padding:16px 0}',
+    '#' + ID + ' #ts-skills.esc-embedded .cols{gap:18px}',
+    '#' + ID + ' #ts-skills.esc-embedded .col{position:relative}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill{border:1px solid rgba(214,178,108,.2);border-radius:8px;margin-bottom:14px;position:relative;padding:8px 10px;background:rgba(255,236,200,.035)}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill:not(:last-child)::after{content:"";position:absolute;top:100%;left:50%;height:15px;width:1px;background:rgba(214,178,108,.42)}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill .sd{font:12px "Segoe UI",sans-serif;color:#a99c80}',
+    '#' + ID + ' #ts-skills.esc-embedded .skill .sn{font:14px Georgia,serif}',
+    '#' + ID + ' #ts-skills.esc-embedded .lead{font:13px "Segoe UI",sans-serif;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.nav>button.on{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on{color:var(--menu-bright,#fbf0d4);border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .esc-embedded,#' + ID + '.grouped .esc-embedded>.panel>.body{color:var(--menu-text,#e4d8bd);font-size:var(--menu-text-size,13px)}',
+    '#' + ID + '.grouped .esc-embedded>.panel button,#' + ID + '.grouped .tsbtn,#' + ID + '.grouped .stop{color:var(--menu-acc,#d9b25f);border-color:var(--menu-edge,rgba(214,178,108,.42))}',
+    '#' + ID + '.grouped .esc-embedded .lead,#' + ID + '.grouped .esc-embedded .skill .sd,#' + ID + '.grouped .esc-embedded .what,#' + ID + '.grouped .esc-embedded .none,#' + ID + '.grouped .desc,#' + ID + '.grouped .dim{color:var(--menu-dim,#a99c80)}',
+    '#' + ID + '.grouped .esc-embedded .skill .sn,#' + ID + '.grouped .esc-embedded .label,#' + ID + '.grouped .card .name,#' + ID + '.grouped .esc-embedded .nm{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded .panel h3,#' + ID + '.grouped .esc-embedded .colhead,#' + ID + '.grouped .esc-embedded .group{color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .tab-search input,#' + ID + '.grouped .tab-search-results{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded input,#' + ID + '.grouped .esc-embedded textarea,#' + ID + '.grouped .esc-embedded select{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
   ].join('\n');
+
+  // Theme rules for the three engine-backed panel editors.
+  var PALETTE = [
+    '#ts-menu .op-root{',
+    '  --tw-veil:rgba(0,0,0,.6);',                    // the dim behind the window (ours)
+    '  --tw-ground-deep:rgba(11,10,8,.96);',           // #0b1017, #11151b: the window and a select's open list
+    '  --tw-shadow:rgba(0,0,0,.7);',                   // rgba(0,0,0,0.72), #000b
+    '  --tw-text:#d9cfb4;',                            // #d8e3ef, #b9c8d8, #e9dfc7
+    '  --tw-text-bright:#f6e9c8;',                     // #fff, #eaf2fa
+    '  --tw-text-muted:rgba(217,207,180,.75);',        // #8fa6bd, #bfb49c
+    '  --tw-text-dim:rgba(217,207,180,.6);',           // #6f8398, #a99f8a
+    '  --tw-text-faint:rgba(217,207,180,.45);',        // #7b8b9b, #55677a
+    '  --tw-mono:rgba(217,207,180,.8);',               // #9bb0c4
+    '  --tw-accent:#e9d19b;',                          // #ffd68a, #d9ba78, #e9c98d
+    '  --tw-accent-line:rgba(198,170,109,.55);',       // rgba(255,214,138,.35/.48), #c7a76a, #867044
+    '  --tw-accent-soft:rgba(201,162,75,.14);',        // rgba(255,214,138,.07/.08/.1), #6a532555, #6a532544
+    '  --tw-focus:#e9d19b;',                           // rgba(255,214,138,.5/.55)
+    '  --tw-link:#e9d19b;',                            // #9ad4ff
+    '  --tw-button-line:rgba(198,170,109,.55);',       // rgba(154,212,255,.25/.3)
+    '  --tw-hover:rgba(198,170,109,.14);',             // rgba(154,212,255,.1)
+    '  --tw-hover-soft:rgba(198,170,109,.08);',        // rgba(154,212,255,.06/.08)
+    '  --tw-line:rgba(198,170,109,.22);',              // rgba(154,212,255,.18/.15), #8c775044
+    '  --tw-line-soft:rgba(198,170,109,.14);',         // rgba(154,212,255,.12)
+    '  --tw-line-faint:rgba(198,170,109,.08);',        // rgba(154,212,255,.07)
+    '  --tw-card:rgba(0,0,0,.22);',                    // rgba(8,14,21,.35)
+    '  --tw-field:rgba(0,0,0,.25);',                   // rgba(10,18,26,.7), #191a1de8, #191a1dd9
+    '  --tw-field-strong:rgba(0,0,0,.45);',            // rgba(10,18,26,.88), #191a1d
+    '  --tw-field-line:rgba(198,170,109,.42);',        // rgba(154,212,255,.2), #8c775055
+    '  --tw-off:rgba(217,207,180,.35);',               // #55606c
+    '  --tw-ok:#9fcf92;',                              // #66dd66, #8caa65
+    '  --tw-ok-text:#9fcf92;',                         // #b8d794
+    '  --tw-ok-soft:rgba(159,207,146,.08);',           // rgba(102,221,102,.08)
+    '  --tw-bad:#e9a27a;',                             // #ff6666, #d18756
+    '  --tw-bad-text:#f6c9b0;',                        // #f3b392
+    '  --tw-bad-soft:rgba(233,162,122,.08);',          // rgba(255,102,102,.08)
+    '}'
+  ];
+  var MECHANICS = [
+    '.op-root{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;color:var(--tw-text);font-size:13px;}',
+    '.op-root .op-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid var(--tw-line);padding-bottom:8px;}',
+    '.op-root .op-tab{background:transparent;border:1px solid transparent;color:var(--tw-text-muted);padding:6px 14px;cursor:pointer;letter-spacing:0.08em;text-transform:uppercase;font-size:12px;}',
+    '.op-root .op-tab:hover{color:var(--tw-text);}',
+    '.op-root .op-tab.active{color:var(--tw-accent);border-color:var(--tw-accent-line);background:var(--tw-accent-soft);}',
+    '.op-root .op-refresh{margin-left:auto;background:transparent;border:1px solid var(--tw-button-line);color:var(--tw-link);padding:5px 12px;cursor:pointer;font-size:12px;}',
+    '.op-root .op-refresh:hover{background:var(--tw-hover);}',
+    '.op-root .op-result{padding:8px 12px;border-left:3px solid;cursor:pointer;}',
+    '.op-root .op-result.ok{border-color:var(--tw-ok);background:var(--tw-ok-soft);}',
+    '.op-root .op-result.bad{border-color:var(--tw-bad);background:var(--tw-bad-soft);}',
+    '.op-root .op-pane{flex:1;min-height:0;overflow:auto;}',
+    '.op-root .op-split{display:grid;grid-template-columns:220px 1fr;gap:16px;overflow:hidden;}',
+    '.op-root .op-list{display:flex;flex-direction:column;gap:2px;overflow:auto;border-right:1px solid var(--tw-line-soft);padding-right:8px;}',
+    '.op-root .op-list-item{display:flex;align-items:center;gap:8px;background:transparent;border:none;border-left:2px solid transparent;color:var(--tw-text);padding:7px 10px;cursor:pointer;text-align:left;}',
+    '.op-root .op-list-item:hover{background:var(--tw-hover-soft);}',
+    '.op-root .op-list-item.active{border-left-color:var(--tw-accent);background:var(--tw-accent-soft);color:var(--tw-text-bright);}',
+    '.op-root .op-list-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.op-root .op-list-meta{color:var(--tw-text-dim);font-size:12px;}',
+    '.op-root .op-dot{width:7px;height:7px;border-radius:50%;flex:none;}',
+    '.op-root .op-dot.on{background:var(--tw-ok);}',
+    '.op-root .op-dot.off{background:var(--tw-off);}',
+    '.op-root .op-new{background:var(--tw-hover-soft);border:1px dashed var(--tw-button-line);color:var(--tw-link);padding:7px;cursor:pointer;margin-bottom:6px;}',
+    '.op-root .op-form{display:flex;flex-direction:column;gap:10px;overflow:auto;padding-right:6px;}',
+    '.op-root .op-fields-grid{display:grid;grid-template-columns:repeat(2, minmax(230px, 1fr));gap:10px 18px;padding:14px;border:1px solid var(--tw-line-soft);background:var(--tw-card);}',
+    '.op-root .op-field-wide{grid-column:1/-1;}',
+    '.op-root .op-field{display:flex;align-items:center;gap:10px;}',
+    '.op-root .op-field > span{flex:none;width:128px;color:var(--tw-text-muted);}',
+    '.op-root .op-field input{flex:1;background:var(--tw-field);border:1px solid var(--tw-field-line);color:var(--tw-text-bright);padding:6px 9px;}',
+    '.op-root .op-field input:focus{outline:none;border-color:var(--tw-focus);}',
+    '.op-root .op-field input:disabled{color:var(--tw-text-faint);}',
+    '.op-root .op-searchbar{display:flex;align-items:center;gap:8px;margin-bottom:8px;}',
+    '.op-root .op-search{flex:1;min-width:0;background:var(--tw-field);border:1px solid var(--tw-field-line);color:var(--tw-text-bright);padding:6px 9px;font-size:12px;}',
+    '.op-root .op-search::placeholder{color:var(--tw-text-faint);}',
+    '.op-root .op-search:focus{outline:none;border-color:var(--tw-focus);}',
+    '.op-root .op-clear{flex:none;background:none;border:none;color:var(--tw-text-muted);cursor:pointer;font-size:16px;line-height:1;padding:0 4px;}',
+    '.op-root .op-clear:hover{color:var(--tw-bad);}',
+    '.op-root .op-searchbar .op-hint{flex:none;white-space:nowrap;}',
+    '.op-root .op-table{width:100%;border-collapse:collapse;}',
+    '.op-root .op-table th{text-align:left;color:var(--tw-text-dim);font-weight:400;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;padding:6px 8px;border-bottom:1px solid var(--tw-line);}',
+    '.op-root .op-table td{padding:7px 8px;border-bottom:1px solid var(--tw-line-faint);vertical-align:middle;}',
+    '.op-root .op-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;}',
+    '.op-root .op-custom-select{position:relative;z-index:1;min-width:150px;}',
+    '.op-root .op-custom-select.open{z-index:80;}',
+    '.op-root .op-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:29px;padding:4px 9px;background:var(--tw-field-strong);border:1px solid var(--tw-button-line);color:var(--tw-link);font-size:12px;cursor:pointer;}',
+    '.op-root .op-select-trigger:hover{border-color:var(--tw-focus);color:var(--tw-accent);}',
+    '.op-root .op-select-arrow{color:var(--tw-accent);}',
+    '.op-root .op-select-options{position:absolute;top:calc(100% - 1px);right:0;left:0;z-index:90;max-height:210px;overflow-y:auto;border:1px solid var(--tw-accent-line);background:var(--tw-ground-deep);box-shadow:0 12px 28px var(--tw-shadow);}',
+    '.op-root .op-select-options button{display:block;width:100%;padding:8px 10px;overflow:hidden;border:0;background:transparent;color:var(--tw-text);font-size:12px;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}',
+    '.op-root .op-select-options button:hover,.op-root .op-select-options button.active{color:var(--tw-accent);background:var(--tw-accent-soft);}',
+    '.op-root .op-mono{font-family:ui-monospace, Consolas, monospace;font-size:12px;color:var(--tw-mono);}',
+    '.op-root .op-empty{color:var(--tw-text-dim);padding:10px 4px;}',
+    '.op-root .op-hint{color:var(--tw-text-muted);font-size:12px;line-height:1.5;}',
+    '.op-root .op-hint strong{color:var(--tw-accent);}',
+    '.op-root .op-hint code{color:var(--tw-link);}',
+    '.op-root .op-form-actions,.op-root .op-adder{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;}'
+  ];
+  var SELECT = [
+    '.equipment-balance .op-custom-select,.crafting-editor .op-custom-select{position:relative;z-index:1;min-width:150px;max-width:100%;}',
+    '.equipment-balance .op-custom-select.open,.crafting-editor .op-custom-select.open{z-index:80;}',
+    '.equipment-balance .op-custom-select .op-select-trigger,.crafting-editor .op-custom-select .op-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:34px;box-sizing:border-box;padding:9px 10px;border:1px solid var(--tw-field-line);border-radius:4px;background:var(--tw-field-strong);color:var(--tw-text);font:inherit;cursor:pointer;text-align:left;}',
+    '.equipment-balance .op-custom-select .op-select-trigger > span:first-child,.crafting-editor .op-custom-select .op-select-trigger > span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.equipment-balance .op-custom-select .op-select-trigger:hover,.crafting-editor .op-custom-select .op-select-trigger:hover{border-color:var(--tw-accent-line);}',
+    '.equipment-balance .op-custom-select .op-select-trigger:disabled,.crafting-editor .op-custom-select .op-select-trigger:disabled{opacity:.45;cursor:default;}',
+    '.equipment-balance .op-custom-select .op-select-arrow,.crafting-editor .op-custom-select .op-select-arrow{flex-shrink:0;color:var(--tw-accent);}',
+    '.equipment-balance .op-custom-select .op-select-options,.crafting-editor .op-custom-select .op-select-options{position:absolute;top:calc(100% - 1px);left:0;right:0;z-index:90;max-height:210px;overflow-y:auto;border:1px solid var(--tw-accent-line);background:var(--tw-ground-deep);box-shadow:0 12px 28px var(--tw-shadow);}',
+    '.equipment-balance .op-custom-select .op-select-options button,.crafting-editor .op-custom-select .op-select-options button{display:block;width:100%;box-sizing:border-box;padding:9px 10px;border:0;border-radius:0;background:transparent;color:var(--tw-text);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer;}',
+    '.equipment-balance .op-custom-select .op-select-options button:hover,.equipment-balance .op-custom-select .op-select-options button.active,' +
+      '.crafting-editor .op-custom-select .op-select-options button:hover,.crafting-editor .op-custom-select .op-select-options button.active{color:var(--tw-accent);background:var(--tw-accent-soft);}'
+  ];
+  var CRAFTING = [
+    '.crafting-editor{grid-column:1/-1;min-width:0;color:var(--tw-text);}',
+    '.crafting-editor p{line-height:1.5;color:var(--tw-text-muted);}',
+    '.crafting-editor button,.crafting-editor input,.crafting-editor select{font:inherit;color:inherit;background:var(--tw-field);border:1px solid var(--tw-field-line);padding:9px;border-radius:4px;max-width:100%;}',
+    '.crafting-editor button{cursor:pointer;}',
+    '.crafting-editor button:hover{border-color:var(--tw-accent-line);}',
+    '.crafting-editor button:disabled{opacity:.45;cursor:default;}',
+    '.crafting-editor .ce-tabs,.crafting-editor .ce-filters,.crafting-editor .ce-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0;}',
+    '.crafting-editor .ce-tabs [aria-selected=true],.crafting-editor .selected{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);}',
+    '.crafting-editor .ce-filters > input{flex:1;min-width:180px;}',
+    '.crafting-editor .ce-filters > .op-custom-select{flex:0 1 250px;}',
+    '.crafting-editor .ce-ingredient > .op-custom-select{flex:1;min-width:0;}',
+    '.crafting-editor .ce-layout{display:grid;grid-template-columns:minmax(220px, .8fr) minmax(340px, 1.5fr);gap:20px;}',
+    '.crafting-editor .ce-list,.crafting-editor .ce-editor{max-height:55vh;overflow-y:auto;}',
+    '.crafting-editor .ce-list > button{display:block;width:100%;text-align:left;margin:5px 0;}',
+    '.crafting-editor small{display:block;overflow-wrap:anywhere;color:var(--tw-text-dim);margin-top:5px;}',
+    '.crafting-editor .ce-editor{padding:18px;border:1px solid var(--tw-field-line);border-radius:4px;}',
+    '.crafting-editor h3{margin-top:0;}',
+    '.crafting-editor h4{margin:18px 0 9px;color:var(--tw-accent);font-weight:500;}',
+    '.crafting-editor fieldset{border:0;padding:0;margin:0;min-width:0;}',
+    '.crafting-editor .ce-ingredient{display:flex;gap:7px;align-items:center;margin:7px 0;}',
+    '.crafting-editor .ce-ingredient > button:first-child,.crafting-editor .ce-ingredient > select{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;}',
+    '.crafting-editor .ce-ingredient > input{width:85px;}',
+    '.crafting-editor label > input[type=number],.crafting-editor label > select{display:block;margin-top:7px;}',
+    '.crafting-editor .ce-compare{margin-top:18px;padding:0 12px;border:1px solid var(--tw-line);overflow-wrap:anywhere;}',
+    '.crafting-editor .ce-picker{padding:12px;border:1px solid var(--tw-accent-line);margin-top:14px;}',
+    '.crafting-editor .ce-picker > div{max-height:230px;overflow-y:auto;}',
+    '.crafting-editor .ce-picker > div > button{display:block;width:100%;text-align:left;margin-top:5px;}',
+    '.crafting-editor .ce-error,.crafting-editor .ce-success{padding:12px;margin:12px 0;border:1px solid var(--tw-bad);color:var(--tw-bad-text);}',
+    '.crafting-editor .ce-success{border-color:var(--tw-ok);color:var(--tw-ok-text);}',
+    '.crafting-editor details{margin-top:15px;}',
+    '.crafting-editor details summary{cursor:pointer;}',
+    '@media (max-width: 1050px){.crafting-editor .ce-layout{grid-template-columns:1fr;}}'
+  ];
+  var EQUIPMENT = [
+    '.equipment-balance{color:var(--tw-text);}',
+    '.equipment-balance p{line-height:1.6;color:var(--tw-text-muted);}',
+    '.equipment-balance button,.equipment-balance input,.equipment-balance select{font:inherit;color:inherit;background:var(--tw-field);border:1px solid var(--tw-line);padding:10px;border-radius:4px;}',
+    '.equipment-balance button{cursor:pointer;}',
+    '.equipment-balance button:hover{border-color:var(--tw-accent-line);}',
+    '.equipment-balance button:disabled{opacity:.45;cursor:default;}',
+    '.equipment-balance .eb-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0;}',
+    '.equipment-balance .eb-filters > input{flex:1;min-width:220px;}',
+    '.equipment-balance .eb-filters > .op-custom-select{flex:0 1 250px;}',
+    '.equipment-balance .eb-layout{display:grid;grid-template-columns:minmax(250px, 1fr) minmax(260px, 1fr);gap:22px;}',
+    '.equipment-balance .eb-list{max-height:54vh;overflow:auto;}',
+    '.equipment-balance .eb-list > button{display:grid;grid-template-columns:1fr auto;gap:5px 12px;width:100%;text-align:left;margin-bottom:5px;}',
+    '.equipment-balance .eb-list > button strong{font-weight:500;}',
+    '.equipment-balance .eb-list > button small{grid-column:1;color:var(--tw-text-dim);overflow-wrap:anywhere;}',
+    '.equipment-balance .eb-list > button span{grid-column:2;grid-row:1/3;align-self:center;color:var(--tw-accent);}',
+    '.equipment-balance .eb-list > button.selected{background:var(--tw-accent-soft);border-color:var(--tw-accent-line);}',
+    '.equipment-balance .eb-list-header{padding:8px 0;color:var(--tw-text-dim);}',
+    '.equipment-balance .eb-editor{padding:20px;border:1px solid var(--tw-line);border-radius:4px;align-self:start;}',
+    '.equipment-balance .eb-editor h3{margin-top:0;}',
+    '.equipment-balance .eb-editor code{overflow-wrap:anywhere;color:var(--tw-text-dim);}',
+    '.equipment-balance .eb-editor label{display:block;margin-bottom:8px;}',
+    '.equipment-balance .eb-editor input{width:100%;box-sizing:border-box;}',
+    '.equipment-balance .eb-editor dl{display:grid;grid-template-columns:1fr auto;gap:12px;}',
+    '.equipment-balance .eb-editor dd{color:var(--tw-accent);}',
+    '.equipment-balance .eb-actions,.equipment-balance .eb-pages{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;}',
+    '.equipment-balance .eb-error,.equipment-balance .eb-success{margin:12px 0;padding:12px;border:1px solid var(--tw-bad);color:var(--tw-bad-text);}',
+    '.equipment-balance .eb-success{border-color:var(--tw-ok);color:var(--tw-ok-text);}',
+    '@media (max-width: 1000px){.equipment-balance .eb-layout{grid-template-columns:1fr;}}'
+  ];
 
   function build() {
     if (root) { return; }
     var style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = CSS + '\n' + PALETTE.concat(MECHANICS, SELECT, CRAFTING, EQUIPMENT).join('\n');
     document.head.appendChild(style);
     root = el('div');
     root.id = ID;
+    applyLook();
     var panel = el('div', 'panel');
-    panel.appendChild(el('h2', '', 'Menu'));
+    heading = el('h2', '', 'Thornswood');
+    headingWho = el('span', 'menu-who');
+    heading.appendChild(headingWho);
+    var search = el('span','tab-search');
+    searchBox = document.createElement('input'); searchBox.type = 'search'; searchBox.placeholder = 'Find a tab';
+    searchBox.setAttribute('aria-label','Find a tab');
+    searchResults = el('span','tab-search-results');
+    search.appendChild(searchBox); search.appendChild(searchResults); heading.appendChild(search);
+    inboxButton=el('button','menu-inbox','Inbox'); inboxButton.setAttribute('aria-label','Inbox');
+    inboxButton.onclick=function () { if (tabOf('inbox')) choose('inbox'); };
+    heading.appendChild(inboxButton);
+    searchBox.oninput = drawSearch;
+    searchBox.onkeydown = function (ev) {
+      if (ev.key === 'Escape' && searchBox.value) {
+        ev.preventDefault(); searchBox.value = ''; drawSearch();
+      } else if (ev.key === 'Enter' && searchResults.firstElementChild) {
+        ev.preventDefault(); searchResults.firstElementChild.click();
+      }
+    };
+    panel.appendChild(heading);
+    groupsNav = el('div', 'group-nav'); groupsNav.setAttribute('role', 'tablist'); groupsNav.setAttribute('aria-label', 'Menu groups');
+    sectionsNav = el('div', 'section-nav'); sectionsNav.setAttribute('role', 'tablist'); sectionsNav.setAttribute('aria-label', 'Menu sections');
+    panel.appendChild(groupsNav); panel.appendChild(sectionsNav);
     elNav = el('div', 'nav');
     elNav.setAttribute('role', 'tablist');
     elBody = el('div', 'body');
@@ -166,22 +437,64 @@
     elStatus = el('div', 'status');
     elStatus.setAttribute('role', 'status');
     var skyrim = el('button', 'tsbtn', 'Skyrim\'s menu');
-    skyrim.onclick = function () { close('skyrim'); };
+    skyrim.onclick = function () { requestClose('skyrim'); };
     var shut = el('button', 'tsbtn', 'Close');
-    shut.onclick = function () { close(''); };
+    shut.onclick = function () { requestClose(''); };
     foot.appendChild(elStatus); foot.appendChild(skyrim); foot.appendChild(shut);
     panel.appendChild(elNav); panel.appendChild(elBody); panel.appendChild(foot);
     root.appendChild(panel);
     document.body.appendChild(root);
-    root.addEventListener('click', function (e) { if (e.target === root) { close(''); } });
+    root.addEventListener('click', function (e) { if (e.target === root) { requestClose(''); } });
   }
 
   /* The tabs this person has: the Office tab when the K view carries one, then the server's. */
   function tabs() {
     var out = [];
-    if (officePage()) out.push({ key: 'office', label: 'Office', ready: true });
+    if (character && !character.creating) {
+      var skills = window.thornswoodSkills;
+      var available = skills && skills.escSections ? skills.escSections() : [];
+      function add(key, label, group, section, source, sub) {
+        out.push({key:key,label:label,group:group,section:section,source:source,sub:sub,ready:true});
+      }
+      if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
+      if (character.identity) add('identity','Character','You','You','identity','');
+      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
+      skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
+      if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
+      if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      if (window.thornswoodJournal) {
+        var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
+        add('journal','Journal','People','People','journal','journal');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
+      }
+      if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
+      if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
+      if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
+      if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
+        add('staff-online','Online','Staff','People','party','staff-online');
+      }
+    }
+    var o = officePage();
+    if (o) {
+      var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
+        return Array.isArray(o[k]) && o[k].length > 0;
+      });
+      if (!(character && !character.creating) || hasOffice) {
+        out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
+      }
+      if (character && !character.creating && o.staff) {
+        [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
+         ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+         ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
+          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+        });
+      }
+    }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(t); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -204,7 +517,10 @@
     return null;
   }
   function sayHas() {
-    var has = tabs().length > 0;
+    var list = tabs();
+    var has = list.length > 0;
+    var keys = character && !character.creating ? list.map(function (t) { return t.key; }).join(',') : '';
+    if (keys !== lastTabKeys) { lastTabKeys = keys; tell('tabs ' + keys); }
     if (has !== hadTabs) { hadTabs = has; tell('has ' + (has ? 1 : 0)); }
     if (!has && shown) close('');
   }
@@ -243,7 +559,10 @@
       box.setAttribute('aria-label', String(f.label) + ', ' + String(f.unit));
       box.setAttribute('min', String(f.min)); box.setAttribute('max', String(f.max)); box.setAttribute('step', String(f.step));
       box.value = Object.prototype.hasOwnProperty.call(mine, f.key) ? mine[f.key] : fmt(f.value);
-      box.oninput = function () { mine[f.key] = box.value; };
+      box.oninput = function () {
+        if (box.value !== fmt(f.value)) mine[f.key] = box.value; else delete mine[f.key];
+        if (character && !character.creating) updateDirty();
+      };
       boxes.push({ f: f, box: box });
       td.appendChild(box);
       td.appendChild(document.createTextNode(' ' + String(f.unit)));
@@ -252,6 +571,8 @@
       table.appendChild(tr);
     });
     var row = el('div', 'row');
+    var dirty = el('span','dim','');
+    function updateDirty() { dirty.textContent = Object.keys(mine).length ? Object.keys(mine).length + ' unsaved' : 'Saved'; }
     var saveBtn = el('button', 'tsbtn primary', 'Save');
     saveBtn.onclick = function () {
       var pairs = [];
@@ -263,23 +584,724 @@
         if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
         pairs.push(f.key + '=' + fmt(n));
       }
+      if (!net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '))) {
+        status = 'Could not send the changes. Try again.'; statusKind = 'no'; drawFoot(); return;
+      }
       typed[key] = {};
+      mine = typed[key]; updateDirty();
       status = 'Sent. The server says here what it kept.'; statusKind = '';
       drawFoot();
-      net('/menustaff save ' + key + ' ' + String(view.session) + ' ' + String(view.revision) + ' ' + pairs.join(' '));
     };
-    var again = el('button', 'tsbtn', 'Draw again');
-    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; drawFoot(); net('/menustaff view'); };
-    var own = el('button', 'tsbtn', 'Its own numbers');
+    var again = el('button', 'tsbtn', character && !character.creating ? 'Undo' : 'Draw again');
+    again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
+    var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); mine[b.f.key] = b.box.value; });
+      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
+    if (character && !character.creating) { row.appendChild(dirty); updateDirty(); }
     elBody.appendChild(row);
     elBody.appendChild(table);
   }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function assign(t) {
+    for (var i = 1; i < arguments.length; i++) {
+      var s = arguments[i];
+      if (s) { for (var k in s) { if (own(s, k)) { t[k] = s[k]; } } }
+    }
+    return t;
+  }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+  function later(fn, ms) { try { return setTimeout(fn, ms); } catch (e) { return 0; } }
+  function stopLater(id) { if (id) clearTimeout(id); }
+  var ANSWERS = ['ownerPanelSpellDamageState', 'ownerPanelEquipmentState', 'ownerPanelEquipmentResult', 'ownerPanelCraftingState', 'ownerPanelCraftingResult', 'ownerPanelCraftingChoices'];
+  var hearing = {};
+  function on(type, fn) {
+    (hearing[type] = hearing[type] || []).push(fn);
+    return function () { hearing[type] = (hearing[type] || []).filter(function (f) { return f !== fn; }); };
+  }
+  function emit(type, detail) {
+    (hearing[type] || []).slice().forEach(function (fn) {
+      try { fn(detail); } catch (e) { console.log('[menu] ' + type + ' threw: ' + e); }
+    });
+  }
+  if (typeof window.addEventListener === 'function') {
+    ANSWERS.forEach(function (type) {
+      window.addEventListener(type, function (ev) { emit(type, ev ? ev.detail : undefined); });
+    });
+  }
+  var PACKAGE_REQUESTS = {
+    ownerPanelSpellDamageQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelSpellDamageQuery', p); },
+    ownerPanelSpellDamageSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelSpellDamageSave', p); },
+    ownerPanelEquipmentQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelEquipmentQuery', p); },
+    ownerPanelEquipmentSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelEquipmentSave', p); },
+    ownerPanelCraftingQuery: function (p) { window.skyrimPlatform.sendMessage('ownerPanelCraftingQuery', p); },
+    ownerPanelCraftingSave: function (p) { window.skyrimPlatform.sendMessage('ownerPanelCraftingSave', p); }
+  };
+  function send(type, payload) {
+    if (!own(PACKAGE_REQUESTS, type)) return;
+    try { PACKAGE_REQUESTS[type](payload); }
+    catch (err) { console.log('[menu] Could not send engine panel request: ' + type + ': ' + err); }
+  }
+  function h(tag, props) {
+    var kids = [];
+    (function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var k = list[i];
+        if (k === null || k === undefined || k === false || k === true || k === '') continue;
+        if (Array.isArray(k)) { add(k); continue; }
+        kids.push(typeof k === 'object' ? k : { t: '#', v: String(k) });
+      }
+    })(Array.prototype.slice.call(arguments, 2));
+    return { t: tag, p: props || {}, c: kids };
+  }
+  function sameNode(node, v) {
+    if (!node) return false;
+    if (v.t === '#') return node.nodeType === 3;
+    if (node.nodeType !== 1 || node.tagName !== v.t.toUpperCase()) return false;
+    if ((node.__key || '') !== (v.p.key === undefined || v.p.key === null ? '' : String(v.p.key))) return false;
+    if (v.t === 'input' && (node.getAttribute('type') || '') !== String(v.p.type || '')) return false;
+    return true;
+  }
+  function handler(node, name) {
+    return function (ev) {
+      var e = ev || {};
+      if (!e.target) e.target = node;
+      if (typeof e.preventDefault !== 'function') { e.preventDefault = function () {}; }
+      if (typeof e.stopPropagation !== 'function') { e.stopPropagation = function () {}; }
+      // A form never leaves the page: the game's browser would load it again.
+      if (name === 'onsubmit') { e.preventDefault(); }
+      var fn = node.__on && node.__on[name];
+      return fn ? fn(e) : undefined;
+    };
+  }
+  function setProps(node, next, prev) {
+    var k;
+    for (k in prev) {
+      if (!own(prev, k) || own(next, k)) continue;
+      if (k.indexOf('on') === 0) { node.__on[k] = null; node[k] = null; }
+      else if (k === 'className') node.className = '';
+      else if (k === 'disabled') node.disabled = false;
+      else if (k === 'checked') node.checked = false;
+      else if (k !== 'key' && k !== 'ref' && k !== 'value') node.removeAttribute(k);
+    }
+    for (k in next) {
+      if (!own(next, k)) continue;
+      var v = next[k];
+      if (k === 'key') { node.__key = v === undefined || v === null ? '' : String(v); }
+      else if (k === 'ref') { /* handed the element after it is laid */ }
+      else if (k.indexOf('on') === 0) {
+        node.__on = node.__on || {};
+        node.__on[k] = v || null;
+        if (!node[k] || !node[k].__menu) { node[k] = handler(node, k); node[k].__menu = true; }
+      }
+      else if (k === 'className') { if (node.className !== String(v || '')) node.className = String(v || ''); }
+      else if (k === 'value') {
+        // A box's value is its state; an option's is its attribute, which the select's value is then matched against.
+        if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') setValue(node, v);
+        else if (node.tagName !== 'SELECT') { var sv = v === null || v === undefined ? '' : String(v); if (node.getAttribute('value') !== sv) node.setAttribute('value', sv); }
+      }
+      else if (k === 'checked') { node.checked = !!v; }
+      else if (k === 'disabled') { node.disabled = !!v; }
+      else if (v === null || v === undefined || v === false) { node.removeAttribute(k); }
+      else { var s = v === true ? '' : String(v); if (node.getAttribute(k) !== s) node.setAttribute(k, s); }
+    }
+  }
+  /* A controlled box, as React keeps one: the state's value, unless the box being typed in already reads as it. */
+  function setValue(node, v) {
+    var want = v === null || v === undefined ? '' : String(v);
+    var have = String(node.value === undefined || node.value === null ? '' : node.value);
+    if (have === want) return;
+    var typing = document.activeElement === node;
+    if (typing && node.getAttribute('type') === 'number' && have !== '' && Number(have) === Number(want)) return;
+    node.value = want;
+  }
+  function make(v) {
+    if (v.t === '#') return document.createTextNode(v.v);
+    var node = document.createElement(v.t);
+    if (v.t === 'input' && v.p.type) node.setAttribute('type', String(v.p.type));
+    node.__on = {};
+    setProps(node, v.p, {});
+    node.__p = v.p;
+    layKids(node, v.c);
+    if (v.t === 'select' && own(v.p, 'value')) setValue(node, v.p.value);
+    if (typeof v.p.ref === 'function') v.p.ref(node);
+    return node;
+  }
+  function layKids(parent, list) {
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      var cur = parent.childNodes[i] || null;
+      if (sameNode(cur, v)) {
+        if (v.t === '#') { if (cur.nodeValue !== v.v) cur.nodeValue = v.v; }
+        else {
+          setProps(cur, v.p, cur.__p || {});
+          cur.__p = v.p;
+          layKids(cur, v.c);
+          if (v.t === 'select' && own(v.p, 'value')) setValue(cur, v.p.value);
+          if (typeof v.p.ref === 'function') v.p.ref(cur);
+        }
+      } else {
+        parent.insertBefore(make(v), cur);
+      }
+    }
+    while (parent.childNodes.length > list.length) parent.removeChild(parent.childNodes[list.length]);
+  }
+
+  /*
+    A panel's effects, as React's useEffect: fx(panel, name, deps, fn) runs
+    fn after the draw when deps changed since the last one, with the cleanup
+    fn returned last time run first. Unmounting a panel runs every cleanup.
+  */
+  var pendingFx = [];
+  function fx(panel, name, deps, fn) {
+    var e = panel.fx[name];
+    var changed = !e || !deps || e.deps.length !== deps.length || deps.some(function (d, i) { return d !== e.deps[i]; });
+    if (changed) pendingFx.push({ panel: panel, name: name, deps: deps || [], fn: fn });
+  }
+  function runFx() {
+    var list = pendingFx; pendingFx = [];
+    list.forEach(function (p) {
+      if (p.panel.gone) return;
+      var e = p.panel.fx[p.name];
+      if (e && e.cleanup) { try { e.cleanup(); } catch (x) { console.log('[menu] Could not clean up editor effect: ' + x); } }
+      var cleanup = p.fn();
+      p.panel.fx[p.name] = { deps: p.deps, cleanup: typeof cleanup === 'function' ? cleanup : null };
+    });
+  }
+  function newPanel() { return { fx: {}, gone: false }; }
+  function unmountPanel(panel) {
+    if (!panel || panel.gone) return;
+    panel.gone = true;
+    for (var k in panel.fx) {
+      if (own(panel.fx, k) && panel.fx[k].cleanup) { try { panel.fx[k].cleanup(); } catch (x) { console.log('[menu] Could not close editor effect: ' + x); } }
+    }
+  }
+
+  // ------------------------------------------------------------ text --
+  /* The package's useUiText: the English text, with {0}, {1} ... filled in. */
+  function ui(text, args) {
+    var s = String(text === undefined || text === null ? '' : text);
+    if (args) s = s.replace(/\{(\d+)\}/g, function (m, k) { return args[k] !== undefined ? String(args[k]) : m; });
+    return s;
+  }
+  ui.language = 'en';
+  function localTime(at) { try { return new Date(at).toLocaleString(ui.language); } catch (e) { return String(at); } }
+
+  var SPELL_DAMAGE_MAX = 10000;
+  function validSpellDamage(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= SPELL_DAMAGE_MAX; }
+  var EQUIPMENT_VALUE_MAX = { WEAP: 32767, AMMO: 32767 };
+  function validEquipmentValue(kind, v) {
+    return (kind === 'WEAP' || kind === 'AMMO') && typeof v === 'number' && Math.floor(v) === v && v >= 0 && v <= EQUIPMENT_VALUE_MAX[kind];
+  }
+  function equipmentIdentity(desc) {
+    if (typeof desc !== 'string' || desc.length > 300) return undefined;
+    var m = /^([0-9a-f]{1,6}):([^\\/:\x00-\x1f]+\.(?:esm|esp|esl))$/i.exec(desc);
+    return m ? { localId: parseInt(m[1], 16), plugin: m[2] } : undefined;
+  }
+  var CRAFTING_PAGE = 20;
+  function craftInteger(v, min, max) { return typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max; }
+  function validCraftingValue(kind, raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || kind !== 'recipe') return false;
+    var v = raw;
+    var lower = function (s) { return String(s).toLowerCase(); };
+    var uniq = function (list) { var seen = {}; return list.every(function (x) { var k = lower(x); if (seen[k]) return false; seen[k] = true; return true; }); };
+    return typeof v.enabled === 'boolean' && !!equipmentIdentity(v.output) && !!equipmentIdentity(v.station) &&
+      craftInteger(v.count, 1, 65535) && Array.isArray(v.inputs) && v.inputs.length >= 1 && v.inputs.length <= 32 &&
+      v.inputs.every(function (i) { return i && equipmentIdentity(i.desc) && craftInteger(i.count, 1, 100000); }) &&
+      uniq(v.inputs.map(function (i) { return i.desc; })) &&
+      (v.replaceNativeConditions === undefined || (v.replaceNativeConditions === true && Array.isArray(v.gates) && v.gates.length > 0)) &&
+      (v.gates === null || (Array.isArray(v.gates) && v.gates.length <= 16 && v.gates.every(function (g) { return !!equipmentIdentity(g); }) && uniq(v.gates)));
+  }
+
+  // ------------------------------------------------------------ PanelSelect.tsx --
+  /*
+    "HTML popup: Skyrim CEF does not reliably draw native select popups."
+    One list is open at a time; a mouse press anywhere else shuts it.
+  */
+  var openSelect = '', openSelectRoot = null;
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('mousedown', function (ev) {
+      if (!openSelect) return;
+      if (openSelectRoot && ev && ev.target && openSelectRoot.contains && openSelectRoot.contains(ev.target)) return;
+      openSelect = ''; openSelectRoot = null; redraw();
+    });
+  }
+  function PanelSelect(id, o) {
+    var labels = o.labels || {};
+    var disabled = !!o.disabled;
+    if (disabled && openSelect === id) { openSelect = ''; }
+    var open = openSelect === id;
+    var name = function (v) { return own(labels, v) && labels[v] !== undefined && labels[v] !== null ? labels[v] : null; };
+    return h('div', { className: 'op-custom-select ' + (open ? 'open' : ''), ref: function (node) { if (openSelect === id) openSelectRoot = node; } },
+      h('button', { type: 'button', 'aria-label': o.ariaLabel, 'aria-expanded': open ? 'true' : 'false', className: 'op-select-trigger',
+                    disabled: disabled || !o.options.length,
+                    onclick: function () { openSelect = open ? '' : id; redraw(); },
+                    onkeydown: function (e) { if (e.key === 'Escape' && openSelect === id) { openSelect = ''; e.stopPropagation(); redraw(); } } },
+        h('span', null, name(o.value) !== null ? name(o.value) : (o.value || o.placeholder)),
+        h('span', { className: 'op-select-arrow' }, '⌄')),
+      open && h('div', { className: 'op-select-options' }, o.options.map(function (option) {
+        return h('button', { type: 'button', key: option, className: option === o.value ? 'active' : '',
+                             onclick: function () { o.onChange(option); openSelect = ''; redraw(); } },
+          name(option) !== null ? name(option) : option);
+      })));
+  }
+
+  // ------------------------------------------------------------ SpellDamagePanel.tsx --
+  function SpellDamagePanel() {
+    var P = newPanel();
+    var s = { filter: { search: '', onlyChanged: false }, search: '', state: null, edit: null, pending: false, message: '', request: '' };
+    function sendRequest(type, payload) {
+      s.request = 'spell-damage-' + Date.now() + '-' + Math.random();
+      s.pending = true; s.message = '';
+      send(type, assign({}, payload, { requestId: s.request }));
+      redraw();
+    }
+    function query(next, page) { s.filter = next; sendRequest('ownerPanelSpellDamageQuery', assign({}, next, { page: page || 0 })); }
+    function receive(detail) {
+      if (!s.request || !detail || detail.requestId !== s.request) return;
+      s.request = ''; s.pending = false; s.message = detail.message || '';
+      if (detail.ok) { s.state = detail; s.edit = null; }
+      redraw();
+    }
+    function render() {
+      fx(P, 'listen', [], function () { var off = on('ownerPanelSpellDamageState', receive); query({ search: '', onlyChanged: false }); return off; });
+      fx(P, 'wait', [s.pending], function () {
+        if (!s.pending) return undefined;
+        var timer = later(function () { s.request = ''; s.pending = false; s.message = 'No response. Refresh and try again.'; redraw(); }, 15000);
+        return function () { stopLater(timer); };
+      });
+      var state = s.state, edit = s.edit;
+      var selected = state && edit ? (state.rows || []).filter(function (r) { return r.desc === edit.desc; })[0] : undefined;
+      var editedDamage = edit && edit.value.trim() ? Number(edit.value) : NaN;
+      var save = function (reset) {
+        if (!state || !selected || (!reset && !validSpellDamage(editedDamage))) return;
+        sendRequest('ownerPanelSpellDamageSave', assign({}, s.filter, { page: state.page, session: state.session,
+          expectedRevision: state.revision, desc: selected.desc, reset: reset }, reset ? {} : { value: editedDamage }));
+      };
+      return h('div', { className: 'op-pane' },
+        // The package's line, with the house rule's one word changed: "character" for the word it bans.
+        h('p', null, ui('Base damage is calculated before character and dual-casting multipliers and ward absorption. For concentration spells, the value applies per hit.')),
+        h('form', { className: 'op-searchbar', onsubmit: function () { query(assign({}, s.filter, { search: s.search })); } },
+          h('input', { className: 'op-search', 'aria-label': ui('Find spell'), placeholder: ui('Spell name, Editor ID or Form ID'),
+            maxlength: 100, disabled: s.pending, value: s.search, oninput: function (e) { s.search = e.target.value; redraw(); } }),
+          h('button', { disabled: s.pending, type: 'submit', onclick: function (e) { e.preventDefault(); query(assign({}, s.filter, { search: s.search })); } }, ui('Search')),
+          h('button', { disabled: s.pending, type: 'button', onclick: function () { query(s.filter, state && state.page); } }, ui('Refresh')),
+          h('label', null, h('input', { type: 'checkbox', checked: s.filter.onlyChanged, disabled: s.pending,
+            onchange: function (e) { query({ search: s.search, onlyChanged: !!e.target.checked }); } }), ' ', ui('Modified only'))),
+        s.message && h('p', { role: 'status' }, ui(s.message)),
+        selected && h('form', { className: 'op-searchbar', onsubmit: function () { save(false); } },
+          h('label', null, ui('Base damage'), ' ', h('input', { className: 'op-search', type: 'number', min: 0, max: SPELL_DAMAGE_MAX, step: 'any',
+            value: edit ? edit.value : '', disabled: s.pending,
+            oninput: function (e) { s.edit = { desc: selected.desc, value: e.target.value }; redraw(); } })),
+          h('button', { type: 'submit', disabled: s.pending || !validSpellDamage(editedDamage), onclick: function (e) { e.preventDefault(); save(false); } }, ui('Save')),
+          h('button', { type: 'button', disabled: s.pending || !selected.overridden, onclick: function () { save(true); } }, ui('Reset to default'))),
+        state && [
+          (state.rows || []).length ? h('table', { className: 'op-table' },
+            h('thead', null, h('tr', null, h('th', null, ui('Spell')), h('th', null, ui('Default')), h('th', null, ui('Base damage')))),
+            h('tbody', null, state.rows.map(function (row) {
+              return h('tr', { key: row.desc },
+                h('td', null, h('button', { className: 'op-linkish', type: 'button', disabled: s.pending,
+                  'aria-pressed': String(!!selected && selected.desc === row.desc), title: row.editorId,
+                  onclick: function () { s.edit = { desc: row.desc, value: String(row.value) }; redraw(); } }, row.name), ' ', h('small', null, row.desc)),
+                h('td', null, String(row.original)), h('td', null, String(row.value)));
+            }))) : h('p', null, ui('No spells found.')),
+          state.pages > 1 && h('div', { className: 'op-searchbar' },
+            h('button', { type: 'button', disabled: s.pending || state.page === 0, onclick: function () { query(s.filter, state.page - 1); } }, ui('Previous')),
+            h('span', null, (state.page + 1) + ' / ' + state.pages),
+            h('button', { type: 'button', disabled: s.pending || state.page + 1 >= state.pages, onclick: function () { query(s.filter, state.page + 1); } }, ui('Next')))
+        ]);
+    }
+    return { panel: P, render: render, dirty: function () {
+      if (!s.edit || !s.state || s.pending) return false;
+      var row = (s.state.rows || []).filter(function (r) { return r.desc === s.edit.desc; })[0];
+      return !!row && String(row.value) !== s.edit.value;
+    } };
+  }
+
+  // ------------------------------------------------------------ EquipmentBalancePanel.tsx --
+  function EquipmentBalancePanel() {
+    var P = newPanel();
+    var s = { filter: { search: '', kind: '', plugin: '', onlyChanged: false, page: 0 }, state: null, selected: null, value: '',
+              message: '', failed: false, loading: false, saving: false, requestId: 0, saveId: null };
+    var prefix = 'equip-' + Date.now() + '-' + Math.random(), next = 0;
+    function nextRequest() { return prefix + ':' + (++next); }
+    var displayValue = function (base) { return base === null || base === undefined ? ui('Automatic') : String(base); };
+    function query() {
+      s.loading = true;
+      send('ownerPanelEquipmentQuery', assign({}, s.filter, { requestId: (s.requestId = nextRequest()) }));
+      redraw();
+    }
+    function receive(page) {
+      if (!page || page.requestId !== s.requestId) return;
+      s.loading = false;
+      if (!page.ok) { s.failed = true; s.message = page.message || ui('Could not load items.'); redraw(); return; }
+      s.state = page;
+      var want = s.selected && s.selected.desc;
+      var next = (page.rows || []).filter(function (r) { return r.desc === want; })[0] || (page.rows || [])[0] || null;
+      s.selected = next; s.value = !next || next.value === null || next.value === undefined ? '' : String(next.value);
+      redraw();
+    }
+    function result(response) {
+      if (!response || response.requestId !== s.saveId) return;
+      s.saving = false; s.saveId = null;
+      s.failed = !response.ok; s.message = response.message || '';
+      if (!response.ok) query(); else redraw();
+    }
+    function setFilter(next) { s.filter = next; redraw(); }
+    function changeFilter(patch) { s.selected = null; setFilter(assign({}, s.filter, patch, { page: 0 })); }
+    function choose(row) { s.selected = row; s.value = row.value === null || row.value === undefined ? '' : String(row.value); s.message = ''; redraw(); }
+    function save(reset) {
+      var state = s.state, selected = s.selected;
+      if (!state || !selected || s.saving || s.loading) return;
+      var numeric = s.value.trim() === '' ? NaN : Number(s.value);
+      if (!reset && !validEquipmentValue(selected.kind, numeric)) {
+        s.failed = true; s.message = ui('Enter an integer from 0 to {0}.', { 0: EQUIPMENT_VALUE_MAX[selected.kind] }); redraw(); return;
+      }
+      s.saving = true; s.message = '';
+      s.saveId = s.requestId = nextRequest();
+      send('ownerPanelEquipmentSave', { filter: s.filter, requestId: s.saveId, session: state.session, expectedRevision: state.revision,
+        desc: selected.desc, kind: selected.kind, value: numeric, reset: reset });
+      redraw();
+    }
+    function render() {
+      fx(P, 'listen', [], function () {
+        var a = on('ownerPanelEquipmentState', receive), b = on('ownerPanelEquipmentResult', result);
+        return function () { a(); b(); };
+      });
+      fx(P, 'filter', [s.filter], function () { var timer = later(query, 250); return function () { stopLater(timer); }; });
+      fx(P, 'wait', [s.loading, s.saving], function () {
+        if (!s.loading && !s.saving) return;
+        var timer = later(function () { s.loading = false; s.saving = false; s.failed = true; s.message = 'No server response. Refresh to check the current state.'; redraw(); }, 15000);
+        return function () { stopLater(timer); };
+      });
+      var state = s.state, selected = s.selected;
+      var pages = Math.max(1, Math.ceil(((state && state.total) || 0) / 40));
+      var types = { WEAP: ui('Weapon'), AMMO: ui('Ammunition') };
+      return h('div', { className: 'equipment-balance' },
+        h('div', { className: 'eb-filters' },
+          h('input', { 'aria-label': ui('Search items'), placeholder: ui('Search name, EditorID or FormID'), value: s.filter.search, disabled: s.saving,
+            oninput: function (e) { changeFilter({ search: e.target.value }); } }),
+          PanelSelect('eb-kind', { ariaLabel: ui('Item type'), placeholder: ui('All item types'), value: s.filter.kind, disabled: s.saving,
+            options: ['', 'WEAP', 'AMMO'], labels: { '': ui('All item types'), WEAP: ui('Weapons'), AMMO: ui('Arrows and bolts') },
+            onChange: function (kind) { changeFilter({ kind: kind }); } }),
+          PanelSelect('eb-plugin', { ariaLabel: ui('Source mod'), placeholder: ui('All mods'), value: s.filter.plugin, disabled: s.saving,
+            options: [''].concat((state && state.plugins) || []), labels: { '': ui('All mods') }, onChange: function (plugin) { changeFilter({ plugin: plugin }); } }),
+          h('label', null, h('input', { type: 'checkbox', checked: s.filter.onlyChanged, disabled: s.saving,
+            onchange: function (e) { changeFilter({ onlyChanged: !!e.target.checked }); } }), ' ', ui('Modified only')),
+          h('button', { disabled: s.saving || s.loading, onclick: query }, ui('Refresh'))),
+        s.message && h('div', { className: s.failed ? 'eb-error' : 'eb-success', role: s.failed ? 'alert' : 'status' }, s.message),
+        h('div', { className: 'eb-layout' },
+          h('div', { className: 'eb-list', 'aria-busy': String(s.loading) },
+            h('div', { className: 'eb-list-header' }, s.loading ? ui('Loading…') : ui('{0} items', { 0: (state && state.total) || 0 })),
+            state && (state.rows || []).map(function (row) {
+              var id = equipmentIdentity(row.desc);
+              return h('button', { key: row.desc, disabled: s.saving || s.loading, className: selected && selected.desc === row.desc ? 'selected' : '',
+                onclick: function () { choose(row); } },
+                h('strong', null, row.name), h('small', null, types[row.kind] + ' · ' + (id ? id.plugin : '')),
+                h('span', null, row.overridden ? displayValue(row.original) + ' → ' + displayValue(row.value) : displayValue(row.original)));
+            }),
+            state && !(state.rows || []).length && !s.loading && h('p', null, ui('No items match this filter.')),
+            h('div', { className: 'eb-pages' },
+              h('button', { disabled: s.saving || s.loading || !state || state.page <= 0,
+                onclick: function () { setFilter(assign({}, s.filter, { page: state.page - 1 })); } }, ui('Previous')),
+              h('span', null, (((state && state.page) || 0) + 1) + ' / ' + pages),
+              h('button', { disabled: s.saving || s.loading || !state || state.page + 1 >= pages,
+                onclick: function () { setFilter(assign({}, s.filter, { page: state.page + 1 })); } }, ui('Next')))),
+          selected && h('div', { className: 'eb-editor' },
+            h('h3', null, selected.name), h('code', null, selected.desc),
+            h('dl', null, h('dt', null, ui('Mod base value')), h('dd', null, displayValue(selected.original)),
+              h('dt', null, ui('Current server base value')), h('dd', null, displayValue(selected.value))),
+            h('label', { 'for': 'equipment-base-value' }, ui('New base damage')),
+            h('input', { id: 'equipment-base-value', type: 'number', min: '0', max: EQUIPMENT_VALUE_MAX[selected.kind], step: '1',
+              value: s.value, disabled: s.saving || s.loading, oninput: function (e) { s.value = e.target.value; redraw(); } }),
+            h('div', { className: 'eb-actions' },
+              h('button', { disabled: s.saving || s.loading, onclick: function () { save(false); } }, s.saving ? ui('Saving…') : ui('Save and apply')),
+              h('button', { disabled: s.saving || s.loading || !selected.overridden, onclick: function () { save(true); } }, ui('Restore mod value'))),
+            selected.kind === 'AMMO' && h('p', null, ui('The shot\'s damage changes by the difference from the arrow\'s original base damage.')),
+            // The package's line, with the house rule's one word changed: "character" for the word it bans.
+            selected.kind !== 'AMMO' && h('p', null, ui('Applies to all copies of the item. Perks, spells and combat multipliers are calculated separately, so inventory values vary by character. Staff spell damage is excluded.')),
+            selected.changedAt && h('small', null, ui('Last change: '), localTime(selected.changedAt), ' · ', String(selected.changedBy || '')))));
+    }
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving && String(s.selected.value) !== s.value;
+    } };
+  }
+
+  // ------------------------------------------------------------ CraftingEditorPanel.tsx --
+  var numberValue = function (raw) { return String(raw).trim() === '' ? NaN : Number(raw); };
+  var inputValue = function (v) { return isFinite(v) && v !== null ? v : ''; };
+  function CraftingEditorPanel() {
+    var P = newPanel();
+    var s = { filter: { kind: 'recipe', search: '', profession: '', plugin: '', onlyChanged: false, onlyAmmo: false, page: 0, includeOriginalRecipes: false },
+              page: null, selected: null, draft: null, draftPerk: '', loading: false, saving: false, message: '', failed: false,
+              picker: null, choiceSearch: '', choices: [], choiceLoading: false, labels: {} };
+    var sequence = 0, prefix = 'craft-' + Date.now() + '-' + Math.random();
+    var rowRequest = '', saveRequest = '', choiceRequest = '';
+    var nextId = function () { return prefix + ':' + (++sequence); };
+    function query() {
+      s.loading = true; rowRequest = nextId();
+      send('ownerPanelCraftingQuery', assign({}, s.filter, { requestId: rowRequest }));
+      redraw();
+    }
+    function selectRow(row) {
+      s.selected = row; s.draft = row ? copy(row.value) : null;
+      s.draftPerk = row && row.originalRecipe && row.originalRecipe.perk !== undefined && row.originalRecipe.perk !== null ? row.originalRecipe.perk : '';
+    }
+    function choose(row) { selectRow(row); s.picker = null; s.message = ''; redraw(); }
+    function onState(response) {
+      if (!response || response.requestId !== rowRequest) return;
+      s.loading = false;
+      if (!response.ok) { s.failed = true; s.message = response.message || ui('Could not load recipes.'); redraw(); return; }
+      s.page = response; s.labels = assign({}, s.labels, response.refs || {});
+      var key = s.selected ? s.selected.kind + ':' + s.selected.desc : '';
+      var rows = response.rows || [];
+      selectRow(rows.filter(function (r) { return r.kind + ':' + r.desc === key; })[0] || rows[0] || null);
+      redraw();
+    }
+    function onResult(response) {
+      if (!response || response.requestId !== saveRequest) return;
+      // Failed saves preserve the draft; refreshing is an explicit action.
+      saveRequest = ''; s.saving = false; s.failed = !response.ok; s.message = response.message || '';
+      redraw();
+    }
+    function onChoices(response) {
+      if (!response || response.requestId !== choiceRequest) return;
+      s.choiceLoading = false; s.choices = response.ok ? (response.rows || []) : [];
+      if (!response.ok) { s.failed = true; s.message = response.message || ui('Could not load items.'); }
+      redraw();
+    }
+    function changeFilter(patch) {
+      selectRow(null); s.picker = null; s.loading = true;
+      rowRequest = ''; // Old responses cannot populate a different tab during debounce.
+      s.filter = assign({}, s.filter, patch, { page: 0 });
+      redraw();
+    }
+    function changePage(number) {
+      selectRow(null); s.picker = null; s.loading = true; rowRequest = '';
+      s.filter = assign({}, s.filter, { page: number });
+      redraw();
+    }
+    function showPicker(value) { s.picker = value; s.choiceSearch = ''; redraw(); }
+    function render() {
+      fx(P, 'listen', [], function () {
+        var a = on('ownerPanelCraftingState', onState), b = on('ownerPanelCraftingResult', onResult), c = on('ownerPanelCraftingChoices', onChoices);
+        return function () { a(); b(); c(); };
+      });
+      fx(P, 'filter', [s.filter], function () { var timer = later(query, 250); return function () { stopLater(timer); }; });
+      fx(P, 'picker', [s.picker, s.choiceSearch], function () {
+        if (!s.picker) return undefined;
+        var picker = s.picker, search = s.choiceSearch;
+        choiceRequest = '';
+        s.choiceLoading = true; s.choices = [];
+        redraw();
+        var timer = later(function () {
+          choiceRequest = nextId();
+          send('ownerPanelCraftingQuery', { target: 'choices', choiceKind: picker.kind, search: search, requestId: choiceRequest });
+        }, 250);
+        return function () { stopLater(timer); };
+      });
+      fx(P, 'wait', [s.loading, s.saving, s.choiceLoading], function () {
+        if (!s.loading && !s.saving && !s.choiceLoading) return undefined;
+        var timer = later(function () {
+          s.loading = false; s.saving = false; s.choiceLoading = false; s.failed = true;
+          s.message = ui('No server response. Refresh to check the current state.'); redraw();
+        }, 15000);
+        return function () { stopLater(timer); };
+      });
+      var page = s.page, selected = s.selected, draft = s.draft, filter = s.filter;
+      var recipe = selected && selected.kind === 'recipe' ? draft : null;
+      var originalRecipe = selected ? selected.originalRecipe : undefined;
+      var missingReplacementPerk = !!recipe && recipe.replaceNativeConditions === true && !(recipe.gates && recipe.gates.length);
+      var materials = recipe;
+      var patchRecipe = function (patch) { s.draft = assign({}, recipe, patch); redraw(); };
+      var patchMaterials = function (inputs) { s.draft = assign({}, materials, { inputs: inputs }); redraw(); };
+      var pick = function (choice) {
+        var picker = s.picker;
+        if (!picker) return;
+        var l = assign({}, s.labels); l[choice.desc] = choice.name; s.labels = l;
+        if (picker.kind === 'station' && recipe) s.draft = assign({}, recipe, { station: choice.desc });
+        else if (picker.output && recipe) s.draft = assign({}, recipe, { output: choice.desc });
+        else if (materials && picker.index !== undefined) {
+          s.draft = assign({}, materials, { inputs: materials.inputs.map(function (input, i) { return i === picker.index ? assign({}, input, { desc: choice.desc }) : input; }) });
+        } else if (materials) s.draft = assign({}, materials, { inputs: materials.inputs.concat([{ desc: choice.desc, count: 1 }]) });
+        s.picker = null; choiceRequest = '';
+        s.choiceLoading = false;
+        redraw();
+      };
+      var save = function (reset) {
+        if (!selected || !page || s.saving || s.loading) return;
+        if (originalRecipe && (reset || !page.originalRecipes)) return;
+        if (!reset && (!validCraftingValue(selected.kind, draft) || (originalRecipe && recipe && recipe.count > 1000))) {
+          s.failed = true; s.message = ui('Check the recipe. Use positive whole numbers for ingredient quantities and output counts.'); redraw(); return;
+        }
+        s.saving = true; s.message = ''; saveRequest = nextId(); rowRequest = saveRequest;
+        var payload = { session: page.session, expectedRevision: page.revision, requestId: saveRequest,
+          kind: selected.kind, desc: selected.desc, value: draft, reset: reset, filter: s.filter };
+        if (originalRecipe && page.originalRecipes) {
+          payload.originalRecipe = { id: originalRecipe.id, perk: s.draftPerk, session: page.originalRecipes.session, expectedRevision: page.originalRecipes.revision };
+        }
+        send('ownerPanelCraftingSave', payload);
+        redraw();
+      };
+      var gateLabels = {};
+      ((page && page.globals) || []).forEach(function (g) { gateLabels[g.desc] = g.name; });
+      var perkLabels = {};
+      ((originalRecipe && originalRecipe.perks) || []).forEach(function (p) { perkLabels[p.id] = p.name; });
+      var name = function (desc) { return s.labels[desc] || gateLabels[desc] || desc; };
+      var describe = function (kind, value, perk) {
+        var v = value;
+        var conditions = perk ? perkLabels[perk] || perk : v.gates === null ? ui('Mod conditions preserved')
+          : (v.gates || []).length ? v.gates.map(name).join(' + ') : v.replaceNativeConditions ? ui('Choose perk') : ui('No perk requirement');
+        return ui('{0} · {1} → {2} ×{3} · {4} · {5}', { 0: v.enabled ? ui('On') : ui('Off'),
+          1: v.inputs.map(function (i) { return name(i.desc) + ' ×' + i.count; }).join(' + '), 2: name(v.output), 3: v.count, 4: name(v.station), 5: conditions });
+      };
+      var disabled = s.loading || s.saving;
+      var total = (page && page.total) || 0;
+      var history = !originalRecipe && selected && page ? (page.history || []).filter(function (item) { return item.desc === selected.desc && item.kind === selected.kind; }) : [];
+      return h('div', { className: 'crafting-editor' },
+        h('p', null, ui('Edit crafting recipes for the entire server.')),
+        h('div', { className: 'ce-tabs', role: 'tablist', 'aria-label': ui('Editing section') },
+          [['recipe', ui('Recipes')]].map(function (pair) {
+            return h('button', { key: pair[0], role: 'tab', 'aria-selected': String(filter.kind === pair[0]), disabled: s.saving,
+              onclick: function () { changeFilter({ kind: pair[0], profession: '', onlyAmmo: false }); } }, ui(pair[1]));
+          })),
+        h('div', { className: 'ce-filters' },
+          h('input', { 'aria-label': ui('Search recipes'), placeholder: ui('Search name or record name'), value: filter.search, disabled: s.saving,
+            oninput: function (e) { changeFilter({ search: e.target.value }); } }),
+          filter.kind === 'recipe' && PanelSelect('ce-profession', { ariaLabel: ui('Profession'), placeholder: ui('All professions'), value: filter.profession,
+            disabled: s.saving, options: [''].concat((page && page.professions) || []), labels: { '': ui('All professions') },
+            onChange: function (profession) { changeFilter({ profession: profession }); } }),
+          PanelSelect('ce-plugin', { ariaLabel: ui('Recipe source mod'), placeholder: ui('All mods'), value: filter.plugin, disabled: s.saving,
+            options: [''].concat((page && page.plugins) || []), labels: { '': ui('All mods') }, onChange: function (plugin) { changeFilter({ plugin: plugin }); } }),
+          filter.kind === 'recipe' && h('label', null, h('input', { type: 'checkbox', checked: filter.onlyAmmo, disabled: s.saving,
+            onchange: function (e) { changeFilter({ onlyAmmo: !!e.target.checked }); } }), ' ', ui('Arrows and bolts')),
+          h('label', null, h('input', { type: 'checkbox', checked: filter.onlyChanged, disabled: s.saving,
+            onchange: function (e) { changeFilter({ onlyChanged: !!e.target.checked }); } }), ' ', ui('Modified')),
+          h('button', { disabled: disabled, onclick: query }, ui('Refresh'))),
+        s.message && h('div', { role: s.failed ? 'alert' : 'status', className: s.failed ? 'ce-error' : 'ce-success' }, s.message),
+        h('div', { className: 'ce-layout' },
+          h('div', { className: 'ce-list', 'aria-busy': String(s.loading) },
+            h('p', null, s.loading ? ui('Loading…') : ui('{0} records', { 0: total })),
+            page && (page.rows || []).map(function (row) {
+              return h('button', { key: row.kind + ':' + row.desc, className: selected && selected.desc === row.desc && selected.kind === row.kind ? 'selected' : '',
+                disabled: disabled, onclick: function () { choose(row); } },
+                h('strong', null, row.name), h('small', null, row.profession || ui('Recipe'), row.overridden ? ui(' · Edited') : ''));
+            }),
+            page && !(page.rows || []).length && !s.loading && h('p', null, ui('No records match this filter.')),
+            h('div', { className: 'ce-actions' },
+              h('button', { disabled: disabled || !page || page.page === 0, onclick: function () { changePage(page.page - 1); } }, ui('Previous')),
+              h('span', null, (((page && page.page) || 0) + 1) + ' / ' + Math.max(1, Math.ceil(total / CRAFTING_PAGE))),
+              h('button', { disabled: disabled || !page || (page.page + 1) * CRAFTING_PAGE >= page.total, onclick: function () { changePage(page.page + 1); } }, ui('Next')))),
+          selected && draft && h('div', { className: 'ce-editor' }, h('h3', null, selected.name), h('small', null, selected.editorId),
+            h('fieldset', { disabled: disabled },
+              recipe && h('label', null, h('input', { type: 'checkbox', checked: recipe.enabled, onchange: function (e) { patchRecipe({ enabled: !!e.target.checked }); } }),
+                ' ', ui('Recipe enabled')),
+              materials && [
+                h('h4', null, ui('Materials')),
+                materials.inputs.map(function (input, i) {
+                  return h('div', { className: 'ce-ingredient', key: i },
+                    h('button', { 'aria-label': ui('Material {0}', { 0: i + 1 }), onclick: function () { showPicker({ kind: 'item', index: i }); } }, name(input.desc)),
+                    h('input', { 'aria-label': ui('Material {0} count', { 0: i + 1 }), type: 'number', min: '1', max: '100000', value: inputValue(input.count),
+                      oninput: function (e) { patchMaterials(materials.inputs.map(function (item, index) { return index === i ? assign({}, item, { count: numberValue(e.target.value) }) : item; })); } }),
+                    h('button', { 'aria-label': ui('Remove material {0}', { 0: i + 1 }), disabled: materials.inputs.length <= 1,
+                      onclick: function () { patchMaterials(materials.inputs.filter(function (_, index) { return index !== i; })); } }, ui('Delete')));
+                }),
+                h('button', { disabled: materials.inputs.length >= 32, onclick: function () { showPicker({ kind: 'item' }); } }, ui('Add material'))
+              ],
+              recipe && [
+                h('h4', null, ui('Crafting result')),
+                h('div', { className: 'ce-ingredient' }, originalRecipe ? h('span', null, name(recipe.output))
+                  : h('button', { onclick: function () { showPicker({ kind: 'item', output: true }); } }, name(recipe.output)),
+                  h('input', { 'aria-label': ui('Output count'), type: 'number', min: '1', max: originalRecipe ? 1000 : 65535, value: inputValue(recipe.count),
+                    oninput: function (e) { patchRecipe({ count: numberValue(e.target.value) }); } })),
+                h('h4', null, ui('Crafting station')), h('button', { onclick: function () { showPicker({ kind: 'station' }); } }, name(recipe.station)),
+                h('h4', null, ui('Required profession perks')),
+                originalRecipe ? PanelSelect('ce-perk', { ariaLabel: ui('Required perk'), placeholder: ui('Choose perk'), value: s.draftPerk, disabled: disabled,
+                  options: Object.keys(perkLabels), labels: perkLabels, onChange: function (v) { s.draftPerk = v; redraw(); } })
+                : [
+                  selected.canReplaceNativeConditions && (!selected.gateEditable || recipe.replaceNativeConditions) && h('label', null,
+                    h('input', { type: 'checkbox', checked: recipe.replaceNativeConditions === true, onchange: function (e) {
+                      patchRecipe(e.target.checked ? { replaceNativeConditions: true, gates: [] }
+                        : { replaceNativeConditions: undefined, gates: selected.original.gates });
+                    } }), ' ', ui('Replace original conditions')),
+                  recipe.replaceNativeConditions && h('p', null, ui('Selected perks replace the mod conditions. Choose at least one perk.')),
+                  !selected.gateEditable && !recipe.replaceNativeConditions ? h('p', null, ui('This recipe\'s complex mod conditions are preserved.')) : [
+                    (recipe.gates || []).map(function (desc, index) {
+                      return h('div', { className: 'ce-ingredient', key: index },
+                        PanelSelect('ce-gate-' + index, { ariaLabel: ui('Required perk {0}', { 0: index + 1 }), placeholder: ui('Choose perk'), value: desc, disabled: disabled,
+                          options: ((page && page.globals) || []).map(function (g) { return g.desc; }), labels: gateLabels,
+                          onChange: function (next) { patchRecipe({ gates: (recipe.gates || []).map(function (gate, i) { return i === index ? next : gate; }) }); } }),
+                        h('button', { onclick: function () { patchRecipe({ gates: recipe.gates.filter(function (_, i) { return index !== i; }) }); } }, ui('Remove')));
+                    }),
+                    h('button', { disabled: ((recipe.gates && recipe.gates.length) || 0) >= 16 || !((page && page.globals) || []).some(function (g) { return (recipe.gates || []).indexOf(g.desc) < 0; }),
+                      onclick: function () {
+                        var free = page.globals.filter(function (g) { return (recipe.gates || []).indexOf(g.desc) < 0; })[0];
+                        patchRecipe({ gates: (recipe.gates || []).concat([free.desc]) });
+                      } }, ui('Add perk requirement')),
+                    !(recipe.gates && recipe.gates.length) && !recipe.replaceNativeConditions && h('p', null, ui('No perk required. Other crafting rules apply.'))
+                  ]
+                ]
+              ],
+              s.picker && h('div', { className: 'ce-picker' }, h('h4', null, s.picker.kind === 'station' ? ui('Choose station') : ui('Choose item')),
+                h('input', { 'aria-label': ui('Search available items'), placeholder: ui('Name or record name'), value: s.choiceSearch,
+                  oninput: function (e) { s.choiceSearch = e.target.value; redraw(); } }),
+                h('button', { onclick: function () { s.picker = null; s.choiceLoading = false; choiceRequest = ''; redraw(); } }, ui('Close')),
+                h('div', { 'aria-busy': String(s.choiceLoading) }, s.choiceLoading ? ui('Searching…') : s.choices.length ? s.choices.map(function (choice) {
+                  return h('button', { key: choice.desc, onclick: function () { pick(choice); } }, choice.name, h('small', null, choice.editorId));
+                }) : h('p', null, ui('No matching records found.'))))),
+            h('div', { className: 'ce-compare' }, h('h4', null, ui('Change preview')),
+              h('p', null, h('b', null, ui('Current:')), ' ', describe(selected.kind, selected.value, originalRecipe && originalRecipe.perk)),
+              h('p', null, h('b', null, ui('New:')), ' ', describe(selected.kind, draft, originalRecipe ? s.draftPerk : undefined))),
+            h('div', { className: 'ce-actions' },
+              h('button', { disabled: disabled || missingReplacementPerk, onclick: function () { save(false); } }, s.saving ? ui('Saving…') : ui('Save and apply')),
+              !originalRecipe && h('button', { disabled: disabled || !selected.overridden, onclick: function () { save(true); } }, ui('Restore mod value'))),
+            // The package's line, with the house rule's one word changed: "everyone" for the word it bans.
+            h('p', null, ui('Changes are sent to everyone. Close and reopen any crafting menu.')),
+            selected.changedAt && h('small', null, ui('Last change: '), localTime(selected.changedAt), ' · ', String(selected.changedBy || '')),
+            !originalRecipe && h('details', null, h('summary', null, ui('Change history')), history.map(function (item) {
+              return h('div', { key: item.revision }, h('p', null, localTime(item.at) + ' · ' + item.by),
+                h('button', { disabled: disabled, onclick: function () { s.draft = copy((item.before && item.before.value) || selected.original); redraw(); } },
+                  ui('Load values from before this change')));
+            })))));
+    }
+    return { panel: P, render: render, dirty: function () {
+      return !!s.selected && !s.saving &&
+        (JSON.stringify(s.selected.value) !== JSON.stringify(s.draft) ||
+         (s.selected.originalRecipe && String(s.selected.originalRecipe.perk || '') !== String(s.draftPerk || '')));
+    } };
+  }
+
+  var enginePanel = null, engineDrawing = false, engineDrawAgain = false;
+  function unmountEngine() {
+    if (enginePanel) unmountPanel(enginePanel.inst.panel);
+    enginePanel = null; openSelect = ''; openSelectRoot = null;
+  }
+  function mountEngine(key) {
+    if (enginePanel && enginePanel.key === key) { redraw(); return; }
+    unmountEngine(); elBody.textContent = '';
+    var host = el('div', 'op-root'); elBody.appendChild(host);
+    var inst = key === 'crafting' ? CraftingEditorPanel() : key === 'equipment' ? EquipmentBalancePanel() : SpellDamagePanel();
+    enginePanel = {key: key, inst: inst, host: host};
+    redraw();
+  }
+  function redraw() {
+    if (!shown || !enginePanel) return;
+    if (engineDrawing) { engineDrawAgain = true; return; }
+    engineDrawing = true;
+    try {
+      var draws = 0;
+      do {
+        engineDrawAgain = false;
+        if (!enginePanel) break;
+        layKids(enginePanel.host, [enginePanel.inst.render()]); runFx();
+      } while (engineDrawAgain && ++draws < 25);
+    } finally { engineDrawing = false; }
+  }
+
   function drawLater(t) {
     var card = el('div', 'card');
     card.appendChild(el('div', 'name', String(t.label)));
@@ -540,26 +1562,30 @@
     });
 
     // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff) {
+    if (o.staff && !(character && !character.creating)) {
       officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
         'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
         'staff log with your name.');
     }
     // Where the world is, for staff (#513): propose, confirm and drop a move.
-    if (o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || o.staff) wrap.appendChild(officeDoor(o.door));
+    var legacy = !(character && !character.creating);
+    if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
+    if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
+    if(o.steward&&o.buildings)wrap.appendChild(claimsList(o,false));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (o.ships) wrap.appendChild(officeShips());
+    if (legacy && o.ships) wrap.appendChild(officeShips());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (o.carts) wrap.appendChild(officeCarts());
-    if (o.steward) wrap.appendChild(officeBoards(o.boards));
+    if (legacy && o.carts) wrap.appendChild(officeCarts());
+    if (o.steward) wrap.appendChild(officeBoards(o.boards,!!o.staff));
+    if(Array.isArray(o.jails))wrap.appendChild(officeJails(o.jails));
+    if(Array.isArray(o.courtBoxes))wrap.appendChild(officeCourtBoxes(o.courtBoxes));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (o.company) wrap.appendChild(officeCompany(o.company));
+    if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (o.craft) officeCraft(wrap, o.craft);
+    if (legacy && o.craft) officeCraft(wrap, o.craft);
     // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
     downClocks = [];
-    if (o.down) officeDown(wrap, o.down);
+    if (legacy && o.down) officeDown(wrap, o.down);
     elBody.appendChild(wrap);
   }
 
@@ -599,7 +1625,15 @@
       var extra = 'at ' + String(p.where || 'somewhere unknown') + ', put down by ' + String(p.by || 'the world') + '.';
       var buttons = [];
       if (!p.self) {
-        buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        if (Number.isFinite(d.seconds)) {
+          var up = officeButton('Stand up', function () {
+            reasonAction('Stand up ' + who, function (reason) { officeSay('/downstaff up ' + pid + ' ' + reason); });
+            return '';
+          });
+          buttons.push(up);
+        } else {
+          buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        }
         buttons.push(officeButton('Wake now', '/downstaff wake ' + pid, 'Press again to wake ' + who + ' at the temple'));
         buttons.push(p.held ? officeButton('Let the clock run', '/downstaff run ' + pid)
                             : officeButton('Hold the clock', '/downstaff hold ' + pid));
@@ -621,6 +1655,34 @@
     wrap.appendChild(card);
 
     var mc = el('div', 'card');
+    if (Number.isFinite(d.seconds)) {
+      var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
+      mc.appendChild(el('div', 'name', 'The downed clock'));
+      mc.appendChild(el('div', 'desc', 'The next person to go down has ' + downClock(d.seconds * 1000) +
+        ' before waking. Anybody down now keeps their clock. Set between ' + downClock(minSeconds * 1000) +
+        ' and ' + downClock(maxSeconds * 1000) + '.'));
+      var minuteBox = document.createElement('input'), secondBox = document.createElement('input');
+      minuteBox.type = secondBox.type = 'number';
+      minuteBox.min = secondBox.min = '0'; minuteBox.max = String(Math.floor(maxSeconds / 60)); secondBox.max = '59';
+      minuteBox.step = secondBox.step = '1';
+      minuteBox.value = String(Math.floor(d.seconds / 60)); secondBox.value = String(d.seconds % 60);
+      minuteBox.setAttribute('aria-label', 'Downed minutes'); secondBox.setAttribute('aria-label', 'Downed seconds');
+      var save = officeButton('Set', function () {
+        var m = Number(minuteBox.value), sec = Number(secondBox.value), total = m * 60 + sec;
+        if (minuteBox.value === '' || secondBox.value === '' || !Number.isInteger(m) || m < 0 ||
+            !Number.isInteger(sec) || sec < 0 || sec > 59 || total < minSeconds || total > maxSeconds) {
+          status = 'Enter a time between ' + downClock(minSeconds * 1000) + ' and ' + downClock(maxSeconds * 1000) + ', with seconds from 0 to 59.';
+          statusKind = 'no'; drawFoot(); return '';
+        }
+        return '/downstaff seconds ' + total;
+      });
+      minuteBox.onkeydown = secondBox.onkeydown = function (ev) { if (ev && ev.key === 'Enter') save.onclick(ev); };
+      var minuteLabel = el('label', '', 'Minutes '); minuteLabel.appendChild(minuteBox);
+      var secondLabel = el('label', '', 'Seconds '); secondLabel.appendChild(secondBox);
+      officeRow(mc, '', '', [minuteLabel, secondLabel, save]);
+      wrap.appendChild(mc);
+      return;
+    }
     var least = Number(d.least) || 1, most = Number(d.most) || 30;
     mc.appendChild(el('div', 'name', 'The downed clock'));
     mc.appendChild(el('div', 'desc', 'Somebody who goes down has ' + (Number(d.minutes) || 0) +
@@ -918,43 +1980,406 @@
     return card;
   }
 
-  /* Any of the boards, moved to where the steward stands. */
-  function officeBoards(boards) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The notice boards'));
-    card.appendChild(el('div', 'desc', 'Stand where a board should go and press its town. It moves to where you stand, and its box with it.'));
-    var row = officeRow(card, '', '', []);
-    (Array.isArray(boards) ? boards : []).forEach(function (h) {
-      var where = String(h.where || h.hold);
-      row.appendChild(officeButton(where, '/board move ' + String(h.hold), 'Press again to move ' + where + '\'s board here'));
+  /* Place the server-owned board and its drop box together, at the actor. */
+  var boardPlacement=null;
+  function officeBoards(boards,staff){
+    var card=el('div','card');card.appendChild(el('div','name','The notice boards'));
+    card.appendChild(el('div','desc','Stand where the board should go. Choose its town, then set the rotation.'));
+    (Array.isArray(boards)?boards:[]).forEach(function(h){
+      var where=String(h.where||h.hold), row=officeRow(card,where,h.posts===undefined?'':h.posts+' posts up',[]);
+      var start=el('button','tsbtn','Move it here');start.onclick=function(){
+        boardPlacement={hold:String(h.hold),where:where,rotation:0,staff:staff};draw(true);
+      };row.appendChild(start);
+      if(boardPlacement&&boardPlacement.hold===String(h.hold)){
+        var placement=boardPlacement;
+        card.appendChild(el('div','desc','Rotation: '+placement.rotation+'°'));
+        var tools=el('div','row');
+        [['Z −5°',-5],['X 180°',180],['C +5°',5]].forEach(function(spec){
+          var button=el('button','tsbtn',spec[0]);button.onclick=function(){turnBoard(spec[1]);};tools.appendChild(button);
+        });
+        var set=el('button','tsbtn primary','Enter · Set');set.onclick=setBoardPosition;
+        var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){boardPlacement=null;draw(true);};
+        tools.appendChild(set);tools.appendChild(cancel);card.appendChild(tools);
+      }
+    });
+    return card;
+  }
+  function turnBoard(amount){
+    if(!boardPlacement)return;
+    boardPlacement.rotation=((boardPlacement.rotation+amount)%360+360)%360;draw(true);
+  }
+  function setBoardPosition(){
+    if(!boardPlacement)return;
+    var placement=boardPlacement;
+    var send=function(reason){boardPlacement=null;officeSay('/board move '+placement.hold+' '+placement.rotation+(reason?' '+reason:''));draw(true);};
+    if(placement.staff)reasonAction('Move '+placement.where+' board',send);
+    else send('');
+  }
+
+  var jailClockTimer=0;
+  function officeJails(jails){
+    var card=el('div','card');card.appendChild(el('div','name','Jail ledger'));
+    var clocks=[];
+    jails.forEach(function(jail){
+      card.appendChild(el('div','name',jail.where));
+      card.appendChild(el('div','desc',jail.people.length?'In the jail: '+jail.people.join(', '):'No characters currently in this jail.'));
+      jail.cells.forEach(function(cell){
+        var row=officeRow(card,cell.name,cell.locked?'Locked':'Unlocked',[]);
+        if(cell.locked){var clock=el('span','dim',cell.lockedAt?'':' · Lock time unknown');row.appendChild(clock);if(cell.lockedAt)clocks.push({node:clock,at:cell.lockedAt});}
+        if(jail.canLock){
+          var action=officeButton(cell.locked?'Unlock':'Lock','/jailoffice '+(cell.locked?'unlock':'lock')+' '+cell.id);
+          action.disabled=!cell.canLock;if(action.disabled)action.title='Stand within 15 m of this cell.';row.appendChild(action);
+        }
+      });
+    });
+    function tick(){clocks.forEach(function(c){var seconds=Math.max(0,Math.floor((Date.now()-c.at)/1000));c.node.textContent=' · Locked for '+Math.floor(seconds/60)+'m '+seconds%60+'s';});}
+    tick();if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);if(clocks.length&&typeof setInterval==='function')jailClockTimer=setInterval(tick,1000);
+    return card;
+  }
+  function officeCourtBoxes(boxes){
+    var card=el('div','card');card.appendChild(el('div','name','Court drop boxes'));
+    boxes.forEach(function(box){
+      card.appendChild(el('div','name',box.where));
+      if(box.rent!==null)card.appendChild(el('div','desc','Rent gold · '+box.rent));
+      box.rows.forEach(function(row){officeRow(card,row.count+' '+row.what,row.who+(row.forName?' · For '+row.forName:''),[]);});
+      if(!box.rows.length)card.appendChild(el('div','desc','No visible drop-offs.'));
+      card.appendChild(el('div','desc','Take it at the board.'));
+      if(box.records.length){
+        var details=el('details','card');details.appendChild(el('summary','','Records'));
+        box.records.forEach(function(row){details.appendChild(el('div','desc',[row.who,row.act,row.count,row.what,row.note].filter(Boolean).join(' · ')));});card.appendChild(details);
+      }
     });
     return card;
   }
 
   // ------------------------------------------------------------ drawing --
+  function applyLook() {
+    if (!root || !root.style.setProperty) return;
+    var palettes = [
+      ['#1b1712','#100e0b','#e4d8bd','#a99c80','#fbf0d4','#d9b25f','#c5a05c','#0c0a08'],
+      ['#1a1e23','#0f1215','#d8e0ea','#93a1b2','#f2f6fb','#9cc3ea','#6a90b3','#0b0d10'],
+      ['#ece0c4','#dccba6','#3b2d1a','#6e5b3f','#24190b','#8a5a12','#906839','#f6eedb'],
+      ['#12100c','#0b0a08','#d9cfb4','#baa98b','#f6e9c8','#e9d19b','#c6aa6d','#0b0a08']
+    ];
+    var values = palettes[Math.max(0,Math.min(3,Number(look.theme)||0))];
+    ['--menu-bg1','--menu-bg2','--menu-text','--menu-dim','--menu-bright','--menu-acc','--menu-edge','--menu-field'].forEach(function (key,i) {
+      var value = values[i];
+      if (i < 2 && Number(look.opacity) < 100) {
+        value = 'rgba(' + [parseInt(value.slice(1,3),16),parseInt(value.slice(3,5),16),parseInt(value.slice(5,7),16),look.opacity/100].join(',') + ')';
+      }
+      root.style.setProperty(key,value);
+    });
+    root.style.setProperty('--menu-round',String(look.corners + 4) + 'px');
+    root.style.setProperty('--menu-width',String(look.width) + 'px');
+    root.style.setProperty('--menu-text-size',String(look.text) + 'px');
+  }
+  function embeddedApi(source) {
+    var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
+                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+    return window[names[source]];
+  }
+  function detachEmbedded() {
+    if (currentEmbedded) currentEmbedded.api.detachEsc();
+    currentEmbedded = null;
+    elBody.className = 'body';
+  }
+  function confirmChoice(title, warning, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title)); card.appendChild(el('p','desc',warning));
+    var row = el('div','row'), back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    back.onclick = cancelLeave;
+    confirm.onclick = function () { cancelLeave(); run(); };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); back.focus();
+  }
+  function reasonAction(title, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title));
+    var reason = document.createElement('textarea'); reason.setAttribute('aria-label','Reason'); reason.maxLength = 300;
+    card.appendChild(reason);
+    var row = el('div','row');
+    var back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    confirm.disabled = true;
+    reason.oninput = function () { confirm.disabled = !String(reason.value || '').trim(); };
+    back.onclick = cancelLeave;
+    confirm.onclick = function () {
+      var text = String(reason.value || '').replace(/\s+/g,' ').trim().slice(0,300);
+      if (!text) return;
+      cancelLeave(); run(text);
+    };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); reason.focus();
+  }
+  function cancelLeave() {
+    if (!leaveChoice) return;
+    leaveChoice.remove(); leaveChoice = null;
+  }
+  function whenLeave(run) {
+    if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
+    if (!character || character.creating || !(typed[tab] && Object.keys(typed[tab]).length ||
+        enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card');
+    card.appendChild(el('div','name','Unsaved changes'));
+    var row = el('div','row');
+    var keep = el('button','tsbtn','Keep editing'), discard = el('button','tsbtn primary','Discard and continue');
+    keep.onclick = cancelLeave;
+    var leaving = tab;
+    discard.onclick = function () {
+      if (tab !== leaving) { cancelLeave(); return; }
+      typed[leaving] = {}; cancelLeave(); run();
+    };
+    row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); keep.focus();
+  }
+  function choose(key) {
+    if (key === tab || !tabOf(key)) return;
+    whenLeave(function () {
+      if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
+      boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+    });
+  }
+  function navButton(host, value, selected, attr, click) {
+    var b = el('button', selected ? 'on' : '', String(value));
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', selected ? 'true' : 'false');
+    b.setAttribute(attr, value);
+    b.onclick = click;
+    host.appendChild(b);
+    return b;
+  }
+  function questSettings(wrap,model) {
+    if (!model) return;
+    var card=el('div','card'); card.appendChild(el('div','name','Quest withdrawal'));
+    var mins=document.createElement('input'),hours=document.createElement('input');
+    var duration=Number(model.leaveSeconds)||0;
+    [hours,mins].forEach(function(box){box.type='number';box.min='0';box.step='1';});
+    hours.value=String(Math.floor(duration/3600));mins.value=String(Math.floor(duration/60)%60);mins.max='59';
+    hours.setAttribute('aria-label','Quest wait hours');mins.setAttribute('aria-label','Quest wait minutes');
+    var save=officeButton('Save',function(){
+      var h=Number(hours.value),m=Number(mins.value);
+      if(!Number.isSafeInteger(h)||h<0||!Number.isSafeInteger(m)||m<0||m>59||hours.value===''||mins.value===''){
+        status='Use whole hours and minutes from 0 to 59.';statusKind='no';drawFoot();return '';
+      }
+      return '/questsettings leave '+(h*3600+m*60);
+    });
+    officeRow(card,'Wait after leaving work','',[hours,mins,save]);wrap.appendChild(card);
+    var rewards=el('div','card'); rewards.appendChild(el('div','name','Guild quest rewards'));
+    (Array.isArray(model.rows)?model.rows:[]).forEach(function(q){
+      var id=String(q.id||'');if(!/^[a-z0-9_.-]+$/i.test(id))return;
+      var gold=document.createElement('input'); gold.type='number';gold.min=String(q.min||0);
+      if(Number.isFinite(q.max))gold.max=String(q.max);
+      gold.step='1';gold.value=String(q.gold);
+      gold.setAttribute('aria-label',String(q.name)+' gold');
+      var mode=document.createElement('select');mode.setAttribute('aria-label',String(q.name)+' reward scope');
+      [['new','New takers only'],['live','Everyone, live']].forEach(function(entry){
+        var option=el('option','',entry[1]);option.value=entry[0];mode.appendChild(option);
+      });
+      mode.value=q.mode==='live'?'live':'new';
+      var commit=officeButton('Save',function(){
+        var n=Number(gold.value);
+        if(gold.value===''||!Number.isSafeInteger(n)||n<Number(q.min||0)||(Number.isFinite(q.max)&&n>q.max)){
+          status='Enter a whole reward within the allowed range.';statusKind='no';drawFoot();return '';
+        }
+        return '/questsettings pay '+id+' '+n+' '+mode.value;
+      });
+      officeRow(rewards,String(q.name||id),'',[gold,mode,commit]);
+    });
+    wrap.appendChild(rewards);
+  }
+  var claimFilter='All', claimHold='', claimSearch='';
+  function claimRows(x){return Array.isArray(x)?x:[];}
+  function claimsList(o,staff) {
+    var card=el('div','card'); card.appendChild(el('div','name',staff?'Building claims':'Buildings in your hold'));
+    var rows=claimRows(o.buildings), controls=el('div','row');
+    ['All','Rent','Debt'].forEach(function(label){
+      var chip=el('button','tsbtn '+(claimFilter===label?'primary':''),label);
+      chip.onclick=function(){claimFilter=label;draw(true);}; controls.appendChild(chip);
+    });
+    var pick=document.createElement('select');pick.setAttribute('aria-label','Hold');
+    var keys={};rows.forEach(function(r){if(r.hold)keys[r.hold]=r.where||r.hold;});
+    [['','Any hold']].concat(Object.keys(keys).sort().map(function(k){return [k,keys[k]];})).forEach(function(r){
+      var option=el('option','',r[1]);option.value=r[0];pick.appendChild(option);
+    });
+    pick.value=claimHold;pick.onchange=function(){claimHold=pick.value;draw(true);};
+    controls.appendChild(pick);
+    var search=document.createElement('input'); search.setAttribute('aria-label','Find building'); search.placeholder='Find building';search.value=claimSearch;
+    search.onchange=function(){claimSearch=search.value;draw(true);}; controls.appendChild(search);
+    card.appendChild(controls);
+    rows.filter(function(r){
+      return (!claimHold||r.hold===claimHold)&&(!claimSearch||(r.name+' '+(r.by||'')+' '+r.id).toLowerCase().indexOf(claimSearch.toLowerCase())>=0)&&
+        (claimFilter==='All'||(claimFilter==='Rent'&&r.rent)||(claimFilter==='Debt'&&claimRows(r.owing).length));
+    }).forEach(function(r){
+      var wrap=el('div','row');var words=el('div','');
+      words.appendChild(el('div','name',r.name));
+      words.appendChild(el('div','desc',(r.where||'')+' · '+(r.by||'Unclaimed')+(r.rent?' · Rent '+r.rent.amount+' gold':'')+
+        (claimRows(r.owing).length?' · Debt '+r.owing.reduce(function(n,x){return n+(Number(x.owed)||0);},0):'')+(r.current?' · Last opened':'')));
+      wrap.appendChild(words);
+      if(staff&&r.by){
+        wrap.appendChild(officeButton('End claim','/evict '+r.id,'Press again to end the claim on '+r.name));
+        var change=el('button','tsbtn','Set rent');
+        var amount=document.createElement('input'); amount.type='number';amount.min='0';amount.step='1';amount.value=r.rent?String(r.rent.amount):'0';amount.setAttribute('aria-label','Rent for '+r.name);
+        change.onclick=function(){var n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return;
+          reasonAction('Change rent for '+r.name,function(reason){officeSay('/rent building '+r.id+' '+(n||'-')+' '+reason);});};
+        wrap.appendChild(amount);wrap.appendChild(change);
+      }
+      if(staff&&r.furniture){
+        var cap=document.createElement('input');cap.type='number';cap.min='0';cap.step='1';cap.value=String(r.furniture.cap);cap.setAttribute('aria-label','Furniture cap for '+r.name);
+        var save=el('button','tsbtn','Save cap');save.onclick=function(){var n=Number(cap.value);if(Number.isSafeInteger(n)&&n>=0)officeSay('/furniture cap '+n+' '+r.id);};
+        wrap.appendChild(el('div','desc','Furniture '+r.furniture.here+'/'+r.furniture.cap));wrap.appendChild(cap);wrap.appendChild(save);
+      }
+      card.appendChild(wrap);
+    });
+    return card;
+  }
+
+  function stallsClaims(o) {
+    var card=el('div','card');card.appendChild(el('div','name','Stall claims'));
+    claimRows(o.stalls).forEach(function(r){
+      officeRow(card,r.place,r.name+' · #'+r.profile+' · '+r.hold,[officeButton('End claim','/stall endby '+r.id,'Press again to end '+r.name+'’s stall keeping')]);
+    });
+    if(!claimRows(o.stalls).length)card.appendChild(el('div','desc','No stalls held.'));
+    return card;
+  }
+  function staffOfficeTool(tool) {
+    var o = officePage();
+    if (!o || !o.staff) return;
+    var wrap = el('div', 'cards');
+    downClocks = [];
+    if (tool === 'door') { wrap.appendChild(officeDoor(o.door)); if(o.buildings)wrap.appendChild(claimsList(o,true)); if(o.stalls)wrap.appendChild(stallsClaims(o)); }
+    else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
+    else if (tool === 'ships') wrap.appendChild(officeShips());
+    else if (tool === 'carts') wrap.appendChild(officeCarts());
+    else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
+    else if (tool === 'craft') officeCraft(wrap, o.craft);
+    else if (tool === 'down') officeDown(wrap, o.down);
+    else if (tool === 'quests') questSettings(wrap,o.quests);
+    else if(tool==='staffBoards')wrap.appendChild(officeBoards(o.staffBoards,true));
+    elBody.appendChild(wrap);
+  }
+  function drawSearch() {
+    searchResults.textContent = '';
+    var query = String(searchBox.value || '').toLowerCase().trim();
+    if (!query) return;
+    tabs().filter(function (item) {
+      return (item.group + ' ' + item.section + ' ' + item.label).toLowerCase().indexOf(query) >= 0;
+    }).forEach(function (item) {
+      var result = el('button','',item.group + ' / ' + item.label);
+      result.onclick = function () { choose(item.key); searchBox.value = ''; drawSearch(); };
+      searchResults.appendChild(result);
+    });
+  }
+  function healthView() {
+    var health = el('div','card'); health.appendChild(el('div','name','Wounds and illness'));
+    if (!character.health.length) health.appendChild(el('p','desc','No current wounds or illness.'));
+    else {
+      character.health.forEach(function (line) { health.appendChild(el('div','desc',String(line))); });
+      var treat = el('button','tsbtn','Tend to wounds');
+      treat.onclick = function () { close(''); net('/treat me'); };
+      health.appendChild(treat);
+    }
+    elBody.appendChild(health);
+  }
+  function staffContractsView() {
+    var book = character.contracts;
+    (book.signed || []).concat(book.all||[]).forEach(function(c){
+      var card=el('div','card');
+      card.appendChild(el('div','name','#'+c.n+' '+c.from+' and '+c.to));
+      card.appendChild(el('div','desc',String(c.terms)));
+      if(c.mark||c.otherMark) card.appendChild(el('div','desc',[c.mark,c.otherMark].filter(Boolean).join(' · ')));
+      elBody.appendChild(card);
+    });
+    if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
+  }
+  function identityView() {
+    var id = character.identity || {};
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'name', id.name || 'Character'));
+    if (id.profile) card.appendChild(el('div', 'desc', '#' + id.profile));
+    [['Race',id.race],['Profession',character.profession],['Speciality',character.half],['Class',character['class']],
+      ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
+      if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
+    });
+    if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
+      var row=officeRow(card,'Hair',id.hair.current.name,[]);
+      var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
+      swatch.style.width='23px'; swatch.style.height='18px'; row.appendChild(swatch);
+    }
+    elBody.appendChild(card);
+  }
   function draw(force) {
     if (!root) return;
     var list = tabs();
-    if (!tabOf(tab)) tab = list.length ? list[0].key : '';
-    var key = JSON.stringify([tab, list, tab === 'office' ? office : (view && view.at)]);
-    elNav.textContent = '';
-    list.forEach(function (t) {
-      var b = el('button', t.key === tab ? 'on' : '', String(t.label));
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', t.key === tab ? 'true' : 'false');
-      b.setAttribute('data-tab', t.key);
-      if (t.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!t.ready) b.appendChild(el('span', 'later', 'later'));
-      b.onclick = function () { if (tab !== t.key) { tab = t.key; status = ''; statusKind = ''; resetOfficeArm(); draw(true); } };
-      elNav.appendChild(b);
+    if (!tabOf(tab)) {
+      cancelLeave();
+      tab = list.length ? list[0].key : '';
+    }
+    var t = tabOf(tab);
+    var grouped = !!(character && !character.creating);
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
+    inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
+    headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
+    drawSearch();
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
+    groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
+    if (grouped && t) {
+      selectedGroup = t.group; selectedSection = t.section;
+      var groups = [];
+      list.forEach(function (item) { if (groups.indexOf(item.group) < 0) groups.push(item.group); });
+      groups.forEach(function (group) {
+        var first = list.filter(function (item) { return item.group === group; })[0].key;
+        navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.group === selectedGroup; });
+      var sections = [];
+      list.forEach(function (item) { if (sections.indexOf(item.section) < 0) sections.push(item.section); });
+      sectionsNav.style.display = sections.length > 1 ? '' : 'none';
+      sections.forEach(function (sectionName) {
+        var first = list.filter(function (item) { return item.section === sectionName; })[0].key;
+        navButton(sectionsNav, sectionName, selectedSection === sectionName, 'data-section', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.section === selectedSection; });
+    }
+    list.forEach(function (item) {
+      var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
+      b.setAttribute('data-tab', item.key);
+      if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
+      else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
-    // The open tab is built again only when what it is drawn from moved (#4475), so a field being typed in stays.
+    elNav.style.display = grouped && list.length === 1 ? 'none' : '';
     if (!force && key === drawnKey) { drawFoot(); return; }
     drawnKey = key;
+    var api = t && embeddedApi(t.source);
+    if (api && api.attachEsc) {
+      unmountEngine(); resetOfficeArm();
+      if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) {
+        if (t.source === 'settings' && api.refresh) api.refresh();
+        drawFoot(); return;
+      }
+      if (!currentEmbedded || currentEmbedded.api !== api) {
+        detachEmbedded(); elBody.textContent = ''; elBody.className = 'body embedded-body';
+      }
+      if (api.attachEsc(elBody, t.sub)) {
+        currentEmbedded = {api:api,key:t.key};
+        if (t.source === 'party' || t.source === 'journal') net('/party refresh');
+        if (t.source === 'settings') tell('settings');
+        drawFoot(); return;
+      }
+    }
+    detachEmbedded();
+    if (t && t.ready && t.via === 'panel') { mountEngine(t.key); drawFoot(); return; }
+    unmountEngine();
     resetOfficeArm();
     elBody.textContent = '';
-    var t = tabOf(tab);
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.source === 'identity') identityView();
+    else if (t.source === 'health') healthView();
+    else if (t.source === 'contracts') staffContractsView();
+    else if (t.officeTool) staffOfficeTool(t.officeTool);
     else if (t.key === 'office') {
       elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +
         'its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the ' +
@@ -972,34 +2397,83 @@
     if (!shown) {
       shown = true;
       status = ''; statusKind = '';
-      root.className = 'on';
       draw(true);
-      // What is on it is read again as it opens: the offices with the K view, the settings with the menu's own.
       net('/pick refresh');
       if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
     } else draw(true);
   }
-  /* how: '' a close, 'escape' Escape (the next Escape is Skyrim's), 'skyrim' the button (the same). */
+  function openExisting(source, sub) {
+    if (!character || character.creating) return false;
+    var list = tabs().filter(function (item) { return item.source === source; });
+    var target = list.filter(function (item) { return item.sub === sub; })[0];
+    if (!target) target = list.filter(function (item) { return item.key === source; })[0] || list[0];
+    if (!target) return false;
+    if (shown) choose(target.key);
+    else { tab = target.key; open(); }
+    if (source === 'help' && sub && currentEmbedded && currentEmbedded.key === target.key) currentEmbedded.api.attachEsc(elBody, sub);
+    return true;
+  }
+  /* Forced close is also used by the front when the world unloads. */
   function close(how) {
     if (!shown) return;
-    shown = false;
+    if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
+    boardPlacement=null;shown = false;
+    cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
+    searchBox.value = ''; drawSearch();
     tell('closed');
     if (how) tell(how);
   }
+  function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
-    if (!shown) return;
-    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); close('escape'); }
+    if (!shown || ev.defaultPrevented || ev.repeat) return;
+    if(boardPlacement&&!leaveChoice&&(!ev.target||!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName))){
+      var key=String(ev.key||'').toLowerCase();
+      if(['z','x','c','enter'].includes(key)){ev.preventDefault();if(key==='enter')setBoardPosition();else turnBoard(key==='z'?-5:key==='x'?180:5);return;}
+      if(key==='escape'){ev.preventDefault();boardPlacement=null;draw(true);return;}
+    }
+    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
   });
 
   window.thornswoodMenu = {
     open: open,
+    openExisting: openExisting,
+    setLook: function (v) {
+      if (!v || typeof v !== 'object') return;
+      look = {theme:Math.max(0,Math.min(3,Number(v.theme)||0)),text:Math.max(11,Math.min(22,Number(v.text)||13)),
+        opacity:Math.max(70,Math.min(100,Number(v.opacity)||100)),corners:Math.max(0,Math.min(16,Number(v.corners)||0)),
+        width:Math.max(900,Math.min(1600,Number(v.width)||1180))};
+      applyLook();
+    },
+    reasonAction: reasonAction,
+    confirmChoice: confirmChoice,
+    availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
+      return {key:t.key,label:t.label,group:t.group};
+    }) : []; },
+    openTab: function (key) {
+      if (!character || character.creating || !tabOf(key)) return false;
+      if (shown) choose(key); else { tab = key; open(); }
+      return true;
+    },
+    firstStepsState: function () {
+      return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
+    },
+    firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
+    refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    requestClose: function () { requestClose(''); },
+    setCharacter: function (c) {
+      var had = character && !character.creating;
+      character = c && typeof c === 'object' ? c : null;
+      if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
+      sayHas();
+      if (shown) draw(false);
+    },
     close: function () { close(''); },
-    toggle: function () { if (shown) close(''); else open(); },
+    toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {
