@@ -89447,7 +89447,7 @@ function questItemBlocked(baseId) {
     return { at: ++stamp, profile:pid, staff: staff, canHost: host, error: error, rows:active.concat(previous.slice(-30)).slice(0,100).map(function (e) {
       var member = e.members.find(function(m){return m.pid===pid;});
       var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.owner===pid,joined:!!member,count:e.members.length};
-      if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' Ãƒâ€” ' + member.reward.count : 'Awaiting reward';
+      if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' × ' + member.reward.count : 'Awaiting reward';
       if (staff) row.members = e.members.map(function(m){return {pid:m.pid,name:m.name,reward:m.reward&&{name:m.reward.name,count:m.reward.count,state:m.reward.state}};});
       return row;
     }) };
@@ -89512,7 +89512,7 @@ function questItemBlocked(baseId) {
     var next=copy(store);next.events[next.events.findIndex(function(x){return x.id===e.id;})]=e;
     if (!save(next)) return error;
     audit('reward',pid,actor,e,member.pid,member.name,{item:row.desc,count:row.count,approvedBy:row.by});
-    tell(member.pid,'Staff awarded your event reward: '+row.name+' Ãƒâ€” '+row.count+'.');
+    tell(member.pid,'Staff awarded your event reward: '+row.name+' × '+row.count+'.');
     return 'The event reward has been recorded.';
   }
   function command(actor,pid,cmd) {
