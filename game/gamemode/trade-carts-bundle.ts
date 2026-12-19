@@ -180,7 +180,7 @@ function stopView(input) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
         incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
-                        mine: mine, canPullIn: mine && left === 0 });
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
     }
@@ -198,7 +198,7 @@ function stopView(input) {
     });
     var used = reg.ships.used(reg.state, id);
     var others = lines.filter(function (l) { return !l.shown; }).length;
-    var mayDrive = !driving && hasLoaded(reg.state, id, me);
+    var mayDrive = !driving && (hasLoaded(reg.state, id, me) || input.company===true);
     carts.push({
       id: id, used: used, max: max,
       lines: lines.filter(function (l) { return l.shown; }).map(function (l) { delete l.shown; return l; }),
@@ -213,7 +213,7 @@ function stopView(input) {
     open: true, mode: 'stop', kind: 'cart', word: WORD,
     stop: { key: stop.key, name: stop.name },
     carts: carts, incoming: incoming,
-    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to) } : null,
+    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
     }),
@@ -248,7 +248,8 @@ function onRoad(reg, now) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
-               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), driver: !!s.driver });
+               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
 }
@@ -389,6 +390,38 @@ return module.exports;
       });
     } catch (eProp) { /* made by an earlier load, or no world here. harmless. */ }
 
+    // A cart's road clock is independent of the stop panel: it stays on the
+    // driver's HUD after they close the crate and is restored at reconnect.
+    var CART_JOURNEY_PROPERTY = 'thornswoodCartJourney';
+    try {
+      mp.makeProperty(CART_JOURNEY_PROPERTY, {
+        isVisibleByOwner:true, isVisibleByNeighbors:false, updateNeighbor:'',
+        updateOwner:'(function(){try{var body=JSON.stringify(ctx.value);ctx.sp.browser.executeJavaScript("window.thornswoodCartJourney="+body+";if(window.thornswoodShip){window.thornswoodShip.setJourney(window.thornswoodCartJourney);}");}catch(e){ctx.sp.printConsole("cart road clock could not be drawn: "+e);}})();'
+      });
+    } catch (e) { clog('cart road clock property unavailable:',e); }
+    var roadClocks = {};
+    function roadClockTick() {
+      var online;
+      try { online=mp.get(0,'onlinePlayers') || []; } catch(e) { clog('road clock could not list drivers:',e); return; }
+      var present={};
+      online.forEach(function(id){
+        try {
+          var cart=TRADE_CARTS.cartOfDriver(reg.state,H.partyOf(id));
+          var sailing=cart && reg.state.holds[cart].sailing;
+          var key=sailing ? cart+':'+sailing.at+':'+sailing.arriveAt+':'+sailing.to : '';
+          present[id]=key;
+          if (roadClocks[id]===key) return;
+          var target=sailing && reg.routes.ports.filter(function(p){return p.key===sailing.to;})[0];
+          mp.set(id,CART_JOURNEY_PROPERTY,sailing ? {id:cart,to:target?target.name:sailing.to,dueMs:Math.max(0,sailing.arriveAt-Date.now()),voyageMs:sailing.arriveAt-sailing.at} : null);
+        } catch(e) { clog('road clock could not update:',e); delete present[id]; }
+      });
+      roadClocks=present;
+    }
+    if (typeof setInterval==='function') {
+      if(g.__thornswoodCartRoadClock) clearInterval(g.__thornswoodCartRoadClock);
+      g.__thornswoodCartRoadClock=setInterval(roadClockTick,5000);
+    }
+
     var SESSION_MS = 10 * 60 * 1000;   // a stop panel left open this long asks for the crate again
     var CRATE_MS = 60 * 1000;          // staff press a container, then the staff panel, within a minute
     var NEAR = 400;                    // the reach of a stop's crate, the same as a dock's
@@ -443,7 +476,7 @@ return module.exports;
     }
     function pushStop(actorId, profileId, said) {
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId),
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
         pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
@@ -463,6 +496,8 @@ return module.exports;
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
       v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      var counts = reg.ships.roadRaidCounts(reg.state);
+      v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
       return push(actorId, v);
     }
@@ -494,6 +529,7 @@ return module.exports;
           throw new Error('A loaded cart takes longer on this road than you have been on it: it comes in here in ' + left + ' more minute(s).');
         }
         act('pullIn')(w.cart, Date.now(), me);
+        roadClockTick();
         clog('a cart came in at', stop);
         return 'The cart is in.';
       }
@@ -504,10 +540,11 @@ return module.exports;
         if (H.loadsWaiting('cart-load', w.cart)) { throw new Error('Something is still being loaded. The cart leaves once that is on it.'); }
         var driving = TRADE_CARTS.cartOfDriver(reg.state, me);
         if (driving) { throw new Error('You are already driving a cart.'); }
-        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me)) { throw new Error('Only somebody with goods of their own on it drives a cart.'); }
+        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me) && !hook('__thornswoodIsCompany', H.profileOf(actorId))) { throw new Error('Only a Trading Company member or somebody with goods of their own on it drives a cart.'); }
         var t = TRADE_CARTS.road(reg.routes, stop, w.to, Date.now());
         act('depart')(w.cart, w.to, t.at, t.arriveAt, me);
         var to = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        roadClockTick();
         clog('a cart left', stop, 'for', w.to);
         return 'You drive the cart off. Press the cart stop at ' + (to ? to.name : w.to) + ' when you get there; it comes in no sooner than ' +
           Math.round((t.arriveAt - t.at) / 60000) + ' minutes from now.';
@@ -572,6 +609,7 @@ return module.exports;
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
         act('pullIn')(w.cart, Date.now(), null);
+        roadClockTick();
         clog('staff brought a cart in at', h.sailing.to);
         return 'The cart is in at its stop.';
       }
