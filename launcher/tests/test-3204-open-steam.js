@@ -69,14 +69,14 @@ function lift(text, head) {
 
 // ============================================== A. the button on the card
 const cardAt = xaml.indexOf('x:Name="DotReady"');
-const cardEnd = xaml.indexOf('</Grid>', cardAt);
-const card = cardAt >= 0 && cardEnd > cardAt ? xaml.slice(xaml.lastIndexOf('<Grid>', cardAt), cardEnd) : '';
+const cardEnd = xaml.indexOf('</Border>', cardAt);
+const card = cardAt >= 0 && cardEnd > cardAt ? xaml.slice(cardAt, cardEnd) : '';
 yes('the window has the Ready card', card.length > 0);
 const btn = (/<Button x:Name="BtnOpenSteam"[^>]*\/>/.exec(card) || [''])[0];
 yes('the Ready card has the Open Steam button', btn.length > 0);
 yes('it says "Open Steam"', btn.includes('Content="Open Steam"'));
 yes('it starts hidden, so it shows only when Shell says Steam is not running', btn.includes('IsVisible="False"'));
-yes('it sits on a row of its own under the words', btn.includes('Grid.Row="1"') && /<RowDefinition Height="Auto"\/>\s*<RowDefinition Height="Auto"\/>/.test(card));
+yes('it sits on an action row below the Ready title and problem list', card.indexOf('x:Name="ReadyList"') < card.indexOf('x:Name="BtnOpenSteam"') && /<StackPanel Orientation="Horizontal"[^>]*>[\s\S]*?<Button x:Name="BtnOpenSteam"/.test(card));
 
 // ============================================== B. pressing it opens Steam
 yes('Shell finds the button', shellCs.includes('btnOpenSteam = win.BtnOpenSteam;'));

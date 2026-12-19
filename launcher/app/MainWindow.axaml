@@ -567,13 +567,13 @@
               <Ellipse Name="knob" Width="15" Height="15" Fill="{DynamicResource Muted}" HorizontalAlignment="Left" Margin="2"/>
             </Border>
             <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" Margin="7,0,0,0"/>
-            <Rectangle Name="focus" Grid.ColumnSpan="2" Margin="-4,-3" RadiusX="3" RadiusY="3" IsVisible="False" IsHitTestVisible="False" Stroke="{DynamicResource Ink}" StrokeDashArray="2,2"/>
+            <Rectangle Name="ring" Grid.ColumnSpan="2" Margin="-4,-3" RadiusX="3" RadiusY="3" IsVisible="False" IsHitTestVisible="False" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
           </Grid>
         </ControlTemplate>
       </Setter>
       <Style Selector="^:checked /template/ Border#track"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
       <Style Selector="^:checked /template/ Ellipse#knob"><Setter Property="Fill" Value="{DynamicResource Accent}"/><Setter Property="HorizontalAlignment" Value="Right"/></Style>
-      <Style Selector="^:focus-visible /template/ Rectangle#focus"><Setter Property="IsVisible" Value="True"/></Style>
+      <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.55"/></Style>
     </ControlTheme>
 
