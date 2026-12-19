@@ -28289,22 +28289,42 @@ module.exports = {
     somebody who is not an officer is sent their own rows and nothing else,
     and never the box's total.
   */
+  function boxRecipient(it, actorId, profileId) {
+    // Only a bound character can collect a named delivery. Older name-only
+    // deliveries remain available through the steward, who can identify them.
+    return Number(it.forPid) > 0 && Number(it.forPid) === Number(profileId);
+  }
+
+  function boxAllowed(it, actorId, profileId, hold) {
+    var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
+    if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
+    if (own || boxRecipient(it, actorId, profileId)) { return true; }
+    if (isStewardOf(profileId, hold)) { return true; }
+    var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
+    return rent && boxOfficer(hold, profileId);
+  }
+
   function boxView(actorId, profileId, hold, said, withRecords) {
     var d = dropboxOf(hold);
     var officer = boxOfficer(hold, profileId);
+    var steward = isStewardOf(profileId, hold);
     var rows = [];
     var mineGold = 0;
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
       var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
-      allGold += gold;
       var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
       if (mine) { mineGold += gold; }
-      if (!mine && !officer) { continue; }
+      if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
+      var countVisible = Number(it.count) || 0;
+      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+        countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
+      }
+      if (gold) allGold += countVisible;
       rows.push({ n: it.n, who: it.name || 'somebody', what: it.what || 'something',
-                  count: Number(it.count) || 0, at: Number(it.at) || 0, forName: it.forName || '',
-                  kind: it.kind || '', mine: mine, gold: !!gold });
+                  count: countVisible, at: Number(it.at) || 0, forName: it.forName || '',
+                  kind: it.kind || '', mine: mine, forYou: boxRecipient(it, actorId, profileId), gold: !!gold, rent: Array.isArray(it.rent) && it.rent.length > 0 });
     }
     var pack = [];
     var packGold = 0;
@@ -28318,14 +28338,17 @@ module.exports = {
       if (e.worn || e.wornLeft) { continue; }
       pack.push({ slot: p, what: itemName(e), count: Number(e.count) || 0 });
     }
+    var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
+      return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
+    }).map(function (x) { return { index: x.index + 1, from: x.n.name, at: x.n.at }; });
     var view = {
       open: true, hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold,
-      officer: officer, rows: rows, mineGold: mineGold, packGold: packGold, pack: pack,
+      officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
       said: said || ''
     };
     if (officer) {
       view.allGold = allGold;
-      if (withRecords) {
+      if (withRecords && steward) {
         var recs = [];
         for (var r = d.log.length - 1; r >= 0 && recs.length < BOX_RECORDS_SHOWN; r--) {
           var l = d.log[r];
@@ -28429,6 +28452,14 @@ module.exports = {
     if (e.worn || e.wornLeft) { return 'Take it off first.'; }
     var n = Math.floor(Number(count));
     if (!(n > 0) || n > (Number(e.count) || 0)) { return 'You do not have that many.'; }
+    var toPid = 0;
+    var social = g.__thornswoodSocial;
+    if (social && social.findPerson) {
+      var recipient = social.findPerson(to);
+      if (recipient && recipient.actorId && String(characterName(recipient.actorId)).toLowerCase() === to.toLowerCase()) {
+        toPid = profileOf(recipient.actorId);
+      }
+    }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
       var it = list[at];
@@ -28440,8 +28471,10 @@ module.exports = {
       kept.count = n;
       it.count = (Number(it.count) || 0) - n;
       if (it.count <= 0) { list.splice(at, 1); }
-      return { entries: list, taken: [kept] };
-    }, 'box-left', { hold: hold, to: to, who: characterName(actorId) });
+      var fee = goldCut(20, 'Leaving something costs 20 gold.')(list);
+      if (typeof fee === 'string') { return fee; }
+      return { entries: fee.entries, taken: [kept].concat(fee.taken) };
+    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: 20, who: characterName(actorId) });
     if (r.why) { return r.why; }
     return r.line || 'It goes in the box for ' + to + ' once your pack is saved, in a moment.';
   }
@@ -28459,8 +28492,9 @@ module.exports = {
     }
     var d = dropboxOf(hold);
     var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
-                 count: n, what: what, entry: kept, forName: to, at: Date.now() };
+                 count: n, what: what, entry: kept, forName: to, forPid: Number(row.data.toPid) || 0, at: Date.now() };
     d.items.push(item);
+    if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
                    what: what, count: n, forName: to });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
@@ -28515,12 +28549,22 @@ module.exports = {
     if (at < 0) { return 'That is not in the box.'; }
     var it = d.items[at];
     var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
-    if (!own && !boxOfficer(hold, profileId)) {
-      return 'That is not yours to take. Only what you put in, unless you are one of this hold\'s officers.';
+    if (!boxAllowed(it, actorId, profileId, hold)) {
+      return 'That is not yours to take.';
     }
     var have = Number(it.count) || 0;
     var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
+    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+      var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
+      if (count === undefined || count === null || count === '') n = rentAvailable;
+      if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
+    }
+    var beforeBox=JSON.parse(JSON.stringify(d)), beforeOwing=JSON.parse(JSON.stringify(owing)), beforeClaims={}, beforeArrears={};
+    (it.rent||[]).forEach(function(row){
+      if(claims[row.building])beforeClaims[row.building]=JSON.parse(JSON.stringify(claims[row.building]));
+      beforeArrears[row.building]=Object.prototype.hasOwnProperty.call(arrears,row.building)?JSON.parse(JSON.stringify(arrears[row.building])):null;
+    });
     // Owed to them in the register, with the row down by the same, in one
     // write; the pack takes it from there once its own save says so (#4258).
     var give = boxGold(it.baseId) ? { baseId: GOLD_ID }
@@ -28528,6 +28572,11 @@ module.exports = {
     give.count = n;
     if (!owe(profileId, give, '')) { return 'The server cannot tell who you are right now. Nothing was taken.'; }
     var back = 0;
+    if (!own && Array.isArray(it.rent)) {
+      var rentLeft = n;
+      it.rent.forEach(function (r) { var part = Math.min(rentLeft, Number(r.amount) || 0); r.amount -= part; rentLeft -= part; });
+      it.rent = it.rent.filter(function (r) { return r.amount > 0; });
+    }
     if (own && Array.isArray(it.rent)) {
       /*
         The rent this gold paid, owed again, newest place first, never more
@@ -28562,7 +28611,12 @@ module.exports = {
     boxLog(hold, { act: 'out', n: it.n, who: profileId, whoName: who, by: it.by, byName: it.name || '',
                    what: it.what || '', count: n, forName: it.forName || '',
                    note: back ? back + ' of it rent, owed again' : '' });
-    save();
+    if(!save(true)){
+      dropbox[hold]=beforeBox;owing=beforeOwing;
+      Object.keys(beforeClaims).forEach(function(key){claims[key]=beforeClaims[key];});
+      Object.keys(beforeArrears).forEach(function(key){if(beforeArrears[key]===null)delete arrears[key];else arrears[key]=beforeArrears[key];});
+      return 'The box could not be saved. Nothing was taken.';
+    }
     plog(who, '(profile ' + profileId + ') took', n, it.what, 'out of', hold + '\'s drop box, put in by', it.name,
          back ? '(' + back + ' rent owed again)' : '');
     return 'You took ' + (n > 1 ? n + ' ' : '') + (it.what || 'it') + ' out of the box.' +
@@ -28630,7 +28684,7 @@ module.exports = {
     anything left for somebody. Answers the box row's number, or 0 when it
     is not in the box (and then nothing in the box changed).
   */
-  function boxShipped(hold, entry, forName, fromName) {
+  function boxShipped(hold, entry, forName, fromName, forPid) {
     var key = String(hold || '').toLowerCase();
     var to = String(forName || '').trim().replace(/\s+/g, ' ');
     var n = Number(entry && entry.count);
@@ -28642,7 +28696,7 @@ module.exports = {
     var name = String(fromName || 'A trade ship');
     var what = itemName(kept);
     var item = { n: d.next++, by: 0, name: name, kind: 'shipped', baseId: Number(kept.baseId),
-                 count: n, what: what, entry: kept, forName: to, at: Date.now() };
+                 count: n, what: what, entry: kept, forName: to, forPid: Number(forPid) || 0, at: Date.now() };
     var logWas = d.log.slice();
     d.items.push(item);
     boxLog(key, { act: 'in', n: item.n, who: 0, whoName: name, by: 0, byName: name,
@@ -28671,8 +28725,10 @@ module.exports = {
     // authority. Old callers omit it; no other action can acknowledge it.
     var goldRequest = sub === 'gold' && parts && typeof parts[3] === 'string' &&
       /^[a-zA-Z0-9-]{1,80}$/.test(parts[3]) ? parts[3] : '';
+    var refresh = sub === 'refresh';
     var hold = boardHere(actorId);
     if (!hold) {
+      if (refresh) { showBox(actorId, { open: false, refresh: true }); return true; }
       toProfile(profileId, 'Stand at a hold\'s notice board to use its drop box.');
       if (goldRequest) { showBox(actorId, { open: false, goldRequest: goldRequest }); }
       return true;
@@ -28685,14 +28741,35 @@ module.exports = {
       said = boxLeave(hold, actorId, profileId, parts[2], parts[3], (parts.slice(4) || []).join(' '));
     } else if (sub === 'take') {
       said = boxTake(hold, actorId, profileId, parts[2], parts[3]);
+    } else if (sub === 'letter') {
+      var letterAt = Number(parts[2]) - 1;
+      var letter = (notices[hold] || [])[letterAt];
+      if (!Number.isInteger(letterAt) || !letter || !letter.letter || letter.parcel || letter.down || letter.taken || Number(letter.toPid) !== Number(profileId)) {
+        said = 'That sealed letter is not available to you.';
+      } else {
+        var sender = Number(letter.by) || 0;
+        var refund = Math.floor(Number(letter.pay) || 0);
+        var priorOwing = JSON.parse(JSON.stringify(owing)), before = JSON.parse(JSON.stringify(letter)), priorFunds = Number(funds[hold]) || 0;
+        if (refund && (!sender || priorFunds < refund || !owe(sender, { baseId: GOLD_ID, count: refund }, 'Your unneeded delivery pay was returned.'))) {
+          said = 'The letter could not be collected right now.';
+        } else {
+          funds[hold] = priorFunds - refund;
+          letter.pay = 0; letter.delivered = Date.now(); letter.deliveredTo = profileId; letter.down = letter.delivered; letter.downBy = profileId;
+          if (!save(true)) { owing = priorOwing; funds[hold] = priorFunds; (notices[hold] || [])[letterAt] = before; said = 'The letter could not be saved as collected.'; }
+          else { toProfile(profileId, 'A letter from ' + letter.name + ':\n' + letter.text); said = 'Letter collected.'; }
+        }
+      }
+    } else if (refresh) {
+      records = parts[2] === 'records' && isStewardOf(profileId, hold);
     } else if (sub === 'records') {
-      records = boxOfficer(hold, profileId);
-      if (!records) { said = 'Only this hold\'s officers keep the records.'; }
+      records = isStewardOf(profileId, hold);
+      if (!records) { said = 'Only this hold\'s Steward keeps the records.'; }
     } else if (sub !== 'open') {
       said = 'The box does not know that.';
     }
     var view = boxView(actorId, profileId, hold, said, records);
     if (goldRequest) { view.goldRequest = goldRequest; }
+    if (refresh) { view.refresh = true; }
     showBox(actorId, view);
     return true;
   }
@@ -32536,7 +32613,7 @@ module.exports = {
     var name = n.name || 'somebody';
     var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: p.entry.baseId,
                  count: Number(p.count) || 0, what: p.what || itemName(p.entry),
-                 entry: JSON.parse(JSON.stringify(p.entry)), forName: name, at: Date.now() };
+                 entry: JSON.parse(JSON.stringify(p.entry)), forName: name, forPid: by, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: by, whoName: name, by: by, byName: name,
                    what: item.what, count: item.count, forName: name, note: 'a parcel taken down off the board' });
@@ -34797,6 +34874,7 @@ module.exports = {
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         if (it && mine(it.by)) { it.by = 0; it.name = 'somebody'; delete it.rent; c.box++; reg = true; }
+        if (it && mine(it.forPid)) { it.forPid = 0; c.box++; reg = true; }
       }
       var record = Array.isArray(d.log) ? d.log : [];
       for (var k = 0; k < record.length; k++) {
@@ -43113,7 +43191,7 @@ return module.exports;
         var out = null;
         try { out = act('begin')(d.hold, d.line, d.count, 'left', d.for, now); } catch (eBegin) { waiting++; return; }
         var n = 0;
-        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold); } catch (eBox) { n = 0; }
+        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold, d.for.profile); } catch (eBox) { n = 0; }
         if (!n) {
           try { act('undo')(d.hold, out.out); } catch (eUndo) {
             slog('a line nobody collected could not go into the drop box and could not go back aboard', d.hold + ':', (eUndo && eUndo.message) || eUndo);
