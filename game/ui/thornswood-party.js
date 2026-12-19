@@ -454,7 +454,10 @@
           '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>';
         if (data.staffAdmin) html += '<button data-staff="heal" data-pid="' + r.p + '">Heal</button>' +
           '<button data-staff="repair" data-pid="' + r.p + '">Repair gear</button>' +
-          '<button data-staff="pk" data-pid="' + r.p + '">PK</button>';
+          '<button data-staff="pk" data-pid="' + r.p + '">PK</button>' +
+          '<button data-staff="resettree" data-pid="' + r.p + '">Reset tree</button>' +
+          '<button data-staff="resetclass" data-pid="' + r.p + '">Restore class change</button>' +
+          '<button data-staff="resetprofession" data-pid="' + r.p + '">Restore profession change</button>';
         html += '</span>';
       }
       html += '</div>';
@@ -476,6 +479,11 @@
         if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
         else if (action === 'heal' || action === 'repair') {
           if (data.staffAdmin) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
+        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && data.staffAdmin) {
+          var kind = action.slice(5);
+          window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
+            net('/resetprogression ' + kind + ' #' + pid);
+          });
         } else if (action === 'kick' || (action === 'pk' && data.staffAdmin)) {
           window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
             net('/' + action + ' #' + pid + ' ' + reason);

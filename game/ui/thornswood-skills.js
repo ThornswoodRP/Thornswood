@@ -3097,13 +3097,27 @@
   /* The tag on a card you have picked: while creating the click is the choice, in the world Confirm sends it. */
   function chosenTag() { return el('span', 'tag gold', creating() ? 'chosen' : 'chosen, confirm below'); }
 
+  function changeInfo(kind) {
+    return escHost && mine && mine.changeChoices ? mine.changeChoices[kind] : null;
+  }
+  function changeAllowed(kind) {
+    var info = changeInfo(kind);
+    return !!(info && Number(mine.points||0) >= info.cost);
+  }
+  function changeLine(kind) {
+    var info = changeInfo(kind);
+    if (!info) return null;
+    return el('p','lead','Changes made: ' + info.used + '. Next change: ' +
+      (info.cost ? info.cost + ' skill points' : 'Free') + '.');
+  }
   function drawClass() {
     var wrap = el('div', 'cards');
     var have = haveClass();
     var p = picked['class'] || {};
+    if (have && changeInfo('class')) wrap.appendChild(changeLine('class'));
     rows().forEach(function (r, i) {
       var isMine = have && mine['class'] === r.key;
-      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine ? ' off' : ''));
+      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine && !changeAllowed(section) ? ' off' : ''));
       var name = el('div', 'name', r.name);
       if (isMine) name.appendChild(el('span', 'tag', 'yours'));
       else if (p.row === r.key) name.appendChild(chosenTag());
@@ -3111,7 +3125,7 @@
       card.appendChild(el('div', 'desc', r.desc));
       card.onclick = function () {
         rowAt = i;
-        if (!have) choose('class', r.key, []);
+        if (!have || changeAllowed('class') && !isMine) choose('class', r.key, []);
         draw();
       };
       wrap.appendChild(card);
@@ -3124,10 +3138,11 @@
     var wrap = el('div', 'cards');
     var have = haveProf();
     var p = picked.profession || {};
+    if (have && changeInfo('profession')) wrap.appendChild(changeLine('profession'));
     rows().forEach(function (r, i) {
       var isMine = have && mine.profession === r.key;
-      var open = i === rowAt && !have;
-      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine ? ' off' : ''));
+      var open = i === rowAt && (!have || changeAllowed('profession'));
+      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine && !changeAllowed(section) ? ' off' : ''));
       var name = el('div', 'name', r.name);
       if (isMine) name.appendChild(el('span', 'tag', 'yours'));
       else if (p.row === r.key && p.subs && p.subs.length) name.appendChild(chosenTag());
@@ -3138,14 +3153,14 @@
         var want = r.pick || 1;
         var halves = el('div', 'halves' + ((r.subs || []).length > 2 ? ' five' : ''));
         (r.subs || []).forEach(function (s) {
-          var on = !isMine && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
+          var on = (!isMine || changeAllowed('profession')) && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
           var mineHalf = isMine && ownHalves().indexOf(s.key) >= 0;
           var h = el('button', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
           h.appendChild(el('div', 'hn', s.name));
           if (s.desc) h.appendChild(el('div', 'hd', s.desc));
           var rk = rankOf(s.key);
           if (isMine && rk) h.appendChild(el('div', 'hr', (RANK_NAMES[rk] || cap(rk)) + (mineHalf ? '' : ', your sister half')));
-          if (!isMine) {
+          if (!isMine || changeAllowed('profession')) {
             h.onclick = function (ev) {
               ev.stopPropagation();
               var cur = (picked.profession && picked.profession.row === r.key) ? picked.profession.subs.slice() : [];
@@ -3169,7 +3184,7 @@
         if (isMine && mine.weave) drawWeave(card);
       }
       card.onclick = function () {
-        if (have) { rowAt = i; draw(); return; }
+        if (have && !changeAllowed('profession')) { rowAt = i; draw(); return; }
         // A click on another card starts that card fresh: the half picked on
         // the last one, or the "later" mark, must not ride under this one and
         // go out when it is sent.
@@ -3409,7 +3424,8 @@
     var line = status || hint();
     // The spell book's own button says Learn, because what it sends is not a
     // choice about who you are: it is the spells you marked, one pick each.
-    var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' : 'Confirm');
+    var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' :
+      ((section === 'class' && haveClass() || section === 'profession' && haveProf()) && changeInfo(section) ? 'Change' : 'Confirm'));
     // The recipe book sends nothing, the same way the tree's plus buttons are
     // the tree's own sending, so neither carries a Confirm.
     var showConfirm = cr ? section === 'review'
@@ -3488,13 +3504,13 @@
     }
     // The later lines are creation's: the mark is only ever set there.
     if (section === 'class') {
-      if (haveClass()) return 'Your class is set for good.';
+      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set for good.';
       if (later['class']) return 'Class left for later. Pick one now if you would rather, or move on.';
       if (creating()) return 'Pick a class and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
       return 'Pick a class, then confirm. One class, for good.';
     }
     if (section === 'profession') {
-      if (haveProf()) return 'Your profession is set. Ranks come from doing the work.';
+      if (haveProf()) return changeInfo('profession') ? 'Choose a different profession to change.' : 'Your profession is set. Ranks come from doing the work.';
       if (later.profession) return 'Profession left for later. Pick one and its half now if you would rather, or move on.';
       if (creating()) return 'Pick a profession and its half and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
       return 'Pick a profession and its half, then confirm.';
@@ -3834,9 +3850,13 @@
     if (pickInFlight(section)) return false;
     var p = picked[section];
     if (!p || !p.row) return false;
-    if (section === 'class') return !haveClass();
+    if (section === 'class') return !haveClass() || (changeAllowed('class') && p.row !== mine['class']);
     if (section === 'profession') {
-      if (haveProf()) return false;
+      if (haveProf() && !changeAllowed('profession')) return false;
+      if (haveProf() && p.row === mine.profession) {
+        var old = p.row === 'mage' ? (mine.schools || []).slice().sort() : [mine.half];
+        if (JSON.stringify(old) === JSON.stringify((p.subs || []).slice().sort())) return false;
+      }
       var r = rowOf('profession', p.row);
       if (!r) return false;
       return (p.subs || []).length === (r.pick || 1);
@@ -3884,8 +3904,18 @@
     if (creating()) { begin(); return; }
     if (section === 'spells') { learn(); return; }
     if (section === 'staff') { unlockStaff(); return; }
-    var p = picked[section];
-    send(section, section === 'class' ? 'class ' + p.row : 'profession ' + p.row + ' ' + p.subs.join(','));
+    var p = picked[section], kind = section;
+    if ((kind === 'class' && haveClass()) || (kind === 'profession' && haveProf())) {
+      var info = changeInfo(kind);
+      if (!info || !window.thornswoodMenu || !window.thornswoodMenu.confirmChoice) return;
+      window.thornswoodMenu.confirmChoice('Change ' + kind, 'The current choice and its ranks will be lost. New rank: Novice. Cost: ' +
+        (info.cost || 0) + ' skill points.',function () {
+        send(kind,'change'+kind+' '+p.row+(kind==='profession'?' '+p.subs.join(','):''));
+        status = 'Sent. The server is checking.'; statusKind = ''; draw();
+      });
+      return;
+    }
+    send(section, section === 'class'  ? 'class ' + p.row : 'profession ' + p.row + ' ' + p.subs.join(','));
     redrawAfterPick(section);
     status = 'Sent. The server is checking.'; statusKind = '';
     draw();
@@ -4052,6 +4082,11 @@
     for ever.
   */
   var PENDING_MS = 30000;
+  function changeCountMoved(before,after,kind) {
+    var a = after && after.changeChoices && after.changeChoices[kind];
+    var b = before && before.changeChoices && before.changeChoices[kind];
+    return !!(a && a.used !== (b && b.used));
+  }
   function answered(before, after) {
     if (!pending.length) return;
     var keep = [];
@@ -4060,8 +4095,8 @@
     var cleared = false;
     pending.forEach(function (p) {
       var done = true;
-      if (p.section === 'class' && after['class'] && !(before && before['class'])) { status = nameOf('class', after['class']) + ' it is.'; statusKind = 'ok'; later['class'] = false; }
-      else if (p.section === 'profession' && after.profession && !(before && before.profession)) { status = 'You are a ' + nameOf('profession', after.profession).toLowerCase() + ' now.'; statusKind = 'ok'; later.profession = false; }
+      if (p.section === 'class' && after['class'] && after['class'] !== (before && before['class'])) { status = nameOf('class', after['class']) + ' it is.'; statusKind = 'ok'; later['class'] = false; }
+      else if (p.section === 'profession' && after.profession && (after.profession !== (before && before.profession) || changeCountMoved(before,after,'profession'))) { status = 'You are a ' + nameOf('profession', after.profession).toLowerCase() + ' now.'; statusKind = 'ok'; later.profession = false; }
       else if (p.section === 'home' && after.home && !(before && before.home)) {
         status = cap(after.home) + '. See you there.'; statusKind = 'ok';
         // The home is the pick that ends creation, so the panel goes now, on
@@ -4126,7 +4161,7 @@
     list on PENDING_MS. The card stays as it was picked either way, so it can
     be sent again or replaced.
   */
-  var ABOUT_SECTION = { 'class': 'class', 'profession': 'profession', 'spell': 'spells', 'staffspell': 'staff', 'town': 'home', 'spend': 'tree', 'perk': 'perk', 'weave': 'weave' };
+  var ABOUT_SECTION = { 'changeclass':'class','changeprofession':'profession','class': 'class', 'profession': 'profession', 'spell': 'spells', 'staffspell': 'staff', 'town': 'home', 'spend': 'tree', 'perk': 'perk', 'weave': 'weave' };
   function refused(text, about) {
     status = 'No: ' + text + '.'; statusKind = 'no';
     if (!pending.length) return;

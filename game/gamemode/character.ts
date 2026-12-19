@@ -844,6 +844,10 @@
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -2258,7 +2262,20 @@
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {

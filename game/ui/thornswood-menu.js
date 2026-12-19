@@ -2016,6 +2016,16 @@
     currentEmbedded = null;
     elBody.className = 'body';
   }
+  function confirmChoice(title, warning, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title)); card.appendChild(el('p','desc',warning));
+    var row = el('div','row'), back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    back.onclick = cancelLeave;
+    confirm.onclick = function () { cancelLeave(); run(); };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); back.focus();
+  }
   function reasonAction(title, run) {
     cancelLeave();
     leaveChoice = el('div','menu-leave');
@@ -2252,6 +2262,7 @@
       applyLook();
     },
     reasonAction: reasonAction,
+    confirmChoice: confirmChoice,
     availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
       return {key:t.key,label:t.label,group:t.group};
     }) : []; },

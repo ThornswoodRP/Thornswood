@@ -18742,6 +18742,24 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) { return Math.min(1000000, changeCount(state,kind) * 5); }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    next.points = (Number(next.points)||0)-cost;
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -19848,7 +19866,7 @@ log('gamemode loaded:',
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
@@ -46255,6 +46273,10 @@ return module.exports;
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -47669,7 +47691,20 @@ return module.exports;
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {
@@ -78270,7 +78305,39 @@ module.exports = {
   var g = globalThis;
   var USAGE = 'Use /rankup class [for <person>] or /rankup profession [school] [for <person>].';
 
+  function resetChoices(cmd,parts,pid,actorId) {
+    var staff = g.__thornswoodStaff, P = g.__thornswoodProgression, C = g.__thornswoodCharacter;
+    if (!staff || !P || !C) return true;
+    var denied = staff.authorizeTool(cmd,pid,actorId,'admin');
+    if (denied) { staff.tell(pid,denied); return true; }
+    var kind=String(parts[1]||'').toLowerCase();
+    var target=staff.takePerson(parts.slice(2));
+    if (['class','profession','tree'].indexOf(kind)<0 || !target.actorId || target.rest.length) {
+      staff.tell(pid,'Choose class, profession or tree and one character.'); return true;
+    }
+    var s=P.clone(C.stateOf(target.actorId));
+    if (kind==='tree') {
+      var returned=0;
+      Object.keys(s.tree || {}).forEach(function(key) {
+        var keep=Number((s.placed||{})[key])||0;
+        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
+        if (keep) s.tree[key]=keep; else delete s.tree[key];
+      });
+      s.points=(Number(s.points)||0)+returned;
+    } else {
+      s.choiceChanges=Object.assign({},s.choiceChanges || {});
+      s.choiceChanges[kind]=0;
+    }
+    try { C.writeState(target.actorId,s,true); }
+    catch(e) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    if (!C.writeSucceeded(target.actorId)) { staff.tell(pid,'The reset could not be saved.'); return true; }
+    staff.record('resetprogression',pid,staff.nameOf(actorId),target.pid,target.name,kind,0);
+    staff.tell(pid,'Reset ' + kind + ' for ' + target.name + '.');
+    return true;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
+    if (word === '/resetprogression') return resetChoices(cmd,parts,pid,actorId);
     var settingClass = word === '/setclass';
     var settingProfession = word === '/setprofession';
     if (word !== '/rankup' && !settingClass && !settingProfession) { return false; }
@@ -78415,7 +78482,9 @@ module.exports = {
       { word: '/setprofession', role: 'playtester', syntax: '/setprofession <profession> <half or school,school>',
         text: 'Change your profession at Novice, keeping knowledge with only eligible spells active.' },
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
-        text: 'Change another character\'s profession at Novice, keeping their knowledge.' }] });
+        text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
+      {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
+        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====
