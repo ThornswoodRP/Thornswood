@@ -244,8 +244,6 @@ Category mode: membersread.
 |---|---|---|---|---|---|
 | #report-a-problem | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Report a game, launcher or website problem to the development team. |
 | #tickets | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Choose help, reporting, or an application. Your ticket thread is private. |
-| #get-help | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: It will not install, start or connect. Open a ticket below. |
-| #report-someone | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Something happened and it should not have. Only you and staff see it. |
 
 ### Information
 
