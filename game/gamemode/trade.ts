@@ -1026,7 +1026,7 @@
     begin: begin, add: add, remove: remove, gold: gold, sale: sale, saleById: saleById,
     confirm: confirm, cancel: cancel, tradeOf: tradeOf,
     carrying: carrying, labelOf: labelOf, within: within,
-    view: view, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
+    view: view, history:history, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
     open: open, trades: trades, describe: describe
   };
 

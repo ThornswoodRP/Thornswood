@@ -2333,34 +2333,46 @@
     water: 'in the water', shallow: 'wading', fire: 'in a fire'
   };
 
+  var needsFillOpen={};
   function drawNeeds() {
     var v = bodyView();
     if (!v) return;
     var wrap = el('div', 'cards');
-    if (escHost) {
+    if (typeof escHost!=='undefined' && escHost) {
       function compactMeter(name, value, band) {
         var card = el('div', 'card');
         var nm = el('div','name',name);
-        nm.appendChild(el('span','tag',String(value) + ' / 100'));
+        nm.appendChild(el('span','tag',(band||'')+' · '+String(value)));
         card.appendChild(nm);
         var bar = el('div','pbar');
         bar.setAttribute('role','progressbar'); bar.setAttribute('aria-label',name);
         bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100');
         bar.setAttribute('aria-valuenow',String(value));
         var fill = el('div','pfill'); fill.style.width = Math.max(0,Math.min(100,Number(value))) + '%';
+        fill.style.background=Number(value)>60?'#8ea56a':Number(value)>30?'#c19b58':'#b77562';
+        if(name==='Temperature')fill.style.background=Number(value)<35?'#7cadd5':Number(value)>70?'#b77562':'#8ea56a';
         bar.appendChild(fill); card.appendChild(bar);
-        if (band) card.appendChild(el('div','desc',band));
+        var fills=el('button','tsbtn','Fills it');
+        var descriptions={Hunger:'Food from your pack replenishes hunger.',Thirst:'Drink water or other drinks to replenish thirst.',Rest:'Sit or sleep in a permitted bed.',Temperature:'Move toward shelter and comfort. Warmth comes from a nearby fire, dry clothes and hot drinks.'};
+        var info=el('div','desc',descriptions[name]);info.hidden=!(typeof needsFillOpen!=='undefined'&&needsFillOpen[name]);fills.onclick=function(){info.hidden=!info.hidden;if(typeof needsFillOpen!=='undefined')needsFillOpen[name]=!info.hidden;};card.appendChild(fills);card.appendChild(info);
         wrap.appendChild(card);
       }
       if (!v.survivalPaused) {
-        compactMeter('Hunger',v.food,BAND_WORDS[v.foodBand]); compactMeter('Thirst',v.drink,BAND_WORDS[v.drinkBand]);
-        compactMeter('Rest',v.rest,BAND_WORDS[v.restBand]);
+        compactMeter('Hunger',v.food,({fine:'Fed',weary:'Hungry',bad:'Very hungry',spent:'Starving'})[v.foodBand]);
+        compactMeter('Thirst',v.drink,({fine:'Hydrated',weary:'Thirsty',bad:'Very thirsty',spent:'Parched'})[v.drinkBand]);
+        compactMeter('Rest',v.rest,({fine:'Rested',weary:'Tired',bad:'Weary',spent:'Exhausted'})[v.restBand]);
       }
       compactMeter('Temperature',v.temp,tempWord(v.temp));
       var effects = v.currentEffects || {};
       var names = { speedMult:'Movement speed', staminaRateMult:'Stamina recovery', magickaRateMult:'Magicka recovery',
                     healthRateMult:'Health recovery', attackDamageMult:'Attack damage' };
-      var card = el('div','card'); card.appendChild(el('div','name','Current effects'));
+      var card = el('div','card'); card.appendChild(el('div','name','On you'));
+      var timed=Array.isArray(v.timedEffects)?v.timedEffects:[];
+      timed.forEach(function(effect){
+        var row=el('div','desc',effect.name),deadline=Date.now()+Math.max(0,Number(effect.remainingMs)||0);card.appendChild(row);
+        function tick(){var left=Math.max(0,Math.ceil((deadline-Date.now())/1000));row.textContent=effect.name+' · '+Math.floor(left/60)+'m '+left%60+'s';row.hidden=!left;return left;}
+        tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(!escHost||section!=='body'||row.isConnected===false||!tick())clearInterval(id);},1000);}
+      });
       Object.keys(effects).forEach(function (key) {
         var value = Number(effects[key]);
         if (value) {
@@ -2371,7 +2383,7 @@
             ' ' + (value > 0 ? '+' : '') + value + (percent ? '%' : '')));
         }
       });
-      if (!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
+      if (!timed.length&&!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
       wrap.appendChild(card); elBody.appendChild(wrap); return;
     }
     function meter(name, value, band, extra) {
