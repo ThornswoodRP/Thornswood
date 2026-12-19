@@ -36,7 +36,7 @@
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;background:rgba(0,0,0,.60);font:14px/1.5 "Segoe UI",Tahoma,sans-serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
     '#' + ID + ' *{box-sizing:border-box;min-width:0}',
-    '#' + ID + ' .panel{width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;background:linear-gradient(180deg,rgba(24,21,16,.97),rgba(11,10,8,.97));border:1px solid rgba(198,170,109,.55);border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.65);overflow:hidden}',
+    '#' + ID + ' .panel{width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;background:#17140f;border:1px solid rgba(198,170,109,.55);border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.65);overflow:hidden}',
     '#' + ID + ' .head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(198,170,109,.22)}',
     '#' + ID + ' h2{margin:0;font:20px Georgia,"Palatino Linotype",serif;color:#f6e9c8;letter-spacing:.03em}',
     '#' + ID + ' .body{overflow:auto;padding:16px 18px;min-height:180px}',
