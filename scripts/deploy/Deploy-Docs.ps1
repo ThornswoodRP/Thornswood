@@ -450,9 +450,6 @@ Get-ChildItem (Join-Path $App 'data/site') -Filter *.md -EA SilentlyContinue | F
 }
 }
 
-} finally {
-  if ($stampDir) { Remove-Item -LiteralPath $stampDir -Recurse -Force -ErrorAction SilentlyContinue }
-}
 
 # Documents are only sent on the first install, or when asked for outright.
 # A redeploy that quietly overwrote them would throw away whatever anybody had
@@ -1145,3 +1142,7 @@ Write-Host ''
 # The public address, through the web front (header): $Port answers on
 # loopback only, behind it, and its firewall rule is taken away above.
 Write-Host "  https://thornswood.net, through the web front; the site answers on loopback port $Port behind it" -ForegroundColor Green
+
+} finally {
+  if ($stampDir) { Remove-Item -LiteralPath $stampDir -Recurse -Force -ErrorAction SilentlyContinue }
+}
