@@ -520,11 +520,91 @@ namespace Thornswood
             ids.Sort(StringComparer.Ordinal);
             return ids.ToArray();
         }
-        static string JsonString(string json) {
+        // VORTEX'S NEXUS SIGN-IN (#8936). Vortex installs, updates and
+        // resumes a collection only for a signed-in account, and it decides
+        // that from two things it keeps in this database:
+        //
+        //   confidential###account###nexus###OAuthCredentials (or ###APIKey):
+        //     the sign-in itself. Vortex's isLoggedIn is only these. With
+        //     neither, a Nexus link makes Vortex ask to log in first.
+        //   persistent###nexus###userInfo: the account Nexus said the sign-in
+        //     belongs to. Resuming a collection checks only this, and with
+        //     none says "You have to be logged in with Nexus Mods to install
+        //     collections" and stops (collections/index.ts, resume-collection).
+        //
+        // Vortex up to 2.6.3 cleared userInfo whenever it could not check the
+        // sign-in with Nexus as it started, so a Vortex started while
+        // api.nexusmods.com could not be reached kept the sign-in, lost the
+        // account, showed no account and no Log in button, and refused every
+        // collection (nexus_integration/util.ts, updateToken). Vortex 2.7.0
+        // (Nexus-Mods/Vortex #24142) keeps the account then. A tester on
+        // 13 Dec met that dialog straight after Vortex's ENOTFOUND for
+        // api.nexusmods.com.
+        //
+        // Only whether a sign-in is there is used: no token or key leaves this
+        // method, and none is written anywhere.
+        public enum NexusSignIn { Unknown, SignedOut, NoAccount, SignedIn }
+        const string NexusCredentials = "confidential###account###nexus###";
+        const string NexusAccount = "persistent###nexus###userInfo###";
+        const string VortexVersion = "app###appVersion";
+        static bool SignInKey(string key) {
+            return key == NexusCredentials + "APIKey" ||
+                key == NexusCredentials + "OAuthCredentials" ||
+                key.StartsWith(NexusCredentials + "OAuthCredentials###", StringComparison.Ordinal) ||
+                key == NexusAccount + "userId" || key == VortexVersion;
+        }
+        // A value Vortex counts as there: written, and not null or "".
+        static bool Truthy(string json) {
+            if (json == null) return false;
+            string t = json.Trim(' ', '\t', '\r', '\n');
+            return t.Length > 0 && t != "null" && t != "\"\"" && t != "false" && t != "0";
+        }
+        /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods (see above), and the
+        /// Vortex version that last wrote its state ("" when it never said).
+        /// Unknown when there is no state.v2 to read. open says Vortex was
+        /// running, so this is how it was when Vortex opened (CurrentValues).
+        /// </summary>
+        public static NexusSignIn Nexus(string stateDir, out bool open, out string version)
+        {
+            open = false; version = "";
+            if (!File.Exists(Path.Combine(stateDir, "CURRENT"))) return NexusSignIn.Unknown;
+            var values = CurrentValues(stateDir, SignInKey, true, out open);
+            string v = Text(values, VortexVersion);
+            if (OneJsonString(v)) version = JsonString(v);
+            bool signedIn = false;
+            foreach (var pair in values)
+                if (pair.Key.StartsWith(NexusCredentials, StringComparison.Ordinal) && Truthy(pair.Value.Text)) signedIn = true;
+            if (!signedIn) return NexusSignIn.SignedOut;
+            string id = Text(values, NexusAccount + "userId");
+            return Positive(id) > 0 || (OneJsonString(id) && Positive(JsonString(id)) > 0) ? NexusSignIn.SignedIn : NexusSignIn.NoAccount;
+        }
+        /// <summary>
+        /// True for a Vortex version before 2.7.0, which loses the account
+        /// whenever it starts without reaching Nexus Mods (see above). False
+        /// when the version is not a plain one this can read.
+        /// </summary>
+        public static bool DropsAccountOffline(string version)
+        {
+            if (string.IsNullOrEmpty(version)) return false;
+            var m = System.Text.RegularExpressions.Regex.Match(version, "\\A([0-9]{1,4})\\.([0-9]{1,4})\\.");
+            if (!m.Success) return false;
+            int major = int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            int minor = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            return major < 2 || (major == 2 && minor < 7);
+        }
+        // Whether json is one JSON string token, every escape in it whole, of
+        // a length JsonString takes. False for null.
+        static bool OneJsonString(string json) {
+            if (json == null) return false;
             json = json.Trim(' ', '\t', '\r', '\n');
-            if (json.Length > 4096 || !System.Text.RegularExpressions.Regex.IsMatch(json,
-                "\\A\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"\\z"))
+            return json.Length <= 4096 && System.Text.RegularExpressions.Regex.IsMatch(json,
+                "\\A\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"\\z");
+        }
+        static string JsonString(string json) {
+            if (!OneJsonString(json))
                 throw new InvalidDataException("Profile metadata is not one JSON string");
+            json = json.Trim(' ', '\t', '\r', '\n');
             // The pattern above has made sure it is one string token and every
             // escape in it is whole, so the escapes are read here by hand.
             // Not a JSON library: scripts\mods\LoadOrder.ps1 compiles this file

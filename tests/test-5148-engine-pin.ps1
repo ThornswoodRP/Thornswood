@@ -50,7 +50,7 @@ function Yes([string]$what, [bool]$cond) {
 
 # ---- 1. the pages match the records ------------------------------------------
 $diff = @(Update-EnginePinText -Repo $root -Check)
-Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all seven' }) + ')') ($diff.Count -eq 0)
+Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all eight' }) + ')') ($diff.Count -eq 0)
 $facts = Get-EnginePinFacts $root
 Yes 'the records name one engine, and the facts read from them' ($facts.Commit -match '^[0-9a-f]{40}$' -and $facts.ServerSha256 -match '^[0-9a-f]{64}$' -and $facts.FrontFiles -gt 0)
 
@@ -120,6 +120,19 @@ try {
     Yes 'a library-only change writes only THIRD-PARTY.md' ($tableWrote.Count -eq 1 -and $tableWrote[0] -eq 'THIRD-PARTY.md')
     $measuredPage = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
     Yes 'both measured rows retain declared values and normalize their file leaves' ($measuredPage.Contains('| fixture-port | 1.2.3 | fixture-declaration | `MpClientPlugin.dll` |') -and $measuredPage.Contains('| fixture-library | the fork''s | not declared; its text is in `fixture-library.txt` | `MpClientPlugin.dll` |'))
+
+    # A dependency patch must update the npm notice rows with its actual record.
+    $fp = Join-Path $plant 'records/front-build.json'
+    $front = [IO.File]::ReadAllText($fp) | ConvertFrom-Json
+    $front.packages | Add-Member -NotePropertyName 'npm-fixture-package-7.29.19' -NotePropertyValue ([pscustomobject]@{ package = 'fixture-package'; version = '7.29.19'; licence = 'MIT' })
+    [IO.File]::WriteAllText($fp, ($front | ConvertTo-Json -Depth 10))
+    $npm = @(Update-EnginePinText -Repo $plant -Check)
+    Yes 'changed npm package inventory names only the generated front package block' ($npm.Count -eq 1 -and $npm[0] -eq 'THIRD-PARTY.md front-packages')
+    $null = Update-EnginePinText -Repo $plant
+    $withNpm = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
+    Yes 'the new npm dependency has its exact version, licence and text file' $withNpm.Contains('| fixture-package | 7.29.19 | MIT | `npm-fixture-package-7.29.19.txt` |')
+    [IO.File]::WriteAllText($fp, ([IO.File]::ReadAllText((Join-Path $root 'records/front-build.json')) | ConvertFrom-Json | ForEach-Object { $_.forkCommit = $new; $_.files.'build.js'.sha256 = '7' * 64; $_.files.'build.js'.bytes = 1234567; $_ } | ConvertTo-Json -Depth 10))
+    $null = Update-EnginePinText -Repo $plant
     Yes 'generated inventory tables round trip through Check' (@(Update-EnginePinText -Repo $plant -Check).Count -eq 0)
     Yes 'library updates preserve unrelated text and the credits page' ((& $outside $same) -eq (& $outside $measuredPage) -and [IO.File]::ReadAllText((Join-Path $plant 'site/data/site/credits.md')).Contains("/tree/$new)"))
     $badRecord = [IO.File]::ReadAllText($lp) | ConvertFrom-Json

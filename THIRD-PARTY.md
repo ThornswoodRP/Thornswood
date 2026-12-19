@@ -743,6 +743,7 @@ Build-SetupFiles.ps1). `tests\test-third-party.js` holds this table to the
 record, row for row. React itself is 18.2.0; the 16.13.1 and 17.0.2 that
 this file named before are react-is.
 
+<!-- engine-pin:front-packages -->
 | Package | Version | Licence, as its package.json declares it | Text |
 |---|---|---|---|
 | @babel/runtime | 7.23.9 | MIT | `npm-babel-runtime-7.23.9.txt` |
@@ -763,6 +764,7 @@ this file named before are react-is.
 | scheduler | 0.23.0 | MIT | `npm-scheduler-0.23.0.txt` |
 | style-loader | 3.3.4 | MIT | `npm-style-loader-3.3.4.txt` |
 | tslib | 2.6.2 | 0BSD | `npm-tslib-2.6.2.txt` |
+<!-- /engine-pin:front-packages -->
 
 The fonts in it, from their own name tables:
 
