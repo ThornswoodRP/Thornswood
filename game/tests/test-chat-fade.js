@@ -101,7 +101,9 @@ function page(cfg) {
     MutationObserver: function () { this.observe = function () { }; },
     addEventListener: function () { },
     skyrimPlatform: { sendMessage: function () { }, widgets: { set: function (l) { drawn.push(l); } } },
-    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object
+    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object,
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance
   };
   win.window = win;
   if (cfg !== undefined) { win.THORNSWOOD = cfg; }
