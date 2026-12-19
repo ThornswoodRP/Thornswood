@@ -364,6 +364,7 @@ let box = service(native, 250);
 let opened = open(box.api);
 assert.equal(opened.view.open, true);
 assert.equal(opened.view.purse, 250);
+assert.equal(opened.view.gold, 40, "the view supplies this character's actual gold");
 assert.equal(opened.view.transfer, true);
 assert.equal(opened.view.offers[0].stock, 0);
 assert.equal(opened.view.offers[0].carried, 8, 'the server supplies the carried count for a quoted item');
@@ -391,6 +392,7 @@ assert.match(alias.api.command({actorId:10,profileId:7,parts:['/merchant','sell'
 const suppliedAlias=alias.api.command({actorId:10,profileId:7,parts:['/merchant','supply','iron','ingots']});
 assert.match(suppliedAlias.text,/Sold 5/);
 assert.equal(suppliedAlias.view.supply[0].ready,false,'an alias uses the canonical completed supply cooldown');
+assert(suppliedAlias.view.supply[0].waitUntil > suppliedAlias.view.at, 'the view includes the exact server cooldown deadline');
 let liveBuy=3;
 const changedQuote=service({on:true},250,undefined,{catalog:prices.catalog,quote(){return {buy:liveBuy,sell:5};}});
 open(changedQuote.api);liveBuy=2;
