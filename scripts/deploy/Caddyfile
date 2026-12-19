@@ -1,11 +1,13 @@
 # Thornswood, the one door on 443.
 #
-# This is the reference copy and it matches the live one as of 18 September.
-# The live one is C:\Thornswood-Caddy\Caddyfile on the VPS. Setup-Domain.ps1
-# sends this file (since 25 September, issue #543), so a new box gets exactly
-# this; an edit made on the box by hand is lost the next time it runs, so make
-# it here. It lived only on the box until 18 September, which meant the only
-# record of how the site was reachable was the box itself.
+# This is the reference copy. The live one is C:\Thornswood-Caddy\Caddyfile
+# on the VPS, and Setup-Domain.ps1 sends this file there (since 25 September,
+# issue #543), so the live one is this file as it stood at the last full
+# Setup-Domain.ps1 run (-TaskOnly sends nothing). A change committed here
+# reaches the box on the next full run, and an edit made on the box by hand is
+# lost then, so make it here. It lived only on the box until 18 September,
+# which meant the only record of how the site was reachable was the box
+# itself.
 #
 # Caddy gets the certificate and renews it on its own, from 30 days before it
 # runs out. There is no contact address (#3838): Let's Encrypt stopped sending
@@ -33,8 +35,9 @@
 # handle_path strips the prefix, so /voice/health reaches the service as
 # /health and everything it serves keeps working unchanged. Caddy carries a
 # WebSocket upgrade through reverse_proxy without being told to, so the
-# signalling socket needs nothing more than this. Take these blocks out
-# (Setup-Domain.ps1 writes a Caddyfile without them) and voice is gone.
+# signalling socket needs nothing more than this. Take these blocks out and
+# voice is gone, which is why Setup-Domain.ps1 refuses to send a Caddyfile
+# without them.
 # ---------------------------------------------------------------------------
 # THE BOX BLOCK IS HOW A CLOUD CLAUDE THREAD REACHES SSH (#2753).
 #
