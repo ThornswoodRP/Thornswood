@@ -84,7 +84,8 @@ function Start-Hold([string]$exePath, [string]$readyPath, [string]$scriptPath, [
     $readyEsc = $readyPath.Replace("'", "''")
     $body = @"
 `$ErrorActionPreference = 'Stop'
-`$fs = [IO.File]::Open('$exeEsc', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::$Share)
+try { `$fs = [IO.File]::Open('$exeEsc', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::$Share) }
+catch { Set-Content -LiteralPath '$readyEsc.error' -Value ([string]`$_); exit 1 }
 Set-Content -LiteralPath '$readyEsc' -Value 'held'
 `$harness = Get-Process -Id $PID -ErrorAction SilentlyContinue
 while (-not (Test-Path -LiteralPath '$readyEsc.go') -and `$harness -and -not `$harness.HasExited) { Start-Sleep -Milliseconds 20 }
@@ -94,7 +95,7 @@ Set-Content -LiteralPath '$readyEsc.released' -Value 'released'
 `$fs.Dispose()
 "@
     Set-Content -LiteralPath $scriptPath -Value $body -Encoding ASCII
-    foreach ($f in @($readyPath, ($readyPath + '.go'), ($readyPath + '.released'))) {
+    foreach ($f in @($readyPath, ($readyPath + '.go'), ($readyPath + '.released'), ($readyPath + '.error'))) {
         if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
     }
     return Start-Process -FilePath $ps -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-File', $scriptPath)
@@ -103,19 +104,27 @@ Set-Content -LiteralPath '$readyEsc.released' -Value 'released'
 function Let-Go([string]$readyPath) { Set-Content -LiteralPath ($readyPath + '.go') -Value 'go' }
 function Released([string]$readyPath) { return (Test-Path -LiteralPath ($readyPath + '.released')) }
 
-function Wait-Ready([string]$readyPath, [int]$sec = 5) {
-    $deadline = [datetime]::UtcNow.AddSeconds($sec)
-    while (-not (Test-Path -LiteralPath $readyPath) -and [datetime]::UtcNow -lt $deadline) {
+# Waits until the holder has taken the exe or has ended, whichever comes
+# first, and says why when it ended without taking it. No clock: starting
+# PowerShell on a share whose other harnesses keep the runner busy took more
+# than the five seconds this once gave it (#9154), and the harness's own
+# clock still ends a holder that never gets there.
+function Wait-Ready([string]$readyPath, $holder) {
+    while (-not (Test-Path -LiteralPath $readyPath) -and -not $holder.HasExited) {
         Start-Sleep -Milliseconds 40
     }
-    return (Test-Path -LiteralPath $readyPath)
+    if (Test-Path -LiteralPath $readyPath) { return $true }
+    $why = 'it wrote no reason'
+    if (Test-Path -LiteralPath ($readyPath + '.error')) { $why = (Get-Content -LiteralPath ($readyPath + '.error') -Raw).Trim() }
+    Write-Host ('the holder ended without taking the exe, exit ' + $holder.ExitCode + ': ' + $why)
+    return $false
 }
 
 $ready = Join-Path $work 'held-ready.txt'
 
 # ---- Wait-LauncherExeWritable while a second process holds the exe -----------
 $holder = Start-Hold $destExe $ready (Join-Path $work 'hold-brief.ps1') 1000
-Yes 'holder process opened the exe' (Wait-Ready $ready)
+Yes 'holder process opened the exe' (Wait-Ready $ready $holder)
 Yes 'exe is not writable while held' (-not (Test-LauncherExeWritable -Path $destExe))
 
 Let-Go $ready
@@ -128,7 +137,7 @@ Wait-Process -Id $holder.Id -Timeout 10 -ErrorAction SilentlyContinue | Out-Null
 
 # ---- Stop-Launcher with no process: waits, does not print Closed ------------
 $holder2 = Start-Hold $destExe $ready (Join-Path $work 'hold-for-closed.ps1') 1200
-Yes 'second holder opened the exe' (Wait-Ready $ready)
+Yes 'second holder opened the exe' (Wait-Ready $ready $holder2)
 Let-Go $ready
 $stopLines = @()
 $null = Stop-Launcher -Root $root *>&1 | ForEach-Object { $stopLines += [string]$_ }
@@ -143,7 +152,7 @@ Wait-Process -Id $holder2.Id -Timeout 10 -ErrorAction SilentlyContinue | Out-Nul
 Set-Content -LiteralPath $destExe -Value 'OLD-LAUNCHER-BYTES' -Encoding ASCII
 Set-Content -LiteralPath $builtExe -Value 'NEW-LAUNCHER-BYTES-1190' -Encoding ASCII
 $holder4 = Start-Hold $destExe $ready (Join-Path $work 'hold-for-install.ps1') 1000
-Yes 'Install-Launcher holder opened the dest exe' (Wait-Ready $ready)
+Yes 'Install-Launcher holder opened the dest exe' (Wait-Ready $ready $holder4)
 Let-Go $ready
 
 $installOutFile = Join-Path $work 'install-out.txt'
@@ -183,7 +192,7 @@ Yes 'stand-in launcher process is running' (-not $proc2.HasExited)
 # Held from before Stop-Launcher until after the stand-in has ended, and a
 # moment more, so Closed has to wait for it.
 $holder5 = Start-Hold $destExe $ready (Join-Path $work 'hold-closed-path.ps1') 1000 -AfterExit $proc2.Id -Share Read
-Yes 'a holder opened the exe the stand-in runs from' (Wait-Ready $ready)
+Yes 'a holder opened the exe the stand-in runs from' (Wait-Ready $ready $holder5)
 Let-Go $ready
 $closedOut = @()
 $null = Stop-Launcher -Root $root *>&1 | ForEach-Object { $closedOut += [string]$_ }
