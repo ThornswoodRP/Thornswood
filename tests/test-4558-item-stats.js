@@ -19,7 +19,9 @@
 //   an item the source table does not name is not written, and one it names
 //     that no plugin has is listed as not found;
 //   one of Update.esm's Creation Club records is left out (#479);
-//   no value is written anywhere.
+//   no value is written anywhere;
+//   and the content build runs it as a step of the chain, after the source
+//     table it reads, and git ignores what it writes.
 //
 // Nothing outside the temporary folder is written.
 const fs = require('fs');
@@ -148,6 +150,21 @@ try {
   yes('Update.esm\'s Creation Club record is left out, and said',
     !i['306d:Update.esm'] && /1 of them Update\.esm's Creation Club records, left out/.test(p.stdout));
   yes('no value is written anywhere', !/"value"|999|777/.test(fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : 'value'));
+
+  // The content build makes the table (#5191: nothing generated is committed),
+  // so the builder is a step of the chain, after the source table it reads,
+  // and what it writes is ignored by git like every other step's write.
+  const chain = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
+  const tools = chain.steps.map((s) => s.tool);
+  const at = tools.indexOf('scripts/dev/Build-ItemStats.js');
+  const step = chain.steps[at] || {};
+  yes('the chain runs the builder after item-sources.json is written, with the Data folder and the load order',
+    at > tools.indexOf('scripts/dev/Build-ItemSources.js') && tools.indexOf('scripts/dev/Build-ItemSources.js') >= 0 &&
+    step.data === '--data' && step.plugins === '--plugins' &&
+    JSON.stringify(step.writes) === JSON.stringify(['game/data/item-stats.json']));
+  yes('and no longer sets it aside', !(chain.notInChain || {})['scripts/dev/Build-ItemStats.js']);
+  yes('git ignores the table the build writes',
+    fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).indexOf('/game/data/item-stats.json') >= 0);
 } finally {
   fs.rmSync(TMP, { recursive: true, force: true });
 }
