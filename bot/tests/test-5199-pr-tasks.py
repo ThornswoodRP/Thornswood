@@ -630,6 +630,41 @@ yes('Any and a specific hold distinguish restricted tasks',
     not matches_filters(values, ('', 'any', '', '', '', ''))
     and not matches_filters(values, ('', '', '', '', '', 'haafingar')))
 
+# A fork pull request's blocks, checked in the fork as the pin checks them (#9018).
+fork_body = ('Release note: Something changed\n- it is changed\n\n'
+             'Refs ThornswoodRP/Thornswood#8410\n\n'
+             'Test task for Thornswood #8410: Eaten harm lands only once\nServer: Main\n'
+             '1. Eat one Imp Stool.\nWhat should happen: health drops once.\n\n'
+             '## How you checked it\n\nUnit tests.\n')
+blocks = pr_tasks.fork_blocks(fork_body)
+yes('a fork block is turned into the shape the pin carries', blocks.startswith('Test task for #8410: Eaten harm lands only once\nServer: Main\n'))
+yes('  and ends at the next heading, as the pin ends it', 'How you checked it' not in blocks and 'Release note' not in blocks)
+yes('  and ThornswoodRP/Thornswood#N names a block too',
+    pr_tasks.fork_blocks('Known issue for ThornswoodRP/Thornswood#5: Thing\nServer: Dev\n').startswith('Known issue for #5: Thing'))
+saved_fork_env = {k: os.environ.pop(k, None) for k in ('GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'PR_NUMBER', 'GITHUB_EVENT_NAME')}
+try:
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, 'fork.md')
+
+        def fork_run(body):
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(body)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = pr_tasks.main(['--file', path, '--fork'])
+            return code, out.getvalue()
+
+        code, out = fork_run(fork_body)
+        yes('--fork refuses a fork test task with no Test filters line, as the pin would', code == 1 and 'Add Test filters:' in out)
+        code, out = fork_run(fork_body.replace('Server: Main\n', 'Server: Main\n' + requirements + '\n'))
+        yes('--fork passes it once the line is there', code == 0 and 'PASS  Main test task for issue 8410' in out)
+        code, out = fork_run('Release note: none\n\nNo test task for Thornswood #1: nobody would notice.\n')
+        yes('--fork passes a fork body with no blocks', code == 0)
+finally:
+    for key, value in saved_fork_env.items():
+        if value is not None:
+            os.environ[key] = value
+
 print()
 if FAIL:
     print('%d check(s) failed' % len(FAIL))
