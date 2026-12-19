@@ -976,6 +976,37 @@
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
+    function markerFor(actor,row,open,source,retrieval) {
+      if(!open)return null;
+      var known={longfin:deps.longfinSources,pearl:deps.fishingSources,crimson:deps.harvestSources,
+        geode:deps.geodeSources,orchard:deps.orchardSources,mammoth:deps.mammothSources};
+      var service=row.kind==='retrieval'?deps.retrievalSources:known[row.id];
+      var targets=service&&service.locations?service.locations():[];
+      if(retrieval)targets=targets.filter(target=>target.reference===retrieval.reference);
+      if(source&&source.position)targets=[{position:source.position,cell:source.world}];
+      var place=places[row.id];
+      if(!targets.length && place && (row.gems||['ebony','stalhrim','heartstone'].includes(row.id)) && deps.entrancesOf) {
+        targets=deps.entrancesOf(row.gems?place.cells&&place.cells[open.gem]:place.cell);
+      }
+      if(!targets.length && (row.kind==='lesson'||row.kind==='bakery') && deps.locationOf) {
+        var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
+        if(target)targets=[target];
+      }
+      var here=deps.locationOfActor&&deps.locationOfActor(actor);
+      if(here&&deps.entrancesOf) {
+        var entrances=Object.create(null);
+        targets=targets.flatMap(target=>{
+          if(target.cell===here.cell)return [target];
+          if(!own(entrances,target.cell))entrances[target.cell]=deps.entrancesOf(target.cell);
+          return [target].concat(entrances[target.cell]);
+        });
+        targets.sort((a,b)=>{
+          var distance=target=>target.cell===here.cell?Math.hypot(...target.position.map((v,i)=>v-here.position[i])):Infinity;
+          return distance(a)-distance(b)||0;
+        });
+      }
+      return targets[0]||null;
+    }
     function activeView(actor){
       var held=questsOf(actor),others=othersOf(actor);
       if(!held||!others)return [];
@@ -988,7 +1019,7 @@
         var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
         var mine=mineNames[id], retrieval=retrievalByQuest[id];
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
-        var marker=source&&source.position?{position:source.position,cell:source.world}:retrieval&&retrieval.position?{position:retrieval.position,cell:retrieval.world||retrieval.cell}:null;
+        var marker=markerFor(actor,row,open,source,retrieval);
         var drawn=open?Number(open.drawn)||0:0;
         return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
@@ -1279,8 +1310,40 @@
       } catch(error) {
         if(error.code!=='ENOENT'){questRules.error=true;log('Guild quest settings failed to read: '+error);}
       }
+      function questLocation(id) {
+        try {
+          var loc=mp.get(id,'locationalData');
+          if(!loc||typeof loc.cellOrWorldDesc!=='string'||!loc.cellOrWorldDesc||!Array.isArray(loc.pos)||loc.pos.length!==3||!loc.pos.every(Number.isFinite))return null;
+          return {cell:loc.cellOrWorldDesc,position:loc.pos.slice()};
+        }catch(error){return null;}
+      }
+      function locationOf(ref) {
+        try {
+          var id=mp.getIdFromDesc(ref);
+          if(!Number.isInteger(id)||id<=0||id>=0xff000000||mp.getDescFromId(id)!==ref||mp.get(id,'isDisabled')!==false)return null;
+          return questLocation(id);
+        }catch(error){return null;}
+      }
+      var entranceRefs=Object.create(null);
+      if(typeof BUILDING_BY_DOOR!=='undefined'&&typeof WAY_OUT!=='undefined') {
+        for(var ref of Object.keys(BUILDING_BY_DOOR)) {
+          if(!WAY_OUT[ref]) (entranceRefs[BUILDING_BY_DOOR[ref]] ||= []).push(ref);
+        }
+      }
+      function entrancesOf(cell) {
+        var candidates=[];
+        for(var ref of entranceRefs[cell]||[]) {
+          var location=locationOf(ref);
+          if(!location||location.cell===cell)continue;
+          try {
+            var id=mp.getIdFromDesc(location.cell),record=mp.lookupEspmRecordById(id);
+            if(record&&record.record&&record.record.type==='WRLD')candidates.push(location);
+          }catch(error){}
+        }
+        return candidates;
+      }
       globalThis.__thornswoodQuests = createCustomQuests({
-        questRules:questRules,
+        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
           bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&
