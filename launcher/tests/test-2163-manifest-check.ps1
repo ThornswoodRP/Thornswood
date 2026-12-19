@@ -70,8 +70,8 @@ $Signer = [regex]::Match([IO.File]::ReadAllText((Join-Path $App 'Updater.cs')), 
 Yes 'ExpectedSigner is read from launcher\app\Updater.cs' ([bool]$Signer)
 if ($OnWindows) {
     function Signed([string]$cat) {
-        $a = [object[]]@($cat, $Signer, $null)
-        return [string]$SG.GetMethod('Refusal', [type[]]@([string], [string], [string].MakeByRefType())).Invoke($null, $a)
+        $a = [object[]]@($cat, $Signer, $null, $null)
+        return [string]$SG.GetMethod('Refusal', [type[]]@([string], [string], [string].MakeByRefType(), [Exception].MakeByRefType())).Invoke($null, $a)
     }
     function Digests([string]$cat) { return $RM.GetMethod('CatalogDigests').Invoke($null, [object[]]@([string]$cat)) }
 
@@ -114,7 +114,7 @@ if ($OnWindows) {
 
 # ---- 5. the wiring ----------------------------------------------------------------
 $vr = [IO.File]::ReadAllText((Join-Path $App 'VeloRecord.cs')).Replace("`r`n", "`n")
-$iSig = $vr.IndexOf('string why = Signature.Refusal(catPath, Updater.ExpectedSigner, out signedSaid);')
+$iSig = $vr.IndexOf('string why = SignatureSaid.Refusal(catPath, Updater.ExpectedSigner, "the catalog of " + tag, out signedSaid);')
 $iDig = $vr.IndexOf('if (!ReleaseManifest.CatalogDigests(catPath).Contains(jsonSha))')
 Yes 'VeloRecord holds the catalog to the launcher''s own signer, then manifest.json to its digests' ($iSig -gt 0 -and $iDig -gt $iSig)
 Yes 'the old update feed''s manifest check is gone' (-not (Test-Path -LiteralPath (Join-Path $App 'FeedManifest.cs')) -and -not ([IO.File]::ReadAllText((Join-Path $App 'ReleaseManifest.cs')) -match 'public static string Refusal'))

@@ -107,9 +107,9 @@ Yes 'Signature.Trust asks WinVerifyTrust with WTD_CHOICE_FILE, never a catalog' 
 # the self update.
 $velo = [IO.File]::ReadAllText((Join-Path $App 'VeloUpdate.cs'))
 $veloPkg = [IO.File]::ReadAllText((Join-Path $App 'VeloPackage.cs'))
-Yes 'the launcher update checks every program in the package and Velopack''s Update.exe through Signature.Refusal' (
-    $veloPkg -match 'Signature\.Refusal\(tmp, expectedSigner, out signerSaid\)' -and
-    $velo -match 'Signature\.Refusal\(updateExe, ExpectedSigner, out exeSaid\)')
+Yes 'the launcher update checks every program in the package and Velopack''s Update.exe through Signature.Refusal, said through Failure (SignatureSaid.cs, #6168)' (
+    $veloPkg -match 'SignatureSaid\.Refusal\(tmp, expectedSigner, name, out signerSaid\)' -and
+    $velo -match 'SignatureSaid\.Refusal\(updateExe, ExpectedSigner, "Update\.exe", out exeSaid\)')
 Yes 'nothing in the launcher decides a signer from CreateFromSignedFile any more' (
     -not (@(Get-ChildItem (Join-Path $App '*.cs') | Where-Object {
         [IO.File]::ReadAllText($_.FullName) -match 'CreateFromSignedFile\s*\(' }).Count))
@@ -160,19 +160,19 @@ function Drop-Cert([string]$thumb) {
     $S = $asm.GetType('Thornswood.Signature')
     $flags = [Reflection.BindingFlags]'Static, Public'
     $three = $S.GetMethod('Refusal', $flags, $null,
-        [Type[]]@([string], [string], [string].MakeByRefType()), $null)
+        [Type[]]@([string], [string], [string].MakeByRefType(), [Exception].MakeByRefType()), $null)
     $four = $S.GetMethod('Refusal', $flags, $null,
-        [Type[]]@([string], [string], [string[]], [string].MakeByRefType()), $null)
+        [Type[]]@([string], [string], [string[]], [string].MakeByRefType(), [Exception].MakeByRefType()), $null)
     Yes 'Signature.Refusal is there, with and without an identity list' ($null -ne $three -and $null -ne $four)
     $ids = [string[]]$S.GetField('Identities').GetValue($null)
 
     function Check([string]$path, [string]$who) {
-        $a = [object[]]@($path, $who, $null)
+        $a = [object[]]@($path, $who, $null, $null)
         $why = [string]$three.Invoke($null, $a)
         return @{ Why = $why; Said = [string]$a[2] }
     }
     function CheckAs([string]$path, [string]$who, [string[]]$idList) {
-        $a = [object[]]@($path, $who, $idList, $null)
+        $a = [object[]]@($path, $who, $idList, $null, $null)
         return [string]$four.Invoke($null, $a)
     }
     # What the launcher did before #912, kept here only to show it passed.
