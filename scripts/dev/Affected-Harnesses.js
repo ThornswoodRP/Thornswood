@@ -81,10 +81,10 @@ const FORCE = [
   // And one beside a product's harnesses, in its own tests folder (plan
   // line 42), should a product's harnesses ever share one of their own.
   [/^[^/]+\/tests\/(?!test-)[^/]+\.(ps1|psm1|js|cjs|mjs|py|c)$/, 'a test helper in a product\'s tests folder'],
-  // Run-Gate.ps1's Get-MachineBuilds counts, on One, the offBox runners every
-  // records\*-runners.json names for that machine, and the gate's share of
-  // the cores comes from that count. So every runner record forces (#4293).
-  [/^records\/[^/]*-runners\.json$/, 'a runner record, which the gate step counts for its share of the cores'],
+  // The runner records forced once, for Run-Gate.ps1 counted One's offBox
+  // runners in them for its share of the cores (#4293). That count went
+  // with One's runners (#9098, #9159), so a runner record is a file like any
+  // other: the harnesses that read one are in its map.
   [/^\.gitattributes$/, 'line endings of every file a Windows checkout writes'],
   [/^\.gitmodules$/, 'the submodules a checkout has'],
 ];
