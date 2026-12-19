@@ -13,9 +13,12 @@
 //   node scripts/dev/Build-Gamemode.js --read <file>   write the joined source to <file>
 //   node scripts/dev/Build-Gamemode.js --write <file>  write the joined source in <file> back
 //                                                   into the parts, then build
+//   node scripts/dev/Build-Gamemode.js --built <file>  write what the parts build to <file>,
+//                                                   and nothing else
 //
-// --read and --write are how a Python builder edits the source
-// (scripts/dev/gamemode_source.py).
+// --read and --write are how a Python builder edits the source, and --built
+// is how one reads the gamemode as the server runs it without
+// game/gamemode.js on disk (scripts/dev/gamemode_source.py, #5348).
 // --source <folder> names another source folder, built beside it as
 // <folder>.js, for a harness.
 const { spawnSync } = require('child_process');
@@ -91,6 +94,12 @@ function main() {
   const readTo = arg('--read');
   if (readTo !== null) {
     fs.writeFileSync(readTo, source.joined(dir));
+    return 0;
+  }
+
+  const builtTo = arg('--built');
+  if (builtTo !== null) {
+    fs.writeFileSync(builtTo, source.build(dir));
     return 0;
   }
 
