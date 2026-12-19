@@ -715,6 +715,7 @@ function pluginReport(text) {
    and nothing else. */
 function commandLogText(me, text, press) {
   if (/^\/report(?:\s|$)/i.test(text)) return '/report [private player report]';
+  if (/^\/menustaff\s+reports(?:\s|$)/i.test(text)) return '/menustaff reports [private staff request]';
   if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';

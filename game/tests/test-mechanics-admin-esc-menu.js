@@ -129,6 +129,15 @@ healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
 yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
 healthRig.box.__thornswoodIsCouncil=()=>false;
 yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
+const reportRig=rig();let reportCallbacks=[];
+reportRig.box.__thornswoodStaff.reportCall=(req,done)=>reportCallbacks.push([req,done]);
+reportRig.M.command(['reports','view'],NOBODY,ACTOR[NOBODY],'Nobody');
+yes('nonstaff cannot send a report-read request to the keyed site',reportCallbacks.length===0);
+reportRig.M.command(['reports','detail','ireport','0'],STAFF,ACTOR[STAFF],'Staff');
+yes('authorized report detail uses an exact, authenticated staff number',reportCallbacks[0][0].byProfileId===STAFF&&reportCallbacks[0][0].id==='ireport');
+reportRig.box.__thornswoodCommandRoles.staff=()=>false;reportCallbacks[0][1](true,{rows:[{title:'private evidence'}]});
+yes('role removal before the report response prevents data publication',!reportRig.view(STAFF).reports);
+
 let r0 = null;
 if (PROG && NEEDS && MENU) {
   try { r0 = rig(); } catch (e) { console.log('  (' + (e && e.stack || e) + ')'); }

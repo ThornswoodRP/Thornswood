@@ -395,11 +395,12 @@
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok, record, personalRecord) {
+  function viewFor(pid, said, ok, record, personalRecord, reports) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -407,16 +408,16 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, said: said || '', ok: ok !== false
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadRecord?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record, personalRecord) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord, reports) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={};
+  var viewers={}, reportRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -453,6 +454,21 @@
       try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
       catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
       return true;
+    }
+    if(verb==='reports') {
+      var staff=g.__thornswoodStaff;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!staff||!staff.reportCall)return true;
+      var action=String(words[1]||'view'),id=String(words[2]||''),revision=Number(words[3])||0;
+      if(['view','detail','claim','close','reply'].indexOf(action)<0||((action!=='view')&&!/^i[a-z0-9]{3,40}$/i.test(id)))return true;
+      var request=(reportRequests[pid]||0)+1;reportRequests[pid]=request;
+      staff.reportCall({byProfileId:pid,act:action,id:id,revision:revision,text:words.slice(4).join(' ').slice(0,300)},function(ok,result){
+        // A successfully persisted reply still belongs to its reporting character,
+        // even if this staff member refreshed the page before the response arrived.
+        if(ok&&result.reply&&Number(result.reply.profile)>0){tell(result.reply.profile,'Staff replied to your report: '+String(result.reply.text||''));}
+        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||roleLevel(pid)>ROLE_HIERARCHY.gamemaster)return;
+        if(!ok){show(actorId,pid,'',false,null,null,{error:String(result||'Could not read reports').slice(0,200)});return;}
+        show(actorId,pid,'',true,null,null,{rows:result.rows});
+      });return true;
     }
     if (verb === 'record') {
       if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
@@ -546,7 +562,7 @@
   applyAll();
   showStaff(0);
 
-  g.__thornswoodServerMenu = {
+  var apiRef = g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
     command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile

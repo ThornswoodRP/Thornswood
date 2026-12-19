@@ -1150,6 +1150,45 @@ async function handle(req, res) {
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
+  const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
+  if(gameReports && req.method==='POST') {
+    if(!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey)))return sendJson(res,401,{error:'no'});
+    let o;try{o=await bodyObject(req,4096);}catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const pid=Number(o.byProfileId), staffId=accountOf(pid);
+    if(!staffId)return sendJson(res,403,{error:'unlinked staff character'});
+    const permission=await standing(staffId);
+    if(permission.lookupFailed)return sendJson(res,503,{error:'could not confirm staff role'});
+    if(!permission.dev||permission.banned)return sendJson(res,403,{error:'staff only'});
+    const serverSource=gameReports[1]?'in game on the dev server':'in game';
+    const list=trimInbox(jsonFile(INBOX,[]),Date.now());
+    const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
+    const act=String(o.act||'view'), id=String(o.id||'');
+    if(!['view','detail','claim','close','reply'].includes(act))return sendJson(res,400,{error:'unknown action'});
+    let reply=null;
+    if(act!=='view'&&act!=='detail') {
+      const row=list.find(r=>r.id===id&&visible(r));
+      if(!row)return sendJson(res,404,{error:'report unavailable'});
+      if(row.state==='not doing this'||row.state==='closed')return sendJson(res,409,{error:'report closed'});
+      if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
+      const currentRevision=Number(row.revision)||0;
+      if(Number(o.revision)!==currentRevision)return sendJson(res,409,{error:'report changed; refresh'});
+      const text=reportLine(o.text,300);
+      if(act==='reply'&&!text)return sendJson(res,400,{error:'reply is required'});
+      if(act==='claim'){row.claimedById=staffId;row.claimedBy=permission.name||'Staff';row.state='taken';}
+      if(act==='close'){row.state='closed';row.closedBy=permission.name||'Staff';}
+      if(act==='reply') {
+        row.replies=(Array.isArray(row.replies)?row.replies:[]).concat([{by:permission.name||'Staff',text,at:Date.now()}]).slice(-20);
+        reply={profile:Number(row.profileId),text,report:row.id};
+      }
+      row.revision=currentRevision+1;
+      if(!putJson(INBOX,list))return sendJson(res,500,{error:'report could not be saved'});
+      modLog({did:'gameReport'+act,byId:staffId,byName:permission.name||'Staff',whoName:row.id});
+    }
+    const rows=list.filter(visible).slice(0,25).map(row=>({id:row.id,kind:row.kind,state:row.state||'new',at:row.at,
+      name:row.by,profile:row.profileId,title:row.title,target:row.about||'',targetProfile:row.aboutProfileId||0,cell:row.cell||'',pos:row.pos||[],targetPlace:row.targetPlace||null,nearbyChat:row.id===id?(row.nearbyChat||[]).slice(-20):[],claimedBy:row.claimedBy||'',owned:row.claimedById===staffId,revision:Number(row.revision)||0,replies:row.id===id?(row.replies||[]).slice(-20):[]}));
+    return sendJson(res,200,{ok:true,rows,reply});
+  }
+
   const staffGame = /^(\/dev)?\/api\/staff\/game\/(ban|unban|banaccount|unbanaccount|pk|unpk|note)$/.exec(route);
   if (staffGame && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
