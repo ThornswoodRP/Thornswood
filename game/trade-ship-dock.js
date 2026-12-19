@@ -350,7 +350,7 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
     waiting: waitingOf(reg, names),
@@ -390,7 +390,8 @@ function dockView(input) {
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -405,7 +406,8 @@ function dockView(input) {
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);

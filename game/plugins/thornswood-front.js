@@ -10114,10 +10114,12 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
   function rideInReach() {
+    if (rideControl) return true;
     if (!rideDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
@@ -10220,6 +10222,7 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
+    rideControl = false;
     rideDriver = localId;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
@@ -11574,7 +11577,9 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
+    if (what === 'ride:wants-control') { rideControl = true; rideState = 'waiting'; return; }
     if (what === 'ride:wants') {
+      rideControl = false;
       say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
