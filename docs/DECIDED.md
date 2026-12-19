@@ -1200,6 +1200,10 @@ issue where the card did.
 
 ### After the plan
 
+- **The first Thornswood map marker list covers public civic places and
+  public Thornswood lore sites, not private claims.**
+  (dec_oAvOcwat73XadyFIRkVLqA) 18 Dec 2026,
+  [#4796](https://github.com/ThornswoodRP/Thornswood/issues/4796#issuecomment-7861991750).
 - **A commit is authored by the person the session works for, never by an
   AI**, so only the team and Dependabot are on the Contributors list
   (q-5231-identity). 1 Nov 2026,
