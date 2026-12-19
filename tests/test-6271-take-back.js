@@ -252,6 +252,12 @@ function ask(method, where, headers, bodyText) {
     if (!up) throw new Error('the scratch site never came up:\n' + out);
     const origin = 'http://127.0.0.1:' + PORT;
     const asAdmin = { cookie: cookieFor(OWNER_ID, 'Owner'), 'content-type': 'application/json', origin: origin };
+    const ledgerKey = { 'content-type': 'application/json', 'x-thornswood-key': BOTKEY };
+    const nowLedger = Date.now();
+    for (const [srv, pid] of [['main', 102], ['dev', 7]]) {
+      const pushed = await ask('POST', (srv === 'dev' ? '/dev' : '') + '/api/ledger', ledgerKey, JSON.stringify({ key: BOTKEY, rows: [{ kind: 'take', at: nowLedger, to: { pid, name: 'test' }, gold: 1 }] }));
+      yes('test fixture ledger row accepted', pushed.status === 200);
+    }
     const asLore = { cookie: cookieFor(LORE_ID, 'Lore'), 'content-type': 'application/json', origin: origin };
     const good = { server: 'main', profileId: 102, record: 'gold', count: 5000, why: 'duped through the trade bug' };
 
@@ -270,6 +276,8 @@ function ask(method, where, headers, bodyText) {
         r.status === 200 && r.json.row.state === 'waiting' && r.json.row.record === 'f:Skyrim.esm' &&
         r.json.row.name === 'gold' && r.json.row.whoName === 'Bjorn' && r.json.row.byName === 'Owner');
     const id = r.json.row.id;
+    r = await ask('POST', '/api/staff/takeback', asAdmin, JSON.stringify(Object.assign({}, good, { profileId: 45678 })));
+    yes('missing ledger profile refused before ask is created', r.status === 400);
     r = await ask('POST', '/api/staff/takeback', asAdmin, JSON.stringify(Object.assign({}, good, { server: 'dev', profileId: 7, record: '12eb7:Skyrim.esm', count: 1, name: 'Iron Sword' })));
     const devId = r.json.row.id;
 

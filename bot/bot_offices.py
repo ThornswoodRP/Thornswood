@@ -161,10 +161,13 @@ async def office_for(interaction, office, add, town):
                                 'staff.' % name)
         return
     if add:
-        holders = [getattr(m, 'display_name', str(m)) for m in getattr(role, 'members', []) if not getattr(m, 'bot', False)]
-        summary = ', '.join(holders)[:1400] or 'Nobody yet'
+        lines = []
+        for kind, label in OFFICES:
+            other = _role(guild, office_role(kind, town))
+            holders = [as_typed(getattr(m, 'display_name', str(m)), 60) for m in getattr(other, 'members', []) if not getattr(m, 'bot', False)]
+            lines.append(label + ': ' + (', '.join(holders)[:350] or 'Nobody yet'))
         await interaction.response.send_message(
-            'Current holders: %s.\nWho gets the %s role?' % (summary, name), view=OfficeGive(office, town), ephemeral=True)
+            '%s offices\n%s\nWho gets the %s role?' % (town, '\n'.join(lines), name), view=OfficeGive(office, town), ephemeral=True)
         return
     holders = [m for m in list(getattr(role, 'members', None) or [])
                if not getattr(m, 'bot', False)]

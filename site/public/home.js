@@ -1029,7 +1029,7 @@ function paintStatus(d) {
       if (n === 0) {
         /* Patrick's line, 28 Sep (#884). The second half goes to /join,
            which says how to apply. Built from nodes, not markup. */
-        t.textContent = 'The world is open, ';
+        t.textContent = '0 in the world now. The world is open, ';
         var apply = document.createElement('a');
         apply.href = '/join';
         /* With the one switch on (#428) there is nothing to apply for. */
@@ -1052,9 +1052,9 @@ function paintStatus(d) {
             (n < most ? ' and the rest of the seats are kept for staff' : '') +
             (waiting ? ', ' + waiting + ' waiting for a seat' : '');
         } else if (most) {
-          t.textContent = seen + ' of ' + most + ' people in the world';
+          t.textContent = n + ' in the world now · ' + most + ' seats';
         } else {
-          t.textContent = n === 1 ? '1 person in the world' : n + ' people in the world';
+          t.textContent = n + ' in the world now';
         }
       }
       var f = document.getElementById('figOnline');

@@ -290,10 +290,27 @@ function drawLink() {
   dressCode();
 }
 
+/* Date ordering shared by the hub lists. */
+var DATE_ORDER = { linked: 'newest', inbox: 'newest', gallery: 'newest', ledger: 'newest' };
+function orderControl(key, count) {
+  return '<div class="bar bar-mb-16"><span class="said">' + count + ' entries</span>' +
+    '<select id="' + key + 'Order" aria-label="Date order"><option value="newest"' +
+    (DATE_ORDER[key] === 'newest' ? ' selected' : '') + '>Newest first</option><option value="oldest"' +
+    (DATE_ORDER[key] === 'oldest' ? ' selected' : '') + '>Oldest first</option></select></div>';
+}
+function wireOrder(key, drawList) {
+  var control = el(key + 'Order');
+  if (control) control.onchange = function () { DATE_ORDER[key] = control.value; drawList(); };
+}
+function dateOrder(rows, key, date) {
+  return rows.slice().sort(function (a, b) {
+    return (DATE_ORDER[key] === 'oldest' ? 1 : -1) * ((Number(date(a)) || 0) - (Number(date(b)) || 0));
+  });
+}
 /* ------------------------------------------------------ linked accounts -- */
 function drawLinked() {
-  var list = S.linked.slice().sort(function (a, b) { return (b.seen || 0) - (a.seen || 0); });
-  var out = head();
+  var list = dateOrder(S.linked, 'linked', function (x) { return x.seen; });
+  var out = head() + orderControl('linked', list.length);
   if (!list.length) {
     out += '<div class="empty">Nobody has linked a Discord account yet.</div>';
   } else {
@@ -320,7 +337,7 @@ function drawLinked() {
   if (loose) out += '<h3 class="mt-22">Banned by profile</h3>' + loose;
   var dead = deadList(S.records);
   if (dead) out += '<h3 class="mt-22">Dead for good</h3>' + dead;
-  out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
+  out += '<p class="lede mt-20">Admins can do these here. Staff can use the permitted commands in ' +
     'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
     'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
     'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
@@ -333,6 +350,7 @@ function drawLinked() {
     'Notes are for staff and nobody else sees them.</p>';
   el('page').innerHTML = out;
   wireLinked();
+  wireOrder('linked', drawLinked);
 }
 
 /* When a ban ends, in words. */
@@ -1462,7 +1480,7 @@ function drawSessions() {
         }).join('') +
       '</select>' +
       '<select id="ssort" aria-label="Sort">' +
-        [['recent','Last played'],['most','Most played'],['sessions','Most sessions'],
+        [['recent','Newest first'],['oldest','Oldest first'],['most','Most played'],['sessions','Most sessions'],
          ['trouble','Most gone wrong'],['name','Name']].map(function (o) {
           return '<option value="' + o[0] + '"' + (SFIND.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
         }).join('') +
@@ -1499,6 +1517,7 @@ function drawSessions() {
        talk to; last played is what you want the rest of the time, so it is
        the default. */
     if (SFIND.sort === 'most')          people.sort(function (a, b) { return b.mins - a.mins; });
+    else if (SFIND.sort === 'oldest')   people.sort(function (a, b) { return a.last - b.last; });
     else if (SFIND.sort === 'sessions') people.sort(function (a, b) { return b.rows.length - a.rows.length; });
     else if (SFIND.sort === 'name')     people.sort(function (a, b) { return String(a.name || a.who).localeCompare(String(b.name || b.who)); });
     else if (SFIND.sort === 'trouble')  people.sort(function (a, b) {
@@ -1514,6 +1533,7 @@ function drawSessions() {
       var rows = mq
         ? p.rows.filter(function (s) { return sessionMatches(s, mq, 'all', 'all'); })
         : p.rows;
+      if (SFIND.sort === 'oldest') rows = rows.slice().reverse();
       var n = p.rows.length;
       var bad = p.rows.filter(function (s) { return s.troubleAt === 'bad'; }).length;
       var warn = p.rows.filter(function (s) { return s.troubleAt === 'warn'; }).length;
@@ -1847,7 +1867,7 @@ function loadEconomy() {
 
 function drawEconomy() {
   if (!ECON) loadEconomy();
-  var out = head('<button class="btn" id="ereload">Read again</button>') +
+  var out = head('<button class="btn" id="eexport">Export CSV</button> <button class="btn" id="ereload">Read again</button>') +
     '<div class="bar bar-mb-16">' +
       '<select id="esrv" aria-label="Server">' +
         [['main', 'Main server'], ['dev', 'Dev server']].map(function (o) {
@@ -1950,6 +1970,38 @@ function drawEconomy() {
 }
 
 function wireEconomy() {
+  var ex = el('eexport');
+  if (ex) {
+    var server = ECON && ECON.servers && ECON.servers[EFIND.srv];
+    ex.disabled = !server;
+    ex.onclick = function () {
+      if (!server) return;
+      var days = econDays(server, EFIND.span);
+      var sum = econSum(server, days, EFIND.q.trim().toLowerCase());
+      var rows = [['Server', 'Hold', 'Activity', 'Item or hold', 'Pieces']];
+      ECON_HOLDS.forEach(function (h) {
+        ECON_KINDS.forEach(function (k) {
+          var items = sum[h[0]][k[0]] || {};
+          Object.keys(items).forEach(function (item) {
+            var shown = (k[0] === 'hauled' || k[0] === 'hauledIn') ? econHoldName(item) : ((server.names || {})[item] || item);
+            rows.push([EFIND.srv, h[1], k[1], shown, items[item]]);
+          });
+        });
+      });
+      var csv = rows.map(function (row) {
+        return row.map(function (cell) {
+          var value = String(cell);
+          if (/^[=+@-]/.test(value)) value = "'" + value;
+          return '"' + value.replace(/"/g, '""') + '"';
+        }).join(',');
+      }).join('\r\n');
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      link.download = 'economy-' + EFIND.srv + '-' + EFIND.span + 'days.csv';
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    };
+  }
   var r = el('ereload');
   if (r) r.onclick = function () { ECON = null; drawEconomy(); };
   var s = el('esrv');
@@ -2218,7 +2270,7 @@ function liveParts() {
     else if (!d.people.length) people.innerHTML = '<div class="empty">Nobody is in the world on the ' + esc(LIVE.srv) + ' server.</div>';
     else {
       people.innerHTML = '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Character</th><th>Account</th>' +
-        '<th>Where</th><th>Health</th><th>State</th><th></th></tr></thead><tbody>' +
+        '<th>Where</th><th>Health</th><th>Session</th><th>State</th><th></th></tr></thead><tbody>' +
         d.people.map(function (p) {
           var marks = [];
           if (p.silenced) marks.push('silenced ' + p.silenced + ' min');
@@ -2229,6 +2281,7 @@ function liveParts() {
               (p.account ? ' <span class="faint">' + esc(p.account) + '</span>' : '') + '</div></td>' +
             '<td data-label="Where"><div class="cell">' + esc(p.place || p.cell || '') + '</div></td>' +
             '<td data-label="Health"><div class="cell">' + (p.health === null ? '' : esc(String(p.health)) + '%') + '</div></td>' +
+            '<td data-label="Session"><div class="cell">' + (p.sessionMinutes == null ? '' : esc(String(p.sessionMinutes)) + ' min') + '</div></td>' +
             '<td data-label="State"><div class="cell">' + esc(marks.join(', ')) + '</div></td>' +
             '<td data-label=""><div class="cell">' +
               '<button class="btn" data-liveact="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Act</button> ' +
@@ -2360,16 +2413,19 @@ var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
 
 function loadLedger() {
   LEDG = { loading: true };
+  var request = LEDG;
   var q = '/api/ledger?server=' + encodeURIComponent(LFIND.srv) + '&q=' + encodeURIComponent(LFIND.q.trim()) +
           (LFIND.flagged ? '&flagged=1' : '');
   api(q).then(function (r) {
     if (!r.ok) throw new Error('the site answered ' + r.status);
     return r.json();
   }).then(function (d) {
+    if (request !== LEDG) return;
     LEDG = { rows: (d && d.rows) || [], more: !!(d && d.more), keepDays: (d && d.keepDays) || 90 };
     if (S.at === 'ledger') drawLedger();
   }).catch(function (e) {
     // Said in the page, never shown as an empty log (#2736).
+    if (request !== LEDG) return;
     LEDG = { failed: String((e && e.message) || e) };
     if (S.at === 'ledger') drawLedger();
   });
@@ -2403,11 +2459,12 @@ function drawLedger() {
         esc(String(LEDG.keepDays)) + ' days.') + '</div>' + takeBackPanel();
     return wireLedger();
   }
-  out += '<div class="said said-show">Newest first, ' + LEDG.rows.length + (LEDG.more ? ' shown, and there are more: search narrower to see them.' : ' found.') +
+  out += orderControl('ledger', LEDG.rows.length);
+  out += '<div class="said said-show">' + (DATE_ORDER.ledger === 'oldest' ? 'Oldest first, ' : 'Newest first, ') + LEDG.rows.length + (LEDG.more ? ' shown, and there are more: search narrower to see them.' : ' found.') +
     ' Kept ' + esc(String(LEDG.keepDays)) + ' days.</div>';
   out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
     '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
-    LEDG.rows.map(function (r) {
+    dateOrder(LEDG.rows, 'ledger', function (r) { return r.at; }).map(function (r) {
       var back = (r.kind === 'trade' || r.kind === 'sale');
       return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
         '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
@@ -2512,8 +2569,16 @@ function wireTakeBack() {
   };
 }
 
+var ledgerTimer;
 function wireLedger() {
+  clearTimeout(ledgerTimer);
+  ledgerTimer = setTimeout(function () {
+    if (S.at !== 'ledger') return;
+    if (document.hidden || document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || LEDG && LEDG.loading) { wireLedger(); return; }
+    loadLedger();
+  }, 15000);
   wireTakeBack();
+  wireOrder('ledger', drawLedger);
   var r = el('lreload');
   if (r) r.onclick = function () { LEDG = null; TBROWS = null; drawLedger(); };
   var s = el('lsrv');
@@ -2872,13 +2937,15 @@ function loadGalleryStaff(after) {
   Promise.all([read('/api/gallery/pending'), read('/api/public')]).then(function (pair) {
     if (!el('galgrid')) return;
     box = el('galgrid');
-    var pending = (pair[0] && pair[0].pending) || [];
-    var live = (pair[1] && pair[1].gallery) || [];
+    var pending = dateOrder((pair[0] && pair[0].pending) || [], 'gallery', function (g) { return g.at; });
+    var rawLive = (pair[1] && pair[1].gallery) || [];
+    var live = dateOrder(rawLive, 'gallery', function (g) { return g.at || rawLive.indexOf(g) + 1; });
     var waiting = pending.length;
     var out = '<div class="section-label">Gallery' +
       (waiting ? ' &middot; ' + waiting + ' waiting' : '') +
       (live.length ? (waiting ? ', ' : ' &middot; ') + live.length + ' live' : '') +
       '</div>';
+    out += orderControl('gallery', pending.length + live.length);
     out += '<p class="lede lede-gallery">Pending shots need Accept before they appear on /gallery or Play. Delete removes a pending or live shot. Anyone can Report; only staff Accept or Delete.</p>';
     if (!pending.length && !live.length) {
       out += '<div class="empty">Nothing in the gallery yet.</div>';
@@ -2921,6 +2988,7 @@ function loadGalleryStaff(after) {
       });
     }
     box.innerHTML = out;
+    wireOrder('gallery', loadGalleryStaff);
     each(box, '[data-galok]', function (b) {
       b.onclick = function () {
         var name = b.dataset.galok, words = 'Not accepted: ' + name + '.';
@@ -3123,11 +3191,11 @@ function inboxFocus(id, at) {
 }
 
 function drawInbox() {
-  var out = head();
+  var out = head() + orderControl('inbox', S.inbox.length);
   if (!S.inbox.length) {
     out += '<div class="empty">Nothing sent in yet.</div>';
   }
-  S.inbox.forEach(function (n) {
+  dateOrder(S.inbox, 'inbox', function (n) { return n.at; }).forEach(function (n) {
     // A report about a person and a call for help from the game (#414) say
     // what they are, rather than reading as a bug.
     var label = (n.kind === 'idea' || n.kind === 'report' || n.kind === 'help' ||
@@ -3144,6 +3212,13 @@ function drawInbox() {
           // rather than who sent it or where (#5505), so the row shows it.
           (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
+        (n.replies || []).map(function (r) {
+          return '<div class="d">' + esc(r.text) + '</div><div class="m">' + esc(r.by || 'Staff') + ' &middot; ' +
+            esc(new Date(r.at).toLocaleString()) + ' &middot; ' + esc(r.state) + '</div>';
+        }).join('') +
+        (/^\d{15,25}$/.test(String(n.discordId || '')) ? '<div class="acts"><button class="btn small" data-reply="' +
+          esc(n.id) + '">' + ((n.replies || []).length ? 'Reply again' : 'Reply via Discord') + '</button></div>' :
+          '<div class="m">No verified Discord recipient</div>') +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +
         '</div>' : '<div class="acts">' +
@@ -3155,6 +3230,22 @@ function drawInbox() {
 
   /* Each button names the report it acts on (#4421): a list of buttons that
      all say Delete tells a screen reader nothing about which. */
+  wireOrder('inbox', drawInbox);
+  each(el('page'), '[data-reply]', function (b) {
+    b.onclick = function () {
+      var reply = prompt('Reply privately via Discord. Enter up to 1500 characters.');
+      if (!reply || !reply.trim()) return;
+      b.disabled = true;
+      api('/api/inbox/reply', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:b.dataset.reply, reply:reply})}).then(function (r) {
+        return r.json().then(function (j) {
+          if (Array.isArray(j.inbox)) { S.inbox = j.inbox; drawInbox(); }
+          if (!r.ok) alert(j.error || 'Could not send the reply.');
+        });
+      }).catch(function () { alert('Delivery was not confirmed. Check Discord before retrying.'); })
+        .then(function () { b.disabled = false; });
+    };
+  });
   each(el('page'), '[data-dismiss]', function (b) {
     b.onclick = function () { inboxAct(b.dataset.dismiss, 'dismiss'); };
   });

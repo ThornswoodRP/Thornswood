@@ -5,7 +5,7 @@
       node site/tests/test-3164-hold-economy.js
 
   #3164, staff's view of what each hold gathers, crafts and trades. Patrick,
-  22 Oct 2026, on his report page: it is a staff page on the hub. Items have
+  22 Oct 2026, on his report page: it is an admin page on the hub. Items have
   no gold price here, so it counts pieces.
 
   Three halves, each the real code:
@@ -312,7 +312,7 @@ yes('no em dash in anything this change wrote',
 
 // ---- the hub page, by reading it ---------------------------------------------
 yes('the Hold economy page has its own address and is a staff page',
-    /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'staff'/.test(SERVER) &&
+    /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'admin'/.test(SERVER) &&
     /'\/economy':'economy'/.test(HUB));
 yes('it is in the hub\'s tabs, on its home cards and drawn by its own function',
     /keys:\['live','uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /card\('economy'\)/.test(HUB) &&
@@ -476,7 +476,9 @@ const asJson = { 'content-type': 'application/json' };
         !/"key"/.test(JSON.stringify(kept)) && kept.servers.main.at > 0);
 
     r = await ask('GET', '/api/economy', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('a Loremaster, staff, reads every server\'s count (' + r.status + ')',
+    yes('ordinary staff cannot read the admin economy page', r.status === 403);
+    r = await ask('GET', '/api/economy', { cookie: cookieFor(OWNER_ID, 'Owner') });
+    yes('the Owner reads every server\'s count (' + r.status + ')',
         r.status === 200 && r.json && r.json.keepDays === 30 &&
         r.json.servers.main.days[TODAY].riften.sold['iron ingot'] === 7 &&
         r.json.servers.main.names['iron ore'] === 'Iron Ore' && r.json.servers.dev.today === TODAY);
@@ -485,7 +487,7 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('GET', '/api/economy');
     yes('and nor can nobody at all (' + r.status + ')', r.status === 401);
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('the hub tells staff the Hold economy page is a staff page', r.json && r.json.level && r.json.level.economy === 'staff');
+    yes('the hub tells staff the Hold economy page is a staff page', r.json && r.json.level && r.json.level.economy === 'admin');
     r = await ask('GET', '/economy', {});
     yes('and /economy is the hub page, like the other hub addresses (' + r.status + ')',
         r.status === 200 && /<script src="\/hub\.js"><\/script>/.test(r.body));

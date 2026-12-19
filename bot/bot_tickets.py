@@ -1368,6 +1368,11 @@ class TicketTools(discord.ui.View):
     async def claim(self, interaction, button):
         await manage_ticket(interaction)
 
+    @discord.ui.button(label='Reopen ticket', style=discord.ButtonStyle.secondary,
+                       custom_id='thornswood:ticket:reopen')
+    async def reopen(self, interaction, button):
+        await manage_ticket(interaction, reopen=True)
+
     @discord.ui.button(label='Close ticket', style=discord.ButtonStyle.secondary,
                        custom_id='thornswood:close')
     async def close(self, interaction, button):

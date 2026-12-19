@@ -143,6 +143,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-shot.png': { orig: 'a-shot.png', by: 'Djinn', note: '', at: Date.now() },
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
+fs.writeFileSync(path.join(dir, 'data', 'inbox.json'), JSON.stringify([{ id: 'report-test', kind: 'bug', title: 'Test report', at: Date.now(), state: 'new', discordId: TESTER_ID }]));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
   { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
@@ -168,7 +169,9 @@ function stub() {
     // In the Discord with no role yet (#4878).
     member(process.env.TS_STUB_GUEST, 'Guest', [])
   ];
-  function answer(where) {
+  function answer(where, data) {
+    if (where === '/api/v10/users/@me/channels' && data.recipient_id === process.env.TS_STUB_TESTER) return { id: '828282828282828282' };
+    if (where === '/api/v10/channels/828282828282828282/messages' && data.content.includes('Staff response') && data.enforce_nonce && data.allowed_mentions.parse.length === 0) return { id: '818181818181818181' };
     // The startup check, the roles and the whole member list: the three the
     // site asks for with a bot token set.
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
@@ -189,11 +192,11 @@ function stub() {
     req.setTimeout = () => req;
     req.destroy = () => { };
     req.write = () => true;
-    req.end = () => {
+    req.end = (data) => {
       if (ended) return;
       ended = true;
       // GitHub is not asked here: the copy asks it at 127.0.0.1:1 (#5547).
-      const body = host === 'discord.com' ? answer(where) : null;
+      const body = host === 'discord.com' ? answer(where, data ? JSON.parse(data) : {}) : null;
       say((body ? 'STUBBED ' : 'OUTBOUND ') + host + where);
       setImmediate(() => {
         if (!body) { req.emit('error', new Error('the harness lets no request leave this machine')); return; }
@@ -289,6 +292,16 @@ const asJson = { 'content-type': 'application/json' };
     let r = await ask('GET', '/api/hello', { cookie: cookieFor(LORE_ID, 'Lore') });
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
+
+    r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
+    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && r.json.credits.includes('Tester'));
+    r = await ask('POST', '/api/gallery/submit?by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
+    yes('a web sender cannot claim another identity as the gallery credit', r.status === 400 && r.json.why === 'credit');
+    const reply = JSON.stringify({id:'report-test', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(LORE_ID, 'Lore') }, asJson), reply);
+    yes('ordinary staff cannot send an admin inbox reply', r.status === 403);
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(OWNER_ID, 'Owner') }, asJson), reply);
+    yes('admin reply records the stubbed Discord delivery receipt', r.status === 200 && r.json.inbox.find(x=>x.id === 'report-test').replies[0].messageId === '818181818181818181');
 
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });

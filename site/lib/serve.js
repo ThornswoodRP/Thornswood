@@ -51,7 +51,7 @@ const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bod
   crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
   streamFile, TYPES } = require('./http');
-const { LINKED, post } = require('./discord');
+const { LINKED, post, sendInboxReply } = require('./discord');
 const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
   ROSTER_HELD_FRESH_MS, slotsFor } = require('./roster');
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
@@ -348,7 +348,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -796,7 +796,7 @@ async function handle(req, res) {
 
   // Everything the front page needs and nothing that is anybody's business.
   if (route === '/api/public/status' && req.method === 'GET') {
-    return sendJson(res, 200, { status: { up: gameStatus.up, online: gameStatus.online, max: gameStatus.max || mostOnlineFallback(),
+    return sendJson(res, 200, { open: cfg.open, status: { up: gameStatus.up, online: gameStatus.online, max: gameStatus.max || mostOnlineFallback(),
       line: gameStatus.line, full: seatsFull(gameStatus) } });
   }
   if (route === '/api/public' && req.method === 'GET') {
@@ -931,8 +931,8 @@ async function handle(req, res) {
       by: reportLine(person ? w.name : o.by, 40),
       at: Date.now(),
       state: 'new',
-      from: person ? 'the public page, signed in' : 'the public page'
-    }, person ? { about: person.about, discordId: String(w.id) } : {}));
+      from: person || w.id ? 'the public page, signed in' : 'the public page'
+    }, person ? { about: person.about, discordId: String(w.id) } : (w.id && !w.lookupFailed ? { discordId: String(w.id) } : {})));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: REPORT_UNSAVED });
     }
@@ -1102,7 +1102,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {}));
+    }, problem || { discordId: accountOf(pid) || '' }));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1822,9 +1822,12 @@ async function handle(req, res) {
   function galleryCredits(id, name) {
     if (!id) return [];
     const row = jsonFile(LINKED, {})[id];
-    const roster = jsonFile(ROSTER, { who: {} }).who || {};
-    const ids = [...chars.doorIds(row, 'main'), ...chars.doorIds(row, 'dev')];
-    return [...new Set([name, ...ids.map((pid) => (roster[pid] || {}).name)]
+    const roster = jsonFile(ROSTER, { who: {} });
+    const names = ['main', 'dev'].flatMap((server) => {
+      const book = (roster.books || {})[server] || roster.who || {};
+      return chars.doorIds(row, server).map((pid) => (book[pid] || {}).name);
+    });
+    return [...new Set([name, ...names]
       .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
   }
 
@@ -2071,7 +2074,7 @@ async function handle(req, res) {
       if (srcset) already.srcset = srcset;
       if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt, at: (hit && Number(hit.at)) || Date.now() };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
@@ -3735,9 +3738,12 @@ async function handle(req, res) {
       const now = Date.now();
       const live = liveNow(srv, now);
       const linked = jsonFile(LINKED, {}) || {};
+      const sessions = sessionRows();
       live.people.forEach((p) => {
         const known = p.account ? linked[p.account] : null;
         p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+        const open = p.account ? openSessionOf(sessions, p.account, srv) : null;
+        p.sessionMinutes = open && Number(open.start) > 0 ? Math.max(0, Math.floor((now - Number(open.start)) / 60000)) : null;
       });
       const speaking = await voiceSpeakers(srv);
       const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
@@ -3811,10 +3817,6 @@ async function handle(req, res) {
     const staffHub = /^\/api\/staff\/(ban|unban|note|pk|unpk)$/.exec(p);
     if (staffHub && req.method === 'POST') {
       if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
-      // Undoing a PK is the admin role's alone (Patrick, 29 September).
-      if (staffHub[1] === 'unpk' && !w.admin) {
-        return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
-      }
       let o;
       try { o = await bodyObject(req, 8000); }
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
@@ -4058,6 +4060,39 @@ async function handle(req, res) {
       rows[at].noteAt = Date.now();
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (p === '/api/inbox/reply' && req.method === 'POST') {
+      let o;
+      try { o = await bodyObject(req, 4096); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      const id = String(o.id || ''), reply = String(o.reply || '').trim();
+      if (!id || !reply || reply.length > 1500) return sendJson(res, 400, { error: 'Enter a reply of up to 1500 characters.' });
+      const list = trimInbox(jsonFile(INBOX, []), Date.now());
+      const row = list.find((x) => x && x.id === id);
+      if (!row || !/^\d{15,25}$/.test(String(row.discordId || '')))
+        return sendJson(res, 400, { error: 'No verified Discord recipient for this report.' });
+      const history = Array.isArray(row.replies) ? row.replies : [];
+      if (history.some((r) => r.state === 'pending' && Date.now() - r.at < 60000))
+        return sendJson(res, 409, { error: 'A reply is already being sent. Check the existing reply first.' });
+      for (const previous of history) if (previous.state === 'pending') previous.state = 'unconfirmed';
+      if (history.length >= 50) return sendJson(res, 400, { error: 'Reply history limit reached.' });
+      const entry = { id: crypto.randomBytes(10).toString('hex'), text: reply, by: w.name || w.id, at: Date.now(), state: 'pending' };
+      row.replies = history.concat(entry);
+      if (!putJson(INBOX, list)) return sendJson(res, 500, { error: 'Could not record the reply.' });
+      let messageId = '', error = '';
+      try { messageId = await sendInboxReply(String(row.discordId), 'Thornswood staff reply to report ' + id + ':\n' + reply, entry.id); }
+      catch (e) { error = 'Discord did not confirm delivery. Check the DM before sending again.'; }
+      const current = trimInbox(jsonFile(INBOX, []), Date.now());
+      const savedRow = current.find((x) => x && x.id === id);
+      const saved = savedRow && Array.isArray(savedRow.replies) && savedRow.replies.find((r) => r.id === entry.id);
+      if (saved) {
+        saved.state = messageId ? 'sent' : 'unconfirmed';
+        if (messageId) saved.messageId = messageId;
+        if (!putJson(INBOX, current)) return sendJson(res, 500, { error: 'Could not record the delivery outcome. Check Discord before trying again.' });
+      }
+      modLog({ did: 'inboxreply', byId: w.id, byName: w.name || w.id, whoName: id });
+      return sendJson(res, error ? 502 : 200, { ok: !error, error, inbox: current });
     }
 
     if (p === '/api/inbox' && req.method === 'PUT') {
