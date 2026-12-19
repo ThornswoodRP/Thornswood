@@ -1,7 +1,7 @@
 // Audit-Temperature.js
 //
 // What every input to the temperature is actually worth, run through the real
-// needs block out of gamemode.js with the real tables installed in it.
+// needs block out of the gamemode (what game/gamemode builds) with the real tables installed in it.
 //
 // Patrick, 23 September, after an evening of it: "This temperature shit is not
 // working like at all with clothes, fire, water, wind, snow, indoors, nothing
@@ -18,16 +18,18 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
+// The gamemode as the server runs it: what the parts in game/gamemode build,
+// made in memory (#5348), or the one file GM names.
 const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+const src = (process.env.GM ? fs.readFileSync(process.env.GM, 'utf8')
+  : require('./gamemode-source.js').build(path.join(__dirname, '..', '..', 'game', 'gamemode'))).split(CR).join('');
 
 const A = '// ==== thornswood needs: hunger, thirst and exhaustion ====';
 const B = '// ==== end thornswood needs ====';
 const a = src.indexOf(A);
 const b = src.indexOf(B);
 if (a < 0 || b < 0) {
-  console.error('the needs block is not in gamemode.js');
+  console.error('the needs block is not in the gamemode');
   process.exitCode = 1;
   return;
 }
@@ -242,7 +244,7 @@ console.log('');
 
 // What the tables actually hold, since a table that resolved nothing looks
 // exactly like every input being worth zero.
-console.log('the tables inside gamemode.js:');
+console.log('the tables the gamemode reads:');
 console.log('  warmth  ' + Object.keys(WARMTH.items || {}).length + ' wearables');
 console.log('  weather ' + Object.keys(WEATHER.items || {}).length + ' records, ' +
             'middle wind ' + WEATHER.mid + ', windiest ' + WEATHER.most);
