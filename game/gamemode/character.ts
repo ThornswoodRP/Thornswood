@@ -1126,7 +1126,7 @@
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
-        The Office page (#1638), for anybody who holds an office or is staff
+        The Office tab (#1638), for anybody who holds an office or is staff
         (#2551), and left off for everybody else. The property block owns the offices, which
         are Discord roles on the account since #2551, so it needs only the
         actor and the profile; it never asks stateOf, which from inside
@@ -2588,6 +2588,11 @@
     var alchemy = g.__thornswoodAlchemy;
     if (alchemy && alchemy.arrival) {
       try { alchemy.arrival(actorId); } catch (e) { clog('alchemy at arrival threw for', actorId.toString(16) + ':', e); }
+    }
+    // And the map is shown the markers the character found (#9059).
+    var markers = g.__thornswoodMapMarkers;
+    if (markers && markers.arrival) {
+      try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
     }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory

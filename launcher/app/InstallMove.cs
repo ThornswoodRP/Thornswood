@@ -36,7 +36,8 @@ namespace Thornswood
         /// folder the install window would start on there (InstallPlace.
         /// StartRoot), or the first of "Thornswood (2)", "Thornswood (3)" and
         /// so on that is not there or is empty, so nothing already on that
-        /// drive is written over or mixed in.
+        /// drive is written over or mixed in. An empty one another account on
+        /// the PC made is passed over too (InstallRights, #4699).
         /// </summary>
         public static string Target(string drive)
         {
@@ -54,6 +55,7 @@ namespace Thornswood
         {
             if (File.Exists(dir)) return false;
             if (!Directory.Exists(dir)) return true;
+            if (!InstallRights.Ours(dir)) return false;
             using (IEnumerator<string> e = Directory.EnumerateFileSystemEntries(dir).GetEnumerator()) return !e.MoveNext();
         }
 
@@ -79,10 +81,13 @@ namespace Thornswood
             string from = Paths.Root.TrimEnd('\\');
             to = Path.GetFullPath(to).TrimEnd('\\');
             if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) throw new InstallStop("Thornswood is already in " + to + ".");
-            if (!Free(to)) throw new InstallStop(to + " has files in it now, so Thornswood was not moved there. Press Scan, then Fix, and it picks a folder of its own.");
+            if (!Free(to)) throw new InstallStop(to + " has files in it now, or another account on this PC made it, so Thornswood was not moved there. Press Scan, then Fix, and it picks a folder of its own.");
 
             say("Moving Thornswood from " + from + " to " + to + ", on the drive Vortex uses.");
-            Directory.CreateDirectory(to);
+            // Made so that only this account, the system and administrators
+            // can change what is in it, as the install window makes it (#4699).
+            if (!InstallRights.Make(to))
+                throw new InstallStop(to + " was made by another account on this PC a moment ago, so Thornswood was not moved there. Press Scan, then Fix, and it picks a folder of its own.");
             try
             {
                 CopyOver(from, to, say);

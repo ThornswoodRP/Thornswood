@@ -75,8 +75,9 @@ yes('no workflow runs a pull request on the VPS, and no other on pull_request_ta
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms and the queued merge\'s content checks (#3683, #5292, #5293, #6879)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]\n/.test(rj));
+yes('Build check result needs the ordinary checks and the queued content checks, and waits for the queue\'s map (#5961, #6879)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, map, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
+yes('  and never reads the map job\'s result: a map lost costs no merge (#5961)', !/needs\.map\./.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
 // On the queue's run it also reads whether the pull request was held after
 // it entered the queue (#7111), and whether a Claude branch that changes the
@@ -106,7 +107,8 @@ for (const [what, t] of [['main\'s build', build], ['the pull request build', pr
   const rest = at < 0 ? '' : t.slice(at + '\n  gate:\n'.length);
   const end = rest.search(/\n  \S/);
   const g = end < 0 ? rest : rest.slice(0, end + 1);
-  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows runner', /\n    runs-on: windows-latest\n/.test(g) && !/self-hosted/.test(code(g)));
+  // windows-2022, where the trace sees node's stats (#5961, #5183).
+  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows Server 2022 runner', /\n    runs-on: windows-2022\n/.test(g) && !/self-hosted/.test(code(g)));
   // How many is the pick job's SHARES (#5183), handed on as its output.
   const p = t.indexOf('\n  pick:\n');
   const pick = p < 0 || p > at ? '' : t.slice(p, at);

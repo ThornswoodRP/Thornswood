@@ -9,6 +9,8 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825 -Reorder'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live -KeepWorldMove'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live -KeepWorldMove -Insert ccBGSSSE001-Fish.esm'
 
   With no -ProfileId the bot loads the character with the most in its
   record (#5953): Restore-Server.ps1 lists the restored world's living
@@ -63,6 +65,25 @@
        wrong plugin and fail it. LOAD ORDER CHECK PASSED says which moved.
        Ids the gamemode keeps in its own properties are not checked here
        (#6245).
+    7c. With -KeepWorldMove instead, the keep-the-world move itself
+       (docs\LOAD-ORDER-MOVE.md): node is stopped, the Skyrim.ccc plugins
+       records\creation-plugins.json names go into the order where the game
+       loads them (the one rule, ServerOrder.ps1 -Insert), each read from
+       the restored copy's plugins folder, beside its Skyrim.esm. One the
+       copy does not hold is copied there, with the archive of the same
+       name, from the box's store of the game's own files
+       (C:\Thornswood-GameData\Creation, which Send-GameArchives.ps1 fills
+       from Patrick's PC), after each is held to its record: the plugin to
+       records\creation-plugins.json's sha256, or records\skyrim-files.json's
+       sha1 while only -Insert names it, and the archive to that sha1. A
+       store without them stops the run, saying so. Only the restored copy
+       gets them, never a server folder; scripts\deploy\Test-WorldByPlugin.js reads
+       the restored world and private folder against the order before and
+       after, and has to end KEEP-THE-WORLD CHECK PASSED; then node starts
+       on the new order and the bot checks the character again, as in 7b.
+       -Insert names the plugins instead of the record, comma apart in
+       Skyrim.ccc's order, so the move is rehearsed on main before the pull
+       request that puts them in the records lands (that merge moves dev).
     8. node is stopped with its tree and both folders are deleted, whatever
        happened above: the unpacked backup holds the bot token and the site
        keys. The end of the server's own log is printed first.
@@ -89,6 +110,8 @@ param(
   [string]$Work = 'C:\Thornswood-Rehearsal-Work',
   [int]$ListenMinutes = 5,
   [switch]$Reorder,
+  [switch]$KeepWorldMove,
+  [string]$Insert = '',
   [string]$Out = '',
   [switch]$NoPause
 )
@@ -99,6 +122,11 @@ $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 # The one rule for the server's load order (#4688), which -Reorder's change
 # is made by (Set-RehearsalOrder, #6313).
 . (Join-Path $Repo 'scripts\deploy\ServerOrder.ps1')
+# The box's store of the game's own files ($ThornswoodGameArchiveStore and
+# its $ThornswoodCreationFolder), where -KeepWorldMove takes a Skyrim.ccc
+# plugin the restored copy does not hold, and the checks it holds each to.
+. (Join-Path $Repo 'scripts\mods\OnBox.ps1')
+. (Join-Path $Repo 'scripts\mods\CreationPlugins.ps1')
 $Mark = '.thornswood-rehearsal'
 $ServerRoots = @{ live = 'C:\Thornswood-Server'; dev = 'C:\Thornswood-Server-Dev' }
 $Source = $ServerRoots[$Which]
@@ -253,10 +281,79 @@ function Set-RehearsalOrder([string]$Folder, [string]$Name) {
   return ('REORDERED {0} from slot 0x{1:x2} to 0x{2:x2}' -f $Name, (Get-ThornswoodFullIndex $names $isLight $Name), (Get-ThornswoodFullIndex $o.Order $isLight $Name))
 }
 
+# -KeepWorldMove's load order change (docs\LOAD-ORDER-MOVE.md), by the same
+# rule: the Skyrim.ccc plugins records\creation-plugins.json names go in where
+# the game loads them, from the folder's own plugins folder, the one its
+# Skyrim.esm is in. One that folder does not hold comes from the box's store
+# of the game's own files with its archive, each checked there and again
+# once copied (CreationPlugins.ps1), into the folder and never anywhere
+# else: a plugins folder outside it (a server's) stops the run. The settings
+# from before stay as server-settings.json.before-reorder for the world
+# check. Returns what was placed and the moved plugins, one line each.
+function Set-RehearsalMove([string]$Folder) {
+  if ($Insert) {
+    $creation = @($Insert -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($n in $creation) { if ($n -notmatch '^cc[a-z]{3}sse\d{3}-[A-Za-z0-9_-]+\.es[ml]$') { Fail ($n + ' is not a Creation Club plugin''s name.') } }
+  } else {
+    $creation = @(Read-ThornswoodCreationPlugins $Repo | ForEach-Object { $_.Name })
+  }
+  if (-not $creation.Count) { Fail 'records\creation-plugins.json names no plugin and -Insert none, so there is no move to rehearse.' }
+  $file = Join-Path $Folder 'server-settings.json'
+  $s = [IO.File]::ReadAllText($file) -replace '^\uFEFF', '' | ConvertFrom-Json
+  $entries = @($s.loadOrder | ForEach-Object { [string]$_ })
+  $dataDir = if ($s.dataDir) { [string]$s.dataDir } else { 'data' }
+  $names = @(); $byName = @{}; $kinds = @{}
+  $pathOf = { param($e) if ([IO.Path]::IsPathRooted($e)) { $e } else { Join-Path (Join-Path $Folder $dataDir) $e } }
+  foreach ($e in $entries) {
+    $n = @($e -split '[\\/]')[-1]
+    $names += $n
+    $byName[$n.ToLowerInvariant()] = $e
+    $kinds[$n] = Get-ThornswoodPluginKind (& $pathOf $e)
+  }
+  $new = @($creation | Where-Object { -not $byName.ContainsKey($_.ToLowerInvariant()) })
+  if (-not $new.Count) { Fail ('the server already loads ' + ($creation -join ', ') + ', so there is no move to rehearse.') }
+  # Where the copy keeps its plugins: beside its Skyrim.esm, and an entry for
+  # a new one is written the way that one's is (Restore-Server.ps1 points
+  # every entry at the copy's own plugins folder).
+  $sky = $byName['skyrim.esm']
+  if (-not $sky) { Fail ($file + '''s loadOrder names no Skyrim.esm, so there is no telling where the copy keeps its plugins.') }
+  $skyPath = & $pathOf $sky
+  $pluginDir = [IO.Path]::GetFullPath((Split-Path -Parent $skyPath))
+  # The separator this machine's paths use: the harness runs this on Linux.
+  $sep = [IO.Path]::DirectorySeparatorChar
+  $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\', '/') + $sep
+  if (-not ($pluginDir.TrimEnd('\', '/') + $sep).StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) {
+    Fail ('the copy''s Skyrim.esm is in ' + $pluginDir + ', outside ' + $Folder + ', so a plugin put beside it would go into a server''s folder. Nothing was copied.')
+  }
+  $entryOf = { param($n) if ([IO.Path]::IsPathRooted($sky)) { $sky.Substring(0, $sky.Length - 'Skyrim.esm'.Length) + $n } else { $n } }
+  $placed = @()
+  foreach ($n in $new) {
+    $f = Join-Path $pluginDir $n
+    if (-not (Test-Path -LiteralPath $f)) {
+      $store = Join-Path $ThornswoodGameArchiveStore $ThornswoodCreationFolder
+      try { $placed += @(Copy-ThornswoodCreationFiles @(Get-ThornswoodCreationFiles $Repo @($n)) $store $pluginDir) }
+      catch { Fail ($n + ' is not in the restored copy''s ' + $pluginDir + ': ' + ($_.Exception.Message -replace '^STOP\. ', '')) }
+    }
+    $kinds[$n] = Get-ThornswoodPluginKind $f
+    $byName[$n.ToLowerInvariant()] = & $entryOf $n
+  }
+  $o = Get-ThornswoodServerOrder (@($names) + $new) (@($creation) + '_ResourcePack.esl') $kinds $names $creation
+  $went = (@(@($o.InsertedFull) + @($o.InsertedLight)) | Sort-Object) -join '|'
+  if ($went -ne ((@($new) | Sort-Object) -join '|') -or @($o.Removed).Count -or @($o.NewFullMasters).Count -or @($o.LightOutOfPlace).Count) {
+    Fail ('the rule did not put ' + ($new -join ', ') + ' in where the game loads it (inserted ' + (@(@($o.InsertedFull) + @($o.InsertedLight)) -join ', ') + '; removed ' + (@($o.Removed) -join ', ') + ').')
+  }
+  [IO.File]::Copy($file, ($file + '.before-reorder'), $false)
+  $s.loadOrder = [string[]]@($o.Order | ForEach-Object { $byName[$_.ToLowerInvariant()] })
+  [IO.File]::WriteAllText($file, ($s | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
+  return @(@($placed) + @($o.Moved | ForEach-Object { 'MOVED {0} {1} 0x{2:x2} to 0x{3:x2}' -f $_.Name, $(if ($_.Light) { 'light' } else { 'full' }), $_.From, $_.To }))
+}
+
 $result = 1
 $moved = ''
 try {
   if ($ServerRoots.Values -contains $Root.TrimEnd('\') -or $ServerRoots.Values -contains $Work.TrimEnd('\')) { Fail ('-Root and -Work are never a server folder.') }
+  if ($Reorder -and $KeepWorldMove) { Fail '-Reorder and -KeepWorldMove are two load order changes; rehearse one at a time.' }
+  if ($Insert -and -not $KeepWorldMove) { Fail '-Insert names the plugins of a -KeepWorldMove, so it goes with -KeepWorldMove.' }
   $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
   if (-not $nodeExe) { Fail 'node is not on PATH here.' }
   $check = Join-Path $Repo 'scripts\bot\Check-Character.js'
@@ -356,6 +453,33 @@ try {
     if (-not $changed.Count) { Fail ('no plugin character ' + $ProfileId + '''s ids name moved, so the check after the change proved nothing about ids by plugin. Run it with a character that carries items from a plugin after the one that moved.') }
     $moved = $changed -join ', '
     Say ('  LOAD ORDER CHECK PASSED: the character loaded the same with ' + $moved)
+  }
+  if ($KeepWorldMove) {
+    Step '7c. the keep-the-world move: the world check, the new order, and the same check again'
+    Stop-Rehearsal
+    $script:Server = $null
+    Set-RehearsalMove $Root | ForEach-Object { Say ('  ' + $_) }
+    . (Join-Path $Repo 'scripts\deploy\World.ps1')
+    $w = Open-ThornswoodWorld $Root ('move-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    if ($w.Stop) { Fail ('the restored world could not be read for the world check: ' + $w.Stop) }
+    $settings = Join-Path $Root 'server-settings.json'
+    $cfg = [IO.File]::ReadAllText($settings) -replace '^\uFEFF', '' | ConvertFrom-Json
+    $dataDir = Join-Path $Root $(if ($cfg.dataDir) { [string]$cfg.dataDir } else { 'data' })
+    $forget = @(@($cfg.forgetPlugins) | Where-Object { $_ } | ForEach-Object { '--forget'; [string]$_ })
+    $said = @(& $nodeExe (Join-Path $Repo 'scripts\deploy\Test-WorldByPlugin.js') --was ($settings + '.before-reorder') --now $settings --forms $w.Forms --private (Join-Path $Root 'private') --data $dataDir @forget 2>&1 | ForEach-Object { "$_" })
+    $rc = $LASTEXITCODE
+    $said | ForEach-Object { Say ('  ' + $_) }
+    if ($rc -ne 0 -or -not @($said | Where-Object { $_ -like 'KEEP-THE-WORLD CHECK PASSED*' }).Count) { Fail 'Test-WorldByPlugin.js did not end KEEP-THE-WORLD CHECK PASSED: the world keeps a form that would not follow its plugin.' }
+    Start-Rehearsal -Own
+    $json2 = Join-Path $Work 'character-check-moved.json'
+    Invoke-Check $json2
+    $a = (Get-Content -LiteralPath $json -Raw | ConvertFrom-Json).plugins
+    $b = (Get-Content -LiteralPath $json2 -Raw | ConvertFrom-Json).plugins
+    $changed = @()
+    if ($a) { foreach ($n in $a.PSObject.Properties.Name) { if ($b -and [string]$b.$n -ne [string]$a.$n) { $changed += ($n + ' ' + $a.$n + ' to ' + $b.$n) } } }
+    if (-not $changed.Count) { Fail ('no plugin character ' + $ProfileId + '''s ids name moved, so the check after the move proved nothing. Run it with a character that carries items from a plugin after the five masters.') }
+    $moved = $changed -join ', '
+    Say ('  KEEP-THE-WORLD MOVE PASSED: the character loaded the same with ' + $moved)
   }
   $result = 0
 }

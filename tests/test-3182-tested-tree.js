@@ -385,13 +385,13 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // The gate's reports are what a build keeps (#5295, public since 30 Oct
   // 2026): the Windows shares', the Linux shares' (#5293) and the merged
   // one; and the content build the pick laid, handed to the shares for a
-  // day so they lay the same one and hold no token (#5191, stage 4); and on
-  // the merge queue's run the box's build of the queued merge, handed to its
-  // content checks for a day the same way (#6879). The
-  // note is never one (#3399).
+  // day so they lay the same one and hold no token (#5191, stage 4); the
+  // queue's map and traces (#5961); and the queue's content build (#6879).
+  // The note is never an artifact (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
-  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' || n === 'content-queued');
-  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queued merge\'s, and the note is never one (#3399, #5295, #5191, #6879)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
+  const onlyReports = (y, queued = false) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' ||
+    n === 'gate-map-base' || n === 'gate-trace-${{ matrix.shard }}' || n === 'gate-map' || (queued && n === 'content-queued'));
+  yes('build artifacts are the gate reports, content builds and gate maps, never the tested tree note', onlyReports(build) && onlyReports(pr, true) && uploads(build).length === 7 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));

@@ -77,6 +77,8 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $Here '..\vps\Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 # Text from the repo goes in with CRLF line endings on every machine, as every
 # release has carried it (ShippedBytes.ps1, #2903).
 . (Join-Path $Here 'ShippedBytes.ps1')
@@ -201,11 +203,17 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
 # otherwise stay in the game folder Ship packs from, and every release would
 # keep it on every install. The game's browser has no H.264, so the .mp4 copy
 # of the loop never played and is no longer copied (#4732).
+#
+# Only pictures and video: the Esc menu's page is
+# thornswood-menu.js (#9168), and taking every thornswood-menu.* file took
+# it out of build-1.3.214, so Escape never found its menu on Dev.
 function Remove-RetiredMenuArt([string]$UiDir, [string[]]$Keep) {
   $out = New-Object System.Collections.Generic.List[string]
+  $artKinds = @('.mp4', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif')
   if (-not (Test-Path -LiteralPath $UiDir -PathType Container)) { return @($out) }
   foreach ($s in @(Get-ChildItem -LiteralPath $UiDir -File -Filter 'thornswood-menu.*' -EA SilentlyContinue)) {
     if ($Keep -contains $s.Name) { continue }
+    if ($artKinds -notcontains $s.Extension.ToLowerInvariant()) { continue }
     Remove-Item -LiteralPath $s.FullName -Force
     $out.Add($s.FullName)
   }
@@ -663,8 +671,8 @@ if (Test-Path 'C:\Thornswood-Server\server.log') {
   Get-Content 'C:\Thornswood-Server\server.log' -Tail 12
 }
 '@
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
-  $out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $remote
+  $out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" $farLine } 2>&1
   $out | ForEach-Object { Note $_ }
 }
 

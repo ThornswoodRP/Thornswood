@@ -428,7 +428,7 @@
     holder owed moves here, beside the claims rather than inside one,
     because a claim can end or be written again and a debt is a person's.
     The drop box pays it (boxPutGold) and so does a steward's Rent paid
-    (rentPaid), and the steward sees it at the door on the Office page.
+    (rentPaid), and the steward sees it at the door on the Office tab.
 
     Rebuilt row by row the way the claims are: a row that is not a debt is
     dropped and counted.
@@ -620,7 +620,7 @@
     (__thornswoodOffices), this block keeps only which character of the
     account holds it (below), and officeOf is the one place anything asks.
     The seat each hold's Jarl had in law.json (#2508), the hold chosen on the
-    Office page (#2476), the stewards in property.json and the guards in
+    Office tab (#2476), the stewards in property.json and the guards in
     law.json are gone; a law.json or property.json written before still
     carries them, nothing reads them, and the next write leaves them out.
 
@@ -631,7 +631,7 @@
     (law.held: office and hold, then account, to { pid, name, at }). Only
     that character acts in the office; every other character on the
     account is ordinary. The character is set in the game, never typed:
-      - the Jarl names a character on the Office page (officeCmd), and the
+      - the Jarl names a character on the Office tab (officeCmd), and the
         site sets the role on that character's account;
       - a role given anywhere else (the bot's office panel, staff) names
         only an account, and its holder presses Hold it on the character
@@ -795,7 +795,7 @@
 
     WHO IS A GUARD. Patrick, 15 October (#2551): a guard holds that hold's
     "Guard of <Hold>" Discord role, which the hold's Jarl gives and takes,
-    from the bot's office panel or the Office page of K (officeCmd). The role
+    from the bot's office panel or the Office tab of the Esc menu (officeCmd). The role
     is the one truth, so the register keeps no guards (it did from #502 to
     #2551); isGuard reads the role through officesOfProfile.
 
@@ -1434,7 +1434,7 @@
 
   /*
     THE DOOR THEY ARE AT, written on them with the ground it stands on: what
-    /claim, the lock key and the Office page read back (here, groundHere).
+    /claim, the lock key and the Office tab read back (here, groundHere).
     Opening a door writes it, and so does standing at one and looking at it
     (lookedAtDoor), which is the only way it is written from the outside.
 
@@ -1933,7 +1933,7 @@
 
   /*
     A STEWARD GRANTS A BUILDING (#6894). At the door of a building nobody
-    holds in their own hold, the Office page of K lists who is in the world
+    holds in their own hold, the Office tab of the Esc menu lists who is in the world
     with Grant beside each, which sends /office grant <profile>. The
     building is claimed for that person as their own claim would claim it:
     a new deed number, the deed and the master key in their pack, the ground
@@ -1959,7 +1959,7 @@
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
+      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -2407,10 +2407,18 @@
     '965b3:Skyrim.esm': 2
   };
 
+  /*
+    A site issued after the set frozen at build-1.3.138 carries its code
+    straight after its name (BUILDING_CODE, #8931): 591 of those sites are
+    gates the plugins never named, so name, hold and number would not tell
+    them apart. It sits where the builder used to write it into the name
+    itself, so the labels of keys already cut are what they were.
+  */
   /** The building as a key, a mold and a deed name it: unique, see above. */
   function placeOf(building) {
     var hold = holdOfBuilding(building);
     var place = nameOf(building);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_CODE, building)) { place += ', site ' + BUILDING_CODE[building]; }
     // The shipped town gate titles already name the town. Preserve the
     // wording on their keys when the hold table starts mapping them.
     var townGate = building === 'gate:whiterun-main' || building === 'gate:riften-main';
@@ -4613,7 +4621,7 @@
     RENT HANDED TO A STEWARD IN PERSON (#3895, Patrick, 27 Oct: A, a Rent
     paid button). The gold changes hands between two people, as the rent
     comment above says it does; the steward then presses Rent paid beside
-    the tenant on the Office page, and this counts it. What they owe from
+    the tenant on the Office tab, and this counts it. What they owe from
     before goes first, then what is owed now. It never moves the rent clock
     (#3891): the next rent falls due when it would have. It goes in the
     building's hold's drop box record beside the box's own payments, and a
@@ -4671,13 +4679,13 @@
     /rent -               a steward waives it
     /rent paid <pid> <n>  a steward was handed n gold of it in person (#3895)
 
-    Sent by Set rent, No rent and Rent paid on the Office page of the K panel (#1638),
+    Sent by Set rent, No rent and Rent paid on the Office tab of the Esc menu (#1638),
     never typed; the page shows a steward what is owed at the door they just
     opened. See officeView. Only a steward of the building's hold sets or
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office page of K within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId);
@@ -5905,7 +5913,7 @@
       - Falkreath, Morthal and Winterhold have NPCs in Tamriel, and Dawnstar
         is an open town, so those four stay Tamriel.
     A steward standing where a board should be and pressing Move it here on
-    the Office page still moves it anywhere in one press: moveBoard records
+    the Office tab still moves it anywhere in one press: moveBoard records
     the cell or worldspace, the point and the facing where they stand.
 
     EACH SPOT OUTSIDE TAMRIEL CARRIES AN ANCHOR (#2516, 15 Oct). The server
@@ -6399,7 +6407,7 @@
 
   /*
     A steward moves a hold's board to where they stand. Move it here, beside
-    each board on the Office page of the K panel, sends /board move <hold>
+    each board on the Office tab of the Esc menu, sends /board move <hold>
     (#1638); nobody types it. Only that hold's board (#2551): a steward is the
     Steward of one hold, so they move its board and no other, and its Jarl
     keeps the hold too.
@@ -7585,7 +7593,7 @@
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office page of K, standing where you want it.');
+        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile);
@@ -9496,10 +9504,10 @@
       }
       return claimAway(parts, actorId, profileId, toProfile);
     }
-    // A Jarl gives or takes an office of their hold (#2551): the Office page sends it.
+    // A Jarl gives or takes an office of their hold (#2551): the Office tab sends it.
     if (word === '/office') { return officeCmd(parts, actorId, profileId, toProfile, cmd); }
     if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }
-    // The world's card on the Office page, for staff (#513): the world stage block answers it.
+    // The world's card on the Office tab, for staff (#513): the world stage block answers it.
     if (word === '/world') {
       var worldStage = g['__thornswoodWorldStage'];
       if (worldStage && typeof worldStage.command === 'function') {
@@ -9510,7 +9518,7 @@
     }
     if (word === '/dropbox') { return dropboxCmd(parts, actorId, profileId, toProfile); }
     if (word === '/rent') { return rentCmd(parts, actorId, profileId, toProfile, cmd); }
-    // The company's terms card on the Office page, for staff (#512, #2695): the company terms block answers it.
+    // The company's terms card on the Office tab, for staff (#512, #2695): the company terms block answers it.
     if (word === '/companyterms') {
       var companyTerms = g['__thornswoodCompany'];
       if (companyTerms && typeof companyTerms.command === 'function') {
@@ -9559,7 +9567,7 @@
         /office hold <office> <hold>                    this character holds an office
                                                         its account's role gives
 
-    Sent by the Office page of K, never typed (Patrick, 4 Oct: no chat
+    Sent by the Office tab of the Esc menu, never typed (Patrick, 4 Oct: no chat
     commands for what people do): Name beside a person in the world, Remove
     beside a holder, and Hold it here beside an office the account holds.
     Patrick, 15 October: that hold's Jarl gives and takes its Court, Steward
@@ -9580,7 +9588,7 @@
 
     HOLDING IT HERE. A role given in Discord (the bot's panel, or staff for a
     Jarl) names an account and no character, so its holder chooses: the
-    Office page offers it on each of the account's characters, and pressing
+    Office tab offers it on each of the account's characters, and pressing
     Hold it here makes this one the one that holds it, moving it off another.
 
     NOTHING IS RETRIED. A change the site or Discord refused is said to the
@@ -9598,7 +9606,7 @@
   function officeDoes(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
     if (office === 'jarl') {
-      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office page of K, ' +
+      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office tab of the Esc menu, ' +
              'keep it as its steward, and take anything out of its drop box.';
     }
     if (office === 'court') {
@@ -9628,7 +9636,7 @@
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office page of K.');
+      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -9667,7 +9675,7 @@
     var arg = String((parts && parts[3]) || '').trim();
     if (!Object.prototype.hasOwnProperty.call(OFFICE_GIVEN, office) ||
         !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on the Office page of K.');
+      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on the Office tab of the Esc menu.');
       return true;
     }
     var town = HOLD_TOWN[hold];
@@ -9681,7 +9689,7 @@
     var take = arg.charAt(0) === '-';
     var pid = Number(take ? arg.slice(1) : arg) || 0;
     if (!(pid > 0) || Math.floor(pid) !== pid) {
-      toProfile(profileId, 'Pick somebody on the Office page of K.');
+      toProfile(profileId, 'Pick somebody on the Office tab of the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -9748,7 +9756,7 @@
   }
 
   /*
-    The Office page again (#1638): the K panel of whoever pressed, and of the
+    The Office tab again (#1638): the K panel of whoever pressed, and of the
     person an office was given or taken from, when they are in the world, so
     the page in front of each of them says what is true now.
   */

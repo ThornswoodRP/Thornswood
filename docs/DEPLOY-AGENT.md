@@ -367,7 +367,7 @@ a copy of dev that nobody plays on:
    server's lines about its NPCs and traders), **jail** (the bot is a Guard of Falkreath: the copy's door has
    no site, so the pass writes the role into the copy's own
    `private\allowed.json` the way the site's answer lands, and the bot
-   takes the office over the relay as the Office page does; it goes through
+   takes the office over the relay as the Office tab does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
    cell's lock, and Unlock, Lock and Unlock again are each answered,
    written to `private\law.json` and followed by the line at the door),
@@ -570,14 +570,16 @@ one drops it from the queue.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.
-- The ask comes from the merge queue's run of `build-pr.yml` when its pick
-  left content checks out (`left=content`, a change to a content input):
-  the job "queue-content" asks with `Get-ContentBuild.ps1 -Queued <commit>
-  -Ask`, waits for the agent's word on that Deployment, takes the draft only
-  when its record says `queued` and `limited`, and every content check runs
-  over it. "Build check result" needs them, so a red one drops the pull
-  request from the queue (`scripts/dev/Build-PrWorkflow.js`, THE QUEUED
-  MERGE'S CONTENT CHECKS).
+- When the pick leaves content checks out (`left=content`), it reads the
+  queued commit's content key with read-only permissions. Jobs in the
+  reviewed workflow with Contents write list and fetch the draft assets
+  without checking out code or opening the zip. A separate job with
+  Deployments write asks for the merge-group event's exact commit when no
+  whole draft exists, and runs only main's `Wait-Deployment.ps1` to wait for
+  that Deployment. The content pick and shares have read-only permissions:
+  they verify the input key against their own queued commit, require a
+  queued, limited build, and check the file hashes before laying it.
+  "Build check result" stays red if the build or a content check fails.
 
 ## Release news
 

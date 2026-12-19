@@ -12,7 +12,7 @@
 // file used to drive putIn, the answer to mp.onPutItem for a container a
 // steward had marked as a hold's box: only gold went in, and it was counted
 // onto the hold's ledger. The drop box on the board is the only box now, and
-// tests/test-2298-dropbox.js drives it, rent first included. What is left
+// game/tests/test-2298-dropbox.js drives it, rent first included. What is left
 // here checks the put hook answers for no container, and drives posting and
 // taking at a board.
 //

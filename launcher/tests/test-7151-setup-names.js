@@ -28,7 +28,6 @@ yes('install location recovery tells you to reopen Thornswood Setup',
 yes('the close and downgrade directions name the installed program Thornswood',
   names.get('LauncherName') === 'Thornswood' && copy(window).includes('press Close to open Thornswood.') &&
   copy(steps).includes('Open Thornswood and press Downgrade') &&
-  copy(window).includes('Thornswood opens by itself when it is done.') &&
   copy(steps).includes('Next, in Thornswood:') && copy(steps).includes('Opening Thornswood now.'));
 yes('the missing Steam copy direction names the program to reopen',
   copy(place).includes('then open Thornswood again.') && place.includes('then open {LauncherName} again.'));

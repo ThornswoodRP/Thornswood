@@ -12,14 +12,18 @@
   tests\test-2899-run-on-box.ps1 runs the same text under PowerShell 7, as
   the box does, against a stand-in folder.
 
-  Besides the functions it sets six variables: $ThornswoodGameArchiveStore,
+  Besides the functions it sets seven variables: $ThornswoodGameArchiveStore,
   the box's folder of Skyrim's own archives, $ThornswoodGameArchives, the
-  archives in it, and $ThornswoodScriptPack, the script pack beside them; and
+  archives in it, $ThornswoodScriptPack, the script pack beside them, and
+  $ThornswoodCreationFolder, the folder in it of the Skyrim.ccc plugins a
+  load order move puts in (docs\LOAD-ORDER-MOVE.md); and
   for the limited run $ThornswoodLimitedTask, its task's name,
   $ThornswoodLimitedMinutes, its time limit, and $ThornswoodLimitedNeverReach,
   what its fail-safe reads besides the services' own list.
   Dot-sourced by Run-OnBox.ps1 and Send-GameArchives.ps1 in scripts\mods,
-  Backup-Server.ps1 in scripts\vps and LastPluginOnBox.ps1 in scripts\deploy.
+  Backup-Server.ps1 and Rehearse-OnBox.ps1 in scripts\vps, and
+  LastPluginOnBox.ps1, Deploy-DevGamemode.ps1 and Deploy-Server.ps1 in
+  scripts\deploy.
 
   The keeper's folder is the one way a script here lands files on the box or
   makes them there to bring back (#3035): Open-ThornswoodOnBoxFolder and
@@ -56,6 +60,15 @@ $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'S
 # missing. Each run links it into its data folder beside the archives, where
 # scripts\dev\Audit-PapyrusEvents.py reads it in their place.
 $ThornswoodScriptPack = 'papyrus-scripts.zip'
+# And the Skyrim.ccc plugins records\creation-plugins.json names, each with
+# the archive of the same name (docs\LOAD-ORDER-MOVE.md): Send-GameArchives.ps1
+# puts them in this folder of the store, held to records\skyrim-files.json
+# like the archives. A folder of their own, so a run's data folder, which
+# links every archive at the top of the store, links these only when the
+# order it is given names them (below), and a server whose plugins folder
+# already holds one never meets a second of the same name. The deploys that
+# move a server's order take them from here (CreationPlugins.ps1).
+$ThornswoodCreationFolder = 'Creation'
 
 # Text for the box: makes a file readable, and linkable, and nothing more to
 # everyone but SYSTEM. A run reaches the archives through hard links, which
@@ -518,6 +531,23 @@ if (Test-Path -LiteralPath `$storeStrings) {
   }
 }
 if (`$linkedStrings) { 'strings   ' + `$linkedStrings + ' loose string table(s) from ' + `$storeStrings + ', linked, read only' }
+# The Skyrim.ccc plugins the recorded order names that neither the server
+# nor the collection's store holds (docs\LOAD-ORDER-MOVE.md), each with its
+# archive, from the store's own folder of them: the content build of the
+# commit that names one runs before any server loads it.
+`$storeCreation = Join-Path `$store '$ThornswoodCreationFolder'
+`$linkedCreation = @()
+if (`$$fromRecord -and (Test-Path -LiteralPath `$storeCreation)) {
+  `$stems = @(@($orderText) | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension(`$_).ToLowerInvariant() })
+  foreach (`$f in @(Get-ChildItem -LiteralPath `$storeCreation -File)) {
+    if (`$stems -notcontains [IO.Path]::GetFileNameWithoutExtension(`$f.Name).ToLowerInvariant()) { continue }
+    `$at = Join-Path `$data `$f.Name
+    if (Test-Path -LiteralPath `$at) { continue }
+    `$null = New-Item -ItemType HardLink -Path `$at -Value `$f.FullName
+    `$linkedCreation += `$f.Name
+  }
+}
+if (`$linkedCreation.Count) { 'creation  ' + (`$linkedCreation -join ', ') + ' from ' + `$storeCreation + ', linked, read only' }
 `$pluginList = Join-Path `$run 'plugins.txt'
 `$orderSettings = Join-Path `$run 'server-settings.json'
 `$orderFrom = '$ServerRoot\server-settings.json'
@@ -526,7 +556,7 @@ if (`$$fromRecord) {
   `$names = @(@($orderText) | Where-Object { `$unmade -notcontains `$_.ToLowerInvariant() })
   if (`$unmade.Count) { 'unmade    ' + (`$unmade -join ', ') + ': not in this commit yet, so left out of ' + `$orderFrom }
   `$missing = @(`$names | Where-Object { -not (Test-Path -LiteralPath (Join-Path `$data `$_) -PathType Leaf) })
-  if (`$missing.Count) { 'STOP. ' + `$missing.Count + ' plugin(s) of ' + `$orderFrom + ' are in neither ' + `$plugins + ' nor ' + `$collection + ': ' + (`$missing -join ', '); exit 2 }
+  if (`$missing.Count) { 'STOP. ' + `$missing.Count + ' plugin(s) of ' + `$orderFrom + ' are in neither ' + `$plugins + ' nor ' + `$collection + ' nor ' + `$storeCreation + ': ' + (`$missing -join ', '); exit 2 }
 } elseif (`$$wantsPlugins -or `$$wantsSettings) {
   try { `$order = @(([IO.File]::ReadAllText(`$orderFrom) | ConvertFrom-Json).loadOrder) } catch { `$order = @() }
   `$names = @(`$order | ForEach-Object { [IO.Path]::GetFileName([string]`$_) } | Where-Object { `$_ })

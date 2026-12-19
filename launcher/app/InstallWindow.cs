@@ -168,7 +168,16 @@ namespace Thornswood
                 RequestedThemeVariant = contrast.Light ? ThemeVariant.Light : ThemeVariant.Dark;
             }
             else
+            {
                 Themes.Apply(this, "Forge");
+                // The log is the one control Fluent marks with focus by its
+                // own border, not the white ring round the rest, and Forge
+                // names no colour for it, so Fluent drew it in Windows' accent
+                // colour: whatever the person picked, as dark as the ground if
+                // they picked dark (#6390). Ink is the launcher's focus colour
+                // (#4725). The contrast theme names its own (Themes.Contrast).
+                Resources["TextControlBorderBrushFocused"] = B("Ink");
+            }
 
             steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
             // The drive Thornswood goes on is the one Vortex deploys into,
@@ -489,7 +498,7 @@ namespace Thornswood
             footStack.Children.Add(boxes);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             btnClose = new Button { Content = "Not now", Background = B("Card"), BorderBrush = B("Line"), Foreground = B("Ink"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(26, 11), FontSize = S(13) };
-            btnClose.Click += delegate { Close(); };
+            btnClose.Click += delegate { if (installing) AskStop(); else Close(); };
             btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("Accent"), BorderBrush = B("Accent"), Foreground = B("AccentInk"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
             btnGo.Click += delegate { Start(); };
             buttons.Children.Add(btnClose);
@@ -893,9 +902,46 @@ namespace Thornswood
                 return;
             }
             if (!installing) return;
-            Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
+            // The window's X and Alt+F4 are Stop while it installs (#5272):
+            // the install stops before its next step or next file and the
+            // window then says what it did, with Close.
             e.Cancel = true;
+            AskStop();
+        }
+
+        // ---------------------------------------------------------------- Stop
+        //
+        // Issue #5272. Not now was off for the whole install, so the only way
+        // out was the window's X, which said it could not be stopped. Now the
+        // same button is Stop the whole time, named for the step it is on
+        // (StopLabel). A press is asked of the install thread, which stops
+        // before its next step or the next file of its copy, the points where
+        // a failure already stops it and puts things back (InstallSteps).
+
+        volatile bool stopAsked;
+
+        /// <summary>What the button says while the install is on <paramref name="step"/>.</summary>
+        internal static string StopLabel(string step)
+        {
+            return step == InstallSteps.CopyStep ? "Stop copying" : "Stop";
+        }
+
+        void AskStop()
+        {
+            if (stopAsked) return;
+            stopAsked = true;
+            btnClose.IsEnabled = false;
+            btnClose.Content = "Stopping";
+            txtBody.Text = "Stopping. The install stops before its next step, or before the next file it copies, and then says what it did.";
+            Line("Stop pressed. The install stops before its next step, or before the next file it copies.");
+        }
+
+        void OnStep(string step)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (installing && !stopAsked) btnClose.Content = StopLabel(step);
+            });
         }
 
         void HandOver()
@@ -934,8 +980,9 @@ namespace Thornswood
         // ---------------------------------------------------------------- keys
         //
         // Issue #4459. Enter and Esc work the window the way Windows' own
-        // dialogs do. Esc is Not now, or Close once an install has stopped,
-        // and does nothing while Close is off. Enter is Install, once every
+        // dialogs do. Esc is Not now, Stop while it installs (OnClosing turns
+        // the close into the stop, #5272), or Close once an install has
+        // stopped, and does nothing while the button is off (Stopping). Enter is Install, once every
         // box is ticked, unless focus is on another button: that button does
         // its own thing on Enter, as it always has. A tick box is not such a
         // button: Space ticks it, and Enter on it is Install, not a tick.
@@ -1011,8 +1058,9 @@ namespace Thornswood
             DateTime acceptedAt = DateTime.UtcNow;
 
             installing = true;
+            stopAsked = false;
             btnGo.IsEnabled = false;
-            btnClose.IsEnabled = false;
+            btnClose.Content = StopLabel(null);
             btnPick.IsEnabled = false;
             chkAge.IsEnabled = false;
             foreach (CheckBox c in agree) c.IsEnabled = false;
@@ -1059,6 +1107,12 @@ namespace Thornswood
             bool written = false;
             try
             {
+                // The install folder is made so that only this account, the
+                // system and administrators can change what is in it, and one
+                // another account made first is not used (#4699).
+                if (!InstallRights.Make(choice.Root))
+                    throw new InstallStop(choice.Root + " was made by another account on this PC, which could change the files Thornswood runs from it. " +
+                                          $"Close and reopen {InstallPlace.SetupName} and choose another install location.");
                 Directory.CreateDirectory(profile);
                 // Every reason the steps note (Failure.Say and Why, through
                 // Swallow) goes to launcher.log, and before Paths.Init, which
@@ -1082,7 +1136,8 @@ namespace Thornswood
                 Line("Noting what you accepted");
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
-                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)),
+                                             () => stopAsked, OnStep);
                 steps.Run();
                 if (steps.Bad > 0)
                     why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";

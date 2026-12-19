@@ -47,6 +47,8 @@
     "Deploy-DevGamemode": {
       "script": "scripts/deploy/Deploy-DevGamemode.ps1",
       "reads": [
+        "records/creation-plugins.json",
+        "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -75,6 +77,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
@@ -452,6 +455,16 @@
         "Day": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
       }
     },
+    "Read-PostFiles": {
+      "script": "scripts/vps/Read-PostFiles.ps1",
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "out": "-Out",
+      "params": {
+        "Issue": "^[0-9]{1,6}$"
+      }
+    },
     "Read-CheckInFails": {
       "script": "scripts/vps/Read-CheckInFails.ps1",
       "timeoutMinutes": 10,
@@ -682,6 +695,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
@@ -749,6 +763,8 @@
     "Deploy-Server": {
       "script": "scripts/deploy/Deploy-Server.ps1",
       "reads": [
+        "records/creation-plugins.json",
+        "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -773,6 +789,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
@@ -862,6 +879,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
@@ -1075,6 +1093,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/Rebuild-ContentTables.ps1",
         "scripts/mods/Run-OnBox.ps1",
@@ -1148,6 +1167,7 @@
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/Run-OnBox.ps1",
         "scripts/mods/authored_doors.py",
@@ -1203,6 +1223,7 @@
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/Check-SkyUIMenus.js",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Generated.ps1",
         "scripts/mods/LoadOrder.ps1",
         "scripts/mods/authored_doors.py",
@@ -1321,6 +1342,7 @@
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/Check-SkyUIMenus.js",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/Generated.ps1",
         "scripts/mods/LoadOrder.ps1",
         "scripts/mods/authored_doors.py",
@@ -1449,13 +1471,19 @@
     "Rehearse-Restore": {
       "script": "scripts/vps/Rehearse-OnBox.ps1",
       "reads": [
+        "records/creation-plugins.json",
         "records/mongodb.json",
+        "records/skyrim-files.json",
         "scripts/bot/Check-Character.js",
         "scripts/bot/bot.js",
         "scripts/bot/character.js",
         "scripts/deploy/Mongo.ps1",
         "scripts/deploy/ServerOrder.ps1",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/Test-WorldByPlugin.js",
         "scripts/deploy/World.ps1",
+        "scripts/mods/CreationPlugins.ps1",
+        "scripts/mods/OnBox.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/vps/Restore-Backup.ps1",
         "scripts/vps/Restore-Server.ps1",
@@ -1466,7 +1494,9 @@
       "params": {
         "Which": "^(live|dev)$",
         "ProfileId": "^[0-9]{1,10}$",
-        "Reorder": "switch"
+        "Reorder": "switch",
+        "KeepWorldMove": "switch",
+        "Insert": "^cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml](,cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml])*$"
       },
       "out": "-Out"
     },

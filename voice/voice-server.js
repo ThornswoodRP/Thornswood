@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -653,6 +653,8 @@ const PLUGIN_REPORTS = [
   /^\/rest (?:bed|sit|up)$/,
   /^\/tspicks \d+$/,
   /^\/tspicked [0-9a-f]+$/,
+  // A map marker the game found, by its desc (#9059).
+  /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
   /^\/furniture look$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
@@ -3082,6 +3084,32 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /*
+    Who is speaking now, for the site's live page for staff (#9079), which
+    asks it on this box. Loopback only, like the gamemode's routes, so a
+    request Caddy carried in is refused: who is talking right now is staff's
+    to see and nobody else's. One row a profile with an open microphone, on
+    any of its connections, with the name the position feed gave it and how
+    loudly it speaks; silenced says the service is holding it back.
+  */
+  if (req.method === 'GET' && route === '/speakers') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    const now = Date.now();
+    const seen = new Set();
+    const speakers = [];
+    for (const [, p] of peers) {
+      const pid = Number(p.profileId) || 0;
+      if (!pid || !p.talking || seen.has(pid)) continue;
+      seen.add(pid);
+      const at = positions.get(pid);
+      speakers.push({ profileId: pid, name: String((at && at.name) || ''), mode: String(p.mode || 'local'),
+                      silenced: silencedLeft(pid, now) > 0 });
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ speakers: speakers, at: now }));
+    return;
+  }
+
   // /choose, /choices and /claimed lived here until 20 September: the
   // launcher's creation choice, waiting for the gamemode to collect it. Gone
   // with the launcher's selector; the picks ride the command queue below.
@@ -3743,15 +3771,19 @@ server.on('upgrade', (req, socket, head) => {
         };
         const heard = hearers(myId, me, floated.reach);
         const targets = heard ? heard.to : [me].filter(Boolean);
-        let sent = 0;
+        // Who heard it is other people who were sent it (#4813): not the
+        // speaker's own second connection (the game's chat and the
+        // launcher's voice page are both theirs), and not anybody who has
+        // the speaker's text off, who is sent nothing.
+        const others = new Set();
         for (const p of targets) {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
           // The speaker's name as this reader knows it (#7476).
           p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
-          sent++;
+          if (Number(p.profileId) !== Number(out.profileId)) others.add(Number(p.profileId));
         }
-        if (sent <= 1) {
+        if (others.size === 0) {
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                     text: heard && heard.placed ? 'Nobody near enough to hear that.'
                                                 : 'Your character is not in the world yet, so nobody heard that.' });
@@ -3864,10 +3896,11 @@ server.on('upgrade', (req, socket, head) => {
       };
       // The box stays worldwide while the range switch is off, and local
       // while it is on. The line above the head is local either way, and
-      // you always get your own.
+      // you always get your own. Answers whether this was somebody else who
+      // was sent the line, which is what "nobody heard" counts (#4813).
       function deliver(p) {
-        if (!p || !p.ws) return;
-        if (p !== me && textBlocked(p.profileId, profileId)) return;
+        if (!p || !p.ws) return false;
+        if (p !== me && textBlocked(p.profileId, profileId)) return false;
         // The speaker's name as this reader knows it (#7476).
         const copy = Object.assign({}, out, { name: nameFor(p, me) });
         if (head && inSpeech(profileId, p.profileId, headlines.SPEECH)) {
@@ -3875,12 +3908,14 @@ server.on('upgrade', (req, socket, head) => {
           copy.actor = actor;
         }
         p.ws.send(copy);
+        return Number(p.profileId) !== Number(profileId);
       }
       if (CHAT_RANGE) {
         const heard = hearers(myId, me, CHAT_RANGE);
         if (heard) {
-          for (const p of heard.to) deliver(p);
-          if (heard.to.length <= 1) {
+          const others = new Set();
+          for (const p of heard.to) if (deliver(p)) others.add(Number(p.profileId));
+          if (others.size === 0) {
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                       text: heard.placed ? 'Nobody near enough to hear that.'
                                          : 'Your character is not in the world yet, so nobody heard that.' });

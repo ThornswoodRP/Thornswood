@@ -132,8 +132,11 @@ function Get-ThornswoodFrontProblems($Files, $Record) {
 # which: the @license comments some of them leave in it were the only notice,
 # and a minifier setting drops those. The front is webpack's development
 # build, which names every module it holds on a line of its own,
-# /***/ "<loaders>!<path>":, so the packages are read from build.js itself,
-# and each one's licence from the folder webpack took it from.
+# /***/ "<loaders>!<path>", so the packages are read from build.js itself,
+# and each one's licence from the folder webpack took it from. The
+# webpack the front used before the fork's advisory sweep (#5015) ended
+# that line with a colon, and the 5.113 it moved to does not, so the colon
+# is read as optional and both builds read the same.
 
 # The folders, under the folder the front was built in, of the npm packages
 # in a development build. A bundle that names no module (a production build)
@@ -142,7 +145,7 @@ function Get-ThornswoodBundlePackages([string]$Bundle) {
     $dirs = New-Object 'System.Collections.Generic.SortedSet[string]' ([StringComparer]::Ordinal)
     $modules = 0
     foreach ($line in [IO.File]::ReadLines($Bundle)) {
-        if ($line -notmatch '^/\*\*\*/ "(.+)":\s*$') { continue }
+        if ($line -notmatch '^/\*\*\*/ "(.+)":?\s*$') { continue }
         $modules++
         $id = $Matches[1]
         $res = $id.Substring($id.LastIndexOf('!') + 1)

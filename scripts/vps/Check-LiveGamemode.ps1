@@ -122,7 +122,9 @@ if ($remoteHash -eq 'missing') {
   exit 1
 }
 
-Say ("  $Remote  {0:N0} bytes" -f [int64]$parts[1])
+$size = 0L
+if ($parts.Count -gt 1 -and [int64]::TryParse($parts[1].Trim(), [ref]$size)) { Say ("  $Remote  {0:N0} bytes" -f $size) }
+else { Say "  $Remote  its size did not read: the server answered '$($answer.Trim())'" 'Yellow' }
 Say "  $remoteHash"
 if ($parts.Count -gt 2 -and $parts[2]) { Say "  written $($parts[2]) UTC" 'DarkGray' }
 if ($remoteTree) { Say "  $remoteTables  git tree $remoteTree" } else { Say "  $remoteTables is not there" 'Yellow' }

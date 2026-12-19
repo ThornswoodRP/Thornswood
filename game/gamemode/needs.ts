@@ -429,6 +429,18 @@
     work: { novice: 1.5, advanced: 1.2, expert: 0.9, master: 0.6 },
     workRest: { novice: 1.0, advanced: 1.0, expert: 1.0, master: 1.0 },
     workFor: 120000,   // how long one swing counts as still working
+    /*
+      THE REST A PIECE OF WORK COSTS, BY CLASS AND PROFESSION (the Server
+      Mechanics package's exhaustion panel, adapted; Patrick, 14 Dec 2026).
+      The package charges energy per activity: a mining round, a smithing
+      craft, a fishing attempt. Here a swing costs by its rank (work above),
+      so staff set a multiplier on that cost for each class and profession
+      on the Rest tab of the Esc menu: 1 is the cost as it is, 0 makes that
+      work free, 2 doubles it. Empty here; the server menu block lays the
+      saved ones over it at every load. The key is the progression block's
+      xpGroupOf: a half and a school count as their profession.
+    */
+    workBy: {},
 
     /*
       Recovery, per real hour, by where somebody is resting.
@@ -3978,6 +3990,9 @@
     }
     var cost = NEEDS.work[rank];
     if (typeof cost !== 'number') { cost = NEEDS.work.novice; }
+    var grp = (P && P.xpGroupOf && key) ? P.xpGroupOf(key) : null;
+    var by = (grp && NEEDS.workBy && Object.prototype.hasOwnProperty.call(NEEDS.workBy, grp)) ? Number(NEEDS.workBy[grp]) : 1;
+    if (isFinite(by) && by >= 0) { cost = cost * by; }
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);

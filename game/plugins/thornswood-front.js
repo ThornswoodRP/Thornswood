@@ -98,7 +98,8 @@
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
+                    'thornswood-dungeons.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -202,15 +203,15 @@
     the entry on the list says plainly that nothing should be optimised before
     that answer is known.
 
-    What both servers share is this plugin. Nineteen handlers run on
-    sp.on('update'), which in skymp5-client is EVERY FRAME, and three of them
+    What both servers share is this plugin. Every handler it puts on
+    sp.on('update') runs EVERY FRAME in skymp5-client, and three of them
     used to do real work every frame before they were given a heartbeat: the
     swing, the skills panel and the door locks, the last of those only on
     23 September.
 
     So the frame is measured rather than guessed at. Every handler already
     goes through guard(), so this is the one place that can time all of them
-    without touching nineteen bodies. Two Date.now() calls per handler per
+    without touching each handler's body. Two Date.now() calls per handler per
     frame is a rounding error against what the handlers themselves do, and the
     report is one line every thirty seconds naming the five that cost the most.
 
@@ -2777,7 +2778,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
   };
 
   T.claimFocus = function (who, on) {
@@ -8998,6 +8999,10 @@
     out of sp.storage once a frame in update. Each name refused is said once
     a down, and so is each other event the graph took while down, so the
     session logs say what a downed body did.
+
+    The block between the markers is lifted out by
+    game/tests/test-7705-down-way-out.js, which drives it against a fake
+    skyrimPlatform. Moving the markers moves the test.
   */
   const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
   let heldDown = false;
@@ -9435,6 +9440,89 @@
     */
   }));
 
+  // ------------------------------------------------------- the Esc menu --
+  /*
+    ESCAPE OPENS THE ESC MENU (the Server Mechanics package's admin panels;
+    Patrick, 14 Dec 2026: "A new Esc menu, as in the package", replacing the
+    K panel's Office page). thornswood-menu.js is the menu; this is how
+    Escape reaches it.
+
+    ONLY FOR SOMEBODY IT HAS A TAB FOR. The page says 'menu:has 1' when it
+    holds a tab (an office of a hold, or staff's) and 'menu:has 0' when not.
+    Everybody else's Escape is Skyrim's, untouched.
+
+    THE GAME NEVER SEES THAT ESCAPE. Escape goes down as the game's 'Pause',
+    which its menu opener turns into the Journal Menu's System page before
+    any plugin hears the key. So while the menu has a tab, Escape as 'Pause'
+    is on the client's list of keys the menu opener does not see
+    (setMenuOpenKeyBlocked, the fork's MenuOpenKeyBlocks, #1016), the same
+    list J is on, and never while one of the game's own menus is up
+    (KEYBOARD_MENUS): there Escape closes that menu as always.
+
+    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it,
+    and so does its Skyrim's menu button; either says so ('menu:escape',
+    'menu:skyrim'), and for ESC_PASS_MS after it the key is let go, so the
+    next Escape opens the System page (settings, quit) the game's own way.
+    The press that uses the pass ends it.
+
+    Not while a panel of ours holds the keyboard (it has Escape itself), the
+    cursor was handed over with F6, or the page has focus.
+
+    This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
+    which runs it against a pretend game. Moving the markers moves the test.
+  */
+  // >>> esc menu: begin >>>
+  const ESC_PASS_MS = 5000;
+  let escMenuIn = false;     // the menu page said ready
+  let escMenuHas = false;    // and that it has a tab for this person
+  let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escKeyKept = null;
+  let escKeySaid = false;
+
+  function keepEscKey(on) {
+    if (escKeyKept === on) { return; }
+    escKeyKept = on;
+    try { sp.setMenuOpenKeyBlocked('Pause', ESC, on, KEYBOARD_MENUS); }
+    catch (err) {
+      if (!escKeySaid) { escKeySaid = true; say('Esc menu: the client could not keep Escape from the game: ' + err); }
+    }
+  }
+
+  sp.on('update', guard('esc menu key kept', () => {
+    keepEscKey(escMenuIn && escMenuHas && !!T.ready && Date.now() >= escPassUntil);
+  }));
+
+  sp.on('browserMessage', guard('esc menu', (event) => {
+    const a = event && event.arguments;
+    if (!a || a[0] !== 'thornswood-front') { return; }
+    const what = String(a[1] || '');
+    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); return; }
+    if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
+    if (what === 'menu:has 1' || what === 'menu:has 0') {
+      escMenuIn = true;
+      escMenuHas = what === 'menu:has 1';
+      log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
+      return;
+    }
+    if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+  }));
+
+  // From the key handler, for Escape: true when it opened the menu.
+  function escMenuPress(e) {
+    if (!escMenuIn || !escMenuHas) { return false; }
+    if (e.userEventName && e.userEventName !== 'Pause') { return false; }
+    if (escPassUntil && Date.now() < escPassUntil) { escPassUntil = 0; return false; }
+    escPassUntil = 0;
+    if (anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    try { if (sp.browser.isFocused()) { return false; } } catch (err) { return false; }
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
+    return true;
+  }
+  // <<< esc menu: end <<<
+
   // ------------------------------------------------ J is our journal alone --
   /*
     J OPENS OUR JOURNAL AND NOTHING ELSE.
@@ -9692,181 +9780,6 @@
       journalShutAt = 0;
     } catch (err) { journalShutAt = 0; }
   }));
-
-  // ---------------------------------------------- mod settings menus (#488)
-  /*
-    WHAT A MOD SETTINGS MENU CHANGED, SENT TO THE SERVER TO KEEP.
-
-    A classic SkyUI menu keeps its choices in the save, and there is no save
-    here, so Apocalypse, AHZmoreHUD, atlas map markers, Skyrim Unbound and
-    chfshVariousActions started from their defaults every session (Atlas
-    leaves the collection with revision 6, #3649, and its menu is no longer
-    kept). What a menu writes into a GLOB record can be read from here and put
-    back, and those are the 78 below, out of scripts\mods\Audit-ModMenus.js -v: plugin,
-    editor id, and the id inside the plugin, which does not move when the load
-    order does. The gamemode keeps the same table (test-mod-settings.js checks
-    the two agree) and refuses any name that is not in it.
-
-    READ WHEN THE JOURNAL OPENS AND CLOSES, where the menus live, and once a
-    minute for the few a hotkey flips (AHZmoreHUD's widget toggle). Never per
-    frame: a read is 78 native calls. Only what moved since the last read is
-    sent, as /modset Name=value lines over the chat socket like /place, packed
-    under the 400 characters the voice service keeps of a line.
-
-    PUTTING THEM BACK IS THE SERVER'S: an updateOwner script on the
-    thornswoodModSettings property sets each global when the character comes
-    in. When that lands after the first read here, the next read sees the
-    restored values as moved and sends them back, which changes nothing.
-
-    Runtime ids are kept, never forms: a form does not outlive its frame (see
-    fireIdList).
-  */
-  const MOD_GLOBALS = {
-    'Apocalypse - Magic of Skyrim.esp': {
-      WB_Alteration_ThrummingStone_Global_Delay: 0xa6ec1,
-      WB_Alteration_TranasasReversal_Global_XP: 0x98ff9,
-      WB_Alteration_Undermine_Global_Mult: 0x98ffc, WB_Alteration_Undermine_Global_XP: 0x98ffb,
-      WB_Conjuration_AtronachMark_Global_XP: 0x3ba29,
-      WB_Conjuration_ConjureAvengingWraith_Global_Mult: 0x17aaf,
-      WB_Conjuration_ConjureDremoraAssassin_Global_Health: 0x1a60d,
-      WB_Conjuration_ConjureLich_Global_Cost: 0x1b649,
-      WB_Conjuration_ConjureLich_Global_Cost_DualCast: 0x1b64a,
-      WB_Destruction_ShockScythe_Global_Threshold: 0x24e48,
-      WB_Destruction_Shockbloom_Global_Percentage: 0x2283f,
-      WB_Destruction_Shockbloom_Global_XP: 0x3996f, WB_General_Global_XP: 0x43cef,
-      WB_Illusion_Counterspell_Global_Percentage: 0x207bd,
-      WB_Illusion_EmpathicAgony_Global_XP: 0x321bd, WB_Illusion_Global_AllowNNPC: 0x40bef,
-      WB_Illusion_HarrowingDirge_Global_Percentage: 0x20d36,
-      WB_Illusion_HarrowingDirge_Global_XP: 0x30c19, WB_Illusion_Lobotomize_Global_Mult2: 0x73b52,
-      WB_Illusion_Lobotomize_Global_XP: 0x71ad2, WB_Illusion_MagickaVoid_Global_XP: 0x71ad5,
-      WB_Illusion_MimicsCloak_Global_XP: 0x30c1f, WB_Illusion_PaleMoon_Global_Drain: 0x32c8f,
-      WB_Illusion_ScreamOfPain_Global_XP: 0x321b9,
-      WB_Restoration_Bloodseeker_Global_Mult: 0x71ad7,
-      WB_Restoration_Bloodseeker_Global_XP: 0x71ad6,
-      WB_Restoration_CullingRune_Global_Threshold: 0x3527a,
-      WB_Restoration_CullingRune_Global_XP: 0x35279,
-      WB_Restoration_FingerOfDeath_Global_Percentage: 0x1e196,
-      WB_Restoration_KingsHeart_Global_EnableCraftingSkills: 0xba90a,
-      WB_Restoration_WellingBlood_Global_Threshold: 0x1fcd4
-    },
-    'AHZmoreHUD.esp': {
-      AHZActivationMode: 0x145b4, AHZBottomWidgetRightAligned: 0x10513,
-      AHZBottomWidgetScale: 0x1b15b, AHZBottomWidgetXPercent: 0xdf5e,
-      AHZBottomWidgetYPercent: 0xdf5f, AHZDisplayDelay: 0x227b9, AHZEffectsWidgetStyle: 0x10fd9,
-      AHZEnemyLevelMax: 0x1e72a, AHZEnemyLevelMin: 0x1e72b, AHZHotKey: 0x145b3,
-      AHZHotkeyToggles: 0x16604, AHZIconSize: 0x25d94, AHZIngredientsWidgetStyle: 0x10fda,
-      AHZInventoryWidgetRightAligned: 0x10514, AHZInventoryWidgetScale: 0x1b15d,
-      AHZInventoryWidgetXPercent: 0xffaf, AHZInventoryWidgetYPercent: 0xffb0,
-      AHZShowBookSkill: 0x1507a, AHZShowBooksRead: 0x11aa1, AHZShowBottomWidget: 0x9963,
-      AHZShowBottomWidgetAlways: 0x242a2, AHZShowEffectsWidget: 0x10fdb,
-      AHZShowEnchantmentKnown: 0x1ec8d, AHZShowEnemyHealthStats: 0x24d6c,
-      AHZShowEnemyLevel: 0x1d1a5, AHZShowEnemyMagickaMeter: 0x24d68,
-      AHZShowEnemyMagickaStats: 0x24d6b, AHZShowEnemySoulLevel: 0x24805,
-      AHZShowEnemyStaminaMeter: 0x24d69, AHZShowEnemyStaminaStats: 0x24d6a,
-      AHZShowIngredientWidget: 0x22ed, AHZShowInventoryCount: 0xffae,
-      AHZShowInventoryCountWithZero: 0x25831, AHZShowTargetWeight: 0x155dd, AHZShowVW: 0x19112,
-      AHZShowWeightClass: 0x11aa2, AHZSideWidgetScale: 0x1b15c, AHZSideWidgetXPercent: 0xdf61,
-      AHZSideWidgetYPercent: 0xdf60, AHZToggleState: 0x14b17
-    },
-    'Skyrim Unbound.esp': {
-      DelayDragonLevel1: 0x1209c, DelayDragonLevel2: 0x1209d, DelayDragonMax: 0xfae4,
-      DelayDragonMin: 0xfae3, UnlockShouts: 0x1209b, WhiterunThanePrerequisite: 0xb8eb5e
-    },
-    'chfshVariousActions.esp': {
-      chfshVAMenuHotkey: 0x539c
-    }
-  };
-  const MOD_LINE = 380;          // the voice service keeps 400 characters of a line
-  const MOD_LINES_AT_ONCE = 8;   // tellServer holds 20 lines, so leave room
-  const MOD_AGAIN_MS = 5000;     // what did not fit goes this much later
-  const MOD_BEAT_MS = 60000;
-  let modIds = null;     // [name, runtime id], resolved once
-  let modSeen = null;    // name -> the value last read or sent
-  let modAgainAt = 0;
-  let modBeatAt = 0;
-
-  function modIdList() {
-    if (modIds) { return modIds; }
-    const out = [];
-    let total = 0;
-    for (const file in MOD_GLOBALS) {
-      if (!Object.prototype.hasOwnProperty.call(MOD_GLOBALS, file)) { continue; }
-      const rows = MOD_GLOBALS[file];
-      for (const name in rows) {
-        if (!Object.prototype.hasOwnProperty.call(rows, name)) { continue; }
-        total++;
-        try {
-          const form = sp.Form.from(sp.Game.getFormFromFile(rows[name], file));
-          const id = form ? form.getFormID() : 0;
-          if (id) { out.push([name, id]); }
-        } catch (e) { }
-      }
-    }
-    // Nothing at all means the data is not loaded yet: ask again next time.
-    if (!out.length) { return []; }
-    modIds = out;
-    log('mod settings: ' + out.length + ' of ' + total + ' globals found');
-    return modIds;
-  }
-
-  function modRead() {
-    const ids = modIdList();
-    if (!ids.length) { return null; }
-    const now = {};
-    for (let i = 0; i < ids.length; i++) {
-      try {
-        const gv = sp.GlobalVariable.from(sp.Game.getFormEx(ids[i][1]));
-        const v = gv ? gv.getValue() : NaN;
-        if (typeof v === 'number' && isFinite(v)) { now[ids[i][0]] = v; }
-      } catch (e) { }
-    }
-    return now;
-  }
-
-  function modCheck() {
-    const now = modRead();
-    if (!now) { return; }
-    // The first read is where things stand, not a change.
-    if (!modSeen) { modSeen = now; return; }
-    const moved = [];
-    for (const name in now) {
-      if (Object.prototype.hasOwnProperty.call(now, name) && modSeen[name] !== now[name]) { moved.push(name); }
-    }
-    if (!moved.length) { return; }
-    const lines = [];
-    let line = '/modset';
-    let took = 0;
-    for (let i = 0; i < moved.length; i++) {
-      const pair = moved[i] + '=' + String(now[moved[i]]);
-      if (line.length + 1 + pair.length > MOD_LINE) {
-        lines.push(line);
-        line = '/modset';
-        if (lines.length >= MOD_LINES_AT_ONCE) { break; }
-      }
-      line += ' ' + pair;
-      modSeen[moved[i]] = now[moved[i]];
-      took++;
-    }
-    if (line !== '/modset') { lines.push(line); }
-    for (let i = 0; i < lines.length; i++) { tellServer(lines[i]); }
-    if (took < moved.length) { modAgainAt = Date.now() + MOD_AGAIN_MS; }
-    log('mod settings: sent ' + took + ' of ' + moved.length + ' changed value(s) in ' + lines.length + ' line(s)');
-  }
-
-  sp.on('menuOpen', guard('mod settings open', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('menuClose', guard('mod settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('update', guard('mod settings beat', () => {
-    const t = Date.now();
-    if (modAgainAt && t >= modAgainAt) { modAgainAt = 0; modBeatAt = t; modCheck(); return; }
-    if (t - modBeatAt < MOD_BEAT_MS) { return; }
-    modBeatAt = t;
-    modCheck();
-  }));
-  // ---------------------------------------------- end mod settings menus
 
   // ---------------------------------------------- QuickLoot's own file (#4511)
   /*
@@ -10464,6 +10377,8 @@
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
+    // Escape in the world opens the Esc menu for somebody it has a tab for (escMenuPress).
+    if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
 
@@ -11586,6 +11501,12 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
+    // opens the panel from the server's view; its buttons go to the server.
+    // The zone title on the same page never takes the keyboard.
+    if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
+    if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
+    if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -12117,7 +12038,7 @@
     back.
 
     The block between the markers is lifted out by
-    <scratchpad>\treeapplytest.js, which drives it against a fake
+    game/tests/test-1642-effects-restart.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
   // >>> tree apply: begin >>>
@@ -12841,9 +12762,6 @@
       const v = raw === null ? NaN : Math.round(Number(raw));
       out[row[0]] = isFinite(v) ? v : row[3];
     }
-    // SKSE Menu Framework names its key ("F4") rather than numbering it.
-    const menu = readText('Data/SKSE/Plugins/SKSEMenuFramework.ini');
-    if (menu) { out.menu = String(iniValue(menu, 'ToggleKey') || 'F4'); }
     return out;
   }
 
@@ -13220,6 +13138,39 @@
     if (e && e.name === FAV_MENU) { favSave(); }
   }));
   // ---------------------------------------------- end SkyUI's favourite groups
+
+  // ---------------------------------------------- found map markers (#9059)
+  /*
+    THE MAP MARKERS THE CHARACTER FOUND ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which markers were found on the save, and there is no save
+    here, so the map forgot them at every login. When the game finds one it
+    raises locationDiscovery, and the engine names the marker reference it
+    found as markerRefId (fork, Thornswood #9059): the nearest map marker
+    would not do, because a party member's marker (above) can be nearer.
+    Its desc goes to the server as /mapfound, which keeps it only when the
+    character stands near it (the map markers block of the gamemode), and
+    which puts every kept one back on the map at arrival.
+  */
+  // A form as the server's desc, "<id inside its plugin, hex>:<plugin>", or ''.
+  function mapDesc(id) {
+    id = id >>> 0;
+    const hi = id >>> 24;
+    if (!id || hi === 0xff) { return ''; }
+    const file = hi === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(hi);
+    const local = hi === 0xfe ? (id & 0xfff) : (id & 0xffffff);
+    return file ? local.toString(16) + ':' + file : '';
+  }
+
+  sp.on('locationDiscovery', guard('map marker found', (e) => {
+    const desc = mapDesc(Number(e && e.markerRefId) || 0);
+    if (!desc) {
+      log('map markers: found ' + String(e && e.name) + ' but the game named no marker from a plugin');
+      return;
+    }
+    tellServer('/mapfound ' + desc);
+  }));
+  // ---------------------------------------------- end found map markers
 
   /*
     Write the game's real load order to disk, once, on the first update.

@@ -519,6 +519,14 @@ function Copy-FeedStoreFile([string]$Channel, [string]$from, [string]$dest, [swi
     if ($rc -ne 0) { throw ("scp could not " + $(if ($Up) { "send $from" } else { "fetch $from" }) + " (exit $rc). Check the ssh key with scripts\vps\Setup-SshKey.ps1 -Test.") }
 }
 
+# One file of the channel's locked folder (#4571, Ship-Rules.ps1
+# Test-ShipLocked) to $dest: from the box over scp, or from -SiteDir's. The
+# caller holds it to its sha256 (New-FeedRoot.ps1). Throws when it cannot.
+function Get-FeedStoreLocked([string]$Channel, [string]$Sha, [string]$dest, [string]$SiteDir, [hashtable]$To) {
+    if ($Sha -notmatch '^[0-9a-f]{64}$') { throw "'$Sha' is not a sha256, so no locked file is named by it." }
+    Copy-FeedStoreFile $Channel ('locked/' + $Sha) $dest -SiteDir $SiteDir -To $To
+}
+
 # What is up there now: a hashtable of name to sha256, '' for a file that is
 # not there. Throws when the VPS did not answer, so a caller can never mistake
 # no answer for no file.

@@ -66,9 +66,20 @@ yes('the client half: the blocker is on, the names it lets through, its exemptio
     Array.isArray(C.exemptPrefixes) && Array.isArray(C.exemptNames) &&
     C.exemptPrefixCase === 'kept' && C.exemptNameCase === 'ignored');
 yes('the server half: the names it sends, what it attaches to, and what it can load',
-    Array.isArray(S.sends) && S.sends.length > 0 && S.attachesTo === 'references' &&
+    Array.isArray(S.sends) && S.sends.length > 0 && Array.isArray(S.attachesTo) && S.attachesTo.indexOf('references') >= 0 &&
+    !!S.objectSends && typeof S.objectSends === 'object' && !!S.forwards && Array.isArray(S.forwards.to) &&
+    Array.isArray(S.forwards.except) &&
     Array.isArray(LO.builtIn) && LO.builtIn.length > 0 && Array.isArray(LO.dataScripts) && Array.isArray(LO.archives) &&
     typeof LO.foldersSetting === 'boolean' && Array.isArray(LO.scriptFolders));
+// Fork #282 (issues #8191, #8192): quests, their aliases and magic effects get
+// scripts too, each with the events it is sent by name, and a reference's or
+// actor's events pass on to aliases and effects.
+yes('every kind other than references the server attaches to has the events it is sent by name',
+    (S.attachesTo || []).filter(function (k) { return k !== 'references'; })
+      .every(function (k) { return Array.isArray((S.objectSends || {})[k]) && S.objectSends[k].length > 0; }) &&
+    Object.keys(S.objectSends || {}).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0; }));
+yes('events are passed on only to kinds the server attaches to',
+    ((S.forwards || {}).to || []).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0 && k !== 'references'; }));
 yes('every code fingerprint is a sha256',
     [C.blockerFingerprint, C.serviceFingerprint, S.storageFingerprint, S.attachFingerprint]
       .every(function (h) { return /^[0-9a-f]{64}$/.test(String(h)); }));

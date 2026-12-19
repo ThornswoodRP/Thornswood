@@ -75,7 +75,15 @@ param(
     # A merge release passes its Velopack version (MergeRelease.ps1), so the
     # exe and the package it goes out in carry one number. Left out, this
     # checkout's own number is worked out from its history.
-    [string]$Version
+    [string]$Version,
+    # The Nexus review build (#6244; launcher\app\Nexus.cs, THE NEXUS REVIEW
+    # BUILD): -p:NexusReview=true, the one build that also takes a personal
+    # Nexus API key, for Nexus Mods' staff to try before they register the
+    # launcher. Only .github/workflows/nexus-review.yml passes it; a Ship and
+    # a merge release never do, and they pass -p:NexusReview=false by name, so
+    # a NexusReview variable in the environment, which MSBuild reads as a
+    # property, cannot make one.
+    [switch]$NexusReview
 )
 
 Set-StrictMode -Version Latest
@@ -177,7 +185,7 @@ $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 # Every line is shown as dotnet says it and kept, for the check below.
 $said = New-Object System.Collections.Generic.List[string]
 & $dotnet.Source publish (Resolve-Path -LiteralPath $proj).Path --nologo -v minimal --disable-build-servers `
-    -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:Version=$Version" -o $pubDir 2>&1 |
+    -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:Version=$Version" "-p:NexusReview=$(if ($NexusReview) { 'true' } else { 'false' })" -o $pubDir 2>&1 |
     ForEach-Object { $l = [string]$_; $said.Add($l); Write-Host $l }
 $rc = $LASTEXITCODE
 $ErrorActionPreference = $old

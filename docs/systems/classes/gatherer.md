@@ -106,8 +106,8 @@ deathbell, dragon's tongue, fly amanita, giant lichen, glowing
 mushroom, mora tapinella, scaly pholiota, snowberry, and swamp fungal
 pod are advanced. Bleeding
 crown, blisterwort, and nightshade are expert. Rot scale, screaming
-maw and thorn hook are Creation Club plants, and Thornswood is Special
-Edition only, so nobody gathers them.
+maw and thorn hook are Creation Club plants from Rare Curios, which
+Thornswood allows and does not load, so nobody gathers them.
 
 Cabbage, carrot, gourds, leek, potato, and wheat are the farmer's
 crops, in a homestead's garden planter as much as in a field. A

@@ -39,7 +39,6 @@ namespace Thornswood.Tests
                 Put(package, "Game/" + plugin, "packaged plugin");
                 if (success) Put(package, "Game/" + client, "packaged client");
                 Put(package, "config.json", "{\"Channel\":\"dev\"}");
-                Put(package, "applied.txt", "fixture-pack\n");
 
                 Type choiceType = TypeOf("InstallChoice");
                 object choice = Activator.CreateInstance(choiceType, true);
@@ -75,13 +74,15 @@ namespace Thornswood.Tests
                         var install = (Button)Field("btnGo");
                         Require(install.IsEffectivelyEnabled && install.IsEffectivelyVisible, "Install is not available");
                         var close = (Button)Field("btnClose");
+                        // The button is Stop for the whole install (#5272), so
+                        // the install has finished when it says Close.
                         close.PropertyChanged += (_, e) =>
                         {
-                            if (e.Property == Button.IsEnabledProperty && close.IsEnabled)
+                            if (e.Property == Button.ContentProperty && Equals(close.Content, "Close"))
                                 Dispatcher.UIThread.Post(VerifyAndClose);
                         };
                         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        Require(!close.IsEnabled && ((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker");
+                        Require(close.IsEnabled && Equals(close.Content, "Stop") && ((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker with Stop on");
                     }
                     catch (Exception e) { fault = e; window.Close(); }
                 }
@@ -90,7 +91,7 @@ namespace Thornswood.Tests
                 {
                     try
                     {
-                        Require((bool)Field("finished"), "Close was enabled before the worker finished");
+                        Require((bool)Field("finished"), "Close showed before the worker finished");
                         Require(window.IsVisible && !done.IsCompleted && opens == 0, "setup did not wait for Close");
                         string body = ((TextBlock)Field("txtBody")).Text;
                         string log = ((TextBox)Field("txtLog")).Text;
@@ -99,7 +100,7 @@ namespace Thornswood.Tests
                             Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
-                            Bytes(root, "Profile/applied.txt", "fixture-pack\n");
+                            Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");
                             Bytes(root, "Profile/Payload/" + plugin, "packaged plugin");
                             Bytes(root, "Profile/Payload/" + client, "packaged client");
                             using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "config.json")));

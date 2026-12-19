@@ -61,14 +61,28 @@ $qp = Get-Job $pr 'queue-content-pick'
 $qw = Get-Job $pr 'queue-content-checks'
 $ql = Get-Job $pr 'queue-content-checks-linux'
 $res = Get-Job $pr 'result'
-Yes '1 the queued merge''s content build runs only on the merge queue''s run, and only when the pick left content checks out' ($qc -match "(?m)^    needs: pick\n    if: \$\{\{ github\.event_name == 'merge_group' && needs\.pick\.outputs\.left == 'content' \}\}$")
-Yes '1 and the pick says left= (build.yml''s pick, which build-pr.yml is made from)' ((Get-Job $build 'pick') -match '(?m)^      left: \$\{\{ steps\.pick\.outputs\.left \}\}$')
-Yes '1 it may list drafts and make a Deployment, and nothing more' ($qc -match '(?m)^    permissions:\n(      #.*\n)?      contents: write\n      deployments: write\n    outputs:')
-Yes '1 it asks for the build of its own merge by -Queued' ($qc -match '(?m)^          \./scripts/release/Get-ContentBuild\.ps1 -Server dev -Queued \$env:GITHUB_SHA -Ask$')
-Yes '1 waits for the box''s word on the Deployment it made, when it made one' ($qc -match "(?m)^        if: \$\{\{ steps\.find\.outputs\.deployment != '' \}\}$" -and $qc -match '(?m)^          ID: \$\{\{ steps\.find\.outputs\.deployment \}\}$' -and $qc -match '(?m)^          \./scripts/release/Wait-Deployment\.ps1 -Repo \$env:GITHUB_REPOSITORY -Id \(\[long\]\$env:ID\) -Minutes 20$')
-Yes '1 then takes it by -Queued and hands it on' ($qc -match "(?m)^          \./scripts/release/Get-ContentBuild\.ps1 -Server dev -Queued \`$env:GITHUB_SHA -Take -Keep \(Join-Path \`$env:RUNNER_TEMP 'content-queued'\)$" -and $qc -match '(?m)^          name: content-queued$')
-Yes '1 its steps run in that order' ($qc.IndexOf('-Ask') -lt $qc.IndexOf('Wait-Deployment.ps1') -and $qc.IndexOf('Wait-Deployment.ps1') -lt $qc.IndexOf('-Take') -and $qc.IndexOf('-Take') -lt $qc.IndexOf('upload-artifact'))
-Yes '1 the content checks are picked over that build with -Content' ($qp -match '(?m)^    needs: queue-content$' -and $qp -match '(?m)^          name: content-queued$' -and $qp -match "(?m)-BuildKey \`$env:CONTENT_KEY$" -and $qp -match '(?m)^          \./scripts/dev/Run-Gate\.ps1 -Pick 5 -LinuxShares 4 -Content$')
+$find = Get-Job $pr 'queue-content-find'
+$request = Get-Job $pr 'queue-content-request'
+$writerCode = (($find + $qc) -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+Yes '1 the draft readers never check out or execute the queued tree' ($find -and $qc -and $writerCode -notmatch 'uses: \./|\./scripts/|actions/checkout|download-artifact|unzip|Expand-Archive')
+Yes '1 the deployment writer checks out only the wait script from main, without keeping credentials' ($request -match '(?m)^          ref: refs/heads/main\n          persist-credentials: false\n          sparse-checkout: scripts/release/Wait-Deployment.ps1$' -and
+    @([regex]::Matches($request, 'uses:')).Count -eq 1 -and $request -notmatch 'download-artifact|Get-ContentBuild')
+Yes '1 the ordinary pick, content pick and both shares run with read-only job permissions' (@(@((Get-Job $pr 'pick'), $qp, $qw, $ql) | Where-Object {
+    $_ -match '(?m)^    permissions:\n      contents: read\n' -and $_ -notmatch '(?m)^\s+\S+: write$' -and
+    $_ -match 'persist-credentials: false'
+}).Count -eq 4)
+Yes '1 draft access and deployment creation have separate token scopes' ($find -match '(?m)^      contents: write$' -and $qc -match '(?m)^      contents: write$' -and
+    $writerCode -notmatch 'deployments: write' -and $request -match '(?m)^      deployments: write$' -and $request -notmatch 'contents: write')
+Yes '1 only the queued run with omitted content checks finds a draft' ($find -match 'needs\.pick\.outputs\.left == ''content''' -and $find -match "github\.event_name == 'merge_group'")
+Yes '1 the ordinary pick supplies the key without asking for or taking a draft' ((Get-Job $pr 'pick') -match 'Get-ContentBuild\.ps1 -Server dev -Queued \$env:GITHUB_SHA -KeyOnly')
+Yes '1 a missing draft asks only for the event merge SHA and waits for that Deployment' ($request -match "outputs\.found == 'no'" -and $request -match 'github\.event\.merge_group\.head_sha' -and
+    $request -match '"\$QUEUED_COMMIT" == "\$GITHUB_SHA"' -and $request -match 'commit:\$sha,queued:\$sha' -and
+    $request -match 'steps\.request\.outputs\.deployment' -and $request -match 'Wait-Deployment\.ps1 -Repo \$env:GITHUB_REPOSITORY -Id \(\[long\]\$env:ID\) -Minutes 20')
+Yes '1 draft download requires a found draft or a successful request, and hands on only the two assets' ($qc -match "outputs\.found == 'yes'.*result == 'skipped'" -and $qc -match "outputs\.found == 'no'.*result == 'success'" -and
+    $qc -match 'for name in content.zip content-build.json' -and $qc -match 'name: content-queued')
+$take = 'Get-ContentBuild\.ps1 -Server dev -Queued \$env:GITHUB_SHA -Take -ArtifactDir'
+Yes '1 the content checks are picked over that build with -Content after queued verification' ($qp -match '(?m)^    needs: queue-content$' -and $qp -match 'name: content-queued' -and $qp -match $take -and
+    $qp -match '(?m)^          \./scripts/dev/Run-Gate\.ps1 -Pick 5 -LinuxShares 4 -Content$')
 foreach ($j in @(@('Windows', $qw, 'shares', ''), @('Linux', $ql, 'linux_shares', ' -Platform Linux'))) {
     Yes ('1 and run over it on ' + $j[0] + ', every share to its end') ($j[1] -match "(?m)^    needs: \[queue-content, queue-content-pick\]\n    if: \$\{\{ needs\['queue-content-pick'\]\.outputs\.$($j[2]) != '\[\]' \}\}$" -and
         $j[1] -match '(?m)^      fail-fast: false$' -and $j[1] -match '(?m)^          name: content-queued$' -and
@@ -76,13 +90,13 @@ foreach ($j in @(@('Windows', $qw, 'shares', ''), @('Linux', $ql, 'linux_shares'
         $j[1] -match "(?m)^          GATE_PLAN: \$\{\{ needs\['queue-content-pick'\]\.outputs\.plan \}\}$")
 }
 Yes '1 no job of the queue''s holds a token past the one that asks the box' ($qp -notmatch 'GH_TOKEN' -and $qw -notmatch 'GH_TOKEN|GATE_MAP_TOKEN' -and $ql -notmatch 'GH_TOKEN|GATE_MAP_TOKEN')
-Yes '1 "Build check result" needs all four' ($res -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]$')
+Yes '1 "Build check result" needs the build, the content pick and both shares' ($res -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot, map, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]$')
 Yes '1 the merge release ignores the status of a queued ask' ($mr -match '!github\.event\.deployment\.payload\.queued')
 Yes '1 build.yml has none of these jobs: main''s build is not the queue''s run' ($build -notmatch '(?m)^  queue-content')
 
 # ---- 2. Build check result's script, run -----------------------------------------
 $sh = ''
-$m = [regex]::Match($res, '(?ms)^        run: \|\n(.*)\z')
+$m = [regex]::Match($res, '(?ms)^      - name: The tree checks, bot harnesses, launcher build and gate passed\n.*?^        run: \|\n(.*)\z')
 if ($m.Success) { $sh = (($m.Groups[1].Value -split "`n") | ForEach-Object { $_ -replace '^          ', '' }) -join "`n" }
 $bash = Get-Command 'C:\Program Files\Git\bin\bash.exe' -ErrorAction SilentlyContinue
 if (-not $bash) { $bash = Get-Command bash -ErrorAction SilentlyContinue }
@@ -143,8 +157,11 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-6879-take-' + [Guid]::NewGuid()
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     $repo = Join-Path $tmp 'repo'
-    TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
-    TGit $repo @('checkout', '--quiet', '--detach', (TGit $root @('rev-parse', 'HEAD'))[0]) | Out-Null
+    $null = New-Item -ItemType Directory -Path (Join-Path $repo 'scripts/mods') -Force
+    '{"steps":[]}' | Set-Content -LiteralPath (Join-Path $repo 'scripts/mods/content-tables.json')
+    TGit $repo @('init', '--quiet') | Out-Null
+    TGit $repo @('add', 'scripts/mods/content-tables.json') | Out-Null
+    TGit $repo @('-c', 'user.name=Content fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'Content inputs') | Out-Null
     $head = (TGit $repo @('rev-parse', 'HEAD'))[0]
     . (Join-Path $root 'scripts\mods\ContentPaths.ps1')
     $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
@@ -202,11 +219,24 @@ try {
     $esp = Join-Path $repo 'game/content/Thornswood-Content.esp'
     Yes '3 and -Take lays a build made for the queue as the limited account, keeping it for the checks' ($r.Code -eq 0 -and (Now $esp) -eq (Sha $built['game/content/Thornswood-Content.esp']) -and (Test-Path -LiteralPath (Join-Path $kept 'content.zip')))
     Reset
+    $r = Run @('-Repo', $repo, '-Queued', $head, '-KeyOnly', '-Output', $out)
+    Yes '3 the read-only key step needs no Release and names the checkout key' ($r.Code -eq 0 -and @(Get-Content $out) -contains "key=$key")
+    $r = Run @('-Repo', $repo, '-Queued', $head, '-Take', '-ArtifactDir', $assets, '-Output', '')
+    Yes '3 the read-only artifact path verifies and lays the queued build' ($r.Code -eq 0 -and (Now $esp) -eq (Sha $built['game/content/Thornswood-Content.esp']))
+    Reset
+    $record = Join-Path $assets 'content-build.json'
+    $saved = Get-Content -LiteralPath $record -Raw | ConvertFrom-Json -AsHashtable
+    $saved.key = '0' * 64
+    $saved | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $record
+    $r = Run @('-Repo', $repo, '-Queued', $head, '-Take', '-ArtifactDir', $assets, '-Output', '')
+    Yes '3 the read-only artifact path rejects a build for another key before laying anything' ($r.Code -eq 1 -and (Now $esp) -eq '' -and $r.Text -match "not dev $key")
     foreach ($b in @(@('the administrator', $true, $false), @('main, not the queue', $false, $true))) {
         $before = Now $esp
         $assets = Plant $qtag $b[1] $b[2]
         $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-AssetDir', $assets, '-Queued', $head, '-Take', '-Output', '')
         Yes ('3 -Take refuses a build its record says ' + $b[0] + ' made, writing nothing') ($r.Code -eq 1 -and $r.Text -match 'is not a queued merge''s build made as the box''s limited account' -and (Now $esp) -eq $before)
+        $r = Run @('-Repo', $repo, '-Queued', $head, '-Take', '-ArtifactDir', $assets, '-Output', '')
+        Yes ('3 the read-only artifact path also refuses a build made by ' + $b[0]) ($r.Code -eq 1 -and $r.Text -match 'is not a queued merge''s build made as the box''s limited account' -and (Now $esp) -eq $before)
         Reset
     }
     $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', ('a' * 40), '-Output', '')

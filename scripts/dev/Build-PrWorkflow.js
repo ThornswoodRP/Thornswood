@@ -159,9 +159,27 @@ function build(src) {
     Main card for its head (#6392), judging by main's verb lists and
     records/remote-commands.json, so it checks those out at the queue's base
     with the script and Auto-Merge.js, whose rules it uses.
+
+    THE QUEUE'S MAP (#5961). It also waits for the job "map", whose result
+    it never reads: main's "tested" job takes only a run that has ended
+    and passed, and the queue lands its pull requests when this job passes,
+    so a run still keeping its map would cost main a whole build.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   if (/\n  queue-content[\w-]*:\n/.test(body)) { fail('build.yml already has a job named queue-content'); }
+  body = swap(body, '      left: ${{ steps.pick.outputs.left }}\n',
+    '      left: ${{ steps.pick.outputs.left }}\n      queue_key: ${{ steps.queue_key.outputs.key }}\n', 'the pick output left');
+  body = swap(body, '      - name: Hand the map it measured from to the job "map"\n', [
+    '      - name: Read the exact queued checkout\'s content key',
+    "        if: ${{ github.event_name == 'merge_group' && steps.pick.outputs.left == 'content' }}",
+    '        id: queue_key',
+    '        shell: pwsh',
+    '        run: |',
+    '          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -KeyOnly',
+    '          exit $LASTEXITCODE',
+    '      - name: Hand the map it measured from to the job "map"',
+    '',
+  ].join('\n'), 'the pick step that hands on its map');
   body = body.replace(/\n*$/, '\n') + queueContentJobs();
   body = body.replace(/\n*$/, '\n') + [
     '',
@@ -170,7 +188,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    "    needs: [pick, checks, launcher, gate, gate-linux, bot, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux]",
+    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
@@ -259,6 +277,49 @@ function build(src) {
     '          exit 1',
     '',
   ].join('\n');
+  /*
+    A GROUP THE QUEUE LET GO STOPS ITS BUILD (#8906). When the merge queue
+    lets a group go (its check_response_timeout, or an entry ahead of it
+    dropped), GitHub deletes the group's gh-readonly-queue branch and starts
+    a new group with a new branch, but it does not stop the old group's
+    build. The concurrency group above is keyed on github.ref, which is new
+    for every group, so no later run cancels it either, and a merge_group
+    event has no pull request number to key it on instead. So the old build
+    went on: on 13 Dec 2026 the group for #8441 made at 11:37 AM Mountain
+    was let go at 12:07 PM, and its Launcher builds job still ran from 12:18
+    to 12:22 PM, on the same 60 hosted runners the next groups waited for.
+    Each rebuild every 30 minutes left four such builds running.
+
+    So every job's first step, on a merge_group run, asks GitHub whether the
+    group's branch is still there, and when it is gone (git ls-remote's exit
+    2, "no matching ref") the job stops before it checks anything out. The
+    jobs still waiting for a runner each stop the same way when they get one,
+    in seconds. Any other answer from git (no network) is not a "gone": the
+    job says so and goes on, because a build of a live group must not fail
+    on this step. Nothing here waits or tries again.
+
+    The job "map" (#5961) keeps the queue's gate map, so it runs on queue
+    builds too and stops the same way: a map from a group the queue let go
+    would name a tree that never lands.
+  */
+  const stepsAt = body.split('\n    steps:\n').length - 1;
+  if (stepsAt !== 15) { fail('expected the nine build jobs and six queued content jobs to have one "steps:" each, found ' + stepsAt); }
+  body = body.split('\n    steps:\n').join('\n    steps:\n' + [
+    '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
+    '      - name: The merge queue still holds this group',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        shell: bash',
+    '        env:',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: |',
+    '          set +e',
+    '          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null',
+    '          code=$?',
+    '          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi',
+    '          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi',
+    '          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"',
+    '',
+  ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
   if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =
@@ -321,10 +382,8 @@ function queueContentJobs() {
     '          path: ${{ runner.temp }}/content-queued',
     '      - name: Lay the build of this merge',
     '        shell: pwsh',
-    '        env:',
-    "          CONTENT_KEY: ${{ needs['queue-content'].outputs.key }}",
     '        run: |',
-    "          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-queued') -BuildKey $env:CONTENT_KEY",
+    "          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -Take -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-queued')",
     '          exit $LASTEXITCODE',
   ];
   const share = (platform) => [
@@ -346,47 +405,93 @@ function queueContentJobs() {
     '  # merge as its limited account, and every content check over it, when',
     '  # the pick left content checks out. Written by Build-PrWorkflow.js,',
     '  # which says why.',
-    '  queue-content:',
-    '    name: Box content build of the queued merge',
+    '  queue-content-find:',
+    '    name: Find the queued content draft',
     '    needs: pick',
     "    if: ${{ github.event_name == 'merge_group' && needs.pick.outputs.left == 'content' }}",
     '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 5',
+    '    permissions:',
+    '      # Only a token with Contents write can see a draft Release.',
+    '      contents: write',
+    '    outputs:',
+    '      found: ${{ steps.find.outputs.found }}',
+    '    steps:',
+    '      - name: Find a whole draft, without checking out code',
+    '        id: find',
+    '        shell: bash',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
+    '        run: |',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ ]]',
+    '          tag="content-queue-dev-$CONTENT_KEY"',
+    '          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$tag" \'[.[][] | select(.draft == true and .tag_name == $tag and ([.assets[].name] | contains(["content.zip", "content-build.json"])))] | first // empty\')',
+    '          if [[ -n "$draft" ]]; then echo found=yes; else echo found=no; fi >> "$GITHUB_OUTPUT"',
+    '',
+    '  queue-content-request:',
+    '    name: Request the queued content build',
+    '    needs: [pick, queue-content-find]',
+    "    if: ${{ github.event_name == 'merge_group' && needs['queue-content-find'].outputs.found == 'no' }}",
+    '    runs-on: ubuntu-latest',
     '    timeout-minutes: 25',
     '    permissions:',
-    '      # A draft Release is listed only to a token that may write Contents.',
-    '      contents: write',
+    '      contents: read',
     '      deployments: write',
-    '    outputs:',
-    '      key: ${{ steps.find.outputs.key }}',
     '    steps:',
-    '      - name: Check out the code',
+    '      - name: Request the exact queued merge',
+    '        id: request',
+    '        shell: bash',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
+    '          QUEUED_COMMIT: ${{ github.event.merge_group.head_sha }}',
+    '        run: |',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ && "$QUEUED_COMMIT" =~ ^[0-9a-f]{40}$ && "$QUEUED_COMMIT" == "$GITHUB_SHA" ]]',
+    '          json=$(jq -nc --arg key "$CONTENT_KEY" --arg sha "$QUEUED_COMMIT" \'{ref:"main",environment:"Content",task:"deploy",auto_merge:false,required_contexts:[],production_environment:false,transient_environment:false,payload:{content:$key,server:"dev",commit:$sha,queued:$sha}}\')',
+    '          id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id <<< "$json")',
+    '          [[ "$id" =~ ^[0-9]+$ ]]',
+    '          printf "deployment=%s\\n" "$id" >> "$GITHUB_OUTPUT"',
+    '      - name: Check out only the wait script from main',
     '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
     '        with:',
+    '          ref: refs/heads/main',
     '          persist-credentials: false',
-    '      - name: Find the box\'s build of this merge, or ask the box for it',
-    '        id: find',
-    '        shell: pwsh',
-    '        env:',
-    '          GH_TOKEN: ${{ github.token }}',
-    '        run: |',
-    '          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -Ask',
-    '          exit $LASTEXITCODE',
+    '          sparse-checkout: scripts/release/Wait-Deployment.ps1',
+    '          sparse-checkout-cone-mode: false',
     '      - name: The box built it',
-    "        if: ${{ steps.find.outputs.deployment != '' }}",
     '        shell: pwsh',
     '        env:',
     '          GH_TOKEN: ${{ github.token }}',
-    '          ID: ${{ steps.find.outputs.deployment }}',
+    '          ID: ${{ steps.request.outputs.deployment }}',
     '        run: |',
     '          ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 20',
     '          exit $LASTEXITCODE',
-    '      - name: Take the box\'s build of this merge',
-    '        shell: pwsh',
+    '',
+    '  queue-content:',
+    '    name: Box content build of the queued merge',
+    '    needs: [pick, queue-content-find, queue-content-request]',
+    "    if: ${{ !cancelled() && github.event_name == 'merge_group' && needs['queue-content-find'].result == 'success' && ((needs['queue-content-find'].outputs.found == 'yes' && needs['queue-content-request'].result == 'skipped') || (needs['queue-content-find'].outputs.found == 'no' && needs['queue-content-request'].result == 'success')) }}",
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 5',
+    '    permissions:',
+    '      contents: write',
+    '    steps:',
+    '      - name: Fetch the two opaque draft assets without laying them',
+    '        shell: bash',
     '        env:',
     '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
     '        run: |',
-    "          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -Take -Keep (Join-Path $env:RUNNER_TEMP 'content-queued')",
-    '          exit $LASTEXITCODE',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ ]]',
+    '          tag="content-queue-dev-$CONTENT_KEY"',
+    '          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -es --arg tag "$tag" \'[.[][] | select(.draft == true and .tag_name == $tag)] | first\')',
+    '          mkdir "$RUNNER_TEMP/content-queued"',
+    '          for name in content.zip content-build.json; do',
+    '            id=$(jq -er --arg name "$name" \'.assets | map(select(.name == $name)) | if length == 1 then .[0].id else error("missing or repeated draft asset") end\' <<< "$draft")',
+    '            [[ "$id" =~ ^[0-9]+$ ]]',
+    '            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/content-queued/$name"',
+    '          done',
     '      - name: Hand the build to the content checks',
     '        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2',
     '        with:',

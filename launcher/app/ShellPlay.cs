@@ -429,24 +429,53 @@ namespace Thornswood
                 }
                 catch (Exception ex) { Swallow.Note("Shell.Play, Mics.Apply", ex); }
 
-                // The behavior files and the covered bodies are built here, on
-                // this computer, from the collection's Pandora and BodySlide
-                // (#3715, GeneratedHere): no release carries them. Only when
-                // the record of the last build is missing or stale, which an
-                // ordinary Play reads and runs nothing for. A build that fails
-                // or a nude body stops Play: the animations would be missing
-                // and the bodies would have no underwear (#405).
-                string notBuilt = null, built = null;
+                // THE LOCKED FILES (#4571, LockedFiles.cs): the animation,
+                // body and outfit files come only from thornswood.net, to a
+                // launcher it lets in, never in the update package. Whatever
+                // of them is missing is fetched now, and the game does not
+                // start while any is still missing.
+                string lockedWhy = null;
+                Action<string> lockedLog = delegate (string m)
+                {
+                    try { Dispatcher.UIThread.Post((Action)delegate { Log(m); }); }
+                    catch (Exception ex) { Swallow.Note("Shell.Play, saying what the locked files did", ex); }
+                };
                 await OffThread(delegate
                 {
-                    try { built = GeneratedHere.Ensure(SafeLog); }
-                    catch (GeneratedStop ex) { notBuilt = Failure.Say("ShellPlay, the generated files", ex); }
+                    try
+                    {
+                        OwnGame.Alone(delegate { lockedWhy = LockedFiles.Fetch(lockedLog); },
+                                      delegate { lockedLog("Waiting for Thornswood's own Skyrim folder to be brought up to date..."); });
+                    }
                     catch (Exception ex)
                     {
-                        notBuilt = "Thornswood's animation and body files could not be built (" + Failure.Why("Shell.Play, the animation and body files", ex) + ").";
+                        lockedWhy = "Thornswood's animation, body and outfit files could not be fetched (" + Failure.Why("Shell.Play, the locked files", ex) + ").";
                     }
                 });
-                if (built != null) Log(built);
+                if (!string.IsNullOrEmpty(lockedWhy))
+                {
+                    Log("Not launching. " + lockedWhy);
+                    DrawStatus();
+                    Ask.Tell(lockedWhy + "\n\nThe launcher log on the Diagnostics page has each step it took.", "Thornswood", Ask.Icon.Warning);
+                    return;
+                }
+
+                // The animation, body and outfit files come with the release,
+                // built once on the machine that ships (Patrick, 14 Dec 2026;
+                // GeneratedHere): nothing is built here. A nude body in the
+                // folder still stops Play: without the release's covered
+                // bodies the collection's prebuilt one, with no underwear, is
+                // what every woman wears (#405).
+                string notBuilt = null;
+                await OffThread(delegate
+                {
+                    try { notBuilt = GeneratedHere.Problem(); }
+                    catch (Exception ex)
+                    {
+                        notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
+                    }
+                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
+                });
                 if (notBuilt != null)
                 {
                     Log("Not launching. " + notBuilt);

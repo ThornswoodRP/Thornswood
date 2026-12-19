@@ -208,6 +208,10 @@ namespace Thornswood
             internal List<SyncItem> Items, Need;
             internal List<KeyValuePair<string, string>> Gone;
             internal HashSet<string> Listed, Client;
+            // The release's locked files (#4571, LockedFiles.cs): named by
+            // its signed list, carried by no package. Null for a release
+            // from before #4571.
+            internal VeloRecord.GameFile[] Locked;
             internal long Total;
             internal int Fetched;
         }
@@ -349,6 +353,9 @@ namespace Thornswood
             long total = plan.Total;
             int fetched = plan.Fetched;
             PlayProgress.Plan("Updating", 0, "files");
+            // The locked files are the release's own too (#4571): never gone,
+            // and listed with the rest. The site sends them at the next Play.
+            foreach (string rel in LockedList.Rels(plan.Locked)) listed.Add(rel);
 
             var wanted = new HashSet<SyncItem>(need);
             int again = 0;
@@ -407,8 +414,15 @@ namespace Thornswood
             // when Vortex has deployed that path since, the same rule
             // RemovePack keeps, because then it is the collection's file and
             // not ours. Hash-matched paths also skip when Vortex deploys them.
+            // Unless the bytes there are still ours: Thornswood's TrueHUD.dll
+            // went over the collection's at the same path, so a rollback past
+            // it left Thornswood's build in place and called it the
+            // collection's. Then ours goes and Vortex's own copy comes back
+            // from its mods folder (#8252).
             var removed = new List<string>();
+            var vortexBack = new List<string>();
             HashSet<string> deployed = null;
+            string deploysFrom = null;
             int shared = 0;
             foreach (KeyValuePair<string, string> g in gone)
             {
@@ -419,10 +433,19 @@ namespace Thornswood
                 if (listed.Contains(rel) || client.Contains(rel) || !File.Exists(full)) continue;
                 bool always = string.Equals(g.Value, "always", StringComparison.OrdinalIgnoreCase);
                 bool byHash = IsSha(g.Value);
+                bool overVortex = false;
                 if (!always)
                 {
-                    if (deployed == null) deployed = DeployedNow(cfg);
-                    if (deployed.Contains(rel)) { shared++; continue; }
+                    if (deployed == null)
+                    {
+                        deployed = DeployedNow(cfg);
+                        deploysFrom = OwnGame.Active ? OwnGame.DeploysInto(cfg) : Paths.Game;
+                    }
+                    if (deployed.Contains(rel))
+                    {
+                        if (OwnGame.VortexsOwn(deploysFrom, rel, full)) { shared++; continue; }
+                        overVortex = true;
+                    }
                 }
                 if (byHash)
                 {
@@ -438,10 +461,12 @@ namespace Thornswood
                     File.SetAttributes(full, FileAttributes.Normal);
                     File.Delete(full);
                     removed.Add(rel);
+                    if (overVortex) vortexBack.Add(rel);
                     log("removed " + rel);
                 }
                 catch (Exception ex) { Swallow.Note("Updater.Sync, delete", ex); }
             }
+            if (vortexBack.Count > 0) OwnGame.RestoreStaged(cfg, vortexBack, log, "collection file");
 
             if (carriedProfile)
             {
@@ -471,6 +496,9 @@ namespace Thornswood
 
             // The list first, so an install that says it is on this release
             // always has the list of its files (#1232).
+            // The locked files' list first (#4571), so a release this says
+            // it is on never lacks it.
+            LockedList.Record(r.sha256, r.id, plan.Locked);
             WriteReleaseFiles(r, listed);
             SyncState state = ReadSyncState();
             state.Synced = r.sha256;
