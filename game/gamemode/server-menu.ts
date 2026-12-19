@@ -13,7 +13,8 @@
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
       and fishing panels; Admins get the recipe and damage panels;
     - recipes: staff edits are laid over the generated recipe table every
-      time it is rebuilt (that panel waits for the engine).
+      time it is rebuilt (server-menu-engine.ts: the class and profession
+      gate still answers each craft by its recipe).
 
   ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
   1, admin 2, everybody else above 2; unknown commands and unverified people
@@ -54,8 +55,12 @@
                  port. Shown, not yet usable.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
-                 damage (with the package's damage over time fix). Each needs
-                 the engine update first. Shown to admins, not yet usable.
+                 damage (with the package's damage over time fix). Admin
+                 tabs, run by server-menu-engine.ts over the engine's own
+                 natives and the package's packets (via 'panel': the page
+                 talks to them with window.skyrimPlatform.sendMessage, not
+                 /menustaff). On a server without those natives the tab
+                 says so and does nothing.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
@@ -83,11 +88,11 @@
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
-      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
-      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.', via: 'panel' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.', via: 'panel' }
   ];
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
@@ -358,11 +363,11 @@
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
     var pages = {};
-    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
-      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
       pages: pages, said: said || '', ok: ok !== false
     };
   }
@@ -401,7 +406,7 @@
     var scope = String(words[1] || '');
     var tab = null;
     for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
-    if (!tab || !tab.ready) {
+    if (!tab || !tab.ready || tab.via) {
       tell(pid, 'That tab saves nothing yet, so nothing changed.');
       return true;
     }

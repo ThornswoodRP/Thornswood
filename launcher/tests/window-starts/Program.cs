@@ -48,6 +48,15 @@ namespace Thornswood.Tests
         {
             string[] argv = Environment.GetCommandLineArgs();
 
+            if (argv.Length > 2 && (argv[1] == "setup-screens" || argv[1] == "launcher-screens"))
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return argv[1] == "setup-screens" ? SetupScreens.Run(argv[2]) : LauncherScreens.Run(argv[2]);
+            }
+
             // launcher\tests\test-4409-setup-look.ps1: the install window in a
             // contrast theme and at Windows' text sizes, and nothing else. Its
             // text is shaped by Skia with this machine's fonts, as the launcher

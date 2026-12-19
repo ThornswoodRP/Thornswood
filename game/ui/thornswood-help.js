@@ -84,6 +84,7 @@
         'Start a line with /me for what your character does, or /do for what there is to see. ' +
           '/w whispers it, and /s or /y shouts it.',
         '/ooc and what you meant is out of character, to whoever is near you.',
+        '/p and your message are for your current party anywhere in the world.',
         '/roll 20 rolls a twenty sided die, and /roll 6x3 three six sided ones. The server ' +
           'rolls it, so nobody can make a number up.',
         k.command + ' opens the chat with the slash already typed.'

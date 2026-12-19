@@ -42,8 +42,8 @@ yes('footer Community links to /gallery',
 yes('home has gallery slideshow shell', /id="galleryShow"/.test(home));
 yes('the homepage slideshow fits the entire picture inside its frame',
     /\.gal-show img\{[^}]*object-fit:contain/.test(home));
-yes('the launcher spotlight fits the entire picture on every slide',
-    /<Image\b[^>]*x:Name="GalleryImage"[^>]*\bStretch="Uniform"/.test(launcherWindow) &&
+yes('the launcher backdrop fills the picture over the whole Play page',
+    /<Image\b[^>]*x:Name="GalleryImage"[^>]*\bStretch="UniformToFill"/.test(launcherWindow) &&
     !/\bgalleryImage\.Stretch\s*=/.test(launcherShell));
 yes('home has See the gallery link', /See the gallery/.test(home));
 yes('landing build starts a rotating slideshow',

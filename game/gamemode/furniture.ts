@@ -55,8 +55,7 @@
   A BEDROLL ON THE ROAD (#8129). Patrick, 6 Dec 2026, answer A on
   q-8129-outdoor-bedroll: a bedroll may be laid anywhere outdoors outside
   towns, with no campfire needed; it stays the owner's until they pick it
-  up, only the owner or staff can pick it up, and it goes at the next server
-  restart. So a row of the catalog with road: true (the bedroll) may also be
+  up, only the owner or staff can pick it up, and it goes when its configured lifetime ends. So a row of the catalog with road: true (the bedroll) may also be
   laid out of doors, where nobody holds anything:
 
     WHERE. Outdoors is a worldspace, never a room. A town is the game's own
@@ -69,14 +68,9 @@
     move it or pick it up. Staff may pick up anybody's: that is a staff
     press, proved the way every staff press is (the staff block's
     unproven) and written in the staff log.
-    UNTIL THE RESTART. A server that starts takes every bedroll laid on the
-    road out of the world and off the register: the item is gone with it,
-    as Patrick's answer says. A gamemode loaded again into the same running
-    server (a hot reload, __thornswoodFurnitureStartedAt still set) is no
-    restart and leaves them where they are.
-    RESTING ON ONE is the beds' (the property block): out of doors nobody
-    lends a bed, so a laid bedroll rests whoever lies on it at the road's
-    bedroll rate, under a bed's (#8129).
+    LIFETIME. The elapsed lifetime is saved per piece and survives server
+    restarts. Staff may change the lifetime of future placements.
+    Resting on a road bedroll uses the road bedroll rate in the beds block.
 */
 (function () {
   'use strict';
@@ -105,6 +99,9 @@
     var debits = (book && Array.isArray(book.debits)) ? book.debits : [];
     // In memory only: a piece in somebody's hands, by actor, { ref, until }.
     var carrying = {};
+    var bedrollHours = Number(book.bedrollHours) > 0 ? Number(book.bedrollHours) : 8;
+    var buildingCaps = book.buildingCaps && typeof book.buildingCaps === 'object' ? book.buildingCaps : {};
+    function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps }; }
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
     /* A row that may be laid out of doors as well as set down in a building (#8129). */
@@ -113,7 +110,7 @@
     function placeOf(p) { return (p && (p.road || p.building)) || ''; }
     function capOf(building) {
       var over = limits.buildings || {};
-      return own(over, building) ? num(over[building], 0) : num(limits.perBuilding, 0);
+      return own(buildingCaps, building) ? num(buildingCaps[building], 0) : own(over, building) ? num(over[building], 0) : num(limits.perBuilding, 40);
     }
     function reach() { return num(limits.reach, 120); }
     function pickReach() { return num(limits.pickReach, 400); }
@@ -122,7 +119,7 @@
 
     /* Answers whether the register was written. */
     function save() {
-      return api.writeRegister({ pieces: pieces, debits: debits }) !== false;
+      return api.writeRegister(payload(pieces, debits)) !== false;
     }
 
     function piecesIn(building) {
@@ -279,11 +276,18 @@
       var list = [];
       for (var k in rows) {
         if (!own(rows, k) || !typeOn(rows[k].type) || (road && !roadRow(rows[k]))) { continue; }
-        list.push({ key: k, name: rows[k].name, carried: api.count(actorId, rows[k].itemDesc) });
+        list.push({ key: k, name: rows[k].name, type: rows[k].type, carried: api.count(actorId, rows[k].itemDesc) });
       }
       var here = building ? piecesIn(building).length : 0;
+      var placed = building && !why ? piecesIn(building) : [];
+      if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
-               here: here, cap: building ? capOf(building) : 0, rows: list };
+               here: here, cap: building ? capOf(building) : 0, rows: list, staff: !!api.isStaff(actorId),
+               bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
+               placed: placed.filter(function (p) { return !!p.ref; }).map(function (p) {
+                 var row = rows[p.key] || {};
+                 return { ref: hex(p.ref), name: row.name || p.key, near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
+               }) };
     }
 
     function stand(id, baseDesc, anchor, pos, angle) {
@@ -318,7 +322,7 @@
     }
 
     var PIECE_DOWN = 'It is set down.';
-    var ROLL_DOWN = 'It is laid down and stays yours until you pick it up. The next server restart takes it.';
+    var ROLL_DOWN = 'It is laid down and stays yours until you pick it up or its time runs out.';
 
     /*
       A bedroll laid out of doors, outside the towns (#8129): the same take
@@ -361,7 +365,7 @@
         return { line: 'Your pack was not saved with the ' + name + ' out of it, so it was not set down.' };
       }
       var piece = { ref: 0, marker: d.marker, key: w.key, base: row ? row.base : w.base, pos: w.pos, angle: w.angle };
-      if (w.road) { piece.road = w.road; piece.owner = w.owner; piece.ownerName = w.ownerName; } else { piece.building = w.building; }
+      if (w.road) { piece.road = w.road; piece.owner = w.owner; piece.ownerName = w.ownerName; piece.expires = api.now() + bedrollHours * 3600000; } else { piece.building = w.building; }
       return { name: name, piece: piece };
     }
 
@@ -388,7 +392,7 @@
           var next = Object.assign({}, pieces);
           delete next[k];
           next[hex(id)] = Object.assign({}, piece, { ref: id });
-          if (!api.writePackRegister({ pieces: next, debits: debits })) { return false; }
+          if (!api.writePackRegister(payload(next, debits))) { return false; }
           pieces = next;
           piece = next[hex(id)];
           pendingPaid[piece.marker] = hex(id);
@@ -416,7 +420,7 @@
       if (row.kind === 'pickup') {
         // Not saved into the pack: the piece is the register's again, where it still stands.
         if (!paid) { next[row.data.k] = result.piece; }
-        if (!api.writePackRegister({ pieces: next, debits: waiting })) { return ''; }
+        if (!api.writePackRegister(payload(next, waiting))) { return ''; }
         pieces = next;
         debits = waiting;
         if (paid) { takeUp(result.piece, result.name, row.data.by); }
@@ -425,7 +429,7 @@
       }
       var k = 'w' + row.marker;
       if (paid) { next[k] = result.piece; }
-      if (!api.writePackRegister({ pieces: next, debits: waiting })) { return ''; }
+      if (!api.writePackRegister(payload(next, waiting))) { return ''; }
       pieces = next;
       debits = waiting;
       if (!paid) { return result.line; }
@@ -441,7 +445,7 @@
     }
 
     var packs = api.packFirst(function () { return debits; }, function () {
-      return api.writePackRegister({ pieces: pieces, debits: debits });
+      return api.writePackRegister(payload(pieces, debits));
     }, { piece: landPiece, pickup: landPickup }, commitPackDebit);
 
     /* The piece under their crosshair, when they may touch it: { piece } or { why }. */
@@ -597,23 +601,37 @@
       again, next to a door of its own building. One with nothing to stand
       next to is said, and stays in the register for the next start.
 
-      A bedroll laid on the road (#8129) goes at a server's start: out of the
-      world and off the register, with its item. restart is false for a
-      gamemode loaded again into the same running server, which leaves them.
+      Road bedrolls retain their recorded expiry through reload and restart.
     */
+    function expireRoad() {
+      var changed = false;
+      for (var k in pieces) {
+        if (!own(pieces, k)) { continue; }
+        var p = pieces[k];
+        if (!p || !p.road) { continue; }
+        if (!p.expires) { p.expires = api.now() + bedrollHours * 3600000; changed = true; }
+        if (api.now() < p.expires || carrierOf(p.ref)) { continue; }
+        try { if (p.ref) api.remove(p.ref); }
+        catch (e) { api.log('furniture: could not expire bedroll', k, e); continue; }
+        delete pieces[k]; changed = true;
+        lookAll(p.road);
+      }
+      if (changed) save();
+    }
+
     function standAll(restart) {
       var changed = false, stood = 0, kept = 0, gone = 0;
       for (var k in pieces) {
         if (!own(pieces, k)) { continue; }
         var p = pieces[k];
         if (p && p.road) {
-          if (restart === false) { continue; }
-          if (p.ref) {
-            try { api.remove(p.ref); } catch (e) { api.log('furniture: the', p.key, k, 'laid on the road would not leave the world:', e); }
+          if (!p.expires) { p.expires = api.now() + bedrollHours * 3600000; changed = true; }
+          if (api.now() >= p.expires) {
+            try { if (p.ref) api.remove(p.ref); } catch (e) { api.log('furniture: could not expire bedroll', k, e); continue; }
+            delete pieces[k]; changed = true; gone++;
+          } else if (p.marker && (!p.ref || !api.placementEnabled(p.ref))) {
+            standPaidPiece(k, 0);
           }
-          delete pieces[k];
-          changed = true;
-          gone++;
           continue;
         }
         if (!p || !p.base || !p.building || !p.pos) { continue; }
@@ -671,6 +689,25 @@
         api.show(actorId, after);
         return said;
       }
+      if (verb === 'hours' || verb === 'cap') {
+        var refused = api.staffMay(actorId, cmd);
+        if (refused) { return refused; }
+        var n = Number(words[1]);
+        if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 168 : 200)) { return 'Choose a whole number in range.'; }
+        var prevHours = bedrollHours, prevCaps = buildingCaps;
+        var building=buildingAt(actorId);
+        if (verb === 'hours') { bedrollHours = n; }
+        else {
+          if(words[2])building=String(words[2]);
+          if (!building || !api.isBuilding(building)) { return 'Choose a building or stand in it first.'; }
+          buildingCaps = Object.assign({}, buildingCaps); buildingCaps[building] = n;
+        }
+        if (!api.writePackRegister(payload(pieces,debits))) { bedrollHours = prevHours; buildingCaps = prevCaps; return 'The setting could not be saved.'; }
+        api.log('furniture:', api.who(actorId), 'set', verb, n);
+        if (api.settingRecord) api.settingRecord(actorId, verb, n, building);
+        api.show(actorId, view(actorId, 'Setting saved.'));
+        return '';
+      }
       if (verb === 'move') { return move(actorId, words[1]); }
       if (verb === 'down') { return down(actorId); }
       if (verb === 'turn') { return turn(actorId); }
@@ -681,8 +718,10 @@
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
       down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
+      buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
         packs.settle();
+        expireRoad();
         for (var marker in pendingPaid) {
           var key = pendingPaid[marker];
           if (own(pieces, key)) { standPaidPiece(key, 0); }
@@ -1196,6 +1235,11 @@
       return st.unproven(cmd, pid) || '';
     },
     /* The staff press in the staff log: who picked up whose bedroll, and where. */
+    settingRecord: function (actorId, verb, amount, building) {
+      var pid = Number(mp.get(actorId, 'profileId')) || 0;
+      var name = String((mp.get(actorId, 'appearance') || {}).name || 'somebody');
+      g.__thornswoodStaff.record('furniture', pid, name, 0, '', 'set ' + verb + ' to ' + amount, 0, { building: building });
+    },
     staffRecord: function (actorId, piece, name) {
       var pid = 0, n = '';
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }

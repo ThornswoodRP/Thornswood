@@ -68,8 +68,10 @@
   var ROLL_MAX_DICE = 100;
   var ROLL_DEFAULT_SIDES = 20;
 
-  function toProfile(profileId, text) {
-    post('/say', { profileId: profileId, text: text });
+  function toProfile(profileId, text, channel) {
+    var msg = { profileId: profileId, text: text };
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
@@ -1919,7 +1921,7 @@
         return true;
       }
       if (!needCharacter()) { return true; }
-      toProfile(profileId, mvs.use(actorId, parts[1]));
+      toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
       return true;
     }
 
@@ -2080,6 +2082,31 @@
                                byFormId: byFormId, findPlace: findPlace,
                                beastName: beastName })) { return; }
       } catch (eStaff) { log('staff command failed:', eStaff); }
+    }
+
+    if (word === '/p') {
+      if (!needCharacter()) { return; }
+      var partyChat = g.__thornswoodSocial;
+      var party = partyChat && partyChat.partyOf(profileId);
+      if (cmd.proven !== true) return;
+      if (!staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Party chat is unavailable right now.'); return;
+      }
+      if (!party || party.members.indexOf(profileId) === -1) {
+        toProfile(profileId, 'You are not in a party.'); return;
+      }
+      var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+        .replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      party.members.forEach(function (reader) {
+        var readerActor = partyChat.actorForProfile(reader);
+        if (!readerActor) return;
+        var record = partyChat.read(readerActor);
+        if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
+        toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
+      });
+      return;
     }
 
     if (word === '/tp' || word === '/goto') {

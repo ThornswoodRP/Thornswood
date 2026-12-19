@@ -96,9 +96,9 @@
 
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
-    // (#7845): your own voice as words starts off, other people's on.
+    // (#7845): voice as words starts on, and an explicit player choice is retained.
     return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
-             captionShare: false, captionSee: true, journals: [], at: 0 };
+             captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -162,7 +162,7 @@
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
-    out.captionShare = v.captionShare === true;
+    out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
@@ -570,7 +570,7 @@
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
           if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
-          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
+          list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
@@ -578,7 +578,7 @@
 
       var sig = list.map(function (r) {
         // The name too: a member who becomes a friend is named from then (#7476).
-        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        return r.a + ':' + r.id + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -1589,7 +1589,8 @@
     });
 
     var incomingOffers = standingOffers(mine).map(function (o) {
-      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '' };
+      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '',
+        expiresAt: o.at + SOCIAL.offerFor, durationMs: SOCIAL.offerFor };
     });
     return {
       me: mine,

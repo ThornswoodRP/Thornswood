@@ -357,6 +357,13 @@ yes('M4 the next person to go down gets 3 minutes, and is told so',
 yes('M5 the card shows the new minutes', view(w, STAFFER).minutes === 3);
 load(w, true);
 yes('M6 a reload reads the kept setting back', w.H.DOWN.minutes === 3);
+const priorSeconds = w.H.DOWN.minutes;
+got = run(w, OTHER, '/downstaff seconds 75');
+yes('M7 the staff seconds setting persists exactly and is included in the view', w.H.DOWN.minutes===1.25 && JSON.parse(w.files['private/down-minutes.json']).seconds===75 && view(w,STAFFER).seconds===75);
+got = run(w, OTHER, '/downstaff seconds 0');
+yes('M8 invalid second durations are refused', w.H.DOWN.minutes===1.25 && /Nothing changed/.test(to(got,OTHER)));
+run(w, OTHER, '/downstaff minutes '+priorSeconds);
+
 w.files['private/down-minutes.json'] = JSON.stringify({ minutes: 999 });
 load(w, true);
 yes('M7 a kept setting out of range is refused at load, and the 1 minute stands', w.H.DOWN.minutes === 1);

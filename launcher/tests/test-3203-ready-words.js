@@ -132,7 +132,7 @@ yes('DrawStatus keeps the failing rows, not just a count', !!draw && /if \(c\.Bl
 yes('and hands them to UpdateReadySummary', !!draw && draw.includes('UpdateReadySummary(blocking);'));
 const summary = lift(shellCs, 'static void UpdateReadySummary(List<Check> blocking)');
 yes('UpdateReadySummary takes the failing rows', !!summary);
-yes('the card\'s words come from ReadyTitle', !!summary && summary.includes('string title = ReadyTitle(blocking);'));
+yes('the card\'s words come from ReadyTitle', !!summary && summary.includes(': ReadyTitle(blocking);'));
 yes('hovering it lists every problem when there is more than one', !!summary && summary.includes('blocking.Count > 1 ? ReadyList(blocking) : null'));
 const shellCode = shellCs.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
 yes('"Check Diagnostics" is not said anywhere in the launcher\'s code any more', !shellCode.includes('"Check Diagnostics"'));
@@ -155,7 +155,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   const prog =
     'using System; using System.Collections.Generic;\n' +
     checkClass + '\n' +
-    'static class T {\n' + parts.join('\n') + '\n' +
+    'static class T {\n \n' + parts.join('\n') + '\n' +
     ' static Check Bad(string n, string p) { return new Check(n, false, "x") { Problem = p }; }\n' +
     ' static void Main() {\n' +
     '  Console.WriteLine("none=" + ReadyTitle(new List<Check>()));\n' +

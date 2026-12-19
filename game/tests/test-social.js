@@ -681,6 +681,8 @@ if (social && trade) {
     const friend = w.soc.view(B).offer;
     command(w, C, '/trade ff000004');
     const trade = w.soc.view(B).offer;
+    yes('request view carries stable expiry and the server duration',
+        friend.expiresAt > w.clock.now && friend.durationMs === w.soc.SOCIAL.offerFor);
     const waiting = w.soc.view(B).offers || [];
     yes('concurrent friend and trade offers have distinct recipient-owned IDs',
         friend.id && trade.id && friend.id !== trade.id && waiting.length === 2 && waiting[1].id === friend.id &&
