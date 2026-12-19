@@ -120,7 +120,7 @@ function Settings([string]$root, [string]$pluginRoot, [int]$port) {
 # %x), so $who is in slot 0, another person in slot a (10, a letter in its
 # name, #5168), and slots 1 to 3 are deleted: a world holds two characters.
 $otherWho = '2000001'
-function Server([string]$root, [int]$port, [string]$who, [int]$worldFiles, [int]$fileBytes, [switch]$DeadOnly) {
+function Server([string]$root, [int]$port, [string]$who, [int]$worldFiles, [int]$fileBytes, [switch]$DeadOnly, [switch]$HexOnly) {
     Plugins $root $plugins
     Settings $root $root $port
     Put (Join-Path $root 'gamemode.js') '// gamemode'
@@ -134,6 +134,12 @@ function Server([string]$root, [int]$port, [string]$who, [int]$worldFiles, [int]
     $gone = '{"profileId":-1,"isDeleted":true,"isDisabled":false,"x":"' + (Noise 300) + '"}'
     if ($DeadOnly) {
         foreach ($i in 0..4) { Put (Join-Path $forms "$i.json") $gone }
+    } elseif ($HexOnly) {
+        # Every slot named with digits is deleted, and the one living character
+        # is the form the server made as 0xff000a3f, whose file the engine
+        # names by its local id in hex, a3f.json (#5391, #4341).
+        foreach ($i in 0..4) { Put (Join-Path $forms "$i.json") $gone }
+        Put (Join-Path $forms 'a3f.json') ('{"profileId":' + $who + ',"isDeleted":false,"x":"' + (Noise 600) + '"}')
     } else {
         Put (Join-Path $forms '0.json') ('{"profileId":' + $who + ',"isDeleted":false,"marker":"' + [Guid]::NewGuid().ToString('N') + '","inv":"' + (Noise 900) + '"}')
         foreach ($i in 1..3) { Put (Join-Path $forms "$i.json") $gone }
@@ -393,6 +399,23 @@ try {
     $code = if ($deadZip.Count) { Run $Unpack @('-Backup', $deadZip[0].FullName, '-CheckOnly', '-NoPause') } else { 0 }
     Yes '-CheckOnly fails a backup whose runtime change forms are only deleted characters' (
         $code -ne 0 -and (Said 'runtime change form') -and (Said 'profile id above 0'))
+
+    # A world whose only living character has letters in its file name holds
+    # one character, and -CheckOnly counts it the way character.js and
+    # Restore-Server.ps1 read a world (#5391). Read by digits alone it would
+    # be called empty.
+    $hex = Join-Path $work 'hex'
+    Server $hex 45847 '3000003' 3 1100 -HexOnly
+    $hexOut = Join-Path $work 'hex-out'
+    $code = Run $Nightly @('-GameRoot', $hex, '-DevGameRoot', $dev,
+                           '-SiteRoot', (Join-Path $work 'no-site'), '-BotRoot', (Join-Path $work 'no-bot'),
+                           '-CaddyRoot', (Join-Path $work 'no-caddy'), '-VoiceRoot', (Join-Path $work 'no-voice'), '-DeletionRoot', (Join-Path $work 'no-del'),
+                           '-Out', $hexOut, '-KeyFile', $key, '-Plain')
+    $hexZip = @(Get-ChildItem -LiteralPath $hexOut -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    Yes ("  the nightly makes a backup of that world (exit {0}, {1} zip)" -f $code, $hexZip.Count) ($code -eq 0 -and $hexZip.Count -eq 1)
+    $code = if ($hexZip.Count) { Run $Unpack @('-Backup', $hexZip[0].FullName, '-CheckOnly', '-NoPause') } else { 1 }
+    Yes ("-CheckOnly counts a character in a3f.json, a hex name with letters (exit {0})" -f $code) (
+        $code -eq 0 -and (Said '1 runtime change form\(s\) name a character'))
 
     $node = Get-Command node -EA SilentlyContinue
     if ($node) {
