@@ -293,15 +293,28 @@ const asJson = { 'content-type': 'application/json' };
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
 
+    const linkedPath = path.join(dir, 'data', 'linked.json');
+    const rosterPath = path.join(dir, 'data', 'roster.json');
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: { chars: [{id: 7000}], dev: {chars: [{id: 7001}]} },
+      [LORE_ID]: { chars: [{id: 7002}] }
+    }));
+    fs.writeFileSync(rosterPath, JSON.stringify({books: {main: {7000: {name: 'Main Character'}, 7002: {name: 'Someone Else'}}, dev: {7001: {name: 'Dev Character'}}}}));
     r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
-    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && r.json.credits.includes('Tester'));
+    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
     r = await ask('POST', '/api/gallery/submit?by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
-    yes('a web sender cannot claim another identity as the gallery credit', r.status === 400 && r.json.why === 'credit');
+    yes('a web sender cannot claim another identity', r.status === 400 && r.json.why === 'credit');
     const testerBearer = {authorization:'Bearer ' + ticket(TESTER_ID, 'Tester')};
     r = await ask('GET', '/api/gallery/who', testerBearer);
-    yes('launcher ticket receives the same gallery credit choices', r.status === 200 && r.json.credits[0] === 'Tester');
+    yes('launcher ticket receives the same gallery credit choices', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
     r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', testerBearer, 'bad');
     yes('strict launcher credit rejects any other name', r.status === 400 && r.json.why === 'credit');
+    const legacy = await ask('POST', '/api/gallery/submit?by=Original%20Caption&alt=Scene', testerBearer, 'bad');
+    yes('legacy clients retain their freeform credit and reach file validation', legacy.status === 415 && legacy.json.why !== 'credit');
+    const selected = await ask('POST', '/api/gallery/submit?credit=1&by=Main%20Character&alt=Scene', testerBearer, 'bad');
+    yes('a selected owned character credit reaches file validation', selected.status === 415 && selected.json.why !== 'credit');
+    const forbidden = await ask('POST', '/api/gallery/submit?credit=1&by=Someone%20Else&alt=Scene', testerBearer, 'bad');
+    yes('another account’s character is not a permitted credit', forbidden.status === 400 && forbidden.json.why === 'credit');
     const waitingName = 'tester-waiting.png';
     const pendingPath = path.join(dir, 'data', 'gallery-pending.json');
     const existing = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));

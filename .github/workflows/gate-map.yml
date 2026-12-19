@@ -111,7 +111,6 @@ on:
       - '*/tests/*.py'
       - '*/tests/*.c'
       - '!*/tests/test-*'
-      - 'records/*-runners.json'
       - .gitattributes
       - .gitmodules
   pull_request:

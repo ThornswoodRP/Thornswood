@@ -49,7 +49,7 @@ for(const name of ['skills','maneuvers']){
  for(const file of ['bridge',name])p.run(file,fs.readFileSync(path.join(ui,'thornswood-'+file+'.js'),'utf8'));
  const api=p.win[name==='skills'?'thornswoodSkills':'thornswoodManeuvers'];
  if(name==='skills')api.setData(null,{panel:{class:'hunter',profession:'smith',ranks:{},tree:{},points:0}});
- else api.setRows([{key:'cover',name:'Cover',stamina:10,ready:true}],'M');
+ else api.setRows([{key:'set',name:'Set',stamina:10,ready:true}],'M');
  api.open();const button=name==='skills'?p.doc.querySelectorAll('#ts-skills .navrow')[1]:p.doc.querySelector('#ts-maneuvers .row');
  yes(name+' navigation rows are native buttons',button&&button.tagName==='BUTTON');button.focus();
  const before=p.sent.length;
@@ -61,7 +61,7 @@ for(const name of ['skills','maneuvers']){
   button.click();const next=p.doc.querySelectorAll('#ts-skills .navrow')[1];
   yes('K native navigation keeps the chosen section and focus without confirming',next.classList.contains('on')&&p.doc.activeElement===next&&p.sent.length===before);
  }else{
-  p.fire(button,'click','');yes('a native maneuver click keeps its existing single command',p.sent.length===before+1&&p.sent.at(-1)==='/maneuver cover'&&!api.isOpen());
+  p.fire(button,'click','');yes('a native maneuver click keeps its existing single command',p.sent.length===before+1&&p.sent.at(-1)==='/maneuver set'&&!api.isOpen());
  }
 }
 // An explicit empty/disabled/hidden-control boundary, independent of any panel.

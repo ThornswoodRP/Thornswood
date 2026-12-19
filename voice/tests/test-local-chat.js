@@ -475,9 +475,11 @@ async function on() {
     yes('ON and they are told nobody heard it',
         !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
 
+    // Away from the rounding boundary: Windows processes may observe
+    // slightly different wall-clock ticks while the service is busy.
     const hushed = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
+      body: JSON.stringify({ profiles: { 101: Date.now() + 4.5 * 60000 } })
     });
     yes('ON (staff silence Aela)', hushed.status === 200);
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);

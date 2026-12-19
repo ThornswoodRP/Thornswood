@@ -106,10 +106,9 @@ translated into C# inside the launcher", below, which also says why the other
 launcher files that name outside work are not taken from it). The libraries
 compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
-everything is Thornswood's own: `logo.png`, `logo-dev.png`,
-`launcher-header.jpg`, `launcher-header.webp` (the moving strip behind the
-title, an animated WebP made from `launcher\launcher-header.mp4`, which stays
-in the repository as its source and is not built in), `app.ico`,
+everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
+`launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
+an animated WebP made from `site/public/banner.mp4`), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
@@ -743,6 +742,7 @@ Build-SetupFiles.ps1). `tests\test-third-party.js` holds this table to the
 record, row for row. React itself is 18.2.0; the 16.13.1 and 17.0.2 that
 this file named before are react-is.
 
+<!-- engine-pin:front-packages -->
 | Package | Version | Licence, as its package.json declares it | Text |
 |---|---|---|---|
 | @babel/runtime | 7.23.9 | MIT | `npm-babel-runtime-7.23.9.txt` |
@@ -763,6 +763,7 @@ this file named before are react-is.
 | scheduler | 0.23.0 | MIT | `npm-scheduler-0.23.0.txt` |
 | style-loader | 3.3.4 | MIT | `npm-style-loader-3.3.4.txt` |
 | tslib | 2.6.2 | 0BSD | `npm-tslib-2.6.2.txt` |
+<!-- /engine-pin:front-packages -->
 
 The fonts in it, from their own name tables:
 

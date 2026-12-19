@@ -105,6 +105,7 @@ function makeWorld(o) {
   const env = {
     gone: false,
     videoPaused: !!o.paused,
+    shotUp: null,
     seenNow: makeSignal(),
     playing: !!o.playing,
     page: { IsVisible: o.visible !== false },

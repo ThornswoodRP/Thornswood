@@ -1864,8 +1864,9 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    let by = (url.searchParams.get('by') || '').slice(0, 80);
-    if (discordId && (from === 'web' || url.searchParams.get('credit') === '1')) {
+    const strictCredit = from === 'web' || url.searchParams.get('credit') === '1';
+    let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
+    if (discordId && strictCredit) {
       const credits = galleryCredits(discordId, who.name);
       if (!by) by = credits[0] || '';
       if (!credits.includes(by)) {

@@ -38,7 +38,7 @@ Two lists in that block decide what people are told. `WORDS` is every
 word the server answers. `PLAYER_WORDS` is the words named to everybody,
 and since #1633 it is exactly the commands that stay, the rows below that
 say so: `/stuck`, `/helpme`, `/report`, `/me`, `/do`, `/w`, `/s`, `/y`,
-`/ooc`, `/roll` and `/needs`. `helpLine` reads it: the answer to `/help` and
+`/ooc`, `/p`, `/roll` and `/needs`. `helpLine` reads it: the answer to `/help` and
 `/commands`, and the end of the reply to a word the server does not know,
 "No command called ... Help is a panel: F7 opens it ... Typed in the
 chat: ...". In the tables below, "the list" means `PLAYER_WORDS`.
@@ -116,6 +116,7 @@ and help text never lists it.
 | `/board move <hold>`, `/board here` | A steward of that hold (its Steward or its Jarl) | Moves a notice board | `board` and `moveBoard` in the property block | Nowhere. [Notice boards](noticeboards.md) names the page | A board's town on the Office tab of the Esc menu, pressed twice, sends `/board move <hold>`. Nothing sends `/board here`. Never in the list or the help. | #1638 |
 | `/me`, `/do`, `/whisper`, `/w`, `/shout`, `/s`, `/yell`, `/y` | Anybody | How a line is said, and how far it carries | `voice/headlines.js:floatLine` | The list, as `/me`, `/do`, `/w`, `/s` and `/y`; the help panel's Talking; the site's help "Talking"; [Text chat](chat.md), [People beside you](people.md), [Emotes](emotes.md); the voice service's usage lines | Stays a command, with no buttons, and the help names it (Patrick, 4 Oct). | None |
 | `/ooc`, `/o` | Anybody | Out of character, to whoever is near | `voice/headlines.js:floatLine` | The list; the help panel's Talking; the site's help "Talking"; [Text chat](chat.md), [Factions](factions.md), [Notice boards](noticeboards.md); `site/data/site/rules.md` | Stays a command, with no buttons, and the help names it (Patrick, 4 Oct). | None |
+| `/p` | Party members | A private message to the current party, across cells | `game/gamemode/teleport.ts` | The list; Talking help and the Party chat tab | Stays a command. | None |
 | `/roll`, `/r` | Anybody | Dice, rolled on the server | `game/ui/thornswood-chat.js:/roll, because a shop full of haggling needs one`, `gamemode.js:word === '/roll'` | The list; the help panel's Talking; the site's help "Talking"; [Text chat](chat.md) | Stays a command, with no buttons, and the help names it (Patrick, 4 Oct). | None |
 | `/repair`, `/repair mend <base> <condition> <name>` | Anybody with a repair kit | Opens the repair panel; a row's Mend button mends that piece with a kit | The `/repair` branch of `handle`, then `panel` in the durability block | Nowhere. [Durability](durability.md) names the key and the panel | U in the inventory, with a kit in the pack, opens the panel, and Mend sends `mend`. Never in the list or the help. | #1384 |
 | `/preserve`, `/preserve salt <base> <days left> <name>`, `/preserve smoke <base> <days left> <name>` | A Hearthcook or a Confectioner | Opens the preserving panel; a row's Salt or Smoke button salts or smokes that stack | The `/preserve` branch of `handle`, then `panel` in the spoilage block | Nowhere. [Spoilage](spoilage.md) names the key and the panel | Y in the inventory, with raw food that spoils in the pack, opens the panel, and Salt or Smoke sends the rest. Never in the list or the help. | #3163 |

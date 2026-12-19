@@ -41,6 +41,7 @@ namespace Thornswood
 
         static async Task StartPlayAsync()
         {
+            if (!termsAccepted) { CheckTerms(); return; }
             // Before anything else, including Discord: a shared Skyrim is not
             // an install this supports any more. OwnGameRequired says why and
             // offers the folder when it can be made. See ShellOwnGame.cs.
@@ -77,7 +78,6 @@ namespace Thornswood
                     delegate
                     {
                         doorCheckOut = false;
-                        btnPlay.IsEnabled = true;
                         RefreshDiscord();
                         DrawStatus();
                         DrawServerPick();

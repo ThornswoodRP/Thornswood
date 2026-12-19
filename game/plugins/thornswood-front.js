@@ -1845,6 +1845,9 @@
   let afkSaidAt = 0;
   let afkSince = false;       // input since the last "/afk active"
   let afkHere = false;        // in the world at the last sample
+  let afkBadgeAt = null;       // last timestamp handed to the browser
+  let afkBadgeSent = 0;
+  let afkBadgePageAt = 0;
   let afkGone = false;        // taken out, until the world is up again
   let afkOutAsked = '';       // afkOut wanted from outside update (the relay), done on the next one
   let sessionEndAsked = '';   // sessionEnded wanted from the relay (#1157), with the server's sentence
@@ -1899,12 +1902,30 @@
     T.claimFocus('afk', false);
   }
 
+  // The front owns the idle clock. The browser renders its timestamp locally,
+  // so a still character needs no per-frame bridge messages.
+  function afkBadge(since) {
+    const now = Date.now();
+    if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
+    if (!T.js('try{window.THORNSWOOD_AFK_IDLE=' + since + ';' +
+         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){console.warn("[thornswood AFK] Idle badge update failed", e);}')) { return; }
+    // A browser reload can lose both the page and its last timestamp. The
+    // idempotent injector checks for the script before adding it.
+    if (since > 0 && (!(afkBadgeAt > 0) || now - afkBadgePageAt >= 5000)) {
+      inject('thornswood-afk.js');
+      afkBadgePageAt = now;
+    }
+    afkBadgeAt = since;
+    afkBadgeSent = now;
+  }
+
   /* "I am still here" was pressed. */
   function afkStillHere() {
     if (!afkAskAt) { return; }
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
+    afkBadge(afkLastInput);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -1914,6 +1935,7 @@
   function afkOut(why) {
     if (afkGone) { return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     const name = myName();
     log('idle: ' + why + ', so out of the world to the character choice as profile', me, '(' + (name || 'no name') + ')');
@@ -1934,6 +1956,8 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    maneuverRows = [];
+    maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
     T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
@@ -2038,6 +2062,7 @@
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up) { log('session: the server ended a session this game had already closed'); return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     log('session: the server ended it ("' + sentence + '"), so the connection is closed and the game goes ' +
         'to the character choice as profile', me + '; nothing connects again until a character is picked');
@@ -2078,6 +2103,7 @@
     const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('session: could not close the connection to the game server:', e); }
@@ -2121,6 +2147,7 @@
     }
     afkHere = here;
     if (!here || afkGone) {
+      afkBadge(0);
       if (afkAskAt) { afkClose(); }
       return;
     }
@@ -2137,6 +2164,7 @@
       afkLastInput = now;
       afkSince = true;
     }
+    afkBadge(afkLastInput);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -2228,6 +2256,7 @@
     log('change character: ' + SWITCH_WAIT_MS / 1000 + 's in place and out of combat, so out of the world ' +
         'to the character choice as profile', me, '(' + (name || 'no name') + ')');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('change character: could not close the connection to the game server:', e); }
@@ -11525,6 +11554,7 @@
     if (what === 'maneuvers:opened') { T.claimFocus('maneuvers', true); return; }
     if (what === 'maneuvers:closed') { T.claimFocus('maneuvers', false); return; }
     if (what === 'maneuvers:ready') { log('the maneuver panel is in'); maneuversToPage(); return; }
+    if (what === 'maneuvers:refresh') { treeForwardInstall(); tellServer('/pick refresh'); return; }
     if (what === 'help:opened') { T.claimFocus('help', true); return; }
     if (what === 'help:closed') { T.claimFocus('help', false); return; }
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
@@ -12475,9 +12505,12 @@
   */
   let maneuverRows = [];
 
+  let maneuverSeenAt = 0;
   function maneuversToPage() {
+    const elapsed = Math.max(0, Date.now() - maneuverSeenAt);
+    const rows = maneuverRows.map(r => Object.assign({}, r, { waitMs: Math.max(0, r.waitMs - elapsed), activeMs: Math.max(0, r.activeMs - elapsed) }));
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.setRows(' +
-         JSON.stringify(maneuverRows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
+         JSON.stringify(rows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
   }
 
   /* The whole panel view, as treeFromView takes it. Only v.panel.maneuvers
@@ -12493,12 +12526,15 @@
       const r = list[i];
       if (!r || typeof r.key !== 'string' || !/^[a-z]+$/.test(r.key)) { continue; }
       rows.push({ key: r.key, name: String(r.name || r.key), stamina: Number(r.stamina) || 0,
-                  cooldown: Number(r.cooldown) || 0, ready: !!r.ready });
-      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.seconds) || 0); }
+                  cooldown: Number(r.cooldown) || 0, seconds: Number(r.seconds) || 0, ready: !!r.ready,
+                  waitMs: Math.max(0, Number(r.waitMs) || 0), activeMs: Math.max(0, Number(r.activeMs) || 0),
+                  choices: Array.isArray(r.choices) ? r.choices : [] });
+      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.activeMs) / 1000 || Number(r.seconds) || 0); }
     }
     if (!list.some(function (r) { return r && r.key === 'plant'; })) { plantSeen(false, 0); }
     const was = JSON.stringify(maneuverRows);
     maneuverRows = rows;
+    maneuverSeenAt = Date.now();
     if (JSON.stringify(rows) !== was) { maneuversToPage(); }
   }
 
@@ -12571,6 +12607,8 @@
       note('You have no maneuvers. They are a warrior\'s, on the half you picked.');
       return;
     }
+    treeForwardInstall();
+    tellServer('/pick refresh');
     maneuversToPage();
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.open();}catch(e){}');
   }
