@@ -61062,8 +61062,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var due = smokingUntil(e);
         if (e.baseId === spoiledId()) spoiled.push({name: String(e.name || 'Spoiled food'), count: e.count});
         else if (due && lifeOf(e.baseId)) {
-          if (due > now) smoking.push({name: bareName(e), count: e.count, left: due-now, total: SMOKE_MS});
-          else kept.push({name: bareName(e), count: e.count, how: 'smoked'});
+          smoking.push({name: bareName(e), count: e.count, left: Math.max(0,due-now), total: SMOKE_MS});
         } else if (keptOf(e)) kept.push({name: bareName(e), count: e.count, how: keptOf(e)});
       });
       return { open: true, may: may, salt: salt, wood: wood, fire: !!heat.fire, pot: !!heat.pot, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
@@ -61150,6 +61149,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       words = words || [];
       var line = '';
       var how = String(words[0] || '').toLowerCase();
+      // Use the same commit path as the periodic pass, including its clock
+      // rollback. A live panel must only show completed food after it has
+      // actually been renamed in the pack. Stale raw rows cannot preserve
+      // food whose deadline has already passed.
+      if (!pass(actorId, Date.now())) {
+        var waiting = view(actorId);
+        waiting.note = 'The pack could not be updated. Try again in a moment.';
+        if (how === 'refresh') waiting.refresh = true;
+        api.show(actorId, waiting);
+        return how === 'refresh' ? '' : waiting.note;
+      }
       if (how === 'salt' || how === 'smoke') {
         line = preserve(actorId, how, {
           baseId: idOfWord(words[1]),
@@ -61176,7 +61186,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           }
         }
       }
-      api.show(actorId, view(actorId));
+      var nextView = view(actorId);
+      if (how === 'refresh') nextView.refresh = true;
+      api.show(actorId, nextView);
       return line;
     }
 

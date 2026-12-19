@@ -463,6 +463,34 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H10 somebody who is not a cook never has it', w.lines[STRANGER] === false);
 })();
 
+// A countdown refresh commits the pack before revealing completion or
+// accepting a stale raw row. It uses the same idempotent spoilage clock.
+(function () {
+  const w = world();
+  const now = Date.now();
+  w.cooks[COOK] = 'hearthcook';
+  w.inv[COOK] = [e(VENISON, 2, 'Venison (smoking until ' + (now - 1000) + ')'), e(SALT, 3)];
+  yes('H11 an expired smoke remains pending in a read-only view until the pack commits',
+      w.rot.view(COOK).smoking.length === 1 && w.rot.view(COOK).kept.length === 0);
+  w.failWrite = true;
+  w.rot.panel(COOK, []);
+  yes('H11 a refused pack update cannot announce completed smoke',
+      w.shown.at(-1).v.smoking.length === 1 && w.shown.at(-1).v.kept.length === 0 && !!w.shown.at(-1).v.note);
+  w.failWrite = false;
+  w.rot.panel(COOK, []);
+  yes('H11 the next refresh commits the smoked food before reporting it',
+      w.inv[COOK].some(x=>x.name === 'Venison (smoked)') && w.shown.at(-1).v.kept.length === 1);
+  const writes=w.writes;
+  w.rot.panel(COOK, []);
+  yes('H11 repeated refresh cannot replace the food or consume another resource', w.writes === writes && w.inv[COOK].find(x=>x.baseId===SALT).count===3);
+  w.inv[COOK] = [e(VENISON, 1, 'Venison (1 day left)'), e(SALT, 1)];
+  w.packClock[COOK]={at:Date.now()-1000,ms:DAY-500};
+  const answer=w.rot.panel(COOK,['salt',encodeURIComponent(DESC[VENISON]),'1','Venison']);
+  yes('H11 a stale action cannot salt food which has reached the spoil date',
+      /not in your pack/.test(answer) && w.inv[COOK].find(x=>x.baseId===SALT).count===1 &&
+      w.shown.at(-1).v.spoiled.length===1);
+})();
+
 // ------------------------------------------------- I. the wiring --
 const activate = slice(gm, 'THE CHEST\'S FOOD CLOCK (#3163)', 'touchedBench');
 yes('I1 every press on a container is handed to the spoilage block before the engine sends what is in it',
