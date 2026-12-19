@@ -213,7 +213,7 @@ function stopView(input) {
     open: true, mode: 'stop', kind: 'cart', word: WORD,
     stop: { key: stop.key, name: stop.name },
     carts: carts, incoming: incoming,
-    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now) } : null,
+    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
     }),

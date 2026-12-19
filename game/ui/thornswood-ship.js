@@ -66,10 +66,20 @@
     if (ms===null || ms===undefined) return fallback || '';
     return '<span data-due="'+Math.round(receivedAt+Math.max(0,Number(ms)))+'">'+duration(ms)+'</span>';
   }
+  function progress(ms, total) {
+    if (!(total>0)) return '';
+    var pct=Math.min(100,Math.max(0,100*(1-ms/total)));
+    return '<div class="voyage-bar" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'" data-journey="'+Math.round(receivedAt+ms)+'" data-duration="'+Math.round(total)+'"><i style="width:'+pct+'%"></i></div>';
+  }
   function clockTick() {
     if (!shown || !root || !root.querySelectorAll) return;
     Array.prototype.forEach.call(root.querySelectorAll('[data-due]'),function(node) {
       node.textContent=duration(Number(node.getAttribute('data-due'))-Date.now());
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-journey]'),function(node) {
+      var pct=Math.min(100,Math.max(0,100*(1-(Number(node.getAttribute('data-journey'))-Date.now())/Number(node.getAttribute('data-duration')))));
+      node.setAttribute('aria-valuenow',Math.round(pct));
+      if(node.firstElementChild) node.firstElementChild.style.width=pct+'%';
     });
     Array.prototype.forEach.call(root.querySelectorAll('button[data-pull-at]'),function(node) {
       node.disabled=Date.now()<Number(node.getAttribute('data-pull-at'));
@@ -91,6 +101,8 @@
     '#' + ID + ' h3{font-size:19px;font-weight:normal;color:#f6e9c8;margin:16px 0 8px}',
     '#' + ID + ' .body{overflow:auto;padding:12px 20px;font-size:16px}',
     '#' + ID + ' .note{color:rgba(217,207,180,.8);font-style:italic;margin:0 0 10px}',
+    '#' + ID + ' .voyage-bar{height:5px;flex-basis:100%;background:#382c1d;border:1px solid #685332}',
+    '#' + ID + ' .voyage-bar i{height:100%;background:#c6aa6d;display:block}',
     '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:6px}',
     '#' + ID + ' .nm{flex:1;min-width:160px;overflow-wrap:anywhere}',
@@ -248,14 +260,17 @@
           btn('Load', 'data-act="load" data-hold="' + hid + '"'));
       }
       (h.sail || []).forEach(function (s) {
-        b += line('<span class="nm">To ' + esc(s.name) + ', ' + esc(s.minutes) + ' minutes at sea</span>' +
+        b += line('<span class="nm">To ' + esc(s.name) + ', ' + esc(s.minutes) + ' minutes at sea' + (s.crew===undefined?'':', crew of '+esc(s.crew)) + '</span>' +
           say('Sail', '/ship sail ' + h.id + ' ' + s.to));
       });
+    });
+    (data.outbound || []).forEach(function(s){
+      b+=line('<span class="nm">'+esc(s.id)+' is at sea to '+esc(s.to)+'</span>'+countdown(s.dueMs)+progress(s.dueMs,s.voyageMs));
     });
     var inc = data.incoming || [];
     if (inc.length) {
       b += '<h3>Bound here</h3>';
-      inc.forEach(function (s) { b += line('<span class="nm">' + esc(s.id) + ' from ' + esc(s.from) + ', due in ' + countdown(s.dueMs,esc(s.dueIn)+' minutes') + '</span>'); });
+      inc.forEach(function (s) { b += line('<span class="nm">' + esc(s.id) + ' from ' + esc(s.from) + ', due in ' + countdown(s.dueMs,esc(s.dueIn)+' minutes') + '</span>'+progress(s.dueMs,s.voyageMs)); });
     }
     return b;
   }
@@ -402,7 +417,7 @@
     var b = '';
     if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
     if (data.driving) {
-      b += '<p class="note">You are driving ' + esc(data.driving.id) + ' to ' + esc(data.driving.to) + '. Road time left '+countdown(data.driving.dueMs)+'. It comes in at that stop\'s crate.</p>';
+      b += '<p class="note">You are driving ' + esc(data.driving.id) + ' to ' + esc(data.driving.to) + '. Road time left '+countdown(data.driving.dueMs)+'. It comes in at that stop\'s crate.</p>'+progress(data.driving.dueMs,data.driving.voyageMs);
     }
     var carts = data.carts || [];
     if (!carts.length) { b += '<p class="note">No cart is at this stop.</p>'; }
