@@ -1936,7 +1936,9 @@
   function backToChoice(again) {
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
-    T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
+    T.js('try{if(window.thornswoodShip){window.thornswoodShip.setJourney(null);}' +
+         'window.thornswoodCartJourney=null;if(window.thornswoodRide){window.thornswoodRide.setData({open:false,voyageEnded:true});}' +
+         'var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
          'var ids=["ts-select","ts-select-css","ts-thornswood-select-js"];' +
          'for(var i=0;i<ids.length;i++){var n=document.getElementById(ids[i]);if(n&&n.parentNode){n.parentNode.removeChild(n);}}' +
          'window.thornswoodSelect=undefined;window.THORNSWOOD_SELECT=undefined;}catch(e){}');
@@ -10114,10 +10116,12 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
   function rideInReach() {
+    if (rideControl) return true;
     if (!rideDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
@@ -10220,6 +10224,7 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
+    rideControl = false;
     rideDriver = localId;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
@@ -11574,7 +11579,9 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
+    if (what === 'ride:wants-control') { rideControl = true; rideState = 'waiting'; return; }
     if (what === 'ride:wants') {
+      rideControl = false;
       say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }

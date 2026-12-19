@@ -639,7 +639,7 @@ for (const at of Object.keys(WRITERS)) {
     if (code.slice(Math.max(0, mc.index - 9), mc.index) === 'function ') { continue; }
     cuts.push(mc[1].trim());
   }
-  yes('payFare\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
+  yes('both journey paths pass a ride fare to payFare', callers.join(',') === 'price,price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
   const leave = bodyOf('property/boxLeave') || '';
   const landLeft = bodyOf('property/landBoxLeft') || '';

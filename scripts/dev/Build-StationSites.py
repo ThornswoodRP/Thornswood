@@ -111,7 +111,8 @@ four station records: their bounds are the stations' outlines. It does not
 read Thornswood-Last.esp into its measurements. It confirms the plugin changes only in-place door access,
 the floor items it switches off and the hold-only plants and ores it switches off outside their
 hold (#3150), where they stand. It reads the benches' spots out of
-game\\data\\woodworking-benches.json and the boards' out of game\\gamemode.js.
+game\\data\\woodworking-benches.json and the boards' out of the gamemode's source,
+game\\gamemode, as the server runs it (scripts\\dev\\gamemode_source.py, #5348).
 
 WHAT IT WRITES. game\\data\\station-sites.json: every site's anchor, the spot,
 its angle, the ground under it, the nearest solid thing, the cell and
@@ -141,6 +142,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
 
 
@@ -1004,7 +1006,7 @@ def main():
     CROPS.update(key_of(c) for c in harvests['crops'])
     benches = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'woodworking-benches.json'),
                                 encoding='utf-8'))['benches']
-    boards = boards_from(io.open(os.path.join(ROOT, 'game', 'gamemode.js'), encoding='utf-8').read())
+    boards = boards_from(gamemode_source.built(gamemode_source.SOURCE))
 
     # Every chopping block, boat and crop plot out of doors, which the rules
     # choose anchors among, and the explicit anchors and points.

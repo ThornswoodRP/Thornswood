@@ -377,7 +377,7 @@
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing, storage: storage };
+        owing: owing, storage: storage, rideJourneys: rideJourneys };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -4000,6 +4000,7 @@
     and is never typed (Patrick, 4 Oct: no chat commands for what people do).
   */
   var dropbox = loadPart('dropbox', {});
+  var rideJourneys = loadPart('rideJourneys', {});
   var BOX_LOG_KEEP = 500;
   var BOX_RECORDS_SHOWN = 150;
   var BOX_FOR_CHARS = 60;
@@ -4110,6 +4111,40 @@
     if (d.log.length > BOX_LOG_KEEP) { d.log.splice(0, d.log.length - BOX_LOG_KEEP); }
   }
 
+  function fareGroupKey(row) {
+    return row.fareDriver && /^[a-z0-9-]+:[a-z0-9:-]+$/.test(row.fareDriver.key) ? row.fareDriver.key : 'legacy';
+  }
+
+  function fareGroups(box) {
+    var totals = Object.assign(Object.create(null), box.fareTotals || {});
+    var groups = Object.create(null);
+    Object.keys(totals).forEach(function (key) {
+      var t = totals[key];
+      if (t && Number.isSafeInteger(t.total) && t.total >= 0) {
+        groups[key] = { key: key, driver: t.driver, total: t.total, rows: [] };
+      }
+    });
+    for (var i = box.log.length - 1; i >= 0; i--) {
+      var row = box.log[i];
+      if (row.act !== 'in' || row.byName !== 'Carriage and ferry fares') { continue; }
+      var key = fareGroupKey(row);
+      if (!groups[key]) { groups[key] = { key: key, driver: row.fareDriver && row.fareDriver.driver || 'Earlier fares', total: 0, rows: [] }; }
+      if (!totals[key]) { groups[key].total += Math.max(0, Number(row.count) || 0); }
+      groups[key].rows.push({ at: row.at, count: Number(row.count) || 0, route: row.fareDriver && row.fareDriver.route || row.note || '' });
+    }
+    return Object.keys(groups).map(function (key) { return groups[key]; });
+  }
+
+  function recordFare(box, driver, amount) {
+    if (!box.fareTotals) { box.fareTotals = {}; }
+    var key = fareGroupKey({ fareDriver: driver });
+    if (!Object.prototype.hasOwnProperty.call(box.fareTotals, key)) {
+      var old = fareGroups(box).find(function (group) { return group.key === key; });
+      box.fareTotals[key] = { driver: driver && driver.driver || 'Earlier fares', total: old ? old.total : 0 };
+    }
+    box.fareTotals[key].total += amount;
+  }
+
   /*
     What the box's panel shows this person. Filtered here, never in the page:
     somebody who is not an officer is sent their own rows and nothing else,
@@ -4182,6 +4217,7 @@
                       what: l.what || '', count: l.count, forName: l.forName || '', note: l.note || '' });
         }
         view.records = recs;
+        view.fareGroups = fareGroups(d);
       }
     }
     return view;
@@ -4470,8 +4506,21 @@
     var key = String(hold || '').toLowerCase();
     var n = Number(amount);
     if (!Number.isInteger(n) || n <= 0) { return { why: 'There is no fare for that ride. Nothing was taken.' }; }
+    var split = arguments[4], reaches = arguments[5], trip = arguments[6], driver = arguments[7];
+    if (driver && (typeof driver.key !== 'string' || driver.key.length > 80 || !/^[a-z0-9-]+:[a-z0-9:-]+$/.test(driver.key) ||
+        typeof driver.driver !== 'string' || !driver.driver || driver.driver.length > 100 ||
+        typeof driver.route !== 'string' || driver.route.length > 180)) { return { why: 'The fare driver is invalid. Nothing was taken.' }; }
+    if (split !== undefined && (!Array.isArray(split) || split.length !== 3 ||
+        !split.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 100; }) ||
+        split[0] + split[1] + split[2] !== 100 || LEDGER_HOLDS.indexOf(key) < 0 || LEDGER_HOLDS.indexOf(reaches) < 0))
+      return { why: 'The fare split is invalid. Nothing was taken.' };
+    if (trip && (!trip.board || typeof trip.board.cell!=='string' || !Array.isArray(trip.board.pos) ||
+        trip.board.pos.length!==3 || trip.board.pos.some(function(v){return !Number.isFinite(v);}) ||
+        typeof trip.from!=='string' || typeof trip.to!=='string' ||
+        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000))
+      return { why:'The journey is invalid. Nothing was taken.' };
     return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
-                       { hold: key, n: n, reason: String(reason || '') });
+                       { hold: key, n: n, reason: String(reason || ''), split: split, reaches: reaches, trip: trip, driver: driver });
   }
 
   /* A fare into its hold's box, once its take out of the pack is saved (#5908). Says nothing to the rider. */
@@ -4481,24 +4530,43 @@
       plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
       return '';
     }
-    if (LEDGER_HOLDS.indexOf(key) < 0) {
-      plog(n, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+    if (row.data.trip) rideJourneys[String(row.human.profileId)] = Object.assign({}, row.data.trip, { at: Date.now(), life: row.human.life, desc: row.human.desc });
+    var split = row.data.split;
+    if (split) {
+      var deleted=Math.floor(n*split[0]/100), leaving=Math.floor(n*split[1]/100);
+      var reaching=n-deleted-leaving;
+      if (split[2] === 0) {
+        if (split[1]) leaving += reaching;
+        else deleted += reaching;
+        reaching = 0;
+      }
+      if (leaving) credit(key,leaving);
+      if (reaching) credit(row.data.reaches,reaching);
+      plog(deleted,'gold removed as the fare share:',reason);
       return '';
     }
-    var d = dropboxOf(key);
-    var item = null;
-    for (var i = 0; i < d.items.length; i++) {
-      if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+    credit(key,n);
+    function credit(key, amount) {
+      if (LEDGER_HOLDS.indexOf(key) < 0) {
+        plog(amount, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+        return;
+      }
+      var d = dropboxOf(key);
+      var item = null;
+      for (var i = 0; i < d.items.length; i++) {
+        if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+      }
+      if (!item) {
+        item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
+                 count: 0, what: 'Gold', at: Date.now() };
+        d.items.push(item);
+      }
+      item.count = (Number(item.count) || 0) + amount;
+      recordFare(d, row.data.driver, amount);
+      boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
+                    what: 'Gold', count: amount, note: reason, fareDriver: row.data.driver });
+      plog(amount, 'gold of fare into', key + "'s drop box:", reason);
     }
-    if (!item) {
-      item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
-               count: 0, what: 'Gold', at: Date.now() };
-      d.items.push(item);
-    }
-    item.count = (Number(item.count) || 0) + n;
-    boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
-                  what: 'Gold', count: n, note: reason });
-    plog(n, 'gold of fare into', key + '\'s drop box:', reason);
     return '';
   }
 
@@ -7164,7 +7232,7 @@
 
   function commitPackDebit(land, row, paid) {
     var original = { claims: claims, arrears: arrears, funds: funds, notices: notices,
-                     dropbox: dropbox, owing: owing, debits: debits };
+                     dropbox: dropbox, owing: owing, debits: debits, rideJourneys: rideJourneys };
     var draft = JSON.parse(JSON.stringify(original));
     claims = draft.claims;
     arrears = draft.arrears;
@@ -7172,6 +7240,7 @@
     notices = draft.notices;
     dropbox = draft.dropbox;
     owing = draft.owing;
+    rideJourneys = draft.rideJourneys;
     debits = debits.filter(function (debit) { return debit !== row; });
     var committed = false;
     try {
@@ -7186,6 +7255,7 @@
         notices = original.notices;
         dropbox = original.dropbox;
         owing = original.owing;
+        rideJourneys = original.rideJourneys;
         debits = original.debits;
       }
     }
@@ -10629,6 +10699,9 @@
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
               box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
+    Object.keys(rideJourneys).forEach(function(pid) {
+      if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
+    });
     var b;
     for (b in claims) {
       if (!has(claims, b)) { continue; }
@@ -10789,6 +10862,15 @@
     mayPassCell: mayPassCell, lockCell: lockCell,
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
+    rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
+    finishRideJourney: function(pid,trip) {
+      var key=String(pid), current=rideJourneys[key];
+      if (!current || current.at!==trip.at || current.desc!==trip.desc) return false;
+      delete rideJourneys[key];
+      if (save(true)) return true;
+      rideJourneys[key]=current;
+      return false;
+    },
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
     deposit: deposit, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,

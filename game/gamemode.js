@@ -24528,7 +24528,7 @@ module.exports = {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing, storage: storage };
+        owing: owing, storage: storage, rideJourneys: rideJourneys };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -28151,6 +28151,7 @@ module.exports = {
     and is never typed (Patrick, 4 Oct: no chat commands for what people do).
   */
   var dropbox = loadPart('dropbox', {});
+  var rideJourneys = loadPart('rideJourneys', {});
   var BOX_LOG_KEEP = 500;
   var BOX_RECORDS_SHOWN = 150;
   var BOX_FOR_CHARS = 60;
@@ -28261,6 +28262,40 @@ module.exports = {
     if (d.log.length > BOX_LOG_KEEP) { d.log.splice(0, d.log.length - BOX_LOG_KEEP); }
   }
 
+  function fareGroupKey(row) {
+    return row.fareDriver && /^[a-z0-9-]+:[a-z0-9:-]+$/.test(row.fareDriver.key) ? row.fareDriver.key : 'legacy';
+  }
+
+  function fareGroups(box) {
+    var totals = Object.assign(Object.create(null), box.fareTotals || {});
+    var groups = Object.create(null);
+    Object.keys(totals).forEach(function (key) {
+      var t = totals[key];
+      if (t && Number.isSafeInteger(t.total) && t.total >= 0) {
+        groups[key] = { key: key, driver: t.driver, total: t.total, rows: [] };
+      }
+    });
+    for (var i = box.log.length - 1; i >= 0; i--) {
+      var row = box.log[i];
+      if (row.act !== 'in' || row.byName !== 'Carriage and ferry fares') { continue; }
+      var key = fareGroupKey(row);
+      if (!groups[key]) { groups[key] = { key: key, driver: row.fareDriver && row.fareDriver.driver || 'Earlier fares', total: 0, rows: [] }; }
+      if (!totals[key]) { groups[key].total += Math.max(0, Number(row.count) || 0); }
+      groups[key].rows.push({ at: row.at, count: Number(row.count) || 0, route: row.fareDriver && row.fareDriver.route || row.note || '' });
+    }
+    return Object.keys(groups).map(function (key) { return groups[key]; });
+  }
+
+  function recordFare(box, driver, amount) {
+    if (!box.fareTotals) { box.fareTotals = {}; }
+    var key = fareGroupKey({ fareDriver: driver });
+    if (!Object.prototype.hasOwnProperty.call(box.fareTotals, key)) {
+      var old = fareGroups(box).find(function (group) { return group.key === key; });
+      box.fareTotals[key] = { driver: driver && driver.driver || 'Earlier fares', total: old ? old.total : 0 };
+    }
+    box.fareTotals[key].total += amount;
+  }
+
   /*
     What the box's panel shows this person. Filtered here, never in the page:
     somebody who is not an officer is sent their own rows and nothing else,
@@ -28333,6 +28368,7 @@ module.exports = {
                       what: l.what || '', count: l.count, forName: l.forName || '', note: l.note || '' });
         }
         view.records = recs;
+        view.fareGroups = fareGroups(d);
       }
     }
     return view;
@@ -28621,8 +28657,21 @@ module.exports = {
     var key = String(hold || '').toLowerCase();
     var n = Number(amount);
     if (!Number.isInteger(n) || n <= 0) { return { why: 'There is no fare for that ride. Nothing was taken.' }; }
+    var split = arguments[4], reaches = arguments[5], trip = arguments[6], driver = arguments[7];
+    if (driver && (typeof driver.key !== 'string' || driver.key.length > 80 || !/^[a-z0-9-]+:[a-z0-9:-]+$/.test(driver.key) ||
+        typeof driver.driver !== 'string' || !driver.driver || driver.driver.length > 100 ||
+        typeof driver.route !== 'string' || driver.route.length > 180)) { return { why: 'The fare driver is invalid. Nothing was taken.' }; }
+    if (split !== undefined && (!Array.isArray(split) || split.length !== 3 ||
+        !split.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 100; }) ||
+        split[0] + split[1] + split[2] !== 100 || LEDGER_HOLDS.indexOf(key) < 0 || LEDGER_HOLDS.indexOf(reaches) < 0))
+      return { why: 'The fare split is invalid. Nothing was taken.' };
+    if (trip && (!trip.board || typeof trip.board.cell!=='string' || !Array.isArray(trip.board.pos) ||
+        trip.board.pos.length!==3 || trip.board.pos.some(function(v){return !Number.isFinite(v);}) ||
+        typeof trip.from!=='string' || typeof trip.to!=='string' ||
+        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000))
+      return { why:'The journey is invalid. Nothing was taken.' };
     return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
-                       { hold: key, n: n, reason: String(reason || '') });
+                       { hold: key, n: n, reason: String(reason || ''), split: split, reaches: reaches, trip: trip, driver: driver });
   }
 
   /* A fare into its hold's box, once its take out of the pack is saved (#5908). Says nothing to the rider. */
@@ -28632,24 +28681,43 @@ module.exports = {
       plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
       return '';
     }
-    if (LEDGER_HOLDS.indexOf(key) < 0) {
-      plog(n, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+    if (row.data.trip) rideJourneys[String(row.human.profileId)] = Object.assign({}, row.data.trip, { at: Date.now(), life: row.human.life, desc: row.human.desc });
+    var split = row.data.split;
+    if (split) {
+      var deleted=Math.floor(n*split[0]/100), leaving=Math.floor(n*split[1]/100);
+      var reaching=n-deleted-leaving;
+      if (split[2] === 0) {
+        if (split[1]) leaving += reaching;
+        else deleted += reaching;
+        reaching = 0;
+      }
+      if (leaving) credit(key,leaving);
+      if (reaching) credit(row.data.reaches,reaching);
+      plog(deleted,'gold removed as the fare share:',reason);
       return '';
     }
-    var d = dropboxOf(key);
-    var item = null;
-    for (var i = 0; i < d.items.length; i++) {
-      if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+    credit(key,n);
+    function credit(key, amount) {
+      if (LEDGER_HOLDS.indexOf(key) < 0) {
+        plog(amount, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+        return;
+      }
+      var d = dropboxOf(key);
+      var item = null;
+      for (var i = 0; i < d.items.length; i++) {
+        if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
+      }
+      if (!item) {
+        item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
+                 count: 0, what: 'Gold', at: Date.now() };
+        d.items.push(item);
+      }
+      item.count = (Number(item.count) || 0) + amount;
+      recordFare(d, row.data.driver, amount);
+      boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
+                    what: 'Gold', count: amount, note: reason, fareDriver: row.data.driver });
+      plog(amount, 'gold of fare into', key + "'s drop box:", reason);
     }
-    if (!item) {
-      item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
-               count: 0, what: 'Gold', at: Date.now() };
-      d.items.push(item);
-    }
-    item.count = (Number(item.count) || 0) + n;
-    boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
-                  what: 'Gold', count: n, note: reason });
-    plog(n, 'gold of fare into', key + '\'s drop box:', reason);
     return '';
   }
 
@@ -31315,7 +31383,7 @@ module.exports = {
 
   function commitPackDebit(land, row, paid) {
     var original = { claims: claims, arrears: arrears, funds: funds, notices: notices,
-                     dropbox: dropbox, owing: owing, debits: debits };
+                     dropbox: dropbox, owing: owing, debits: debits, rideJourneys: rideJourneys };
     var draft = JSON.parse(JSON.stringify(original));
     claims = draft.claims;
     arrears = draft.arrears;
@@ -31323,6 +31391,7 @@ module.exports = {
     notices = draft.notices;
     dropbox = draft.dropbox;
     owing = draft.owing;
+    rideJourneys = draft.rideJourneys;
     debits = debits.filter(function (debit) { return debit !== row; });
     var committed = false;
     try {
@@ -31337,6 +31406,7 @@ module.exports = {
         notices = original.notices;
         dropbox = original.dropbox;
         owing = original.owing;
+        rideJourneys = original.rideJourneys;
         debits = original.debits;
       }
     }
@@ -34780,6 +34850,9 @@ module.exports = {
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
               box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
+    Object.keys(rideJourneys).forEach(function(pid) {
+      if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
+    });
     var b;
     for (b in claims) {
       if (!has(claims, b)) { continue; }
@@ -34940,6 +35013,15 @@ module.exports = {
     mayPassCell: mayPassCell, lockCell: lockCell,
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
+    rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
+    finishRideJourney: function(pid,trip) {
+      var key=String(pid), current=rideJourneys[key];
+      if (!current || current.at!==trip.at || current.desc!==trip.desc) return false;
+      delete rideJourneys[key];
+      if (save(true)) return true;
+      rideJourneys[key]=current;
+      return false;
+    },
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
     deposit: deposit, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,
@@ -35809,6 +35891,94 @@ module.exports = {
     winterhold: 'Winterhold', ravenrock: 'Raven Rock'
   };
 
+  // The published fare controls, separate from the world and its ledger.
+  var DEFAULT_FARES = { ferry:10, crossing:40, within:10, between:20 };
+  var rideRules = { fares: DEFAULT_FARES, shares: {}, holds: {}, stopped: {} };
+  var rulesFile = null, rulesBroken = false;
+  function cleanRules(value) {
+    if (!value || !value.fares || !value.shares || !value.holds || !value.stopped) return null;
+    var whole = function (n) { return Number.isSafeInteger(n) && n >= 1 && n <= 1000000; };
+    if (!Object.keys(DEFAULT_FARES).every(function (k) { return whole(value.fares[k]); })) return null;
+    if (!Object.keys(value.shares).every(function (k) {
+      var a = value.shares[k];
+      return Object.prototype.hasOwnProperty.call(DEFAULT_FARES,k) && Array.isArray(a) && a.length === 3 &&
+        a.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 100; }) && a[0]+a[1]+a[2]===100;
+    })) return null;
+    if (!Object.keys(value.holds).every(function (k) {
+      return Object.prototype.hasOwnProperty.call(HOLD_NAMES,k) && Array.isArray(value.holds[k]) &&
+        value.holds[k].length===2 && value.holds[k].every(whole);
+    })) return null;
+    if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
+    return value;
+  }
+  if (typeof require === 'function') try {
+    var fs = require('fs'), path = require('path');
+    var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
+    rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
+    if (fs.existsSync(rulesFile)) {
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
+      if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
+    }
+  } catch (e) {
+    if (!(e && e.code === 'ENOENT')) { rulesBroken = true; plog('ride rules unavailable:', e); }
+  }
+  function saveRules(next) {
+    if (rulesBroken || !rulesFile || !cleanRules(next) || typeof mp.writeFileWhole !== 'function') return false;
+    try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
+    catch (e) { plog('could not save ride rules:', e); return false; }
+  }
+  function fareKind(from,to) {
+    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
+    if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
+    return from.hold === to.hold ? 'within' : 'between';
+  }
+  var CARRIAGE_INTERVAL = 120000;
+  function departureWait() { return CARRIAGE_INTERVAL - (Date.now() % CARRIAGE_INTERVAL); }
+  function ferryMinutes(from,to) {
+    if (fareKind(from,to)==='crossing') return 45;
+    return Math.max(2,Math.ceil(apart(from.pos,to.pos)/15000));
+  }
+  function stopped(stop) { return !!(rideRules && rideRules.stopped[stop.key]); }
+  function lastStop(actorId) {
+    try { return String(mp.get(actorId,'thornswoodLastRide') || ''); } catch (e) { return ''; }
+  }
+  function farePanel(actorId,profileId,mode,hold,note) {
+    var prop = g.__thornswoodProperty;
+    var staff = typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
+    if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
+    if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
+    return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
+      holdNames: HOLD_NAMES,
+      rules: mode==='staff' ? rideRules : { fares:rideRules.fares, holds:{[hold]:rideRules.holds[hold] || null} },
+      drivers: mode==='staff' ? RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) : [] };
+  }
+  function control(parts,actorId,profileId,toProfile) {
+    var mode = String(parts[1] || ''), hold = String(parts[2] || ''), op = String(parts[3] || '');
+    if (mode!=='staff' && mode!=='steward') return false;
+    var view = farePanel(actorId,profileId,mode,hold);
+    if (!view.open) { toProfile(profileId,'This fare panel is not yours.'); return true; }
+    if (!rideRules || rulesBroken) { show(actorId,view); return true; }
+    if (!op) { show(actorId,view); return true; }
+    var next = JSON.parse(JSON.stringify(rideRules));
+    if (mode==='steward') {
+      if (op==='default') delete next.holds[hold];
+      else if(op==='fares' && parts.length===6) next.holds[hold]=[Number(parts[4]),Number(parts[5])];
+      else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    } else {
+      var key = parts[4];
+      if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
+      else if(op==='start' && stopByKey(key)) delete next.stopped[key];
+      else if(op==='hold-fares' && parts.length===7 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6])];
+      else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
+      else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
+        next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
+      } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    }
+    var ok=saveRules(next);
+    show(actorId,farePanel(actorId,profileId,mode,hold,ok?'Saved.':'The change was refused. Check the fare and percentages.'));
+    return true;
+  }
+
   function stopByKey(key) {
     for (var i = 0; i < RIDE_STOPS.length; i++) {
       if (RIDE_STOPS[i].key === key) { return RIDE_STOPS[i]; }
@@ -35832,9 +36002,11 @@ module.exports = {
     if (!from.driver) { return 0; }
     var line = Object.prototype.hasOwnProperty.call(RIDE_LINES, from.line) ? RIDE_LINES[from.line] : null;
     if (!line) { return 0; }
-    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) { return FARE_CROSSING; }
-    if (line.kind === 'ferry') { return FARE_FERRY; }
-    return from.hold === to.hold ? FARE_CARRIAGE_IN_HOLD : FARE_CARRIAGE;
+    if (rulesBroken || stopped(from)) return 0;
+    var kind = fareKind(from,to), rates = rideRules.holds[from.hold];
+    if (rates && kind==='within') return rates[0];
+    if (rates && kind==='between') return rates[1];
+    return rideRules.fares[kind];
   }
 
   /** Every stop this one's driver goes to. */
@@ -36007,16 +36179,18 @@ module.exports = {
   } catch (e) { /* made by an earlier load. harmless. */ }
 
   /** What the panel shows at this stop: the driver, his stops and their fares. */
-  function panelView(from, note) {
+  function panelView(from, note, actorId) {
     var list = destinations(from);
     var stops = [];
-    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, fare: fare(from, list[i]) }); }
+    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, key: list[i].key, hold: HOLD_NAMES[list[i].hold], driver:list[i].driver || '', fare: fare(from, list[i]), minutes:RIDE_LINES[from.line].kind==='ferry'?ferryMinutes(from,list[i]):0 }); }
     return {
       open: true, driver: from.driver, what: RIDE_LINES[from.line].what, from: from.name,
-      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || ''
+      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
     };
   }
 
+  try { mp.makeProperty('thornswoodLastRide',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); }
+  catch (e) { plog('last ride property unavailable:', e); }
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
@@ -36080,9 +36254,11 @@ module.exports = {
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
   function ride(actorId, profileId, wanted) {
+    var property = g.__thornswoodProperty;
+    if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
     var from = stopHere(actorId);
     if (!from) { return answer('Walk up to a carriage or ferry driver first.', null); }
-    if (!wanted) { return answer('', from); }
+    if (!wanted) { return answer(stopped(from) ? 'This driver is stopped by staff.' : '', from); }
     var to = pick(destinations(from), wanted);
     if (!to) { return answer('No ride to ' + wanted + ' from here.', from); }
     var price = fare(from, to);
@@ -36102,6 +36278,17 @@ module.exports = {
     }
     var current = riderCheck(actorId, profileId, rider.identity);
     if (current.line) { return answer(current.line, from); }
+    // A ferry starts on durable fare settlement. The server owns its
+    // crossing clock and arrival; reconnecting resumes the same journey.
+    if (typeof prop.rideJourney === 'function') {
+      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
+      if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
+      delete pressedBy[actorId];
+      return answer('Your fare is being recorded. Travel begins when it is saved.',from,true);
+    }
     /*
       THE MOVE, THEN THE FARE, so a move the server could not make costs
       nothing and no coin ever has to go back into a pack. The fare comes
@@ -36120,7 +36307,8 @@ module.exports = {
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
-                            ', profile ' + profileId);
+                            ', profile ' + profileId, rideRules.shares[fareKind(from,to)] || [33,33,34], to.hold, undefined,
+                            { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
     if (!paid || paid.why) {
       try { moveTo(actorId, from); } catch (e2) {
         plog('profile', profileId, 'could not be put back at', from.key + ':', e2);
@@ -36130,6 +36318,7 @@ module.exports = {
       return answer(((paid && paid.why) || 'The fare could not be taken.') + ' The ride did not go.', from);
     }
     delete pressedBy[actorId];
+    try { mp.set(actorId,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ride:',e); }
     plog('profile', profileId, 'rode', what, 'from', from.name, 'to', to.name, 'for', price,
          'gold, into', from.hold + '\'s drop box once the pack is saved');
     return answer('You pay the ' + price + ' gold fare and ride to ' + to.name + '.', from, true);
@@ -36148,6 +36337,7 @@ module.exports = {
       return true;
     }
     var first = String((parts && parts[1]) || '').toLowerCase();
+    if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
       var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
       // Not a driver: the press was for something else, so nothing to say.
@@ -36156,15 +36346,65 @@ module.exports = {
         toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
         return true;
       }
-      show(actorId, panelView(pressed.stop, ''));
+      show(actorId, panelView(pressed.stop, '', actorId));
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
     if (done.line) { toProfile(profileId, done.line); }
     // A ride that went, or no driver here, closes the panel. A refusal is
     // drawn on it, and it stays up.
-    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line));
+    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line, actorId));
     return true;
+  }
+
+  // Only a saved ticket is used. Travel resumes after reconnect, and a
+  // character who dies or is frozen during transit cannot be moved by it.
+  var voyageShown = {};
+  var ONLINE_LIST = 'onlinePlayers';
+  function voyageTick() {
+    var prop=g.__thornswoodProperty;
+    if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
+    var online=mp.get(0,ONLINE_LIST) || [], current = {};
+    online.forEach(function(id){
+      try {
+        var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
+        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        var state=mp.getNpcAIState(id);
+        if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
+          prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
+        }
+        var from=stopByKey(trip.from),to=stopByKey(trip.to);
+        if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
+        current[id]=trip.at;
+        var where=placeOf(id);
+        var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
+        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
+          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        var due=trip.at+trip.durationMs-Date.now();
+        var rider=riderCheck(id,pid);
+        if (rider.line) {
+          if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
+          return;
+        }
+        if (due<=0) {
+          var p=placeOf(id);
+          if (!p || p.cell!==to.world || apart(p.pos,to.pos)>1) moveTo(id,to);
+          if (prop.finishRideJourney(pid,trip)) {
+            try { mp.set(id,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ferry:',e); }
+            show(id,{open:false,voyageEnded:true}); delete current[id];
+          }
+          return;
+        }
+        if (voyageShown[id]!==trip.at) show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
+      } catch(e) { plog('ferry crossing could not advance:',e); }
+    });
+    voyageShown=current;
+  }
+  if (typeof setInterval==='function') {
+    if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
+    g.__thornswoodVoyages=setInterval(voyageTick,1000);
   }
 
   g.__thornswoodCarriages = {
@@ -36172,7 +36412,7 @@ module.exports = {
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
+    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();
@@ -41400,6 +41640,12 @@ function createTradeCargo(opts) {
 
   function empty() { return { v: 1, seq: 0, holds: {}, receipts: {} }; }
 
+  // Directional road keys survive edits to the currently offered routes.
+  function roadKey(key) {
+    var ends = String(key).split('>');
+    return ends.length === 2 && ends[0] !== ends[1] && ends.every(function (n) { return ID_RE.test(n); });
+  }
+
   function holdOf(state, id) {
     var h = has(state.holds, id) ? state.holds[id] : null;
     if (!h) { throw new Error('No hold ' + id + '.'); }
@@ -41430,6 +41676,9 @@ function createTradeCargo(opts) {
         !isObj(state.holds) || !isObj(state.receipts)) {
       throw new Error('The manifest cannot be verified.');
     }
+    if (has(state, 'roadRaids') && (!driven || !isObj(state.roadRaids) || Object.keys(state.roadRaids).some(function (key) {
+      return !roadKey(key) || !Number.isSafeInteger(state.roadRaids[key]) || state.roadRaids[key] < 1 || state.roadRaids[key] > state.seq;
+    }))) throw new Error('The road raid counts cannot be verified.');
     var seen = {}, used = {}, holds = 0, sailing = 0, aboard = 0, pending = 0, out = 0;
     function receipt(r) {
       if (!text(r, 200) || used[r] || state.receipts[r] !== true) { throw new Error('A receipt does not match the manifest.'); }
@@ -41475,6 +41724,9 @@ function createTradeCargo(opts) {
             !named(o.who) || !count(o.count) || !time(o.at) || !has(h.lines, String(o.line))) {
           throw new Error('Something that left hold ' + id + ' cannot be verified.');
         }
+        if (has(o, 'road') && (!driven || o.how !== 'taken' || !roadKey(o.road))) {
+          throw new Error('The raid road cannot be verified.');
+        }
         seen[o.seq] = true;
         left[o.line] -= o.count;
         if (left[o.line] < 0) { throw new Error('More left hold ' + id + ' than was loaded.'); }
@@ -41491,9 +41743,42 @@ function createTradeCargo(opts) {
     return { holds: holds, sailing: sailing, aboard: aboard, pending: pending, out: out };
   }
 
+  // Earlier manifests have no road on their handouts. The ongoing journey
+  // identifies any completed raids still attributable to a specific road.
+  // Completed historical journeys cannot be reconstructed from the old data.
+  function roadRaidCounts(state) {
+    var totals = copy(state.roadRaids || {});
+    if (!driven) return totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      var road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at && o.receipt !== null)
+          totals[road] = (totals[road] || 0) + 1;
+      });
+    });
+    return totals;
+  }
+
+  function retainOldRoadRaids(state) {
+    if (!driven) return;
+    var totals = roadRaidCounts(state);
+    if (Object.keys(totals).length) state.roadRaids = totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at)
+          o.road = h.sailing.from + '>' + h.sailing.to;
+      });
+    });
+  }
+
   /* Every change works on a copy and replaces the state only once it audits. */
   function change(state, fn) {
     var next = copy(state);
+    retainOldRoadRaids(next);
     var result = fn(next);
     audit(next);
     Object.keys(state).forEach(function (k) { delete state[k]; });
@@ -41715,7 +42000,9 @@ function createTradeCargo(opts) {
       }
       l.aboard -= n;
       var seq = ++s.seq;
-      h.outs.push({ seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null });
+      var outgoing = { seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null };
+      if (driven && h.sailing && how === 'taken') outgoing.road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.push(outgoing);
       var e = copy(l.entry);
       e.count = n;
       return { out: seq, entry: e };
@@ -41730,6 +42017,13 @@ function createTradeCargo(opts) {
       if (!o || o.receipt !== null) { throw new Error('Nothing is waiting to be handed out under that number.'); }
       useReceipt(s, receipt);
       o.receipt = receipt;
+      // Count only a successful handout; undo and failed receipts do not add
+      // anything. Keep the road captured when the raid began even if staff
+      // bring the cart in before the handout is settled.
+      if (o.road) {
+        if (!s.roadRaids) s.roadRaids = {};
+        s.roadRaids[o.road] = (s.roadRaids[o.road] || 0) + 1;
+      }
       return o.seq;
     });
   }
@@ -41859,7 +42153,7 @@ function createTradeCargo(opts) {
   return {
     empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget,
+    forget: forget, roadRaidCounts: roadRaidCounts,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven
@@ -42417,7 +42711,7 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
     waiting: waitingOf(reg, names),
@@ -42450,14 +42744,20 @@ function dockView(input) {
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
   var itemName = input.itemName || function () { return 'Goods'; };
-  var holds = [], incoming = [];
+  var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     if (h.sailing) {
+      if (h.sailing.from === port.key) {
+        var destination = portOf(reg.routes, h.sailing.to);
+        outbound.push({ id:id, to:destination ? destination.name : h.sailing.to,
+          dueMs:Math.max(0,h.sailing.arriveAt-now), voyageMs:h.sailing.arriveAt-h.sailing.at });
+      }
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -42472,7 +42772,8 @@ function dockView(input) {
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);
@@ -42482,14 +42783,14 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
       }) : []
     });
   });
   return {
     open: true, mode: 'dock',
     port: { key: port.key, name: port.name },
-    holds: holds, incoming: incoming,
+    holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
@@ -43199,6 +43500,16 @@ return module.exports;
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
+      }
+      if (how === 'taken') {
+        var who = partyOf(actorId), info = (nameOf(who) || 'A character') + ' took ' + out.entry.count + ' ' + itemName(out.entry) + ' from ' + w.hold + '.';
+        slog(out.entry.count, 'piece(s) taken from', w.hold);
+        var staff = g.__thornswoodStaff;
+        if (staff && typeof staff.tell === 'function') {
+          try { (mp.get(0, 'onlinePlayers') || []).forEach(function(id){
+            var pid = profileOf(id); if (hook('__thornswoodIsStaff',pid)) staff.tell(pid,info);
+          }); } catch(e) { slog('staff cargo notice could not be sent:', e); }
+        }
       }
       return how === 'delivered' ? 'Collected.' : (how === 'taken' ? 'Taken.' : 'Taken back.');
     }
@@ -44988,7 +45299,7 @@ function stopView(input) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
         incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
-                        mine: mine, canPullIn: mine && left === 0 });
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
     }
@@ -45006,7 +45317,7 @@ function stopView(input) {
     });
     var used = reg.ships.used(reg.state, id);
     var others = lines.filter(function (l) { return !l.shown; }).length;
-    var mayDrive = !driving && hasLoaded(reg.state, id, me);
+    var mayDrive = !driving && (hasLoaded(reg.state, id, me) || input.company===true);
     carts.push({
       id: id, used: used, max: max,
       lines: lines.filter(function (l) { return l.shown; }).map(function (l) { delete l.shown; return l; }),
@@ -45021,7 +45332,7 @@ function stopView(input) {
     open: true, mode: 'stop', kind: 'cart', word: WORD,
     stop: { key: stop.key, name: stop.name },
     carts: carts, incoming: incoming,
-    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to) } : null,
+    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
     }),
@@ -45056,7 +45367,8 @@ function onRoad(reg, now) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
-               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), driver: !!s.driver });
+               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
 }
@@ -45197,6 +45509,38 @@ return module.exports;
       });
     } catch (eProp) { /* made by an earlier load, or no world here. harmless. */ }
 
+    // A cart's road clock is independent of the stop panel: it stays on the
+    // driver's HUD after they close the crate and is restored at reconnect.
+    var CART_JOURNEY_PROPERTY = 'thornswoodCartJourney';
+    try {
+      mp.makeProperty(CART_JOURNEY_PROPERTY, {
+        isVisibleByOwner:true, isVisibleByNeighbors:false, updateNeighbor:'',
+        updateOwner:'(function(){try{var body=JSON.stringify(ctx.value);ctx.sp.browser.executeJavaScript("window.thornswoodCartJourney="+body+";if(window.thornswoodShip){window.thornswoodShip.setJourney(window.thornswoodCartJourney);}");}catch(e){ctx.sp.printConsole("cart road clock could not be drawn: "+e);}})();'
+      });
+    } catch (e) { clog('cart road clock property unavailable:',e); }
+    var roadClocks = {};
+    function roadClockTick() {
+      var online;
+      try { online=mp.get(0,'onlinePlayers') || []; } catch(e) { clog('road clock could not list drivers:',e); return; }
+      var present={};
+      online.forEach(function(id){
+        try {
+          var cart=TRADE_CARTS.cartOfDriver(reg.state,H.partyOf(id));
+          var sailing=cart && reg.state.holds[cart].sailing;
+          var key=sailing ? cart+':'+sailing.at+':'+sailing.arriveAt+':'+sailing.to : '';
+          present[id]=key;
+          if (roadClocks[id]===key) return;
+          var target=sailing && reg.routes.ports.filter(function(p){return p.key===sailing.to;})[0];
+          mp.set(id,CART_JOURNEY_PROPERTY,sailing ? {id:cart,to:target?target.name:sailing.to,dueMs:Math.max(0,sailing.arriveAt-Date.now()),voyageMs:sailing.arriveAt-sailing.at} : null);
+        } catch(e) { clog('road clock could not update:',e); delete present[id]; }
+      });
+      roadClocks=present;
+    }
+    if (typeof setInterval==='function') {
+      if(g.__thornswoodCartRoadClock) clearInterval(g.__thornswoodCartRoadClock);
+      g.__thornswoodCartRoadClock=setInterval(roadClockTick,5000);
+    }
+
     var SESSION_MS = 10 * 60 * 1000;   // a stop panel left open this long asks for the crate again
     var CRATE_MS = 60 * 1000;          // staff press a container, then the staff panel, within a minute
     var NEAR = 400;                    // the reach of a stop's crate, the same as a dock's
@@ -45251,7 +45595,7 @@ return module.exports;
     }
     function pushStop(actorId, profileId, said) {
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId),
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
         pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
@@ -45271,6 +45615,8 @@ return module.exports;
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
       v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      var counts = reg.ships.roadRaidCounts(reg.state);
+      v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
       return push(actorId, v);
     }
@@ -45302,6 +45648,7 @@ return module.exports;
           throw new Error('A loaded cart takes longer on this road than you have been on it: it comes in here in ' + left + ' more minute(s).');
         }
         act('pullIn')(w.cart, Date.now(), me);
+        roadClockTick();
         clog('a cart came in at', stop);
         return 'The cart is in.';
       }
@@ -45312,10 +45659,11 @@ return module.exports;
         if (H.loadsWaiting('cart-load', w.cart)) { throw new Error('Something is still being loaded. The cart leaves once that is on it.'); }
         var driving = TRADE_CARTS.cartOfDriver(reg.state, me);
         if (driving) { throw new Error('You are already driving a cart.'); }
-        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me)) { throw new Error('Only somebody with goods of their own on it drives a cart.'); }
+        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me) && !hook('__thornswoodIsCompany', H.profileOf(actorId))) { throw new Error('Only a Trading Company member or somebody with goods of their own on it drives a cart.'); }
         var t = TRADE_CARTS.road(reg.routes, stop, w.to, Date.now());
         act('depart')(w.cart, w.to, t.at, t.arriveAt, me);
         var to = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        roadClockTick();
         clog('a cart left', stop, 'for', w.to);
         return 'You drive the cart off. Press the cart stop at ' + (to ? to.name : w.to) + ' when you get there; it comes in no sooner than ' +
           Math.round((t.arriveAt - t.at) / 60000) + ' minutes from now.';
@@ -45380,6 +45728,7 @@ return module.exports;
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
         act('pullIn')(w.cart, Date.now(), null);
+        roadClockTick();
         clog('staff brought a cart in at', h.sailing.to);
         return 'The cart is in at its stop.';
       }

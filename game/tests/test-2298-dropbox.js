@@ -225,7 +225,8 @@ yes('D2 a notice fee is taken and kept as a record (funds), not put in the box',
 
 // ---------------------------------------------------------------- the fare
 // The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
-const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood'); W.settlePacks(); return f; });
+const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood', undefined, undefined, undefined,
+  { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Riverwood' }); W.settlePacks(); return f; });
 yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the rider\'s pack',
     !!fared && !fared.why && gold(RIDER) === 80);
 r = box(STEWARD, ['open']);
@@ -294,6 +295,10 @@ yes('  the steward takes it out to hand to Dagny', swords(STEWARD) === 1);
 // ------------------------------------------------------------------ the records
 r = box(STEWARD, ['records']);
 const recs = r.view.records || [];
+const group = r.view.fareGroups.find(function (g) { return g.key === 'carriage:whiterun'; });
+yes('the Steward sees the driver total and the actual fare route and time', group.driver === 'Bjorlam' && group.total === 20 &&
+    group.rows.length === 1 && group.rows[0].route === 'Whiterun to Riverwood' && group.rows[0].at === clock.t);
+yes('ordinary characters cannot read driver totals', !('fareGroups' in box(BOB, ['records']).view));
 yes('an authorized Steward can refresh the record list while it is open', box(STEWARD, ['refresh', 'records']).view.records.length === recs.length);
 function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + x.act + ' ' + x.count + ' ' + x.what + ' ' + x.forName + ' ' + x.by + ' ' + x.note); }); }
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
@@ -385,6 +390,21 @@ failBoxSave=false;
 yes('a failed durable collection retains the parcel and does not grant it',/could not be saved/.test(refused.view.said)&&swords(BOB)===bobBefore&&W.dropbox().whiterun.items.some(x=>x.n===bound));
 box(BOB,['take',String(bound)]);
 yes('recipient collects the registered parcel', swords(BOB)===bobBefore+1 && !W.dropbox().whiterun.items.some(x=>x.n===bound));
+
+// The same driver's later fares increase the persisted running total. Old records
+// without a driver remain available as earlier fares, without invented attribution.
+inDir(function () {
+  W.payFare(RIDER.a, 'whiterun', 5, 'Whiterun to Solitude', undefined, undefined, undefined,
+    { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Solitude' });
+  W.settlePacks();
+  W.payFare(RIDER.a, 'whiterun', 4, 'Earlier fare');
+  W.settlePacks();
+});
+W = makeBlock();
+const grouped = box(STEWARD,['records']).view.fareGroups;
+yes('driver totals persist and accumulate separately from earlier fares across restart',
+    grouped.some(g => g.key === 'carriage:whiterun' && g.total === 25 && g.rows.length === 2) &&
+    grouped.some(g => g.key === 'legacy' && g.total === 4 && g.rows.length === 1));
 
 // ------------------------------------------------------------------ the wiring
 const words = /^const WORDS = (\[[\s\S]*?\]);$/m.exec(gm);
