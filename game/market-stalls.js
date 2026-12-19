@@ -116,7 +116,22 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [] }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], sales: {} }; }
+
+function saleKey(who) { return party(who) ? String(who.actor)+':'+String(who.profile) : ''; }
+function saleValue(n) { return Number.isSafeInteger(n) && n>=0; }
+function salesOf(state,who) {
+  var key=saleKey(who);
+  return key && state && state.sales && state.sales[key] ? copy(state.sales[key]) : {sold:0,gold:0};
+}
+function recordSale(state,who,count,gold) {
+  var key=saleKey(who);
+  if(!key || !saleValue(count) || count<1 || !saleValue(gold))throw new Error('Stall sale cannot be verified.');
+  var row=salesOf(state,who);
+  row.sold+=Math.min(count,Number.MAX_SAFE_INTEGER-row.sold);
+  row.gold+=Math.min(gold,Number.MAX_SAFE_INTEGER-row.gold);
+  state.sales[key]=row;
+}
 
 var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed', 'rent'];
 var UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -151,6 +166,16 @@ function openRegister(text) {
   if (has(s, 'rentOut')) {
     if (!Array.isArray(s.rentOut) || s.rentOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt); })) { throw new Error('Stall rent payments do not read.'); }
     out.rentOut = copy(s.rentOut);
+  }
+  if(has(s,'sales')) {
+    if(!isObj(s.sales))throw new Error('Stall sales do not read.');
+    Object.keys(s.sales).forEach(function(key){
+      var match=/^([1-9][0-9]*):([1-9][0-9]*)$/.exec(key),row=s.sales[key];
+      if(!match || !party({actor:Number(match[1]),profile:Number(match[2])}) ||
+          !isObj(row) || Object.keys(row).length!==2 || !saleValue(row.sold) || !saleValue(row.gold))
+        throw new Error('A stall sale total does not read.');
+      out.sales[key]=copy(row);
+    });
   }
   Object.keys(s.stalls).forEach(function (id) {
     var r = s.stalls[id];
@@ -420,6 +445,17 @@ function release(state, who) {
   var owed = state.owed.length;
   state.owed = state.owed.filter(function (o) { return !character(o.to); });
   counts.owed = owed - state.owed.length;
+  Object.keys(state.sales || {}).forEach(function(key){
+    var ids=key.split(':').map(Number);
+    if(character({actor:ids[0],profile:ids[1]})) { delete state.sales[key];counts.sales=(counts.sales||0)+1; }
+  });
+  // A buyer may still have a saved sale awaiting acknowledgement when its
+  // keeper is reset. Never recreate that keeper's private sale record.
+  state.debits.forEach(function(row){
+    if(row.kind==='buy' && character(row.data.keeper) && row.data.recordRetired!==true) {
+      row.data.recordRetired=true;counts.sales=(counts.sales||0)+1;
+    }
+  });
   return counts;
 }
 
@@ -541,5 +577,5 @@ module.exports = {
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
   takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
-  release: release, countsOf: countsOf, parse: parse, stallView: stallView
+  release: release, countsOf: countsOf, parse: parse, stallView: stallView, recordSale:recordSale, salesOf:salesOf
 };

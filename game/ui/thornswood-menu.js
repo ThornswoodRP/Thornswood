@@ -2504,10 +2504,11 @@
   function personalRecordView(model){
     var d=model||character.records||{},tile=el('div','record-tiles');tile.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
     var holdNames={falkreath:'Falkreath',solitude:'Haafingar',morthal:'Hjaalmarch',windhelm:'Eastmarch',whiterun:'Whiterun',winterhold:'Winterhold',dawnstar:'The Pale',markarth:'The Reach',riften:'The Rift',ravenrock:'Solstheim',elsewhere:'Elsewhere'};
-    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Potions and poisons made',d.potions],['Things sold directly',d.sold],['Deaths',d.deaths]].forEach(function(row){
+    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Potions and poisons made',d.potions],['Things sold directly',d.sold],['Things sold from stalls',d.stallSold],['Deaths',d.deaths]].forEach(function(row){
       if(!Number.isFinite(row[1]))return;var card=el('div','card');card.appendChild(el('div','dim',row[0]));card.appendChild(el('div','name',String(row[1])));
       if(row[0]==='Deaths'&&d.lastDeath)card.appendChild(el('div','desc','Last in '+(holdNames[d.lastDeath]||d.lastDeath)));
-      if(row[0]==='Things sold directly'&&Number.isSafeInteger(d.saleGold))card.appendChild(el('div','desc',String(d.saleGold)+' gold received'));tile.appendChild(card);
+      if(row[0]==='Things sold directly'&&Number.isSafeInteger(d.saleGold))card.appendChild(el('div','desc',String(d.saleGold)+' gold received'));
+      if(row[0]==='Things sold from stalls'&&Number.isSafeInteger(d.stallGold))card.appendChild(el('div','desc',String(d.stallGold)+' gold earned'));tile.appendChild(card);
     });
     elBody.appendChild(tile);elBody.appendChild(el('p','dim','Recorded since tracking began.'));
     var holds=el('div','card'),values=d.holds||{};holds.appendChild(el('div','name','Time in each hold'));
