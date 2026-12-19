@@ -641,9 +641,9 @@ for (const at of Object.keys(WRITERS)) {
   }
   yes('payFare\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
-  yes('goldCut\'s six callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
+  yes('goldCut\'s seven callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
       'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
-      cuts.slice().sort().join(',') === 'cost,cost,cost,cost,n,n' &&
+      cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
       /reward = \/\^\\d\+\$\/\.test\(first\) \? Number\(first\) : 0;\s*\n\s*if \(!\(reward > 0\)/.test(code) &&
@@ -705,7 +705,7 @@ for (const at of Object.keys(WRITERS)) {
   // pack or a fare put in, and takes the row down by the same.
   yes('owe\'s callers are payHeld, the haul (#1393) and the drop box (#2298)',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/handHaul,property/haulTick,property/payHeld');
+      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
 
   /*
     THE LEDGER GOES DOWN ONLY BY A PAYOUT (#1393). Coin comes off a ledger
