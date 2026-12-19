@@ -135,6 +135,7 @@ function makeMp() {
   };
 }
 const logged = [];
+let failBoxSave=false;
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -154,6 +155,8 @@ function makeBlock() {
       writeState: function () { }
     }
   };
+  const write=box.mp.writeFileWhole;
+  box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
@@ -369,6 +372,10 @@ const bound = inDir(function () { return W.boxShipped('whiterun', {baseId:SWORD,
 const bobBefore = swords(BOB);
 yes('recipient sees their bound shipment', !!rowOf(box(BOB,['open']).view, x=>x.n===bound && x.forYou));
 yes('another ordinary character cannot see the bound shipment', !rowOf(box(ALICE,['open']).view, x=>x.n===bound));
+failBoxSave=true;
+const refused=box(BOB,['take',String(bound)]);
+failBoxSave=false;
+yes('a failed durable collection retains the parcel and does not grant it',/could not be saved/.test(refused.view.said)&&swords(BOB)===bobBefore&&W.dropbox().whiterun.items.some(x=>x.n===bound));
 box(BOB,['take',String(bound)]);
 yes('recipient collects the registered parcel', swords(BOB)===bobBefore+1 && !W.dropbox().whiterun.items.some(x=>x.n===bound));
 
