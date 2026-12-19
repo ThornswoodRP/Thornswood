@@ -771,14 +771,16 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     menu.open();
     const root = docu.body.children.filter(function (n) { return n.id === 'ts-menu'; })[0];
     const panel = root.children[0];
-    const nav = panel.children[1], body = panel.children[2], status = panel.children[3].children[0];
+    const nav = panel.children[3], body = panel.children[4], status = panel.children[5].children[0];
     const navRows = function () { return nav.children; };
-    const navNames = function () { return menu.isOpen() ? navRows().map(function (r) { return r._text; }) : []; };
+    const navNames = function () { return menu.isOpen() ? panel.children[1].children.map(function (r) { return r._text; }) : []; };
     const goOffice = function () {
       if (!menu.isOpen()) { menu.open(); }
-      const r = navRows().filter(function (x) { return x._text === 'Office'; })[0];
-      if (r) { r.onclick(); }
-      return navRows().filter(function (x) { return x._text === 'Office'; })[0];
+      const group = panel.children[1].children.find(function(x){return x._text==='Office';});
+      if (group) group.onclick();
+      const r = navRows().find(function (x) { return x._text === 'Office'; });
+      if (r) r.onclick();
+      return r;
     };
     const all = function (n, out) {
       out = out || [];
@@ -953,9 +955,11 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false };
     srv.atDoor(ADMIN);
     show(srv.view(ADMIN));
-    const strow = goOffice();
-    yes('H18 staff with no office have an Office tab that says they are staff (' + (strow ? strow.textContent : '') + ')',
-        !!strow && /staff, at any door/.test(strow.textContent) && /Staff hold no office/.test(body.textContent));
+    const staffGroup = panel.children[1].children.find(function(x){return x._text==='Staff';});
+    if (staffGroup) staffGroup.onclick();
+    const claims = navRows().find(function(x){return x._text==='Claims';});
+    if (claims) claims.onclick();
+    yes('H18 staff with no office use Staff Claims',!!staffGroup && !!claims && navNames().indexOf('Office')===-1);
     yes('H18 and at a Whiterun door the card says they act as staff, with Evict and the rent',
         /It answers to Whiterun\. You act as staff here: what you press goes in the staff log with your name\./.test(body.textContent) &&
         buttons('Evict').length === 1 && buttons('Set rent').length === 1);
