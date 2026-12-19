@@ -118,7 +118,7 @@ yes('A1 every placement the world has is loaded, and the server owns it (' + loa
 const titled = {};
 PLACED.forEach(function (r) { if (r[6] === 'transport' && w.row(w.idOf(r[0])).displayName === r[13]) { titled[r[13]] = (titled[r[13]] || 0) + 1; } });
 yes('B1 nine Coach Drivers, sixteen Ferry Operators and two Ship Captains, each titled by the server (' + JSON.stringify(titled) + ')',
-    titled['Coach Driver'] === 9 && titled['Ferry Operator'] === 16 && titled['Ship Captain'] === 2);
+    titled['Coach Driver'] === 9 && titled['Village Coach Driver'] === 19 && titled['Ferry Operator'] === 16 && titled['Ship Captain'] === 2);
 const guild = guildTitles();
 yes('B2 the sixty guild traders each show their trade, ten of each across the ten holds (' + JSON.stringify(guild) + ')',
     everyHoldHasEachTrade(guild));

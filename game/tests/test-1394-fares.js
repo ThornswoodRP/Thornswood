@@ -185,12 +185,10 @@ if (C0) {
   yes('no two stops share a key or a driver', Object.keys(keys).length === S.length && Object.keys(bases).length === D.length);
 
   // ------------------------------------------------------------ nobody drives from
-  yes('21 stops nobody drives from: 16 by carriage and 5 ferry landings', V.length === 21 &&
-    V.filter(function (s) { return s.line === 'carriage'; }).length === 16);
-  // The Hearthfire homes are empty plots nobody builds on (#8983): no ride
-  // puts anybody down at one.
-  yes('no stop is a Hearthfire home: Windstad Manor, Lakeview Manor and Heljarchen Hall are on no line',
-    S.every(function (s) { return !/windstad|lakeview|heljarchen/i.test(s.key + ' ' + s.name); }));
+  yes('five ferry landings remain without a driver; every carriage stop has one', V.length === 5 &&
+    V.every(function (s) { return s.line !== 'carriage'; }));
+  yes('each of the three manor road stops is served by an authored driver',
+      S.filter(function (s) { return /windstad|lakeview|heljarchen/i.test(s.key + ' ' + s.name); }).length === 3);
   yes('each lands on the mod\'s own marker, and has no driver, base or reference of its own',
     V.every(function (s) { return /^[0-9a-f]+:CFTO\.esp$/.test(s.marker) && !s.base && !s.ref; }));
   yes('each has a world and a point', V.every(function (s) {
@@ -200,7 +198,7 @@ if (C0) {
   yes('no two of them land on the same marker on the same line', V.every(function (a) {
     return V.filter(function (b) { return b.line === a.line && b.marker === a.marker; }).length === 1;
   }));
-  const at = function (key, hold, marker) { const s = by(key); return !!s && !s.driver && s.hold === hold && s.marker === marker; };
+  const at = function (key, hold, marker) { const s = by(key); return !!s && s.hold === hold && s.marker === marker; };
   yes('the mod\'s holds: Riverwood and Rorikstead are Whiterun\'s, Karthwasten the Reach\'s, Nightgate Inn the Pale\'s',
     at('carriage:riverwood', 'whiterun', 'b6e4e:CFTO.esp') && at('carriage:rorikstead', 'whiterun', 'b6e55:CFTO.esp') &&
     at('carriage:karthwasten', 'markarth', 'b6e50:CFTO.esp') && at('carriage:nightgateinn', 'dawnstar', 'b6e59:CFTO.esp'));
@@ -220,8 +218,8 @@ if (C0) {
   yes('every stop is on a line the block knows', S.every(function (s) { return !!C0.LINES[s.line]; }));
   const carriages = D.filter(function (s) { return s.line === 'carriage'; });
   const nine = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold'];
-  yes('a carriage in every hold: nine, one in each mainland hold',
-    carriages.length === 9 && nine.every(function (h) { return carriages.filter(function (s) { return s.hold === h; }).length === 1; }));
+  yes('a carriage in every mainland hold and nineteen village stops',
+    carriages.length === 28 && nine.every(function (h) { return carriages.some(function (s) { return s.hold === h; }); }));
   const isle = D.filter(function (s) { return s.world === C0.SOLSTHEIM; });
   yes('the stops on Solstheim are the island ferry\'s three and the Northern Maiden\'s Raven Rock, all Raven Rock\'s',
     isle.length === 4 && isle.every(function (s) { return s.hold === 'ravenrock'; }) &&
@@ -233,8 +231,8 @@ if (C0) {
 
   // ------------------------------------------------------------ the fares
   yes('a carriage between two holds is 20', C0.fare(by('carriage:whiterun'), by('carriage:solitude')) === 20);
-  yes('every carriage ride on the list is 20', carriages.every(function (a) {
-    return carriages.every(function (b) { return a === b ? C0.fare(a, b) === 0 : C0.fare(a, b) === 20; });
+  yes('every carriage ride is 10 within a hold and 20 between holds', carriages.every(function (a) {
+    return carriages.every(function (b) { return a === b ? C0.fare(a, b) === 0 : C0.fare(a, b) === (a.hold===b.hold?10:20); });
   }));
   yes('a ferry is 10', C0.fare(by('coast:solitude'), by('coast:windhelm')) === 10 &&
     C0.fare(by('honrich:riften'), by('honrich:ivarstead')) === 10 &&
@@ -265,7 +263,7 @@ if (C0) {
     C0.destinations(by('coast:dawnstar')).length === 7 && C0.destinations(by('honrich:riften')).length === 3 &&
     C0.destinations(by('ilinalta:guardianstones')).length === 3 && C0.destinations(by('solstheim:ravenrock')).length === 4);
   yes('every carriage driver goes to every village as well as the other eight holds',
-    carriages.every(function (c) { return C0.destinations(c).length === 24; }));
+    carriages.every(function (c) { return C0.destinations(c).length === 27; }));
 
   // ------------------------------------------------------------ riding
   const ME = 0x14, PID = 7;
@@ -360,7 +358,7 @@ if (C0) {
     const fares = (v.stops || []).map(function (s) { return s.name + ' ' + s.fare; });
     yes('/ride alone at a driver opens his panel of stops and fares, and says nothing in the chat', offer === '' &&
       v.open === true && v.driver === 'Bjorlam' && v.what === 'the carriage' && v.from === 'Whiterun' &&
-      fares.indexOf('Solitude 20') >= 0 && fares.indexOf('Winterhold 20') >= 0 && fares.length === 24 &&
+      fares.indexOf('Solitude 20') >= 0 && fares.indexOf('Winterhold 20') >= 0 && fares.length === 27 &&
       fares.indexOf('Riverwood 10') >= 0 && fares.indexOf('Rorikstead 10') >= 0 && fares.indexOf('Karthwasten 20') >= 0 &&
       !fares.some(function (f) { return /^Whiterun/.test(f); }) && v.ledger === 'Whiterun');
     yes('a stop on another line is refused', /No ride to raven rock/.test(say(r, '/ride raven rock')) &&
@@ -380,7 +378,7 @@ if (C0) {
     yes('Whiterun\'s carriage to Riverwood is 10 onto Whiterun\'s ledger', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
       r.L.funds.whiterun === 10 && gold(me) === 5);
     yes('and puts you down on the mod\'s Riverwood marker', moves(r).length === 1 && me.cell === t.world && me.pos.join() === t.pos.join());
-    yes('nobody drives from Riverwood, so there is no ride back from where you landed', /Walk up to a carriage/.test(say(r, '/ride whiterun')) &&
+    yes('Riverwood has a driver who offers a ride back; the five-gold purse is short', /you do not have it/.test(say(r, '/ride whiterun')) &&
       gold(me) === 5);
   }
 
@@ -425,7 +423,7 @@ if (C0) {
     yes('a press on somebody who is not a driver says nothing', say(r, '/ride e ' + OTHER.toString(16)) === '');
     const offer = say(r, '/ride e ' + DRIVER.toString(16));
     yes('a press on the driver opens his panel', offer === '' && !!me.view && me.view.open === true &&
-      me.view.driver === 'Bjorlam' && me.view.stops.length === 24);
+      me.view.driver === 'Bjorlam' && me.view.stops.length === 27);
     yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
 
     const r2 = rig();
@@ -566,7 +564,7 @@ if (C0) {
     return bits[1] + ':' + parseInt(bits[0], 16);
   }).sort();
   const have = (list || []).map(function (b) { return b[0] + ':' + b[1]; }).sort();
-  yes('the plugin knows the same drivers as the server, by base', !!list && have.join() === want.join() && have.length === 27);
+  yes('the plugin knows the same drivers as the server, by base', !!list && have.join() === want.join() && have.length === 46);
 }
 
 console.log('');

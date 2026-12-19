@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),ctx={};
 vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('// NPC POPULATION POLICY BEGIN'),source.indexOf('// NPC POPULATION POLICY END')),ctx);
-for(const title of ['Coach Driver','Ferry Operator','Ship Captain']) {
+for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain']) {
  const calls=[],api={makeProperty(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>({'1:Skyrim.esm':1,'a:Skyrim.esm':10,'3c:Skyrim.esm':60}[d]),
   getDescFromId:id=>id>=0xff000000?'5':'1:Skyrim.esm',get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},
   callPapyrusFunction:(...args)=>calls.push(args)};
@@ -13,7 +13,7 @@ for(const title of ['Coach Driver','Ferry Operator','Ship Captain']) {
  const policy=ctx.createNpcPopulation(api,data,data.plugins,null,options);
  assert.equal(policy.configure(1,{...state,isHuman:true}),null);assert.equal(calls.length,0,'a human is never renamed');
  const configured=policy.configure(1,state);
- assert.ok(configured);assert.equal(calls.length,1,'title is applied during initial admission');
+ assert.ok(configured);assert.equal(configured.stand,title==='Village Coach Driver'?true:undefined);assert.equal(calls.length,1,'title is applied during initial admission');
  if(title==='Coach Driver') {
    assert.equal(JSON.stringify(configured.seat),JSON.stringify({pos:seat.pos,rot:seat.rot}));
   
@@ -45,11 +45,11 @@ for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'
  assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'an unrelated role map cannot authorize a title');
 }
 vm.runInContext(source.slice(source.indexOf('// NPC POPULATION DATA BEGIN'),source.indexOf('// NPC POPULATION DATA END'))+'\nglobalThis.runtime=NPC_POPULATION_DATA;',ctx);
-assert.equal(transport.length,27);const counts={};
+assert.equal(transport.length,46);const counts={};
 for(const row of transport) {
  const compact=ctx.runtime.keep.find(item=>item[0]===row.ref);assert.ok(compact);assert.equal(compact[13],row.displayName);
  counts[row.displayName]=(counts[row.displayName]||0)+1;
 }
-assert.deepEqual(counts,{'Ferry Operator':16,'Ship Captain':2,'Coach Driver':9});
-assert.equal(ctx.runtime.keep.filter(row=>row[13]!==undefined).length,87,'transport and sixty guild roles are named at initial admission');
+assert.deepEqual(counts,{'Ferry Operator':16,'Ship Captain':2,'Coach Driver':9,'Village Coach Driver':19});
+assert.equal(ctx.runtime.keep.filter(row=>row[13]!==undefined).length,106,'transport and sixty guild roles are named at initial admission');
 console.log('PASS descriptive NPC role titles use native names, correct instances and initial admission');
