@@ -61,7 +61,7 @@ const ADMIN = 1, STAFF = 2, NOBODY = 3, UNPROVEN = 4;
 const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
-function rig(files) {
+function rig(files, journalSettings) {
   files = files || {};
   const props = {};
   const told = [];
@@ -75,6 +75,7 @@ function rig(files) {
   box.__thornswoodToProfile = (pid, text) => told.push({ pid, text });
   box.__thornswoodStaff = { record: function () { records.push(Array.prototype.slice.call(arguments)); } };
   box.__thornswoodSocial = { together: () => false };
+  if (journalSettings) box.__thornswoodSocial.SOCIAL = {mostJournals:12,mostPages:60,pageChars:4000};
   const fakeFs = {
     readFileSync: (f) => { if (!(f in files)) { const e = new Error('no file'); e.code = 'ENOENT'; throw e; } return files[f]; },
     mkdirSync: () => {}
@@ -105,6 +106,29 @@ function rig(files) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
+const journalRig = rig({},true);
+const jMenu = journalRig.M;
+yes('journal limits appear for authorized staff and are absent for ordinary characters',
+    jMenu.tabsFor(STAFF).some(function(t){return t.key==='journals' && t.ready;}) &&
+    !jMenu.tabsFor(NOBODY).some(function(t){return t.key==='journals';}));
+jMenu.command(['save','journals',jMenu.state.session,'0','journal.count=10','journal.pages=45','journal.characters=3200'],
+  STAFF,ACTOR[STAFF],'Name2');
+yes('journal limits apply to the actual shared limits and persist',
+    journalRig.box.__thornswoodSocial.SOCIAL.mostJournals===10 &&
+    journalRig.box.__thornswoodSocial.SOCIAL.pageChars===3200 &&
+    JSON.parse(journalRig.files['private/gameplay-settings.json']).journals['journal.pages']===45);
+const reloadedJournals = rig(journalRig.files,true);
+yes('journal limits survive reload',reloadedJournals.box.__thornswoodSocial.SOCIAL.mostPages===45);
+jMenu.command(['save','journals',jMenu.state.session,'1','journal.characters=4001'], STAFF,ACTOR[STAFF],'Name2');
+yes('journal limits cannot exceed the validated transport size',journalRig.box.__thornswoodSocial.SOCIAL.pageChars===3200);
+const healthRig=rig();
+healthRig.box.__thornswoodIsCouncil=p=>p===ADMIN;
+healthRig.box.__thornswoodHealthSample={at:1234,cpu:5,rssMB:400,loop:{p50:4,p99:9,worst:40}};
+healthRig.box.mp.getUserByActor=()=>1;
+healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
+yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
+healthRig.box.__thornswoodIsCouncil=()=>false;
+yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
 let r0 = null;
 if (PROG && NEEDS && MENU) {
   try { r0 = rig(); } catch (e) { console.log('  (' + (e && e.stack || e) + ')'); }
@@ -379,10 +403,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0);
+      { now: () => now }, 0, () => {}, [], []);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

@@ -14,6 +14,15 @@ if (!w.loaded()) { t.done(w); } else {
   yes('ordinary player cannot acquire staff restraints', /not yours/.test(ask(target, '/freeze 1001')) && !w.box().__thornswoodStaff.state.frozen[1001]);
   yes('queued staff freeze persists its actual native location', /Froze/.test(ask(staff, '/freeze 2002')) && !!w.readPrivate('staff-restraints.json').frozen[2002]);
   yes('queued timed silence persists before confirmation', /Silenced/.test(ask(staff, '/silence 2002 30m')) && !!w.readPrivate('staff-restraints.json').silenced[2002]);
+  const staffMenu = () => w.mp().get(staff, 'thornswoodMenu');
+  const recordBefore = w.box().__thornswoodStaff.recentRecord(7);
+  yes('actual staff actions are read from the durable moderation record',recordBefore.rows.some(r=>r.did==='freeze'&&r.whoProfile===2002)&&recordBefore.rows.some(r=>r.did==='silence'&&r.whoProfile===2002));
+  ask(staff,'/menustaff record 7');
+  yes('proven staff can read records through the owner-only menu',staffMenu().record.rows.some(r=>r.did==='freeze')&&w.propertyDefinition('thornswoodMenu').isVisibleByNeighbors===false);
+  ask(target,'/menustaff record 7');
+  const otherView=w.mp().get(target,'thornswoodMenu');
+  yes('ordinary character cannot request a staff record',!otherView||!otherView.record);
+  yes('invalid date ranges are bounded',!!w.box().__thornswoodStaff.recentRecord(10000).error);
   const book = w.readPrivate('staff-restraints.json'), until = book.silenced[2002].until;
   yes('hot reload retains the saved controls', w.reload() && !!w.box().__thornswoodStaff.state.frozen[2002] && w.box().__thornswoodStaff.state.silenced[2002].until === until);
   const before = w.toVoice.length;
