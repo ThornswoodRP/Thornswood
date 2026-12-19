@@ -61,6 +61,21 @@
 
   -Keep <folder> keeps the two files TAKE took there, for the artifact.
 
+  A MERGE THE QUEUE HOLDS (-Queued <commit>, #6879). The merge queue's run
+  looks for the box's build of its own merge, which the deploy agent puts on
+  a draft of its own, content-queue-<server>-<key> (tools\DeployAgent\
+  ContentBuild.cs), never one of main's. -Queued names that merge, and it
+  has to be this checkout's commit, since the key is worked out from it.
+  -Ask asks for it by a Deployment to Content whose payload names the merge
+  ("queued"), so the gate builds it as the box's limited account
+  (Build-Content -Queued), and writes the Deployment's id to -Output
+  (deployment=). -Take takes it only when its record says it was built for
+  the queue as the limited account (queued and limited true): a build the
+  administrator made is never a queued merge's check.
+
+      pwsh scripts/release/Get-ContentBuild.ps1 -Queued <commit> -Ask
+      pwsh scripts/release/Get-ContentBuild.ps1 -Queued <commit> -Take -Keep <folder>
+
   KEPT. On the box, the build Build-ContentOnBox.ps1 keeps for the key, with
   no GitHub: -Kept names where builds are kept (C:\Thornswood-ContentBuilds),
   and -Take lays <Kept>\<server>\<key>\files over this checkout, held to its
@@ -137,7 +152,9 @@ param(
     [string]$RunsFile = '',
     [string]$ArtifactDir = '',
     [string]$BuildKey = '',
-    [string]$Kept = ''
+    [string]$Kept = '',
+    [string]$Queued = '',
+    [switch]$KeyOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -233,6 +250,9 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     try { $rec = [IO.File]::ReadAllText((Join-Path $Work $recName)) | ConvertFrom-Json -AsHashtable } catch { Stop-Take "$recName in $From does not read: $($_.Exception.Message)" }
     if ([string]$rec.server -cne $Server) { Stop-Take "content-build.json in $From is for the $($rec.server) server, not $Server" }
     if ($Key -and [string]$rec.key -cne $Key) { Stop-Take "content-build.json in $From is for $($rec.server) $($rec.key), not $Server $Key" }
+    # A queued merge's check reads only a build made for the queue as the
+    # limited account (A MERGE THE QUEUE HOLDS, above).
+    if ($Queued -and -not ($rec.queued -eq $true -and $rec.limited -eq $true)) { Stop-Take "content-build.json in $From is not a queued merge's build made as the box's limited account (queued $($rec.queued), limited $($rec.limited))" }
     if ([string]$rec.key -cnotmatch '^[0-9a-f]{64}$') { Stop-Take "content-build.json in $From names no key" }
     if ([string]$rec.commit -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "content-build.json in $From names no commit" }
     $want = $rec.files
@@ -369,6 +389,8 @@ function Get-NewestContentArtifact {
     Stop-Take "no content-$Server build on main was kept by $($script:MergeReleaseWorkflow) of $GitHubRepo from a push or a Content Deployment's status (merge-release.yml, Keep what was taken)"
 }
 
+if ($Queued -and ($Find -or $Newest -or $Kept)) { Stop-Take '-Queued looks for the box''s build of a merge the queue holds, on its draft, so it goes without -Find, -Newest and -Kept' }
+
 if ($Find) {
     if (-not $Newest -or $Take -or $Ask -or $Kept -or $ArtifactDir -or $Keep -or $BuildKey) { Stop-Take '-Find goes with -Newest alone: it names the newest kept build for actions/download-artifact and lays nothing' }
     $a = Get-NewestContentArtifact
@@ -431,10 +453,24 @@ if ($LASTEXITCODE -ne 0 -or $sha -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there
 $paths = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
 try { $k = Get-ThornswoodContentKey -Repo $Repo -Commit $sha -Server $Server -Paths $paths } catch { Stop-Take $_.Exception.Message }
 $key = $k.Key
-$tag = "content-$Server-$key"
+if ($Queued) {
+    if ($Queued -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Queued $Queued is not a commit (40 hex)" }
+    if ($Queued -cne $sha) { Stop-Take "the queued merge $Queued is not this checkout's commit $sha, whose inputs the key is worked out from" }
+}
+$tag = if ($Queued) { "content-queue-$Server-$key" } else { "content-$Server-$key" }
 Write-Host "KEY $key"
 Write-Host "inputs: $($k.Files) files at $sha, against the $Server server's plugins"
 Say-Output "key=$key"
+if ($KeyOnly) {
+    if (-not $Queued -or $Take -or $Ask -or $ArtifactDir) { Stop-Take '-KeyOnly reads the queued checkout without taking or asking for a build' }
+    exit 0
+}
+if ($Queued -and $ArtifactDir) {
+    if (-not $Take -or $Ask -or $Keep -or $AssetDir -or $ReleasesFile) { Stop-Take 'a queued artifact goes with -Take alone' }
+    $writes = Get-ThornswoodBuiltPaths -Repo $Repo
+    $null = Use-ContentFiles $ArtifactDir $key 'the queued content artifact' $writes
+    exit 0
+}
 
 # ---- a build kept on the box -------------------------------------------------
 if ($Kept) {
@@ -465,14 +501,19 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
         # To main, not the commit: the agent builds main as it is, and a
         # Deployment made with a branch keeps github.ref main for the run
         # its status starts. Kept as a record (not transient), never live.
+        # A queued merge's names it ("queued"): the agent has the gate build
+        # that commit as the limited account, and the merge release ignores
+        # its status (merge-release.yml, the job "content").
+        $payload = [ordered]@{ content = $key; server = $Server; commit = $sha }
+        if ($Queued) { $payload['queued'] = $sha }
         $body = [ordered]@{
             ref                    = 'main'
             environment            = 'Content'
             task                   = 'deploy'
             auto_merge             = $false
             required_contexts      = @()
-            payload                = [ordered]@{ content = $key; server = $Server; commit = $sha }
-            description            = "Build the content plugin and tables for $($sha.Substring(0, 7)) on the box"
+            payload                = $payload
+            description            = $(if ($Queued) { "Build the content plugin and tables for the queued merge $($sha.Substring(0, 7)) on the box" } else { "Build the content plugin and tables for $($sha.Substring(0, 7)) on the box" })
             production_environment = $false
             transient_environment  = $false
         }
@@ -485,7 +526,8 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             if ($LASTEXITCODE -ne 0 -or -not $id) { Stop-Take 'the Deployment to Content could not be made' }
         } finally { Remove-Item -LiteralPath $f.FullName -Force }
         Write-Host "ASKED deployment $id"
-        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; its status starts this release again." }
+        Say-Output "deployment=$id"
+        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $(if ($Queued) { "The box has no content build of this queued merge's inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one, built as the box's limited account." } else { "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; its status starts this release again." }) }
     }
     exit 0
 }

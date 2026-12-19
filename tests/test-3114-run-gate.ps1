@@ -415,6 +415,17 @@ exit 0
     $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
     Yes ('with the newest build of other inputs, the pick leaves out the content checks that read a changed input (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and ($all -join ' ') -eq 'test-a.js' -and -not $p.whole -and
         $r.Text -match 'test-b\.js: reads b\.txt, and reads d\.txt' -and $r.Text -match 'test-c\.js: the map cannot clear it .*names b\.txt' -and $r.Text -match '2 content checks do not run here')
+    # #6879: on the merge queue's run the same change leaves the same checks
+    # out, and left=content is what starts the queued merge's content checks
+    # (build-pr.yml, the job "queue-content").
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '2')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
+    Yes ('  and on the merge queue''s run a content input change says left=content, which starts the queued merge''s content checks (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and ($all -join ' ') -eq 'test-a.js' -and $r.Outputs -match '(?m)^left=content\s*$')
+    $env:CONTENT_SAME = 'yes'
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '2')
+    Yes '  and with the build of its own inputs the queue''s run leaves none out and says left= nothing, so no queued build is asked for' ($r.Code -eq 0 -and $r.Outputs -match '(?m)^left=\s*$' -and $r.Outputs -match '(?m)^whole=true\s*$')
+    $env:CONTENT_SAME = 'no'
     $env:CONTENT_SAME = 'yes'
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }

@@ -166,6 +166,21 @@ function build(src) {
     so a run still keeping its map would cost main a whole build.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
+  if (/\n  queue-content[\w-]*:\n/.test(body)) { fail('build.yml already has a job named queue-content'); }
+  body = swap(body, '      left: ${{ steps.pick.outputs.left }}\n',
+    '      left: ${{ steps.pick.outputs.left }}\n      queue_key: ${{ steps.queue_key.outputs.key }}\n', 'the pick output left');
+  body = swap(body, '      - name: Hand the map it measured from to the job "map"\n', [
+    '      - name: Read the exact queued checkout\'s content key',
+    "        if: ${{ github.event_name == 'merge_group' && steps.pick.outputs.left == 'content' }}",
+    '        id: queue_key',
+    '        shell: pwsh',
+    '        run: |',
+    '          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -KeyOnly',
+    '          exit $LASTEXITCODE',
+    '      - name: Hand the map it measured from to the job "map"',
+    '',
+  ].join('\n'), 'the pick step that hands on its map');
+  body = body.replace(/\n*$/, '\n') + queueContentJobs();
   body = body.replace(/\n*$/, '\n') + [
     '',
     '  # One of the three checks main\'s ruleset requires (#3683): passes only',
@@ -173,7 +188,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
@@ -214,6 +229,14 @@ function build(src) {
     '          REACHES_LAUNCHER: ${{ needs.pick.outputs.launcher }}',
     '          SHARES: ${{ needs.pick.outputs.shares }}',
     '          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}',
+    '          EVENT: ${{ github.event_name }}',
+    '          LEFT: ${{ needs.pick.outputs.left }}',
+    "          QUEUE_BUILD: ${{ needs['queue-content'].result }}",
+    "          QUEUE_PICK: ${{ needs['queue-content-pick'].result }}",
+    "          QUEUE_CHECKS: ${{ needs['queue-content-checks'].result }}",
+    "          QUEUE_CHECKS_LINUX: ${{ needs['queue-content-checks-linux'].result }}",
+    "          QUEUE_SHARES: ${{ needs['queue-content-pick'].outputs.shares }}",
+    "          QUEUE_LINUX_SHARES: ${{ needs['queue-content-pick'].outputs.linux_shares }}",
     '        run: |',
     '          echo "Pick the gate harnesses: $PICK"',
     '          echo "Tree checks: $CHECKS"',
@@ -232,8 +255,25 @@ function build(src) {
     '          if [ "$GATE_LINUX" != success ]; then',
     '            if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi',
     '          fi',
+    '          # The queued merge\'s content checks (#6879): when the pick left out',
+    '          # content checks on the queue\'s run, the box\'s build of this merge',
+    '          # and every content check over it must pass, or nothing lands.',
+    '          if [ "$EVENT" = merge_group ] && [ "$LEFT" = content ]; then',
+    '            echo "The box\'s content build of this queued merge: $QUEUE_BUILD"',
+    '            echo "Pick its content checks: $QUEUE_PICK"',
+    '            echo "Its content checks, every share: $QUEUE_CHECKS (shares: $QUEUE_SHARES)"',
+    '            echo "Its content checks on Linux, every share: $QUEUE_CHECKS_LINUX (shares: $QUEUE_LINUX_SHARES)"',
+    '            [ "$QUEUE_BUILD" = success ] || ok=0',
+    '            [ "$QUEUE_PICK" = success ] || ok=0',
+    '            if [ "$QUEUE_CHECKS" != success ]; then',
+    '              if [ "$QUEUE_CHECKS" = skipped ] && [ "$QUEUE_PICK" = success ] && [ "$QUEUE_SHARES" = "[]" ]; then echo "No content check runs on Windows"; else ok=0; fi',
+    '            fi',
+    '            if [ "$QUEUE_CHECKS_LINUX" != success ]; then',
+    '              if [ "$QUEUE_CHECKS_LINUX" = skipped ] && [ "$QUEUE_PICK" = success ] && [ "$QUEUE_LINUX_SHARES" = "[]" ]; then echo "No content check runs on Linux"; else ok=0; fi',
+    '            fi',
+    '          fi',
     '          if [ "$ok" = 1 ]; then exit 0; fi',
-    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build or a share of the gate did not pass, so this pull request may not merge"',
+    "          echo \"::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the queued merge's content checks did not pass, so this pull request may not merge\"",
     '          exit 1',
     '',
   ].join('\n');
@@ -263,7 +303,7 @@ function build(src) {
     would name a tree that never lands.
   */
   const stepsAt = body.split('\n    steps:\n').length - 1;
-  if (stepsAt !== 9) { fail('expected the nine jobs pick, bot, gate, gate-linux, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  if (stepsAt !== 15) { fail('expected the nine build jobs and six queued content jobs to have one "steps:" each, found ' + stepsAt); }
   body = body.split('\n    steps:\n').join('\n    steps:\n' + [
     '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
     '      - name: The merge queue still holds this group',
@@ -299,6 +339,235 @@ function build(src) {
 
   return head + body;
 }
+/*
+  THE QUEUED MERGE'S CONTENT CHECKS (#6879, Patrick's A of 26 Nov 2026). A
+  pull request that changes a content input ran no content check before it
+  merged: the pick leaves out the content checks that read an input the
+  newest content build is not of (Run-Gate.ps1, CONTENT_SAME no, left
+  "content"), and only the merge release ran them, after the merge, so a red
+  one landed on main and stopped Dev's releases. On the queue's run, when the
+  pick left those out, these jobs ask the box for its build of this merge
+  (Get-ContentBuild.ps1 -Queued -Ask, a Deployment to Content naming the
+  merge), which the gate builds as the box's limited account (Build-Content
+  -Queued; on 12 Dec that build matched the administrator's, every one of
+  132 files, at d8e75ba), take it (-Take holds it to a queued, limited
+  build), and run every content check over it, as merge-release.yml's
+  content checks do. The job "result" needs them, so a red one fails
+  "Build check result" and the queue drops the pull request. A pull request's
+  own run, and a queue run whose content inputs are the newest build's, skip
+  them: the newest build checks those already.
+
+  THE WAIT. The box takes one limited build at a time; one took about seven
+  minutes whole (29 Nov, Ops box run 46343582712, 7:52 to 7:59 PM). The
+  queue waits 30 minutes for "Build check result" (records\github-repo-
+  settings.json, check_response_timeout_minutes), and the content checks'
+  shares take about five more after the build, so the build is waited for
+  20 minutes at most, and the agent's own words end the job when it says
+  failure or error sooner (Wait-Deployment.ps1).
+*/
+function queueContentJobs() {
+  const checkout = [
+    '      - name: Check out the code',
+    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+    '        with:',
+    '          fetch-depth: 0',
+    '          filter: blob:none',
+    '          persist-credentials: false',
+  ];
+  const lay = [
+    '      - name: Fetch the build of this merge',
+    '        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2',
+    '        with:',
+    '          name: content-queued',
+    '          path: ${{ runner.temp }}/content-queued',
+    '      - name: Lay the build of this merge',
+    '        shell: pwsh',
+    '        run: |',
+    "          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Queued $env:GITHUB_SHA -Take -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-queued')",
+    '          exit $LASTEXITCODE',
+  ];
+  const share = (platform) => [
+    '      - name: Set up what the harnesses need',
+    '        uses: ./.github/actions/harness-tools',
+    '      - name: Run the content checks',
+    '        shell: pwsh',
+    '        env:',
+    '          SHARD: ${{ matrix.shard }}',
+    '          OF: ${{ strategy.job-total }}',
+    "          GATE_PLAN: ${{ needs['queue-content-pick'].outputs.plan }}",
+    '        run: |',
+    '          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF' + (platform === 'Linux' ? ' -Platform Linux' : '') + ' -Throttle 6 -BudgetSeconds 1200',
+    '          exit $LASTEXITCODE',
+  ];
+  return [
+    '',
+    '  # The queued merge\'s content checks (#6879): the box\'s build of this',
+    '  # merge as its limited account, and every content check over it, when',
+    '  # the pick left content checks out. Written by Build-PrWorkflow.js,',
+    '  # which says why.',
+    '  queue-content-find:',
+    '    name: Find the queued content draft',
+    '    needs: pick',
+    "    if: ${{ github.event_name == 'merge_group' && needs.pick.outputs.left == 'content' }}",
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 5',
+    '    permissions:',
+    '      # Only a token with Contents write can see a draft Release.',
+    '      contents: write',
+    '    outputs:',
+    '      found: ${{ steps.find.outputs.found }}',
+    '    steps:',
+    '      - name: Find a whole draft, without checking out code',
+    '        id: find',
+    '        shell: bash',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
+    '        run: |',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ ]]',
+    '          tag="content-queue-dev-$CONTENT_KEY"',
+    '          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$tag" \'[.[][] | select(.draft == true and .tag_name == $tag and ([.assets[].name] | contains(["content.zip", "content-build.json"])))] | first // empty\')',
+    '          if [[ -n "$draft" ]]; then echo found=yes; else echo found=no; fi >> "$GITHUB_OUTPUT"',
+    '',
+    '  queue-content-request:',
+    '    name: Request the queued content build',
+    '    needs: [pick, queue-content-find]',
+    "    if: ${{ github.event_name == 'merge_group' && needs['queue-content-find'].outputs.found == 'no' }}",
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 25',
+    '    permissions:',
+    '      contents: read',
+    '      deployments: write',
+    '    steps:',
+    '      - name: Request the exact queued merge',
+    '        id: request',
+    '        shell: bash',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
+    '          QUEUED_COMMIT: ${{ github.event.merge_group.head_sha }}',
+    '        run: |',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ && "$QUEUED_COMMIT" =~ ^[0-9a-f]{40}$ && "$QUEUED_COMMIT" == "$GITHUB_SHA" ]]',
+    '          json=$(jq -nc --arg key "$CONTENT_KEY" --arg sha "$QUEUED_COMMIT" \'{ref:"main",environment:"Content",task:"deploy",auto_merge:false,required_contexts:[],production_environment:false,transient_environment:false,payload:{content:$key,server:"dev",commit:$sha,queued:$sha}}\')',
+    '          id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id <<< "$json")',
+    '          [[ "$id" =~ ^[0-9]+$ ]]',
+    '          printf "deployment=%s\\n" "$id" >> "$GITHUB_OUTPUT"',
+    '      - name: Check out only the wait script from main',
+    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+    '        with:',
+    '          ref: refs/heads/main',
+    '          persist-credentials: false',
+    '          sparse-checkout: scripts/release/Wait-Deployment.ps1',
+    '          sparse-checkout-cone-mode: false',
+    '      - name: The box built it',
+    '        shell: pwsh',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          ID: ${{ steps.request.outputs.deployment }}',
+    '        run: |',
+    '          ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 20',
+    '          exit $LASTEXITCODE',
+    '',
+    '  queue-content:',
+    '    name: Box content build of the queued merge',
+    '    needs: [pick, queue-content-find, queue-content-request]',
+    "    if: ${{ !cancelled() && github.event_name == 'merge_group' && needs['queue-content-find'].result == 'success' && ((needs['queue-content-find'].outputs.found == 'yes' && needs['queue-content-request'].result == 'skipped') || (needs['queue-content-find'].outputs.found == 'no' && needs['queue-content-request'].result == 'success')) }}",
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 5',
+    '    permissions:',
+    '      contents: write',
+    '    steps:',
+    '      - name: Fetch the two opaque draft assets without laying them',
+    '        shell: bash',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          CONTENT_KEY: ${{ needs.pick.outputs.queue_key }}',
+    '        run: |',
+    '          [[ "$CONTENT_KEY" =~ ^[0-9a-f]{64}$ ]]',
+    '          tag="content-queue-dev-$CONTENT_KEY"',
+    '          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -es --arg tag "$tag" \'[.[][] | select(.draft == true and .tag_name == $tag)] | first\')',
+    '          mkdir "$RUNNER_TEMP/content-queued"',
+    '          for name in content.zip content-build.json; do',
+    '            id=$(jq -er --arg name "$name" \'.assets | map(select(.name == $name)) | if length == 1 then .[0].id else error("missing or repeated draft asset") end\' <<< "$draft")',
+    '            [[ "$id" =~ ^[0-9]+$ ]]',
+    '            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/content-queued/$name"',
+    '          done',
+    '      - name: Hand the build to the content checks',
+    '        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2',
+    '        with:',
+    '          name: content-queued',
+    '          path: |',
+    '            ${{ runner.temp }}/content-queued/content.zip',
+    '            ${{ runner.temp }}/content-queued/content-build.json',
+    '          if-no-files-found: error',
+    '          retention-days: 1',
+    '',
+    '  queue-content-pick:',
+    '    name: Pick the queued merge\'s content checks',
+    '    needs: queue-content',
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 5',
+    '    permissions:',
+    '      contents: read',
+    '      # Main\'s nightly gate map, an artifact of gate-map.yml.',
+    '      actions: read',
+    '    outputs:',
+    '      plan: ${{ steps.pick.outputs.plan }}',
+    '      shares: ${{ steps.pick.outputs.shares }}',
+    '      linux_shares: ${{ steps.pick.outputs.linux_shares }}',
+    '    steps:',
+    ...checkout,
+    ...lay,
+    '      - name: Set up Node',
+    '        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
+    '        with:',
+    "          node-version: '24'",
+    '      - name: Pick and split the content checks',
+    '        id: pick',
+    '        shell: pwsh',
+    '        env:',
+    '          GATE_MAP_TOKEN: ${{ github.token }}',
+    '        run: |',
+    '          ./scripts/dev/Run-Gate.ps1 -Pick 5 -LinuxShares 4 -Content',
+    '          exit $LASTEXITCODE',
+    '',
+    '  queue-content-checks:',
+    '    name: Queued merge\'s content checks (${{ matrix.shard }} of ${{ strategy.job-total }})',
+    '    needs: [queue-content, queue-content-pick]',
+    "    if: ${{ needs['queue-content-pick'].outputs.shares != '[]' }}",
+    '    runs-on: windows-latest',
+    '    timeout-minutes: 30',
+    '    permissions:',
+    '      contents: read',
+    '    strategy:',
+    '      fail-fast: false',
+    '      matrix:',
+    "        shard: ${{ fromJSON(needs['queue-content-pick'].outputs.shares) }}",
+    '    steps:',
+    ...checkout,
+    ...lay,
+    ...share('Windows'),
+    '',
+    '  queue-content-checks-linux:',
+    '    name: Queued merge\'s content checks on Linux (${{ matrix.shard }} of ${{ strategy.job-total }})',
+    '    needs: [queue-content, queue-content-pick]',
+    "    if: ${{ needs['queue-content-pick'].outputs.linux_shares != '[]' }}",
+    '    runs-on: ubuntu-latest',
+    '    timeout-minutes: 30',
+    '    permissions:',
+    '      contents: read',
+    '    strategy:',
+    '      fail-fast: false',
+    '      matrix:',
+    "        shard: ${{ fromJSON(needs['queue-content-pick'].outputs.linux_shares) }}",
+    '    steps:',
+    ...checkout,
+    ...lay,
+    ...share('Linux'),
+    '',
+  ].join('\n');
+}
+
 if (require.main === module) {
   const code = cli();
   if (code !== undefined) process.exitCode = code;
