@@ -99,6 +99,7 @@ if (pb >= 0 && pe > pb) {
     const props = new Map();
     const api = {
       makeProperty: function () { },
+      setServerMadeNpcPlacements: function () { },
       getIdFromDesc: function (d) { return d === 'bbf6d:CFTO.esp' ? 7 : d === '3c:Skyrim.esm' ? 60 : parseInt(String(d).split(':')[0], 16); },
       getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
       get: function (id, p) { return props.get(id + ':' + p); },

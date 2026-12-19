@@ -80754,12 +80754,25 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       row:[null,road.bases[mark.slot],THALMOR_PATROL_WORLD,road.points[mark.slot].slice(),road.leash,
         road.returnMinutes,'enemy','road',road.tier,road.points.length,'patrol:'+road.id,0,'highelf']};
   }
+  // KEPT PLACEMENTS THE SERVER MAKES (#8886). Thornswood-Last.esp switches
+  // every kept placed actor off at the record too, the way it does the cut
+  // ones, so no person's own game draws the plugin's copy or runs its
+  // schedule before the server's copy takes that reference over (each was
+  // seen for a moment, then deleted by the world cleaner). The engine makes
+  // these few although their record starts disabled, and every game switches
+  // its copy on when the server's copy reaches it. An engine that cannot is
+  // a world with no kept NPCs, so activation fails and #4777 keeps the
+  // server closed until one that can is running.
+  const serverMade=Array.from(allowed.keys());
   let committed=false,closed=false,attempted=false;
   function commit() {
     if(closed) throw new Error('NPC population activation is revoked');
     if(committed) return true;
     if(attempted) throw new Error('NPC population commit was already attempted');
     attempted=true;
+    if(typeof api.setServerMadeNpcPlacements!=='function')
+      throw new Error('The engine cannot make the kept NPCs Thornswood-Last.esp switches off (setServerMadeNpcPlacements, #8886)');
+    invoke(api.setServerMadeNpcPlacements,api,[serverMade]);
     committed=true;
     return true;
   }
