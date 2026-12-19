@@ -4,6 +4,35 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
 
 Press Enter to open the game's chat box. Type `/help` or `/commands` to see the tools available to your role. [In-game commands](../systems/commands.md) lists all commands and their server handlers. The staff commands use `game/gamemode/staff.ts` and the queued router in `game/gamemode/teleport.ts`.
 
+## Contents
+
+- [Who may run them](#who-may-run-them)
+- [Find your commands](#find-your-commands)
+- [Repair equipment for testing](#repair-equipment-for-testing)
+- [Set needs for testing](#set-needs-for-testing)
+- [For yourself](#for-yourself)
+- [Restore vitals for testing](#restore-vitals-for-testing)
+- [At somebody else](#at-somebody-else)
+- [Inspect a character](#inspect-a-character)
+- [Claims](#claims)
+- [Spawned creatures](#spawned-creatures)
+- [Scene tools](#scene-tools)
+- [Buildings, stalls and carts](#buildings-stalls-and-carts)
+- [Built dungeons](#built-dungeons)
+- [The world and the company](#the-world-and-the-company)
+- [Test progression](#test-progression)
+- [Guild work](#guild-work)
+- [Crafting](#crafting)
+- [Somebody down](#somebody-down)
+- [Keeping order](#keeping-order)
+- [Rename a character](#rename-a-character)
+- [Bans, PKs and notes](#bans-pks-and-notes)
+- [Wounds for a scene](#wounds-for-a-scene)
+- [The embassy and remnant rolls](#the-embassy-and-remnant-rolls)
+- [From the site's Live page](#from-the-sites-live-page)
+- [Restarts](#restarts)
+- [In Discord](#in-discord)
+
 ## Who may run them
 
 | Tier | Who | Runs |
@@ -185,6 +214,7 @@ Staff. Typed in chat.
 | Command | What it does |
 | --- | --- |
 | `/book reward <good>`, `/book reward <good> <gold>`, `/book reward <good> start` | Reads, sets or puts back on its starting price what a good pays each in guild commissions (#6180). Name the good as the panel does, or by its record: `/book reward fur boots 12`, `/book reward 86983:Skyrim.esm 9`. Work already taken keeps the pay it was taken at. A hold's submitted price list still sets only what its traders buy and sell |
+| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
 
 ## Crafting
 
