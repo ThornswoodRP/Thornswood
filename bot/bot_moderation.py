@@ -118,6 +118,8 @@ _MOD_DID = {
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
     'resetprogression': 'reset progression settings for %s',
+    'shiproutes': 'confirmed changes to the ship routes',
+    'cartroads': 'confirmed changes to the cart roads',
     # Staff on Who is down, the Office tab of the Esc menu (#6409): the why says where
     # the person lay, and for a held or run clock the time it had; the
     # downed minutes name nobody, and the why says from what to what.

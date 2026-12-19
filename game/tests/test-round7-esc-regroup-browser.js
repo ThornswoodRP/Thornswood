@@ -97,6 +97,10 @@ const expression = C.readText + ';(' + (function (sources) {
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
     yes('escaping key capture leaves Esc menu open',menu.isOpen());
   }
+  menu.setOffice({steward:true,stewardOf:['whiterun'],door:{id:'home',name:'Breezehome',ours:true,by:'Ada',openedAge:6100,rent:{amount:5,every:7,owed:10}},buildings:[{id:'home',name:'Breezehome',hold:'whiterun',by:'Ada',current:true}]});
+  menu.openTab('office');
+  yes('steward door age is visible from the server measurement',root.querySelector('[data-office-door-age]').textContent.indexOf('0:06 ago.')>=0);
+
   menu.setOffice({staff:true,down:{people:[{pid:43,name:'Bjorn',where:'Riften',left:64000}],seconds:90,leastSeconds:10,mostSeconds:1800}});
   click('[data-group=Staff]');
   if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');

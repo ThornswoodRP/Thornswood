@@ -143,7 +143,7 @@ function parse(parts) {
     return whole(r.driver) ? r : { why: 'Say whose cart.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', stop: key(p[2]) };
     return a.stop ? a : { why: 'Say which stop.' };
@@ -554,10 +554,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The carts\' book could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var c = TRADE_CARGO.countsOf(reg);
-        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s)');
+        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('cartroads',profileId,H.nameOf(H.partyOf(actorId))||'staff',0,'cart roads',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {

@@ -161,7 +161,10 @@ function openRegister(text) {
     });
     if (lines.length > MAX_LINES) { throw new Error('Stall ' + id + ' holds more than ' + MAX_LINES + ' lines.'); }
     if (r.keeper === null && lines.length) { throw new Error('Stall ' + id + ' holds goods with no keeper.'); }
-    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines };
+    out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines,
+      due: Number.isSafeInteger(r.due) ? r.due : r.since + 7 * DAY,
+      givenBy:typeof r.givenBy==='string'?r.givenBy.slice(0,80):'',
+      activity: Array.isArray(r.activity) ? r.activity.filter(function (a) { return isObj(a) && party(a.who) && Number.isSafeInteger(a.at) && typeof a.text === 'string'; }).slice(-80) : [] };
   });
   s.out.forEach(function (x) {
     if (!isObj(x) || typeof x.receipt !== 'string' || !/^stall:[0-9]+$/.test(x.receipt) || HOLDS.indexOf(x.hold) < 0 ||
@@ -215,13 +218,13 @@ function mine(state, id, who) {
 }
 
 /* Claiming costs nothing, and only a free stall can be claimed (property.md). */
-function claim(state, stall, who, now) {
+function claim(state, stall, who, now, givenBy) {
   if (!party(who)) { throw new Error('Who is claiming cannot be read.'); }
   var r = rec(state, stall.id);
   if (r && r.keeper) {
     throw new Error(same(r.keeper, who) ? 'This stall is already yours.' : 'Somebody already keeps this stall.');
   }
-  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [] };
+  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, givenBy:typeof givenBy==='string'?givenBy.slice(0,80):'', activity: [] };
 }
 
 /* The keeper was here: the 14 day clock starts again, the way living in a house keeps it. */
@@ -510,6 +513,7 @@ function stallView(input) {
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
   }
+  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
   if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
@@ -1260,11 +1264,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd) {
-    var id = sessions[actorId].id, st = stalls[id];
+  function endBy(actorId, profileId, cmd, explicitId) {
+    var id = explicitId || sessions[actorId].id, st = stalls[id];
+    if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
     var as = officer(profileId, st);
+    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=typeof staffCheck==='function'&&staffCheck(profileId)?'staff':null;}
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -1287,6 +1293,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
     // The items come back as the words the view gave them (#6245).
+    if (Array.isArray(parts) && parts[1]==='endby') {
+      var id=String(parts[2]||'');
+      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id);
+        var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
+      } catch(e) {return String(e.message||e);}
+    }
     if (Array.isArray(parts)) {
       var verb = String(parts[1] || '').toLowerCase();
       var goodsAt = verb === 'lay' ? 5 : verb === 'price' ? 3 : -1;
@@ -1353,7 +1366,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     command: command,
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
-    keeperHere: keeperHere
+    keeperHere: keeperHere,
+    claimsView: function(pid) {
+      var check=g.__thornswoodIsStaff;
+      if(typeof check!=='function'||!check(pid))return [];
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id),st=stalls[id];
+        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;
+      }).filter(Boolean);
+    }
   };
 })();
 // ==== end thornswood market stalls ====

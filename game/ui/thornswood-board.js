@@ -648,6 +648,27 @@
     wire(body);
   }
 
+  function filterPapers() {
+    if (!root) return;
+    var query = boardFilter.toLowerCase().trim();
+    Array.prototype.forEach.call(root.querySelectorAll('[data-search-paper]'), function (paper) {
+      paper.hidden = paper.getAttribute('data-search-paper').toLowerCase().indexOf(query) < 0;
+    });
+  }
+  function showBoardSection() {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-board-section]'), function (section) {
+      section.hidden = section.getAttribute('data-board-section') !== boardSection;
+    });
+  }
+  function updateExpiries() {
+    if (!root || !shown) return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-expires]'), function (label) {
+      var seconds = Math.max(0, Math.ceil((Number(label.getAttribute('data-expires')) - Date.now()) / 1000));
+      label.textContent = Math.floor(seconds / 86400) + ' d ' + Math.floor(seconds / 3600) % 24 + ' h ' +
+        Math.floor(seconds / 60) % 60 + ' min ' + seconds % 60 + ' s left';
+    });
+  }
+  if(typeof setInterval==='function')setInterval(updateExpiries, 1000);
   var NO_FRIENDS = 'A letter or a parcel goes to one of your friends, and you have none yet. ' +
     'Add somebody as a friend from the look prompt, and they can be written to here.';
 

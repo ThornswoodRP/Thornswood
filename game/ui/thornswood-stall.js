@@ -157,6 +157,14 @@
       out += '<div class="note">Claiming costs nothing. You lay out what you sell and name each price, ' +
         'in gold or in goods, and the stall sells only while you are here.</div>';
     } else if (d.mine) {
+      out += '<div class="tabs"><button data-do="tab" data-tab="wares" class="'+(tab==='wares'?'selected':'')+'">On your stall</button><button data-do="tab" data-tab="visitors" class="'+(tab==='visitors'?'selected':'')+'">Visitors and sales</button><button data-do="tab" data-tab="rent" class="'+(tab==='rent'?'selected':'')+'">The stall</button></div>';
+      if (tab === 'visitors') {
+        (d.activity || []).slice().reverse().forEach(function (a) { out += '<div class="row"><span class="nm">'+esc(a.name)+' · '+esc(a.text)+'</span><span>'+esc(new Date(a.at).toLocaleString())+'</span></div>'; });
+        if (!(d.activity || []).length) { out += '<p class="none">No visits or sales yet.</p>'; }
+      } else if (tab === 'rent') {
+        out += '<h3>The stall</h3><div class="note">Given by '+esc(d.givenBy||'the Steward (name unavailable)')+'</div><div class="row">Rent '+esc(d.rent || 0)+' gold a week<span class="nm" data-clock></span>'+(d.rent ? '<button data-do="payrent">Pay rent</button>' : '')+'</div>';
+        out += '<button data-do="letgo">Let the stall go</button>';
+      } else {
       out += '<h3>On your stall (' + esc(String(lines.length)) + ' of ' + esc(String(d.max || 24)) + ' lines)</h3>';
       if (!lines.length) { out += '<div class="none">Nothing laid out.</div>'; }
       var found = d.found || [];
@@ -200,7 +208,7 @@
       for (var j = 0; j < lines.length; j++) {
         var w = lines[j];
         out += '<div class="row" data-row-key="line:' + esc(w.n) + '"><span class="nm">' + esc(w.count > 1 ? w.count + ' ' : '') + esc(w.what) +
-          ', ' + esc(w.words) + ' a piece</span><span class="tools">' +
+          ', ' + esc(w.words) + ' a piece' + (w.price && w.price.goods ? ' · You carry ' + esc(w.carried || 0) : '') + '</span><span class="tools">' +
           (w.count > 1 ? '<input class="n" id="' + ID + '-buy-' + esc(w.n) + '" aria-label="Count to buy" placeholder="1">' : '') +
           '<button class="go" data-do="buy" data-n="' + esc(w.n) + '"' + (d.keeperHere ? '' : ' disabled') + '>Buy</button>' +
           '</span></div>';
