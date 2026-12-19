@@ -322,6 +322,7 @@
       at all for this.
     */
     stripTimer = setInterval(function () {
+      updateSpeaking();
       try { if (where.length) { drawStrip(); } } catch (e) { }
     }, 200);
   }
@@ -438,6 +439,16 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function updateSpeaking() {
+    if (!shown || !escHost || escSection !== 'online' || !root) return;
+    var voice = window.thornswoodVoice;
+    var who = voice && voice.who ? voice.who() : {};
+    Array.prototype.forEach.call(root.querySelectorAll('[data-speaking]'), function (node) {
+      var pid = Number(node.getAttribute('data-speaking'));
+      var person = who[pid];
+      node.hidden = !(person && person.talk && !person.hush && !(voice.isMuted && voice.isMuted(pid)));
+    });
+  }
   function draw() {
     resetDestructive();
     if (!root) { return; }
@@ -569,7 +580,7 @@
       roster.forEach(function (person) {
         var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
         html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
-          ' <small>#' + esc(person.p) + '</small></span>' +
+          ' <small>#' + esc(person.p) + '</small> <small data-speaking="' + esc(person.p) + '" hidden>Speaking</small></span>' +
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
@@ -658,6 +669,7 @@
             '</div></div>';
 
     put(body, html);
+    updateSpeaking();
     Array.prototype.forEach.call(body.querySelectorAll('[data-esc-part]'), function (part) { part.hidden = !!escHost && part.getAttribute('data-esc-part') !== escSection; });
     sub.textContent = (data.friends ? data.friends.length : 0) + ' friend' +
                       ((data.friends && data.friends.length === 1) ? '' : 's');
