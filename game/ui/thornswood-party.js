@@ -20,7 +20,8 @@
   THE CONTRACT with thornswood-front.js, the same shape thornswood-skills.js
   uses and for the same reasons:
 
-    window.thornswoodParty = { open, close, toggle, isOpen, setData, setKey }
+    window.thornswoodParty = {
+ open, close, toggle, isOpen, setData, setKey }
     page -> plugin  'party:ready' | 'party:opened' | 'party:closed'
     setKey(name)    PartyKey's name, P unless it is bound elsewhere (#1919)
 
@@ -35,7 +36,7 @@
 
   var ID = 'ts-party';
   var data = null;
-  var shown = false;
+  var shown = false, escHost = null, escSection = 'party', onlineSort = 'name';
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
@@ -321,6 +322,7 @@
       at all for this.
     */
     stripTimer = setInterval(function () {
+      updateSpeaking();
       try { if (where.length) { drawStrip(); } } catch (e) { }
     }, 200);
   }
@@ -395,7 +397,7 @@
       game/plugins/thornswood-emotes.js has the code path, #1852).
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (ev.repeat) return;
@@ -437,6 +439,82 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  var staffFilter = '';
+  function drawStaffOnline(body) {
+    var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
+    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Character, Discord name or account" value="' + esc(staffFilter) + '">';
+    rows.filter(function (r) {
+      return !staffFilter || (String(r.name)+' #'+r.p+' '+(r.discordName||'')+' '+(r.account||'')).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
+    }).forEach(function (r) {
+      html += '<div class="row"><span class="nm">' + esc(r.name) + ' <small>#' + r.p + '</small>' +
+        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) +
+        (r.tags||[]).map(function(t){return ' <span class="tag">'+esc(t)+'</span>';}).join('') +
+        (r.account?' <small>Discord: '+esc(r.discordName||'')+' · '+esc(r.account)+'</small>':'')+'</span>';
+      if (!r.me) {
+        html += '<span class="tools"><button data-staff="goto" data-pid="' + r.p + '">Go to</button>' +
+          '<button data-staff="bring" data-pid="' + r.p + '">Bring</button>' +
+          '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>'+
+          '<button data-staff="'+(r.frozen?'unfreeze':'freeze')+'" data-pid="'+r.p+'">'+(r.frozen?'Release':'Freeze')+'</button>'+
+          '<button data-staff="'+(r.silenced?'unsilence':'silence')+'" data-pid="'+r.p+'">'+(r.silenced?'Unsilence':'Silence')+'</button>'+
+          '<button data-staff="warn" data-pid="'+r.p+'">Warn</button>'+
+          '<button data-staff="ban" data-pid="'+r.p+'">Ban</button>'+
+          (r.down?'<button data-staff="stand" data-pid="'+r.p+'">Stand up</button>':'');
+        if (data.staffAdmin) html += '<button data-staff="heal" data-pid="' + r.p + '">Heal</button>' +
+          '<button data-staff="repair" data-pid="' + r.p + '">Repair gear</button>' +
+          '<button data-staff="pk" data-pid="' + r.p + '">PK</button>' +
+          '<button data-staff="resettree" data-pid="' + r.p + '">Reset tree</button>' +
+          '<button data-staff="resetclass" data-pid="' + r.p + '">Restore class change</button>' +
+          '<button data-staff="resetprofession" data-pid="' + r.p + '">Restore profession change</button>';
+        html += '</span>';
+      }
+      html += '</div>';
+    });
+    var oldFind = body.querySelector('#' + ID + '-staff-search');
+    var oldCaret = oldFind && document.activeElement === oldFind ? oldFind.selectionStart : null;
+    put(body,html);
+    var find = body.querySelector('#' + ID + '-staff-search');
+    if (find && oldCaret !== null) { find.focus(); find.setSelectionRange(oldCaret,oldCaret); }
+    if (find) find.oninput = function () {
+      var caret = find.selectionStart; staffFilter = find.value; drawStaffOnline(body);
+      var again = body.querySelector('#' + ID + '-staff-search'); again.focus(); again.setSelectionRange(caret,caret);
+    };
+    Array.prototype.forEach.call(body.querySelectorAll('[data-staff]'),function (button) {
+      button.onclick = function () {
+        var pid = Number(button.getAttribute('data-pid')), action = button.getAttribute('data-staff');
+        var row = (data.staffOnline || []).filter(function(r){return r.p===pid && !r.me;})[0];
+        if (!row || !Number.isSafeInteger(pid)) return;
+        if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
+        else if (action === 'heal' || action === 'repair') {
+          if (data.staffAdmin) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
+        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && data.staffAdmin) {
+          var kind = action.slice(5);
+          window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
+            net('/resetprogression ' + kind + ' #' + pid);
+          });
+        } else if(action==='ban'||action==='silence'){
+          window.thornswoodMenu.durationReason(action==='ban'?'Ban character '+row.name:'Silence '+row.name,action==='ban',function(length,reason){net('/'+action+' #'+pid+' '+length+' '+reason);});
+        } else if(action==='stand'||action==='warn'||action==='freeze'){
+          window.thornswoodMenu.reasonAction((action==='stand'?'Stand up ':action==='warn'?'Warn ':'Freeze ')+row.name,function(reason){net(action==='stand'?'/downstaff up '+pid+' '+reason:'/'+action+' #'+pid+' '+reason);});
+        } else if(action==='unsilence'||action==='unfreeze'){
+          window.thornswoodMenu.confirmChoice('Confirm '+action,'Apply this action to '+row.name+'?',function(){net('/'+action+' #'+pid);});
+        } else if (action === 'kick' || (action === 'pk' && data.staffAdmin)) {
+          window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
+            net('/' + action + ' #' + pid + ' ' + reason);
+          });
+        }
+      };
+    });
+  }
+  function updateSpeaking() {
+    if (!shown || !escHost || escSection !== 'online' || !root) return;
+    var voice = window.thornswoodVoice;
+    var who = voice && voice.who ? voice.who() : {};
+    Array.prototype.forEach.call(root.querySelectorAll('[data-speaking]'), function (node) {
+      var pid = Number(node.getAttribute('data-speaking'));
+      var person = who[pid];
+      node.hidden = !(person && person.talk && !person.hush && !(voice.isMuted && voice.isMuted(pid)));
+    });
+  }
   function draw() {
     resetDestructive();
     if (!root) { return; }
@@ -452,6 +530,13 @@
 
     var html = '';
 
+    if (escHost && escSection === 'staff-online') {
+      drawStaffOnline(body);
+      sub.textContent = '';
+      foot.textContent = '';
+      return;
+    }
+
     var offers = incomingOffers();
     for (var offerAt = 0; offerAt < offers.length; offerAt++) {
       var offer = offers[offerAt];
@@ -459,6 +544,8 @@
       html += '<div class="ask" data-row-key="offer:' + esc(rowKey) + '">' + requestCard(offer) + '</div>';
     }
 
+    var requestOnly = !!(escHost && escSection === 'inbox');
+    if (requestOnly && !offers.length) html += '<div class="none">No pending requests.</div>';
     var iLead = false;
     if (data.party) {
       for (var leadI = 0; leadI < data.party.length; leadI++) {
@@ -466,7 +553,7 @@
       }
     }
 
-    html += '<div><h3>Your party</h3>';
+    html += '<div data-esc-part="party"><h3>Your party</h3>';
     if (!data.party || !data.party.length) {
       html += '<div class="none">Not in a party. Look at somebody and press the party key to ' +
               'ask them, or press Ask to party beside a friend below.</div>';
@@ -494,7 +581,7 @@
     }
     html += '</div>';
 
-    html += '<div><h3>Friends</h3>';
+    html += '<div data-esc-part="friends"><h3>Friends</h3>';
     if (!data.friends || !data.friends.length) {
       html += '<div class="none">Nobody yet. Look at somebody and press the friend key.</div>';
     } else {
@@ -555,7 +642,34 @@
       }
       return b;
     }
-    html += '<div><h3>Near you</h3>';
+    if (escHost && Array.isArray(data.online)) {
+      html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>' +
+        '<div class="row"><span class="nm">Sort</span><span class="tools">' +
+        '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
+        '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button></span></div>';
+      var roster = data.online.slice().sort(function (a,b) {
+        return Number(b.me) - Number(a.me) ||
+          (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
+          Number(a.p) - Number(b.p);
+      });
+      roster.forEach(function (person) {
+        var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
+        html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
+          ' <small>#' + esc(person.p) + '</small> <small data-speaking="' + esc(person.p) + '" hidden>Speaking</small></span>' +
+          (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
+            (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
+            (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
+            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
+            dyeButtons(nearby.id) : '') +
+            switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
+            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
+            '<button data-do="report" data-who="'+esc(person.p)+'">Report</button></span>') + '</div>';
+      });
+      html += '</div>';
+    }
+    if (!escHost || !Array.isArray(data.online)) {
+    html += '<div data-esc-part="online"><h3>Near you</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody close enough to look at.</div>';
     } else {
@@ -575,8 +689,9 @@
       }
     }
     html += '</div>';
+    }
 
-    html += '<div><h3>Muted and hidden</h3>';
+    html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody. Mute stops their voice, Text their lines in the chat, ' +
               'and Name the name above their head, for you alone.</div>';
@@ -610,7 +725,7 @@
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
-    html += '<div><h3>Voice as words</h3>' +
+    html += '<div data-esc-part="online"><h3>Voice as words</h3>' +
             '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
             (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
@@ -619,7 +734,7 @@
             (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
             '</div>';
 
-    html += '<div><h3>Finding each other</h3><div class="note">' +
+    html += '<div data-esc-part="party"><h3>Finding each other</h3><div class="note">' +
             'Everybody in your party has their name in green above their head, ' +
             'a marker on your map, and an arrow on the strip under your compass ' +
             'with how far away they are. Green on the strip means the same room ' +
@@ -630,6 +745,8 @@
             '</div></div>';
 
     put(body, html);
+    updateSpeaking();
+    Array.prototype.forEach.call(body.querySelectorAll('[data-esc-part]'), function (part) { part.hidden = !!escHost && part.getAttribute('data-esc-part') !== escSection; });
     sub.textContent = (data.friends ? data.friends.length : 0) + ' friend' +
                       ((data.friends && data.friends.length === 1) ? '' : 's');
     foot.textContent = closesLine();
@@ -646,10 +763,20 @@
           if (!shown || !root.contains(this)) return;
           answerRequest(verb, this.getAttribute('data-offer') || '');
         }
+        else if (verb === 'sortname' || verb === 'sortnear') { onlineSort = verb === 'sortnear' ? 'near' : 'name'; draw(); }
         else if (verb === 'leave') { net('/party leave'); }
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
+        else if (verb === 'block' || verb === 'unblock') { net('/mute ' + verb + ' ' + who); }
+        else if(verb==='report') {
+          var pid=Number(who),target=(data.online||[]).find(function(row){return row.p===pid&&!row.me;});
+          if(!target||!Number.isSafeInteger(pid)||pid<=0||!window.thornswoodMenu)return;
+          var reporter=data.me;
+          window.thornswoodMenu.reasonAction('Report '+target.name+' #'+pid,function(reason){
+            if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
+          },'Send a private report to staff. Describe what happened.');
+        }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
@@ -794,6 +921,7 @@
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -805,6 +933,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
     shown = false;
@@ -838,6 +967,18 @@
   }
 
   window.thornswoodParty = {
+    requestCount: function () { return incomingOffers().length; },
+    staffOnline: function () { return !!(data && Array.isArray(data.staffOnline)); },
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      escSection = key || 'party'; drawAsk();
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      resetDestructive(); destructiveHeld = ''; drawAsk();
+    },
     open: open,
     close: close,
     toggle: toggle,
@@ -864,6 +1005,7 @@
     setData: function (d) {
       if (!d || !data || d.me !== data.me) requestAnswers = Object.create(null);
       data = d || null;
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
       var active = incomingOffers();
       Object.keys(requestAnswers).forEach(function (id) {
         if (!active.some(function (o) { return o.id === id; })) delete requestAnswers[id];

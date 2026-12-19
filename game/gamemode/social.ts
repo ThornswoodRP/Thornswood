@@ -97,7 +97,7 @@
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): your own voice as words starts off, other people's on.
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
              captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
@@ -158,6 +158,7 @@
     */
     var out = fresh();
     if (v.friends && typeof v.friends === 'object') { out.friends = v.friends; }
+    if (v.blocked && typeof v.blocked === 'object') { out.blocked = v.blocked; }
     if (v.muted && typeof v.muted === 'object') { out.muted = v.muted; }
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
@@ -613,6 +614,7 @@
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
+    if (blockedBetween(fromActor, toActor)) return 'That person is not accepting your requests.';
     // The books service stores one pending invite per recipient. Supersede it
     // here too so an old prompt cannot answer on behalf of a different book.
     var pending = standingOffers(toPid).filter(function (o) {
@@ -747,6 +749,52 @@
     server enforced would be a mute everybody got, which is a moderation tool
     and not what was asked for.
   */
+  function blockedBetween(a, b) {
+    var left = read(a), right = read(b);
+    return !!(left && left.blocked && left.blocked[profileOf(b)] ||
+      right && right.blocked && right.blocked[profileOf(a)]);
+  }
+  function setBlocked(actorId, pid, name, on) {
+    if (!pid || pid === profileOf(actorId)) return false;
+    var s = stateOf(actorId);
+    if (!s.blocked) s.blocked = {};
+    if (on) {
+      s.blocked[pid] = name || true;
+      s.muted[pid] = name || true;
+      s.textOff[pid] = name || true;
+    } else {
+      delete s.blocked[pid];
+    }
+    if (!write(actorId,s)) return false;
+    if (on) {
+      var mine = profileOf(actorId);
+      [mine,pid].forEach(function (recipient) {
+        var sender = recipient === mine ? pid : mine;
+        var keep = standingOffers(recipient).filter(function (o) { return o.from !== sender; });
+        if (keep.length) offers[recipient] = keep; else delete offers[recipient];
+      });
+    }
+    pushMutes();
+    return true;
+  }
+  function effectiveMute(actorId, s, field) {
+    var out = Object.assign({}, s[field] || {});
+    var mine = profileOf(actorId);
+    var reverse = memo('reverseBlocks', function () {
+      var result = {};
+      online().forEach(function (other) {
+        var theirs = read(other);
+        if (!theirs || !theirs.blocked) return;
+        var pid = profileOf(other);
+        Object.keys(theirs.blocked).forEach(function (target) {
+          if (theirs.blocked[target]) (result[target] || (result[target] = [])).push(pid);
+        });
+      });
+      return result;
+    });
+    (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    return out;
+  }
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
@@ -890,7 +938,7 @@
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      var kept = s && s[field];
+      var kept = s && effectiveMute(all[i],s,field);
       if (!kept) { continue; }
       var list = [];
       for (var k in kept) {
@@ -1464,7 +1512,8 @@
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+      SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
@@ -1479,6 +1528,7 @@
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
     };
@@ -1493,6 +1543,59 @@
     var here = {};
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
+
+    var visible = memo('visibleOnline', function () {
+      var tools = g.__thornswoodStaffTools;
+      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+    });
+    var myWhere = whereIs(actorId);
+    function distance(id) {
+      var other = whereIs(id);
+      if (!myWhere.pos || !other.pos || !myWhere.cell || myWhere.cell !== other.cell) return Infinity;
+      var dx = myWhere.pos[0] - other.pos[0], dy = myWhere.pos[1] - other.pos[1], dz = myWhere.pos[2] - other.pos[2];
+      return dx * dx + dy * dy + dz * dz;
+    }
+    var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
+    var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
+      var pid = profileOf(id);
+      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
+        me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
+    }).filter(function (entry) { return entry.p > 0; });
+    var roles = g.__thornswoodCommandRoles;
+    var staffOnline = null, staffAdmin = false;
+    try {
+      if (roles && roles.staff && roles.staff(mine)) {
+        staffAdmin = !!(roles.admin && roles.admin(mine));
+        staffOnline = all.map(function (id) {
+          var pid = profileOf(id);
+          var info = g.__thornswoodStaffRoleFacts && g.__thornswoodStaffRoleFacts(mine,pid);
+          var staffApi=g.__thornswoodStaff, restraint=g.__thornswoodStaffState || {};
+          var hurt=g.__thornswoodHurt, injury=hurt&&hurt.read?hurt.read(id):null;
+          var idle=g.__thornswoodIdle, idleRow=idle&&idle.state&&idle.state.by[pid];
+          var started=null;
+          try {started=mp.get(id,'thornswoodChargen');}catch(e){/* older save lacks creation timestamp */}
+          var roleNames=info&&info.roles||[], tags=[];
+          ['Owner','Co-Owner','Dev','Gamemaster','Admin','Business Owner'].forEach(function(role){if(roleNames.some(function(r){return String(r).toLowerCase().indexOf(role.toLowerCase())>=0;}))tags.push(role);});
+          if(roleNames.some(function(r){return / Leader$/.test(r);}))tags.push('Faction Leader');
+          if(roleNames.some(function(r){return /^Jarl of /.test(r);}))tags.push('Jarl');
+          if(roleNames.some(function(r){return /^Steward of /.test(r);}))tags.push('Steward');
+          if(roleNames.some(function(r){return / Court$/.test(r);}))tags.push('Court');
+          if(roleNames.some(function(r){return /^Guard of /.test(r);}))tags.push('Guard');
+          if(g.__thornswoodIsCompany&&g.__thornswoodIsCompany(pid))tags.push('Trading Company');
+          if(info&&info.patron)tags.push(info.patron);
+          if(started&&started.stage==='done'&&Number(started.at)>0&&Date.now()>=Number(started.at)&&Date.now()-Number(started.at)<7*86400000)tags.push('New');
+          if(idleRow&&idle&&Date.now()-Number(idleRow.last)>=Number(idle.askMinutes)*60000)tags.push('AFK');
+          var silenced=staffApi&&staffApi.silencedFor?staffApi.silencedFor(pid):0;
+          if(silenced)tags.push('Muted');
+          if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
+          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
+            tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
+            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
+        }).filter(function (row) {return row.p>0;});
+        staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
+      }
+    } catch (eStaff) { staffOnline = null; staffAdmin = false; }
+    world.sort(function (a, b) { return Number(b.me) - Number(a.me) || a.name.localeCompare(b.name) || a.p - b.p; });
 
     var friends = [];
     for (var pid in s.friends) {
@@ -1597,6 +1700,9 @@
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      online: world,
+      staffOnline: staffOnline,
+      staffAdmin: staffAdmin,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
@@ -1612,7 +1718,7 @@
           return (HDv && HDv.carried) ? HDv.carried(actorId) : [];
         } catch (eDyes) { return []; }
       })(),
-      muted: s.muted,
+      muted: effectiveMute(actorId,s,'muted'),
       group: (function () {
         try {
           var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
@@ -1831,9 +1937,9 @@
     does not take leaves the part waiting for the next start, where it runs
     again and finds only what is left.
   */
-  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff', 'blocked'];
   function releaseDeleted(who) {
-    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, blocked: 0, shares: 0 };
     var forms = mp.getAllForms(0xff);
     for (var i = 0; i < forms.length; i++) {
       var id = forms[i];
@@ -1857,6 +1963,7 @@
       if (!write(id, s)) { return { saved: false }; }
       counts.characters++;
     }
+    if (!counts.blocked) delete counts.blocked;
     return { saved: true, counts: counts };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
@@ -1885,6 +1992,7 @@
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
+    blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
