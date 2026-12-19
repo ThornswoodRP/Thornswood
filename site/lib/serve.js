@@ -2170,17 +2170,18 @@ async function handle(req, res) {
       }
       const hit = pending.find((g) => g && g.name === name);
       if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
-      const old = notes[name] || {};
+      const noteMap = new Map(Object.entries(notes));
+      const old = noteMap.get(name) || {};
       if (old.discordId && String(old.discordId) !== sender.discordId)
         return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
-      notes[name] = { ...old, discordId: sender.discordId, removed: old.removed || Date.now() };
-      if (!putJson(UPMETA, notes)) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      noteMap.set(name, { ...old, discordId: sender.discordId, removed: old.removed || Date.now() });
+      if (!putJson(UPMETA, Object.fromEntries(noteMap))) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
       if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
         return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
       const gone = deleteUpload(name);
       if (gone.ok) {
-        delete notes[name];
-        if (!putJson(UPMETA, notes)) retentionSay('gallery', { event: 'note-write-failed', file: name });
+        noteMap.delete(name);
+        if (!putJson(UPMETA, Object.fromEntries(noteMap))) retentionSay('gallery', { event: 'note-write-failed', file: name });
       }
       return sendJson(res, 200, { ok: true, name });
     });
