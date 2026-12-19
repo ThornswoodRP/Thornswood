@@ -99,7 +99,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 
 // ------------------------------------------------------ a market stall --
 {
-  const stall = { open: true, mine: true, place: 'Whiterun', max: 24, found: [],
+  const stall = { open: true, id: 'whiterun-1', mine: true, place: 'Whiterun', max: 24, found: [],
     lines: [{ n: 1, count: 3, what: 'Bread', words: '2 gold' }, { n: 2, count: 2, what: 'Leek', words: '1 gold' }],
     pack: [{ base: 'a', nth: 0, what: 'Apple', count: 3 }] };
   const p = page('stall', 'Stall', stall);
@@ -107,6 +107,16 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   p.type(back, '1');
   p.feed(v => { v.lines.shift(); });
   yes('stall: a count to take back stays with its line', p.doc.getElementById('ts-stall-back-2') === back && back.value === '1' && p.doc.activeElement === back);
+  p.api.setData(Object.assign({}, stall, { refresh: true, id: 'riften-1' }));
+  yes('stall: a refresh from another stall cannot replace the open stall', p.doc.getElementById('ts-stall-back-2') === back);
+  p.api.close();
+  p.api.setData(Object.assign({}, stall, { refresh: true }));
+  yes('stall: a late periodic view cannot reopen a closed panel', !p.api.isOpen());
+  p.api.setData(stall);
+  yes('stall: a new explicit view opens the panel', p.api.isOpen());
+  const beforeClose = p.sent.length;
+  p.api.setData({ open: false });
+  yes('stall: server close does not send a redundant close request', !p.api.isOpen() && p.sent.length === beforeClose);
 }
 
 // ------------------------------------------------------ the P panel --
