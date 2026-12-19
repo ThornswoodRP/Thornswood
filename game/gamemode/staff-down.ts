@@ -201,11 +201,12 @@
     var where = whereOf(them);
 
     if (verb === 'up') {
-      var said = H.standUp(them, 'staff stood them up');
+      var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
       if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
-      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
     }
     if (verb === 'wake') {

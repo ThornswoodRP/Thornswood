@@ -315,6 +315,12 @@ yes('U1 Stand up stands her up at a quarter, and she is told (' + to(got, SERA) 
     !w.H.read(A_SERA).down && !w.dead[A_SERA] && w.health[A_SERA] >= 0.25 &&
     to(got, SERA) === 'Staff stood you up. You are back on your feet, still hurt.' &&
     w.records.some(function (r) { return r.did === 'downup' && r.who === SERA; }));
+w.health[A_SERA] = 0.2;
+w.H.goDown(A_SERA, A_BJORN);
+got = run(w, STAFFER, '/downstaff up ' + SERA + ' Reconnected after a fault');
+yes('U1 staff reason is sent to the character and kept in the staff record',
+    to(got, SERA).indexOf('Reason: Reconnected after a fault.') >= 0 &&
+    w.records.some(function (r) { return r.did === 'downup' && r.who === SERA && JSON.stringify(r).indexOf('Reconnected after a fault') >= 0; }));
 got = run(w, STAFFER, '/downstaff wake ' + BJORN);
 yes('U2 Wake now lets the death through now, the same wake the clock gives (' + to(got, BJORN) + ')',
     !w.H.read(A_BJORN).down && !!w.dead[A_BJORN] && to(got, BJORN) === 'Staff let the wake happen: you wake at the temple.' &&

@@ -75,9 +75,15 @@ const expression = C.readText + ';(' + (function (sources) {
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
     yes('escaping key capture leaves Esc menu open',menu.isOpen());
   }
-  menu.setOffice({staff:true,down:{people:[],seconds:90,leastSeconds:10,mostSeconds:1800}});
+  menu.setOffice({staff:true,down:{people:[{pid:43,name:'Bjorn',where:'Riften',left:64000}],seconds:90,leastSeconds:10,mostSeconds:1800}});
   click('[data-group=Staff]');
   if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
+  var stand = Array.from(root.querySelectorAll('button.stop')).filter(function(b){return b.textContent==='Stand up';})[0];
+  stand.click();
+  var reason = root.querySelector('textarea[aria-label=Reason]'), confirmation = root.querySelector('.menu-leave .primary');
+  yes('stand up requires a written reason',!!reason && confirmation.disabled && !lines.some(function(line){return line.indexOf('/downstaff up')===0;}));
+  reason.value='Reconnected after a fault'; reason.dispatchEvent(new Event('input')); confirmation.click();
+  yes('staff reason accompanies the exact downed character',lines.includes('/downstaff up 43 Reconnected after a fault'));
   var min = root.querySelector('input[aria-label="Downed minutes"]'), sec = root.querySelector('input[aria-label="Downed seconds"]');
   yes('staff down clock shows real split fields',min && min.value==='1' && sec && sec.value==='30');
   if (min && sec) {

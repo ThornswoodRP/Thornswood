@@ -1602,7 +1602,15 @@
       var extra = 'at ' + String(p.where || 'somewhere unknown') + ', put down by ' + String(p.by || 'the world') + '.';
       var buttons = [];
       if (!p.self) {
-        buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        if (Number.isFinite(d.seconds)) {
+          var up = officeButton('Stand up', function () {
+            reasonAction('Stand up ' + who, function (reason) { officeSay('/downstaff up ' + pid + ' ' + reason); });
+            return '';
+          });
+          buttons.push(up);
+        } else {
+          buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        }
         buttons.push(officeButton('Wake now', '/downstaff wake ' + pid, 'Press again to wake ' + who + ' at the temple'));
         buttons.push(p.held ? officeButton('Let the clock run', '/downstaff run ' + pid)
                             : officeButton('Hold the clock', '/downstaff hold ' + pid));
@@ -1972,6 +1980,25 @@
     if (currentEmbedded) currentEmbedded.api.detachEsc();
     currentEmbedded = null;
     elBody.className = 'body';
+  }
+  function reasonAction(title, run) {
+    cancelLeave();
+    leaveChoice = el('div','menu-leave');
+    var card = el('div','card'); card.appendChild(el('div','name',title));
+    var reason = document.createElement('textarea'); reason.setAttribute('aria-label','Reason'); reason.maxLength = 300;
+    card.appendChild(reason);
+    var row = el('div','row');
+    var back = el('button','tsbtn','Back'), confirm = el('button','tsbtn primary','Confirm');
+    confirm.disabled = true;
+    reason.oninput = function () { confirm.disabled = !String(reason.value || '').trim(); };
+    back.onclick = cancelLeave;
+    confirm.onclick = function () {
+      var text = String(reason.value || '').replace(/\s+/g,' ').trim().slice(0,300);
+      if (!text) return;
+      cancelLeave(); run(text);
+    };
+    row.appendChild(back); row.appendChild(confirm); card.appendChild(row); leaveChoice.appendChild(card);
+    root.appendChild(leaveChoice); reason.focus();
   }
   function cancelLeave() {
     if (!leaveChoice) return;
