@@ -286,13 +286,13 @@
     clock = setInterval(tick, 1000);
   }
 
-  function close() {
+  function close(fromServer) {
     if (!shown) { return; }
     shown = false;
     if (clock) { clearInterval(clock); clock = null; }
     tab = 'wares';
     if (root) { root.className = ''; }
-    net('/stall close');
+    if (!fromServer) { net('/stall close'); }
     tell('closed');
   }
 
@@ -306,9 +306,10 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      if (d && d.refresh && (!shown || !data || data.id !== d.id)) { return; }
       data = d || null;
       if (!data || data.open === false) {
-        if (shown) { shown = false; if (root) { root.className = ''; } tell('closed'); }
+        close(true);
         return;
       }
       if (data.open) { open(); return; }
