@@ -21,7 +21,7 @@
     4. Somebody else's connection is told nothing of it.
     5. The same choice said again sends nothing more.
 
-  And with THORNSWOOD_CAPTIONS unset, a join says on: false.
+  With THORNSWOOD_CAPTIONS unset a join says on: true; explicit off remains available.
 
   VOICE_SERVER points it at another copy of voice-server.js, which is how it
   is shown to fail on the code before #7843. Writes only to a temp folder,
@@ -209,8 +209,8 @@ async function told(c, n) {
     try {
       const c = await join(svc, 201, 'Cass');
       const t = await told(c, 1);
-      yes('6 a joining connection is told captions are off for this service',
-          t.length === 1 && same(t[0], { t: 'captions', share: false, see: true, on: false }), t);
+      yes('6 a joining connection is told captions default on for this service',
+          t.length === 1 && same(t[0], { t: 'captions', share: false, see: true, on: true }), t);
     } finally { await svc.stop(); }
   }
 })().catch((e) => {

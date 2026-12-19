@@ -303,6 +303,14 @@ if (hud) {
     const high = icons({ drugged: true });
     yes('S3e high: one icon, a different one', high.marks && high.svgs === 5 && high.h.indexOf('#c58cf0') !== -1 &&
         high.h.indexOf('#e3b04b') === -1);
+    const hangover = icons({ hangoverUntil: Date.now() + 60000 });
+    const withdrawal = icons({ withdrawalUntil: Date.now() + 60000 });
+    yes('S3e hangover and withdrawal have distinct independent icons', hangover.marks && withdrawal.marks &&
+        hangover.svgs === 5 && withdrawal.svgs === 5 && hangover.h !== withdrawal.h);
+    yes('S3e expired after-effects do not draw marks', !icons({ hangoverUntil: 1, withdrawalUntil: 1 }).marks);
+    const paused = icons({ survivalPaused: true });
+    yes('S3e paused survival is named while temperature remains visible', paused.h.includes('Survival paused') &&
+        paused.h.includes('Temp') && !paused.h.includes('Hunger') && paused.svgs === 1);
     const both = icons({ drunk: true, drugged: true });
     yes('S3e both: two icons', both.marks && both.svgs === 6);
     yes('S3e the altitude field called high is not read as high', !icons({ high: 9000 }).marks);
