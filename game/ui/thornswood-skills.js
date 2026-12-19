@@ -3713,7 +3713,7 @@
   */
   function contractCard(c, act) {
     var card = el('div', 'card');
-    card.appendChild(el('div', 'name', String(c.from || 'Somebody') + ' and ' + String(c.to || 'somebody')));
+    card.appendChild(el('div', 'name', (escHost && c.number ? 'Contract '+c.number+' · ' : '') + String(c.from || 'Somebody') + ' and ' + String(c.to || 'somebody')));
     var when = function (t) { try { return new Date(Number(t)).toLocaleDateString(); } catch (e) { return ''; } };
     card.appendChild(el('div', 'desc', 'Written and signed by ' + String(c.from || 'somebody') +
       (c.at ? ' on ' + when(c.at) : '') +
@@ -3728,7 +3728,12 @@
     var line = el('div', 'guest');
     list.forEach(function (b) {
       var go = el('button', 'act', b.label);
-      go.onclick = function (ev) { ev.stopPropagation(); dyePress(b.line, b.done); };
+      go.onclick = function (ev) {
+        ev.stopPropagation();
+        if (escHost && b.label==='Sign' && window.thornswoodMenu && window.thornswoodMenu.confirmChoice) {
+          window.thornswoodMenu.confirmChoice('Sign contract','Accept these written terms?',function(){dyePress(b.line,b.done);});
+        } else dyePress(b.line,b.done);
+      };
       line.appendChild(go);
     });
     return line;
@@ -3774,11 +3779,17 @@
         { label: 'Take it back', line: '/contract withdraw ' + Number(c.n), done: 'Taken back. The server answers in the chat.' }
       ])));
     });
-    contractList('signed').forEach(function (c) { wrap.appendChild(contractCard(c)); });
+    contractList('signed').forEach(function (c) {
+      var actions=escHost?contractButtons([{label:'Kept',line:'/contract mark '+c.n+' kept',done:'Marked kept.'},
+        {label:'Broken',line:'/contract mark '+c.n+' broken',done:'Marked broken.'}]):null;
+      var card=contractCard(c,actions);
+      if(escHost&&(c.mark||c.otherMark)) card.appendChild(el('div','desc','You: '+(c.mark||'—')+' · Other signer: '+(c.otherMark||'—')));
+      wrap.appendChild(card);
+    });
     if (wrap.children.length) elBody.appendChild(wrap);
     // Staff read every signed contract (decided 22 Oct): the server sends all only to staff.
     var all = contractList('all');
-    if (contractsView() && Array.isArray(contractsView().all)) {
+    if (!escHost && contractsView() && Array.isArray(contractsView().all)) {
       elBody.appendChild(el('div', 'desc', all.length ? 'Every other signed contract, for staff:' : 'No other signed contracts, for staff.'));
       var allWrap = el('div', 'cards');
       all.forEach(function (c) { allWrap.appendChild(contractCard(c)); });

@@ -127,6 +127,17 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('privilege revocation removes staff roster',!root.querySelector('[data-tab=staff-online]'));
   click('[data-group=Staff]');
   click('[data-section=Rules]');
+  menu.setOffice({staff:true,quests:{leaveSeconds:7200,rows:[{id:'cook-01',name:'Tavern order',gold:20,mode:'new',min:0,max:1000}]}});
+  menu.openTab('staff-quests');
+  yes('quest settings appear in role-gated Staff Rules',!!root.querySelector('input[aria-label="Quest wait hours"]'));
+  var hour=root.querySelector('input[aria-label="Quest wait hours"]'),minute=root.querySelector('input[aria-label="Quest wait minutes"]');
+  hour.value='3';minute.value='25';
+  var saves=Array.from(root.querySelectorAll('.stop')).filter(function(x){return x.textContent==='Save';});
+  saves[0].click();
+  yes('quest leave duration sends exact seconds',lines.includes('/questsettings leave 12300'));
+  var reward=root.querySelector('input[aria-label="Tavern order gold"]'),mode=root.querySelector('select[aria-label="Tavern order reward scope"]');
+  reward.value='25';mode.value='live';saves[1].click();
+  yes('quest reward sends precise id, amount and scope',lines.includes('/questsettings pay cook-01 25 live'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   click('[data-tab=gameplay]');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

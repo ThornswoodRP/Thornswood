@@ -472,6 +472,7 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
       }
@@ -487,7 +488,7 @@
       if (character && !character.creating && o.staff) {
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
-         ['carts','Carriages','World']].forEach(function (r) {
+         ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
@@ -2087,6 +2088,45 @@
     host.appendChild(b);
     return b;
   }
+  function questSettings(wrap,model) {
+    if (!model) return;
+    var card=el('div','card'); card.appendChild(el('div','name','Quest withdrawal'));
+    var mins=document.createElement('input'),hours=document.createElement('input');
+    var duration=Number(model.leaveSeconds)||0;
+    [hours,mins].forEach(function(box){box.type='number';box.min='0';box.step='1';});
+    hours.value=String(Math.floor(duration/3600));mins.value=String(Math.floor(duration/60)%60);mins.max='59';
+    hours.setAttribute('aria-label','Quest wait hours');mins.setAttribute('aria-label','Quest wait minutes');
+    var save=officeButton('Save',function(){
+      var h=Number(hours.value),m=Number(mins.value);
+      if(!Number.isSafeInteger(h)||h<0||!Number.isSafeInteger(m)||m<0||m>59||hours.value===''||mins.value===''){
+        status='Use whole hours and minutes from 0 to 59.';statusKind='no';drawFoot();return '';
+      }
+      return '/questsettings leave '+(h*3600+m*60);
+    });
+    officeRow(card,'Wait after leaving work','',[hours,mins,save]);wrap.appendChild(card);
+    var rewards=el('div','card'); rewards.appendChild(el('div','name','Guild quest rewards'));
+    (Array.isArray(model.rows)?model.rows:[]).forEach(function(q){
+      var id=String(q.id||'');if(!/^[a-z0-9_.-]+$/i.test(id))return;
+      var gold=document.createElement('input'); gold.type='number';gold.min=String(q.min||0);
+      if(Number.isFinite(q.max))gold.max=String(q.max);
+      gold.step='1';gold.value=String(q.gold);
+      gold.setAttribute('aria-label',String(q.name)+' gold');
+      var mode=document.createElement('select');mode.setAttribute('aria-label',String(q.name)+' reward scope');
+      [['new','New takers only'],['live','Everyone, live']].forEach(function(entry){
+        var option=el('option','',entry[1]);option.value=entry[0];mode.appendChild(option);
+      });
+      mode.value=q.mode==='live'?'live':'new';
+      var commit=officeButton('Save',function(){
+        var n=Number(gold.value);
+        if(gold.value===''||!Number.isSafeInteger(n)||n<Number(q.min||0)||(Number.isFinite(q.max)&&n>q.max)){
+          status='Enter a whole reward within the allowed range.';statusKind='no';drawFoot();return '';
+        }
+        return '/questsettings pay '+id+' '+n+' '+mode.value;
+      });
+      officeRow(rewards,String(q.name||id),'',[gold,mode,commit]);
+    });
+    wrap.appendChild(rewards);
+  }
   function staffOfficeTool(tool) {
     var o = officePage();
     if (!o || !o.staff) return;
@@ -2099,6 +2139,7 @@
     else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
     else if (tool === 'craft') officeCraft(wrap, o.craft);
     else if (tool === 'down') officeDown(wrap, o.down);
+    else if (tool === 'quests') questSettings(wrap,o.quests);
     elBody.appendChild(wrap);
   }
   function drawSearch() {
@@ -2123,6 +2164,17 @@
       health.appendChild(treat);
     }
     elBody.appendChild(health);
+  }
+  function staffContractsView() {
+    var book = character.contracts;
+    (book.signed || []).concat(book.all||[]).forEach(function(c){
+      var card=el('div','card');
+      card.appendChild(el('div','name','#'+c.n+' '+c.from+' and '+c.to));
+      card.appendChild(el('div','desc',String(c.terms)));
+      if(c.mark||c.otherMark) card.appendChild(el('div','desc',[c.mark,c.otherMark].filter(Boolean).join(' · ')));
+      elBody.appendChild(card);
+    });
+    if (!(book.signed||[]).length && !(book.all||[]).length) elBody.appendChild(el('p','lead','No signed contracts.'));
   }
   function identityView() {
     var id = character.identity || {};
@@ -2154,7 +2206,7 @@
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health') ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'health' || tab === 'staff-contracts') ? character : view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2208,6 +2260,7 @@
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.source === 'identity') identityView();
     else if (t.source === 'health') healthView();
+    else if (t.source === 'contracts') staffContractsView();
     else if (t.officeTool) staffOfficeTool(t.officeTool);
     else if (t.key === 'office') {
       elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +
