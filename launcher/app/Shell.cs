@@ -116,7 +116,7 @@ namespace Thornswood
         // while a gallery picture is the backdrop; only IsVisible is touched.
         static Control galleryCard;
         // The two picture layers of the backdrop, so one fades into the next.
-        static Image galleryImage, galleryImageNext; static TextBlock galleryBy;
+        static GalleryPicture galleryImage, galleryImageNext; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
         static List<Gallery.Shot> galleryShots, galleryApproved;
@@ -1745,12 +1745,10 @@ namespace Thornswood
             }
             else
             {
-                var img = new Image();
+                var img = new GalleryPicture();
                 AutomationProperties.SetName(img, shot.Alt.Length > 0 ? shot.Alt : GalleryPictureName(shot.Name, shot.By));
-                img.Stretch = Stretch.UniformToFill;
                 img.HorizontalAlignment = HorizontalAlignment.Stretch;
                 img.VerticalAlignment = VerticalAlignment.Stretch;
-                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
                 if (shot.Image != null) img.Source = shot.Image;
                 var imageButton = new Button { Content = img, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
                 AutomationProperties.SetName(imageButton, "Open " + GalleryPictureName(shot.Name, shot.By));
@@ -1875,9 +1873,8 @@ namespace Thornswood
             }
             else
             {
-                var img = new Image();
-                img.Stretch = Stretch.UniformToFill;
-                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                var img = new GalleryPicture();
+                AutomationProperties.SetName(img, item.Alt.Length > 0 ? item.Alt : GalleryPictureName(item.Name, item.By));
                 if (item.Image != null) img.Source = item.Image;
                 frame.Child = img;
                 if (item.Image == null) ThreadPool.QueueUserWorkItem(delegate
@@ -1923,14 +1920,12 @@ namespace Thornswood
                     small.Background = Res("Line");
                     small.ClipToBounds = true;
                     ToolTip.SetTip(small, "The " + width + " pixel copy");
-                    var smallImg = new Image();
-                    smallImg.Stretch = Stretch.UniformToFill;
-                    RenderOptions.SetBitmapInterpolationMode(smallImg, BitmapInterpolationMode.HighQuality);
+                    var smallImg = new GalleryPicture();
                     small.Child = smallImg;
                     strip.Children.Add(small);
 
                     int holdWidth = width;
-                    Image holdSmall = smallImg;
+                    GalleryPicture holdSmall = smallImg;
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         Bitmap copy = Gallery.FetchCopy(holdItem, holdWidth);
@@ -2169,8 +2164,7 @@ namespace Thornswood
                 }
                 else
                 {
-                    var img = new Image();
-                    img.Stretch = Stretch.UniformToFill;
+                    var img = new GalleryPicture();
                     try
                     {
                         using (FileStream fs = File.OpenRead(path))
@@ -2478,8 +2472,8 @@ namespace Thornswood
             if (shot == null || shot.Image == null) return;
             if (galleryImage != null)
             {
-                Image back = galleryImageNext;
-                Image to = galleryImage, from = back;
+                GalleryPicture back = galleryImageNext;
+                GalleryPicture to = galleryImage, from = back;
                 if (back != null && galleryImage.Opacity > 0.5) { to = back; from = galleryImage; }
                 to.Source = shot.Image;
                 to.Opacity = 1;

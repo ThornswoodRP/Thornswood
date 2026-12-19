@@ -80,7 +80,7 @@ yes('the whole picture is used as the source', !/SourceRect\s*=/.test(header + b
 yes('the video\'s frames go into one bitmap', /var shown = new WriteableBitmap\(/.test(video));
 yes('painted onto the HeaderArtVideo border\'s background', /var layer = win\.HeaderArtVideo;/.test(video));
 const artGrid = uncommented(between(XAML, '<Grid x:Name="HeaderArt"', '<!-- The rail\'s side'));
-yes('only rotating gallery uses Image controls, video is a brush', (artGrid.match(/<Image\s/g) || []).length === 2 && !/<(MediaElement|MediaPlayerElement|VideoView)\b/.test(artGrid));
+yes('only rotating gallery uses the two full-picture controls, video is a brush', (artGrid.match(/<tw:GalleryPicture\s/g) || []).length === 2 && !/<(MediaElement|MediaPlayerElement|VideoView)\b/.test(artGrid));
 yes('no media control in video path', code(SHELL).indexOf('MediaElement') < 0 && code(ART).indexOf('MediaElement') < 0);
 const atPicture = artGrid.indexOf('x:Name="HeaderArtPicture"');
 const atVideo = artGrid.indexOf('x:Name="HeaderArtVideo"');

@@ -697,7 +697,8 @@
            brush, so the two line up. Then each approved gallery picture is
            faded in over it in turn, full size, and back to the banner
            (StartGallery, ShowNextShot, GalleryDecide in Shell.cs): two
-           picture layers, so one picture fades into the next.
+           picture layers, showing each entire screenshot over a blurred
+           copy, so one picture fades into the next.
 
            On every page but Play the picture is blurred and darkened under
            the cards (Shell.BackdropDecide). The pattern under it all is what
@@ -709,20 +710,16 @@
         <Grid x:Name="HeaderArt" IsVisible="False">
           <Border x:Name="HeaderArtPicture"/>
           <Border x:Name="HeaderArtVideo" IsVisible="False" ClipToBounds="True"/>
-          <Image x:Name="GalleryImage" Stretch="UniformToFill" Opacity="0"
-                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                 RenderOptions.BitmapInterpolationMode="HighQuality">
-            <Image.Transitions>
+          <tw:GalleryPicture x:Name="GalleryImage" Opacity="0">
+            <tw:GalleryPicture.Transitions>
               <Transitions><DoubleTransition Property="Opacity" Duration="0:0:1.8"/></Transitions>
-            </Image.Transitions>
-          </Image>
-          <Image x:Name="GalleryImageNext" Stretch="UniformToFill" Opacity="0"
-                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                 RenderOptions.BitmapInterpolationMode="HighQuality">
-            <Image.Transitions>
+            </tw:GalleryPicture.Transitions>
+          </tw:GalleryPicture>
+          <tw:GalleryPicture x:Name="GalleryImageNext" Opacity="0">
+            <tw:GalleryPicture.Transitions>
               <Transitions><DoubleTransition Property="Opacity" Duration="0:0:1.8"/></Transitions>
-            </Image.Transitions>
-          </Image>
+            </tw:GalleryPicture.Transitions>
+          </tw:GalleryPicture>
         </Grid>
         <!-- The rail's side and the foot, where the cards and Play sit, are
              shaded so their words read on any picture. -->
