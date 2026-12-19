@@ -858,6 +858,71 @@ async function handle(req, res) {
     return sendJson(res, 200, { turnstile: turnstileOn() && !w.member && !w.dev ? cfg.turnstileSiteKey : '' });
   }
 
+  // Explicitly submitted diagnostic text is a private support ticket. The
+  // existing Discord ticket retention and staff inbox apply, while the
+  // bot's public report and issue-board watchers exclude this kind.
+  if (route === '/api/support/launcher' && req.method === 'POST') {
+    const connection = reportFrom(req);
+    const refuse = (no) => send(res, 429, JSON.stringify({ error: no.error }), null,
+                                { 'Retry-After': String(no.wait) });
+    // Only the header may contain a launcher token at this new endpoint.
+    if (url.searchParams.has('ticket')) return sendJson(res, 400, { error: 'Send the ticket in the Authorization header.' });
+    const header = String(req.headers.authorization || '');
+    const sender = await gallerySender(req, new URL(route, url.origin), header ? {} : w,
+      'Sign in with Discord to send a private support ticket.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId || (header === '' && w.banned)) return sendJson(res, 403, { error: 'Sign in with a permitted Discord account first.' });
+    const account = 'acct:' + sender.discordId;
+    let o;
+    try { o = await bodyObject(req, 50000, PLAY_BODY_MS); }
+    catch (e) {
+      passBodyFailure(e);
+      return sendJson(res, 400, { error: REPORT_UNREAD });
+    }
+    if (!o || o.consent !== true || typeof o.subject !== 'string' || typeof o.details !== 'string') {
+      return sendJson(res, 400, { error: 'Review the diagnostic text and agree to send it to staff.' });
+    }
+    // Keep diagnostic lines useful while dropping commonly logged secrets.
+    // Do not echo the report in a response or record the body in a log.
+    const clean = (text, limit) => text.replace(/[^\S\n]+/g, ' ')
+      .replace(/[\p{Cf}\p{Cc}]/gu, (c) => c === '\n' ? '\n' : '')
+      .replace(/(?:tk1|jp1|v1|v2)\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,5}/g, '[redacted]')
+      .replace(/(?:[A-Za-z0-9_-]{20,}\.){2}[A-Za-z0-9_-]{15,}/g, '[redacted]')
+      .replace(/(?:https?:\/\/[^\s]+\b(?:token|ticket|key|code|secret|password|auth)=[^\s]+)/gi, '[redacted link]')
+      .replace(/^.*\b(?:authorization|cookie|password|passwd|access[_ -]?token|refresh[_ -]?token|api[_ -]?key|client[_ -]?secret|bot[_ -]?token|nexus[_ -]?key|x-thornswood-key|passkey|private[_ -]?key|secret)\s*[:=].*$/gim, '[redacted credential line]')
+      .replace(/\b[A-Fa-f0-9]{40,}\b/g, '[redacted long value]')
+      .replace(/([A-Za-z]:[\\/]{1,2}Users[\\/]{1,2})[^\\/:*?"<>|\r\n]+(?=[\\/])/gi, '$1[local user]')
+      .replace(/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z ]+ )?PRIVATE KEY-----|$)/g, '[redacted private key]')
+      .trim().slice(0, limit);
+    const title = reportLine(clean(o.subject, 200), 200);
+    const detail = clean(o.details, 8000);
+    if (!title || !detail) return sendJson(res, 400, { error: 'Enter a subject and review the support details.' });
+    // All admission and persistence below is synchronous. A duplicate retry
+    // for the same authenticated account returns the receipt already saved.
+    const items = jsonFile(INBOX, []);
+    if (!Array.isArray(items)) return sendJson(res, 500, { error: REPORT_UNSAVED });
+    const now = Date.now();
+    const prior = sender.discordId && items.find(row => row && row.kind === 'ticket' &&
+      row.ticket === 'launcher-support' && row.discordId === sender.discordId &&
+      row.title === title && row.detail === detail && row.at > now - 5 * 60000);
+    if (prior) return sendJson(res, 200, { ok: true, id: prior.id });
+    const late = reportRefusal(connection, now);
+    if (late) return refuse(late);
+    const mine = reportRefusal(account, now, 'your account');
+    if (mine) return refuse(mine);
+    const row = {
+      id: 'i' + now.toString(36) + crypto.randomBytes(8).toString('hex'),
+      kind: 'ticket', ticket: 'launcher-support', title, detail,
+      by: reportLine(sender.name, 60), discordId: String(sender.discordId || ''),
+      at: now, state: 'new', from: 'private launcher support'
+    };
+    items.unshift(row);
+    if (!putJson(INBOX, trimInbox(items))) return sendJson(res, 500, { error: REPORT_UNSAVED });
+    reportTaken(connection, now);
+    reportTaken(account, now);
+    return sendJson(res, 200, { ok: true, id: row.id });
+  }
+
   if (route === '/api/report' && req.method === 'POST') {
     const sender = reportFrom(req);
     const refuse = (no) => send(res, 429, JSON.stringify({ error: no.error }), null,
