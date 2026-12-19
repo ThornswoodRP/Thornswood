@@ -3666,7 +3666,11 @@
     var wrap = el('div', 'cards');
     dyes.forEach(function (d) {
       var card = el('div', 'card');
-      var nm = el('div', 'name', String(d.name || d.id));
+      var nm = el('div', 'name', String(d.name || d.id)+(escHost && d.washTo?' · Back to '+d.washTo:''));
+      if (escHost && /^#[0-9a-f]{6}$/i.test(d.colour||'')) {
+        var swatch=el('span','tag',''); swatch.style.background=d.colour;swatch.style.width='23px';swatch.style.height='18px';
+        swatch.setAttribute('aria-label',d.washTo||d.name);nm.appendChild(swatch);
+      }
       if (Number(d.count) > 1) nm.appendChild(el('span', 'tag', 'x' + Number(d.count)));
       card.appendChild(nm);
       var mineLine = el('div', 'guest');
@@ -3682,8 +3686,13 @@
         var ask = el('button', 'act', 'Offer to dye');
         ask.onclick = function (ev) {
           ev.stopPropagation();
-          dyeTarget = null;
-          dyePress('/hairdye offer ' + who.id + ' ' + d.id, 'Asked ' + who.name + '. They answer on their own prompt.');
+          function offer() {
+            dyeTarget = null;
+            dyePress('/hairdye offer ' + who.id + ' ' + d.id, 'Asked ' + who.name + '. They answer on their own prompt.');
+          }
+          if (escHost && window.thornswoodMenu && window.thornswoodMenu.confirmChoice) {
+            window.thornswoodMenu.confirmChoice('Offer to dye '+who.name,'One '+d.name+' will be used only if they accept.',offer);
+          } else offer();
         };
         theirs.appendChild(ask);
         card.appendChild(theirs);

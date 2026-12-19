@@ -2133,6 +2133,11 @@
       ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
       if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
     });
+    if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
+      var row=officeRow(card,'Hair',id.hair.current.name,[]);
+      var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
+      swatch.style.width='23px'; swatch.style.height='18px'; row.appendChild(swatch);
+    }
     elBody.appendChild(card);
   }
   function draw(force) {

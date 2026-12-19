@@ -1147,6 +1147,9 @@
       if (desk) { view.officePage = desk; }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }

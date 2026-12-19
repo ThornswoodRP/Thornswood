@@ -46576,6 +46576,9 @@ return module.exports;
       if (desk) { view.officePage = desk; }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
@@ -68596,6 +68599,29 @@ module.exports = {
 
   // ------------------------------------------------------------- the view --
   // The Hair dye page of K: the dyes carried and a steep under way, or null.
+  function colourName(rgb) {
+    if (!Number.isSafeInteger(rgb)) return '';
+    var r=(rgb>>>16)&255,g=(rgb>>>8)&255,b=rgb&255;
+    if (Math.max(r,g,b)<45) return 'Black';
+    if (Math.min(r,g,b)>185) return Math.max(r,g,b)-Math.min(r,g,b)>25 ? 'Blonde' : 'White';
+    if (r>g*1.35 && r>b*1.45) return 'Red';
+    if (g>r*1.2 && g>b*1.2) return 'Green';
+    if (b>r*1.2 && b>g*1.2) return 'Blue';
+    if (r>100 && b>g*1.3) return 'Purple';
+    if (r>g && g>b && r>130 && g>100) return 'Blonde';
+    if (r>g && r>b) return 'Brown';
+    return 'Grey';
+  }
+  function colourView(actorId) {
+    var appearance;
+    try { appearance=mp.get(actorId,'appearance'); } catch(e) { appearance=null; }
+    var rgb=appearance && appearance.hairColor;
+    if (!Number.isSafeInteger(rgb)) return null;
+    var made=madeOf(actorId);
+    if (made===null) made=rgb;
+    function field(value) { return {name:colourName(value),colour:'#'+('000000'+((value>>>0)&0xffffff).toString(16)).slice(-6)}; }
+    return {current:field(rgb),made:field(made)};
+  }
   function view(actorId) {
     if (!LIST) { return null; }
     var dyes = carried(actorId);
@@ -68603,13 +68629,19 @@ module.exports = {
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
       left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
     if (!dyes.length && !steeping) { return null; }
-    return { dyes: dyes, steeping: steeping };
+    var colours=colourView(actorId);
+    dyes=dyes.map(function(d){
+      var def=byId(d.id);
+      return Object.assign({},d,{colour:def && !def.wash ? def.colour : (colours && colours.made.colour || ''),
+        washTo:def && def.wash && colours ? colours.made.name : ''});
+    });
+    return { dyes: dyes, steeping: steeping, colours:colours };
   }
 
   g.__thornswoodHairDye = {
     list: function () { return LIST; },
     pressed: pressed, fireCheck: fireCheck, command: command, accept: accept,
-    view: view, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
+    view: view, colourView:colourView, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
     steeps: steeps
   };
   hlog(LIST ? 'ready: ' + LIST.dyes.length + ' dyes on the list' : 'not ready: the list was refused');

@@ -268,6 +268,8 @@ const BOWL = idFor(DATA.item);
       !/\.steeps\b/.test(gm), String(deletes));
   const v = W.HD.view(A);
   yes('S12 K\'s view lists the dye carried', !!v && v.dyes.length === 1 && v.dyes[0].id === 'brown' && v.dyes[0].count === 2 && v.steeping === null);
+  yes('S12 carried dyes expose authored colour swatches',v.dyes[0].colour === '#4a3020');
+
   W.HD.pressed(A, COOK);
   yes('S13 nothing to steep and nothing carried: no view', world().HD.view(A) === null);
 }
