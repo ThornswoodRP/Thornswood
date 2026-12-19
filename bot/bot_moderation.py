@@ -118,6 +118,7 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    'event': 'managed a roleplay event',
     'resetprogression': 'reset progression settings for %s',
     'shiproutes': 'confirmed changes to the ship routes',
     'cartroads': 'confirmed changes to the cart roads',

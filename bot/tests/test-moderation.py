@@ -298,6 +298,9 @@ try:
     yes('M8 the staff watcher says the actions with their actor and details',
         confirmed_tick(ticks, ['**Staff on the live server:** Aela (profile 1001) ' + words
                                for _, _, _, _, words in cases]))
+    yes('M8 the event action keeps the staff actor and event title',
+        bot.moderation_text('live', json.loads(row('event', who='', why='approve: Whiterun gathering'))) ==
+        '**Staff on the live server:** Aela (profile 1001) managed a roleplay event: approve: Whiterun gathering')
     # The site is server.js over its modules in site/lib since #5357; the hub's
     # writes are in those modules.
     site_dir = os.path.join(HERE, '..', 'site')
