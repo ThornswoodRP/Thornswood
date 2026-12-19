@@ -1,19 +1,4 @@
-<#
-  test-server-pick-order.ps1
-
-      pwsh -NoProfile -File .\launcher\tests\test-server-pick-order.ps1
-
-  The server dropdown opens over its own chip, so its first row is where the
-  chip was. That row is the server the install is on: Dev on a dev install,
-  Main on a main one. Until 11 Oct the rows kept the XAML order, Main then Dev,
-  and a dev install opened onto Main (Patrick, 11 Oct).
-
-  WHAT IT CHECKS, in launcher\app\Shell.cs and the window,
-  launcher\app\MainWindow.axaml (text only):
-    1. Both rows sit in one panel in the XAML, so one can be moved above the other.
-    2. DrawServerPick puts the current server's row at index 0 of that panel,
-       chosen by cfg.IsDev, and gives the 2 px gap to whichever row is first.
-#>
+# The realm list keeps both channels in view and marks the active channel.
 [CmdletBinding()]
 param([string]$Repo)
 
@@ -29,22 +14,25 @@ function Yes([string]$what, [bool]$cond) {
 $xaml = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\MainWindow.axaml'))
 $shell = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\Shell.cs'))
 
-$panel = [regex]::Match($xaml, '(?s)<Border x:Name="ServerPickPanel".*?</Border>\s*</Popup>').Value
-$inner = [regex]::Match($panel, '(?s)<StackPanel>(.*)</StackPanel>').Groups[1].Value
-Yes 'both server rows sit in the one panel of the dropdown' (
-    $inner.Contains('x:Name="BtnServerMain"') -and $inner.Contains('x:Name="BtnServerDev"'))
-
+$panel = [regex]::Match($xaml, '(?s)<StackPanel x:Name="ServerRows".*?</Button>\s*</StackPanel>').Value
+Yes 'both realms have exactly one row, in fixed Main then Dev order' (
+    $panel.IndexOf('x:Name="BtnServerMain"') -ge 0 -and
+    $panel.IndexOf('x:Name="BtnServerMain"') -lt $panel.IndexOf('x:Name="BtnServerDev"') -and
+    ([regex]::Matches($xaml, 'x:Name="BtnServer(?:Main|Dev)"')).Count -eq 2)
+Yes 'both rows align their selection, name, population and ping' (
+    ([regex]::Matches($panel, 'ColumnDefinitions="20,\*,92,56"')).Count -eq 2)
 $at = $shell.IndexOf('static void DrawServerPick()')
 $end = $shell.IndexOf('static void PaintServerChip()', $at)
 $draw = if ($at -ge 0 -and $end -gt $at) { $shell.Substring($at, $end - $at) } else { '' }
-Yes 'DrawServerPick is in Shell.cs' ($draw.Length -gt 0)
-Yes 'the current server''s row is chosen by cfg.IsDev' (
-    $draw.Contains('Button first = cfg.IsDev ? btnServerDev : btnServerMain;') -and
-    $draw.Contains('Button second = cfg.IsDev ? btnServerMain : btnServerDev;'))
-Yes 'and moved to the top of the panel' (
-    $draw.Contains('rows.Children.Remove(first);') -and $draw.Contains('rows.Children.Insert(0, first);'))
-Yes 'the gap goes under whichever row is first' (
-    $draw.Contains('first.Margin = new Thickness(0, 0, 0, 2);') -and $draw.Contains('second.Margin = new Thickness(0);'))
+Yes 'current channel chooses the corresponding row and radio' (
+    $draw.Contains('btnServerMain.Tag = cfg.IsDev ? "off" : "on";') -and
+    $draw.Contains('btnServerDev.Tag = cfg.IsDev ? "on" : "off";') -and
+    $draw.Contains('radioServerMain.IsVisible = !cfg.IsDev;') -and
+    $draw.Contains('radioServerDev.IsVisible = cfg.IsDev;'))
+Yes 'the selected and switchable realms have accessible names' (
+    $draw.Contains('AutomationProperties.SetName(btnServerMain, cfg.IsDev') -and
+    $draw.Contains('AutomationProperties.SetName(btnServerDev, cfg.IsDev'))
+Yes 'the two realm rows refresh their status' ($draw.Contains('PaintServerChip();'))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

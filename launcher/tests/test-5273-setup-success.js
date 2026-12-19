@@ -13,9 +13,9 @@ function check(label, ok) {
 }
 const success = /^        void ShowInstalled\(string root\)\s*\{([\s\S]*?)^        \}/m.exec(setup)?.[1] || '';
 check('successful worker completion shows the result on the window thread', /if \(why == null\)\s*\{\s*Dispatcher\.UIThread\.Post\(\(\) => ShowInstalled\(choice\.Root\)\);/.test(setup));
-check('success leaves the next steps in the visible log and focuses an enabled Close', /txtLog\.IsVisible = true/.test(success) && /btnClose\.IsEnabled = true;\s*btnClose\.Content = "Close";\s*btnClose\.Focus\(NavigationMethod\.Tab\);/.test(success));
+check('success shows next steps independently of the optional log and focuses an enabled Close', /txtLog\.IsVisible = false/.test(success) && /followUp\.IsVisible = true/.test(success) && /btnClose\.IsEnabled = true;\s*btnClose\.Content = "Close";\s*btnClose\.Focus\(NavigationMethod\.Tab\);/.test(success));
 check('success stores the folder without completing the handoff', /installedRoot = root;/.test(success) && !/TrySetResult|\bClose\(/.test(success));
-check('closing the window releases the saved folder, or null before success', /Closed \+= delegate\s*\{\s*Ask\.Owner = IntPtr\.Zero;\s*done\.TrySetResult\(installedRoot\);\s*\};/.test(setup));
+check('closing the window releases the saved folder, or null before success', /Closed \+= delegate\s*\{\s*Ask\.Owner = IntPtr\.Zero;\s*AskBox\.Detach\(this\);\s*done\.TrySetResult\(installedRoot\);\s*\};/.test(setup));
 // #7152: after success, Close hands the folder over and the window stays up
 // until the launcher's own window is on screen.
 const handOver = /void HandOver\(\)\s*\{([^}]+)\}/.exec(setup)?.[1] || '';

@@ -82,8 +82,9 @@ const C = creditsRaw || '';
 const OURS = {
   'logo.png': 'the emblem, launcher\\logo.png',
   'logo-dev.png': 'the emblem the dev build shows instead, launcher\\logo-dev.png',
-  'launcher-header.jpg': 'a strip of the Thornswood backdrop, launcher\\art',
-  'launcher-header.webp': 'the same strip moving, made from launcher\\launcher-header.mp4',
+  'logo-192.png': 'the full sidebar emblem',
+  'launcher-banner.jpg': 'the full Thornswood site banner',
+  'launcher-banner.webp': 'the same backdrop moving, made from site/public/banner.mp4',
   'app.ico': 'the icon',
   'app-dev.ico': 'the icon the dev build\'s shortcuts carry, launcher\\app-dev.ico',
   'Thornswood.ini': 'the key template, launcher',

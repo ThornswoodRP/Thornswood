@@ -98,7 +98,8 @@
   this machine's runtime identifier, so it carries the native libraries of
   this machine only, beside the dll where .NET looks for them, and every
   package file in a build is a hard link to the NuGet cache where the disk
-  allows one, so a build costs the disk only what it compiled. Copied, one
+  allows one. Whole-project builds copy them on Windows, where loaded
+  package files can lock another fixture through shared links. Copied, one
   build of the whole launcher was 580 MB (the native libraries of seventeen
   platforms) and the launcher project itself 224 MB.
 
@@ -398,10 +399,9 @@ function Build-LauncherCode {
         }
         # Into place in one rename. Another harness may have built the same
         # code meanwhile; its copy is the same, and is used.
-        try { [IO.Directory]::Move($bin, $done) }
-        catch [IO.IOException] { if (-not (Test-Path -LiteralPath $dll)) { throw } }
+        Publish-LauncherHarnessBuild $bin $done $dll
     } finally {
-        Remove-Item -LiteralPath $work -Recurse -Force
+        Remove-LauncherHarnessWork $work
     }
     $dll
 }
@@ -420,6 +420,32 @@ function Get-LauncherProjectHash {
         [void]$all.Append($r).Append("`0").Append((-join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }))).Append("`n")
     }
     (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($all.ToString())) | ForEach-Object { $_.ToString('x2') })).Substring(0, 24)
+}
+
+# A runner's antivirus or another process may briefly hold a newly built
+# file. Keep publication atomic, and wait a bounded time for that handle.
+function Publish-LauncherHarnessBuild([string]$bin, [string]$done, [string]$dll) {
+    for ($attempt = 0; ; $attempt++) {
+        try { [IO.Directory]::Move($bin, $done); return }
+        catch {
+            if (Test-Path -LiteralPath $dll) { return }
+            $errorCause = $_.Exception
+            if ($errorCause.InnerException) { $errorCause = $errorCause.InnerException }
+            if ($attempt -ge 9 -or ($errorCause -isnot [IO.IOException] -and $errorCause -isnot [UnauthorizedAccessException])) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+function Remove-LauncherHarnessWork([string]$work) {
+    for ($attempt = 0; ; $attempt++) {
+        try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; return }
+        catch {
+            if (-not (Test-Path -LiteralPath $work)) { return }
+            if ($attempt -ge 9) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 
 function Build-LauncherProject {
@@ -442,17 +468,16 @@ function Build-LauncherProject {
         $bin = Join-Path $work 'bin'
         $sep = [IO.Path]::DirectorySeparatorChar
         Write-LauncherBuildMarker -Stage 'compile-start' -Kind 'project' -Key $hash -Project $launcherProjXml
-        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) '-p:CreateHardLinksForCopyLocalIfPossible=true' -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
+        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) ('-p:CreateHardLinksForCopyLocalIfPossible=' + (-not $OnWindows).ToString().ToLowerInvariant()) -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
         $compilerExitCode = $LASTEXITCODE
         Write-LauncherBuildMarker -Stage 'compile-exit' -Kind 'project' -Key $hash -Project $launcherProjXml -ExitCode $compilerExitCode
         if ($compilerExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $bin 'Thornswood.dll'))) {
             throw ('Build-LauncherProject: the .NET SDK refused launcher\app\Thornswood.csproj:' + [Environment]::NewLine + $said.Trim())
         }
         # Into place in one rename, as Build-LauncherCode does.
-        try { [IO.Directory]::Move($bin, $done) }
-        catch [IO.IOException] { if (-not (Test-Path -LiteralPath $dll)) { throw } }
+        Publish-LauncherHarnessBuild $bin $done $dll
     } finally {
-        Remove-Item -LiteralPath $work -Recurse -Force
+        Remove-LauncherHarnessWork $work
     }
     $dll
 }

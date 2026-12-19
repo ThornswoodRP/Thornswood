@@ -602,13 +602,13 @@ try {
     Yes 'the start decides by OnStart, with the game''s state and nothing the person answered' (($start -match 'SteamUpdates\.OnStart\(SteamUpdates\.NeedsHolding\(manifest\), SteamUpdates\.SteamRunning\(\), playing\)'))
     Yes 'and writes only when it says Write' ($start -match 'if \(what == SteamUpdates\.Write\) \{ Log\(SteamUpdates\.Hold\(manifest\)\); return; \}')
     Yes 'otherwise logs the start line' ($start -match 'SteamUpdates\.Report\(target\)')
-    Yes 'and puts the question once the window is idle, only when it says Ask' (($start -match 'if \(what != SteamUpdates\.Ask\) return;') -and ($start -match '(?s)Dispatcher\.UIThread\.Post\(delegate.*?AskToHoldSteamUpdates\(\).*?\}, DispatcherPriority\.ApplicationIdle\);'))
+    Yes 'and puts the question once the window is idle, only when it says Ask' (($start -match 'if \(what != SteamUpdates\.Ask\) return;') -and ($start -match '(?s)Dispatcher\.UIThread\.Post\(async delegate.*?AskToHoldSteamUpdates\(\).*?\}, DispatcherPriority\.ApplicationIdle\);'))
 
-    $ask = Body $askSrc 'static void AskToHoldSteamUpdates()'
+    $ask = Body $askSrc 'static async Task AskToHoldSteamUpdates()'
     $close = Body $askSrc 'static string CloseSteamAndHold(string manifest)'
     # The box is Ask.YesNo (Ask.cs), which puts the question and gives back
     # the answer in one call, so the question and Yes are at the same place.
-    $showAt = $ask.IndexOf('if (!Ask.YesNo(SteamUpdates.Question(manifest),')
+    $showAt = $ask.IndexOf('if (!await Ask.YesNoAsync(SteamUpdates.Question(manifest),')
     $yesAt = $showAt
     $gameAt = $ask.IndexOf('Checks.GameRunning()')
     $closedAt = $ask.IndexOf('if (!SteamUpdates.SteamRunning()) { Log(SteamUpdates.Hold(manifest)); return; }')
@@ -653,7 +653,7 @@ try {
     $cfgSrc = Get-Content -LiteralPath (Join-Path $AppPath 'Config.cs') -Raw
     Yes 'no config setting remembers a No' ($cfgSrc -notmatch 'SteamUpdatesDeclined')
 
-    $down = Body $shell 'static void RunDowngrade()'
+    $down = Body $shell 'static async void RunDowngrade()'
     # Since #1218 the downgrade never writes the Steam copy, so there is nothing
     # there for the setting to hold afterwards, and the question does not
     # follow it (test-own-folder-alone.ps1).

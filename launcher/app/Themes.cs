@@ -269,6 +269,16 @@ namespace Thornswood
             for (int i = 0; i < sixteen.Length; i += 2) t.Colors[sixteen[i]] = sixteen[i + 1];
             t.Swatch = hi;
 
+            // Round seven's colours (LookRecipes), each one of the person's
+            // own and none mixed: a mixed colour is not one of theirs.
+            string[] look = new string[] {
+                "Gold", text, "GoldHi", text, "Hair", text, "Glass", win, "GlassHi", win, "Shade", win, "RailGlass", win,
+                "Vellum", win, "VellumDeep", win, "VellumInk", text, "VellumMuted", text,
+                "Leather", win, "LeatherHi", win, "Gilt", text, "GiltMuted", text,
+                "Seal", hi, "SealInk", hiText
+            };
+            for (int i = 0; i < look.Length; i += 2) t.Colors[look[i]] = look[i + 1];
+
             // Buttons: the person's button colours at rest, Highlight under
             // the pointer and pressed, GrayText when off.
             foreach (string s in new string[] { "", "PointerOver", "Pressed", "Disabled" })
@@ -404,9 +414,88 @@ namespace Thornswood
             return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
         }
 
+        // ---------------------------------------------- round seven's look
+        //
+        // The look Patrick approved on 18 Dec 2026 (the launcher over its
+        // picture, the install window as a leather spine and a vellum page)
+        // has colours the sixteen do not name: gold for the display type,
+        // a hairline over the picture, glass cards, the vellum page, the
+        // leather and the wax seal. Each is made from the sixteen of the
+        // theme on screen, never written out, so every theme recolours the
+        // new look as well, a DIY theme included, and none can fall behind.
+        //
+        // One recipe a row: the name, the colour it starts from, the colour
+        // it is mixed toward, how far (0 to 1), and its opacity (0 to 255).
+        // launcher\tests\test-2771-text-contrast.js reads this table and
+        // measures what it makes.
+        //
+        //   Gold, GoldHi     display type and the lit rail item, over the picture
+        //   Hair             hairlines over the picture
+        //   Glass, GlassHi   a card, and a box, over the picture
+        //   Shade            the veil that keeps text on the picture readable
+        //   Vellum, VellumDeep, VellumInk, VellumMuted   the install window's page
+        //   Leather, LeatherHi, Gilt, GiltMuted          its spine
+        //   Seal, SealInk    its wax seals and the step that is on
+        static readonly string[] LookRecipes = new string[] {
+            "Gold",        "Accent", "Ink",    "0.62", "255",
+            "GoldHi",      "Accent", "Ink",    "0.88", "255",
+            "Hair",        "Ink",    "Ink",    "0",    "48",
+            "Glass",       "Panel",  "Panel",  "0",    "196",
+            "GlassHi",     "Panel",  "Panel",  "0",    "240",
+            "Shade",       "Deep",   "Deep",   "0",    "235",
+            "RailGlass",   "Deep",   "Deep",   "0",    "182",
+            "Vellum",      "Ink",    "Accent", "0.12", "255",
+            "VellumDeep",  "Ink",    "Accent", "0.26", "255",
+            "VellumInk",   "Bg",     "Accent", "0.10", "255",
+            "VellumMuted", "Bg",     "Accent", "0.40", "255",
+            "Leather",     "Panel",  "Accent", "0.14", "255",
+            "LeatherHi",   "Panel",  "Accent", "0.24", "255",
+            "Gilt",        "Accent", "Ink",    "0.62", "255",
+            "GiltMuted",   "Accent", "Ink",    "0.30", "255",
+            "Seal",        "Bad",    "Bg",     "0.42", "255",
+            "SealInk",     "Ink",    "Accent", "0.06", "255",
+        };
+
+        /// <summary>The colour names round seven's look adds, in the order of LookRecipes.</summary>
+        public static readonly string[] LookNames = LookNamesOf();
+
+        static string[] LookNamesOf()
+        {
+            var n = new string[LookRecipes.Length / 5];
+            for (int i = 0; i < n.Length; i++) n[i] = LookRecipes[i * 5];
+            return n;
+        }
+
+        /// <summary>
+        /// Round seven's colours for a theme, made from its sixteen by
+        /// LookRecipes, as #AARRGGBB. A theme that names one itself (the
+        /// contrast theme names all of them) keeps its own.
+        /// </summary>
+        public static Dictionary<string, string> Look(Theme t)
+        {
+            var o = new Dictionary<string, string>();
+            for (int i = 0; i + 4 < LookRecipes.Length; i += 5)
+            {
+                string name = LookRecipes[i];
+                if (t.Colors.ContainsKey(name)) { o[name] = t.Colors[name]; continue; }
+                Color a = Color.Parse(t.Colors[LookRecipes[i + 1]]);
+                Color b = Color.Parse(t.Colors[LookRecipes[i + 2]]);
+                double f = double.Parse(LookRecipes[i + 3], System.Globalization.CultureInfo.InvariantCulture);
+                byte alpha = byte.Parse(LookRecipes[i + 4], System.Globalization.CultureInfo.InvariantCulture);
+                Color m = Color.FromArgb(alpha,
+                    (byte)Math.Round(a.R + (b.R - a.R) * f),
+                    (byte)Math.Round(a.G + (b.G - a.G) * f),
+                    (byte)Math.Round(a.B + (b.B - a.B) * f));
+                o[name] = "#" + m.A.ToString("X2") + m.R.ToString("X2") + m.G.ToString("X2") + m.B.ToString("X2");
+            }
+            return o;
+        }
+
         public static void Apply(Window w, Theme t)
         {
             foreach (KeyValuePair<string, string> kv in t.Colors)
+                w.Resources[kv.Key] = new SolidColorBrush(Color.Parse(kv.Value));
+            foreach (KeyValuePair<string, string> kv in Look(t))
                 w.Resources[kv.Key] = new SolidColorBrush(Color.Parse(kv.Value));
         }
 

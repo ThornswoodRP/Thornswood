@@ -161,7 +161,7 @@ yes('2. the spotlight\'s button flips galleryPaused, says so, and decides again'
 yes('2. the strip\'s button flips videoPaused, says so, and decides again',
   /videoPaused = !videoPaused;\s*SayPause\(videoPause, videoPaused, "moving picture"\);\s*headerVideoDecide\(\);/.test(wire));
 yes('2. the strip reads videoPaused where it decides whether it plays',
-  /bool seen = win\.IsVisible && page\.IsVisible && win\.WindowState != WindowState\.Minimized && !playing && !videoPaused;/.test(method(SHELL, 'static void StartHeaderVideo()')));
+  /bool seen = win\.IsVisible && page\.IsVisible && win\.WindowState != WindowState\.Minimized && !playing && !videoPaused && shotUp == null;/.test(method(SHELL, 'static void StartHeaderVideo()')));
 yes('2. the hold follows the pointer and the keyboard focus on the card',
   /e\.Property == InputElement\.IsPointerOverProperty \|\| e\.Property == InputElement\.IsKeyboardFocusWithinProperty\)\s*GalleryDecide\(\);/.test(wire));
 yes('2. paused, the button reads Play and its name says so',

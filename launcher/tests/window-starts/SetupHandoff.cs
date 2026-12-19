@@ -69,6 +69,7 @@ namespace Thornswood.Tests
                     try
                     {
                         ((CheckBox)Field("chkOwn")).IsChecked = true;
+                        windowType.GetMethod("ShowReady", Instance).Invoke(window, null);
                         ((CheckBox)Field("chkAge")).IsChecked = true;
                         foreach (var box in (CheckBox[])Field("agree")) box.IsChecked = true;
                         var install = (Button)Field("btnGo");
@@ -82,7 +83,7 @@ namespace Thornswood.Tests
                                 Dispatcher.UIThread.Post(VerifyAndClose);
                         };
                         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        Require(close.IsEnabled && Equals(close.Content, "Stop") && ((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker with Stop on");
+                        Require(close.IsEnabled && Equals(close.Content, "Stop") && ((Button)Field("btnLog")).IsVisible && !((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker with Stop on and the log optional");
                     }
                     catch (Exception e) { fault = e; window.Close(); }
                 }
@@ -97,7 +98,7 @@ namespace Thornswood.Tests
                         string log = ((TextBox)Field("txtLog")).Text;
                         if (success)
                         {
-                            Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
+                            Require(body == root && ((StackPanel)Field("followUp")).IsVisible && ((StackPanel)Field("followUp")).Children.Count >= 4 && !((TextBox)Field("txtLog")).IsVisible && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
                             Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");

@@ -121,8 +121,8 @@ CUT.forEach(function (t) {
 });
 yes('nor to the Add-ons page, a tab of the cut Mods page', words.indexOf('Add-ons') < 0);
 yes('the missing mods box offers to open the collection (#5200: in Vortex where Vortex answers Nexus links)',
-    /Ask\.YesNo\(missing,/.test(block) && /OpenCollection\(\);/.test(block) &&
-    words.indexOf('press Yes to open it and install it in Vortex') >= 0);
+    /Ask\.YesNoAsync\(missing,/.test(block) && /OpenCollection\(\);/.test(block) &&
+    words.indexOf('press Open Vortex to open and install it') >= 0);
 yes('and says Fix will not help with a mod that is not installed', words.indexOf('Pressing Fix will not help') >= 0);
 yes('no em dash and never the word the project does not use in the boxes', !/—/.test(words) && !/player/i.test(words));
 

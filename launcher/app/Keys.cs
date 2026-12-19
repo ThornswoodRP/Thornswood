@@ -7,13 +7,12 @@ using System.Text.RegularExpressions;
 namespace Thornswood
 {
     /// <summary>
-    /// The few Thornswood keys the launcher names: five on the Play page's
+    /// The few Thornswood keys the launcher names: six on the Play page's
     /// card for somebody who has played, and push to talk on the voice line.
     /// Read out of Data\SKSE\Plugins\Thornswood.ini at the moment they are
     /// shown, so each says the key it is really bound to.
     ///
-    /// Only read here. Every key is changed in the game, on Settings at the
-    /// foot of the help panel and of the K, P and J panels (#3126), where it
+    /// Only read here. Every key is changed in the game settings (#3126), where it
     /// takes effect at once; game\ui\thornswood-settings.js has the rows and
     /// game\plugins\thornswood-front.js writes them. The launcher's Controls
     /// page, which wrote them with Skyrim closed, went with that, and with it
@@ -153,6 +152,7 @@ namespace Thornswood
             l.Add(Dx("party", "PartyKey", 25));
             l.Add(Dx("friendkey", "FriendKey", 21));
             l.Add(Dx("journal", "JournalKey", 36));
+            l.Add(Dx("skills", "SkillsKey", 37));
             l.Add(Dx("ptt", "PushToTalk", 47));
             return l;
         }
