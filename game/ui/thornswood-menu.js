@@ -53,6 +53,7 @@
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, leaveChoice = null;
+  var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -150,7 +151,7 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + '.grouped>.panel{width:1180px;max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:12px;background:linear-gradient(180deg,#1b1712,#100e0b);font:13px "Segoe UI",Tahoma,Arial,sans-serif;color:#e4d8bd;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
+    '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
     '#' + ID + ' .menu-who,#' + ID + ' .tab-search{display:none}',
@@ -212,6 +213,16 @@
     '#' + ID + ' #ts-skills.esc-embedded .skill .sd{font:12px "Segoe UI",sans-serif;color:#a99c80}',
     '#' + ID + ' #ts-skills.esc-embedded .skill .sn{font:14px Georgia,serif}',
     '#' + ID + ' #ts-skills.esc-embedded .lead{font:13px "Segoe UI",sans-serif;color:#a99c80}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.nav>button.on{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on{color:var(--menu-bright,#fbf0d4);border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped>.panel>.nav>button.on{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .esc-embedded,#' + ID + '.grouped .esc-embedded>.panel>.body{color:var(--menu-text,#e4d8bd);font-size:var(--menu-text-size,13px)}',
+    '#' + ID + '.grouped .esc-embedded>.panel button,#' + ID + '.grouped .tsbtn,#' + ID + '.grouped .stop{color:var(--menu-acc,#d9b25f);border-color:var(--menu-edge,rgba(214,178,108,.42))}',
+    '#' + ID + '.grouped .esc-embedded .lead,#' + ID + '.grouped .esc-embedded .skill .sd,#' + ID + '.grouped .esc-embedded .what,#' + ID + '.grouped .esc-embedded .none,#' + ID + '.grouped .desc,#' + ID + '.grouped .dim{color:var(--menu-dim,#a99c80)}',
+    '#' + ID + '.grouped .esc-embedded .skill .sn,#' + ID + '.grouped .esc-embedded .label,#' + ID + '.grouped .card .name,#' + ID + '.grouped .esc-embedded .nm{color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded .panel h3,#' + ID + '.grouped .esc-embedded .colhead,#' + ID + '.grouped .esc-embedded .group{color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.grouped .tab-search input,#' + ID + '.grouped .tab-search-results{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
+    '#' + ID + '.grouped .esc-embedded input,#' + ID + '.grouped .esc-embedded textarea,#' + ID + '.grouped .esc-embedded select{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
     '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
   ].join('\n');
 
@@ -393,6 +404,7 @@
     document.head.appendChild(style);
     root = el('div');
     root.id = ID;
+    applyLook();
     var panel = el('div', 'panel');
     heading = el('h2', '', 'Thornswood');
     headingWho = el('span', 'menu-who');
@@ -1971,6 +1983,26 @@
   }
 
   // ------------------------------------------------------------ drawing --
+  function applyLook() {
+    if (!root || !root.style.setProperty) return;
+    var palettes = [
+      ['#1b1712','#100e0b','#e4d8bd','#a99c80','#fbf0d4','#d9b25f','#c5a05c','#0c0a08'],
+      ['#1a1e23','#0f1215','#d8e0ea','#93a1b2','#f2f6fb','#9cc3ea','#6a90b3','#0b0d10'],
+      ['#ece0c4','#dccba6','#3b2d1a','#6e5b3f','#24190b','#8a5a12','#906839','#f6eedb'],
+      ['#12100c','#0b0a08','#d9cfb4','#baa98b','#f6e9c8','#e9d19b','#c6aa6d','#0b0a08']
+    ];
+    var values = palettes[Math.max(0,Math.min(3,Number(look.theme)||0))];
+    ['--menu-bg1','--menu-bg2','--menu-text','--menu-dim','--menu-bright','--menu-acc','--menu-edge','--menu-field'].forEach(function (key,i) {
+      var value = values[i];
+      if (i < 2 && Number(look.opacity) < 100) {
+        value = 'rgba(' + [parseInt(value.slice(1,3),16),parseInt(value.slice(3,5),16),parseInt(value.slice(5,7),16),look.opacity/100].join(',') + ')';
+      }
+      root.style.setProperty(key,value);
+    });
+    root.style.setProperty('--menu-round',String(look.corners + 4) + 'px');
+    root.style.setProperty('--menu-width',String(look.width) + 'px');
+    root.style.setProperty('--menu-text-size',String(look.text) + 'px');
+  }
   function embeddedApi(source) {
     var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
                  help:'thornswoodHelp',settings:'thornswoodSettings'};
@@ -2209,6 +2241,13 @@
   window.thornswoodMenu = {
     open: open,
     openExisting: openExisting,
+    setLook: function (v) {
+      if (!v || typeof v !== 'object') return;
+      look = {theme:Math.max(0,Math.min(3,Number(v.theme)||0)),text:Math.max(11,Math.min(22,Number(v.text)||13)),
+        opacity:Math.max(70,Math.min(100,Number(v.opacity)||100)),corners:Math.max(0,Math.min(16,Number(v.corners)||0)),
+        width:Math.max(900,Math.min(1600,Number(v.width)||1180))};
+      applyLook();
+    },
     availableTabs: function () { return character && !character.creating ? tabs().map(function (t) {
       return {key:t.key,label:t.label,group:t.group};
     }) : []; },

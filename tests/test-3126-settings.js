@@ -428,6 +428,11 @@ attempt('B', function () {
       /Ctrl\+Shift\+K/.test(menuKeys.said[menuKeys.said.length - 1]));
   menuKeys.set('MenuTab_identity_1', 0);
   yes('B8 clear only removes the specified tab key', !/MenuTab_identity_1/.test(menuKeys.file) && /MenuTab_identity_2/.test(menuKeys.file));
+  menuKeys.set('MenuTheme', 2); menuKeys.set('MenuWidth', 1300);
+  yes('B8 menu look preferences persist in the existing settings file',
+      /MenuTheme = 2/.test(menuKeys.file) && /MenuWidth = 1300/.test(menuKeys.file));
+  menuKeys.set('MenuWidth', 9999);
+  yes('B8 menu look bounds are checked',/MenuWidth = 1300/.test(menuKeys.file));
   const writesBefore = menuKeys.writes.length;
   menuKeys.set('MenuTab_unknown_1', 260);
   yes('B8 an unknown tab is refused', menuKeys.writes.length === writesBefore);

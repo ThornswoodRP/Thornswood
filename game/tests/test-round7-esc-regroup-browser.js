@@ -58,6 +58,12 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-group=Help]');
   click('[data-tab=settings]');
   yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);
+  click('#ts-settings [data-tab=look]');
+  click('#ts-settings [data-theme="1"]');
+  yes('theme chooser requests a saved setting',messages.some(function(m){return m[1]==='settings:set MenuTheme 1';}));
+  window.thornswoodSettings.setState({menuLook:{theme:1,opacity:90,text:15,corners:4,width:1000}});
+  yes('saved look controls update the actual menu',root.style.getPropertyValue('--menu-width')==='1000px' &&
+    root.style.getPropertyValue('--menu-text-size')==='15px' && root.style.getPropertyValue('--menu-acc')==='#9cc3ea');
   click('#ts-settings [data-tab=panels]');
   yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-key=MenuTab_identity_1]').textContent === 'not bound' &&
     root.querySelector('#ts-settings [data-key=MenuTab_identity_2]').textContent === 'not bound');

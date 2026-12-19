@@ -228,7 +228,7 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, menuTabs: {}, mods: {}, said: ''
+    keys: {}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
   };
 
   function tell(what) {
@@ -403,6 +403,19 @@
     return out;
   }
 
+  function lookHtml() {
+    var out = '<div class="group">Theme</div><div class="line">';
+    ['Hearth','Steel','Parchment','Package'].forEach(function (name,i) {
+      out += '<button data-theme="' + i + '"' + (state.menuLook.theme === i ? ' class="go"' : '') + '>' + name + '</button>';
+    });
+    out += '</div><div class="group">Display</div>';
+    [['MenuTextSize','Text size','text',11,22],['MenuOpacity','Opacity','opacity',70,100],
+     ['MenuCorners','Corners','corners',0,16],['MenuWidth','Menu width','width',900,1600]].forEach(function (r) {
+      out += '<div class="line"><label>' + r[1] + ' <input type="number" aria-label="' + r[1] +
+        '" data-look="' + r[0] + '" min="' + r[3] + '" max="' + r[4] + '" step="1" value="' + state.menuLook[r[2]] + '"></label></div>';
+    });
+    return out;
+  }
   function tabSettingsHtml() {
     var menu = window.thornswoodMenu;
     var available = menu && menu.availableTabs ? menu.availableTabs() : [];
@@ -472,6 +485,7 @@
       html += '<button data-tab="' + TABS[t].id + '"' + (TABS[t].id === tab ? ' class="go"' : '') + '>' +
         esc(TABS[t].title) + '</button>';
     }
+    if (escHost) html += '<button data-tab="look"' + (tab === 'look' ? ' class="go"' : '') + '>Look</button>';
     if (escHost) html += '<button data-tab="panels"' + (tab === 'panels' ? ' class="go"' : '') + '>Panel keys</button>';
     nav.innerHTML = html;
     var tabs = nav.querySelectorAll('button[data-tab]');
@@ -479,7 +493,7 @@
       tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
     }
     var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : screenHtml());
+    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : (tab === 'look' ? lookHtml() : screenHtml()));
     body.scrollTop = top;
     wire(body);
     foot.textContent = state.said || 'Escape closes this.';
@@ -495,6 +509,11 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-theme]', function () { tell('set MenuTheme ' + this.getAttribute('data-theme')); });
+    var lookFields = body.querySelectorAll('input[data-look]');
+    for (var li=0;li<lookFields.length;li++) lookFields[li].onchange = function () {
+      tell('set ' + this.getAttribute('data-look') + ' ' + this.value);
+    };
     each('button[data-firststeps]', function () { window.thornswoodMenu.firstSteps(this.getAttribute('data-firststeps') === 'show'); });
     each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
@@ -519,6 +538,10 @@
     if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
     if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
     if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
+    if (s.menuLook && typeof s.menuLook === 'object') {
+      state.menuLook = s.menuLook;
+      if (window.thornswoodMenu && window.thornswoodMenu.setLook) window.thornswoodMenu.setLook(state.menuLook);
+    }
     if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
     state.said = typeof s.said === 'string' ? s.said : '';
     if (shown) { draw(); }
@@ -555,7 +578,7 @@
     detachEsc: function () {
       if (!escHost) return;
       escHost = null; shown = false; document.body.appendChild(root); root.className = '';
-      if (tab === 'panels') tab = 'keys';
+      if (tab === 'panels' || tab === 'look') tab = 'keys';
       listening = '';
     },
     refresh: function () { if (shown) draw(); },

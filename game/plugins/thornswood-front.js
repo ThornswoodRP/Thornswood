@@ -9497,7 +9497,7 @@
     if (!a || a[0] !== 'thornswood-front') { return; }
     const what = String(a[1] || '');
     if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
-    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
     if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
     if (what === 'menu:has 1' || what === 'menu:has 0') {
       escMenuIn = true;
@@ -12780,6 +12780,13 @@
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;
+  function menuLookSettings() {
+    return {
+      theme: iniNumber(ini,'MenuTheme',0), text: iniNumber(ini,'MenuTextSize',13),
+      opacity: iniNumber(ini,'MenuOpacity',100), corners: iniNumber(ini,'MenuCorners',8),
+      width: iniNumber(ini,'MenuWidth',1180)
+    };
+  }
   function menuTabSetting(name) {
     const hit = /^MenuTab_(.+)_([12])$/.exec(String(name || ''));
     return hit && MENU_TAB_KEYS.indexOf(hit[1].replace(/_/g, '-')) >= 0 ? hit[1].replace(/_/g, '-') : '';
@@ -12816,12 +12823,13 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, menuTabs: menuTabBindings(), mods: modKeys(), said: said || ''
+      keys: keys, menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
     };
   }
 
   function settingsToPage(said) {
-    T.js('try{window.thornswoodSettings&&window.thornswoodSettings.setState(' +
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.setLook&&window.thornswoodMenu.setLook(' +
+         JSON.stringify(menuLookSettings()) + ');window.thornswoodSettings&&window.thornswoodSettings.setState(' +
          JSON.stringify(settingsState(said)) + ');}catch(e){}');
   }
 
@@ -12905,6 +12913,16 @@
       const shown = String(raw) !== '0';
       value = shown ? null : '0';
       said = shown ? 'The needs bars are shown.' : 'The needs bars are hidden. The Body page on ' + keyName(SKILLS_KEY) + ' shows them.';
+    } else if (['MenuTheme','MenuTextSize','MenuOpacity','MenuCorners','MenuWidth'].indexOf(name) >= 0) {
+      const number = Number(raw);
+      const bounds = {MenuTheme:[0,3,0],MenuTextSize:[11,22,13],MenuOpacity:[70,100,100],
+        MenuCorners:[0,16,8],MenuWidth:[900,1600,1180]};
+      const range = bounds[name];
+      if (!Number.isInteger(number) || number < range[0] || number > range[1]) {
+        settingsToPage('That value is outside the available range.'); return;
+      }
+      value = number === range[2] ? null : String(number);
+      said = 'Menu appearance saved.';
     } else if (/^MenuTab_/.test(name) && menuTabSetting(name)) {
       const code = Number(raw);
       const base = code % 1024;
