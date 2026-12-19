@@ -78,10 +78,10 @@ $start = Code (Body $win 'void Start()')
 Yes 'Install leaves the button on, as Stop, for the whole install' (
     $start -match 'installing = true;' -and $start -notmatch 'btnClose\.IsEnabled = false;' -and $start -match 'btnClose\.Content = StopLabel\(')
 Yes 'a press while installing asks the stop, and closes the window only when not installing' (
-    $win -match 'btnClose\.Click \+= delegate \{ if \(installing\) AskStop\(\); else Close\(\); \};')
+    $win -match 'btnClose\.Click \+= delegate \{ BackOrClose\(\); \};' -and (Code (Body $win 'void BackOrClose()')) -match 'if \(installing\) AskStop\(\);')
 $closing = Code (Body $win 'void OnClosing(')
 Yes 'the X and Alt+F4 while installing ask the same stop, and keep the window up for what it did' (
-    $closing -match 'if \(!installing\) return;' -and $closing -match 'e\.Cancel = true;' -and $closing -match 'AskStop\(\);')
+    $closing -match 'if \(!installing\)\s*\{' -and $closing -match 'e\.Cancel = true;' -and $closing -match 'AskStop\(\);')
 Yes 'nothing says the install cannot be stopped any more' ($win -notmatch 'cannot be stopped part way')
 $ask = Code (Body $win 'void AskStop()')
 Yes 'Stop says it is stopping, once, and switches off until the install has stopped' (

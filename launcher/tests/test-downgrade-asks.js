@@ -79,28 +79,28 @@ yes('and that place is Shell.cs', startWhere.length === 1 && startWhere[0] === '
 // else reaches it.
 const elsewhere = Object.keys(runsIn).filter(f => f !== 'Shell.cs' && f !== 'ShellScanFix.cs');
 yes('RunDowngrade is reached from the button and from Fix only, and both go through its question',
-    runsIn['Shell.cs'] === 2 && /btnDowngrade\.Click \+= delegate \{ RunDowngrade\(\); \};/.test(SHELL) &&
+    runsIn['Shell.cs'] === 3 && /btnDowngrade\.Click \+= delegate \{ RunDowngrade\(\); \};/.test(SHELL) &&
     elsewhere.length === 0 && (runsIn['ShellScanFix.cs'] || 0) > 0);
 
 // ---- the question comes first ------------------------------------------------
-const run = body(SHELL, 'static void RunDowngrade()');
+const run = body(SHELL, 'static async void RunDowngrade()');
 yes('RunDowngrade is found in Shell.cs', run.length > 0);
 const iStart = run.indexOf('Downgrade.Start(');
-const iAsk = run.indexOf('Ask.YesNo(');
+const iAsk = run.indexOf('Ask.YesNoAsync(');
 const iDisable = run.indexOf('btnDowngrade.IsEnabled = false');
 yes('RunDowngrade still starts the downgrade', iStart > 0);
 yes('RunDowngrade asks a question', iAsk > 0);
 yes('the question comes before Downgrade.Start', iAsk > 0 && iAsk < iStart);
 yes('the question comes before the button changes to Working', iAsk > 0 && iDisable > 0 && iAsk < iDisable);
 const ask = iAsk > 0 ? run.slice(iAsk, run.indexOf(';', run.indexOf('Ask.Icon', iAsk)) + 1) : '';
-yes('the question is Yes or No', /^Ask\.YesNo\(/.test(ask));
+yes('the question is Yes or No', /^Ask\.YesNoAsync\(/.test(ask));
 const afterAsk = iAsk > 0 ? run.slice(iAsk + ask.length, iStart) : '';
 yes('anything but Yes returns before the downgrade starts',
-    /bool r = Ask\.YesNo\(/.test(run) && /if \(!r\) \{[^}]*\breturn;\s*\}/.test(afterAsk));
+    /bool r = await Ask\.YesNoAsync\(/.test(run) && /if \(!r\) \{[^}]*\breturn;\s*\}/.test(afterAsk));
 yes('saying No leaves a line in the log', /if \(!r\) \{ Log\("[^"]+"\); return; \}/.test(afterAsk));
 // Nothing between the answer and the start may throw the answer away: no
 // second return path that skips the question, no goto, no early Start.
-yes('only one question stands in front of the start', (run.match(/Ask\.(YesNo|OkCancel|YesNoCancel|Tell)\(/g) || []).length === 1);
+yes('only one question stands in front of the start', (run.match(/Ask\.(YesNoAsync|OkCancelAsync|YesNoCancelAsync|Tell)\(/g) || []).length === 1);
 
 // ---- what it shows is what is typed ----------------------------------------
 yes('the question lists the lines from Downgrade.Commands(cfg)', /Downgrade\.Commands\(cfg\)/.test(ask));
@@ -146,7 +146,7 @@ yes('it says the download is under their own account', /under your own account/.
 const cardGb = (XAML.match(/About (\d+) GB, and Steam has to be signed in/) || [])[1];
 const askGb = (words.match(/about (\d+) GB/) || [])[1];
 yes('the size it names matches the card above the button', cardGb && askGb && cardGb === askGb);
-yes('the title is Thornswood, like every other question here', /"Thornswood", Ask\.Icon\.Question\);$/.test(ask));
+yes('the title is Thornswood, like every other question here', /"Thornswood", Ask\.Icon\.Question, yes: "Downgrade", no: "Not now"\);$/.test(ask));
 yes('no "player" in the words', !/player/i.test(words));
 yes('no em or en dash in the words', !/[–—]/.test(words));
 const noLine = (afterAsk.match(/Log\("([^"]+)"\)/) || [])[1] || '';

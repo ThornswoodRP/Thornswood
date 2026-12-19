@@ -272,7 +272,7 @@ The dev build is the dev channel of the same install, not a second launcher (#56
 
 ### Switch to it from the launcher
 
-In the launcher, on the Play page, open the Server dropdown and choose Dev. It checks your Discord roles, then puts the install on the dev channel, takes the dev launcher from GitHub and restarts into it. Main in the same dropdown goes back the same way. A dev copy at `<drive>:\Thornswood-DevBuild` made by an older launcher reads no updates any more: remove it from its own Settings and switch the main install instead.
+In the launcher, on the Play page, open the Realm list and choose Dev. It checks your Discord roles, then puts the install on the dev channel, takes the dev launcher from GitHub and restarts into it. Main in the same list goes back the same way. A dev copy at `<drive>:\Thornswood-DevBuild` made by an older launcher reads no updates any more: remove it from its own Settings and switch the main install instead.
 
 A machine that ships builds the dev release from a release folder of its own, recorded once:
 

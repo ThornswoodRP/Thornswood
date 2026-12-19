@@ -133,7 +133,7 @@ function methodsOf(raw, into) {
   A delegate handed to ThreadPool or the dispatcher does run, and stays.
 */
 function withoutHandlers(code) {
-  const body = '(?:new\\s+[\\w.<>]+\\s*\\(\\s*)?(?:delegate\\s*(?:\\([^()]*\\))?|\\([^()]*\\)\\s*=>|\\w+\\s*=>)\\s*\\{';
+  const body = '(?:new\\s+[\\w.<>]+\\s*\\(\\s*)?(?:async\\s+)?(?:delegate\\s*(?:\\([^()]*\\))?|\\([^()]*\\)\\s*=>|\\w+\\s*=>)\\s*\\{';
   const re = new RegExp('(\\+=\\s*|\\bOnceOnScreen\\s*\\(\\s*|\\.\\s*AddHandler\\s*\\([^,()]*,\\s*)' + body, 'g');
   let out = code, m;
   while ((m = re.exec(out)) !== null) {
@@ -392,8 +392,9 @@ yes('a normal start never goes through OpenForUninstall', !play.calls.has('OpenF
 const du = shell.DoUninstall.code;
 yes('DoUninstall asks nothing about keeping characters: they are kept with the Discord account (#5938)', !/chkKeepSaves/i.test(du));
 yes('DoUninstall still asks whether to keep the game files (ChkDeleteMods)', /chkDeleteMods\s*\.\s*IsChecked/.test(du));
-yes('and confirms twice before anything goes', (du.match(/\bAsk\s*\.\s*(?:YesNo|Tell|OkCancel)\s*\(/g) || []).length >= 3 &&
-    (du.match(/\bAsk\s*\.\s*YesNo\s*\(/g) || []).length >= 2);
+yes('and asks once with an explicit uninstall choice before removing files',
+    (du.match(/\bAsk\s*\.\s*YesNoAsync\s*\(/g) || []).length === 1 &&
+    du.indexOf('Ask.YesNoAsync(') < du.indexOf('Uninstall.Begin('));
 yes('DoUninstall hands over to Uninstall.Begin and Uninstall.Finish', /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /Uninstall\s*\.\s*Finish\s*\(/.test(du));
 yes('the game files tick is bound from the real window, by name',
     shell.Bind && /chkDeleteMods\s*=\s*win\s*\.\s*ChkDeleteMods\s*;/.test(shell.Bind.raw));

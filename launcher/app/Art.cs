@@ -48,6 +48,11 @@ namespace Thornswood
             return cached;
         }
 
+        public static Bitmap RailLogo()
+        {
+            return Load("logo-192.png") ?? Emblem();
+        }
+
         /// <summary>
         /// The window's icon when this build carries no emblem: the exe's own
         /// icon, app-dev.ico on the dev build and app.ico on main, from the
@@ -63,39 +68,16 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Which part of the strip the title band shows, as fractions of the
-        /// picture: the whole width, and the 70% of the height centred on the
-        /// overlook, rows 24 to 234 of the 300 the picture is tall.
+        /// The Play page's backdrop: the whole picture behind everything,
+        /// cropped only where the window's shape differs from the picture's,
+        /// the way a desktop wallpaper is (round seven, Patrick's choice 2 on
+        /// 18 Dec 2026: "Full picture"). The picture is the site's banner,
+        /// 1600 by 900, with the Thornswood title in it, so nothing is
+        /// written over it. Held still: no zoom, no drift.
         ///
-        /// The band is as tall as the title row, 100, and as wide as the window
-        /// less the side column, so it is between 8 and 17 times wider than it
-        /// is tall while the picture itself is 5.1. Filling the band has to lose
-        /// height whatever we do; this says which height. The approved framing
-        /// holds two things together: the sunrise and the far shore, rows 60 to
-        /// 85, and the figure at the overlook, whose head is rows 126 to 160.
-        /// Left to the middle of the picture the band slides down off both as
-        /// the window widens. It showed rows 74 to 226 at the default width,
-        /// which is the far shore in a sliver and 40 rows of foreground rock;
-        /// 105 to 195 maximised, with no horizon left at all; and 126 to 174 on
-        /// an ultrawide, where the top edge sits on the figure's head. Centred
-        /// on row 129 it shows 53 to 205, 84 to 174 and 105 to 153: the far
-        /// shore and the whole head together up to a window 1950 wide, which
-        /// covers a maximised 1920 screen, and the figure still in frame out to
-        /// an ultrawide. The slice is also always narrower than the band, so
-        /// nothing is ever taken off the sides.
-        ///
-        /// Fractions, not pixels, because the picture is 1535 wide and the
-        /// video 1536: read as fractions of whichever one is being painted, the
-        /// two crop to the same rows and the strip does not jump when the video
-        /// starts. Shell.StartHeaderVideo paints with this same rectangle.
-        /// </summary>
-        public static readonly RelativeRect HeaderCrop = new RelativeRect(0, 0.08, 1, 0.70, RelativeUnit.Relative);
-
-        /// <summary>
-        /// A brush that fills the band with the part of a picture HeaderCrop
-        /// names, cropping what does not fit the way a desktop wallpaper does.
         /// The still picture and the moving one are both painted through one
-        /// of these, so the two line up.
+        /// of these, so the two line up. A brush asks for no room, so the
+        /// backdrop never pushes the page open.
         /// </summary>
         public static ImageBrush BandBrush(IImageBrushSource source)
         {
@@ -103,41 +85,39 @@ namespace Thornswood
             b.Stretch = Stretch.UniformToFill;
             b.AlignmentX = AlignmentX.Center;
             b.AlignmentY = AlignmentY.Center;
-            b.SourceRect = HeaderCrop;
             return b;
         }
 
         /// <summary>
-        /// The strip of landscape behind the title on the Play page. Null when
-        /// this build carries no picture, and the band then keeps its pattern.
-        ///
-        /// The picture is held still: no zoom, no drift, no scale of any kind.
+        /// The backdrop's still picture, launcher-banner.jpg: the site's
+        /// banner.jpg, byte for byte. Null when this build carries none, and
+        /// the backdrop is then the theme's own ground.
         /// </summary>
         public static ImageBrush Header()
         {
             if (triedHeader) return header;
             triedHeader = true;
-            Bitmap bi = Load("launcher-header.jpg");
+            Bitmap bi = Load("launcher-banner.jpg");
             if (bi != null) header = BandBrush(bi);
             return header;
         }
 
         /// <summary>
-        /// The same strip moving: launcher-header.webp, an animated WebP made
-        /// from the old mp4 with the same 720 frames at 30 a second, the same
-        /// 1536 by 300 and the same endless loop. It is read straight out of
-        /// the exe and decoded here one frame at a time, so nothing is written
-        /// to disk and nothing in Windows has to be able to play video. Null
-        /// when this build carries none or it cannot be read, and the band then
+        /// The same picture moving: launcher-banner.webp, an animated WebP
+        /// made from the site's banner.mp4 (576 frames at 24 a second, 24
+        /// seconds, looping for ever), at 1280 by 720 so a frame decodes in
+        /// a few milliseconds. It is read straight out of the exe and decoded
+        /// here one frame at a time, so nothing is written to disk and
+        /// nothing in Windows has to be able to play video. Null when this
+        /// build carries none or it cannot be read, and the backdrop then
         /// keeps the still picture.
         /// </summary>
         public static HeaderFrames HeaderVideo()
         {
-            byte[] bytes = Bytes("launcher-header.webp");
+            byte[] bytes = Bytes("launcher-banner.webp");
             if (bytes == null || bytes.Length == 0) return null;
             return HeaderFrames.Open(bytes);
         }
-
         static byte[] Bytes(string name)
         {
             Assembly asm = typeof(Art).Assembly;

@@ -20,7 +20,7 @@
   "PresenceImage": "https://thornswood.net/presence.png",
   "DisplaySet": false,
   "KeepLauncherOpen": false,
-  "CrashSnapshots": false,
+  "CrashSnapshots": true,
   "CrashSnapshotFolder": "",
   "LockResolution": false,
   "MusicOff": false,

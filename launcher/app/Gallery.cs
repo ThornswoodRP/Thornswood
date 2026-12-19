@@ -59,6 +59,7 @@ namespace Thornswood
         {
             public string Name = "";
             public string By = "";
+            public string Alt = "";
             public string ImageUrl = "";     // absolute, ready to fetch
             public Bitmap Image;             // null until Fetch has loaded it
         }
@@ -84,6 +85,7 @@ namespace Thornswood
             public bool Staff;
             public bool Admin;
             public string Name = "";
+            public string[] Credits = Array.Empty<string>();
         }
 
         // The public document. Same host the door and the roster already ask.
@@ -101,6 +103,7 @@ namespace Thornswood
             public string Name = "";
             public string By = "";
             public string Note = "";
+            public string Alt = "";
             public string From = "";
             /// <summary>Local time it was sent, or MinValue when the site did not say.</summary>
             public DateTime When = DateTime.MinValue;
@@ -149,6 +152,7 @@ namespace Thornswood
                     var s = new Shot();
                     s.Name = Str(body, "name");
                     s.By = Str(body, "by");
+                    s.Alt = Str(body, "alt");
                     s.ImageUrl = img;
                     shots.Add(s);
                 }
@@ -263,7 +267,12 @@ namespace Thornswood
         public static Who AskWho()
         {
             var w = new Who();
-            string text = GetText(Discord.Site + "/api/gallery/who", 5000);
+            string text;
+            if (Discord.Linked)
+            {
+                if (Ask("GET", "/api/gallery/who", null, out text) != 200) return w;
+            }
+            else text = GetText(Discord.Site + "/api/gallery/who", 5000);
             // A site without the gallery doors answers 404, which GetText
             // brings back as "". Anything else must at least carry the fields
             // before it is read as an answer.
@@ -274,6 +283,19 @@ namespace Thornswood
             w.Staff = Flag(text, "staff");
             w.Admin = Flag(text, "admin");
             w.Name = Str(text, "name");
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("credits", out var credits) && credits.ValueKind == JsonValueKind.Array)
+                {
+                    var names = new List<string>();
+                    foreach (var name in credits.EnumerateArray())
+                        if (name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) && !names.Contains(name.GetString()))
+                            names.Add(name.GetString());
+                    w.Credits = names.ToArray();
+                }
+            }
+            catch (JsonException ex) { Swallow.Note("Gallery.AskWho", ex); }
             return w;
         }
 
@@ -347,7 +369,7 @@ namespace Thornswood
         /// went or none was needed, and a sentence when one did not; the
         /// picture is in either way.
         /// </summary>
-        public static string Submit(string path, string by, string note, string alt, out string copies)
+        public static string Submit(string path, string by, string note, string alt, out string copies, string accountTicket = null)
         {
             copies = "";
             // The description first (#4575): a picture without one is not read
@@ -359,6 +381,8 @@ namespace Thornswood
                 return "Choose a picture or video to send first.";
             if (!Discord.Linked)
                 return "Connect Discord first, so the site knows who is sending this.";
+            string ticket = accountTicket ?? Discord.Ticket;
+            if (ticket != Discord.Ticket) return "Your Discord account changed. Choose the files again.";
 
             string fileProblem = GalleryUpload.FileProblem(path);
             if (fileProblem.Length > 0) return fileProblem;
@@ -398,8 +422,8 @@ namespace Thornswood
             string remark = note == null ? "" : note.Trim();
             if (remark.Length > 300) remark = remark.Substring(0, 300);
 
-            string url = Discord.Site + "/api/gallery/submit?ticket=" +
-                         Uri.EscapeDataString(Discord.Ticket) +
+            string url = Discord.Site + "/api/gallery/submit?credit=1&ticket=" +
+                         Uri.EscapeDataString(ticket) +
                          "&name=" + Uri.EscapeDataString(offered) +
                          "&by=" + Uri.EscapeDataString(who) +
                          "&note=" + Uri.EscapeDataString(remark) +
@@ -608,12 +632,22 @@ namespace Thornswood
         /// </summary>
         public static List<Pending> Queue(out string bad)
         {
+            return ReadQueue("/api/gallery/pending", out bad);
+        }
+
+        public static List<Pending> Mine(out string bad)
+        {
+            return ReadQueue("/api/gallery/mine", out bad);
+        }
+
+        static List<Pending> ReadQueue(string door, out string bad)
+        {
             bad = "";
             var waiting = new List<Pending>();
             if (!Discord.Linked) { bad = NotLinked; return waiting; }
 
             string reply;
-            int code = Ask("GET", "/api/gallery/pending", null, out reply);
+            int code = Ask("GET", door, null, out reply);
             if (code != 200) { bad = Trouble(code, reply, "read the gallery queue"); return waiting; }
 
             try
@@ -637,6 +671,7 @@ namespace Thornswood
                         Name = name,
                         By = QueueText(entry, "by"),
                         Note = QueueText(entry, "note"),
+                        Alt = QueueText(entry, "alt"),
                         From = QueueText(entry, "from"),
                         When = Moment(at),
                         Copies = QueueWidths(entry),
@@ -649,6 +684,11 @@ namespace Thornswood
                 bad = "Could not read the gallery queue from thornswood.net.";
             }
             return waiting;
+        }
+
+        public static string Withdraw(string name)
+        {
+            return Staff("POST", "/api/gallery/withdraw", name, "withdraw that submission");
         }
 
         /// <summary>

@@ -245,12 +245,11 @@ namespace Thornswood
 
         [JsonInclude] public bool KeepLauncherOpen = false;
 
-        // A full crash snapshot (#2626). Off unless the person turns it on in
-        // Settings: one can be 9 GB or more, and Djinn, 17 October, found one
-        // on his PC that nobody had told him was being written. Absent means
-        // off, which is what false means. The folder is where they go; blank
+        // A full crash snapshot (#2626, round seven R185). On by default,
+        // with the size shown in Settings and the option to turn it off.
+        // The folder is where snapshots go; blank
         // leaves them beside the crash log, where Crash Logger writes them.
-        [JsonInclude] public bool CrashSnapshots = false;
+        [JsonInclude] public bool CrashSnapshots = true;
         [JsonInclude] public string CrashSnapshotFolder = "";
 
         // Ticked, the launcher stops matching the game's resolution to the

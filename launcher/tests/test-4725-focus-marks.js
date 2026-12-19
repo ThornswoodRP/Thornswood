@@ -75,6 +75,16 @@ const diy = /string\[\] diy = new string\[\] \{([\s\S]*?)\};/.exec(themesCs);
 if (diy) palettes.push({ name: 'DIY starter', colors: pairs(diy[1]) });
 yes('Themes.cs has its nine built-in themes and the DIY starter (' + palettes.length + ' read)', palettes.length === 10);
 
+// The window uses the derived theme palette as well. Match Themes.LookRecipes.
+const look = /LookRecipes = new string\[\] \{([\s\S]*?)\};/.exec(themesCs)?.[1] || '';
+for (const recipe of look.matchAll(/"(\w+)",\s*"(\w+)",\s*"(\w+)",\s*"([\d.]+)",\s*"(\d+)"/g)) {
+  const [,name,from,to,fraction,alpha] = recipe;
+  for (const palette of palettes) {
+    const a = rgba(palette.colors[from]), b = rgba(palette.colors[to]), f = Number(fraction);
+    const hex = v => Math.round(v).toString(16).padStart(2, '0');
+    palette.colors[name] = '#' + hex(Number(alpha)) + hex(a.r+(b.r-a.r)*f) + hex(a.g+(b.g-a.g)*f) + hex(a.b+(b.b-a.b)*f);
+  }
+}
 // A colour name drawn on a surface: the colour as it shows there. "Surface"
 // is a part with no fill of its own, which shows the surface itself.
 function shown(p, name, surface) {

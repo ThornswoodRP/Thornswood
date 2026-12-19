@@ -106,10 +106,9 @@ translated into C# inside the launcher", below, which also says why the other
 launcher files that name outside work are not taken from it). The libraries
 compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
-everything is Thornswood's own: `logo.png`, `logo-dev.png`,
-`launcher-header.jpg`, `launcher-header.webp` (the moving strip behind the
-title, an animated WebP made from `launcher\launcher-header.mp4`, which stays
-in the repository as its source and is not built in), `app.ico`,
+everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
+`launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
+an animated WebP made from `site/public/banner.mp4`), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
