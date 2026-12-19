@@ -397,7 +397,7 @@ THINGS.forEach(function (m) {
   const queued = register(dir);
   yes('an unavailable item stays owed while another payout goes through',
       owed(queued, PROPERTY_ITEM) === 1 && inBox(queued, PROPERTY_ITEM) === 1 &&
-      owed(queued, GOLD) === 0 && e.count(ALICE.a, GOLD) === 500 &&
+      owed(queued, GOLD) === 0 && e.count(ALICE.a, GOLD) === 480 && // 20 gold fee for leaving goods
       e.count(ALICE.a, ITEM_BEFORE) === 0);
 
   e.itemId = ITEM_AFTER;
