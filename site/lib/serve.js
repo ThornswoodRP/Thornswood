@@ -1865,8 +1865,8 @@ async function handle(req, res) {
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
     let by = (url.searchParams.get('by') || '').slice(0, 80);
-    if (from === 'web' && discordId) {
-      const credits = galleryCredits(discordId, w.name);
+    if (discordId && (from === 'web' || url.searchParams.get('credit') === '1')) {
+      const credits = galleryCredits(discordId, who.name);
       if (!by) by = credits[0] || '';
       if (!credits.includes(by)) {
         req.resume();
@@ -2120,6 +2120,12 @@ async function handle(req, res) {
      shows under "about a person": /api/report's own words (#1097), and
      personInvite the Discord's invite when the account is not in it (#4937). */
   if (p === '/api/gallery/who' && req.method === 'GET') {
+    if (ticketOffered(req, url)) {
+      const sender = await gallerySender(req, url, w, 'Sign in first.');
+      if (!sender.ok) return sendJson(res, sender.code, sender.body);
+      return sendJson(res, 200, { signed: true, canSubmit: true, staff: sender.dev, name: sender.name,
+        credits: galleryCredits(sender.discordId, sender.name) });
+    }
     const no = personReportRefusal(w);
     return sendJson(res, 200, {
       signed: !!(w.id || w.member),
@@ -2132,6 +2138,51 @@ async function handle(req, res) {
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
       personInvite: no && no.invite ? no.invite : ''
+    });
+  }
+
+  // A sender can read and withdraw only their own waiting submissions.
+  if ((p === '/api/gallery/mine' && req.method === 'GET') ||
+      (p === '/api/gallery/withdraw' && req.method === 'POST')) {
+    const sender = await gallerySender(req, url, w, 'Sign in first.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId) return sendJson(res, 403, { error: 'Sign in with Discord first.' });
+    let name = '';
+    if (p === '/api/gallery/withdraw') {
+      let o;
+      try { o = await bodyObject(req, 8192); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      name = String(o.name || '');
+      if (!submissionName(name)) return sendJson(res, 400, { error: 'Invalid submission name.' });
+    }
+    return withGalleryPending(() => {
+      const pending = jsonFile(GPENDING, fs.existsSync(GPENDING) ? null : []);
+      const gallery = jsonFile(GALLERY, fs.existsSync(GALLERY) ? null : []);
+      const notes = jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {});
+      if (!Array.isArray(pending) || !Array.isArray(gallery) || !notes || Array.isArray(notes))
+        return sendJson(res, 503, { error: 'Gallery records unavailable.' });
+      const approved = (n) => gallery.some((g) => g.name === n);
+      const own = (g) => g && String(g.discordId || '') === sender.discordId && !approved(g.name);
+      if (!name) {
+        return sendJson(res, 200, { pending: pending.filter(own).filter((g) =>
+          !(notes[g.name] && notes[g.name].removed)).map((g) =>
+          ({ name: g.name, by: g.by, note: g.note, alt: g.alt, at: g.at, copies: pendingCopies(g) })) });
+      }
+      const hit = pending.find((g) => g && g.name === name);
+      if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
+      const old = notes[name] || {};
+      if (old.discordId && String(old.discordId) !== sender.discordId)
+        return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
+      notes[name] = { ...old, discordId: sender.discordId, removed: old.removed || Date.now() };
+      if (!putJson(UPMETA, notes)) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
+        return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
+      const gone = deleteUpload(name);
+      if (gone.ok) {
+        delete notes[name];
+        if (!putJson(UPMETA, notes)) retentionSay('gallery', { event: 'note-write-failed', file: name });
+      }
+      return sendJson(res, 200, { ok: true, name });
     });
   }
 
