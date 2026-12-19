@@ -9,7 +9,7 @@
 // be added".
 //
 // So this answers one question: IS IT ALL THERE. It reads the shipped
-// gamemode.js and the generated tables beside it and says, per class, per
+// gamemode (what game/gamemode builds) and the generated tables beside it and says, per class, per
 // profession, per half, per sub-skill and for the property system, whether the
 // thing exists, whether it is gated, and whether anybody can actually do it.
 //
@@ -26,9 +26,11 @@ const path = require('path');
 
 const HERE = __dirname;
 const VERBOSE = process.argv.indexOf('-v') !== -1;
-const SRC = process.env.GM || path.join(HERE, '..', '..', 'game', 'gamemode.js');
+// The gamemode as the server runs it: what the parts in game/gamemode build,
+// made in memory (#5348), or the one file GM names.
 const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+const src = (process.env.GM ? fs.readFileSync(process.env.GM, 'utf8')
+  : require('./gamemode-source.js').build(path.join(HERE, '..', '..', 'game', 'gamemode'))).split(CR).join('');
 // The gamemode's tables (#5191): game/gamemode-tables, or GM_TABLES.
 const TABLES = require('./GamemodeTables.js');
 const TABLE_DIR = process.env.GM_TABLES || TABLES.DIR;
@@ -93,7 +95,7 @@ function lift(decl) {
 }
 
 console.log('THORNSWOOD SYSTEM AUDIT');
-console.log('read from ' + SRC);
+console.log('read from ' + (process.env.GM || 'game/gamemode, built in memory'));
 
 // =========================================================== the classes ===
 head('Classes, and whether the verb each one owns is actually gated');
