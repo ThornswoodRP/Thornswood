@@ -333,6 +333,94 @@
     winterhold: 'Winterhold', ravenrock: 'Raven Rock'
   };
 
+  // The published fare controls, separate from the world and its ledger.
+  var DEFAULT_FARES = { ferry:10, crossing:40, within:10, between:20 };
+  var rideRules = { fares: DEFAULT_FARES, shares: {}, holds: {}, stopped: {} };
+  var rulesFile = null, rulesBroken = false;
+  function cleanRules(value) {
+    if (!value || !value.fares || !value.shares || !value.holds || !value.stopped) return null;
+    var whole = function (n) { return Number.isSafeInteger(n) && n >= 1 && n <= 1000000; };
+    if (!Object.keys(DEFAULT_FARES).every(function (k) { return whole(value.fares[k]); })) return null;
+    if (!Object.keys(value.shares).every(function (k) {
+      var a = value.shares[k];
+      return Object.prototype.hasOwnProperty.call(DEFAULT_FARES,k) && Array.isArray(a) && a.length === 3 &&
+        a.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 100; }) && a[0]+a[1]+a[2]===100;
+    })) return null;
+    if (!Object.keys(value.holds).every(function (k) {
+      return Object.prototype.hasOwnProperty.call(HOLD_NAMES,k) && Array.isArray(value.holds[k]) &&
+        value.holds[k].length===2 && value.holds[k].every(whole);
+    })) return null;
+    if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
+    return value;
+  }
+  if (typeof require === 'function') try {
+    var fs = require('fs'), path = require('path');
+    var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
+    rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
+    if (fs.existsSync(rulesFile)) {
+      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
+      if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
+    }
+  } catch (e) {
+    if (!(e && e.code === 'ENOENT')) { rulesBroken = true; plog('ride rules unavailable:', e); }
+  }
+  function saveRules(next) {
+    if (rulesBroken || !rulesFile || !cleanRules(next) || typeof mp.writeFileWhole !== 'function') return false;
+    try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
+    catch (e) { plog('could not save ride rules:', e); return false; }
+  }
+  function fareKind(from,to) {
+    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
+    if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
+    return from.hold === to.hold ? 'within' : 'between';
+  }
+  var CARRIAGE_INTERVAL = 120000;
+  function departureWait() { return CARRIAGE_INTERVAL - (Date.now() % CARRIAGE_INTERVAL); }
+  function ferryMinutes(from,to) {
+    if (fareKind(from,to)==='crossing') return 45;
+    return Math.max(2,Math.ceil(apart(from.pos,to.pos)/15000));
+  }
+  function stopped(stop) { return !!(rideRules && rideRules.stopped[stop.key]); }
+  function lastStop(actorId) {
+    try { return String(mp.get(actorId,'thornswoodLastRide') || ''); } catch (e) { return ''; }
+  }
+  function farePanel(actorId,profileId,mode,hold,note) {
+    var prop = g.__thornswoodProperty;
+    var staff = typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
+    if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
+    if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
+    return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
+      holdNames: HOLD_NAMES,
+      rules: mode==='staff' ? rideRules : { fares:rideRules.fares, holds:{[hold]:rideRules.holds[hold] || null} },
+      drivers: mode==='staff' ? RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) : [] };
+  }
+  function control(parts,actorId,profileId,toProfile) {
+    var mode = String(parts[1] || ''), hold = String(parts[2] || ''), op = String(parts[3] || '');
+    if (mode!=='staff' && mode!=='steward') return false;
+    var view = farePanel(actorId,profileId,mode,hold);
+    if (!view.open) { toProfile(profileId,'This fare panel is not yours.'); return true; }
+    if (!rideRules || rulesBroken) { show(actorId,view); return true; }
+    if (!op) { show(actorId,view); return true; }
+    var next = JSON.parse(JSON.stringify(rideRules));
+    if (mode==='steward') {
+      if (op==='default') delete next.holds[hold];
+      else if(op==='fares' && parts.length===6) next.holds[hold]=[Number(parts[4]),Number(parts[5])];
+      else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    } else {
+      var key = parts[4];
+      if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
+      else if(op==='start' && stopByKey(key)) delete next.stopped[key];
+      else if(op==='hold-fares' && parts.length===7 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6])];
+      else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
+      else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
+        next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
+      } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
+    }
+    var ok=saveRules(next);
+    show(actorId,farePanel(actorId,profileId,mode,hold,ok?'Saved.':'The change was refused. Check the fare and percentages.'));
+    return true;
+  }
+
   function stopByKey(key) {
     for (var i = 0; i < RIDE_STOPS.length; i++) {
       if (RIDE_STOPS[i].key === key) { return RIDE_STOPS[i]; }
@@ -356,9 +444,11 @@
     if (!from.driver) { return 0; }
     var line = Object.prototype.hasOwnProperty.call(RIDE_LINES, from.line) ? RIDE_LINES[from.line] : null;
     if (!line) { return 0; }
-    if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) { return FARE_CROSSING; }
-    if (line.kind === 'ferry') { return FARE_FERRY; }
-    return from.hold === to.hold ? FARE_CARRIAGE_IN_HOLD : FARE_CARRIAGE;
+    if (rulesBroken || stopped(from)) return 0;
+    var kind = fareKind(from,to), rates = rideRules.holds[from.hold];
+    if (rates && kind==='within') return rates[0];
+    if (rates && kind==='between') return rates[1];
+    return rideRules.fares[kind];
   }
 
   /** Every stop this one's driver goes to. */
@@ -531,16 +621,18 @@
   } catch (e) { /* made by an earlier load. harmless. */ }
 
   /** What the panel shows at this stop: the driver, his stops and their fares. */
-  function panelView(from, note) {
+  function panelView(from, note, actorId) {
     var list = destinations(from);
     var stops = [];
-    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, fare: fare(from, list[i]) }); }
+    for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, key: list[i].key, hold: HOLD_NAMES[list[i].hold], driver:list[i].driver || '', fare: fare(from, list[i]), minutes:RIDE_LINES[from.line].kind==='ferry'?ferryMinutes(from,list[i]):0 }); }
     return {
       open: true, driver: from.driver, what: RIDE_LINES[from.line].what, from: from.name,
-      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || ''
+      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
     };
   }
 
+  try { mp.makeProperty('thornswoodLastRide',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); }
+  catch (e) { plog('last ride property unavailable:', e); }
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
@@ -604,9 +696,11 @@
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
   function ride(actorId, profileId, wanted) {
+    var property = g.__thornswoodProperty;
+    if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
     var from = stopHere(actorId);
     if (!from) { return answer('Walk up to a carriage or ferry driver first.', null); }
-    if (!wanted) { return answer('', from); }
+    if (!wanted) { return answer(stopped(from) ? 'This driver is stopped by staff.' : '', from); }
     var to = pick(destinations(from), wanted);
     if (!to) { return answer('No ride to ' + wanted + ' from here.', from); }
     var price = fare(from, to);
@@ -626,6 +720,16 @@
     }
     var current = riderCheck(actorId, profileId, rider.identity);
     if (current.line) { return answer(current.line, from); }
+    // A ferry starts on durable fare settlement. The server owns its
+    // crossing clock and arrival; reconnecting resumes the same journey.
+    if (typeof prop.rideJourney === 'function') {
+      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() });
+      if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
+      delete pressedBy[actorId];
+      return answer('Your fare is being recorded. Travel begins when it is saved.',from,true);
+    }
     /*
       THE MOVE, THEN THE FARE, so a move the server could not make costs
       nothing and no coin ever has to go back into a pack. The fare comes
@@ -644,7 +748,7 @@
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
-                            ', profile ' + profileId);
+                            ', profile ' + profileId, rideRules.shares[fareKind(from,to)] || [33,33,34], to.hold);
     if (!paid || paid.why) {
       try { moveTo(actorId, from); } catch (e2) {
         plog('profile', profileId, 'could not be put back at', from.key + ':', e2);
@@ -654,6 +758,7 @@
       return answer(((paid && paid.why) || 'The fare could not be taken.') + ' The ride did not go.', from);
     }
     delete pressedBy[actorId];
+    try { mp.set(actorId,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ride:',e); }
     plog('profile', profileId, 'rode', what, 'from', from.name, 'to', to.name, 'for', price,
          'gold, into', from.hold + '\'s drop box once the pack is saved');
     return answer('You pay the ' + price + ' gold fare and ride to ' + to.name + '.', from, true);
@@ -672,6 +777,7 @@
       return true;
     }
     var first = String((parts && parts[1]) || '').toLowerCase();
+    if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
       var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
       // Not a driver: the press was for something else, so nothing to say.
@@ -680,15 +786,65 @@
         toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
         return true;
       }
-      show(actorId, panelView(pressed.stop, ''));
+      show(actorId, panelView(pressed.stop, '', actorId));
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
     if (done.line) { toProfile(profileId, done.line); }
     // A ride that went, or no driver here, closes the panel. A refusal is
     // drawn on it, and it stays up.
-    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line));
+    show(actorId, done.went || !done.from ? { open: false } : panelView(done.from, done.line, actorId));
     return true;
+  }
+
+  // Only a saved ticket is used. Travel resumes after reconnect, and a
+  // character who dies or is frozen during transit cannot be moved by it.
+  var voyageShown = {};
+  var ONLINE_LIST = 'onlinePlayers';
+  function voyageTick() {
+    var prop=g.__thornswoodProperty;
+    if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
+    var online=mp.get(0,ONLINE_LIST) || [], current = {};
+    online.forEach(function(id){
+      try {
+        var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
+        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        var state=mp.getNpcAIState(id);
+        if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
+          prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
+        }
+        var from=stopByKey(trip.from),to=stopByKey(trip.to);
+        if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
+        current[id]=trip.at;
+        var where=placeOf(id);
+        var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
+        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
+          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        var due=trip.at+trip.durationMs-Date.now();
+        var rider=riderCheck(id,pid);
+        if (rider.line) {
+          if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
+          return;
+        }
+        if (due<=0) {
+          var p=placeOf(id);
+          if (!p || p.cell!==to.world || apart(p.pos,to.pos)>1) moveTo(id,to);
+          if (prop.finishRideJourney(pid,trip)) {
+            try { mp.set(id,'thornswoodLastRide',from.key); } catch (e) { plog('could not remember last ferry:',e); }
+            show(id,{open:false,voyageEnded:true}); delete current[id];
+          }
+          return;
+        }
+        if (voyageShown[id]!==trip.at) show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
+      } catch(e) { plog('ferry crossing could not advance:',e); }
+    });
+    voyageShown=current;
+  }
+  if (typeof setInterval==='function') {
+    if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
+    g.__thornswoodVoyages=setInterval(voyageTick,1000);
   }
 
   g.__thornswoodCarriages = {
@@ -696,7 +852,7 @@
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
+    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();

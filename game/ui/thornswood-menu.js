@@ -488,8 +488,8 @@
       if (character && !character.creating && o.staff) {
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
-         ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
-          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+         ['carts','Trade carts','World'],['rides','Carriages and ferries','World'],['quests','Quests','Rules']].forEach(function (r) {
+          if (o[r[0]] || r[0] === 'door' || r[0] === 'rides') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
     }
@@ -1547,6 +1547,10 @@
     });
 
     list(o.stewardOf).forEach(function (h) {
+      var fares=el('div','card');
+      fares.appendChild(el('div','name',town(h)+' carriage fares'));
+      officeRow(fares,'','',[officeButton('Set fares','/ride steward '+String(h.hold))]);
+      wrap.appendChild(fares);
       officeHeld(wrap, 'Steward of ' + town(h), 'The Jarl of ' + town(h) + ' made you its Steward. You end claims and ' +
         'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
     });
@@ -1573,6 +1577,7 @@
     if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
     if (legacy && o.ships) wrap.appendChild(officeShips());
+    if (legacy && o.staff) wrap.appendChild(officeRides());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
     if (legacy && o.carts) wrap.appendChild(officeCarts());
     if (o.steward) wrap.appendChild(officeBoards(o.boards));
@@ -1836,6 +1841,11 @@
       'Every edit is a draft, and nothing changes until you confirm what the server proposes.'));
     officeRow(card, '', '', [officeButton('Ports and routes', '/ship staff')]);
     return card;
+  }
+
+  function officeRides(){
+    var card=el('div','card');card.appendChild(el('div','name','Carriages and ferries'));
+    officeRow(card,'','',[officeButton('Fares and drivers','/ride staff all')]);return card;
   }
 
   /* The trade carts' staff panel (#3158): cart stops, roads and carts, a draft staff confirm. */
@@ -2136,6 +2146,7 @@
     else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
     else if (tool === 'ships') wrap.appendChild(officeShips());
     else if (tool === 'carts') wrap.appendChild(officeCarts());
+    else if (tool === 'rides') wrap.appendChild(officeRides());
     else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
     else if (tool === 'craft') officeCraft(wrap, o.craft);
     else if (tool === 'down') officeDown(wrap, o.down);

@@ -304,11 +304,11 @@ if (C0) {
     yes('a ride says what it cost and where it went', line === 'You pay the 20 gold fare and ride to Solitude.');
     yes('the fare left the pack', gold(me) === 30);
     // Since #2298 a fare goes into the departure hold's drop box, as real gold.
-    yes('the fare is in the departure hold\'s drop box afterwards, and saved', r.L.funds.whiterun === 20 && r.L.saved.length === 1 &&
-      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 20);
-    yes('and in no other box, and never on the fee ledger', Object.keys(r.L.funds).join() === 'whiterun' &&
+    yes('the departure share is saved to that hold', r.L.funds.whiterun === 6 && r.L.saved.length === 1 &&
+      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 6);
+    yes('the receiving share is in the destination hold and never the fee ledger', r.L.funds.solitude === 8 && Object.keys(r.L.funds).length === 2 &&
       !r.L.ledger.whiterun);
-    yes('the coin was moved, not made: pack and ledger still add to 50', gold(me) + r.L.funds.whiterun === 50);
+    yes('the removed share is six and the remaining gold is conserved', gold(me) + r.L.funds.whiterun + r.L.funds.solitude === 44);
     const t = by('carriage:solitude');
     yes('one move, onto Solitude\'s carriage stop', moves(r).length === 1 && me.cell === t.world &&
       me.pos.join() === t.pos.join());
@@ -317,7 +317,7 @@ if (C0) {
     yes('the rider is now at Solitude\'s stop and cannot ride Solitude again',
       /No ride to solitude/.test(say(r, '/ride solitude')) && gold(me) === 30);
     const second = say(r, '/ride whiterun');
-    yes('and a ride back goes onto Solitude\'s ledger', /ride to Whiterun/.test(second) && r.L.funds.solitude === 20 && r.L.funds.whiterun === 20 && gold(me) === 10);
+    yes('and a ride back goes onto Solitude\'s ledger', /ride to Whiterun/.test(second) && r.L.funds.solitude === 14 && r.L.funds.whiterun === 14 && gold(me) === 10);
   }
 
   // The driver's purse.
@@ -329,7 +329,7 @@ if (C0) {
     person(r, t, 25, 60);
     say(r, '/ride e ' + DRIVER.toString(16));
     say(r, '/ride markarth');
-    yes('the fare is not the driver\'s purse: his pack is as it was', gold(r.w.forms[DRIVER]) === 5 && r.L.funds.whiterun === 20);
+    yes('the fare is not the driver\'s purse: his pack is as it was', gold(r.w.forms[DRIVER]) === 5 && r.L.funds.whiterun === 6);
   }
 
   // No word skips the driver.
@@ -378,7 +378,7 @@ if (C0) {
     const line = say(r, '/ride riverwood');
     const t = by('carriage:riverwood');
     yes('Whiterun\'s carriage to Riverwood is 10 onto Whiterun\'s ledger', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
-      r.L.funds.whiterun === 10 && gold(me) === 5);
+      r.L.funds.whiterun === 7 && gold(me) === 5);
     yes('and puts you down on the mod\'s Riverwood marker', moves(r).length === 1 && me.cell === t.world && me.pos.join() === t.pos.join());
     yes('nobody drives from Riverwood, so there is no ride back from where you landed', /Walk up to a carriage/.test(say(r, '/ride whiterun')) &&
       gold(me) === 5);
@@ -390,11 +390,11 @@ if (C0) {
     const me = person(r, by('carriage:solitude'), 40, 30);
     say(r, '/ride whiterun');
     yes('a ride from Solitude\'s carriage, walked to from the embassy, is on Solitude\'s ledger',
-      r.L.funds.solitude === 20 && !r.L.funds.embassy && !r.L.funds.whiterun && gold(me) === 20);
+      r.L.funds.solitude === 6 && !r.L.funds.embassy && r.L.funds.whiterun === 8 && gold(me) === 20);
     const r2 = rig();
     person(r2, by('coast:solitudelighthouse'), 10, 0);
     say(r2, '/ride dawnstar');
-    yes('the lighthouse ferry is Solitude\'s too, at 10', r2.L.funds.solitude === 10);
+    yes('the lighthouse ferry is Solitude\'s too, at 10', r2.L.funds.solitude === 3 && r2.L.funds.dawnstar === 4);
     const L1 = ledger(world().mp);
     yes('the embassy has no ledger to put a fare on', L1.deposit('embassy', 20, 'test') === false && !L1.funds.embassy);
   }
@@ -404,13 +404,43 @@ if (C0) {
     const r = rig();
     const me = person(r, by('maiden:windhelm'), 40, 0);
     say(r, '/ride raven rock');
-    yes('Windhelm to Raven Rock is 40 onto Windhelm\'s ledger', r.L.funds.windhelm === 40 && gold(me) === 0);
+    yes('Windhelm to Raven Rock is 40 onto Windhelm\'s ledger', r.L.funds.windhelm === 13 && r.L.funds.ravenrock === 14 && gold(me) === 0);
     yes('and lands on Solstheim', me.cell === '800:Dragonborn.esm');
     me.inv = [{ baseId: GOLD, count: 39 }];
     yes('39 does not cross back', /40 gold and you do not have it/.test(say(r, '/ride windhelm')) && me.cell === '800:Dragonborn.esm');
     me.inv = [{ baseId: GOLD, count: 45 }];
     say(r, '/ride windhelm');
-    yes('40 does, onto Raven Rock\'s ledger', r.L.funds.ravenrock === 40 && gold(me) === 5 && me.cell === '3c:Skyrim.esm');
+    yes('40 does, onto Raven Rock\'s ledger', r.L.funds.ravenrock === 27 && r.L.funds.windhelm === 27 && gold(me) === 5 && me.cell === '3c:Skyrim.esm');
+  }
+
+  // The production path reserves the fare and only moves a paid journey
+  // after its server clock. A restart reloads the same saved trip.
+  {
+    let trip = null, paid = 0;
+    const r = rig({
+      rideJourney: () => trip,
+      finishRideJourney: () => { trip = null; return true; },
+      payFare: function(actor,hold,amount,reason,split,to,details) {
+        paid += amount;
+        trip = Object.assign({},details,{at:clock,life:0,desc:'rider'});
+        return {line:''};
+      }
+    });
+    const start=by('maiden:windhelm'), dest=by('maiden:ravenrock');
+    const me=person(r,start,50,0);
+    const oldGet=r.w.mp.get;
+    r.w.mp.get=function(id,k){if(id===0 && k==='onlinePlayers')return [ME];return oldGet(id,k);};
+    r.w.mp.getDescFromId=()=> 'rider';
+    say(r,'/ride Raven Rock');
+    yes('a paid crossing creates the server trip without immediate teleport', paid===40 && trip.kind==='ferry' && trip.durationMs===45*60000 && !moves(r).length);
+    say(r,'/ride Raven Rock');
+    yes('another request cannot charge while a journey exists',paid===40);
+    clock+=1000; r.C.voyageTick();
+    yes('an active ferry sends the authoritative countdown',me.view && me.view.voyage && me.view.voyage.dueMs===45*60000-1000);
+    clock+=45*60000; r.C.voyageTick();
+    yes('only the elapsed ticket moves the character to the destination once',!trip && me.cell===dest.world && moves(r).length===1);
+    r.C.voyageTick();
+    yes('a second tick has no journey to repeat',moves(r).length===1);
   }
 
   // Pressing E on a driver who has wandered off his spot.
@@ -426,7 +456,7 @@ if (C0) {
     const offer = say(r, '/ride e ' + DRIVER.toString(16));
     yes('a press on the driver opens his panel', offer === '' && !!me.view && me.view.open === true &&
       me.view.driver === 'Bjorlam' && me.view.stops.length === 24);
-    yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
+    yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 6 && gold(me) === 40);
 
     const r2 = rig();
     r2.w.forms[DRIVER] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
@@ -454,7 +484,7 @@ if (C0) {
     say(r4, '/ride e ' + DRIVER.toString(16));
     clock += 10 * 60 * 1000;
     yes('a press ten minutes old still counts while he is in reach, so a panel left open still rides',
-      /ride to Solitude/.test(say(r4, '/ride solitude')) && r4.L.funds.whiterun === 20 && gold(me4) === 40);
+      /ride to Solitude/.test(say(r4, '/ride solitude')) && r4.L.funds.whiterun === 6 && gold(me4) === 40);
   }
 
   // A driver standing off his spot, on his own placed reference.
@@ -466,7 +496,7 @@ if (C0) {
     r.w.forms[REF] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
     const me = person(r, t, 60, 750);
     yes('a driver off his spot is found where he stands now, without a press',
-      /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
+      /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 6 && gold(me) === 40);
     const r2 = rig();
     r2.w.refs[t.ref] = REF;
     r2.w.forms[REF] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
