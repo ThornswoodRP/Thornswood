@@ -417,6 +417,17 @@ async function adminRoleOnly() {
     yes('to start with, Bjorn gets a join pass for both his characters',
         r.status === 200 && !!r.j.pass && (await passFor(BJORN_D, 2003)).status === 200);
 
+    const linkedBeforeDelete = readData('linked.json', {});
+    const temporaryDelete = JSON.parse(JSON.stringify(linkedBeforeDelete));
+    temporaryDelete[BJORN_D].retired = [2002];
+    temporaryDelete[BJORN_D].chars = [{ id: 2003, slot: 1 }];
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(temporaryDelete));
+    const retiredPass = await passFor(BJORN_D, 2002);
+    yes('the pass route rejects retired IDs even while the account still holds an old check-in',
+        retiredPass.status === 403 && retiredPass.j.why === 'deleted character' &&
+        (await passFor(BJORN_D, 2003)).status === 200);
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(linkedBeforeDelete));
+
     // ------------------------------------------------ 1. one character --
     console.log('\none character:');
     r = await game('ban', Object.assign({ profileId: 2002, name: 'Bjorn Iron-Hand', why: 'griefing the mine', minutes: 90 }, by));

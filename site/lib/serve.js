@@ -3433,6 +3433,11 @@ async function handle(req, res) {
     if (ban) return sendJson(res, 403, { ok: false, why: 'banned character', until: ban.until, message:
       'Staff have banned that character ' + banUntilText(ban.until) +
       (ban.why ? ': ' + ban.why : '') + '. Pick another character at the menu.' });
+    const current = jsonFile(LINKED, {});
+    if (Object.keys(current).some((d) => chars.retiredIds(current[d], server).includes(pid)) &&
+        !Object.keys(current).some((d) => chars.doorIds(current[d], server).includes(pid)))
+      return sendJson(res, 403, { ok: false, why: 'deleted character', message:
+        'That character was deleted. Pick another character at the menu.' });
     const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS });
     return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
   }
