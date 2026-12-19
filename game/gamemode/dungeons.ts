@@ -339,6 +339,9 @@
   function validateDefinition(v) {
     if (!v || v.version !== 1 || !text(v.id) || !text(v.name) || typeof v.enabled !== 'boolean' || typeof v.verified !== 'boolean' ||
         !int(v.revision) || v.revision < 1 || !(int(v.tier) && v.tier >= 1 && v.tier <= TOP_TIER)) { throw new Error('Invalid dungeon identity'); }
+    if(v.offeredTiers!==undefined && (!Array.isArray(v.offeredTiers)||!v.offeredTiers.length||
+        v.offeredTiers.some(t=>!int(t)||t<1||t>TOP_TIER)||uniq(v.offeredTiers).length!==v.offeredTiers.length||
+        v.offeredTiers.indexOf(v.tier)<0))throw new Error('Invalid offered dungeon tiers');
     if (!bounded(v.maxAlive, 1, 24) || !int(v.maxAlive) || !bounded(v.activationDistance, 256, 8192) ||
         !bounded(v.suspendAfterMs, 1000, 86400000) || !bounded(v.cooldownMinSeconds, 0, 86400) ||
         !bounded(v.cooldownMaxSeconds, v.cooldownMinSeconds, 86400) || !bounded(v.healthMultiplier, 0.1, 20) ||
@@ -592,6 +595,18 @@
     var chest = find(d.chestLootTier || 1), barrel = find(d.barrelLootTier || 1);
     if (!chest || !barrel) { throw new Error('The chosen chest or barrel loot tier is missing. Make it first.'); }
     return { chest: clone(chest.chest), barrel: clone(barrel.barrel) };
+  }
+  function definitionForTier(def,tier) {
+    if(tier===def.tier)return def;
+    var next=clone(def);
+    next.tier=tier;next.chestLootTier=tier;next.barrelLootTier=tier;
+    validateDefinition(next);assertLootCapacity(next,containerLootFor(next));
+    return next;
+  }
+  function offeredTiers(def) {
+    return (def.offeredTiers||[def.tier]).filter(function(tier){
+      try { definitionForTier(def,tier);return true; } catch(e){return false;}
+    });
   }
   function createGrants(run) {
     if (!run.containerLoot) { throw new Error('Dungeon container loot snapshot missing'); }
@@ -881,9 +896,7 @@
               if (st.status === 'alive') { self.spawner.destroy(st.actorId, st.instance, { runId: run.id, slotId: s.id }); st.status = 'suspended'; delete st.actorId; delete st.instance; }
             });
             run.grants = createGrants(run); run.status = 'reward_pending';
-            var rnd = seededRandom(run.id + ':cooldown');
-            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
-              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+            run.cooldownEndsAt = 0;
             this.save(run);
           }
           if (run.status === 'reward_pending') {
@@ -897,6 +910,12 @@
               this.save(run);
             }
             if (run.grants.some(function (gr) { return !gr.opened; })) { continue; }
+            // Keep cleared rewards open until their actual inventories are empty.
+            var empty = run.grants.every(grantEmpty);
+            if (!empty) { continue; }
+            var rnd = seededRandom(run.id + ':cooldown');
+            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
+              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
             run.status = 'cooldown'; this.save(run);
             dlog(run.definition.name, 'cleared; reopens', new Date(run.cooldownEndsAt).toISOString());
             continue;
@@ -1256,11 +1275,21 @@
       var prev = definitionOf(id), d = clone(prev);
       if (!mayManage(pid, d)) { throw new Error('That dungeon is not yours to change.'); }
       checkRevision(d, rev);
-      applySettings(d, readSettings(words));
+      var offered=words.find(w=>String(w).startsWith('offeredTiers='));
+      var numeric=words.filter(w=>!String(w).startsWith('offeredTiers='));
+      var changed=readSettings(numeric);
+      applySettings(d, changed);
+      if(offered!==undefined){
+        if(!isDungeonAdmin(pid))throw Error('Only admins can change offered tiers.');
+        var value=String(offered).slice('offeredTiers='.length);
+        if(!/^[1-5](,[1-5])*$/.test(value))throw Error('Select at least one offered tier.');
+        d.offeredTiers=uniq(value.split(',').map(Number)).sort((a,b)=>a-b);
+      } else if(d.offeredTiers && d.offeredTiers.indexOf(d.tier)<0) d.offeredTiers=[d.tier];
       if (d.cooldownMaxSeconds < d.cooldownMinSeconds) { throw new Error('The longest cooldown is at least the shortest.'); }
       d.revision++;
       validateDefinition(d);
       assertLootCapacity(d, containerLootFor(d));
+      (d.offeredTiers||[d.tier]).forEach(tier=>definitionForTier(d,tier));
       commit([d]);
       return d;
     });
@@ -1378,6 +1407,7 @@
       var changes = picked.map(function (prev) {
         var d = clone(prev);
         Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+        if(d.offeredTiers && d.offeredTiers.indexOf(d.tier)<0)d.offeredTiers=[d.tier];
         d.revision++;
         validateDefinition(d);
         assertLootCapacity(d, containerLootFor(d));
@@ -1526,10 +1556,46 @@
     var owner = desc ? chestOwner(desc) : null;
     if (!owner) { return ''; }
     var mark = null; try { mark = mp.get(refrId, REWARD_MARK) || null; } catch (e2) { mark = null; }
-    if (mark && mark.ready) { return ''; }
+    if (mark && mark.ready) {
+      var run = owner.run, loot = g.__thornswoodDungeonLoot;
+      if (run && run.status === 'reward_pending' && run.definition.tier === 1 && loot && loot.reserveManaged) {
+        var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+        var pos = mp.get(actorId, 'pos');
+        var isInside = vector(pos) && run.definition.segments.some(s => s.cell === cell &&
+          (s.interior !== false || dist2(pos, s.center) <= Math.pow(s.radius + run.definition.activationDistance, 2)));
+        if (!isInside ||
+            !loot.reserveManaged([actorId], cell, run.id)) {
+          tell(pid, 'Tier 1 reward is locked for this character.'); return 'held';
+        }
+      }
+      return '';
+    }
     if (!mark && !owner.run) { return ''; }
     tell(pid, 'This chest stays shut until every enemy in ' + owner.d.name + ' is down.');
     return 'held';
+  }
+  function grantEmpty(gr) {
+    if(!gr.opened)return false;
+    try {
+      var ref=chestRef(gr.chest);
+      var inv=mp.get(ref,'inventory');
+      return !!(inv&&Array.isArray(inv.entries)&&!inv.entries.some(e=>Number(e.count)>0));
+    }
+    catch(error){return false;}
+  }
+  function noteLoot(actor,source,baseId,count) {
+    if(!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(baseId)||baseId<=0)return;
+    var holder=chestOwner(descOf(source));
+    if(!holder||!holder.run||holder.run.status!=='reward_pending')return;
+    var run=holder.run, pid=profileOf(actor), social=g.__thornswoodSocial;
+    if(!pid)return;
+    var party=social&&social.partyOf&&social.partyOf(pid);
+    var item=g.__thornswoodProperty&&g.__thornswoodProperty.itemName;
+    var label=item?item({baseId:baseId}):'';
+    if(!label)return;
+    var previous=run.lootLog||[];
+    run.lootLog=previous.concat([{profile:pid,name:nameOf(actor),item:String(label).slice(0,100),count:count,audience:party?party.members.slice():[pid]}]).slice(-40);
+    try {engine.save(run);}catch(error){dlog('Dungeon loot receipt was not saved:',error);}
   }
   function ownsChest(refrId) { var desc = descOf(refrId); return !!desc && !!chestOwner(desc); }
 
@@ -1541,9 +1607,14 @@
     players.forEach(function (p) {
       seen[p.id] = true;
       var v = engine.playerView(p);
+      var run=v&&engine.runs.get(v.dungeonId), pid=profileOf(p.id), social=g.__thornswoodSocial;
+      var party=pid&&social&&social.partyOf&&social.partyOf(pid), known=pid&&social&&social.knownOf?social.knownOf(pid):[];
+      var receipts=run&&(run.lootLog||[]).filter(row=>row.audience.includes(pid)&&(!party?row.profile===pid:party.members.includes(row.profile))).map(row=>({item:row.item,count:row.count,who:row.profile===pid?'You':known.includes(row.profile)?row.name:'Stranger'}));
+      var chests=run?run.definition.chests.length:0, looted=run?run.grants.filter(grantEmpty).length:0;
+      var partyInside=party&&run?players.filter(other=>party.members.includes(profileOf(other.id))&&run.definition.segments.some(seg=>seg.interior!==false&&seg.cell===other.cell)).length:0;
       var payload = v ? { protocolVersion: 3, zoneName: v.name, isDungeon: true, tier: v.tier, defeated: v.defeated, total: v.total,
-        status: v.status, cooldownRemainingSeconds: Math.max(0, Math.ceil((v.cooldownEndsAt - now) / 1000)) } : null;
-      var sig = v ? JSON.stringify([v.dungeonId, v.tier, v.defeated, v.total, v.status, v.cooldownEndsAt]) : '';
+        status: v.status, chests:chests,looted:looted,partyInside:partyInside,receipts:receipts||[],cooldownRemainingSeconds: Math.max(0, Math.ceil((v.cooldownEndsAt - now) / 1000)) } : null;
+      var sig = v ? JSON.stringify([v.dungeonId, v.tier, v.defeated, v.total, v.status, v.cooldownEndsAt,chests,looted,partyInside,receipts]) : '';
       if ((zone.sig[p.id] || '') === sig) { return; }
       zone.sig[p.id] = sig;
       try { mp.set(p.id, ZONE_PROPERTY, { sequence: ++zone.seq, payload: payload }); } catch (e) { zone.sig[p.id] = ''; dlog('the zone title was not sent to', Number(p.id).toString(16) + '; it is sent again next tick:', e); }
@@ -1566,7 +1637,7 @@
     return { id: d.id, name: d.name, kind: d.kind, kindWord: KIND_WORDS[d.kind], revision: d.revision, tier: d.tier, enabled: d.enabled,
       verified: d.verified, mine: !!(d.owner && d.owner.profile === pid), owner: d.owner ? d.owner.name : '', may: mayManage(pid, d),
       themeId: t ? t.id : '', themeName: t ? t.name : '', monsters: d.monsters.map(function (k) { return { key: k, name: MONSTERS[k] ? MONSTERS[k].name : k }; }),
-      warnings: d.warnings, sourceChanged: sourcesChanged(d),
+      offeredTiers:offeredTiers(d),warnings: d.warnings, sourceChanged: sourcesChanged(d),
       points: d.slots.map(function (s) { return { id: s.id, role: s.role, monster: MONSTERS[s.monsterKey] ? MONSTERS[s.monsterKey].name : s.monsterKey }; }),
       chests: d.chests.map(function (c) { return { id: c.id, kind: c.kind || 'chest' }; }),
       settings: { tier: d.tier, maxAlive: d.maxAlive, activationDistance: d.activationDistance, suspendAfterSeconds: Math.round(d.suspendAfterMs / 1000),
@@ -1722,9 +1793,28 @@
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
 
+  function entryDefinition(cell) {
+    var key=String(cell||'').toLowerCase();
+    return Array.from(engine.definitions.values()).find(function(d){return d.enabled && d.segments.some(function(s){return String(s.cell).toLowerCase()===key && s.interior!==false;});});
+  }
+  function selectEntryTier(cell,tier) {
+    var def=entryDefinition(cell);
+    if(!def||store.error)return null;
+    var run=engine.runs.get(def.id);
+    if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
+    if(offeredTiers(def).indexOf(tier)<0)return null;
+    try { assertSources(def);return engine.create(definitionForTier(def,tier),Date.now()); }
+    catch(error){dlog('Could not select dungeon tier:',error);return null;}
+  }
   g.__thornswoodDungeons = {
-    command: command, pressed: pressed, ownsChest: ownsChest, tick: tickOnce, engine: engine, store: store, walks: walks,
-    viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    command: command, pressed: pressed, ownsChest: ownsChest,noteLoot:noteLoot, tick: tickOnce, engine: engine, store: store, walks: walks,
+    entryState: function (cell) {
+      var def=entryDefinition(cell);
+      if (!def) return null;
+      var run = engine.runs.get(def.id);
+      return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+    },
+    selectEntryTier:selectEntryTier,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,

@@ -173,7 +173,7 @@
     return '<div class="grid">' + (d.settings || []).map(function (s) {
       return '<label>' + esc(s.label) + ' <input type="number" name="set-' + s.key + '" min="' + s.min + '" max="' + s.max + '" step="' +
         (s.integer ? 1 : 0.1) + '" value="' + esc(x.settings[s.key]) + '"' + (x.may ? '' : ' disabled') + '></label>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + (d.admin?'<div class="line"><span>Offered tiers</span>'+[1,2,3,4,5].map(function(t){return '<label><input type="checkbox" name="offered-'+t+'"'+((x.offeredTiers||[x.tier]).indexOf(t)>=0?' checked':'')+'> '+t+'</label>';}).join('')+'</div>':'');
   }
   function detailHtml(d) {
     var x = d.detail;
@@ -268,7 +268,7 @@
       case 'unchest': net('/dungeons unchest ' + at + ' ' + word(el.getAttribute('data-id'))); return;
       case 'theme': net('/dungeons theme ' + at + ' ' + word(val('theme'))); return;
       case 'set':
-        net('/dungeons set ' + at + ' ' + (d.settings || []).map(function (s) { return s.key + '=' + Number(val('set-' + s.key)); }).join(' '));
+        net('/dungeons set ' + at + ' ' + (d.settings || []).map(function (s) { return s.key + '=' + Number(val('set-' + s.key)); }).join(' ') + (d.admin?' offeredTiers='+[1,2,3,4,5].filter(t=>checked('offered-'+t)).join(','):''));
         return;
       case 'validate': net('/dungeons validate ' + at); return;
       case 'stop': net('/dungeons stop'); return;
@@ -345,7 +345,10 @@
     var down = Math.max(0, Math.min(total, Math.floor(Number(p.defeated) || 0)));
     zroot.innerHTML = '<div class="rule" aria-hidden="true"><span></span><i></i><span></span></div><h2>' + esc(p.zoneName) + '</h2>' +
       (tier ? '<p class="progress">Tier ' + tier + (total ? ' \u00b7 ' + down + '/' + total : '') + '</p>' : '') +
-      (left > 0 ? '<p class="cooldown">Opens again in<b>' + duration(left) + '</b></p>' : '');
+      (left > 0 ? '<p class="cooldown">Opens again in<b>' + duration(left) + '</b></p>' : '')+
+      (p.status!=='cooldown'&&Number.isInteger(p.chests)&&p.chests>0?'<p class="progress">Chests looted · '+esc(p.looted)+' / '+esc(p.chests)+'</p>':'')+
+      (p.status!=='cooldown'&&p.partyInside>1?'<p class="progress">'+esc(p.partyInside)+' party members inside</p>':'')+
+      (p.status!=='cooldown'&&Array.isArray(p.receipts)&&p.receipts.length?'<div class="progress">'+p.receipts.slice(-3).map(row=>'<div>'+esc(row.item)+' × '+esc(row.count)+' · '+esc(row.who)+'</div>').join('')+'</div>':'');
   }
   function setZone(v) {
     if (!v || typeof v !== 'object') { return; }
