@@ -236,6 +236,7 @@ function server() {
   });
   const body = [
     'var claims = {}; var funds = {}; var notices = {}; var arrears = {}; var dropbox = {};',
+    'var JAIL_DOOR={};function jailOfBuilding(){return null;}function boxOfficer(){return false;}function boxView(){return {rows:[]};}',
     // Which character of an account holds each office (#2551, Patrick, 16 Oct).
     'var law = { cells: {}, held: {} };',
     'function saveLaw() { reg.lawSaves = (reg.lawSaves || 0) + 1; }',
