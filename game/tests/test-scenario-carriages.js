@@ -159,9 +159,9 @@ yes('D1 Thaer\'s panel at Solitude has Rorikstead, Whiterun\'s village, at 20 ('
 ride(BRENNA, 'Rorikstead');
 yes('D1 she rides there: 20 more, into Solitude\'s box (' + last(BRENNA) + ')',
     gold(BRENNA) === 60 && atStop(BRENNA, stop('carriage:rorikstead')) && fares('solitude') === 20);
-ride(BRENNA, 'Whiterun');
-yes('D2 nobody drives from Rorikstead, so no ride starts there (' + last(BRENNA) + ')',
-    last(BRENNA) === 'Walk up to a carriage or ferry driver first.' && gold(BRENNA) === 60);
+const ERIK = driverOf(stop('carriage:rorikstead'), w.idOf(stop('carriage:rorikstead').ref));
+v = press(BRENNA, ERIK);
+yes('D2 Erik drives from Rorikstead to Whiterun for ten gold', v.driver === 'Erik' && fareOf(v, 'Whiterun') === 10 && gold(BRENNA) === 60);
 
 // --------------------------------------------------- E. refusals --
 w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));

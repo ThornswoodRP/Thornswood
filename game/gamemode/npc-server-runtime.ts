@@ -713,6 +713,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           seated.add(id);
           continue;
         }
+        if(policies.get(id)?.stand) {
+          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
+          continue;
+        }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
         const bank=ensureBank(state.cellOrWorld,state.pos);

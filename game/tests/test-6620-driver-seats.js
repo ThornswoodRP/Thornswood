@@ -47,9 +47,9 @@ try {
 yes('the carriages block hands out DRIVER_SEATS', !!C && !!C.DRIVER_SEATS);
 
 if (C && C.DRIVER_SEATS) {
-  const carriages = C.STOPS.filter(function (s) { return s.line === 'carriage' && s.driver; });
-  yes('there are nine carriage drivers, one in every hold', carriages.length === 9);
-  yes('every carriage driver has a seat, and only they do',
+  const carriages = C.STOPS.filter(function (s) { return s.line === 'carriage' && s.seat; });
+  yes('there are nine seated carriage drivers, one in every hold', carriages.length === 9);
+  yes('each capital carriage driver has a seat, while village drivers stand',
     carriages.every(function (s) { return !!C.DRIVER_SEATS[s.ref]; }) &&
     Object.keys(C.DRIVER_SEATS).length === carriages.length);
   yes('each seat is in his own world, within 300 units of where he is placed',
