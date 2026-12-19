@@ -55,7 +55,7 @@ if (w.loaded()) {
     const open = view.quests.find(row => row.id === accepted.id);
     yes('accepting work preserves its return and leave controls', open.state === 'open' && !open.canTake && has(html, open.id) &&
       html.includes('data-action="abandon"') && html.includes('data-action="return"'));
-    yes('held work does not conceal that no new work is available', /I have nothing for you at the moment\./.test(html));
+    yes('accepted work has its own tab and cannot be offered again', /data-work-page="taken" aria-pressed="true"/.test(html) && !html.includes('>Take work</button>'));
     const original = w.prop(actor, 'thornswoodCharacter');
     w.box().mp.set(actor, 'thornswoodCharacter', { ...original, ranks: { ...original.ranks, hunter: 'novice' } });
     html = render(visit());
@@ -72,9 +72,8 @@ if (w.loaded()) {
   view = visit(); html = render(view);
   const cooling = view.quests.filter(row => row.state === 'cooldown');
   yes('the actual saved cooldown is represented by the server', cooling.length === available.length);
-  yes('cooling-down work is absent from the NPC menu', cooling.every(row => !has(html, row.id)));
-  yes('when all new work is locked or cooling down the NPC says nothing is available',
-    /I have nothing for you at the moment\./.test(html) && !html.includes('>Take work</button>'));
+  yes('cooling-down work shows its real countdown and cannot be taken', cooling.length>0 && /data-due=/.test(html) && !html.includes('>Take work</button>'));
+  yes('when all new work is locked or cooling down the NPC offers no Take button', !html.includes('>Take work</button>'));
   const coolingBefore = JSON.stringify(w.prop(actor, 'thornswoodQuests'));
   say('/merchant quest take ' + cooling[0].id);
   yes('a forged cooling-down request cannot alter its saved cooldown or accept work',
