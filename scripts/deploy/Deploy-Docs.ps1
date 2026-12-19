@@ -236,6 +236,8 @@ else {
 . (Join-Path $Here 'Artifact.ps1')
 $artifact = $null
 $stampedSite = @{}
+$stampDir = ''
+try {
 if (-not $PutBack) {
 $artifact = New-ThornswoodArtifact -Component site -RepoDir (Join-Path $Here '..\..') -Paths 'site/server.js', 'site/lib', 'site/public', 'site/data'
 Write-Host ('Artifact ' + (Format-ThornswoodArtifact $artifact))
@@ -249,7 +251,7 @@ Assert-ThornswoodSourceIntegrity -Artifact $artifact -RepoDir (Join-Path $Here '
 # An app with no privacy page has no day to put in, and sends its files as
 # they are.
 if (-not $agentSite -and (Test-Path -LiteralPath (Join-Path $App 'data/site/privacy.md') -PathType Leaf)) {
-  $stampDir = Join-Path ([IO.Path]::GetTempPath()) ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
+  $stampDir = & (Join-Path $Here '../release/Get-ScratchDir.ps1') ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
   $said = & node (Join-Path $Here '../dev/Check-PrivacyDay.js') --repo (Join-Path $Here '../..') --revision $artifact.Commit --out $stampDir 2>&1
   if ($LASTEXITCODE -ne 0) { throw ("The privacy page's day could not be put in, so nothing was sent: " + (($said | ForEach-Object { "$_" }) -join ' ')) }
   $stampedSite['public/page-versions.json'] = Join-Path $stampDir 'page-versions.json'
@@ -447,6 +449,7 @@ Get-ChildItem (Join-Path $App 'data/site') -Filter *.md -EA SilentlyContinue | F
   }
 }
 }
+
 
 # Documents are only sent on the first install, or when asked for outright.
 # A redeploy that quietly overwrote them would throw away whatever anybody had
@@ -1139,3 +1142,7 @@ Write-Host ''
 # The public address, through the web front (header): $Port answers on
 # loopback only, behind it, and its firewall rule is taken away above.
 Write-Host "  https://thornswood.net, through the web front; the site answers on loopback port $Port behind it" -ForegroundColor Green
+
+} finally {
+  if ($stampDir) { Remove-Item -LiteralPath $stampDir -Recurse -Force -ErrorAction SilentlyContinue }
+}
