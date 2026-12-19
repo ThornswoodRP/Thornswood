@@ -37,20 +37,21 @@ function yes(what, cond) {
 // ---- 1. every way in and out says which ------------------------------------
 console.log('the ways');
 yes('Delete on a lit character asks, and says the Delete key',
-  page.includes("if (e && e.c) { asking = e.id; askedHow('the Delete key'); draw(); }"));
+  page.includes("if (e && e.c) { asking = e.id; forgetText = ''; askedHow('the Delete key'); draw(); }"));
 yes('the bin asks, and says the bin, also when the click lands on the card',
   page.includes("ask(i, e.id, 'the bin');") &&
   page.includes("ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card');") &&
   /function ask\(i, id, how\) \{[\s\S]*?askedHow\(how\);[\s\S]*?\}/.test(page));
 yes('Enter on the strip says Enter before it forgets',
-  page.includes("if (key === 'Enter') { answered('confirmed by Enter'); forget(asking); return true; }"));
+  page.includes("if (key === 'Enter') { if (forgetMatches(asking)) { answered('confirmed by Enter'); forget(asking); } return true; }"));
 yes('the Forget button says so before it forgets',
-  page.includes("answered('confirmed by the Forget button'); forget(e.id);"));
+  page.includes("if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); }"));
 yes('Escape and the Keep button say the character was kept',
   page.includes("answered('kept, by Escape'); asking = 0;") && page.includes("answered('kept, by the Keep button'); asking = 0;"));
 const forgets = (page.match(/forget\((asking|e\.id)\)/g) || []).length;
 const confirms = (page.match(/answered\('confirmed by [^']+'\); forget\((asking|e\.id)\)/g) || []).length;
 yes('no forget goes without its answer line (' + confirms + ' of ' + forgets + ')', forgets === 2 && confirms === 2);
+yes('Forget also validates the typed name before dropping a character', /function forget\(id\) \{\s*if \(!forgetMatches\(id\)\) return;/.test(page));
 
 // ---- 2. into the front log, never taken for the forget ----------------------
 console.log('');

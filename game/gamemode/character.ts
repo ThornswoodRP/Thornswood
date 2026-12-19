@@ -2331,6 +2331,9 @@
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -2540,7 +2543,10 @@
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
     // a new sent, so the client's script draws it and opens the panel (#1730).
-    writeState(actorId, stateOf(actorId), true);
+    var state = stateOf(actorId);
+    if (g.__thornswoodChargen && g.__thornswoodChargen.isChoosing(actorId))
+      state = P.creationPoints(state);
+    writeState(actorId, state, true);
   }
 
   /*
