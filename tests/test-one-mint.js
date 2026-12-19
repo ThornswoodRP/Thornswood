@@ -641,9 +641,12 @@ for (const at of Object.keys(WRITERS)) {
   }
   yes('both journey paths pass a ride fare to payFare', callers.join(',') === 'price,price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
-  yes('goldCut\'s seven callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
-      'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
+  const leave = bodyOf('property/boxLeave') || '';
+  const landLeft = bodyOf('property/landBoxLeft') || '';
+  yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
       cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
+      /goldCut\(20,/.test(leave) && /fee:\s*20/.test(leave) &&
+      /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
       /reward = \/\^\\d\+\$\/\.test\(first\) \? Number\(first\) : 0;\s*\n\s*if \(!\(reward > 0\)/.test(code) &&
@@ -704,9 +707,15 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And the drop box (#2298): boxTake owes back what a row holds, gold a
   // pack or a fare put in, and takes the row down by the same.
-  yes('owe\'s callers are payHeld, the haul (#1393) and the drop box (#2298)',
+  yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
       calls.slice().sort().join(',') ===
       'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
+  const collect = bodyOf('property/dropboxCmd') || '';
+  yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
+      /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
+      /priorFunds < refund \|\| !owe\(sender, \{ baseId: GOLD_ID, count: refund \}/.test(collect) &&
+      /funds\[hold\] = priorFunds - refund;\s*letter\.pay = 0;/.test(collect) &&
+      /if \(!save\(true\)\) \{ owing = priorOwing; funds\[hold\] = priorFunds; \(notices\[hold\] \|\| \[\]\)\[letterAt\] = before;/.test(collect));
 
   /*
     THE LEDGER GOES DOWN ONLY BY A PAYOUT (#1393). Coin comes off a ledger
