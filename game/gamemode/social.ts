@@ -1494,6 +1494,16 @@
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
 
+    var visible = memo('visibleOnline', function () {
+      var tools = g.__thornswoodStaffTools;
+      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+    });
+    var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
+      var pid = profileOf(id);
+      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER, me: pid === mine };
+    }).filter(function (entry) { return entry.p > 0; });
+    world.sort(function (a, b) { return Number(b.me) - Number(a.me) || a.name.localeCompare(b.name) || a.p - b.p; });
+
     var friends = [];
     for (var pid in s.friends) {
       if (!Object.prototype.hasOwnProperty.call(s.friends, pid)) { continue; }
@@ -1597,6 +1607,7 @@
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      online: world,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),

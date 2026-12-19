@@ -34,7 +34,8 @@
   menu opens, for staff either (Patrick, 16 December 2026, #9209).
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state) }
+    window.thornswoodSettings = {
+ open(), close(), toggle(), isOpen(), setState(state) }
     state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
              keys: { IniName: code }, mods: { id: code }, said }
     page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
@@ -44,7 +45,7 @@
   if (window.thornswoodSettings) { return; }
 
   var ID = 'ts-settings';
-  var shown = false;
+  var shown = false, escHost = null;
   var root = null;
   var tab = 'keys';
   var listening = '';      // the IniName waiting for a key, or ''
@@ -298,7 +299,7 @@
       var k = String(ev.key || '');
       if (listening) {
         if (ev.preventDefault) { ev.preventDefault(); }
-        if (k === 'Escape') { listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
         var code = codeOfKey(ev);
         if (code < 0) {
           state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
@@ -308,7 +309,7 @@
         answer(code);
         return;
       }
-      if (k === 'Escape') {
+      if (k === 'Escape' && !escHost) {
         if (ev.preventDefault) { ev.preventDefault(); }
         close();
       }
@@ -477,6 +478,7 @@
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('settings')) return; }
     build();
     listening = '';
     state.said = '';
@@ -488,6 +490,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     listening = '';
@@ -498,6 +501,15 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodSettings = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      listening = '';
+    },
     open: open, close: close, toggle: toggle, setState: setState,
     captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },

@@ -51,6 +51,7 @@
   var drawnKey = '';
   var hadTabs = null;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
+  var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -101,19 +102,19 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
+    '#' + ID + '>.panel{width:960px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);max-height:760px;',
     '  display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:210px 1fr;',
     '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
+    '#' + ID + '>.panel>h2{grid-column:1 / 3;margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
-    '#' + ID + ' .nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
+    '#' + ID + '>.panel>.nav{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:10px 0}',
+    '#' + ID + '>.panel>.nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;',
     '  background:none;color:#d9cfb4;padding:8px 16px;font-family:inherit;font-size:15px;cursor:pointer}',
-    '#' + ID + ' .nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
-    '#' + ID + ' .nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#' + ID + ' .nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
+    '#' + ID + '>.panel>.nav button.on{border-left-color:#e9d19b;color:#f6e9c8;background:rgba(201,162,75,.14)}',
+    '#' + ID + '>.panel>.nav button .later{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#' + ID + '>.panel>.nav button .sum{display:block;font-size:12.5px;color:rgba(217,207,180,.7)}',
+    '#' + ID + '>.panel>.body{overflow:auto;padding:16px 24px;font-size:15px;line-height:1.45}',
     '#' + ID + ' .lead{margin:0 0 12px;color:rgba(217,207,180,.85)}',
     '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
     '#' + ID + ' .said.no{border-color:#e9a27a;color:#f6c9b0}',
@@ -140,14 +141,37 @@
     '  border:1px solid rgba(198,170,109,.42);padding:1px 6px}',
     '#' + ID + ' td.dim{color:rgba(217,207,180,.6);font-size:12.5px}',
     '#' + ID + ' .row{display:flex;gap:10px;margin:6px 0 14px}',
-    '#' + ID + ' .foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
+    '#' + ID + '>.panel>.foot{grid-column:1 / 3;padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
     '  display:flex;gap:10px;align-items:center}',
     '#' + ID + ' .foot .status{flex:1;font-size:13px;color:rgba(217,207,180,.75)}',
     '#' + ID + ' .foot .status.no{color:#f6c9b0}',
     '#' + ID + ' .foot .status.ok{color:#9fcf92}',
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}'
+    '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + '.grouped>.panel{width:1280px;max-height:860px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
+    '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
+    '#' + ID + '.grouped>.panel>h2{grid-row:1}',
+    '#' + ID + '.grouped>.panel>.group-nav{grid-row:2}',
+    '#' + ID + '.grouped>.panel>.section-nav{grid-row:3}',
+    '#' + ID + '.grouped>.panel>.nav{grid-row:4}',
+    '#' + ID + '.grouped>.panel>.body{grid-row:5}',
+    '#' + ID + '.grouped>.panel>.foot{grid-row:6}',
+    '#' + ID + ' .group-nav,#' + ID + ' .section-nav{display:none}',
+    '#' + ID + '.grouped>.panel>.group-nav,#' + ID + '.grouped>.panel>.section-nav,#' + ID + '.grouped>.panel>.nav{display:flex;align-items:center;gap:5px;padding:6px 20px;border:0;border-bottom:1px solid rgba(198,170,109,.22);overflow:auto}',
+    '#' + ID + '.grouped>.panel>.group-nav button,#' + ID + '.grouped>.panel>.section-nav button,#' + ID + '.grouped>.panel>.nav>button{width:auto;padding:8px 14px;border:0;background:none;color:#d9cfb4;cursor:pointer;font:inherit;white-space:nowrap;text-align:left}',
+    '#' + ID + '.grouped>.panel>.group-nav button.on,#' + ID + '.grouped>.panel>.section-nav button.on,#' + ID + '.grouped>.panel>.nav>button.on{background:rgba(198,170,109,.14);color:#f6e9c8;border-bottom:2px solid #e9d19b}',
+    '#' + ID + '.grouped>.panel>.group-nav button[data-group="Staff"]{margin-left:auto}',
+    '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
+    '#' + ID + ' .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;box-shadow:none!important;outline:0!important;border:0!important;background:none!important}',
+    '#' + ID + ' .esc-embedded>.panel>h2,#' + ID + ' .esc-embedded>.panel>.head{display:none!important}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.nav{display:none}',
+    '#' + ID + ' #ts-skills.esc-embedded>.panel>.body,#' + ID + ' #ts-skills.esc-embedded>.panel>.foot{grid-column:1}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel,#' + ID + ' #ts-journal.esc-embedded>.panel{grid-template-rows:minmax(0,1fr) auto}',
+    '#' + ID + ' #ts-help.esc-embedded>.panel,#' + ID + ' #ts-settings.esc-embedded>.panel{grid-template-rows:auto minmax(0,1fr) auto}',
+    '#' + ID + ' .esc-embedded [data-act="help"],#' + ID + ' .esc-embedded [data-act="settings"],#' + ID + ' .esc-embedded [data-act="close"],#' + ID + ' .esc-embedded button[id$="-close"],#' + ID + ' .esc-embedded button[id$="-settings"],#' + ID + ' .esc-embedded button[id$="-help"]{display:none!important}',
+    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
   ].join('\n');
 
   // Theme rules for the three engine-backed panel editors.
@@ -330,6 +354,9 @@
     root.id = ID;
     var panel = el('div', 'panel');
     panel.appendChild(el('h2', '', 'Menu'));
+    groupsNav = el('div', 'group-nav'); groupsNav.setAttribute('role', 'tablist'); groupsNav.setAttribute('aria-label', 'Menu groups');
+    sectionsNav = el('div', 'section-nav'); sectionsNav.setAttribute('role', 'tablist'); sectionsNav.setAttribute('aria-label', 'Menu sections');
+    panel.appendChild(groupsNav); panel.appendChild(sectionsNav);
     elNav = el('div', 'nav');
     elNav.setAttribute('role', 'tablist');
     elBody = el('div', 'body');
@@ -337,22 +364,53 @@
     elStatus = el('div', 'status');
     elStatus.setAttribute('role', 'status');
     var skyrim = el('button', 'tsbtn', 'Skyrim\'s menu');
-    skyrim.onclick = function () { close('skyrim'); };
+    skyrim.onclick = function () { requestClose('skyrim'); };
     var shut = el('button', 'tsbtn', 'Close');
-    shut.onclick = function () { close(''); };
+    shut.onclick = function () { requestClose(''); };
     foot.appendChild(elStatus); foot.appendChild(skyrim); foot.appendChild(shut);
     panel.appendChild(elNav); panel.appendChild(elBody); panel.appendChild(foot);
     root.appendChild(panel);
     document.body.appendChild(root);
-    root.addEventListener('click', function (e) { if (e.target === root) { close(''); } });
+    root.addEventListener('click', function (e) { if (e.target === root) { requestClose(''); } });
   }
 
   /* The tabs this person has: the Office tab when the K view carries one, then the server's. */
   function tabs() {
     var out = [];
-    if (officePage()) out.push({ key: 'office', label: 'Office', ready: true });
+    if (character && !character.creating) {
+      var skills = window.thornswoodSkills;
+      var available = skills && skills.escSections ? skills.escSections() : [];
+      function add(key, label, group, section, source, sub) {
+        out.push({key:key,label:label,group:group,section:section,source:source,sub:sub,ready:true});
+      }
+      if (character.identity) add('identity','Character','You','You','identity','');
+      if (available.indexOf('start') >= 0) add('start','First steps','You','Work and land','skills','start');
+      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs and health','Body'],['hairdye','Hair dye','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
+      skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
+      if (window.thornswoodJournal) add('journal','Journal','People','People','journal','journal');
+      if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
+      if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
+      if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+    }
+    var o = officePage();
+    if (o) {
+      var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
+        return Array.isArray(o[k]) && o[k].length > 0;
+      });
+      if (!(character && !character.creating) || hasOffice) {
+        out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
+      }
+      if (character && !character.creating && o.staff) {
+        [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
+         ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+         ['carts','Carriages','World']].forEach(function (r) {
+          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+        });
+      }
+    }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(t); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ group:'Staff',section:'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -1397,26 +1455,27 @@
     });
 
     // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff) {
+    if (o.staff && !(character && !character.creating)) {
       officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
         'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
         'staff log with your name.');
     }
     // Where the world is, for staff (#513): propose, confirm and drop a move.
-    if (o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || o.staff) wrap.appendChild(officeDoor(o.door));
+    var legacy = !(character && !character.creating);
+    if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
+    if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (o.ships) wrap.appendChild(officeShips());
+    if (legacy && o.ships) wrap.appendChild(officeShips());
     // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (o.carts) wrap.appendChild(officeCarts());
+    if (legacy && o.carts) wrap.appendChild(officeCarts());
     if (o.steward) wrap.appendChild(officeBoards(o.boards));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (o.company) wrap.appendChild(officeCompany(o.company));
+    if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (o.craft) officeCraft(wrap, o.craft);
+    if (legacy && o.craft) officeCraft(wrap, o.craft);
     // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
     downClocks = [];
-    if (o.down) officeDown(wrap, o.down);
+    if (legacy && o.down) officeDown(wrap, o.down);
     elBody.appendChild(wrap);
   }
 
@@ -1478,6 +1537,34 @@
     wrap.appendChild(card);
 
     var mc = el('div', 'card');
+    if (Number.isFinite(d.seconds)) {
+      var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
+      mc.appendChild(el('div', 'name', 'The downed clock'));
+      mc.appendChild(el('div', 'desc', 'The next person to go down has ' + downClock(d.seconds * 1000) +
+        ' before waking. Anybody down now keeps their clock. Set between ' + downClock(minSeconds * 1000) +
+        ' and ' + downClock(maxSeconds * 1000) + '.'));
+      var minuteBox = document.createElement('input'), secondBox = document.createElement('input');
+      minuteBox.type = secondBox.type = 'number';
+      minuteBox.min = secondBox.min = '0'; minuteBox.max = String(Math.floor(maxSeconds / 60)); secondBox.max = '59';
+      minuteBox.step = secondBox.step = '1';
+      minuteBox.value = String(Math.floor(d.seconds / 60)); secondBox.value = String(d.seconds % 60);
+      minuteBox.setAttribute('aria-label', 'Downed minutes'); secondBox.setAttribute('aria-label', 'Downed seconds');
+      var save = officeButton('Set', function () {
+        var m = Number(minuteBox.value), sec = Number(secondBox.value), total = m * 60 + sec;
+        if (minuteBox.value === '' || secondBox.value === '' || !Number.isInteger(m) || m < 0 ||
+            !Number.isInteger(sec) || sec < 0 || sec > 59 || total < minSeconds || total > maxSeconds) {
+          status = 'Enter a time between ' + downClock(minSeconds * 1000) + ' and ' + downClock(maxSeconds * 1000) + ', with seconds from 0 to 59.';
+          statusKind = 'no'; drawFoot(); return '';
+        }
+        return '/downstaff seconds ' + total;
+      });
+      minuteBox.onkeydown = secondBox.onkeydown = function (ev) { if (ev && ev.key === 'Enter') save.onclick(ev); };
+      var minuteLabel = el('label', '', 'Minutes '); minuteLabel.appendChild(minuteBox);
+      var secondLabel = el('label', '', 'Seconds '); secondLabel.appendChild(secondBox);
+      officeRow(mc, '', '', [minuteLabel, secondLabel, save]);
+      wrap.appendChild(mc);
+      return;
+    }
     var least = Number(d.least) || 1, most = Number(d.most) || 30;
     mc.appendChild(el('div', 'name', 'The downed clock'));
     mc.appendChild(el('div', 'desc', 'Somebody who goes down has ' + (Number(d.minutes) || 0) +
@@ -1789,31 +1876,117 @@
   }
 
   // ------------------------------------------------------------ drawing --
+  function embeddedApi(source) {
+    var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
+                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+    return window[names[source]];
+  }
+  function detachEmbedded() {
+    if (currentEmbedded) currentEmbedded.api.detachEsc();
+    currentEmbedded = null;
+    elBody.className = 'body';
+  }
+  function whenLeave(run) {
+    if (currentEmbedded && currentEmbedded.api.beforeEscLeave) currentEmbedded.api.beforeEscLeave(run);
+    else run();
+  }
+  function choose(key) {
+    if (key === tab || !tabOf(key)) return;
+    whenLeave(function () {
+      tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);
+    });
+  }
+  function navButton(host, value, selected, attr, click) {
+    var b = el('button', selected ? 'on' : '', String(value));
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', selected ? 'true' : 'false');
+    b.setAttribute(attr, value);
+    b.onclick = click;
+    host.appendChild(b);
+    return b;
+  }
+  function staffOfficeTool(tool) {
+    var o = officePage();
+    if (!o || !o.staff) return;
+    var wrap = el('div', 'cards');
+    downClocks = [];
+    if (tool === 'door') wrap.appendChild(officeDoor(o.door));
+    else if (tool === 'world') wrap.appendChild(officeWorld(o.world));
+    else if (tool === 'ships') wrap.appendChild(officeShips());
+    else if (tool === 'carts') wrap.appendChild(officeCarts());
+    else if (tool === 'company') wrap.appendChild(officeCompany(o.company));
+    else if (tool === 'craft') officeCraft(wrap, o.craft);
+    else if (tool === 'down') officeDown(wrap, o.down);
+    elBody.appendChild(wrap);
+  }
+  function identityView() {
+    var id = character.identity || {};
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'name', id.name || 'Character'));
+    if (id.profile) card.appendChild(el('div', 'desc', '#' + id.profile));
+    [['Race',id.race],['Profession',character.profession],['Speciality',character.half],['Class',character['class']],
+      ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
+      if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
+    });
+    elBody.appendChild(card);
+  }
   function draw(force) {
     if (!root) return;
     var list = tabs();
     if (!tabOf(tab)) tab = list.length ? list[0].key : '';
-    var key = JSON.stringify([tab, list, tab === 'office' ? office : (view && view.at)]);
-    elNav.textContent = '';
-    list.forEach(function (t) {
-      var b = el('button', t.key === tab ? 'on' : '', String(t.label));
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', t.key === tab ? 'true' : 'false');
-      b.setAttribute('data-tab', t.key);
-      if (t.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!t.ready) b.appendChild(el('span', 'later', 'later'));
-      b.onclick = function () { if (tab !== t.key) { tab = t.key; status = ''; statusKind = ''; resetOfficeArm(); draw(true); } };
-      elNav.appendChild(b);
+    var t = tabOf(tab);
+    var grouped = !!(character && !character.creating);
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    var key = JSON.stringify([tab, list, (tab === 'office' || t && t.officeTool) ? office : (tab === 'identity' ? character : view && view.at)]);
+    groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
+    if (grouped && t) {
+      selectedGroup = t.group; selectedSection = t.section;
+      var groups = [];
+      list.forEach(function (item) { if (groups.indexOf(item.group) < 0) groups.push(item.group); });
+      groups.forEach(function (group) {
+        var first = list.filter(function (item) { return item.group === group; })[0].key;
+        navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.group === selectedGroup; });
+      var sections = [];
+      list.forEach(function (item) { if (sections.indexOf(item.section) < 0) sections.push(item.section); });
+      sectionsNav.style.display = sections.length > 1 ? '' : 'none';
+      sections.forEach(function (sectionName) {
+        var first = list.filter(function (item) { return item.section === sectionName; })[0].key;
+        navButton(sectionsNav, sectionName, selectedSection === sectionName, 'data-section', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.section === selectedSection; });
+    }
+    list.forEach(function (item) {
+      var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
+      b.setAttribute('data-tab', item.key);
+      if (item.key === 'office' && !grouped) b.appendChild(el('span', 'sum', officeSummary()));
+      else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
-    // The open tab is built again only when what it is drawn from moved (#4475), so a field being typed in stays.
     if (!force && key === drawnKey) { drawFoot(); return; }
     drawnKey = key;
-    var t = tabOf(tab);
+    var api = t && embeddedApi(t.source);
+    if (api && api.attachEsc) {
+      unmountEngine(); resetOfficeArm();
+      if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) { drawFoot(); return; }
+      if (!currentEmbedded || currentEmbedded.api !== api) {
+        detachEmbedded(); elBody.textContent = ''; elBody.className = 'body embedded-body';
+      }
+      if (api.attachEsc(elBody, t.sub)) {
+        currentEmbedded = {api:api,key:t.key};
+        if (t.source === 'party' || t.source === 'journal') net('/party refresh');
+        if (t.source === 'settings') tell('settings');
+        drawFoot(); return;
+      }
+    }
+    detachEmbedded();
     if (t && t.ready && t.via === 'panel') { mountEngine(t.key); drawFoot(); return; }
     unmountEngine();
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.source === 'identity') identityView();
+    else if (t.officeTool) staffOfficeTool(t.officeTool);
     else if (t.key === 'office') {
       elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +
         'its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the ' +
@@ -1831,35 +2004,54 @@
     if (!shown) {
       shown = true;
       status = ''; statusKind = '';
-      root.className = 'on';
       draw(true);
-      // What is on it is read again as it opens: the offices with the K view, the settings with the menu's own.
       net('/pick refresh');
       if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
     } else draw(true);
   }
-  /* how: '' a close, 'escape' Escape (the next Escape is Skyrim's), 'skyrim' the button (the same). */
+  function openExisting(source, sub) {
+    if (!character || character.creating) return false;
+    var list = tabs().filter(function (item) { return item.source === source; });
+    var target = list.filter(function (item) { return item.sub === sub; })[0];
+    if (!target) target = list.filter(function (item) { return item.key === source; })[0] || list[0];
+    if (!target) return false;
+    if (shown) choose(target.key);
+    else { tab = target.key; open(); }
+    if (source === 'help' && sub && currentEmbedded && currentEmbedded.key === target.key) currentEmbedded.api.attachEsc(elBody, sub);
+    return true;
+  }
+  /* Forced close is also used by the front when the world unloads. */
   function close(how) {
     if (!shown) return;
     shown = false;
-    unmountEngine();
+    detachEmbedded(); unmountEngine();
     resetOfficeArm();
     if (root) root.className = '';
     tell('closed');
     if (how) tell(how);
   }
+  function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
-    if (!shown) return;
-    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); close('escape'); }
+    if (!shown || ev.defaultPrevented || ev.repeat) return;
+    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); requestClose('escape'); }
   });
 
   window.thornswoodMenu = {
     open: open,
+    openExisting: openExisting,
+    requestClose: function () { requestClose(''); },
+    setCharacter: function (c) {
+      var had = character && !character.creating;
+      character = c && typeof c === 'object' ? c : null;
+      if (!had && character && !character.creating) tab = character.identity ? 'identity' : '';
+      sayHas();
+      if (shown) draw(false);
+    },
     close: function () { close(''); },
-    toggle: function () { if (shown) close(''); else open(); },
+    toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown; },
     has: function () { return tabs().length > 0; },
     setData: function (v) {

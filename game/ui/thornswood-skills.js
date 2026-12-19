@@ -666,6 +666,7 @@
   // because confirming it is what ends creation.
   var sections = ['profession', 'class', 'tree'];   // 'home' and 'review' are added while creating
   var section = 'profession';
+  var escHost = null;
   var rowAt = 0;
   var mine = null;         // what the server says this character is: the panel view
   var picked = {};         // section -> { row: key, subs: [keys] } chosen in the panel, not yet sent
@@ -982,6 +983,7 @@
     it as is, 700 tall in 837.
   */
   function fit() {
+    if (escHost) { elPanel.style.transform = ''; return; }
     try {
       // The one rule every panel scales by, with the text size (#4474), when
       // the page has it (thornswood-scale.js); this panel's own otherwise.
@@ -1818,7 +1820,7 @@
                            candidate, endArmed, dyeTarget, guideAt, section === 'tree' && pickInFlight('tree')]);
   }
 
-  function draw() {
+  function refreshSections(selectFirst) {
     // A mage gets the spell book, between Profession and Class, the moment
     // Mage is the profession: confirmed by the server, or still lit on the
     // Profession card while creating. Home and Review are creation's own.
@@ -1872,8 +1874,12 @@
     // First steps (#3166), first in the list while a new character has them.
     if (!creating() && startView()) {
       sections.unshift('start');
-      if (!startOpened) { startOpened = true; goTo('start'); }
+      if (selectFirst && !escHost && !startOpened) { startOpened = true; goTo('start'); }
     }
+  }
+
+  function draw() {
+    refreshSections(true);
     if (sections.indexOf(section) < 0) section = sections[0];
     var n = countRows();
     if (rowAt >= n) rowAt = n ? n - 1 : 0;
@@ -4127,7 +4133,7 @@
     how the chat box lost the keyboard before.
   */
   function onKey(e) {
-    if (root.className === 'gone') return;
+    if (root.className === 'gone' || escHost) return;
     // A focused button owns Enter and Space, as a button does: the row
     // shortcuts below must not turn its press into a choice or confirmation.
     // Every action on the panel is a button (#4419), so Tab reaches each one
@@ -4228,7 +4234,22 @@
 
   // ---------------------------------------------------------------- api --
   var api = {
+    escSections: function () { refreshSections(false); return mine && !creating() ? sections.slice() : []; },
+    attachEsc: function (host, key) {
+      if (creating()) return false;
+      refreshSections(false);
+      if (sections.indexOf(key) < 0) return false;
+      escHost = host; host.appendChild(root); root.className = 'esc-embedded';
+      goTo(key); drawnKey = ''; footKey = ''; draw();
+      return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; document.body.appendChild(root); root.className = 'gone';
+      quitArmed = 0; endArmed = null; candidate = null; dyeTarget = null; contractWith = null;
+    },
     open: function () {
+      if (!creating() && mine && window.thornswoodMenu && window.thornswoodMenu.openExisting && window.thornswoodMenu.openExisting('skills', section)) return;
       if (root.className !== 'gone') return;
       if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
@@ -4240,6 +4261,7 @@
     },
     close: function () {
       if (creating()) return;
+      if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
       if (root.className === 'gone') return;
       root.className = 'gone';
       quitArmed = 0;   // a panel put down with Close Skyrim armed comes back unarmed
@@ -4286,7 +4308,7 @@
       candidate = { id: id, name: String(who.name || 'Somebody'), halves: halves };
       endArmed = null;
       goTo('apprentice');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       The look prompt's K on somebody while you carry a hair dye (#2675): the
@@ -4300,7 +4322,7 @@
       if (!/^[0-9a-f]+$/i.test(id)) return;
       dyeTarget = { id: id, name: String(who.name || 'Somebody') };
       goTo('hairdye');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       The look prompt's K on somebody with no Take on and no dye to offer
@@ -4316,7 +4338,7 @@
       contractWith = { id: id, name: String(who.name || 'Somebody') };
       endArmed = null;
       goTo('contracts');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       What the server sent. The property carries the whole stored state with
@@ -4337,6 +4359,7 @@
         */
         try {
           if (window.thornswoodMenu && window.thornswoodMenu.setOffice) window.thornswoodMenu.setOffice(mine.officePage || null);
+          if (window.thornswoodMenu && window.thornswoodMenu.setCharacter) window.thornswoodMenu.setCharacter(mine);
         } catch (eMenu) { /* the menu is not on the page yet: it asks for the view as it opens */ }
         applyHallDoorView(before);
         answered(before, mine);

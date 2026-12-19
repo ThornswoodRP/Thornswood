@@ -1,0 +1,67 @@
+'use strict';
+const path = require('path');
+const C = require('../../tests/chrome-audio');
+const scripts = ['skills','party','journal','help','settings','menu'].map(name => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + name + '.js')));
+const browser = C.find();
+if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+const expression = C.readText + ';(' + (function (sources) {
+  var lines = [], messages = [], results = [];
+  function yes(test, ok) { results.push([test, !!ok]); }
+  window.skyrimPlatform = {sendMessage:function () { messages.push(Array.from(arguments)); }};
+  window.thornswoodNet = {say:function (line) {lines.push(line);}};
+  sources.forEach(function (url) {(0,eval)(readText(url));});
+  var menu = window.thornswoodMenu;
+  var skills = window.thornswoodSkills;
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',identity:{name:'Ada',profile:41,race:'Nord'}}});
+  menu.open();
+  function click(selector) {
+    var b = document.querySelector(selector);
+    if (!b) throw Error('missing ' + selector + ' ' + document.getElementById('ts-menu').innerHTML.slice(0,2500));
+    b.click();
+  }
+  var root = document.getElementById('ts-menu');
+  yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
+  yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
+  click('[data-section=Skills]');
+  yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
+  click('[data-tab=skill-class]');
+  yes('class view stays in the one menu',root.querySelector('#ts-skills.esc-embedded') !== null);
+  click('[data-group=People]');
+  yes('actual party module mounts and skills detach',root.querySelector('#ts-party.esc-embedded') !== null && !root.querySelector('#ts-skills'));
+  click('[data-tab=journal]');
+  yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
+  click('[data-group=Help]');
+  click('[data-tab=settings]');
+  yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);
+  var field = root.querySelector('#ts-settings [data-key]');
+  if (field) {
+    field.click();
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+    yes('escaping key capture leaves Esc menu open',menu.isOpen());
+  }
+  menu.setOffice({staff:true,down:{people:[],seconds:90,leastSeconds:10,mostSeconds:1800}});
+  click('[data-group=Staff]');
+  if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
+  var min = root.querySelector('input[aria-label="Downed minutes"]'), sec = root.querySelector('input[aria-label="Downed seconds"]');
+  yes('staff down clock shows real split fields',min && min.value==='1' && sec && sec.value==='30');
+  if (min && sec) {
+    min.value='2'; sec.value='15';
+    sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+    yes('staff down clock sends seconds total',lines.includes('/downstaff seconds 135'));
+    sec.value='60';
+    sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+    yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
+  }
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+  yes('Escape releases the only menu claim',!menu.isOpen() && messages.some(function (m) {return m[1]==='menu:escape';}));
+  window.thornswoodParty.open();
+  yes('old party hotkey opens the grouped pane',menu.isOpen() && root.querySelector('#ts-party.esc-embedded'));
+  menu.close();
+  yes('screen modules are detached and hidden after forced close',!root.querySelector('.esc-embedded') && !window.thornswoodParty.isOpen());
+  return results;
+}).toString() + ')(' + JSON.stringify(scripts) + ')';
+C.evaluate(browser,expression,45000).then(function (rows) {
+  rows.forEach(function (r) {console.log((r[1]?'PASS ':'FAIL ')+r[0]);});
+  process.exitCode = rows.every(r=>r[1])?0:1;
+}).catch(function (e) {console.error(e); process.exitCode=1;});
+

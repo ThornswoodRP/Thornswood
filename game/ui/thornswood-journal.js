@@ -18,7 +18,8 @@
   would look for it rather than left to be discovered.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodJournal = { open, close, toggle, isOpen, setData, setFacing, setKey }
+    window.thornswoodJournal = {
+ open, close, toggle, isOpen, setData, setFacing, setKey }
     page -> plugin  'journal:ready' | 'journal:opened' | 'journal:closed'
     plugin -> page  setFacing({ id, name }) or setFacing(null) as it opens:
                     who the look prompt was drawn for when J opened
@@ -47,7 +48,7 @@
   */
   var journalData = null;
   function jd() { return journalData || data; }
-  var shown = false;
+  var shown = false, escHost = null;
   var root = null;
   // JournalKey's name as bound, from the front (setKey); J on a fresh
   // install. The Settings panel moves it with the game running (#3126).
@@ -227,6 +228,7 @@
   }
 
   function fit() {
+    if (escHost) return;
     try {
       var panel = root && root.querySelector('.panel');
       if (!panel) { return; }
@@ -311,6 +313,13 @@
     // or a page, where it is a letter somebody is writing.
     document.addEventListener('keydown', function (ev) {
       if (!shown) { return; }
+      if (escHost) {
+        if (ev.key === 'Escape' && !ev.repeat && (pendingLeave || destructiveArm)) {
+          ev.preventDefault();
+          if (pendingLeave) cancelLeave(true); else resetDestructive();
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (ev.repeat) return;
@@ -1197,6 +1206,7 @@
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('journal')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -1208,6 +1218,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
     clearGroupFieldError();
@@ -1219,6 +1230,17 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodJournal = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      onBoards = false;
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      resetDestructive(); destructiveHeld = ''; cancelLeave(false);
+    },
+    beforeEscLeave: function (next) { leavePage(next); },
     open: open,
     close: close,
     toggle: toggle,

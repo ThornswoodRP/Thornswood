@@ -1123,6 +1123,19 @@
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      var gold = null;
+      try {
+        var pack = mp.get(actorId, 'inventory');
+        if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+          return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+        }, 0);
+      } catch (ePack) { gold = null; }
+      view.identity = { profile: pid, name: personName(actorId), race: race, gold: gold };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*

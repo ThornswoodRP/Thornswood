@@ -9505,6 +9505,7 @@
       log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
       return;
     }
+    if (what === 'menu:settings') { settingsToPage(''); return; }
     if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
     if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
     if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
@@ -10343,7 +10344,7 @@
     if (!e.isDown || e.isUp) return;
 
     // Skyrim's browser sends only left, right and middle mouse clicks.
-    if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
+    if ((e.code === 259 || e.code === 260) && (T.hasFocus('settings') || T.hasFocus('menu'))) {
       T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
       return;
     }

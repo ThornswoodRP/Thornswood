@@ -13815,6 +13815,7 @@ log('gamemode loaded:',
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;
+  globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);
@@ -46533,6 +46534,19 @@ return module.exports;
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      var gold = null;
+      try {
+        var pack = mp.get(actorId, 'inventory');
+        if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+          return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+        }, 0);
+      } catch (ePack) { gold = null; }
+      view.identity = { profile: pid, name: personName(actorId), race: race, gold: gold };
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -72578,6 +72592,16 @@ module.exports = {
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
 
+    var visible = memo('visibleOnline', function () {
+      var tools = g.__thornswoodStaffTools;
+      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+    });
+    var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
+      var pid = profileOf(id);
+      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER, me: pid === mine };
+    }).filter(function (entry) { return entry.p > 0; });
+    world.sort(function (a, b) { return Number(b.me) - Number(a.me) || a.name.localeCompare(b.name) || a.p - b.p; });
+
     var friends = [];
     for (var pid in s.friends) {
       if (!Object.prototype.hasOwnProperty.call(s.friends, pid)) { continue; }
@@ -72681,6 +72705,7 @@ module.exports = {
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      online: world,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),

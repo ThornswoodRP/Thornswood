@@ -20,7 +20,8 @@
   THE CONTRACT with thornswood-front.js, the same shape thornswood-skills.js
   uses and for the same reasons:
 
-    window.thornswoodParty = { open, close, toggle, isOpen, setData, setKey }
+    window.thornswoodParty = {
+ open, close, toggle, isOpen, setData, setKey }
     page -> plugin  'party:ready' | 'party:opened' | 'party:closed'
     setKey(name)    PartyKey's name, P unless it is bound elsewhere (#1919)
 
@@ -35,7 +36,7 @@
 
   var ID = 'ts-party';
   var data = null;
-  var shown = false;
+  var shown = false, escHost = null, escSection = 'party';
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
@@ -395,7 +396,7 @@
       game/plugins/thornswood-emotes.js has the code path, #1852).
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (ev.repeat) return;
@@ -466,7 +467,7 @@
       }
     }
 
-    html += '<div><h3>Your party</h3>';
+    html += '<div data-esc-part="party"><h3>Your party</h3>';
     if (!data.party || !data.party.length) {
       html += '<div class="none">Not in a party. Look at somebody and press the party key to ' +
               'ask them, or press Ask to party beside a friend below.</div>';
@@ -494,7 +495,7 @@
     }
     html += '</div>';
 
-    html += '<div><h3>Friends</h3>';
+    html += '<div data-esc-part="friends"><h3>Friends</h3>';
     if (!data.friends || !data.friends.length) {
       html += '<div class="none">Nobody yet. Look at somebody and press the friend key.</div>';
     } else {
@@ -555,7 +556,16 @@
       }
       return b;
     }
-    html += '<div><h3>Near you</h3>';
+    if (escHost && Array.isArray(data.online)) {
+      html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>';
+      data.online.forEach(function (person) {
+        html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
+          ' <small>#' + esc(person.p) + '</small></span>' +
+          (person.me ? '<span class="tag">You</span>' : '') + '</div>';
+      });
+      html += '</div>';
+    }
+    html += '<div data-esc-part="online"><h3>Near you</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody close enough to look at.</div>';
     } else {
@@ -576,7 +586,7 @@
     }
     html += '</div>';
 
-    html += '<div><h3>Muted and hidden</h3>';
+    html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody. Mute stops their voice, Text their lines in the chat, ' +
               'and Name the name above their head, for you alone.</div>';
@@ -610,7 +620,7 @@
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
-    html += '<div><h3>Voice as words</h3>' +
+    html += '<div data-esc-part="online"><h3>Voice as words</h3>' +
             '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
             (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
@@ -619,7 +629,7 @@
             (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
             '</div>';
 
-    html += '<div><h3>Finding each other</h3><div class="note">' +
+    html += '<div data-esc-part="party"><h3>Finding each other</h3><div class="note">' +
             'Everybody in your party has their name in green above their head, ' +
             'a marker on your map, and an arrow on the strip under your compass ' +
             'with how far away they are. Green on the strip means the same room ' +
@@ -630,6 +640,7 @@
             '</div></div>';
 
     put(body, html);
+    Array.prototype.forEach.call(body.querySelectorAll('[data-esc-part]'), function (part) { part.hidden = !!escHost && part.getAttribute('data-esc-part') !== escSection; });
     sub.textContent = (data.friends ? data.friends.length : 0) + ' friend' +
                       ((data.friends && data.friends.length === 1) ? '' : 's');
     foot.textContent = closesLine();
@@ -794,6 +805,7 @@
   }
 
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -805,6 +817,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
     shown = false;
@@ -838,6 +851,16 @@
   }
 
   window.thornswoodParty = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      escSection = key || 'party'; drawAsk();
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      resetDestructive(); destructiveHeld = ''; drawAsk();
+    },
     open: open,
     close: close,
     toggle: toggle,
