@@ -1763,9 +1763,11 @@ function mineOre(actorId, refrId, baseDesc) {
       If it was the last one there, this swing is the one that ends the seam.
     */
     economyGathered(actorId, seam.ore, yielded);
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',yielded);
     const extra = oreExtra(seam, rankStep(actorId, 'miner'), Math.random());
     if (extra && depositLeft(refrId, backMs) > 0 && addItem(actorId, extra.ore, 1)) {
       economyGathered(actorId, extra.ore, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',1);
       if (takeFromDeposit(refrId, backMs) === 1) { took = 1; }
     }
     const rank = creditWork(actorId, 'mine');

@@ -1070,7 +1070,8 @@
       plot they sowed themselves; a row somebody else planted and walked away
       from pays what is on it and no more.
     */
-    if(!grant && addItem(actorId, crop.produce, 1))economyGathered(actorId, crop.produce, 1);
+    if(!grant && addItem(actorId,crop.produce,1)){economyGathered(actorId,crop.produce,1);globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);}
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
     if(grant && !grant.current())return "The orchard work has changed.";
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1311,7 +1312,8 @@
       keeping the plot's state off whoever is looking at it: a Master walking a
       Novice's row brings in a Novice's crop.
     */
-    if(!grant && addItem(actorId, crop.produce, n))economyGathered(actorId, crop.produce, n);
+    if(!grant && addItem(actorId,crop.produce,n)){economyGathered(actorId,crop.produce,n);globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);}
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
     if(grant && !grant.current())return 'The orchard work has changed.';
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';

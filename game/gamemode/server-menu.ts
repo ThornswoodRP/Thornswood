@@ -13,7 +13,8 @@
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
       and fishing panels; Admins get the recipe and damage panels;
     - recipes: staff edits are laid over the generated recipe table every
-      time it is rebuilt (that panel waits for the engine).
+      time it is rebuilt (server-menu-engine.ts: the class and profession
+      gate still answers each craft by its recipe).
 
   ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
   1, admin 2, everybody else above 2; unknown commands and unverified people
@@ -54,8 +55,12 @@
                  port. Shown, not yet usable.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
-                 damage (with the package's damage over time fix). Each needs
-                 the engine update first. Shown to admins, not yet usable.
+                 damage (with the package's damage over time fix). Admin
+                 tabs, run by server-menu-engine.ts over the engine's own
+                 natives and the package's packets (via 'panel': the page
+                 talks to them with window.skyrimPlatform.sendMessage, not
+                 /menustaff). On a server without those natives the tab
+                 says so and does nothing.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
@@ -72,6 +77,7 @@
     'panel.gameplay': ROLE_HIERARCHY.gamemaster,
     'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.journals': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
     'panel.spellDamage': ROLE_HIERARCHY.admin
@@ -83,11 +89,11 @@
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
-      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
-      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.', via: 'panel' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.', via: 'panel' }
   ];
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
@@ -221,8 +227,24 @@
     return out;
   }
 
+  function journalFields() {
+    var social = g.__thornswoodSocial && g.__thornswoodSocial.SOCIAL;
+    if (!social) return [];
+    return [
+      {key:'journal.count',label:'Journals per character',field:'mostJournals',max:32,unit:'journals'},
+      {key:'journal.pages',label:'Pages per journal',field:'mostPages',max:120,unit:'pages'},
+      {key:'journal.characters',label:'Characters per page',field:'pageChars',max:4000,unit:'characters'}
+    ].map(function (f) {
+      return {key:f.key,label:f.label,group:'Journal limits',unit:f.unit,min:1,max:f.max,step:1,
+        integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
+    });
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  if (FIELDS.journals.length) {
+    TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
+    LEADS.journals = 'Journal and page limits.';
+  }
   function fieldOf(scope, key) {
     var list = FIELDS[scope] || [];
     for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
@@ -248,7 +270,7 @@
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -272,7 +294,7 @@
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -299,7 +321,7 @@
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion'];
+      var pages = ['gameplay', 'exhaustion', 'journals'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -311,7 +333,7 @@
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -319,9 +341,9 @@
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -355,29 +377,53 @@
     };
   }
   var shownAt = 0;
-  function viewFor(pid, said, ok) {
+  function isCouncil(pid) {
+    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+  }
+  function healthView(pid) {
+    if(!isCouncil(pid))return null;
+    var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
+    list.forEach(function(actor){
+      try{
+        var user=mp.getUserByActor(actor), raw=mp.getConnectionStats&&mp.getConnectionStats(user);
+        if(!raw||!Number.isFinite(raw.lastPingMs))return;
+        rows.push({profile:profileOf(actor),name:String((mp.get(actor,'appearance')||{}).name||'Character'),ping:raw.lastPingMs,loss:Math.round(Number(raw.packetLoss||0)*1000)/10});
+      }catch(e){/* disconnected before the transport read */}
+    });
+    var uptime=null,rss=null,server='';
+    try{uptime=Math.floor(process.uptime());rss=Math.round(process.memoryUsage().rss/1048576);}catch(e){/* stand-in or unavailable */}
+    try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
+    return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
+  }
+  function viewFor(pid, said, ok, record, personalRecord) {
     var tabs = tabsFor(pid);
+    var health=healthView(pid);
+    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
+    if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
-    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
-      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
-      pages: pages, said: said || '', ok: ok !== false
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
+      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
+  var viewers={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && tabsFor(pid).length) { show(all[i], pid, '', true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
@@ -389,9 +435,31 @@
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     if (verb === 'view') {
-      if (!tabsFor(pid).length) { tell(pid, 'There is nothing on the Esc menu for you to change.'); return true; }
+      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+        delete viewers[pid];show(actorId,pid,'',true);
+        tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
+      }
+      viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
+    }
+    if(verb==='characterrecord') {
+      var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
+      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      var want=String(words[1]||'');
+      if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
+      var found=st.find(want);
+      if(!found.actorId){show(actorId,pid,'',true,null,{error:found.why||'Character is offline.'});return true;}
+      try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
+      catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
+      return true;
+    }
+    if (verb === 'record') {
+      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+        show(actorId,pid,'',false);
+        tell(pid,'You cannot read the staff record.');return true;
+      }
+      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
     }
     if (verb !== 'save') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
@@ -401,7 +469,7 @@
     var scope = String(words[1] || '');
     var tab = null;
     for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
-    if (!tab || !tab.ready) {
+    if (!tab || !tab.ready || tab.via) {
       tell(pid, 'That tab saves nothing yet, so nothing changed.');
       return true;
     }
@@ -480,8 +548,8 @@
 
   g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
-    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor,
-    command: command, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
+    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
