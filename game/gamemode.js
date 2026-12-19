@@ -32189,7 +32189,7 @@ module.exports = {
       return true;
     }
     if (n.job && n.taken && !stewardHaul) {
-      toProfile(profileId, n.takenName + ' has taken that job. It can come down once they hand it back.');
+      toProfile(profileId, 'That job is taken. It can come down once they hand it back.');
       return true;
     }
     if (n.haul) {

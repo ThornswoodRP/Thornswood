@@ -231,7 +231,7 @@
     "#ts-board .foot .make{margin-right:0}",
     "#ts-board .foot .action-status{order:10;flex:none}",
     "#ts-board .foot button{font:14px/1.4 \"Segoe UI\",sans-serif;letter-spacing:0;text-transform:none;white-space:normal;text-align:left;padding:10px 13px}",
-    "#ts-board .foot button.go{background:linear-gradient(#d4bb85,#aa8a52);color:#20180d;border-radius:3px}",
+    "#ts-board .foot button.go{background-color:#c6aa6d;background-image:linear-gradient(#d4bb85,#aa8a52);color:#20180d;border-radius:3px}",
     "#ts-board .foot .shut{order:8}",
     "#ts-board .board-search{margin-left:auto;max-width:245px;font:13px \"Segoe UI\",sans-serif;padding:7px 10px;letter-spacing:0}",
     "#ts-board .paper-wall{column-width:226px;column-gap:26px;padding:6px 4px 12px;max-width:100%;overflow:hidden}",
@@ -580,7 +580,7 @@
       var key = 'w' + row.n;
       var isOpen = !!opened[key];
       var kind = row.wanted ? 'wanted' : row.office ? 'law' : row.prices ? 'prices' : row.haul ? 'haul' : row.job ? 'job' : 'notice';
-      var heading = row.wanted ? 'Wanted' : row.title || (row.parcel ? 'Parcel' : row.letter ? 'Letter' : row.haul ? 'Haul' : 'Notice');
+      var heading = row.wanted ? 'Wanted' : row.title || (row.parcel ? 'Parcel, ' + row.name : row.letter ? 'Letter, ' + row.name : row.haul ? 'Haul' : 'Notice');
       var text = String(row.text || '');
       var old = row.at > 0 && Date.now() - row.at > 14 * 86400000;
       var taken = row.taken ? (b.guard || b.steward || b.staff ? 'Taken by ' + row.taken : 'Taken') : '';
@@ -748,14 +748,14 @@
       ['notice','job'].forEach(function (type) {
         var fee = b.fees && b.fees[type];
         out += '<div class="line"><label for="' + ID + '-fee-' + type + '">' + (type === 'notice' ? 'Notice' : 'Job and wanted poster') + '</label>' +
-          '<input class="pay" id="' + ID + '-fee-' + type + '" value="' + esc(fee == null ? '' : fee) + '" inputmode="numeric"><button data-do="setfee" data-type="' + type + '">Set</button></div>';
+          '<input class="pay" id="' + ID + '-fee-' + type + '" aria-label="' + esc(type) + ' board fee" value="' + esc(fee == null ? '' : fee) + '" inputmode="numeric"><button data-do="setfee" data-type="' + type + '">Set</button></div>';
       });
       out += '</section>';
     }
     if (b.steward || b.staff) {
       out += '<section class="panel-section" data-board-section="move"><h3>Move the board</h3><p>Stand where the board belongs. Q or E turns it, Shift turns by one degree.</p>' +
         '<div class="line"><button data-do="rotate" data-angle="-15">Q</button><output id="' + ID + '-angle">' + boardRotation + '°</output><button data-do="rotate" data-angle="15">E</button></div>' +
-        (b.staff ? '<label>Reason<input id="' + ID + '-move-reason" maxlength="200"></label>' : '') +
+        (b.staff ? '<label>Reason<input id="' + ID + '-move-reason" aria-label="Reason for moving the board" maxlength="200"></label>' : '') +
         '<button data-do="moveboard" class="go">Place board here</button></section>';
     }
     put(body, out);

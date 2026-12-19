@@ -85,7 +85,7 @@ if (postBlock !== null && wordsBlock !== null) {
     const fn = new Function(
       'notices', 'funds', 'save', 'plog', 'mp',
       'NOTICE_FEE', 'JOB_FEE', 'POST_TITLE_CHARS', 'POST_BODY_CHARS', 'boardHere', 'refreshPanel', 'GOLD_ID',
-      wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
+      'function boardFee(hold, type, fallback) { return fallback; }\n' + wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
     const call = fn(
       notices, funds,
       function () { }, function () { },
@@ -204,7 +204,7 @@ if (postBlock !== null && wordsBlock !== null) {
       const r = taking({ by: 202, parts: ['/take', '1'], list: [held] });
       yes('S12 a job somebody already has cannot be taken again',
           r.list[0].taken === 303);
-      yes('S12 and says who has it', r.told[0].indexOf('Cyrus') !== -1);
+      yes('S12 and says it was taken', r.told[0].indexOf('already been taken') !== -1);
     }
 
     // S13: a notice is not a job.
