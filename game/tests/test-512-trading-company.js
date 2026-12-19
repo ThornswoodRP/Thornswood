@@ -179,16 +179,16 @@ ok('the property block keeps no number of the company\'s own any more', () => {
   assert.ok(/g\.__thornswoodCompany/.test(propFn('saleCuts')) && /\.saleCuts\(price\)/.test(propFn('saleCuts')));
 });
 
-ok('answer 5: a haul pays the company\'s haul fee, apart from the board\'s job fee', () => {
+ok('answer 5: a haul pays its held board fee, defaulting to the company haul fee', () => {
   const post = propFn('postHaul');
   assert.ok(post, 'postHaul');
   assert.ok(post.indexOf('JOB_FEE') < 0, 'posting a haul never reads the job fee');
-  assert.ok(/var fee = co\.haulFee\(\);\s*\n\s*var cost = fee \+ pay;/.test(post));
+  assert.ok(/var fee = boardFee\(hold,\s*'haul',\s*co\.haulFee\(\)\);\s*\n\s*var cost = fee \+ pay;/.test(post));
   assert.ok(/var made = co\.stampHaul\(\{/.test(post) && /notices\[hold\]\.push\(made\);/.test(propFn('landHaul') || ''),
     'the haul carries the cut it was posted under, stamped when it is asked for and put up as stamped once the pack is saved (#4901)');
   assert.ok(/not loaded on this server, so no haul is posted/.test(post), 'no terms, no haul, never a guessed fee');
   assert.equal(JOB_FEE, 30, 'the board job fee is its own 30');
-  assert.ok(/var fee = isJob \? JOB_FEE : NOTICE_FEE;/.test(prop), 'a job still pays the job fee');
+  assert.ok(/var fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);/.test(prop), 'a job still pays the job fee');
   const confirm = propFn('confirmHaul');
   assert.ok(/var tenth = haulTenth\(pay, n\);\s*\n\s*if \(tenth === null\)/.test(confirm), 'delivery pays by the stamp, or not at all');
 });
