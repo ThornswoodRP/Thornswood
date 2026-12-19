@@ -207,11 +207,20 @@ namespace Thornswood
             }
         }
 
-        /// <summary>Takes the entry out. Called on the way through an uninstall.</summary>
-        public static void Forget()
+        /// <summary>Takes the entry out. Called on the way through an uninstall. True when there was one and it went, for the uninstall's last message (#5271).</summary>
+        public static bool Forget()
         {
-            try { Registry.CurrentUser.DeleteSubKeyTree(Root + "\\" + KeyName(), false); }
-            catch (Exception ex) { Swallow.Note("Register.Forget", ex); }
+            try
+            {
+                string key = Root + "\\" + KeyName();
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(key))
+                {
+                    if (k == null) return false;
+                }
+                Registry.CurrentUser.DeleteSubKeyTree(key, false);
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("Register.Forget", ex); return false; }
         }
 
         /// <summary>
