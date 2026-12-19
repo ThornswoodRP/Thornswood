@@ -3370,7 +3370,7 @@ api('/api/hello').then(function (r) {
       el('gatediscord').hidden = true;
       el('pwbox').hidden = false;
     }
-    if (r.ok) start(); else showGate();
+    if (r.ok || (d && (d.admin || d.dev))) start(); else showGate();
   }, function () { unreachable('its answer could not be read'); });
 }, function () { unreachable(whyWords(0)); });
 
