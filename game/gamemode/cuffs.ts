@@ -936,7 +936,33 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+/*
+  A THEFT (#9080), said in thornswood.log and the gold and trade log. The
+  engine works out whose an item is when it is taken (fork
+  MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
+  when it is no theft. The item keeps the stolen mark in the taker's pack.
+*/
+function auditOwner(owner) {
+  var id = Number(owner) || 0;
+  if (auditProfile(id)) { return auditPerson(id); }
+  var desc = '';
+  try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+  return desc || '0x' + id.toString(16);
+}
+
+function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
+  if (!(Number(owner) > 0)) { return; }
+  log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
+      'from', auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),
+      'in', auditCell(actorId));
+  var ledgerTheft = globalThis.__thornswoodLedger;
+  if (ledgerTheft && typeof ledgerTheft.theft === 'function') {
+    try { ledgerTheft.theft(how, actorId, baseId, count, sourceRefrId, owner); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a theft: ' + String((e && e.message) || e)); }
+  }
+}
+
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -964,6 +990,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     try { ledgerTake.gold('take', actorId, baseId, count, sourceRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a take: ' + String((e && e.message) || e)); }
   }
+  noteTheft('take', actorId, baseId, count, sourceRefrId, owner);
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
@@ -1001,20 +1028,22 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
   PickUpItemEvent) says what a pickup gave and to whom, once it is in the
   pack: (the reference picked up, who took it, what, how many, the character
-  who dropped it there or 0). onActivate, raised before, has no item or
+  who dropped it there or 0, and who it was stolen from or 0, #9080).
+  onActivate, raised before, has no item or
   count, so until it gold picked up off the ground never reached the gold
   and trade log. It reports and cannot refuse: the items are already given,
   so this never answers false, and a pickup is refused at onActivate. Not in
   guard()'s ACTS_AS for the same reason: a session still waiting on its
   join pass is refused the activation, so it never gets here.
 */
-mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy, owner) {
   // Gold into the gold and trade log (#6270), as a take from the ground.
   var ledgerPick = globalThis.__thornswoodLedger;
   if (ledgerPick && typeof ledgerPick.gold === 'function') {
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  noteTheft('pickup', actorId, baseId, count, refrId, owner);
   return true;
 });
 

@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 13 December 2026.
+Last changed: 14 December 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -94,8 +94,10 @@ staff read these: somebody who is not staff never sees a note, even one
 about them.
 
 **Gold and trades.** Each trade between two characters, each sale to the
-trading company, and each time gold is taken out of a container or off a
-body, dropped, or put away, is kept with both characters' names, their
+trading company, each time gold is taken out of a container or off a
+body, dropped, or put away, and each time anything is stolen (taken from
+somebody else's chest, body or ground, with whose it was), is kept with
+both characters' names, their
 profile numbers and the Discord accounts they are on, the gold and the
 things that moved, and where. Staff search it by account or character, so
 gold gained by cheating can be taken back from the one who has it instead
