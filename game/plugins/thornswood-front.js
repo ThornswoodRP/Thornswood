@@ -11476,9 +11476,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -11489,12 +11488,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*

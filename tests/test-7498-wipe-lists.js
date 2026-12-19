@@ -186,13 +186,13 @@ const server = fs.readFileSync(path.join(REPO, 'site', 'server.js'), 'utf8').rep
 yes('W1 server.js takes the wipe requests before it listens, just before the deletion requests',
     /\n(?:\/\/[^\n]*\n)*takeWipeRequests\(\);\napplyDeletionRequests\(\);\n\nhttp\.createServer/.test(server));
 const serve = fs.readFileSync(path.join(REPO, 'site', 'lib', 'serve.js'), 'utf8').replace(/\r\n/g, '\n');
-const take = /\n  const foreign = crossSite\(req\);\n[\s\S]{0,900}?\n  \}\n\n(?:  [/ ][^\n]*\n)*  if \(route === '\/api\/allowed' \|\| route === '\/dev\/api\/allowed' \|\| route === '\/api\/play\/characters'\) takeWipeRequests\(\);\n/.test(serve);
+const take = /\n  const foreign = crossSite\(req\);\n[\s\S]{0,900}?\n  \}\n\n(?:  [/ ][^\n]*\n)*  if \(route === '\/api\/allowed' \|\| route === '\/dev\/api\/allowed' \|\| route === '\/api\/play\/characters' \|\| route === '\/api\/character-deletions' \|\| route === '\/dev\/api\/character-deletions'\) takeWipeRequests\(\);\n/.test(serve);
 yes('W2 the site takes them as an ask comes in for either door or the launcher\'s menu, below the cross-site question (#1367)', take);
 const at = serve.indexOf('takeWipeRequests();');
 yes('W3 and before any route is answered', at > 0 && ["if ((route === '/api/allowed' || devDoor)", "if (p === '/api/play/characters'"].every((r) => serve.indexOf(r) > at) &&
     serve.lastIndexOf('takeWipeRequests();') === at);
-yes('W4 server list readers include the owned gallery credit names',
-    (serve.match(/chars\.(?:doorIds|answer|settle)\(/g) || []).length === 5);
+yes('W4 server list readers include owned gallery credit names and deletion authority',
+    (serve.match(/chars\.(?:doorIds|answer|settle)\(/g) || []).length === 6);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
