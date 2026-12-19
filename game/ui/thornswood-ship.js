@@ -32,7 +32,7 @@
   if (window.thornswoodShip) { return; }
 
   var ID = 'ts-ship';
-  var data = null;
+  var data = null, staffTab='routes';
   var shown = false;
   var root = null;
   // trade-cargo.js ID_RE: the first character is a letter or digit too.
@@ -136,6 +136,11 @@
     var a = el.getAttribute('data-act'), h = el.getAttribute('data-hold') || '', k = el.getAttribute('data-key') || '';
     var n;
     if (a === 'say') { net(el.getAttribute('data-line')); return; }
+    if(a==='staff-tab'){staffTab=el.getAttribute('data-key');draw();return;}
+    if(a==='confirm'){
+      var reason=val(ID+'-reason').trim();if(!reason){refuse(ID+'-reason','Give a reason for this change.');return;}
+      net(word()+' confirm '+data.base+' '+reason.replace(/\s+/g,' ').slice(0,200));return;
+    }
     var w = word() + ' ';
     if (a === 'collect' || a === 'return' || a === 'take') {
       n = count(el.getAttribute('data-count'));
@@ -246,6 +251,10 @@
     var b = '', P = places(), w = word() + ' ';
     if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
     var inForce = data.inForce || { ports: [], routes: [] }, draft = data.draft || { ports: [], routes: [] };
+    var tabs=isCart()?[['routes','Roads'],['move','Carts']]:[['routes','Routes'],['move','Move a ship'],['crew','Crew']];
+    if(!tabs.some(function(row){return row[0]===staffTab;}))staffTab='routes';
+    b+=line(tabs.map(function(row){return btn(row[1],'data-act="staff-tab" data-key="'+row[0]+'" aria-pressed="'+(staffTab===row[0])+'"');}).join(''));
+    if(staffTab==='routes'){
     b += '<h3>In force</h3>';
     if (!inForce.ports.length) { b += '<p class="note">' + esc(P.none) + '</p>'; }
     inForce.ports.forEach(function (p) {
@@ -261,7 +270,9 @@
     }
     // Every ship, and where staff can send it, so a port with a ship at it
     // can come off the list (#4686). A cart is brought in instead, below.
+    }
     var fleet = isCart() ? [] : (data.ships || []);
+    if(staffTab==='move'){
     if (fleet.length) {
       b += '<h3>Ships</h3>';
       fleet.forEach(function (s) {
@@ -309,6 +320,19 @@
           say('Bring it in', w + 'bring ' + c.id));
       });
     }
+    } else if(staffTab==='crew'){
+      b+='<h3>Route crew</h3>';
+      draft.routes.forEach(function(r){
+        var id=ID+'-crew-'+r.from+'-'+r.to;
+        var crew=r.crewRefs||[];
+        b+=line('<span class="nm">'+esc(r.from)+' to '+esc(r.to)+'</span>'+
+          '<input id="'+esc(id)+'" type="text" maxlength="6208" aria-label="Crew record references" value="'+esc(crew.join(' '))+'">'+
+          btn('Set crew','data-act="crew" data-key="'+esc(r.from+' '+r.to)+'" data-count="'+esc(id)+'"'), 'crew:'+r.from+' '+r.to);
+        crew.forEach(function(ref){
+          b+=line('<span class="nm">'+esc(ref)+'</span>'+say('Remove',w+'draft crew '+r.from+' '+r.to+' '+crew.filter(function(x){return x!==ref;}).join(' ')));
+        });
+      });
+    } else {
     b += '<h3>Your draft</h3>';
     if (data.crate && data.crate.here) {
       b += data.crate.dockOf
@@ -350,12 +374,13 @@
     } else {
       b += '<p class="note">A ' + esc(P.route) + ' needs two different ' + esc(P.places) + '.</p>';
     }
+    }
     b += '<h3>If you confirm</h3>';
     var ch = data.changes || [], st = data.strands || [];
     if (!ch.length) { b += '<p class="note">The draft is the list in force.</p>'; }
     ch.forEach(function (c) { b += line('<span class="nm">' + esc(c) + '</span>'); });
     st.forEach(function (s) { b += line('<span class="nm">Refused: ' + esc(s) + '</span>'); });
-    b += line((data.canConfirm ? say('Confirm', w + 'confirm ' + data.base) : '') + say('Back to the list in force', w + 'draft reset'));
+    b += line((data.canConfirm ? '<input id="'+ID+'-reason" type="text" maxlength="200" placeholder="Reason" aria-label="Reason for route change">'+btn('Confirm','data-act="confirm"') : '') + say('Back to the list in force', w + 'draft reset'));
     return b;
   }
 
