@@ -14,7 +14,7 @@
   var root = null;
   var gemChoices = {};
   var dismissed = null;
-  var mode = "work", page = "buy", search = "", clock = null, viewAt = 0;
+  var mode = "work", page = "buy", workPage = "offers", workChosen = false, search = "", clock = null, viewAt = 0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'merchant:' + what); }
@@ -99,10 +99,13 @@
     if (data.note) body += '<p class="note" role="status">' + esc(data.note) + '</p>';
     // Offer only work the server says can be taken. Accepted work keeps its
     // return/leave controls even when its original requirements no longer hold.
-    var quests = (data.quests || []).filter(function (quest) { return quest.state === 'open' || quest.canTake === true; });
+    body += '<div class="tabs"><button data-work-page="offers" aria-pressed="'+(workPage==='offers')+'">Offered</button><button data-work-page="taken" aria-pressed="'+(workPage==='taken')+'">Taken</button></div>';
+    var quests = (data.quests || []).filter(function (quest) {
+      return workPage==='taken' ? quest.state==='open' : quest.canTake===true || quest.state==='cooldown';
+    });
     body += '<h3>Work from the guild</h3>';
-    if (!quests.some(function (quest) { return quest.canTake === true; })) {
-      body += '<p class="note" role="status">I have nothing for you at the moment.</p>';
+    if (!quests.length) {
+      body += '<p class="note" role="status">'+(workPage==='taken'?'You have no accepted work here.':'I have nothing for you at the moment.')+'</p>';
     }
     for (var q = 0; q < quests.length; q++) {
       var quest = quests[q];
@@ -123,13 +126,13 @@
         quest.kind==='lesson'?'Reward '+quest.gold+' gold. Available once per account.':
         'Draw up to '+quest.holds+', return '+quest.ask+' to finish, and keep the rest. Returns after '+quest.hours+' hours.';
       body += '<div class="line" data-row-key="quest:' + esc(quest.id) + '"><div class="quest-copy"><strong>' + esc(quest.name) + '</strong>' +
-        '<p>' + esc(location) + '</p><p>'+esc(terms)+'</p>'+(quest.check?'<p>'+esc(quest.check)+'</p>':'')+'<p>' + esc(status) + '</p>'+
+        '<p>' + esc(location) + '</p><p>'+esc(terms)+'</p>'+(quest.check?'<p>'+esc(quest.check)+'</p>':'')+(quest.state==='cooldown'&&Number.isSafeInteger(quest.waitUntil)?'<p data-due="'+quest.waitUntil+'" data-clock-label="'+(quest.left?'Again in ':'Back in ')+'">'+esc(status)+'</p>':'<p>'+esc(status)+'</p>')+
         (quest.recovery ? '<p>Leave this older work before taking it again. Its progress could not be verified.</p>' : '')+'</div>';
       if (quest.state === 'open') {
         var token=Number.isSafeInteger(quest.token) && quest.token>0 ? ' data-token="'+esc(quest.token)+'"' : '';
         body += '<button data-quest="' + esc(quest.id) + '" data-action="return"'+token + (quest.canReturn ? '' : ' disabled') + '>Turn in work</button>' +
           '<button data-quest="' + esc(quest.id) + '" data-action="abandon"'+token + (quest.canAbandon ? '' : ' disabled') + '>'+(quest.kind==='kill'||quest.kind==='commission'||quest.kind==='bakery'||quest.kind==='lesson'?'Leave work':'Give back and leave')+'</button>';
-      } else if (quest.state!=='complete') {
+      } else if (quest.state!=='complete' && quest.state!=='cooldown') {
         var gems = quest.gems || [], chosen = gemChoices[quest.id] || '';
         if (gems.length) {
           body += '<select data-gem="' + esc(quest.id) + '" aria-label="Gem for ' + esc(quest.name) + '"' + (quest.canTake ? '' : ' disabled') + '><option value="">Choose a gem</option>';
@@ -183,7 +186,8 @@
     for (var b = 0; b < buttons.length; b++) {
       buttons[b].onclick = function (ev) {
         var el = ev.currentTarget;
-        var nextMode = el.getAttribute('data-mode'), nextPage = el.getAttribute('data-page');
+        var nextMode = el.getAttribute('data-mode'), nextPage = el.getAttribute('data-page'), nextWork = el.getAttribute('data-work-page');
+        if (nextWork) { workPage=nextWork; workChosen=true; draw(); return; }
         if (nextMode) { mode = nextMode; draw(); return; }
         if (nextPage) { page = nextPage; draw(); return; }
         var questId = el.getAttribute('data-quest');
@@ -264,7 +268,7 @@
     for (var i=0;i<rows.length;i++) {
       var remaining = Math.max(0,Math.ceil((Number(rows[i].getAttribute('data-due'))-at)/1000));
       var h=Math.floor(remaining/3600), min=Math.floor(remaining%3600/60), sec=remaining%60;
-      rows[i].textContent = remaining?'Again in '+h+'h '+min+'m '+sec+'s':'Check again';
+      rows[i].textContent = remaining?(rows[i].getAttribute('data-clock-label')||'Again in ')+h+'h '+min+'m '+sec+'s':'Check again';
     }
   }
   function open() { dismissed=null; draw(); }
@@ -280,7 +284,11 @@
     var oldSession = data && data.sessionId;
     data = next || null;
     viewAt = Date.now();
-    if (data && data.sessionId !== oldSession) { mode = "work"; page = "buy"; search = ""; if(root) root.querySelector("#"+ID+"-search").value = ""; }
+    if (data && data.sessionId !== oldSession) { mode = "work"; page = "buy"; workPage = "offers"; workChosen=false; search = ""; if(root) root.querySelector("#"+ID+"-search").value = ""; }
+    if(data && !workChosen) {
+      var work=data.quests||[];
+      workPage=work.some(q=>q.state==='open')&&!work.some(q=>q.canTake||q.state==='cooldown')?'taken':'offers';
+    }
     if (!data || data.open === false) close();
     else if (dismissed !== (data.sessionId || 'legacy')) draw();
   }
