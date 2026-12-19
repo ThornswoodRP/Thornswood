@@ -68,8 +68,10 @@
   var ROLL_MAX_DICE = 100;
   var ROLL_DEFAULT_SIDES = 20;
 
-  function toProfile(profileId, text) {
-    post('/say', { profileId: profileId, text: text });
+  function toProfile(profileId, text, channel) {
+    var msg = { profileId: profileId, text: text };
+    if (channel === 'staff' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;

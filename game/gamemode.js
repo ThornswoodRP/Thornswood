@@ -1771,6 +1771,27 @@ function mintedEntry(entry) {
   return false;
 }
 
+// Owner-only feedback for confirmed pack gains, never for a speculative
+// inventory move. The game overlay batches individual item names.
+function lootNotice(actorId, goods) {
+  try {
+    if (!globalThis.__thornswoodToProfile || !Array.isArray(goods)) return;
+    var pid = Number(mp.get(actorId, 'profileId'));
+    if (!Number.isSafeInteger(pid) || pid <= 0) return;
+    var made = typeof chargenOf === 'function' ? chargenOf(actorId) : null;
+    if (made && made.stage !== 'done') return;
+    var prop = globalThis.__thornswoodProperty;
+    if (!prop || typeof prop.itemName !== 'function') return;
+    goods.forEach(function (good) {
+      if (!Number.isSafeInteger(good.count) || good.count < 1) return;
+      var name = String(prop.itemName({ baseId: good.baseId }) || '').trim();
+      if (name && !/^something(?:\s|$)/.test(name)) {
+        globalThis.__thornswoodToProfile(pid, name.slice(0, 150) + ' × ' + good.count, 'loot');
+      }
+    });
+  } catch (e) { /* Feedback does not change an already awarded item. */ }
+}
+
 function addItem(actorId, itemDesc, count) {
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
@@ -1782,6 +1803,7 @@ function addItem(actorId, itemDesc, count) {
   }
   if (!found) entries.push({ baseId: baseId, count: count });
   mp.set(actorId, 'inventory', { entries: entries });
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 }
 
@@ -1812,6 +1834,7 @@ function addItemsAtomic(actorId,goods) {
     } else entries.push(good);
   }
   mp.set(actorId,'inventory',{entries});
+  if (typeof lootNotice === 'function') lootNotice(actorId, resolved);
   return true;
 }
 
@@ -53289,6 +53312,23 @@ function thornswoodBooks(env) {
     }
     save();
     refresh();
+    // The same Read-authorized recipients as the journal, with personal
+    // boundaries honored and a server-controlled channel for the chat box.
+    var g = typeof globalThis !== 'undefined' ? globalThis : this;
+    if (typeof g.__thornswoodToProfile === 'function' && g.__thornswoodSocial) {
+      var soc = g.__thornswoodSocial;
+      var online = onlineMap();
+      Object.keys(online).forEach(function (key) {
+        var reader = Number(key);
+        if (!canSee(taken.book, reader) || !hasPerm(taken.book, reader, 'Read')) return;
+        var readerActor = soc.actorForProfile(reader);
+        if (!readerActor) return;
+        var record = soc.read(readerActor);
+        if (!record || (record.textOff && record.textOff[pid])) return;
+        var named = rolesOf(reader).staff ? myName(actorId, pid) : soc.nameSeenBy(readerActor, actorId);
+        g.__thornswoodToProfile(reader, '[' + taken.book.name + '] ' + named + ': ' + text, taken.book.kind);
+      });
+    }
     return 'Said in ' + taken.book.name + '.';
   }
 
@@ -54454,8 +54494,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var ROLL_MAX_DICE = 100;
   var ROLL_DEFAULT_SIDES = 20;
 
-  function toProfile(profileId, text) {
-    post('/say', { profileId: profileId, text: text });
+  function toProfile(profileId, text, channel) {
+    var msg = { profileId: profileId, text: text };
+    if (channel === 'staff' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
@@ -58839,6 +58881,7 @@ mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
 
@@ -67284,8 +67327,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       */
       '    var drunk = !!v.drunk;',
       '    var high = !!v.drugged;',
+      '    var hangover = Number(v.hangoverUntil) > Date.now();',
+      '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
+      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -67388,7 +67433,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '      return "Burning";',
       '    }',
       '',
-      '    var html = paused ? "" : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = paused ? \'<span style="margin:0 12px;color:#d9cfb4">Survival paused</span>\' : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
       '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
       '    html += row("temp", "Temp", temp, tempTone(temp),',
@@ -67416,11 +67461,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       */
       '    var MARK = {',
       '      drunk: "M5 7h8v8.6a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 15.6z M13 9h1.8a1.8 1.8 0 0 1 1.8 1.8v1.6a1.8 1.8 0 0 1-1.8 1.8H13 M4.8 7c-.3-1.7 1.1-3 2.6-2.6.7-1.3 2.8-1.5 3.6-.3 1.4-.4 2.7.7 2.4 2.9",',
-      '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z"',
+      '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z",',
+      '      hangover: "M4 8c0-3 3-5 6-5s6 2 6 5-2 4-4 6l-1 3 M8 17h2 M5 11h2 M13 11h2",',
+      '      withdrawal: "M2 11h4l2-6 3 10 2-5h5",',
       '    };',
       '    var marks = [];',
       '    if (drunk) { marks.push(["drunk", "#e3b04b"]); }',
       '    if (high) { marks.push(["high", "#c58cf0"]); }',
+      '    if (hangover) { marks.push(["hangover", "#e0645a"]); }',
+      '    if (withdrawal) { marks.push(["withdrawal", "#7fc7e8"]); }',
       '    if (marks.length) {',
       '      var icons = "";',
       '      for (var m = 0; m < marks.length; m++) {',
@@ -71180,9 +71229,9 @@ module.exports = {
 
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
-    // (#7845): your own voice as words starts off, other people's on.
+    // (#7845): voice as words starts on, and an explicit player choice is retained.
     return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
-             captionShare: false, captionSee: true, journals: [], at: 0 };
+             captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -71246,7 +71295,7 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
-    out.captionShare = v.captionShare === true;
+    out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
@@ -72673,7 +72722,8 @@ module.exports = {
     });
 
     var incomingOffers = standingOffers(mine).map(function (o) {
-      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '' };
+      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '',
+        expiresAt: o.at + SOCIAL.offerFor, durationMs: SOCIAL.offerFor };
     });
     return {
       me: mine,
@@ -75018,7 +75068,7 @@ module.exports = {
         try { staff = !!isStaff(p.profileId); } catch (e) { staff = false; }
         if (!staff) { continue; }
         if (about && about.could.some(function (c) { return c.profileId === p.profileId; })) { keptOut++; continue; }
-        toProfile(p.profileId, line);
+        toProfile(p.profileId, line, 'staff');
         told++;
       }
     }
@@ -76509,19 +76559,29 @@ module.exports = {
     }, KICK_AFTER_MS);
     return { ok: true, said: 'Removing ' + them.name + ' from the world.' };
   }
+  function silenceDuration(seconds) {
+    var mins = Math.floor(seconds / 60), rest = seconds % 60;
+    var words = mins ? mins + (mins === 1 ? ' minute' : ' minutes') : '';
+    if (rest) words += (words ? ' ' : '') + rest + (rest === 1 ? ' second' : ' seconds');
+    return words;
+  }
   function silencePerson(them, mins, reason, by, byName, extra) {
-    var until = Date.now() + mins * 60000;
+    var seconds = Math.round(mins * 60);
+    if (seconds < 1 || seconds > SILENCE_MAX_MIN * 60 || !Number.isFinite(seconds)) {
+      return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
+    }
+    var until = Date.now() + seconds * 1000;
     var why = restraintSaveWhy(function (doc) {
       doc.silenced[them.pid] = by > 0 ? { until: until, name: them.name, by: by }
                                       : { until: until, by: 0, byAccount: String((extra && extra.byId) || '') };
     });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have silenced you for ' + mins + ' minutes' +
+    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
                    (reason ? ': ' + reason + '.' : '.') +
                    ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
     record('silence', by, byName, them.pid, them.name, reason, mins, extra);
-    return { ok: true, said: 'Silenced ' + them.name + ' for ' + mins + ' minutes, on all their characters.' };
+    return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
   }
   function unsilencePerson(them, by, byName, extra) {
     var hushed = coveringOf(state.silenced, them.pid);
@@ -76661,9 +76721,9 @@ module.exports = {
     if (more) { return fromSiteMore(act, ask, them, byName, extra, reason); }
     if (act === 'unsilence') { return unsilencePerson(them, 0, byName, extra); }
     if (act === 'silence') {
-      var mins = Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN);
-      if (!(mins >= 1 && mins <= SILENCE_MAX_MIN)) {
-        return { ok: false, said: 'A silence is 1 to ' + SILENCE_MAX_MIN + ' minutes. Nothing changed.' };
+      var mins = ask.seconds === undefined ? Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN) : Number(ask.seconds) / 60;
+      if (!(mins >= 1/60 && mins <= SILENCE_MAX_MIN)) {
+        return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
       }
       return silencePerson(them, mins, reason, 0, byName, extra);
     }
@@ -77731,12 +77791,13 @@ module.exports = {
       var mins = SILENCE_DEFAULT_MIN;
       var rest = them.rest || [];
       if (rest.length) {
-        var length = banLength(rest[0]);
+        var time = /^(?:(\d+)m)?(?:(\d+)s)$/.exec(rest[0]);
+        var length = time ? (Number(time[1] || 0) * 60 + Number(time[2])) / 60 : banLength(rest[0]);
         if (length > 0 && Number.isFinite(length)) {
           mins = Math.min(SILENCE_MAX_MIN, length);
           reason = rest.slice(1).join(' ').trim();
         } else if (/^[+-]?(?:\d|\.)/.test(rest[0]) || length === 0) {
-          tell(pid, 'That silence length is not valid. Use minutes, 30m, 2h or 1d; a day at most. Nothing changed.');
+          tell(pid, 'That silence length is not valid. Use minutes, 30m, 1m30s, 45s, 2h or 1d; a day at most. Nothing changed.');
           return true;
         }
       }

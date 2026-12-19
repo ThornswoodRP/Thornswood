@@ -96,9 +96,9 @@
 
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
-    // (#7845): your own voice as words starts off, other people's on.
+    // (#7845): voice as words starts on, and an explicit player choice is retained.
     return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
-             captionShare: false, captionSee: true, journals: [], at: 0 };
+             captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -162,7 +162,7 @@
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
-    out.captionShare = v.captionShare === true;
+    out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
@@ -1589,7 +1589,8 @@
     });
 
     var incomingOffers = standingOffers(mine).map(function (o) {
-      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '' };
+      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '',
+        expiresAt: o.at + SOCIAL.offerFor, durationMs: SOCIAL.offerFor };
     });
     return {
       me: mine,
