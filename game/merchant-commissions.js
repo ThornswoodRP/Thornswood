@@ -397,6 +397,7 @@ function createCommissions(deps) {
     goods:row.deliveryVersion===2?(row.goods.map((part,i)=>({count:part.count,name:quote?quote.goods[i].item.name:part.itemDesc}))):undefined,
     quoteToken:row.deliveryVersion===2&&quote&&!original?quote.argument:null,
     quotedUnit:row.deliveryVersion!==2&&quote?quote.goods[0].unit:null,token:original?original.token:null,waiting:waiting,
+    waitUntil:cooldown?STATE.cooldownWait(last)+STATE.cooldownAt(last):0,left:STATE.abandonedCooldown(last),
     waitMinutes:cooldown?Math.ceil((STATE.cooldownWait(last)-at+STATE.cooldownAt(last))/60000):0,
     canTake:!open&&!reason,canReturn:open&&!waiting&&ready&&enough,canAbandon:open&&!waiting&&ready});
   }
@@ -448,9 +449,9 @@ function createCommissions(deps) {
   const held=jobs.held[key];
   if(!held||held.token!==number)return {ok:false,why:'session'};
   if(verb==='abandon') {
-   const at=now(),released=STATE.cancel(jobs,human,id,number,at);if(!released.ok)return released;
+   const at=now(),leaveSeconds=typeof deps.leaveSeconds==='function'?deps.leaveSeconds():0,released=STATE.cancel(jobs,human,id,number,at,leaveSeconds);if(!released.ok)return released;
    const saved=deps.settlement.changeCommissions(merchant,state,Object.assign({},state,{commissions:released.next}),human,()=>current(false),
-     {kind:'cancel',job:id,token:number,at});
+     {kind:'cancel',job:id,token:number,at,leaveSeconds});
    return {ok:!!saved,why:saved?'':'session'};
   }
   if(verb!=='return')return {ok:false,why:'request'};
