@@ -2349,7 +2349,7 @@ function ReadStationVerbs([string]$parts, [string]$builder) {
         $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $parts))
         return $res
     }
-    $built = [IO.Path]::GetTempFileName()
+    $built = & (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1') ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
     try {
         $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -ne 0) {
