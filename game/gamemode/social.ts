@@ -1364,6 +1364,24 @@
     return '';
   }
 
+  // Only the owner can change the saved pin. Coordinates come from the
+  // authoritative actor location, never the journal command or another player.
+  function pinJournal(actorId,journalId,pageId,remove){
+    var current=readNow(actorId);
+    if(!current)return 'That journal is unavailable.';
+    var next=JSON.parse(JSON.stringify(current)),book=findJournal(next,journalId);
+    var page=book&&book.pages.find(function(p){return p.id===pageId;});
+    if(!page)return 'That is not one of your pages.';
+    if(remove)delete page.pin;
+    else {
+      var location=whereIs(actorId);
+      if(!location.cell||!Array.isArray(location.pos)||location.pos.length!==3||!location.pos.every(Number.isFinite))return 'Your location could not be read.';
+      page.pin={cell:location.cell,pos:location.pos.slice()};
+    }
+    if(!write(actorId,next))return 'Could not confirm the map pin was changed.';
+    return remove?'Map pin removed.':'Your present location is pinned to the page.';
+  }
+
   function dropJournal(actorId, journalId) {
     var s = stateOf(actorId);
     for (var i = 0; i < s.journals.length; i++) {
@@ -1543,7 +1561,7 @@
           if(access) {
             var row={id:page.id,title:access==='write'?'Write an entry':page.title};
             if(access!=='write')row.at=page.at;
-            if(access!=='write')row.text=page.text;
+            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=page.pin;}
             if(access!=='read')row.access=access;
             pages.push(row);
           }
@@ -1622,6 +1640,7 @@
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      myLocation:whereIs(actorId),
       offices: journalOffices(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
@@ -2096,7 +2115,7 @@
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
     share: share, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY

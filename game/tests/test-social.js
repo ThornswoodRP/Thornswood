@@ -404,6 +404,8 @@ if (social && trade) {
     const book = w.soc.findJournal(w.soc.stateOf(A), jid);
     yes('and it is in the journal', book.pages.length === 1 && book.pages[0].text === 'It rained.');
     const pid = book.pages[0].id;
+    yes('owner pins the server-measured current location',/pinned/.test(w.soc.pinJournal(A,jid,pid,false))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].pin.cell==='town:X.esm');
+    yes('a non-owner cannot replace the pin',/not one of your pages|journal is unavailable/.test(w.soc.pinJournal(B,jid,pid,false)));
     w.soc.writePage(A, jid, pid, 'Day one', 'It rained all week.');
     yes('writing the same page again edits it rather than adding one',
         w.soc.findJournal(w.soc.stateOf(A), jid).pages.length === 1);
@@ -417,11 +419,11 @@ if (social && trade) {
     yes('it turns up on their side', mineB.length === 1 && mineB[0].from === 'Bjorn');
     yes('with the page in it', mineB[0].pages.length === 1);
     yes('and it is not a copy: they read what it says now',
-        mineB[0].pages[0].text === 'It rained all week.');
+        mineB[0].pages[0].text === 'It rained all week.' && mineB[0].pages[0].pin.cell==='town:X.esm');
 
     w.soc.share(A,jid,'',102,'write');
     var blind=w.soc.sharedWithMe(B)[0];
-    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry');
+    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);
     yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
     w.soc.share(A,jid,'',102,'edit');
     yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');

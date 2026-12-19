@@ -990,6 +990,8 @@
       return made.why || ('Started ' + made.journal.title + '.');
     }
 
+    if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
+
     if (verb === 'drop') {
       return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
     }

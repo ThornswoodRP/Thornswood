@@ -8471,7 +8471,11 @@
       Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
         if(questMarker!==placed||questMarkerCell!==row.cell)return;
         placed.addToMap(false);
-        note('Quest marker placed on your map.');
+        note('Marker placed on your map.');
+        if(row.openMap){
+          const key=Number(sp.Input.getMappedKey('Map',0));
+          if(Number.isFinite(key)&&key>=0&&key<256)sp.Input.tapKey(key);
+        }
       }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
     }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
   }
@@ -11612,6 +11616,7 @@
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
     if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
+    if (what.indexOf('journal:map-pin ')===0) { placeQuestMarker(what.slice(16)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }
     if (what === 'board:opened') { T.claimFocus('board', true); return; }
