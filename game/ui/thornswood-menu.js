@@ -1806,7 +1806,19 @@
       'the item, how many, and why: the reason goes in the staff log with your name, and ' + who + ' is told.'));
     var item = document.createElement('input');
     item.setAttribute('aria-label', 'Item to give back');
-    item.placeholder = 'item';
+    item.placeholder = 'Search name or form ID';
+    var search=officeButton('Search',function(){return '/craftstaff items '+pid+' '+String(item.value||'').trim();});
+    var result=them.itemSearch;
+    if(result&&result.query)item.value=result.query;
+    item.onkeydown=function(ev){if(ev&&ev.key==='Enter')search.onclick(ev);};
+    var matches=el('div','card');
+    if(result&&Array.isArray(result.rows)){
+      if(!result.rows.length)matches.appendChild(el('div','desc','No items found. Try a more specific name or ID.'));
+      result.rows.forEach(function(row){
+        var pick=el('button','tsbtn','Select');pick.onclick=function(){item.value=String(row.desc);};
+        officeRow(matches,row.name,row.desc,[pick]);
+      });
+    }
     var count = document.createElement('input');
     count.setAttribute('aria-label', 'Count to give back');
     count.placeholder = 'how many';
@@ -1823,7 +1835,8 @@
       if (no) { status = no; statusKind = 'no'; drawFoot(); return ''; }
       return '/craftstaff give ' + pid + ' ' + n + ' ' + thing.replace(/\|/g, ' ') + ' | ' + because;
     }, 'Press again to give it back to ' + who);
-    officeRow(gb, '', '', [item, count]);
+    officeRow(gb, '', '', [item,search,count]);
+    if(result)gb.appendChild(matches);
     officeRow(gb, '', '', [why, give]);
     wrap.appendChild(gb);
   }

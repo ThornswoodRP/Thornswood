@@ -421,7 +421,7 @@ got = run(w, STAFFER, '/craftstaff give ' + SERA + ' 2 iron ore | lost in the cr
 yes('B4 an item, a count and a reason give it back into her pack',
     w.given.length === 1 && w.given[0].actorId === A_SERA && w.given[0].desc === '71cf3:Skyrim.esm' && w.given[0].count === 2);
 yes('B4 she is told, and the staff member is told what she carries now (' + to(got, STAFFER) + ')',
-    to(got, SERA) === 'Staff gave you back 2 Iron Ore.' &&
+    to(got, SERA) === 'Staff gave you back 2 Iron Ore. Reason: lost in the crash at 4 PM' &&
     to(got, STAFFER) === 'Gave Sera back 2 Iron Ore. They carry 3 now. It is in the staff log.');
 rec = w.records[w.records.length - 1] || {};
 yes('B5 it is in the staff log with the reason', rec.did === 'craftgive' && rec.who === SERA &&
