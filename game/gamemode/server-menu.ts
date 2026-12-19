@@ -13,7 +13,8 @@
     - who: Gamemasters get the gameplay (XP), rest (exhaustion and energy)
       and fishing panels; Admins get the recipe and damage panels;
     - recipes: staff edits are laid over the generated recipe table every
-      time it is rebuilt (that panel waits for the engine).
+      time it is rebuilt (server-menu-engine.ts: the class and profession
+      gate still answers each craft by its recipe).
 
   ROLES, MAPPED ONTO THORNSWOOD'S OWN (the addendum's adminRoleManager: owner
   1, admin 2, everybody else above 2; unknown commands and unverified people
@@ -54,8 +55,12 @@
                  port. Shown, not yet usable.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
-                 damage (with the package's damage over time fix). Each needs
-                 the engine update first. Shown to admins, not yet usable.
+                 damage (with the package's damage over time fix). Admin
+                 tabs, run by server-menu-engine.ts over the engine's own
+                 natives and the package's packets (via 'panel': the page
+                 talks to them with window.skyrimPlatform.sendMessage, not
+                 /menustaff). On a server without those natives the tab
+                 says so and does nothing.
 
   The page sends, never anybody typing them (Patrick, 4 Oct):
     /menustaff view
@@ -72,6 +77,7 @@
     'panel.gameplay': ROLE_HIERARCHY.gamemaster,
     'panel.exhaustion': ROLE_HIERARCHY.gamemaster,
     'panel.fishing': ROLE_HIERARCHY.gamemaster,
+    'panel.journals': ROLE_HIERARCHY.gamemaster,
     'panel.crafting': ROLE_HIERARCHY.admin,
     'panel.equipment': ROLE_HIERARCHY.admin,
     'panel.spellDamage': ROLE_HIERARCHY.admin
@@ -83,11 +89,11 @@
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
       needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
-      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.' },
+      needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
-      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.' },
+      needs: ENGINE + ' Weapon and ammunition damage, with the original values kept for a reset.', via: 'panel' },
     { key: 'spellDamage', label: 'Spell damage', permission: 'panel.spellDamage', ready: false,
-      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.' }
+      needs: ENGINE + ' Spell damage, with the package\'s fix for damage over time.', via: 'panel' }
   ];
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
@@ -218,11 +224,113 @@
                  unit: 'points an hour', min: 0, max: 200, step: 1, integer: false, def: NE.bard,
                  set: function (v) { NE.bard = v; } });
     }
+    // Explicitly enumerate the server values that the active needs calculations read.
+    // Bounds are per unit and never allow zero divisors or unsupported files.
+    function numeric(table, path, label, group, unit, min, max, step) {
+      if (!table || typeof table[path] !== 'number' || !Number.isFinite(table[path])) return;
+      out.push({ key: 'needs.' + label, label: label.split('.').slice(-1)[0].replace(/([a-z])([A-Z])/g, '$1 $2'), group: group, unit: unit,
+        min: min, max: max, step: step, integer: step === 1, def: table[path], set: function(v){table[path]=v;} });
+    }
+    function list(table, prefix, group, unit, min, max, step) {
+      Object.keys(table || {}).forEach(function(k){numeric(table,k,prefix+'.'+k,group,unit,min,max,step);});
+    }
+    ['food','drink'].forEach(function(k){numeric(NE.drain,k,'drain.'+k,'Hunger and thirst','points an hour',0,200,.1);});
+    list(NE.food,'food','Food','points',0,100,.1);
+    list(NE.drink,'drink','Drink','points',1,100,.1);
+    Object.keys(NE.foodGroup || {}).forEach(function(k){
+      var row=NE.foodGroup[k];
+      ['food','drink'].forEach(function(m){numeric(row,m,'foodGroup.'+k+'.'+m,'Food · '+k,'points',0,100,.1);});
+      list(row.restore,'foodGroup.'+k+'.restore','Food · '+k+' · restoration','fraction',0,1,.01);
+    });
+    Object.keys(NE.waterSource || {}).forEach(function(k){numeric(NE.waterSource[k],'thirst','waterSource.'+k+'.thirst','Water · '+k,'points',1,100,.1);});
+    numeric(NE,'boilSeconds','boilSeconds','Water','seconds',1,3600,1);
+    numeric(NE,'comfort','comfort','Temperature','points',1,99,1);
+    numeric(NE,'settleMinutes','settleMinutes','Temperature','minutes',.05,60,.05);
+    numeric(NE,'settleWarmMinutes','settleWarmMinutes','Temperature','minutes',.05,60,.05);
+    list(NE.place,'place','Temperature · places','points',0,100,.1);
+    list(NE.water,'water','Temperature · water types','degrees',-100,100,.1);
+    ['at','master'].forEach(function(k){numeric(NE.fire,k,'fire.'+k,'Temperature · fire','degrees',0,100,.1);});
+    if(NE.wear){
+      list(NE.wear.perPart,'wear.perPart','Clothing · parts','fraction',0,1,.01);
+      list(NE.wear.material,'wear.material','Clothing · materials','factor',0,3,.01);
+      numeric(NE.wear,'most','wear.most','Clothing','factor',0,3,.01);
+      numeric(NE.wear,'heat','wear.heat','Clothing','factor',0,3,.01);
+      numeric(NE.wear,'degrees','wear.degrees','Clothing','degrees',0,100,.1);
+      numeric(NE.wear.weight,'adds','wear.weight.adds','Clothing','factor',0,3,.01);
+      numeric(NE.wear.woven,'degrees','wear.woven.degrees','Clothing · master woven','degrees',0,100,.1);
+    }
+    if(NE.weather){
+      ['wind','snow','rain','cloud','sun','night','highMost','highPer1000','storm'].forEach(function(k){numeric(NE.weather,k,'weather.'+k,'Temperature · exposure','points',0,100,.1);});
+      numeric(NE.weather,'townWind','weather.townWind','Temperature · exposure','fraction',0,1,.01);
+      numeric(NE.weather,'highFrom','weather.highFrom','Temperature · exposure','units',0,30000,1);
+    }
+    numeric(NE,'wetMinutes','wetMinutes','Temperature · wet clothing','minutes',.1,120,.1);
+    if(NE.wetWear){numeric(NE.wetWear,'clothes','wetWear.clothes','Temperature · wet clothing','fraction',0,1,.01);
+      numeric(NE.wetWear,'fireDries','wetWear.fireDries','Temperature · wet clothing','factor',1,20,.1);}
+    list(NE.coldDrain,'coldDrain','Temperature · hunger and thirst','factor',0,10,.1);
+    Object.keys(NE.away || {}).forEach(function(k){
+      var row=NE.away[k];
+      numeric(row,'drain','away.'+k+'.drain','Offline · '+(RECOVER_WORDS[k]||k),'fraction',0,1,.01);
+      ['floor','rest','food','drink'].forEach(function(m){numeric(row,m,'away.'+k+'.'+m,'Offline · '+(RECOVER_WORDS[k]||k),'points',0,100,.1);});
+    });
+    numeric(NE,'sleptFor','sleptFor','Offline','milliseconds',60000,86400000,1);
+    if(NE.mealHelp){numeric(NE.mealHelp,'minutes','mealHelp.minutes','Food · meal effects','minutes',1,1440,1);
+      numeric(NE.mealHelp,'warm','mealHelp.warm','Food · meal effects','degrees',0,100,.1);
+      numeric(NE.mealHelp,'stamina','mealHelp.stamina','Food · meal effects','points',0,100,.1);}
+    if(NE.potion){numeric(NE.potion,'def','potion.def','Drink · potion','points',0,100,.1);numeric(NE.potion,'windowSeconds','potion.windowSeconds','Drink · potion','seconds',1,3600,1);}
+    if(NE.meal){numeric(NE.meal,'eatSeconds','meal.eatSeconds','Food · fullness','seconds',1,300,1);numeric(NE.meal,'fullAt','meal.fullAt','Food · fullness','points',1,100,1);}
+    if(NE.activity){numeric(NE.activity,'run','activity.run','Temperature · activity','degrees',0,100,.1);numeric(NE.activity,'work','activity.work','Temperature · activity','degrees',0,100,.1);numeric(NE.activity,'still','activity.still','Temperature · activity','degrees',-100,0,.1);}
+    if(NE.drinkWarm){['tea','ale'].forEach(function(k){numeric(NE.drinkWarm,k,'drinkWarm.'+k,'Drink · warmth','degrees',0,100,.1);});['teaMinutes','aleMinutes'].forEach(function(k){numeric(NE.drinkWarm,k,'drinkWarm.'+k,'Drink · warmth','minutes',1,1440,1);});}
+    if(NE.tea){numeric(NE.tea,'holdMinutes','tea.holdMinutes','Drink · tea','minutes',1,1440,1);numeric(NE.tea,'share','tea.share','Drink · tea','fraction',0,1,.01);numeric(NE.tea,'crashRest','tea.crashRest','Drink · tea','points',0,100,.1);}
+    if(NE.drug){numeric(NE.drug,'holdMinutes','drug.holdMinutes','Stimulant','minutes',1,1440,1);['crashRest','crashFood'].forEach(function(k){numeric(NE.drug,k,'drug.'+k,'Stimulant','points',0,100,.1);});
+      if(NE.drug.withdrawal){numeric(NE.drug.withdrawal,'uses','drug.withdrawal.uses','Stimulant · withdrawal','uses',1,100,1);numeric(NE.drug.withdrawal,'dayHours','drug.withdrawal.dayHours','Stimulant · withdrawal','hours',1,168,1);numeric(NE.drug.withdrawal,'minutes','drug.withdrawal.minutes','Stimulant · withdrawal','minutes',1,1440,1);list(NE.drug.withdrawal.cost,'drug.withdrawal.cost','Stimulant · withdrawal','modifier',-100,0,.1);}}
+    if(NE.ale){numeric(NE.ale,'drink','ale.drink','Drink · alcohol','points',1,100,.1);['food','rest'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','points',-100,0,.1);});
+      ['worse','less'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','fraction',0,1,.01);});['sober','helpMinutes','hangoverMinutes'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','minutes',1,1440,1);});
+      ['drunkFrom','helpThrough'].forEach(function(k){numeric(NE.ale,k,'ale.'+k,'Drink · alcohol','drinks',1,100,1);});numeric(NE.ale,'help','ale.help','Drink · alcohol','fraction',0,1,.01);list(NE.ale.hangover,'ale.hangover','Drink · hangover','modifier',-100,0,.1);}
+    if(NE.cookQuality){numeric(NE.cookQuality,'fineMinutes','cookQuality.fineMinutes','Food · quality','minutes',1,1440,1);
+      numeric(NE.cookQuality.burnt,'food','burnt.food','Food · quality','points',0,100,.1);
+      numeric(NE.cookQuality.burnt,'stamina','burnt.stamina','Food · quality','points',-100,0,.1);
+      numeric(NE.cookQuality.burnt,'minutes','burnt.minutes','Food · quality','minutes',1,1440,1);}
+    ['food','drink','rest'].forEach(function(k){
+      Object.keys(N.COST&&N.COST[k]||{}).forEach(function(band){Object.keys(N.COST[k][band]).forEach(function(key){numeric(N.COST[k][band],key,'cost.'+k+'.'+band+'.'+key,k+' · '+band,'modifier',key==='attackDamageMult'?-.9:-100,0,.01);});});
+    });
+    ['cold','hot'].forEach(function(k){Object.keys(N.TEMP_COST&&N.TEMP_COST[k]||{}).forEach(function(band){list(N.TEMP_COST[k][band],'tempCost.'+k+'.'+band,k+' · '+band,'modifier',-100,0,.01);});});
+    var hurt=g.__thornswoodHurt;
+    if(hurt){
+      var injury=hurt.HURT;
+      if(injury){
+        list(injury.bleed,'injury.bleed','Injury · bleeding','damage',0,100,.1);
+        numeric(injury,'feverAfter','injury.feverAfter','Injury','minutes',1,1440,1);
+        list(injury.fever,'injury.fever','Injury · fever','chance',0,1,.01);
+        list(injury.bite,'injury.bite','Injury · bite','chance',0,1,.01);
+        numeric(injury,'breakDays','injury.breakDays','Injury','days',1,30,1);
+        list(injury.eye,'injury.eye','Injury · eye','modifier',-100,0,.1);
+      }
+      Object.keys(hurt.EXPOSED||{}).forEach(function(k){list(hurt.EXPOSED[k],'disease.'+k,'Disease · '+k,'chance',0,1,.01);});
+      Object.keys(hurt.DISEASE||{}).forEach(function(k){var d=hurt.DISEASE[k];if(d.lasts>0)numeric(d,'lasts','disease.'+k+'.lasts','Disease · '+k,'minutes',1,1440,1);});
+      Object.keys(hurt.MEAL_GUARD||{}).forEach(function(k){var d=hurt.MEAL_GUARD[k];numeric(d,'mult','mealGuard.'+k+'.mult','Disease protection · '+k,'fraction',0,1,.01);numeric(d,'min','mealGuard.'+k+'.min','Disease protection · '+k,'minutes',1,1440,1);});
+    }
     return out;
   }
 
+  function journalFields() {
+    var social = g.__thornswoodSocial && g.__thornswoodSocial.SOCIAL;
+    if (!social) return [];
+    return [
+      {key:'journal.count',label:'Journals per character',field:'mostJournals',max:32,unit:'journals'},
+      {key:'journal.pages',label:'Pages per journal',field:'mostPages',max:120,unit:'pages'},
+      {key:'journal.characters',label:'Characters per page',field:'pageChars',max:4000,unit:'characters'}
+    ].map(function (f) {
+      return {key:f.key,label:f.label,group:'Journal limits',unit:f.unit,min:1,max:f.max,step:1,
+        integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
+    });
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  if (FIELDS.journals.length) {
+    TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
+    LEADS.journals = 'Journal and page limits.';
+  }
   function fieldOf(scope, key) {
     var list = FIELDS[scope] || [];
     for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
@@ -248,7 +356,7 @@
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -272,7 +380,7 @@
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -299,7 +407,7 @@
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion'];
+      var pages = ['gameplay', 'exhaustion', 'journals'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -311,7 +419,7 @@
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -319,9 +427,9 @@
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -339,7 +447,15 @@
     state.values = next;
     state.revision = doc.revision;
     state.changed = { at: doc.changedAt, by: doc.changedBy };
+    if(scope==='exhaustion') {
+      var n=needs();
+      if(n&&n.settle) online().forEach(function(actor){try{n.settle(actor,Date.now());}catch(e){mlog('could not settle before needs change:',e);}});
+    }
     applyAll();
+    if(scope==='exhaustion') {
+      var n=needs();
+      if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
+    }
     return { ok: true };
   }
 
@@ -350,7 +466,7 @@
       lead: LEADS[scope],
       fields: (FIELDS[scope] || []).map(function (f) {
         return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
-                 integer: f.integer, def: f.def, value: v[f.key] };
+                 integer: f.integer, def: f.def, value: v[f.key], live:true };
       })
     };
   }
@@ -358,11 +474,11 @@
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
     var pages = {};
-    tabs.forEach(function (t) { if (t.ready) { pages[t.key] = pageView(t.key); } });
+    tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
     shownAt = Math.max(Date.now(), shownAt + 1);
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
-      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '' }; }),
+      tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
       pages: pages, said: said || '', ok: ok !== false
     };
   }
@@ -393,7 +509,7 @@
       show(actorId, pid, '', true);
       return true;
     }
-    if (verb !== 'save') {
+    if (verb !== 'save' && verb !== 'reset') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');
       mlog('refused an unknown line from profile', pid + ':', verb || '(nothing)');
       return true;
@@ -401,7 +517,7 @@
     var scope = String(words[1] || '');
     var tab = null;
     for (var t = 0; t < TABS.length; t++) { if (TABS[t].key === scope) { tab = TABS[t]; } }
-    if (!tab || !tab.ready) {
+    if (!tab || !tab.ready || tab.via) {
       tell(pid, 'That tab saves nothing yet, so nothing changed.');
       return true;
     }
@@ -417,6 +533,10 @@
       return true;
     }
     var value = {};
+    if(verb==='reset'){
+      if(words.length!==4){fail('A reset names only the current tab and revision.');return true;}
+      (FIELDS[scope]||[]).forEach(function(f){value[f.key]=f.def;});
+    }
     for (var i = 4; i < words.length; i++) {
       var m = /^([A-Za-z0-9_.]+)=(-?[0-9]+(?:\.[0-9]+)?)$/.exec(String(words[i]));
       if (!m) { fail('The line from the page did not read.'); return true; }
