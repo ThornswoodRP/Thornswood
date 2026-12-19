@@ -1845,6 +1845,9 @@
   let afkSaidAt = 0;
   let afkSince = false;       // input since the last "/afk active"
   let afkHere = false;        // in the world at the last sample
+  let afkBadgeAt = null;       // last timestamp handed to the browser
+  let afkBadgeSent = 0;
+  let afkBadgePageAt = 0;
   let afkGone = false;        // taken out, until the world is up again
   let afkOutAsked = '';       // afkOut wanted from outside update (the relay), done on the next one
   let sessionEndAsked = '';   // sessionEnded wanted from the relay (#1157), with the server's sentence
@@ -1899,12 +1902,30 @@
     T.claimFocus('afk', false);
   }
 
+  // The front owns the idle clock. The browser renders its timestamp locally,
+  // so a still character needs no per-frame bridge messages.
+  function afkBadge(since) {
+    const now = Date.now();
+    if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
+    if (!T.js('try{window.THORNSWOOD_AFK_IDLE=' + since + ';' +
+         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){console.warn("[thornswood AFK] Idle badge update failed", e);}')) { return; }
+    // A browser reload can lose both the page and its last timestamp. The
+    // idempotent injector checks for the script before adding it.
+    if (since > 0 && (!(afkBadgeAt > 0) || now - afkBadgePageAt >= 5000)) {
+      inject('thornswood-afk.js');
+      afkBadgePageAt = now;
+    }
+    afkBadgeAt = since;
+    afkBadgeSent = now;
+  }
+
   /* "I am still here" was pressed. */
   function afkStillHere() {
     if (!afkAskAt) { return; }
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
+    afkBadge(afkLastInput);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -1914,6 +1935,7 @@
   function afkOut(why) {
     if (afkGone) { return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     const name = myName();
     log('idle: ' + why + ', so out of the world to the character choice as profile', me, '(' + (name || 'no name') + ')');
@@ -2040,6 +2062,7 @@
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up) { log('session: the server ended a session this game had already closed'); return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     log('session: the server ended it ("' + sentence + '"), so the connection is closed and the game goes ' +
         'to the character choice as profile', me + '; nothing connects again until a character is picked');
@@ -2080,6 +2103,7 @@
     const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('session: could not close the connection to the game server:', e); }
@@ -2123,6 +2147,7 @@
     }
     afkHere = here;
     if (!here || afkGone) {
+      afkBadge(0);
       if (afkAskAt) { afkClose(); }
       return;
     }
@@ -2139,6 +2164,7 @@
       afkLastInput = now;
       afkSince = true;
     }
+    afkBadge(afkLastInput);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -2230,6 +2256,7 @@
     log('change character: ' + SWITCH_WAIT_MS / 1000 + 's in place and out of combat, so out of the world ' +
         'to the character choice as profile', me, '(' + (name || 'no name') + ')');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('change character: could not close the connection to the game server:', e); }
