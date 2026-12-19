@@ -114,6 +114,7 @@ function world(opts) {
   };
   g.globalThis = g;
   const ctx = vm.createContext({ mp: mp, globalThis: g, require: require, console: { log: function (s) { w.logs.push(String(s)); } },
+                                 craftRow: function (desc) { return desc === 'db89e:Skyrim.esm' ? { owner: 'Smith' } : null; },
                                  JSON: JSON, Date: Date, Math: Math, Object: Object, Array: Array, String: String, Number: Number,
                                  Error: Error, isFinite: isFinite, parseInt: parseInt });
   vm.runInContext(block, ctx);
@@ -139,6 +140,21 @@ function only(sent, type) { return sent.filter(function (s) { return s.packet.cu
   check('staff are not answered on the recipe tab', w.packet(2, 'ownerPanelCraftingQuery', {}).length === 0);
   check('a type nobody handles is not answered', w.packet(1, 'ownerPanelNothing', {}).length === 0);
   w.done();
+}
+
+// Profession and ammunition filters must describe the real catalogue.
+{
+  const w = world();
+  const page = w.packet(1, 'ownerPanelCraftingQuery', { profession: 'Smith' })[0].packet;
+  check('the recipe profession filter matches the authoritative recipe table', page.total === 1 && page.rows[0].profession === 'Smith' && page.professions.includes('Smith'));
+  // Query throttling prevents tight requests on one actor. Test the other
+  // filters in fresh worlds without altering the clock.
+  const extra = world(), third = world();
+  const noAmmo = extra.packet(1, 'ownerPanelCraftingQuery', { onlyAmmo: true })[0].packet;
+  const other = third.packet(1, 'ownerPanelCraftingQuery', { profession: 'Cook' })[0].packet;
+  check('the ammunition filter excludes non-ammunition recipes', noAmmo.total === 0);
+  check('unrelated professions have no matching recipes', other.total === 0);
+  w.done(); extra.done(); third.done();
 }
 
 // ---------------------------------------------------------------- spells

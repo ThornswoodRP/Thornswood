@@ -581,9 +581,21 @@
     var over = {};
     craft.state.entries.forEach(function (e) { over[craftKey(e.kind, e.desc)] = e; });
     var plugin = typeof content.plugin === 'string' ? content.plugin.toLowerCase() : '';
+    function ownership(r) {
+      var author = typeof craftRow === 'function' ? craftRow(r.desc) : null;
+      return author && author.owner ? author.owner : 'Other';
+    }
+    var profession = typeof content.profession === 'string' ? content.profession : '';
     var filtered = craft.rows.filter(function (r) {
       if (plugin && pluginOf(r.desc).toLowerCase() !== plugin) { return false; }
       if (content.onlyChanged && !own(over, craftKey(r.kind, r.desc))) { return false; }
+      if (profession && ownership(r) !== profession) { return false; }
+      if (content.onlyAmmo) {
+        var changed = over[craftKey(r.kind, r.desc)];
+        var output = (changed ? changed.value : r.original).output;
+        var record = craft.byDesc[String(output).toLowerCase()];
+        if (!record || record.kind !== 'AMMO') return false;
+      }
       return match(r);
     });
     var last = Math.max(0, Math.ceil(filtered.length / CRAFT_PAGE) - 1);
@@ -591,6 +603,7 @@
     var rows = filtered.slice(page * CRAFT_PAGE, (page + 1) * CRAFT_PAGE).map(function (r) {
       var o = over[craftKey(r.kind, r.desc)];
       return { id: r.id, desc: r.desc, kind: r.kind, editorId: r.editorId, name: r.name, original: r.original,
+               profession: ownership(r),
                value: o ? o.value : r.original, overridden: !!o, gateEditable: !!r.gateEditable,
                canReplaceNativeConditions: !!r.canReplaceNativeConditions, sourceGates: r.sourceGates || [],
                changedBy: o ? o.changedBy : undefined, changedAt: o ? o.changedAt : undefined };
@@ -611,6 +624,7 @@
     send(userId, 'ownerPanelCraftingState', { ok: true, requestId: reqId(content), session: session,
       revision: craft.state.revision, rows: rows, refs: refs, page: page, total: filtered.length, globals: globals,
       plugins: uniqueSorted(craft.rows.map(function (r) { return pluginOf(r.desc); })),
+      professions: uniqueSorted(craft.rows.map(ownership)),
       history: craft.state.history.slice(-20).reverse() });
   }
   function craftPacket(userId, type, content) {
