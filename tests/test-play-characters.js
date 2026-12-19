@@ -267,6 +267,10 @@ async function ask(files, ticket, req, standing) {
     const otherWorld = await ask(files, '201', { op: 'delete', channel: 'dev', profileId: pid, name: 'Sera Ice' });
     yes('permanent deletion rejects a wrong name, a different account, and the other server',
       !wrong.obj.ok && !stranger.obj.ok && !otherWorld.obj.ok);
+    files['linked.json']['202'].chars = [{ id: pid, slot: 1 }];
+    const conflict = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    yes('ambiguous legacy ownership prevents permanent deletion', !conflict.obj.ok);
+    files['linked.json']['202'].chars = [];
     const deleted = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
     const repeated = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
     const linked = files['linked.json'];
