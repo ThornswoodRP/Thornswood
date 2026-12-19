@@ -237,7 +237,7 @@ async function launcherLetIn(t, server, said, by) {
   const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
   if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
   // Banned before the guild, as at /api/play/join (#1010).
-  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st) }] };
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) }] };
   if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
     'That Discord account is not in the Thornswood Discord.' }] };
   if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
@@ -2396,7 +2396,7 @@ async function handle(req, res) {
     // Banned before the guild (#1010): a staff ban answers from the file and
     // says nothing about the guild, so asked the other way round a banned
     // account was told it was not in the Discord.
-    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.inGuild) return sendJson(res, 403, { ok:false, why:'guild', message:
       'That Discord account is not in the Thornswood Discord.',
       invite: cfg.discord.invite || '' });
@@ -3480,7 +3480,9 @@ async function handle(req, res) {
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
     return sendJson(res, st.play && !st.banned ? 200 : 403, {
       ok: st.play && !st.banned, id: st.id, name: st.name || t.n,
-      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles
+      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles,
+      ...(st.banned ? { why: 'banned', message: accountBanned(st) } : {}),
+      ...(st.banned && st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {})
     });
   }
 
@@ -3515,7 +3517,7 @@ async function handle(req, res) {
       'This copy is not linked to a Discord account yet.' });
     const st = await within(standingCached(d), by - Date.now(), () => standingLate(d));
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message: notAcceptedYet() });
 
     const now = Date.now();
@@ -3562,7 +3564,7 @@ async function handle(req, res) {
     if (!d) return sendJson(res, 401, { ok: false, why: 'link', message:
       'This copy is not linked to a Discord account yet.' });
     const st = await standingCached(d);
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     const all = jsonFile(SETTINGS, {}) || {};
     const have = all[d] || {};
     if (String(o.op || '') === 'get') {

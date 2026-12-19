@@ -216,6 +216,7 @@ function banUntilText(until) {
 /* What a banned account is told at Play: until when and why for a staff ban
    (the file), the plain sentence for the Banned role. */
 function accountBanned(st) {
+  if (st && st.bansBroken) return "The ban list cannot be read. Try again once staff repair it.";
   return 'That Discord account is banned from Thornswood' +
     (st && st.byFile ? ' ' + banUntilText(st.until) + (st.reason ? ': ' + st.reason : '') : '') + '.';
 }
