@@ -70,8 +70,8 @@ the .NET runtime and every library the project names linked in, so
 `Thornswood.exe` needs nothing installed on the PC, no .NET and no WebView2.
 Beside it go the native libraries Avalonia draws with (`libSkiaSharp.dll`,
 `libHarfBuzzSharp.dll` and `av_libglesv2.dll`), which are DLLs of their own
-and not linked in. It embeds, as resources: the emblems, the header art
-(`launcher-header.jpg`) and its moving strip (`launcher-header.webp`), the
+and not linked in. It embeds, as resources: the emblems, the full Play backdrop
+(`launcher-banner.jpg`) and its animated version (`launcher-banner.webp`), the
 icons, the `Thornswood.ini` template from `launcher`, and
 `records\client-build.json`, `skyrim-files.json`, `ui-gone.json` and
 `generated.json`. The project file lists them, by the name the code asks for.
@@ -286,7 +286,7 @@ The thirty-two keys in `config.json` and what reads each:
 | `PresenceImage` | `"https://thornswood.net/presence.png"` | `Discord.cs` (presence image link) | No |
 | `DisplaySet` | `false` | `Shell.cs` (checks whether resolution has ever been auto-matched) | No |
 | `KeepLauncherOpen` | `false` | `ShellPlay.cs` (keeps launcher open instead of minimizing during play) | Yes (checkbox) |
-| `CrashSnapshots` | `false` | `CrashDump.cs`, `Shell.cs` (controls full memory crash dumps) | Yes (checkbox) |
+| `CrashSnapshots` | `true` | `CrashDump.cs`, `Shell.cs` (controls full memory crash dumps) | Yes (checkbox) |
 | `CrashSnapshotFolder` | `""` | `CrashDump.cs` (folder for crash snapshots) | No |
 | `LockResolution` | `false` | `Display.cs`, `Shell.cs` (prevents auto-matching screen resolution) | Yes (checkbox) |
 | `MusicOff` | `false` | `Shell.cs` (`StartMenuMusic`), `AudioPlayer.cs` | Yes (music toggle) |
@@ -869,7 +869,7 @@ the field of view, the chat fade and the needs bars are written in the game,
 by Settings in thornswood-front.js (#3126), not by the launcher. All in Game except `SkyrimPrefs.ini`,
 which is in `Profile\MyGames`. CrashDump.cs (#2626, replacing #1191's rule) writes Crash Logger's
 own `Crash Log Write Minidump` in `CrashLogger.ini` to match Settings, Crash
-snapshots (`Config.CrashSnapshots`): off for everybody until they tick it.
+snapshots (`Config.CrashSnapshots`): on by default; people can turn it off in Settings.
 The snapshot it turns on is the game's whole memory, which measured 9.2 GB
 on 17 October; after a crash it is moved to the folder the person chose
 (`Config.CrashSnapshotFolder`, blank leaves it beside the crash log in
@@ -956,7 +956,7 @@ for the support report), Secrets.cs (DPAPI and locking a file to this account), 
 Skyrim), Online.cs (the headcount the server publishes), Reach.cs (the server test: the
 server's name looked up once, then that address pinged and its ports tried, so a
 failed lookup reads as one and not as a server that did not answer, #8908), Art.cs (the art inside the exe, and the
-moving strip behind the title, `launcher-header.webp`, an animated WebP that
+full animated backdrop, `launcher-banner.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
 Themes.cs (every colour; the install window is drawn in its Forge too, #2851,
 or in Contrast, the person's own colours, when Windows has a contrast theme

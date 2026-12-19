@@ -272,7 +272,7 @@ namespace Thornswood
             // Round seven's colours (LookRecipes), each one of the person's
             // own and none mixed: a mixed colour is not one of theirs.
             string[] look = new string[] {
-                "Gold", text, "GoldHi", text, "Hair", text, "Glass", win, "GlassHi", win, "Shade", win,
+                "Gold", text, "GoldHi", text, "Hair", text, "Glass", win, "GlassHi", win, "Shade", win, "RailGlass", win,
                 "Vellum", win, "VellumDeep", win, "VellumInk", text, "VellumMuted", text,
                 "Leather", win, "LeatherHi", win, "Gilt", text, "GiltMuted", text,
                 "Seal", hi, "SealInk", hiText
@@ -443,6 +443,7 @@ namespace Thornswood
             "Glass",       "Panel",  "Panel",  "0",    "196",
             "GlassHi",     "Panel",  "Panel",  "0",    "240",
             "Shade",       "Deep",   "Deep",   "0",    "235",
+            "RailGlass",   "Deep",   "Deep",   "0",    "182",
             "Vellum",      "Ink",    "Accent", "0.12", "255",
             "VellumDeep",  "Ink",    "Accent", "0.26", "255",
             "VellumInk",   "Bg",     "Accent", "0.10", "255",

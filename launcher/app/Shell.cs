@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -131,7 +131,12 @@ namespace Thornswood
         static List<string> galleryChosenPaths = new List<string>();
         static Button btnGalleryChoose, btnGallerySend, btnGalleryRefresh,
                       btnGalleryReportSend, btnGalleryReportCancel;
-        static TextBox boxGalleryBy, boxGalleryNote, boxGalleryWhy;
+        static ComboBox boxGalleryBy, boxGalleryReason;
+        static TextBox boxGalleryNote, boxGalleryWhy;
+        static string galleryAccount;
+        static bool galleryLoading, gallerySending;
+        static List<Gallery.Pending> galleryPending, galleryMine;
+        static string galleryPendingError = "";
         // Each chosen picture's own description, by its path (#4575): the
         // picture's alt text on the site, typed in its row on the Gallery page.
         static readonly Dictionary<string, string> galleryAlts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -141,7 +146,7 @@ namespace Thornswood
         static Border galleryDrop;
         static StackPanel galleryChosenList;
         static WrapPanel galleryApprovedList;
-        static TextBox boxResolution, boxFrameLimit;
+        static ComboBox boxResolution, boxFrameLimit;
         static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen, chkLockRes;
         static CheckBox chkCrashSnapshots; static TextBlock txtCrashFolder; static Button btnCrashFolder;
         static CheckBox chkMusic; static Slider sldMusic; static TextBlock txtMusic;
@@ -429,10 +434,9 @@ namespace Thornswood
             LocalKeep.Tidy(DateTime.Now);
             // Profile\accepted.json is the install window's record of the terms,
             // the privacy policy and the rules (issue #1009). An install made
-            // before that has no file, and silence is not a yes. Ask before
-            // anything else is opened. Uninstall must still be reachable.
-            bool termsOnFile = !Acceptance.NeedsAsk(Acceptance.Read(Paths.ProfileDir), null);
-            if (!askedToUninstall && !termsOnFile && !Acceptance.Ensure(Paths.ProfileDir)) return;
+            // before that has no file. Play waits for the acceptance check;
+            // the rest of the launcher remains available.
+            termsAccepted = false;
             cfg = Config.Load(Paths.CfgFile);
             Stats.Load();
             Keep.BuildName = cfg.BuildName;
@@ -725,35 +729,8 @@ namespace Thornswood
                 fault.Handled = true;
             };
             StartStallWatch();
-            if (!askedToUninstall && termsOnFile)
-            {
-                // The record is already there (the install window's, or the
-                // first start's above). A page is asked again only when its
-                // text has changed since it was accepted, and then only that
-                // page: Patrick, 16 Oct 2026 (#2616), asked once at install,
-                // and again "if any changes and only ask about the one that
-                // does change". Off this thread so startup does not wait on
-                // the site. Declining closes the launcher.
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    try
-                    {
-                        bool ok = Acceptance.Recheck(Paths.ProfileDir, delegate(bool[] which)
-                        {
-                            bool ticked = false;
-                            Dispatcher.UIThread.Invoke((Action)delegate { ticked = Acceptance.Ask(which, win); });
-                            return ticked;
-                        });
-                        if (!ok)
-                        {
-                            try { Dispatcher.UIThread.Invoke((Action)Quit); }
-                            catch (Exception ex) { Swallow.Note("Shell.Run, closing after a changed page was declined", ex); }
-                        }
-                    }
-                    catch (Exception ex) { Swallow.Note("Shell.Run, terms recheck", ex); }
-                });
-            }
             win.Show();
+            if (!askedToUninstall) CheckTerms();
             // The install window stayed up until now, saying what the launcher
             // was doing (#7152).
             if (setup != null) setup.LetGo();
@@ -875,6 +852,7 @@ namespace Thornswood
             btnGalleryReportSend = win.BtnGalleryReportSend;
             btnGalleryReportCancel = win.BtnGalleryReportCancel;
             boxGalleryBy = win.BoxGalleryBy;
+            boxGalleryReason = win.BoxGalleryReason;
             boxGalleryNote = win.BoxGalleryNote;
             boxGalleryWhy = win.BoxGalleryWhy;
             txtGalleryChosen = win.TxtGalleryChosen;
@@ -884,6 +862,7 @@ namespace Thornswood
             galleryDrop = win.GalleryDrop;
             galleryChosenList = win.GalleryChosenList;
             galleryApprovedList = win.GalleryApprovedList;
+            boxGalleryReason.ItemsSource = new[] { "Inappropriate content", "Harassment or abuse", "Privacy concern", "Copyright", "Other" };
 
             // Same order as the PageXxx constants, and as PageTitles.
             navButtons = new Button[] {
@@ -1070,6 +1049,21 @@ namespace Thornswood
             // staff. A report half written under the account that has just gone
             // is closed rather than sent under the new one.
             if (GalleryReportOpen && !Discord.Linked) CloseGalleryReport();
+            if (galleryAccount != Discord.Ticket)
+            {
+                galleryAccount = Discord.Ticket;
+                galleryWho = null;
+                galleryPending = galleryMine = null;
+                galleryPendingError = "";
+                CloseGalleryReport();
+                galleryChosenPaths.Clear();
+                galleryAlts.Clear();
+                PaintGalleryChosen();
+                if (boxGalleryNote != null) boxGalleryNote.Text = "";
+                if (boxGalleryBy != null) boxGalleryBy.ItemsSource = null;
+                if (galleryApprovedList != null) FillGalleryGrid(galleryApproved, null, "");
+                if (pages != null && pages[PageGallery].IsVisible) BuildGalleryPage();
+            }
             PaintGalleryPage();
             // Staff roles on the Dev row follows who the site calls staff.
             if (btnServerDev != null) PaintServerChip();
@@ -1235,7 +1229,7 @@ namespace Thornswood
             txtPageTitle.Text = PageTitles[i];
             // Play's heading is the picture itself; every other page names
             // itself over a hairline, on the picture blurred and darkened.
-            if (win.PageHead != null) win.PageHead.IsVisible = i != PagePlay;
+            if (win.PageHead != null) win.PageHead.IsVisible = i != PagePlay && i != PageGallery && i != PageNews;
             BackdropDecide();
 
             // Each page is rebuilt as it is opened rather than kept up to date
@@ -1468,7 +1462,16 @@ namespace Thornswood
         {
             if (txtMusic == null) return;
             int v = Math.Max(0, Math.Min(100, cfg.MusicVolume));
-            txtMusic.Text = v == 0 ? "silent" : v + "%";
+            txtMusic.Text = v + "%";
+            SetMusicStatus();
+        }
+
+        static void SetMusicStatus()
+        {
+            if (win?.TxtNowPlaying == null || cfg == null) return;
+            string text = MenuMusic.NowPlaying;
+            win.TxtNowPlaying.Text = text.Length > 0 ? text : cfg.MusicOn ? "Music paused or unavailable" : "Music off";
+            if (sldMusic != null) sldMusic.IsEnabled = cfg.MusicOn;
         }
 
         /// <summary>
@@ -1485,18 +1488,24 @@ namespace Thornswood
         static void StartGallery()
         {
             if (galleryCard == null) return;
+            string requestAccount = Discord.Ticket;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<Gallery.Shot> shots = Gallery.Load();
                 Gallery.Who who = Gallery.AskWho();
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
-                    galleryWho = who;
+                    if (requestAccount == Discord.Ticket && !galleryLoading)
+                        galleryWho = who;
+                    if (galleryApproved != null) Gallery.KeepLoaded(shots, galleryApproved);
+                    if (shots == null) return;
                     galleryApproved = shots;
                     galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
                     if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
                     PaintGalleryPage();
+                    if (!galleryLoading && pages != null && pages[PageGallery].IsVisible)
+                        FillGalleryGrid(galleryApproved, galleryPending, galleryPendingError);
                     if (galleryShots == null) return;
 
                     // The banner stays up first; the first turn brings in the
@@ -1553,14 +1562,33 @@ namespace Thornswood
         /// </summary>
         static void PaintGalleryPage()
         {
-            bool doors = galleryWho != null && galleryWho.Answered;
+            bool doors = galleryWho != null && galleryWho.Answered && galleryWho.Signed && galleryWho.CanSubmit;
+            bool linked = Discord.Linked;
+            if (win != null)
+            {
+                win.GallerySignIn.IsVisible = !linked;
+                win.GalleryUploadPanel.IsVisible = linked;
+            }
+            if (boxGalleryBy != null && linked)
+            {
+                string old = boxGalleryBy.SelectedItem as string;
+                var names = galleryWho?.Credits ?? Array.Empty<string>();
+                if (!ReferenceEquals(boxGalleryBy.ItemsSource, names))
+                {
+                    boxGalleryBy.ItemsSource = names;
+                    boxGalleryBy.SelectedItem = old != null && Array.IndexOf(names, old) >= 0 ? old : names.Length > 0 ? names[0] : null;
+                }
+            }
+            if (boxGalleryBy != null) boxGalleryBy.IsEnabled = linked && doors && !gallerySending;
+            if (boxGalleryNote != null) boxGalleryNote.IsEnabled = linked && doors && !gallerySending;
+            if (galleryChosenList != null) galleryChosenList.IsEnabled = !gallerySending;
             if (btnGallerySend != null)
-                btnGallerySend.IsEnabled = doors && Discord.Linked &&
+                btnGallerySend.IsEnabled = doors && linked && !gallerySending && boxGalleryBy?.SelectedItem is string &&
                     galleryChosenPaths != null && galleryChosenPaths.Count > 0;
             if (btnGalleryChoose != null)
-                btnGalleryChoose.IsEnabled = doors;
+                btnGalleryChoose.IsEnabled = doors && linked && !gallerySending;
             if (galleryDrop != null)
-                galleryDrop.IsEnabled = doors;
+                galleryDrop.IsEnabled = doors && linked && !gallerySending;
         }
 
         /// <summary>
@@ -1570,18 +1598,27 @@ namespace Thornswood
         /// </summary>
         static void BuildGalleryPage()
         {
+            if (galleryLoading) return;
+            galleryLoading = true;
+            string requestAccount = Discord.Ticket;
             PaintGalleryPage();
+            if (btnGalleryRefresh != null) btnGalleryRefresh.IsEnabled = false;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<Gallery.Shot> shots = Gallery.Load();
                 Gallery.Who who = Gallery.AskWho();
                 string pendingBad = "";
                 List<Gallery.Pending> pending = null;
-                // Staff queue is Door / DevAllowed, not who.Answered.
-                bool staff = Discord.Linked && ((Door.Last != null && Door.Last.Dev) || Discord.DevAllowed);
+                List<Gallery.Pending> mine = null;
+                // The site's account reply is the authority for each queue.
+                bool staff = who.Signed && who.Staff && requestAccount != null;
                 if (staff) pending = Gallery.Queue(out pendingBad);
+                else if (who.CanSubmit && requestAccount != null) mine = Gallery.Mine(out pendingBad);
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
+                    galleryLoading = false;
+                    if (btnGalleryRefresh != null) btnGalleryRefresh.IsEnabled = true;
+                    if (requestAccount != Discord.Ticket) { BuildGalleryPage(); return; }
                     galleryWho = who;
                     // A list that could not be read leaves the pictures as
                     // they are rather than hiding Play's card; one that was
@@ -1607,6 +1644,13 @@ namespace Thornswood
                     }
 
                     PaintGalleryPage();
+                    if (Discord.Linked && (!who.Answered || !who.CanSubmit || who.Credits.Length == 0))
+                        SayGallery(!who.Answered ? "Could not check your gallery access. Refresh to try again."
+                            : !who.CanSubmit ? "This account cannot submit gallery media."
+                            : "Credit names unavailable. Refresh to try again.");
+                    galleryPending = pending;
+                    galleryMine = mine;
+                    galleryPendingError = pendingBad;
                     FillGalleryGrid(shots, pending, pendingBad);
                 }));
             });
@@ -1614,31 +1658,36 @@ namespace Thornswood
 
 ﻿
         /// <summary>
-        /// One Gallery grid: approved cards for everyone, plus pending cards for
-        /// staff (Door / DevAllowed) in the same WrapPanel. No separate waiting
-        /// section. Accept and Delete are staff-only; Reject is gone; Report
-        /// stays on approved cards for linked people.
+        /// Approved media for everyone, separate waiting rows for eligible
+        /// accounts, and staff-only moderation.
         /// </summary>
         static void FillGalleryGrid(List<Gallery.Shot> shots, List<Gallery.Pending> pending, string pendingBad)
         {
             if (galleryApprovedList == null) return;
             galleryApprovedList.Children.Clear();
 
-            bool doors = galleryWho != null && galleryWho.Answered;
-            bool staff = GalleryStaff();
+            bool doors = galleryWho != null && galleryWho.Answered && galleryWho.Signed;
+            bool staff = doors && galleryWho.Staff;
             bool anyApproved = shots != null && shots.Count > 0;
             bool anyPending = staff && pending != null && pending.Count > 0;
-            bool any = anyApproved || anyPending;
+            var waiting = win.GalleryWaitingList;
+            var own = win.GalleryMineList;
+            waiting.Children.Clear();
+            own.Children.Clear();
+            win.GalleryWaitingSection.IsVisible = staff;
+            win.GalleryMineSection.IsVisible = !staff && Discord.Linked && galleryMine?.Count > 0;
+            win.TxtGalleryCount.Text = (shots == null ? "Gallery unavailable" : shots.Count + " on the gallery") +
+                (staff ? " · " + (pending?.Count ?? 0) + " waiting" : "");
 
-            if (!string.IsNullOrEmpty(pendingBad) && staff)
+            if (!string.IsNullOrEmpty(pendingBad))
                 SayGallery(pendingBad);
 
             if (txtGalleryApprovedEmpty != null)
             {
-                txtGalleryApprovedEmpty.Text = any
+                txtGalleryApprovedEmpty.Text = anyApproved
                     ? ""
-                    : "Nothing is on the gallery yet.";
-                txtGalleryApprovedEmpty.IsVisible = !any;
+                    : shots == null ? "Could not load the gallery. Refresh to try again." : "Nothing is on the gallery yet.";
+                txtGalleryApprovedEmpty.IsVisible = !anyApproved;
             }
 
             if (anyApproved)
@@ -1647,19 +1696,30 @@ namespace Thornswood
                 {
                     Gallery.Shot shot = shots[i];
                     if (shot == null) continue;
+                    int filter = win.BoxGalleryFilter.SelectedIndex;
+                    bool video = GalleryVideo.IsVideo(shot.Name);
+                    if (filter == 1 && video || filter == 2 && !video) continue;
                     galleryApprovedList.Children.Add(BuildApprovedCard(shot, doors, staff));
                 }
             }
 
-            // Pending only for staff, same grid as approved. Play never sees these.
+            // Pending only for staff. Play never sees these.
             if (anyPending)
             {
                 for (int i = 0; i < pending.Count; i++)
                 {
                     Gallery.Pending item = pending[i];
                     if (item == null || item.Name == null || item.Name.Length == 0) continue;
-                    galleryApprovedList.Children.Add(BuildPendingCard(item));
+                    waiting.Children.Add(BuildPendingCard(item));
                 }
+            }
+            if (staff && !anyPending && string.IsNullOrEmpty(pendingBad)) waiting.Children.Add(GalleryText("Nothing waiting.", "Muted", 12));
+            if (win.GalleryMineSection.IsVisible)
+                foreach (var item in galleryMine) own.Children.Add(BuildMineCard(item));
+            if (anyApproved && galleryApprovedList.Children.Count == 0)
+            {
+                txtGalleryApprovedEmpty.Text = "Nothing matches this filter.";
+                txtGalleryApprovedEmpty.IsVisible = true;
             }
         }
 
@@ -1669,13 +1729,13 @@ namespace Thornswood
             card.Theme = Look("Slab");
             card.Padding = new Thickness(0);
             card.Margin = new Thickness(0, 0, 14, 14);
-            card.Width = 280;
+            card.Width = 250;
             card.ClipToBounds = true;
 
             var stack = new StackPanel();
 
             var frame = new Border();
-            frame.Height = 200;
+            frame.Height = 156;
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
@@ -1686,12 +1746,16 @@ namespace Thornswood
             else
             {
                 var img = new Image();
+                AutomationProperties.SetName(img, shot.Alt.Length > 0 ? shot.Alt : GalleryPictureName(shot.Name, shot.By));
                 img.Stretch = Stretch.UniformToFill;
                 img.HorizontalAlignment = HorizontalAlignment.Stretch;
                 img.VerticalAlignment = VerticalAlignment.Stretch;
                 RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
                 if (shot.Image != null) img.Source = shot.Image;
-                frame.Child = img;
+                var imageButton = new Button { Content = img, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+                AutomationProperties.SetName(imageButton, "Open " + GalleryPictureName(shot.Name, shot.By));
+                imageButton.Click += delegate { if (!string.IsNullOrEmpty(shot.ImageUrl)) Open(shot.ImageUrl); };
+                frame.Child = imageButton;
                 if (shot.Image == null && !string.IsNullOrEmpty(shot.ImageUrl))
                 {
                     ThreadPool.QueueUserWorkItem(delegate
@@ -1710,7 +1774,9 @@ namespace Thornswood
             label.Theme = Look("Body");
             label.TextWrapping = TextWrapping.Wrap;
             string by = (shot.By != null && shot.By.Length > 0) ? shot.By : "";
-            label.Text = by.Length > 0 ? ("By " + by) : "On the gallery";
+            label.Text = by.Length > 0 ? ("By " + by) : "";
+            if (!string.IsNullOrWhiteSpace(shot.Alt))
+                meta.Children.Add(GalleryText(shot.Alt, "Ink", 15));
             meta.Children.Add(label);
 
             if (doors && Discord.Linked && shot.Name != null && shot.Name.Length > 0)
@@ -1791,13 +1857,14 @@ namespace Thornswood
             card.Theme = Look("Slab");
             card.Padding = new Thickness(0);
             card.Margin = new Thickness(0, 0, 14, 14);
-            card.Width = 280;
+            card.Width = 250;
+            card.BorderBrush = Res("Warn");
             card.ClipToBounds = true;
 
             var stack = new StackPanel();
 
             var frame = new Border();
-            frame.Height = 200;
+            frame.Height = 156;
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
@@ -1813,7 +1880,7 @@ namespace Thornswood
                 RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
                 if (item.Image != null) img.Source = item.Image;
                 frame.Child = img;
-                ThreadPool.QueueUserWorkItem(delegate
+                if (item.Image == null) ThreadPool.QueueUserWorkItem(delegate
                 {
                     Bitmap bi = Gallery.FetchPending(holdItem);
                     if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
@@ -1828,8 +1895,10 @@ namespace Thornswood
             label.Theme = Look("Body");
             label.TextWrapping = TextWrapping.Wrap;
             string by = (item.By != null && item.By.Length > 0) ? item.By : "somebody";
-            label.Text = "By " + by + " (waiting)";
+            label.Text = "By " + by;
+            if (!string.IsNullOrWhiteSpace(item.Alt)) meta.Children.Add(GalleryText(item.Alt, "Ink", 15));
             meta.Children.Add(label);
+            meta.Children.Add(GalleryText("Waiting", "Warn", 12));
 
             // Its smaller copies (#3218), which most screens are shown in its
             // place once it is accepted, so staff see them before Accept, and
@@ -1841,16 +1910,15 @@ namespace Thornswood
                 said.Theme = Look("Small");
                 said.TextWrapping = TextWrapping.Wrap;
                 said.Margin = new Thickness(0, 6, 0, 4);
-                said.Text = "Its smaller copies, what most screens show once it is accepted:";
+                said.Text = "Preview sizes";
                 meta.Children.Add(said);
 
-                var strip = new StackPanel();
-                strip.Orientation = Orientation.Horizontal;
+                var strip = new WrapPanel();
                 foreach (int width in copies)
                 {
                     var small = new Border();
-                    small.Width = 120;
-                    small.Height = 68;
+                    small.Width = 100;
+                    small.Height = 56;
                     small.Margin = new Thickness(0, 0, 8, 0);
                     small.Background = Res("Line");
                     small.ClipToBounds = true;
@@ -1912,6 +1980,41 @@ namespace Thornswood
             return card;
         }
 
+        static TextBlock GalleryText(string text, string ink, double size)
+        {
+            return new TextBlock { Text = text, Foreground = Res(ink), FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5) };
+        }
+
+        static Border BuildMineCard(Gallery.Pending item)
+        {
+            var card = new Border { Theme = Look("Slab"), Width = 250, Margin = new Thickness(0, 0, 14, 14), BorderBrush = Res("Warn"), Padding = new Thickness(12) };
+            var content = new StackPanel();
+            content.Children.Add(GalleryText(string.IsNullOrEmpty(item.Alt) ? (GalleryVideo.IsVideo(item.Name) ? "Video" : "Picture") : item.Alt, "Ink", 15));
+            if (!string.IsNullOrEmpty(item.By)) content.Children.Add(GalleryText("By " + item.By, "Muted", 12));
+            if (item.When != DateTime.MinValue) content.Children.Add(GalleryText(item.When.ToString("g"), "Muted", 12));
+            content.Children.Add(GalleryText("Waiting", "Warn", 12));
+            var withdraw = new Button { Theme = Look("Ghost"), Content = "Withdraw" };
+            AutomationProperties.SetName(withdraw, "Withdraw " + GalleryPictureName(item.Name, item.By));
+            withdraw.Click += delegate
+            {
+                if (!Ask.YesNo("Withdraw your submission?", "Thornswood", Ask.Icon.Question, true, "Withdraw", "Keep it")) return;
+                withdraw.IsEnabled = false;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string bad = Gallery.Withdraw(item.Name);
+                    Dispatcher.UIThread.Post(delegate
+                    {
+                        withdraw.IsEnabled = true;
+                        SayGallery(bad.Length == 0 ? "Submission withdrawn." : bad);
+                        if (bad.Length == 0) BuildGalleryPage();
+                    });
+                });
+            };
+            content.Children.Add(withdraw);
+            card.Child = content;
+            return card;
+        }
+
         static void OpenGalleryReport(Gallery.Shot shot)
         {
             if (shot == null || shot.Name == null || shot.Name.Length == 0) return;
@@ -1922,10 +2025,12 @@ namespace Thornswood
             }
 
             galleryReporting = shot;
-            SayGallery("Say what is wrong with " + shot.Name + ". Staff read it; nothing comes off the gallery until one of them takes it off.");
+            SayGallery("Report " + (string.IsNullOrWhiteSpace(shot.Alt) ? GalleryPictureName(shot.Name, shot.By) : shot.Alt));
             if (boxGalleryWhy != null) boxGalleryWhy.Text = "";
+            boxGalleryReason.SelectedIndex = -1;
+            btnGalleryReportSend.IsEnabled = false;
             if (galleryPageReportRow != null) galleryPageReportRow.IsVisible = true;
-            if (boxGalleryWhy != null) boxGalleryWhy.Focus();
+            boxGalleryReason.Focus();
         }
 
         static void CloseGalleryReport()
@@ -1933,7 +2038,8 @@ namespace Thornswood
             galleryReporting = null;
             if (galleryPageReportRow != null) galleryPageReportRow.IsVisible = false;
             if (boxGalleryWhy != null) boxGalleryWhy.Text = "";
-            if (btnGalleryReportSend != null) btnGalleryReportSend.IsEnabled = true;
+            if (boxGalleryReason != null) boxGalleryReason.SelectedIndex = -1;
+            if (btnGalleryReportSend != null) btnGalleryReportSend.IsEnabled = false;
         }
 
         static void SendGalleryReport()
@@ -1942,7 +2048,10 @@ namespace Thornswood
             if (shot == null) { CloseGalleryReport(); return; }
 
             string name = shot.Name;
-            string why = boxGalleryWhy == null ? "" : boxGalleryWhy.Text;
+            string reason = boxGalleryReason.SelectedItem as string;
+            if (string.IsNullOrEmpty(reason)) { SayGallery("Choose a report reason."); return; }
+            string details = boxGalleryWhy?.Text?.Trim();
+            string why = reason + (string.IsNullOrEmpty(details) ? "" : ": " + details);
             if (btnGalleryReportSend != null) btnGalleryReportSend.IsEnabled = false;
             SayGallery("Sending that to staff...");
 
@@ -2135,12 +2244,12 @@ namespace Thornswood
             galleryDrop.AddHandler(DragDrop.DragLeaveEvent, delegate (object s, DragEventArgs e)
             {
                 galleryDrop.BorderBrush = Res("Edge");
-                galleryDrop.Background = new SolidColorBrush(Color.FromArgb(0x8C, 0x0B, 0x0E, 0x0A));
+                galleryDrop.Background = Res("Deep");
             });
             galleryDrop.AddHandler(DragDrop.DropEvent, delegate (object s, DragEventArgs e)
             {
                 galleryDrop.BorderBrush = Res("Edge");
-                galleryDrop.Background = new SolidColorBrush(Color.FromArgb(0x8C, 0x0B, 0x0E, 0x0A));
+                galleryDrop.Background = Res("Deep");
                 IStorageItem[] files = e.DataTransfer == null ? null : e.DataTransfer.TryGetFiles();
                 if (files == null || files.Length == 0) return;
                 GalleryAddChosen(GalleryLocalPaths(files));
@@ -2160,7 +2269,7 @@ namespace Thornswood
             {
                 e.DragEffects = DragDropEffects.Copy;
                 galleryDrop.BorderBrush = Res("Accent");
-                galleryDrop.Background = new SolidColorBrush(Color.FromArgb(0x28, 0xC9, 0xA2, 0x4B));
+                galleryDrop.Background = Res("AccentSoft");
             }
             else e.DragEffects = DragDropEffects.None;
             e.Handled = true;
@@ -2178,7 +2287,9 @@ namespace Thornswood
                 SayGallery("Choose a picture or video to send first.");
                 return;
             }
+            string account = Discord.Ticket;
             string[] paths = galleryChosenPaths.ToArray();
+            if (!(boxGalleryBy.SelectedItem is string by)) { SayGallery("Choose a credit name."); return; }
             // Every file needs its own description before anything goes (#4575).
             string[] alts = new string[paths.Length];
             for (int i = 0; i < paths.Length; i++)
@@ -2192,9 +2303,9 @@ namespace Thornswood
                     return;
                 }
             }
-            string by = boxGalleryBy == null ? "" : boxGalleryBy.Text;
             string note = boxGalleryNote == null ? "" : boxGalleryNote.Text;
-            if (btnGallerySend != null) btnGallerySend.IsEnabled = false;
+            gallerySending = true;
+            PaintGalleryPage();
             SayGallery(paths.Length == 1
                 ? "Sending that to thornswood.net..."
                 : ("Sending " + paths.Length + " files to thornswood.net..."));
@@ -2207,7 +2318,8 @@ namespace Thornswood
                 for (int i = 0; i < paths.Length; i++)
                 {
                     string copyBad;
-                    string bad = Gallery.Submit(paths[i], by, note, alts[i], out copyBad);
+                    if (Discord.Ticket != account) break;
+                    string bad = Gallery.Submit(paths[i], by, note, alts[i], out copyBad, account);
                     if (bad.Length == 0) ok++;
                     else if (firstBad.Length == 0) firstBad = Path.GetFileName(paths[i]) + ": " + bad;
                     if (copyBad.Length > 0 && firstCopy.Length == 0) firstCopy = copyBad;
@@ -2216,6 +2328,8 @@ namespace Thornswood
                 string copyNote = firstCopy.Length > 0 ? " " + firstCopy : "";
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
+                    gallerySending = false;
+                    if (Discord.Ticket != account) { PaintGalleryPage(); return; }
                     if (ok == paths.Length)
                     {
                         galleryChosenPaths.Clear();
@@ -2265,6 +2379,7 @@ namespace Thornswood
 
         static void GalleryDeletePending(string name)
         {
+            if (!Ask.YesNo("Delete this waiting submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
             SayGallery("Deleting " + name + "...");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2284,6 +2399,7 @@ namespace Thornswood
 
         static void GalleryTakeDown(string name)
         {
+            if (!Ask.YesNo("Delete this gallery submission?", "Thornswood", Ask.Icon.Warning, true, "Delete", "Keep it")) return;
             SayGallery("Taking " + name + " down...");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2500,7 +2616,7 @@ namespace Thornswood
                 var big = win.Emblem;
                 if (big != null) { big.Source = emblem; big.IsVisible = true; }
                 var small = win.EmblemSmall;
-                if (small != null) { small.Source = emblem; small.IsVisible = true; }
+                if (small != null) { small.Source = Art.RailLogo(); small.IsVisible = true; }
             }
             else
             {
@@ -2590,6 +2706,7 @@ namespace Thornswood
             if (chkMusic != null) chkMusic.Click += delegate
             {
                 cfg.MusicOn = chkMusic.IsChecked == true;
+                SetMusicStatus();
                 cfg.Save(Paths.CfgFile);
                 MusicDecide();
             };
@@ -2619,7 +2736,7 @@ namespace Thornswood
                 {
                     bool r = Ask.YesNo(
                         "Remove the dev build?\n\nThis launcher and its folder go. The main build, the game and your characters on the dev server are not touched.",
-                        "Thornswood Dev", Ask.Icon.Question);
+                        "Thornswood Dev", Ask.Icon.Question, yes: "Remove Dev", no: "Keep Dev");
                     if (!r) return;
                     try { Log(DevBuild.RemoveSelf()); }
                     catch (Exception ex) { Log("Could not remove the dev build: " + Failure.Say("Shell, removing the dev build", ex)); return; }
@@ -2643,14 +2760,14 @@ namespace Thornswood
                 bool r = Ask.YesNo(
                     "Close Skyrim now?\n\nAnything since your last save in that session is lost, and on a shared world "
                     + "the others will see you vanish.",
-                    "Thornswood", Ask.Icon.Warning);
+                    "Thornswood", Ask.Icon.Warning, yes: "Quit Skyrim", no: "Keep playing");
                 if (!r) return;
 
                 Begin(QuitGameNow());
             };
             chkCrashSnapshots.Click += delegate
             {
-                // #2626: off unless the person turns it on. Crash Logger's own
+                // R185: on by default, with the person's saved choice retained. Crash Logger's own
                 // switch follows at the next Play (CrashDump.Apply).
                 cfg.CrashSnapshots = chkCrashSnapshots.IsChecked == true;
                 try { cfg.Save(Paths.CfgFile); } catch (Exception ex) { Swallow.Note("Shell.Wire, cfg save", ex); }
@@ -2688,6 +2805,11 @@ namespace Thornswood
             // Gallery page (#731): upload, refresh, report send/cancel.
             WireGalleryDrop();
             if (btnGalleryChoose != null) btnGalleryChoose.Click += delegate { GalleryChooseFile(); };
+            win.BtnGalleryConnect.Click += delegate { ConnectDiscord(); };
+            boxGalleryBy.SelectionChanged += delegate { PaintGalleryPage(); };
+            boxGalleryReason.SelectionChanged += delegate { btnGalleryReportSend.IsEnabled = boxGalleryReason.SelectedIndex >= 0; };
+            win.BoxGalleryFilter.SelectionChanged += delegate { FillGalleryGrid(galleryApproved, galleryPending, galleryPendingError); };
+            win.BtnNewsRead.Click += delegate { MarkNewsRead(); };
             if (btnGallerySend != null) btnGallerySend.Click += delegate { GallerySendChosen(); };
             if (btnGalleryRefresh != null) btnGalleryRefresh.Click += delegate { BuildGalleryPage(); };
             if (btnGalleryReportCancel != null) btnGalleryReportCancel.Click += delegate { CloseGalleryReport(); };
@@ -2718,7 +2840,7 @@ namespace Thornswood
                 bool r = Ask.YesNo(
                     "This throws away the pictures Windows has remembered for the shortcut and redraws them.\n\n" +
                     "The desktop and taskbar will blink once while Explorer restarts. Nothing is lost.\n\nGo ahead?",
-                    "Thornswood", Ask.Icon.Question);
+                    "Thornswood", Ask.Icon.Question, yes: "Refresh icons", no: "Not now");
                 if (!r) return;
 
                 btnIcons.IsEnabled = false;
@@ -2763,7 +2885,7 @@ namespace Thornswood
                 {
                     bool r = Ask.YesNo(
                         "Skyrim is still running. Quit the game first, otherwise this session's saves end up in the wrong folder.\n\nClose the launcher anyway?",
-                        "Thornswood", Ask.Icon.Warning);
+                        "Thornswood", Ask.Icon.Warning, yes: "Close launcher", no: "Keep open");
                     if (!r) { e.Cancel = true; return; }
                 }
                 if (timer != null) timer.Stop();
@@ -2777,6 +2899,7 @@ namespace Thornswood
             timer.Interval = TimeSpan.FromSeconds(2);
             timer.Tick += delegate
             {
+                SetMusicStatus();
                 // Every fifteenth two second tick, so the Server page has a
                 // history to draw rather than one lonely bar.
                 if (++pingTicks >= 15) { pingTicks = 0; StartPing(); }
@@ -3027,19 +3150,7 @@ namespace Thornswood
                 if (c.Name == Checks.SteamRow) steamShown = c.Ok;
             }
 
-            if (statusList != null)
-            {
-                // Positional: Checks.All is the one thing that decides how many
-                // rows there are, so a change in their number, not just their
-                // values, is the only thing that rebuilds.
-                if (statusList.Children.Count != checks.Count)
-                {
-                    statusList.Children.Clear();
-                    for (int i = 0; i < checks.Count; i++) statusList.Children.Add(StatusRow());
-                }
-                for (int i = 0; i < checks.Count; i++)
-                    FillStatusRow(statusList.Children[i] as Border, checks[i]);
-            }
+            DrawDiagnosticChecks(checks);
 
             readyCount = checks.Count;
             UpdateReadySummary(blocking);
@@ -3162,7 +3273,12 @@ namespace Thornswood
             }
 
             bool working = playBar.Active;
-            btnPlay.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;
+            btnPlay.IsEnabled = termsAccepted && all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;
+            if (win.BtnReviewTerms != null)
+            {
+                win.BtnReviewTerms.IsVisible = !termsAccepted && !playing && !termsChecking;
+                win.BtnReviewTerms.IsEnabled = !termsChecking;
+            }
             if (!working) HidePlayFill();
             // Only worth offering while there is something to quit, and it is
             // the one control on this page that stays live during a session.
@@ -3177,7 +3293,12 @@ namespace Thornswood
             // progress bar, and says what is going on and how much is left.
             // ShellProgress.cs paints the fill; this keeps the words when
             // anything else redraws the button in the meantime.
-            if (working && !playing)
+            if (!termsAccepted && !playing)
+            {
+                btnPlay.Content = "PLAY";
+                ToolTip.SetTip(btnPlay, termsChecking ? "Checking terms" : "Terms not accepted");
+            }
+            else if (working && !playing)
             {
                 btnPlay.Content = PlayBarCaption(playBar.Text);
                 ToolTip.SetTip(btnPlay, "Play comes back when this is done.");
@@ -3244,6 +3365,39 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Keep the healthy checklist folded unless its reader opens it.
+        /// </summary>
+        static void DrawDiagnosticChecks(List<Check> checks)
+        {
+            if (statusList == null) return;
+            bool everyCheckPasses = checks.TrueForAll(c => c.Ok);
+            win.BtnFoldChecks.IsVisible = everyCheckPasses && showChecks;
+            if (everyCheckPasses && !showChecks)
+            {
+                if (statusList.Children.Count != 1 || statusList.Children[0].Tag as string != "folded")
+                {
+                    statusList.Children.Clear();
+                    Border folded = StatusRow(); folded.Tag = "folded";
+                    statusList.Children.Add(folded);
+                    var row = (Grid)folded.Child;
+                    var more = (Button)row.Children[3];
+                    more.Content = "Show them"; more.IsVisible = true;
+                    more.Click += delegate { showChecks = true; DrawStatus(); };
+                }
+                var line = (Grid)((Border)statusList.Children[0]).Child;
+                ((Ellipse)line.Children[0]).Fill = Res("Ok");
+                ((TextBlock)line.Children[1]).Text = "All " + checks.Count + " checks pass";
+                return;
+            }
+            if (statusList.Children.Count != checks.Count || (statusList.Children.Count > 0 && statusList.Children[0].Tag as string == "folded"))
+            {
+                statusList.Children.Clear();
+                for (int i = 0; i < checks.Count; i++) statusList.Children.Add(StatusRow());
+            }
+            for (int i = 0; i < checks.Count; i++) FillStatusRow((Border)statusList.Children[i], checks[i]);
+        }
+
+        /// <summary>
         /// One empty checklist row for the Ready to launch list on Diagnostics.
         /// Built once and then filled by FillStatusRow, so the list is not torn
         /// down and rebuilt on every pass (#607). The shape is a Border holding
@@ -3255,14 +3409,15 @@ namespace Thornswood
             row.Margin = new Thickness(0, 0, 0, 1);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var back = new Border();
             back.Background = Res("Card");
             back.BorderBrush = Res("Line");
             back.BorderThickness = new Thickness(1);
-            back.Padding = new Thickness(15, 11, 15, 11);
-            back.Margin = new Thickness(0, 0, 0, 7);
+            back.Padding = new Thickness(14, 7);
+            back.Margin = new Thickness(0, 0, 0, 5);
 
             var dot = new Ellipse();
             dot.Width = 7; dot.Height = 7;
@@ -3278,7 +3433,21 @@ namespace Thornswood
             var t2 = new TextBlock();
             t2.FontSize = 11.5;
             t2.VerticalAlignment = VerticalAlignment.Center;
+            t2.TextWrapping = TextWrapping.Wrap;
+            t2.TextAlignment = TextAlignment.Right;
             Grid.SetColumn(t2, 2); row.Children.Add(t2);
+
+            var action = new Button { Content = "Fix", Theme = Look("Solid"), Padding = new Thickness(8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+            Grid.SetColumn(action, 3); row.Children.Add(action);
+            action.Click += delegate
+            {
+                var selected = action.Tag as Check;
+                if (selected == null || selected.Ok) return;
+                if (selected.Name == Checks.SteamRow) OpenSteam();
+                else if (selected.Name == "Game build") RunDowngrade();
+                else if (selected.Name == "Mods" || selected.Name == "Address Library") OpenCollection();
+                else RunFix(false);
+            };
 
             back.Child = row;
             return back;
@@ -3298,6 +3467,13 @@ namespace Thornswood
             var dot = row.Children[0] as Ellipse;
             var t1 = row.Children[1] as TextBlock;
             var t2 = row.Children[2] as TextBlock;
+            var action = row.Children[3] as Button;
+            if (action != null)
+            {
+                action.Tag = c;
+                action.IsVisible = !c.Ok;
+                action.Content = c.Name == Checks.SteamRow ? "Open Steam" : c.Name == "Game build" ? "Downgrade" : c.Name == "Mods" || c.Name == "Address Library" ? "Open collection" : "Fix";
+            }
 
             IBrush wantDot = Res(c.Ok ? "Ok" : c.Advisory ? "Warn" : "Bad");
             if (dot != null && !ReferenceEquals(dot.Fill, wantDot)) dot.Fill = wantDot;
@@ -3463,7 +3639,7 @@ namespace Thornswood
                 (Paths.Collection ? "makes Thornswood's own game folder from those files. " : "puts the files into Thornswood's own game folder. ") +
                 "Your Steam copy of Skyrim is not changed and can stay on any build.\n\n" +
                 "Do not type or click while Steam's window is in front, or the keys go to the wrong place.",
-                "Thornswood", Ask.Icon.Question);
+                "Thornswood", Ask.Icon.Question, yes: "Downgrade", no: "Not now");
             if (!r) { Log("Left Skyrim on the build it is on."); return; }
             btnDowngrade.IsEnabled = false;
             btnDowngrade.Content = "Working...";
@@ -3586,9 +3762,9 @@ namespace Thornswood
                 && string.Equals(t.Name, cfg.Theme, StringComparison.OrdinalIgnoreCase);
 
             var sw = new Border();
-            sw.Width = 15; sw.Height = 15;
+            sw.Width = 18; sw.Height = 18;
             sw.CornerRadius = new CornerRadius(2);
-            sw.Background = new SolidColorBrush(Color.Parse(t.Swatch));
+            sw.Background = new SolidColorBrush(Color.Parse(t.Colors["Accent"]));
             sw.Margin = new Thickness(0, 0, 10, 0);
             sw.VerticalAlignment = VerticalAlignment.Center;
 
@@ -3605,12 +3781,12 @@ namespace Thornswood
             var b = new Button();
             b.Content = sp;
             AutomationProperties.SetName(b, t.Name + " theme" + (on ? ", in use" : ""));
-            b.Theme = Look("Ghost");
+            b.Theme = Look("ThemeSwatch");
             b.Margin = new Thickness(0, 0, 9, 9);
-            b.Padding = new Thickness(12, 9, 16, 9);
-            b.MinWidth = 148;
+            b.Padding = new Thickness(12, 9);
+            b.MinWidth = 132;
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            if (on) b.Background = Res("CardHover");
+            if (on) { b.Background = Res("AccentSoft"); b.BorderBrush = Res("Accent"); }
             b.Click += delegate
             {
                 diyPanelOpen = false;
@@ -3636,14 +3812,14 @@ namespace Thornswood
                 swatchHex = Themes.Custom(null, false).Swatch;
 
             var sw = new Border();
-            sw.Width = 15; sw.Height = 15;
+            sw.Width = 18; sw.Height = 18;
             sw.CornerRadius = new CornerRadius(2);
             sw.Background = new SolidColorBrush(Color.Parse(swatchHex));
             sw.Margin = new Thickness(0, 0, 10, 0);
             sw.VerticalAlignment = VerticalAlignment.Center;
 
             var label = new TextBlock();
-            label.Text = "DIY";
+            label.Text = "Your own";
             label.VerticalAlignment = VerticalAlignment.Center;
             label.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 
@@ -3655,12 +3831,12 @@ namespace Thornswood
             var b = new Button();
             b.Content = sp;
             AutomationProperties.SetName(b, on ? "Make your own theme, in use" : "Make your own theme");
-            b.Theme = Look("Ghost");
+            b.Theme = Look("ThemeSwatch");
             b.Margin = new Thickness(0, 0, 9, 9);
-            b.Padding = new Thickness(12, 9, 16, 9);
-            b.MinWidth = 148;
+            b.Padding = new Thickness(12, 9);
+            b.MinWidth = 132;
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            if (on) b.Background = Res("CardHover");
+            if (on) { b.Background = Res("AccentSoft"); b.BorderBrush = Res("Accent"); }
             b.Click += delegate
             {
                 diyPanelOpen = true;
@@ -4058,31 +4234,9 @@ namespace Thornswood
             // what happens: unless Lock resolution is ticked, pressing Play
             // sets the game to whatever the screen is running at. Lock is what
             // pins a resolution, not typing one.
-            boxResolution.Text = res == null ? "" : res;
-
-            string scr = screen == null ? null
-                       : screen + (screen.Hz > 0 ? " at " + screen.Hz + " Hz" : "");
-            string note;
-
-            if (cfg.LockResolution)
-            {
-                note = string.IsNullOrEmpty(res)
-                     ? "Locked, but nothing is set, so the game keeps whatever it had. Type a resolution like 1920x1080."
-                     : "Locked to " + res + ", and it stays there whatever screen you are on.";
-                if (scr != null && !string.IsNullOrEmpty(res) &&
-                    !string.Equals(res, screen.ToString(), StringComparison.OrdinalIgnoreCase))
-                    note += "  This screen is " + scr + ", which is fine if you meant it.";
-            }
-            else
-            {
-                note = "This follows your screen. Pressing Play sets the game to whatever it is "
-                     + "running at, so moving to another monitor sorts itself out.";
-                if (scr != null) note += "  Right now that is " + scr + ".";
-                note += "  Tick Lock resolution below to keep one of your own instead.";
-            }
-            note += "  Frame limit is in frames per second.";
-            txtDisplayNote.Text = note;
-            boxFrameLimit.Text = Display.GetInt("FramerateLimit", 0).ToString();
+            FillDisplayChoices(res, Display.GetInt("FramerateLimit", 0));
+            string scr = screen == null ? "" : " Current screen: " + screen + (screen.Hz > 0 ? " at " + screen.Hz + " Hz." : ".");
+            txtDisplayNote.Text = (cfg.LockResolution ? "Resolution locked." : "Resolution follows your screen.") + scr;
             chkVSync.IsChecked = Display.GetBool("EnableVSync", true);
             chkLockRes.IsChecked = cfg.LockResolution;
         }
@@ -4092,9 +4246,7 @@ namespace Thornswood
         {
             if (txtCrashFolder == null) return;
             string chosen = (cfg.CrashSnapshotFolder ?? "").Trim();
-            txtCrashFolder.Text = chosen.Length > 0
-                ? "Saved in " + chosen + "."
-                : "Saved beside the crash logs, in " + CrashDump.Folder + ", until you choose a folder.";
+            txtCrashFolder.Text = "Folder: " + (chosen.Length > 0 ? chosen : CrashDump.Folder);
         }
 
         /// <summary>Where crash snapshots go: a folder the person chooses (#2626).</summary>
@@ -4135,9 +4287,8 @@ namespace Thornswood
             bool r = Ask.YesNo(
                 "The game crashed, and a full crash snapshot was saved:\n\n" + snapshot + "\n" + CrashDump.Size(size) +
                 "\n\nIt is only needed if somebody is going to look into this crash. Keep it?\n\n" +
-                "Yes keeps it until staff mark this crash looked at on the sessions page; the launcher deletes it at a Play after that. " +
-                "Two are kept at most, so a third crash replaces the oldest. No deletes it now.",
-                "Thornswood", Ask.Icon.Question);
+                "Keep snapshot saves it until staff mark this crash looked at, with two kept at most. Delete snapshot removes it now.",
+                "Thornswood", Ask.Icon.Question, yes: "Keep snapshot", no: "Delete snapshot");
             if (r)
             {
                 // Only now are older ones tidied, so a No below never leaves
@@ -4169,7 +4320,8 @@ namespace Thornswood
                 return;
             }
 
-            string res = boxResolution.Text.Trim();
+            string res = boxResolution.SelectedItem as string ?? "";
+            if (res == "Auto") { res = ""; chkLockRes.IsChecked = false; cfg.LockResolution = false; cfg.Save(Paths.CfgFile); }
             if (res.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(res, @"^\d{3,5}x\d{3,5}$"))
             {
                 Log("Resolution has to look like 1920x1080, or be left blank.");
@@ -4182,7 +4334,7 @@ namespace Thornswood
             var lines = new List<KeyValuePair<string, string>>();
             if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
             int fps;
-            if (int.TryParse(boxFrameLimit.Text.Trim(), out fps) && fps > 0)
+            if (int.TryParse(boxFrameLimit.SelectedItem as string ?? "0", out fps) && fps >= 0)
             {
                 lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
                 lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
@@ -4482,7 +4634,7 @@ namespace Thornswood
                         bool r = Ask.YesNo(
                             "Your roles allow the dev build. Switch to it?\n\nThis install goes over to the dev channel: the launcher and its game files come from dev's newest release on GitHub, " +
                             "and it joins the dev server. The Server card switches it back to Main the same way.",
-                            "Thornswood", Ask.Icon.Question);
+                            "Thornswood", Ask.Icon.Question, yes: "Switch to Dev", no: "Stay on Main");
                         if (!r) return;
                         SwitchChannel("dev");
                     }
@@ -4508,7 +4660,7 @@ namespace Thornswood
             }
             bool r = Ask.YesNo(
                 "Switch back to the main build?\n\nThis install goes over to the main channel: the launcher and its game files come from main's newest release on GitHub, and it joins the live server.",
-                "Thornswood", Ask.Icon.Question);
+                "Thornswood", Ask.Icon.Question, yes: "Switch to Main", no: "Stay on Dev");
             if (!r) return;
             SwitchChannel("main");
         }
@@ -4673,30 +4825,22 @@ namespace Thornswood
 
             stays.AppendLine("    Windows' own Skyrim settings and saves");
 
-            bool r1 = Ask.YesNo(
-                "This removes:\n\n" + goes +
-                "\nThis is left alone:\n\n" + stays +
-                "\nWindows\u2019 Skyrim settings and saves folders are pointed back at your own copy " +
-                "first. If that fails, nothing is deleted.\n\nContinue?",
-                "Uninstall Thornswood", Ask.Icon.Warning);
-            if (!r1) return;
-
-            // Built from what is actually about to happen rather than from
-            // four hand written sentences, which is how one of them came to
-            // talk about deleting mods on an install where it deletes none.
             string mods = Paths.Collection
                 ? (dropMods ? "Thornswood's files come out of your Skyrim"
                             : "Thornswood's files stay in your Skyrim")
                 : (dropMods ? "The mods go" : "The mods stay where they are");
-            bool r2 = Ask.YesNo(
-                "Last check. " + mods + ". Your characters and settings stay with your Discord account on thornswood.net, " +
+            bool uninstall = Ask.YesNo(
+                "Uninstall Thornswood?\n\n" + mods + ".\n\nThis removes:\n" + goes +
+                "\nThis is left alone:\n" + stays +
+                "\nYour Skyrim settings and saves folders are restored first. If that fails, nothing is deleted.\n\n" +
+                "Your characters and settings stay with your Discord account on thornswood.net, " +
                 "so connecting Discord on a reinstall, or on another PC, brings them back." +
                 (Paths.Collection
                    ? "\n\nThe collection itself is Vortex's. Purge Mods there when you want it gone."
                    : "") +
                 "\n\nThe launcher closes as it finishes.",
-                "Uninstall Thornswood", Ask.Icon.Warning);
-            if (!r2) return;
+                "Uninstall Thornswood", Ask.Icon.Warning, noIsDefault: true, yes: "Uninstall", no: "Keep Thornswood");
+            if (!uninstall) return;
 
             btnUninstall.IsEnabled = false;
             string[] rest;

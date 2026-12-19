@@ -191,8 +191,8 @@
     <!-- A rail item: an icon over a word, in a 92 wide rail (round seven). -->
     <ControlTheme x:Key="Nav" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-      <Setter Property="Height" Value="62"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Height" Value="66"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -213,7 +213,7 @@
       <Style Selector="^:pointerover /template/ Border#plate"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
       <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
       <!-- The page that is open: Shell.ShowPage sets its button's Tag to on. -->
-      <Style Selector="^[Tag=on] /template/ Border#plate"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/></Style>
+      <Style Selector="^[Tag=on] /template/ Border#plate"><Setter Property="Background" Value="{DynamicResource CardHover}"/></Style>
       <Style Selector="^[Tag=on] /template/ Rectangle#bar"><Setter Property="Fill" Value="{DynamicResource Accent}"/></Style>
       <Style Selector="^[Tag=on]">
         <Setter Property="Foreground" Value="{DynamicResource GoldHi}"/>
@@ -245,6 +245,41 @@
           <Grid>
             <Border Name="b" Background="{TemplateBinding Background}"
                     BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="2">
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+            </Border>
+            <Rectangle Name="ring" RadiusX="2" RadiusY="2" Margin="3" IsVisible="False" IsHitTestVisible="False"
+                       Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#b">
+        <Setter Property="Background" Value="{DynamicResource CardHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      </Style>
+      <!-- Keyboard focus is the dashed ring in Ink (#4725), inside the
+           edge. Until then it lit the accent edge, the same edge hover
+           gives (#602), so it could not be told from hover. -->
+      <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="ThemeSwatch" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hair}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="15,8"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid>
+            <Border Name="b" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="5">
               <ContentPresenter Name="PART_ContentPresenter"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -437,7 +472,8 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border Height="3" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
+            <Border Height="7" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
+            <ProgressBar Name="volumeFill" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value}" Height="7" MinHeight="0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" Background="Transparent" IsHitTestVisible="False"/>
             <Track Name="PART_Track"
                    Minimum="{TemplateBinding Minimum}"
                    Maximum="{TemplateBinding Maximum}"
@@ -448,7 +484,7 @@
                 <RepeatButton Name="PART_DecreaseButton" Focusable="False">
                   <RepeatButton.Template>
                     <ControlTemplate>
-                      <Border Height="3" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Accent}"/>
+                      <Border Height="22" Background="Transparent"/>
                     </ControlTemplate>
                   </RepeatButton.Template>
                 </RepeatButton>
@@ -462,10 +498,10 @@
                   </RepeatButton.Template>
                 </RepeatButton>
               </Track.IncreaseButton>
-              <Thumb Width="14" Height="14" Focusable="False">
+              <Thumb Width="17" Height="17" Focusable="False">
                 <Thumb.Template>
                   <ControlTemplate>
-                    <Ellipse Fill="{DynamicResource Ink}" Stroke="{DynamicResource Accent}" StrokeThickness="1.5"/>
+                    <Ellipse Fill="{DynamicResource Accent}" Stroke="{DynamicResource Accent}" StrokeThickness="1.5"/>
                   </ControlTemplate>
                 </Thumb.Template>
               </Thumb>
@@ -518,6 +554,27 @@
            the box edge in the accent (#602), the edge a ticked box already
            has, so focus on a ticked box showed nothing. -->
       <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="SettingSwitch" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="40,*" Background="Transparent">
+            <Border Name="track" Width="36" Height="21" CornerRadius="11" BorderThickness="1" BorderBrush="{DynamicResource Hair}" Background="{DynamicResource CardHover}" VerticalAlignment="Center" HorizontalAlignment="Left">
+              <Ellipse Name="knob" Width="15" Height="15" Fill="{DynamicResource Muted}" HorizontalAlignment="Left" Margin="2"/>
+            </Border>
+            <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" Margin="7,0,0,0"/>
+            <Rectangle Name="focus" Grid.ColumnSpan="2" Margin="-4,-3" RadiusX="3" RadiusY="3" IsVisible="False" IsHitTestVisible="False" Stroke="{DynamicResource Ink}" StrokeDashArray="2,2"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:checked /template/ Border#track"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
+      <Style Selector="^:checked /template/ Ellipse#knob"><Setter Property="Fill" Value="{DynamicResource Accent}"/><Setter Property="HorizontalAlignment" Value="Right"/></Style>
+      <Style Selector="^:focus-visible /template/ Rectangle#focus"><Setter Property="IsVisible" Value="True"/></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.55"/></Style>
     </ControlTheme>
 
     <!-- A card: glass over the picture, a hairline edge (round seven). -->
@@ -690,25 +747,26 @@
 
       <Grid x:Name="LookBody">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="92"/>
+          <ColumnDefinition Width="100"/>
           <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- ================= rail =================
              The logo, the pages as an icon over a word, the Discord account,
              Settings with a gear, and the version lines (round seven). -->
-        <Border Grid.Column="0" Background="{DynamicResource Shade}" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource RailGlass}" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,1,0">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,12">
               <!-- The Discord account: the picture, and behind it the name,
                    Connect, Reconnect and Sign out (Shell.RefreshDiscord). -->
               <Button x:Name="BtnDiscordMenu" Theme="{StaticResource Bare}" HorizontalAlignment="Center" Margin="0,0,0,8"
                       AutomationProperties.Name="Discord account" ToolTip.Tip="Discord account">
-                <Grid Width="44" Height="44">
-                  <Ellipse x:Name="DiscordAvatar" Width="42" Height="42" Fill="{DynamicResource Line}"
+                <Grid Width="47" Height="47">
+                  <Ellipse x:Name="DiscordAvatar" Width="45" Height="45" Fill="{DynamicResource Line}"
                            Stroke="{DynamicResource Gold}" StrokeThickness="1"/>
                   <TextBlock x:Name="TxtDiscordInitial" FontFamily="Constantia, Georgia" FontSize="17" Foreground="{DynamicResource Ink}"
                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Ellipse Width="9" Height="9" Fill="{DynamicResource Faint}" Stroke="{DynamicResource Deep}" StrokeThickness="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="DiscordLinkDot"/>
                 </Grid>
               </Button>
               <Popup x:Name="DiscordPopup" Placement="RightEdgeAlignedBottom" PlacementTarget="{Binding #BtnDiscordMenu}"
@@ -734,7 +792,7 @@
               </Popup>
               <tw:NavButton x:Name="NavSettings" Theme="{StaticResource Nav}" AutomationProperties.Name="Settings">
                 <StackPanel>
-                  <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                  <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                         Data="M 12.68,5.65 L 14.53,5.93 14.53,9.07 12.68,9.35 12.47,9.86 13.58,11.36 11.36,13.58 9.86,12.47 9.35,12.68 9.07,14.53 5.93,14.53 5.65,12.68 5.14,12.47 3.64,13.58 1.42,11.36 2.53,9.86 2.32,9.35 0.47,9.07 0.47,5.93 2.32,5.65 2.53,5.14 1.42,3.64 3.64,1.42 5.14,2.53 5.65,2.32 5.93,0.47 9.07,0.47 9.35,2.32 9.86,2.53 11.36,1.42 13.58,3.64 12.47,5.14 Z M 9.8,7.5 A 2.3,2.3 0 1 1 5.2,7.5 A 2.3,2.3 0 1 1 9.8,7.5 Z"
                         Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2"/>
                   <TextBlock Text="Settings" HorizontalAlignment="Center" Margin="0,5,0,0"/>
@@ -756,7 +814,7 @@
               <StackPanel Margin="0,14,0,10">
                 <!-- The logo, and under it Dev on the dev build only. -->
                 <StackPanel HorizontalAlignment="Center" Margin="0,0,0,16">
-                  <Image x:Name="EmblemSmall" Width="58" Height="58" HorizontalAlignment="Center"
+                  <Image x:Name="EmblemSmall" Width="64" Height="64" HorizontalAlignment="Center"
                          RenderOptions.BitmapInterpolationMode="HighQuality" IsVisible="False"/>
                   <TextBlock x:Name="TxtBrandSmall" Text="Dev" FontFamily="Constantia, Georgia" FontSize="13"
                              FontFeatures="+smcp" TextAlignment="Center" IsVisible="False"
@@ -764,14 +822,14 @@
                 </StackPanel>
                 <tw:NavButton x:Name="NavPlay" Theme="{StaticResource Nav}" AutomationProperties.Name="Play">
                   <StackPanel>
-                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                    <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                           Data="M 3,1.5 L 13.5,7.5 L 3,13.5 Z" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3"/>
                     <TextBlock Text="Play" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                   </StackPanel>
                 </tw:NavButton>
                 <tw:NavButton x:Name="NavGallery" Theme="{StaticResource Nav}" AutomationProperties.Name="Gallery">
                   <StackPanel>
-                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                    <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                           Data="M 1.5,2.5 H 13.5 V 12.5 H 1.5 Z M 1.5,10.5 L 5.5,6.5 L 8.5,9.5 L 10.5,7.5 L 13.5,10.5 M 10.2,4.6 A 0.9,0.9 0 1 1 10.21,4.6"
                           Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3"/>
                     <TextBlock Text="Gallery" HorizontalAlignment="Center" Margin="0,5,0,0"/>
@@ -779,14 +837,14 @@
                 </tw:NavButton>
                 <tw:NavButton x:Name="NavNews" Theme="{StaticResource Nav}" AutomationProperties.Name="News">
                   <StackPanel>
-                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                    <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                           Data="M 2.5,1.5 H 12.5 V 13.5 H 2.5 Z M 4.5,4.5 H 10.5 M 4.5,7 H 10.5 M 4.5,9.5 H 8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3"/>
                     <TextBlock Text="News" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                   </StackPanel>
                 </tw:NavButton>
                 <tw:NavButton x:Name="NavDiag" Theme="{StaticResource Nav}" AutomationProperties.Name="Diagnostics">
                   <StackPanel>
-                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                    <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                           Data="M 1,8 H 4.2 L 6,3.4 L 9,12.6 L 10.8,8 H 14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3"/>
                     <TextBlock Text="Diagnostics" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                   </StackPanel>
@@ -795,7 +853,7 @@
                      In the game it is F7; the launcher keeps no third copy. -->
                 <Button x:Name="NavHelp" Theme="{StaticResource Nav}" ToolTip.Tip="Opens the help on the site" AutomationProperties.Name="Help, opens the help on the site">
                   <StackPanel>
-                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center"
+                    <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center"
                           Data="M 7.5,0.8 A 6.7,6.7 0 1 1 7.49,0.8 M 5.4,5.6 A 2.2,2.2 0 1 1 7.5,8.3 L 7.5,9.6 M 7.5,11.4 L 7.5,12"
                           Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3"/>
                     <TextBlock Text="Help" HorizontalAlignment="Center" Margin="0,5,0,0"/>
@@ -1034,6 +1092,7 @@
               <!-- Why Play is held, in the same words as its hover. -->
               <TextBlock x:Name="TxtPlayWhy" Theme="{StaticResource Small}" Foreground="{DynamicResource Ink}"
                          TextAlignment="Center" TextWrapping="Wrap" IsVisible="False" Margin="6,0"/>
+              <Button x:Name="BtnReviewTerms" Theme="{StaticResource Ghost}" Content="Review terms" HorizontalAlignment="Center" IsVisible="False"/>
               <Button x:Name="BtnQuitGame" Theme="{StaticResource Ghost}" Content="Quit Skyrim" HorizontalAlignment="Center" IsVisible="False"/>
               <!-- The moving picture loops for as long as Play is up, so it
                    can be paused (#4133, WCAG 2.2.2): Pause, which reads Play
@@ -1048,29 +1107,50 @@
           <!-- ================ NEWS ================ -->
           <Grid x:Name="PageNews" IsVisible="False">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel x:Name="NewsList" Margin="36,30,36,30" MaxWidth="840" HorizontalAlignment="Left"/>
+              <StackPanel Margin="36,30,36,30" MaxWidth="940" HorizontalAlignment="Stretch">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Text="News" FontFamily="Constantia, Georgia" FontSize="30" Foreground="{DynamicResource Ink}"/>
+                    <TextBlock x:Name="TxtNewsCount" Theme="{StaticResource Small}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <Button x:Name="BtnNewsRead" Grid.Column="1" Theme="{StaticResource Ghost}" Content="Mark all read" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel x:Name="NewsList" Margin="0,18,0,0"/>
+              </StackPanel>
             </ScrollViewer>
           </Grid>
 
           <!-- ================ DIAGNOSTICS ================ -->
           <Grid x:Name="PageDiag" IsVisible="False">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel Margin="36,30,36,30" MaxWidth="900" HorizontalAlignment="Left">
+              <StackPanel Margin="36,30,36,30" MaxWidth="1080" HorizontalAlignment="Stretch">
+
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,17">
+                  <TextBlock Text="Diagnostics" Theme="{StaticResource H1}" IsVisible="False"/>
+                  <TextBlock x:Name="TxtScanAt" Grid.Column="1" Theme="{StaticResource Small}" VerticalAlignment="Center"/>
+                </Grid>
 
                 <!-- Scan and Fix first: one truth for plugins / load order / Data.
                      Ready to launch stays below and reads the same Verify.LastIssues. -->
-                <TextBlock Text="Scan and Fix" Theme="{StaticResource Eyebrow}" Margin="0,0,0,11"/>
                 <Border x:Name="VerifyCard" Theme="{StaticResource Slab}" Padding="20,17">
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Ellipse x:Name="DotVerify" Grid.Column="0" Width="10" Height="10" Fill="{DynamicResource Faint}"
-                             VerticalAlignment="Center" Margin="0,0,15,0"/>
+                    <Grid Grid.Column="0" Width="50" Height="50" VerticalAlignment="Top" Margin="0,0,15,0">
+                      <Ellipse x:Name="DotVerify" Stroke="{DynamicResource Faint}" StrokeThickness="2" Fill="Transparent"/>
+                      <TextBlock x:Name="TxtVerifyCount" Text="?" FontSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
                     <StackPanel Grid.Column="1">
+                      <TextBlock Text="Scan and Fix" Theme="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
                       <TextBlock x:Name="TxtVerifyTitle" Theme="{StaticResource H2}" Text="Not checked yet"/>
-                      <TextBlock x:Name="TxtVerifyNote" Theme="{StaticResource Small}" Margin="0,2,0,0"
-                                 Text="Looks for everything wrong with this install: your plugins against the server's, an update waiting, Thornswood's own folder and files, Windows' Skyrim folders, the shortcut icon, the client, Steam and the Skyrim build. Fix puts right what it can, then says what is left and what will put it right."/>
+                      <TextBlock x:Name="TxtVerifyNote" Theme="{StaticResource Small}" Margin="0,4,0,0"/>
+                      <Button x:Name="BtnVerifyMore" Theme="{StaticResource Ghost}" Margin="0,6,0,0" HorizontalAlignment="Left" IsVisible="False" Padding="8,3"/>
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+                        <Ellipse x:Name="DotIcon" Width="8" Height="8" Fill="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="TxtIconState" Grid.Column="1" Theme="{StaticResource Small}" Text="Shortcut icon · not checked yet" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnIcons" Grid.Column="2" Theme="{StaticResource Ghost}" Content="Redraw" Padding="8,3"/>
+                      </Grid>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
                       <Button x:Name="BtnScan" Theme="{StaticResource Ghost}" Content="Scan" Margin="0,0,8,0"/>
                       <Button x:Name="BtnFix"  Theme="{StaticResource Solid}" Content="Fix" IsEnabled="False"/>
                     </StackPanel>
@@ -1080,44 +1160,44 @@
                 <!-- Ready to launch (kept). Mods / Mod list share Scan and Fix's Issue list. -->
                 <TextBlock Text="Ready to launch" Theme="{StaticResource Eyebrow}" Margin="0,30,0,11"/>
                 <StackPanel x:Name="StatusList"/>
+                <Button x:Name="BtnFoldChecks" Theme="{StaticResource Ghost}" Content="Fold to one line" HorizontalAlignment="Left" IsVisible="False" Padding="8,3"/>
 
                 <!-- Collection line: after the last Ready to launch row (Steam),
                      before Bring it up to date from Vortex. Built in C# so a
                      missing named control cannot take the page with it. -->
-                <StackPanel x:Name="DiagCollection" Margin="0,8,0,0"/>
+                <TextBlock Text="Mods" Theme="{StaticResource Eyebrow}" Margin="0,22,0,9"/>
+                <Grid x:Name="DiagCollection" ColumnDefinitions="*,*" ColumnSpacing="12"/>
 
                 <!-- Bring it up to date from Vortex, Repair and Restore Windows
                      folders were buttons here until 17 Oct (#2627): Scan finds
                      each of those and Fix does it. The icon refresh stays,
                      because a blank picture Windows remembers for a shortcut
                      cannot be seen from the shortcut, so Scan cannot find it. -->
-                <Border Theme="{StaticResource Slab}" Padding="20,18" Margin="0,16,0,0">
-                  <StackPanel>
-                    <TextBlock Theme="{StaticResource H2}" Text="Refresh the shortcut icon"/>
-                    <TextBlock Theme="{StaticResource Body}" Text="Scan and Fix point your shortcuts at the current artwork, and the launcher does it every time it starts. This is for when the desktop or the taskbar is still showing an old or blank icon anyway, which Windows keeps in a picture of its own that no shortcut shows. Explorer restarts, so the taskbar blinks once. Nothing is lost."/>
-                    <Button x:Name="BtnIcons" Theme="{StaticResource Ghost}" Content="Refresh icon" HorizontalAlignment="Left" Margin="0,13,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <TextBlock Text="What the launcher can see right now" Theme="{StaticResource Eyebrow}" Margin="0,30,0,11"/>
+                <TextBlock Text="What the launcher sees" Theme="{StaticResource Eyebrow}" Margin="0,22,0,9"/>
                 <StackPanel x:Name="DiagReadings"/>
 
                 <!-- Support zip: was the top card; kept at the bottom so Build the report still exists. -->
                 <TextBlock Text="Support report" Theme="{StaticResource Eyebrow}" Margin="0,30,0,11"/>
                 <Border Theme="{StaticResource Slab}" Padding="20,17">
-                  <Grid>
+                  <StackPanel Spacing="10"><Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                      <TextBlock Theme="{StaticResource H2}" Text="One zip for Discord"/>
+                      <TextBlock Theme="{StaticResource H2}" Text="One zip of the logs"/>
                       <!-- Diag.WhatTheReportHolds() fills this in (#3565), from the same lists the zip is made from. -->
-                      <TextBlock x:Name="TxtDiagHolds" Theme="{StaticResource Small}" Margin="0,4,0,0"/>
-                      <TextBlock x:Name="TxtDiagNote" Theme="{StaticResource Small}" Margin="0,8,0,0"/>
+                      <TextBlock x:Name="TxtDiagHolds" Theme="{StaticResource Small}" Margin="0,4,0,0" IsVisible="False"/>
+                      <TextBlock x:Name="TxtDiagNote" Theme="{StaticResource Small}" Margin="0,5,0,0"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="18,0,0,0">
                       <Button x:Name="BtnDiagBundle" Theme="{StaticResource Solid}" Content="Build the report"/>
-                      <Button x:Name="BtnDiagOpen" Theme="{StaticResource Ghost}" Content="Open the folder" Margin="0,8,0,0"/>
+                      <Button x:Name="BtnDiagOpen" Theme="{StaticResource Ghost}" Content="Open the folder"/>
                     </StackPanel>
-                  </Grid>
+                  </Grid><StackPanel x:Name="DiagReportActions" Spacing="8" IsVisible="False">
+                    <TextBlock Text="Attach the zip using the website's report or Discord support flow. The file stays on this PC until you choose where to send it." Theme="{StaticResource Small}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="BtnDiagSend" Theme="{StaticResource Solid}" Content="Send it to staff"/>
+                      <Button x:Name="BtnDiagKeep" Theme="{StaticResource Ghost}" Content="Keep it on this PC"/>
+                    </StackPanel>
+                  </StackPanel></StackPanel>
                 </Border>
               </StackPanel>
             </ScrollViewer>
@@ -1130,27 +1210,32 @@
                Play keeps the approved spotlight only. -->
           <Grid x:Name="PageGallery" IsVisible="False">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel Margin="36,30,36,34" MaxWidth="980" HorizontalAlignment="Left">
-
-                <TextBlock Text="Send a picture or video" Theme="{StaticResource Eyebrow}"/>
-                <Border Theme="{StaticResource Slab}" Padding="22,20" Margin="0,0,0,22">
+              <StackPanel Margin="36,30,36,34" MaxWidth="1180" HorizontalAlignment="Stretch">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Text="Gallery" FontFamily="Constantia, Georgia" FontSize="30" Foreground="{DynamicResource Ink}"/>
+                    <TextBlock x:Name="TxtGalleryCount" Theme="{StaticResource Small}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" x:Name="BtnGalleryRefresh" Theme="{StaticResource Ghost}" Content="Refresh" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock x:Name="TxtGalleryPageSaid" Theme="{StaticResource Small}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="False"/>
+                <Border x:Name="GallerySignIn" Theme="{StaticResource Slab}" Padding="18,12" Margin="0,0,0,16">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Connect Discord to send pictures or videos." Theme="{StaticResource Body}" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnGalleryConnect" Grid.Column="1" Theme="{StaticResource Solid}" Content="Connect Discord"/>
+                  </Grid>
+                </Border>
+                <Border x:Name="GalleryUploadPanel" Theme="{StaticResource Slab}" Padding="18,14" Margin="0,0,0,20" IsVisible="False">
                   <StackPanel>
-                    <TextBlock Theme="{StaticResource Small}" Margin="0,0,0,12"
-                               Text="PNG, JPG, JPEG, WebP or GIF up to 25 MB. MP4 or WebM up to 100 MB. Gallery submissions go live after staff approval."/>
-                    <Border x:Name="GalleryDrop" DragDrop.AllowDrop="True" Padding="26,22" Margin="0,0,0,14"
-                            BorderBrush="{DynamicResource Edge}" BorderThickness="1.5" Background="#8C0B0E0A"
-                            CornerRadius="2" Cursor="Hand">
-                      <StackPanel HorizontalAlignment="Center">
-                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures or videos here"
-                                   Theme="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,0,0,14"
-                                   TextAlignment="Center"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                          <Button x:Name="BtnGalleryChoose" Theme="{StaticResource Ghost}"
-                                  Content="Choose files" Padding="14,8"/>
-                          <TextBlock x:Name="TxtGalleryChosen" Theme="{StaticResource Small}"
-                                     Text="No file chosen" VerticalAlignment="Center" Margin="14,0,0,0"/>
-                        </StackPanel>
-                      </StackPanel>
+                    <TextBlock Text="Send a picture or video" Theme="{StaticResource Eyebrow}"/>
+                    <Border x:Name="GalleryDrop" DragDrop.AllowDrop="True" Padding="12" Margin="0,0,0,12"
+                            BorderBrush="{DynamicResource Edge}" BorderThickness="1" Background="{DynamicResource Deep}"
+                            CornerRadius="5" Cursor="Hand">
+                      <WrapPanel VerticalAlignment="Center">
+                        <Button x:Name="BtnGalleryChoose" Theme="{StaticResource Ghost}" Content="Choose files" Padding="14,8"/>
+                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop files here · Pictures ≤ 25 MB · Videos ≤ 100 MB" Theme="{StaticResource Small}" VerticalAlignment="Center" Margin="14,6"/>
+                        <TextBlock x:Name="TxtGalleryChosen" Theme="{StaticResource Small}" Text="No file chosen" VerticalAlignment="Center" Margin="14,6"/>
+                      </WrapPanel>
                     </Border>
                     <StackPanel x:Name="GalleryChosenList" Margin="0,0,0,14"/>
                     <Grid>
@@ -1162,7 +1247,7 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="By" Theme="{StaticResource Small}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="BoxGalleryBy" Theme="{StaticResource Field}" AutomationProperties.Name="By, the name shown under the submission" MaxLength="40" Padding="10,6"/>
+                        <ComboBox x:Name="BoxGalleryBy" Theme="{StaticResource SelectField}" AutomationProperties.Name="By, the name shown under the submission" HorizontalAlignment="Stretch"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2">
                         <TextBlock Text="Note (optional)" Theme="{StaticResource Small}" Margin="0,0,0,4"/>
@@ -1175,31 +1260,39 @@
                   </StackPanel>
                 </Border>
 
-                <TextBlock x:Name="TxtGalleryPageSaid" Theme="{StaticResource Small}"
-                           TextWrapping="Wrap" Margin="0,0,0,18" IsVisible="False"/>
-
-                <TextBlock Text="On the gallery" Theme="{StaticResource Eyebrow}"/>
-                <TextBlock x:Name="TxtGalleryApprovedEmpty" Theme="{StaticResource Small}" Margin="0,0,0,10"
-                           Text="Nothing is on the gallery yet."/>
-                <!-- Approved and staff-pending share this grid. No separate waiting section. -->
-                <WrapPanel x:Name="GalleryApprovedList" Margin="0,0,0,22"/>
-
-                <Grid x:Name="GalleryPageReportRow" Margin="0,0,0,12" IsVisible="False">
+                <Grid x:Name="GalleryPageReportRow" Margin="0,0,0,16" IsVisible="False">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
-                  <TextBox x:Name="BoxGalleryWhy" Grid.Column="0" Theme="{StaticResource Field}" AutomationProperties.Name="What is wrong with this picture"
-                           MaxLength="500" Padding="10,6"/>
-                  <Button x:Name="BtnGalleryReportSend" Grid.Column="1" Theme="{StaticResource Ghost}"
+                  <ComboBox x:Name="BoxGalleryReason" Grid.Column="0" Theme="{StaticResource SelectField}" AutomationProperties.Name="Report reason" PlaceholderText="Select a reason"/>
+                  <TextBox x:Name="BoxGalleryWhy" Grid.Column="1" Theme="{StaticResource Field}" AutomationProperties.Name="Additional details, optional"
+                           PlaceholderText="Additional details (optional)" Margin="8,0,0,0" MaxLength="420" Padding="10,6"/>
+                  <Button x:Name="BtnGalleryReportSend" Grid.Column="2" Theme="{StaticResource Ghost}"
                           Content="Send report" Padding="10,4" Margin="8,0,0,0"/>
-                  <Button x:Name="BtnGalleryReportCancel" Grid.Column="2" Theme="{StaticResource Ghost}"
+                  <Button x:Name="BtnGalleryReportCancel" Grid.Column="3" Theme="{StaticResource Ghost}"
                           Content="Cancel" Padding="10,4" Margin="8,0,0,0"/>
                 </Grid>
-
-                <Button x:Name="BtnGalleryRefresh" Theme="{StaticResource Ghost}" Content="Refresh"
-                        HorizontalAlignment="Left" Padding="12,6"/>
+                <StackPanel x:Name="GalleryMineSection" IsVisible="False" Margin="0,0,0,12">
+                  <TextBlock Text="Yours, waiting" Theme="{StaticResource Eyebrow}"/>
+                  <WrapPanel x:Name="GalleryMineList"/>
+                </StackPanel>
+                <StackPanel x:Name="GalleryWaitingSection" IsVisible="False" Margin="0,0,0,12">
+                  <TextBlock x:Name="TxtGalleryWaiting" Text="Waiting" Theme="{StaticResource Eyebrow}"/>
+                  <WrapPanel x:Name="GalleryWaitingList"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <TextBlock Text="On the gallery" Theme="{StaticResource Eyebrow}"/>
+                  <ComboBox x:Name="BoxGalleryFilter" Grid.Column="1" Theme="{StaticResource SelectField}" AutomationProperties.Name="Filter gallery" Width="160" SelectedIndex="0">
+                    <ComboBoxItem Content="All media"/>
+                    <ComboBoxItem Content="Pictures"/>
+                    <ComboBoxItem Content="Videos"/>
+                  </ComboBox>
+                </Grid>
+                <TextBlock x:Name="TxtGalleryApprovedEmpty" Theme="{StaticResource Small}" Margin="0,0,0,10" Text="Loading gallery…"/>
+                <WrapPanel x:Name="GalleryApprovedList" Margin="0,0,0,12"/>
               </StackPanel>
             </ScrollViewer>
           </Grid>
@@ -1207,146 +1300,112 @@
           <!-- ================ SETTINGS ================ -->
           <Grid x:Name="PageSettings" IsVisible="False">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel Margin="36,30,36,34" MaxWidth="820" HorizontalAlignment="Left">
-
-                <TextBlock Text="Appearance" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel x:Name="ThemeRow" Margin="0,0,0,6"/>
-                <TextBlock x:Name="TxtThemeNote" Theme="{StaticResource Small}" Margin="0,0,0,18"/>
-                <StackPanel x:Name="ThemeEditor" Margin="0,0,0,30"/>
-
-                <TextBlock Text="Audio" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel Margin="0,0,0,30">
-                  <TextBlock Text="Microphone" Theme="{StaticResource Body}"/>
-                  <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}"
-                            AutomationProperties.Name="Voice microphone"
-                            AutomationProperties.HelpText="Choose the input for voice. Changes take effect after you restart the launcher."
-                            MinWidth="340" MaxWidth="640" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
-                  <TextBlock x:Name="TxtMicrophoneNote" Theme="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap"
-                             Text="Windows default uses your communications microphone, or the default recording input if none is set. Changes take effect after you restart the launcher."/>
-                  <TextBlock Text="Audio output" Theme="{StaticResource Body}" Margin="0,18,0,0"/>
-                  <ComboBox x:Name="BoxAudioOutput" Theme="{StaticResource SelectField}"
-                            AutomationProperties.Name="Audio output"
-                            AutomationProperties.HelpText="Choose the speakers or headphones. Changes take effect after restarting Thornswood and Skyrim."
-                            MinWidth="340" MaxWidth="640" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
-                  <TextBlock Theme="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap"
-                             Text="Changes take effect after restarting Thornswood and Skyrim."/>
-                  <Button x:Name="BtnRefreshMicrophones" Theme="{StaticResource Ghost}" Content="Refresh audio devices"
-                          HorizontalAlignment="Left" Margin="0,10,0,0"/>
-                </StackPanel>
-
-                <TextBlock Text="Music" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel Margin="0,0,0,30">
-                  <CheckBox x:Name="ChkMusic" Content="Play music while the launcher is open"/>
-                  <StackPanel Orientation="Horizontal" Margin="28,12,0,0">
-                    <Slider x:Name="SldMusic" Theme="{StaticResource ThornSlider}" AutomationProperties.Name="Music volume" Width="260" Minimum="0" Maximum="100"
-                            TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TxtMusic" Theme="{StaticResource Small}" Margin="14,0,0,0" VerticalAlignment="Center" Text="45%"/>
-                  </StackPanel>
-                  <TextBlock Theme="{StaticResource Small}" Margin="28,6,0,0"
-                             Text="It stops when the game starts and comes back when the game closes. The dev build plays its test track; the main build has no music yet."/>
-                </StackPanel>
-
-                <TextBlock Text="Updates" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel Margin="0,0,0,30">
-                  <CheckBox x:Name="ChkAutoUpdate" Content="Install updates by themselves"/>
-                  <TextBlock Theme="{StaticResource Small}" Margin="28,6,0,0"
-                             Text="An update goes in as soon as the launcher sees it, and Diagnostics checks the install after it. During a game it waits for the server's countdown. Off, the card above Play waits until you press Install now. The launcher always checks for updates either way."/>
-                  <CheckBox x:Name="ChkKeepOpen" Margin="0,12,0,0" Content="Keep the launcher on screen while playing"/>
-                  <TextBlock Theme="{StaticResource Small}" Margin="28,6,0,0"
-                             Text="It normally minimises. It cannot close, because it has to put your Windows Skyrim folders back when you quit."/>
-                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
-                    <Button x:Name="BtnCheckNow"   Theme="{StaticResource Ghost}" Content="Check now" Margin="0,0,8,0"/>
-                    <Button x:Name="BtnInstallNow" Theme="{StaticResource Solid}" Content="Install now" IsVisible="False"/>
-                  </StackPanel>
-                </StackPanel>
-
-                <TextBlock Text="Crash snapshots" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel Margin="0,0,0,30">
-                  <CheckBox x:Name="ChkCrashSnapshots" Content="Save a full crash snapshot when the game crashes"/>
-                  <TextBlock Theme="{StaticResource Small}" Margin="28,6,0,0" TextWrapping="Wrap"
-                             Text="A snapshot is a copy of everything in the game's memory at the moment it crashed. One can be 9 GB or more, and writing it takes a minute or two. Each is kept until staff have looked at that crash, two at most. It stays on this PC and nothing sends it anywhere. Leave this off unless somebody looking into a crash asks for one."/>
-                  <TextBlock x:Name="TxtCrashFolder" Theme="{StaticResource Small}" Margin="28,10,0,0" TextWrapping="Wrap"/>
-                  <Button x:Name="BtnCrashFolder" Theme="{StaticResource Ghost}" Content="Choose folder" HorizontalAlignment="Left" Margin="28,10,0,0"/>
-                </StackPanel>
-
-                <TextBlock Text="Display" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel Margin="0,0,0,30">
-                  <!-- Where the rest went (#3126, #3146). Its own line, not
-                       TxtDisplayNote: BuildDisplay rewrites that one. -->
-                  <TextBlock Theme="{StaticResource Small}" TextWrapping="Wrap" Margin="0,0,0,14"
-                             Text="Every key, the field of view, the chat and the needs bars are set in the game, on Settings at the foot of the help panel and of the K, P and J panels."/>
-                  <StackPanel x:Name="DisplayModeRow" Orientation="Horizontal" Margin="0,0,0,15"/>
-                  <Grid Margin="0,0,0,4">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="155"/><ColumnDefinition Width="12"/>
-                      <ColumnDefinition Width="112"/><ColumnDefinition Width="14"/>
-                      <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Theme="{StaticResource Small}" Text="Resolution"/>
-                    <TextBlock Grid.Column="2" Theme="{StaticResource Small}" Text="Frame limit"/>
-                  </Grid>
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="155"/><ColumnDefinition Width="12"/>
-                      <ColumnDefinition Width="112"/><ColumnDefinition Width="14"/>
-                      <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="BoxResolution" Grid.Column="0" Theme="{StaticResource Field}" AutomationProperties.Name="Resolution, such as 1920x1080" FontFamily="Cascadia Mono, Consolas"/>
-                    <TextBox x:Name="BoxFrameLimit" Grid.Column="2" Theme="{StaticResource Field}" AutomationProperties.Name="Frame limit, in frames per second" FontFamily="Cascadia Mono, Consolas"/>
-                    <CheckBox x:Name="ChkVSync" Grid.Column="4" Content="VSync" VerticalAlignment="Center" Margin="4,0,0,0"/>
-                  </Grid>
-                  <TextBlock x:Name="TxtDisplayNote" Theme="{StaticResource Small}" Margin="0,10,0,0"
-                             Text="Resolution as 1920x1080, frame limit in frames per second. These take effect when the game next starts. The field of view, the chat and the needs bars are set in the game, on its Settings panel."/>
-                  <CheckBox x:Name="ChkLockRes" Content="Lock resolution" Margin="0,14,0,0"/>
-                  <TextBlock Theme="{StaticResource Body}" Margin="0,4,0,0"
-                             Text="Left unticked, pressing Play sets the game to whatever your screen is currently running at. Tick it to keep the resolution you typed above, even when it does not match the monitor."/>
-                  <Button x:Name="BtnSaveDisplay" Theme="{StaticResource Ghost}" Content="Apply display settings" HorizontalAlignment="Left" Margin="0,14,0,0"/>
-                </StackPanel>
-
-                <TextBlock Text="Folders" Theme="{StaticResource Eyebrow}"/>
-                <StackPanel x:Name="PathRows" Margin="0,0,0,8"/>
-                <TextBlock x:Name="TxtInGameBrowser" Theme="{StaticResource Small}" Margin="0,0,0,16"/>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,30">
-                  <Button x:Name="BtnFolder"  Theme="{StaticResource Ghost}" Content="Open install folder" Margin="0,0,8,0"/>
-                  <Button x:Name="BtnOpenLog" Theme="{StaticResource Ghost}" Content="Open log"/>
-                </StackPanel>
-
-                <TextBlock Text="Maintenance" Theme="{StaticResource Eyebrow}"/>
-                <Border Theme="{StaticResource Slab}" Padding="20,18">
+              <Grid Margin="42,8,42,28" ColumnDefinitions="*,20,*" RowDefinitions="Auto,14,Auto,14,Auto,14,Auto,14,Auto,14,Auto">
+                <Border Grid.Row="0" Grid.ColumnSpan="3" Theme="{StaticResource Slab}" Padding="20,17">
                   <StackPanel>
-                    <StackPanel x:Name="PnlOwnGame">
-                      <TextBlock Theme="{StaticResource H2}" Text="Thornswood's own Skyrim folder"/>
-                      <TextBlock Theme="{StaticResource Body}" Text="Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on. Any other Vortex profile can then use the Steam copy without reaching Thornswood, and switching profiles in Vortex no longer takes Thornswood's mods away. The big files are links to Vortex's copies, so the collection is not on the disk twice. When Vortex deploys a newer Thornswood collection, the launcher brings it in by itself the next time it starts."/>
-                      <TextBlock x:Name="TxtOwnGameState" Theme="{StaticResource Small}" Margin="0,8,0,0"/>
-                      <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
-                        <Button x:Name="BtnOwnGameMake" Theme="{StaticResource Ghost}" Content="Make it"/>
-                      </StackPanel>
-                      <!-- Bring it up to date from Vortex moved to Diagnostics, Scan and Fix (#607). -->
-                      <TextBlock Theme="{StaticResource Small}" Margin="0,13,0,0" Text="The launcher finds the folder Vortex deploys into when it is in a Steam library. If it is somewhere else, choose it here: in Vortex, Mods, Open, Open Game Folder shows which one. Only the files Vortex lists in it are used, and the game itself always comes from the Steam copy."/>
-                      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="BtnOwnGamePick" Theme="{StaticResource Ghost}" Content="Choose Vortex's folder" Margin="0,0,8,0"/>
-                        <Button x:Name="BtnOwnGameForget" Theme="{StaticResource Ghost}" Content="Forget the chosen folder"/>
-                      </StackPanel>
-
-                      <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="0,22,0,22"/>
-                    </StackPanel>
-
-                    <!-- Repair, Restore Windows folders and Refresh the shortcut icon
-                         moved to Diagnostics, Scan and Fix (#607). -->
-
-                    <!-- The dev-build card moved to the Server dropdown on the Play
-                         page (#605). Choosing the dev server there installs or opens
-                         the dev build, after the same Discord role check. -->
-
-                    <TextBlock Theme="{StaticResource H2}" Text="Uninstall Thornswood"/>
-                    <TextBlock Theme="{StaticResource Body}" Text="Puts your Windows Skyrim folders back, then deletes this build and the launcher with it. Your own Skyrim in Steam is never touched: this is a separate copy and Steam does not know it exists. There is no undo, and the whole thing has to be downloaded again afterwards."/>
-                    <CheckBox x:Name="ChkDeleteMods" Content="Delete Thornswood's copy of the game as well" Margin="0,13,0,0" IsChecked="True"/>
-                    <TextBlock Theme="{StaticResource Small}" Margin="28,6,0,0" Text="This is Thornswood's own Game folder, built from what Vortex deployed. It is not the mods themselves and it is not your Skyrim in Steam, neither of which this can touch: taking the mods off is Purge in Vortex and nothing here does it for you. Untick this and the folder stays exactly where it is, so reinstalling reuses what is already on the disk instead of pulling the collection down again, which is the difference between a few minutes and an evening."/>
-                    <TextBlock Theme="{StaticResource Small}" Margin="0,13,0,0" Text="Your characters and settings are not on this PC: thornswood.net keeps them with your Discord account, so connecting Discord again after a reinstall, or on another PC, brings them back. Everything this launcher keeps here goes, its log and your Discord sign-in included."/>
-                    <Button x:Name="BtnUninstall" Theme="{StaticResource Ghost}" Content="Uninstall Thornswood" HorizontalAlignment="Left" Margin="0,15,0,0"/>
+                    <TextBlock Text="Appearance" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <StackPanel x:Name="ThemeRow"/>
+                    <TextBlock x:Name="TxtThemeNote" Theme="{StaticResource Small}" FontSize="13" IsVisible="False"/>
+                    <StackPanel x:Name="ThemeEditor" Margin="0,12,0,0"/>
                   </StackPanel>
                 </Border>
-              </StackPanel>
+                <Border Grid.Row="2" Grid.Column="0" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Audio" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <TextBlock Text="Microphone" Theme="{StaticResource Small}" FontSize="13"/>
+                    <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Voice microphone" HorizontalAlignment="Stretch"/>
+                    <TextBlock x:Name="TxtMicrophoneNote" Theme="{StaticResource Small}" FontSize="13" Text="" IsVisible="False"/>
+                    <TextBlock Text="Audio output" Theme="{StaticResource Small}" FontSize="13"/>
+                    <ComboBox x:Name="BoxAudioOutput" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Audio output" HorizontalAlignment="Stretch"/>
+                    <Button x:Name="BtnRefreshMicrophones" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Refresh devices" HorizontalAlignment="Left"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="2" VerticalAlignment="Top" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="Music" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <CheckBox x:Name="ChkMusic" Theme="{StaticResource SettingSwitch}" FontSize="14" Content="Music in the launcher"/>
+                    <Grid ColumnDefinitions="*,50">
+                      <Slider x:Name="SldMusic" Theme="{StaticResource ThornSlider}" AutomationProperties.Name="Music volume" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" x:Name="TxtMusic" Theme="{StaticResource Small}" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center" Text="50%"/>
+                    </Grid>
+                    <TextBlock x:Name="TxtNowPlaying" Theme="{StaticResource Small}" FontSize="13"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="4" Grid.Column="0" VerticalAlignment="Top" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="7">
+                    <TextBlock Text="Updates" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <CheckBox x:Name="ChkAutoUpdate" Theme="{StaticResource SettingSwitch}" FontSize="14" Content="Install updates automatically"/>
+                    <CheckBox x:Name="ChkKeepOpen" Theme="{StaticResource SettingSwitch}" FontSize="14" Content="Keep the launcher open while playing"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="BtnCheckNow" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Check now"/>
+                      <Button x:Name="BtnInstallNow" Theme="{StaticResource Solid}" Content="Install now" IsVisible="False"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="4" Grid.Column="2" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Crash snapshots" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <CheckBox x:Name="ChkCrashSnapshots" Theme="{StaticResource SettingSwitch}" FontSize="14"><TextBlock Text="Save a full snapshot when the game crashes" TextWrapping="Wrap"/></CheckBox>
+                    <TextBlock Theme="{StaticResource Small}" FontSize="13" Text="9 GB or more each · 2 kept until staff have looked."/>
+                    <TextBlock x:Name="TxtCrashFolder" Theme="{StaticResource Small}" FontSize="13" TextWrapping="Wrap"/>
+                    <Button x:Name="BtnCrashFolder" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Choose folder" HorizontalAlignment="Left"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="6" Grid.ColumnSpan="3" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="Display" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <StackPanel x:Name="DisplayModeRow" Orientation="Horizontal" Spacing="4"/>
+                    <Grid ColumnDefinitions="*,10,*,10,Auto,10,Auto">
+                      <StackPanel Grid.Column="0" Spacing="5">
+                        <TextBlock Theme="{StaticResource Small}" FontSize="13" Text="Resolution"/>
+                        <ComboBox x:Name="BoxResolution" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Resolution" HorizontalAlignment="Stretch"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Spacing="5">
+                        <TextBlock Theme="{StaticResource Small}" FontSize="13" Text="Frame limit"/>
+                        <ComboBox x:Name="BoxFrameLimit" Theme="{StaticResource SelectField}" FontSize="14" AutomationProperties.Name="Frame limit, in frames per second" HorizontalAlignment="Stretch"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Spacing="3">
+                        <CheckBox x:Name="ChkVSync" Theme="{StaticResource SettingSwitch}" FontSize="14" Content="VSync"/>
+                        <CheckBox x:Name="ChkLockRes" Theme="{StaticResource SettingSwitch}" FontSize="14" Content="Lock resolution"/>
+                      </StackPanel>
+                      <Button Grid.Column="6" x:Name="BtnSaveDisplay" Theme="{StaticResource Solid}" Content="Apply" VerticalAlignment="Bottom"/>
+                    </Grid>
+                    <TextBlock x:Name="TxtDisplayNote" Theme="{StaticResource Small}" FontSize="13" Text="Applies when Skyrim starts."/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="8" Grid.Column="0" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="Folders" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <StackPanel x:Name="PathRows"/>
+                    <TextBlock x:Name="TxtInGameBrowser" Theme="{StaticResource Small}" FontSize="13"/>
+                    <WrapPanel>
+                      <Button x:Name="BtnFolder" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Open install folder" Margin="0,0,8,4"/>
+                      <Button x:Name="BtnOpenLog" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Open log"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="8" Grid.Column="2" Theme="{StaticResource Slab}" Padding="20,17">
+                  <StackPanel x:Name="PnlOwnGame" Spacing="8">
+                    <TextBlock Text="Maintenance" Theme="{StaticResource Eyebrow}" Foreground="{DynamicResource GoldHi}" FontSize="15" LetterSpacing="1.8"/>
+                    <TextBlock Theme="{StaticResource H2}" Text="Thornswood's own Skyrim folder"/>
+                    <TextBlock x:Name="TxtOwnGameState" Theme="{StaticResource Small}" FontSize="13"/>
+                    <Button x:Name="BtnOwnGameMake" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Make it" HorizontalAlignment="Left"/>
+                    <WrapPanel>
+                      <Button x:Name="BtnOwnGamePick" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Choose Vortex's folder" Margin="0,0,8,4"/>
+                      <Button x:Name="BtnOwnGameForget" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Forget the chosen folder"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="10" Grid.ColumnSpan="3" Theme="{StaticResource Slab}" Padding="14,10" BorderBrush="{DynamicResource Bad}">
+                  <Expander x:Name="DangerFold" Header="Danger" Foreground="{DynamicResource Bad}" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8" Margin="0,12,0,0">
+                      <TextBlock Theme="{StaticResource H2}" Text="Uninstall Thornswood"/>
+                      <CheckBox x:Name="ChkDeleteMods" Content="Delete Thornswood's copy of the game as well" IsChecked="True"/>
+                      <Button x:Name="BtnUninstall" Theme="{StaticResource Ghost}" FontSize="13.5" Content="Uninstall Thornswood" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                  </Expander>
+                </Border>
+              </Grid>
             </ScrollViewer>
           </Grid>
 

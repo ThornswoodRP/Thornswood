@@ -59,7 +59,7 @@ namespace Thornswood
                 if (!ownGameBusy || restarting) return;
                 if (!Ask.YesNo(
                     "Thornswood's own Skyrim folder is still being prepared.\n\nClose anyway? It starts again from where it can the next time the launcher opens.",
-                    "Thornswood", Ask.Icon.Warning)) e.Cancel = true;
+                    "Thornswood", Ask.Icon.Warning, yes: "Close launcher", no: "Keep open")) e.Cancel = true;
             };
 
             DrawOwnGame();
@@ -421,7 +421,7 @@ namespace Thornswood
                 ". The big files are links, so the collection is not on the disk twice. " +
                 "It takes a few minutes, and the launcher restarts when it is done." +
                 (atStart ? "\n\nSay no and the button stays in Settings, under Maintenance." : ""),
-                "Thornswood", Ask.Icon.Question);
+                "Thornswood", Ask.Icon.Question, yes: "Make folder", no: "Not now");
             if (!yes)
             {
                 if (atStart)

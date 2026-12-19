@@ -48,6 +48,11 @@ namespace Thornswood
             return cached;
         }
 
+        public static Bitmap RailLogo()
+        {
+            return Load("logo-192.png") ?? Emblem();
+        }
+
         /// <summary>
         /// The window's icon when this build carries no emblem: the exe's own
         /// icon, app-dev.ico on the dev build and app.ico on main, from the

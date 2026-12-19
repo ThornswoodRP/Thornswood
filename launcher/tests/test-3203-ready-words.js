@@ -155,7 +155,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   const prog =
     'using System; using System.Collections.Generic;\n' +
     checkClass + '\n' +
-    'static class T {\n' + parts.join('\n') + '\n' +
+    'static class T {\n static int readyCount = 9;\n' + parts.join('\n') + '\n' +
     ' static Check Bad(string n, string p) { return new Check(n, false, "x") { Problem = p }; }\n' +
     ' static void Main() {\n' +
     '  Console.WriteLine("none=" + ReadyTitle(new List<Check>()));\n' +
@@ -172,7 +172,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   } catch (e) { out = 'ERROR ' + e.message; }
   const has = function (line) { return out.split('\n').indexOf(line) >= 0; };
   yes('the lifted C# builds the way the launcher does, and runs', !/ERROR/.test(out));
-  yes('nothing failing: "Everything checks out"', has('none=Everything checks out'));
+  yes('nothing failing: "All 9 checks pass"', has('none=All 9 checks pass'));
   yes('one failing row: its words alone, "Steam not running"', has('one=Steam not running'));
   yes('three failing rows: the first and how many more, "Wrong Skyrim build and 2 more"', has('three=Wrong Skyrim build and 2 more'));
   yes('the hover lists all three, in order', has('list=Wrong Skyrim build|3 mods missing|Steam not running'));

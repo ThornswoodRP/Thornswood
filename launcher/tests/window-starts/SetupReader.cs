@@ -63,7 +63,11 @@ namespace Thornswood.Tests
                     {
                         TheseDrives(w);
                         PlantedDrives(w);
+                        winType.GetMethod("ShowReady", Any).Invoke(w, null);
+                        Settle(w);
                         Links(w);
+                        winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
+                        Settle(w);
                         Installing(w);
                     }
                     finally { w.Close(); }

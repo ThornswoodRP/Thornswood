@@ -22,7 +22,7 @@ namespace Thornswood
         public static int PostBytes(string url, byte[] data, string type, int timeout, out string reply) => throw new NotSupportedException();
         public static int Send(string method, string url, string body, out string reply)
         {
-            if (method != "GET" || !url.Contains("/api/gallery/pending?")) throw new InvalidOperationException("Wrong queue request");
+            if (method != "GET" || (!url.Contains("/api/gallery/pending?") && !url.Contains("/api/gallery/mine?"))) throw new InvalidOperationException("Wrong queue request");
             reply = Response;
             return ResponseCode;
         }
@@ -51,6 +51,7 @@ namespace Thornswood
             return bad == "" && queue.Count == 2 &&
                 queue[0].Name == "square.png" && queue[0].By == "Aela" &&
                 queue[0].Note == "A sign read \"town hall\". The carving was shaped like }." &&
+                queue[0].Alt == "A courtyard with a }-shaped arch." &&
                 queue[0].From == "launcher" &&
                 queue[0].When == DateTimeOffset.FromUnixTimeMilliseconds(1700000000000).LocalDateTime &&
                 queue[0].Copies.SequenceEqual(new[] { 800, 1600 }) &&
@@ -62,6 +63,13 @@ namespace Thornswood
         {
             Discord.Response = "{\"pending\":[]}";
             return Gallery.Queue(out string bad).Count == 0 && bad == "";
+        }
+
+        public static bool OwnPending()
+        {
+            Discord.Response = "{\"pending\":[{\"name\":\"mine.png\",\"by\":\"Aela\",\"alt\":\"A forest\"}]}";
+            var mine = Gallery.Mine(out string bad);
+            return bad == "" && mine.Count == 1 && mine[0].Alt == "A forest";
         }
 
         public static bool BadResponse()
@@ -86,6 +94,7 @@ $driver = $assembly.GetType('Thornswood.GalleryQueueFixture', $true)
 $fail = 0
 $checks = [ordered]@{
     PreservesEntries = 'A note and description containing a closing brace preserve both pending entries and their fields'
+    OwnPending = 'Your own pending list reads the same submission fields'
     EmptyQueue = 'An empty pending array comes back without an error'
     BadResponse = 'An unreadable response is distinguished from an empty queue'
     Refusal = 'A site refusal retains its message'

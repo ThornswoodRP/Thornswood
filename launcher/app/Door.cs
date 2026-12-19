@@ -223,7 +223,7 @@ namespace Thornswood
             if (ask != null)
             {
                 body += "\n\n" + ask;
-                if (Ask.YesNo(body, title, Ask.Icon.Info))
+                if (Ask.YesNo(body, title, Ask.Icon.Info, yes: "Open Discord", no: "Not now"))
                 {
                     try
                     {
