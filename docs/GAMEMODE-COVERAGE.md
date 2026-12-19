@@ -12,6 +12,7 @@ that has no row here, or a row names a part that does not set it.
 
 | Handler | Set in (game/gamemode) | Tests that drive it |
 |---|---|---|
+| mp.onCustomPacket | server-menu-engine.ts | test-mechanics-engine-panels |
 | mp.onDying | event-handlers.ts | test-audit-handlers, stand-in-server |
 | mp.onDeath | event-handlers.ts | test-audit-handlers, test-1383-injury, test-1385-perks, test-1386-warrior, test-1831-dead-waits, test-join-pass-trust, and 3 more |
 | mp.onRespawn | event-handlers.ts | test-npc-death-policy (drives it), test-audit-handlers, test-1383-injury |
