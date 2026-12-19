@@ -137,6 +137,20 @@ then open http://127.0.0.1:3101. Left unset it listens on 127.0.0.1:3001, this
 machine only (#2185). Only `THORNSWOOD_DOCS_EXPOSE=1` opens it on every
 address, as plain HTTP, with a warning at every start, and
 `THORNSWOOD_DOCS_LOCAL=1` keeps it on 127.0.0.1 even then (`lib\base.js`).
+### Isolated design review
+
+From the repository root, start one of the local copies using
+`node scripts/dev/Preview-Site.js public`, `admin`, or `staff`. Default
+ports are 43932, 43933 and 43934. A second argument overrides the port.
+The script copies only tracked application files and written documents
+into a new scratch folder. It blocks all writes, real authentication,
+forwarded traffic and outgoing service calls, and uses invented identities
+for the admin and ordinary staff views. It never reads live site data.
+Stop it with Control-C. Its scratch location is printed for later removal.
+These are localhost design-review copies. A hosted copy would need a dedicated
+hostname and a staff-authenticated ingress, separate from production's site,
+update feeds, game API and private records.
+
 Without a `config.json` it runs on the defaults written in `lib\config.js`,
 makes a random member password, prints it once, and keeps it in the
 `config.json` it writes. A later start does not print it again. Discord sign
