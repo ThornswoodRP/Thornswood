@@ -130,7 +130,8 @@ function boot(into, source, expanded, beforeStartup) {
     },
     getDescFromId: function (id) { return npcStates[id] ? npcStates[id].ref : 'human:'+id; },
     getIdFromDesc: function(ref){return npcIds[ref];},
-    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));}
+    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));},
+    getServerSettings:()=>({privDir:'fixture-private'})
   };
   ctx.addItem = function (a, item, n) {
     if (fault.throwAdd.indexOf(item) >= 0) throw new Error('native inventory write failed');
@@ -179,6 +180,7 @@ function boot(into, source, expanded, beforeStartup) {
     questRole:function(){return '';},
     questAdmission:function(){return ()=>true;},
     questHold:function(id){return id===9000?'Whiterun':id===9001?'Eastmarch':'';}};
+  ctx.require = name => name==='fs'?{readFileSync(){return JSON.stringify({leaveSeconds:0,pay:{},revision:0});}}:require(name);
   ctx.globalThis = ctx;
   ctx.__thornswoodCharacter = { PROPERTY: 'thornswoodCharacter' };
   ctx.__thornswoodDungeonLoot = { GOLD_DESC: 'f:Skyrim.esm' };
