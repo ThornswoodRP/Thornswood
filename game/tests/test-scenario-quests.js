@@ -26,8 +26,8 @@
     E  She turns it in at the Smith: 45 gold is made, the trader's purse is
        not touched, and the work rests for 6 hours; taking it again is
        refused.
-    F  Corvin takes it and leaves it: nothing is paid and no rest starts.
-    G  The server restarts: her rest and his free work are as they were.
+    F  Corvin takes it and leaves it: nothing is paid and the leave wait starts.
+    G  The server restarts: her rest and his leave wait are preserved.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -142,8 +142,8 @@ answer = say(CORVIN, '/merchant quest take camp @0');
 yes('F1 Corvin takes the camp too: Brenna\'s rest is hers (' + answer + ')', answer === 'You take the work.');
 const corvinGold = w.count(CORVIN, GOLD);
 answer = say(CORVIN, '/merchant quest abandon camp @0');
-yes('F2 he leaves it: nothing is paid and no rest starts (' + answer + ', ' + quest(CORVIN, 'camp').state + ')',
-  /leave the work/.test(answer) && w.count(CORVIN, GOLD) === corvinGold && quest(CORVIN, 'camp').state === 'available');
+yes('F2 he leaves it: nothing is paid and the leave wait starts (' + answer + ', ' + quest(CORVIN, 'camp').state + ')',
+  /leave the work/.test(answer) && w.count(CORVIN, GOLD) === corvinGold && quest(CORVIN, 'camp').state === 'cooldown');
 
 // ------------------------------------------------------------- G. restart --
 const r = w.restart();
@@ -152,7 +152,7 @@ yes('G1 the server comes back up', r.loaded);
 w.run(30000);
 atSmith(BRENNA);
 atSmith(CORVIN);
-yes('G2 her rest and his free work are as they were (' + quest(BRENNA, 'camp').state + ', ' + quest(CORVIN, 'camp').state + ')',
-  quest(BRENNA, 'camp').state === 'cooldown' && quest(CORVIN, 'camp').state === 'available');
+yes('G2 her rest and his leave wait are preserved (' + quest(BRENNA, 'camp').state + ', ' + quest(CORVIN, 'camp').state + ')',
+  quest(BRENNA, 'camp').state === 'cooldown' && quest(CORVIN, 'camp').state === 'cooldown');
 
 t.done(w);
