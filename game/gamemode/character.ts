@@ -1141,6 +1141,10 @@
     if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
     var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
     ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
+    var stalls=g.__thornswoodStalls;
+    if(stalls && typeof stalls.salesOf==='function') {
+      var market=stalls.salesOf(actorId);doc.stallSold=market.sold;doc.stallGold=market.gold;
+    }
     return doc;
   }
   function flushPlayed(actorId, session) {

@@ -104,6 +104,82 @@ function offlineRecord(id) {
   assert.equal(full.states.get(1).pending,undefined);
 }
 
+// New production sale records share the final inventory CAS, not the ledger
+// acknowledgement. Exercise the real adapter and restart the service at both
+// sides of that acknowledgement, including a published CAS that throws.
+{
+  const { createNativeMerchantTransfer }=require('../../game/merchant-trading');
+  const trade=fixture();
+  let activity={potions:3,sold:2,saleGold:7},propertyCas=0,stage='refuse';
+  const mp={
+    validateInventoryTransaction:()=>true,
+    getNpcAIState:id=>id===10?{isHuman:true,profileId:7,lifeGeneration:2}:null,
+    getDescFromId:()=> '10',getIdFromDesc:()=>10,getActorRuntimeIdentity:()=> '41',
+    getInventoryReceipt:trade.transfer.receipt,getSavedInventoryReceipt:trade.transfer.saved,
+    get:(id,key)=>key==='inventory'?copy(trade.inv):copy(activity),
+    compareAndSetInventory:trade.transfer.cas,
+    compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,profile,change){
+      ++propertyCas;
+      assert.equal(change.name,'thornswoodCommittedActivity');
+      assert.equal(change.expectedRuntimeIdentity,'41');
+      assert.equal(change.expectedLifeGeneration,2);
+      assert.deepEqual(change.expected,activity);
+      if(stage==='refuse')return false;
+      if(!trade.transfer.cas(id,expected,receipt,next,sequence,profile))return false;
+      activity=copy(change.replacement);
+      if(stage==='throw')throw Error('notification after committed credit');
+      return true;
+    }
+  };
+  const transfer=createNativeMerchantTransfer(mp);
+  const make=()=>createSettlement({purses:trade.purses,transfer,world:'dev:test-ledger'});
+  let settle=make();
+  settle.begin(trade.offer());assert.equal(trade.states.get(1).pending.version,5);
+  assert.equal(trade.states.get(1).pending.terms.units,1);
+  assert.equal(propertyCas,0);assert.deepEqual(activity,{potions:3,sold:2,saleGold:7});
+  trade.save();settle.tick();assert.equal(propertyCas,1);
+  assert.equal(trade.states.get(1).pending.phase,'credit');
+  assert.deepEqual(activity,{potions:3,sold:2,saleGold:7});
+  settle.shutdown();stage='throw';settle=make();settle.tick();
+  assert.deepEqual(activity,{potions:3,sold:3,saleGold:10});
+  assert.equal(propertyCas,2);assert.equal(trade.inv.entries[0].count,43);
+  settle.shutdown();settle=make();settle.tick();assert.equal(propertyCas,2);
+  trade.save();settle.tick();settle.tick();
+  assert.equal(trade.states.get(1).pending,null);
+  assert.deepEqual(activity,{potions:3,sold:3,saleGold:10});
+  assert.equal(propertyCas,2);
+}
+// A zero-priced sale still moves the goods but earns no gold. A buy or
+// ordinary supply cannot count as a sale. Both formats can retain promises.
+{
+  const trade=fixture();
+  trade.states.get(1).commissions=require('../../game/merchant-commission-state').empty();
+  const offer=trade.offer();offer.next.commissions=copy(offer.previous.commissions);
+  offer.next.purse=250;offer.credit=[];
+  let tracked=0;
+  trade.transfer.casSale=(id,expected,receipt,next,sequence,human,terms)=>{
+    assert.equal(terms.gold,0);assert.equal(terms.units,1);++tracked;
+    return trade.transfer.cas(id,expected,receipt,next,sequence,human.profileId);
+  };
+  const settle=trade.make();settle.begin(offer);assert.equal(trade.states.get(1).pending.version,6);
+  trade.save();settle.tick();trade.save();settle.tick();settle.tick();
+  assert.equal(tracked,1);assert.equal(trade.states.get(1).pending,null);
+  assert.deepEqual(trade.states.get(1).commissions,offer.next.commissions);
+}
+// New sale terms cannot silently change units in either durable phase.
+for(const phase of ['debit','credit']) {
+  const trade=fixture();
+  trade.transfer.casSale=()=>false;
+  const settle=trade.make();settle.begin(trade.offer());trade.save();
+  if(phase==='credit')settle.tick();
+  settle.shutdown();
+  trade.states.get(1).pending.terms.units+=1;
+  const before=JSON.stringify(trade.inv),calls=trade.calls.length;
+  assert.throws(()=>trade.make().tick(),/verified/);
+  assert.equal(JSON.stringify(trade.inv),before);
+  assert.equal(trade.calls.length,calls);
+}
+
 let f=fixture(), s=f.make();
 // A quest or another inventory transaction can have a live receipt that has
 // not reached storage. Reserving against it would strand a trade on restart.
