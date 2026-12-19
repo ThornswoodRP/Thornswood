@@ -87,6 +87,7 @@
     '#' + ID + ' .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}',
     '#' + ID + ' .tile{background:rgba(0,0,0,.22);border:1px solid rgba(198,170,109,.22);border-radius:8px;padding:10px 12px;display:grid;gap:4px}',
     '#' + ID + ' .tile b{font-size:20px;color:#f6e9c8}',
+    '#' + ID + ' .tile small{font-size:12.5px}',
     '#' + ID + ' .tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center}',
     '#' + ID + ' .tabs button[aria-pressed=true]{background:#c6aa6d;color:#1b1205}',
     '#' + ID + ' input{width:58px;background:#17140f;color:#f6e9c8;border:1px solid #8c7951;padding:6px;border-radius:4px}',
