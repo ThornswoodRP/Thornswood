@@ -60,10 +60,13 @@ ships have at a dock.
 The driver cannot raid their own cart. A cart standing at a stop is not on
 the road and cannot be raided.
 
-A driver who leaves the world on the road takes the cart with them for now,
-and it cannot be raided until they come back. Patrick decided on 26 Oct that
-the cart stays where they left and can be raided there; that is
-[#3531](https://github.com/ThornswoodRP/Thornswood/issues/3531).
+A driver who leaves the world on the road leaves the cart where they were
+standing (Patrick, 26 Oct, [#4677](https://github.com/ThornswoodRP/Thornswood/issues/4677)).
+Anybody within about 10 metres of that spot sees it under Carts left on the
+road on P, with Raid cart, and can take from it the same way until the driver
+comes back. The driver is not told while away. When they are back in the
+world they are told what was taken, without who took it, and drive on with
+the rest as before.
 
 ## Staff
 
@@ -102,4 +105,5 @@ they drive, and every piece stays where it was (the part `carts` of the
 release of deleted characters). `Wipe-Saves.ps1` sets the register aside
 with the other registers that name characters.
 
-`tests/test-3158-trade-carts.js` holds all of this.
+`tests/test-3158-trade-carts.js` holds all of this, and
+`game/tests/test-4677-left-cart.js` the cart a driver leaves on the road.

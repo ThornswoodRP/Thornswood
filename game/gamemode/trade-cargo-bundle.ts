@@ -81,6 +81,13 @@ const module = { exports: {} };
   Taking from a cart on the road, the raid, is begin() with how 'taken',
   which this file already allows at sea. Who may raid, and where, is the
   caller's rule (game\trade-carts.js).
+
+  WHAT ITS DRIVER HAS BEEN TOLD (#4677). Patrick, 26 Oct 2026: a cart stays
+  where its driver left it, and anybody there can raid it until the driver
+  comes back. A driver in the world is told of a take as it happens; one who
+  is away is told when they are back. sailing.told is the seq of the last
+  take the driver has been told of, the manifest's seq when the cart left,
+  so untold() is every take since, and told() moves it on.
 */
 
 var GOLD_BASE = 15;
@@ -201,7 +208,8 @@ function createTradeCargo(opts) {
       if (h.sailing !== null) {
         var s = h.sailing;
         if (!isObj(s) || s.from !== h.port || !ports[s.to] || s.to === s.from || !time(s.at) || !time(s.arriveAt) || s.arriveAt <= s.at ||
-            (driven ? !has(s, 'driver') || !named(s.driver) : has(s, 'driver'))) {
+            (driven ? !has(s, 'driver') || !named(s.driver) : has(s, 'driver')) ||
+            (driven ? !Number.isInteger(s.told) || s.told < 0 || s.told > state.seq : has(s, 'told'))) {
           throw new Error('Hold ' + id + '\'s voyage cannot be verified.');
         }
         sailing++;
@@ -305,7 +313,7 @@ function createTradeCargo(opts) {
       if (!carrying) { throw new Error('The hold is empty.'); }
       if (h.outs.some(function (o) { return o.receipt === null; })) { throw new Error('Something is still being handed out.'); }
       h.sailing = { from: h.port, to: to, at: at, arriveAt: arriveAt };
-      if (driven) { h.sailing.driver = who; } else { h.landed = null; }
+      if (driven) { h.sailing.driver = who; h.sailing.told = s.seq; } else { h.landed = null; }
       return h.sailing;
     });
   }
@@ -583,6 +591,34 @@ function createTradeCargo(opts) {
     });
   }
 
+  /*
+    The takes from a cart on the road its driver has not been told of
+    (#4677), oldest first: [{ seq, count, entry }], entry the piece with
+    count as taken. Only finished takes: one still being handed out is not
+    taken yet. A hold not on the road, or a ship, has none.
+  */
+  function untold(state, id) {
+    var h = holdOf(state, id);
+    if (!driven || !h.sailing) { return []; }
+    return h.outs.filter(function (o) { return o.how === 'taken' && o.receipt !== null && o.seq > h.sailing.told; })
+      .sort(function (a, b) { return a.seq - b.seq; })
+      .map(function (o) {
+        var e = copy(h.lines[String(o.line)].entry); e.count = o.count;
+        return { seq: o.seq, count: o.count, entry: e };
+      });
+  }
+
+  /* Its driver has been told of every take up to seq (#4677). Never back. */
+  function told(state, id, seq) {
+    return change(state, function (s) {
+      var h = holdOf(s, id);
+      if (!driven || !h.sailing) { throw new Error('The cart is not on the road.'); }
+      if (!Number.isInteger(seq) || seq < h.sailing.told || seq > s.seq) { throw new Error('What the driver was told cannot be verified.'); }
+      h.sailing.told = seq;
+      return seq;
+    });
+  }
+
   /* What is aboard a hold now, line by line, for a panel. */
   function aboard(state, id) {
     var h = holdOf(state, id);
@@ -615,7 +651,7 @@ function createTradeCargo(opts) {
   return {
     empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget,
+    forget: forget, untold: untold, told: told,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven
@@ -765,8 +801,24 @@ function proposeRoutes(current, next, state) {
 */
 function registerOf(routes, state, driven) {
   var ships = createTradeCargo({ ports: routes.ports.map(function (p) { return p.key; }), routes: routes.routes, driven: driven === true });
+  if (driven === true) { toldBefore4677(state); }
   ships.audit(state);
   return { routes: routes, ships: ships, state: state };
+}
+
+/*
+  A carts' register written before #4677 has no sailing.told. Until then a
+  raid needed the driver in the world beside the raider, and the driver was
+  told of it as it happened, so every take on such a journey has been told:
+  told is the manifest's seq. Only a journey with no told at all is given
+  one; anything else is for the audit to judge.
+*/
+function toldBefore4677(state) {
+  if (!isObj(state) || !isObj(state.holds) || !Number.isInteger(state.seq)) { return; }
+  Object.keys(state.holds).forEach(function (id) {
+    var s = isObj(state.holds[id]) ? state.holds[id].sailing : null;
+    if (isObj(s) && !has(s, 'told')) { s.told = state.seq; }
+  });
 }
 
 function openRegister(textIn, opts) {
