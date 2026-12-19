@@ -1556,7 +1556,20 @@
     var owner = desc ? chestOwner(desc) : null;
     if (!owner) { return ''; }
     var mark = null; try { mark = mp.get(refrId, REWARD_MARK) || null; } catch (e2) { mark = null; }
-    if (mark && mark.ready) { return ''; }
+    if (mark && mark.ready) {
+      var run = owner.run, loot = g.__thornswoodDungeonLoot;
+      if (run && run.status === 'reward_pending' && run.definition.tier === 1 && loot && loot.reserveManaged) {
+        var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+        var pos = mp.get(actorId, 'pos');
+        var isInside = vector(pos) && run.definition.segments.some(s => s.cell === cell &&
+          (s.interior !== false || dist2(pos, s.center) <= Math.pow(s.radius + run.definition.activationDistance, 2)));
+        if (!isInside ||
+            !loot.reserveManaged([actorId], cell, run.id)) {
+          tell(pid, 'Tier 1 reward is locked for this character.'); return 'held';
+        }
+      }
+      return '';
+    }
     if (!mark && !owner.run) { return ''; }
     tell(pid, 'This chest stays shut until every enemy in ' + owner.d.name + ' is down.');
     return 'held';

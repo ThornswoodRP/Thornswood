@@ -237,6 +237,10 @@ if (block) {
   api.command(['/dungeon','enter'], ME, 100, function () {});
   yes('party cannot enter until both nearby members ready', W.calls.length === beforeReady);
   api.command(['/dungeon','ready'], FRIEND, 101, function () {});
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('a ready member walking away blocks group entry until back in reach', W.calls.length === beforeReady);
+  W.actors[FRIEND].pos = [140, 0, 0];
   api.command(['/dungeon','enter'], ME, 100, function () {});
   yes('every ready member enters by their own previously authorized door', W.calls.length === beforeReady + 2);
 

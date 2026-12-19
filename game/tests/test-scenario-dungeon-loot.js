@@ -315,5 +315,6 @@ yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ t
 const newLoot=w.box().__thornswoodDungeonLoot, usedBefore=newLoot.runsRemaining(ALDIS);
 yes('managed Tier 1 entry reserves one run',usedBefore>0&&newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
 yes('same managed run reentry never consumes another run',newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('same managed run across cells never consumes another run',newLoot.reserveManaged([ALDIS],T2,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
 yes('spent Tier 1 character cannot join a new managed run',!newLoot.canEnterManaged(CARA,CAVE,'managed-test-run'));
 t.done(w);

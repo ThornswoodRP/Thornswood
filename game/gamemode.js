@@ -37153,12 +37153,10 @@ module.exports = {
     this chest already paid the character on it, 'new' when one may start,
     'spent' when the character has used them all.
   */
-  function runFor(actorId, place, now, chest) {
+  function runFor(actorId, place, now, chest, managedId) {
     var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
-    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(place);
-    var managedId=managed&&managed.tier===1&&managed.runId;
     for (var i = 0; i < runs.length; i++) {
-      if (runs[i].place === place && (managedId?runs[i].managed===managedId:!runs[i].managed && now-runs[i].last<rest)) {
+      if ((managedId ? runs[i].managed === managedId : runs[i].place === place && !runs[i].managed && now-runs[i].last<rest)) {
         var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
         return { kind: had ? 'had' : 'same', at: i, runs: runs };
       }
@@ -37177,14 +37175,14 @@ module.exports = {
   function canEnterManaged(actor,cell,runId) {
     if(!active||!ledger||!actor)return false;
     var runs=runsOf(actor);
-    return runs.some(r=>runId&&r.managed===runId&&r.place===placeKey(cell))||runs.length<TIER1_RUNS;
+    return runs.some(r=>runId&&r.managed===runId)||runs.length<TIER1_RUNS;
   }
   function reserveManaged(actors,cell,runId){
     if(!active||!ledger||typeof runId!=='string'||!runId||runId.length>80||!actors.length||!actors.every(actor=>canEnterManaged(actor,cell,runId)))return false;
     var next=JSON.parse(JSON.stringify(ledger)),now=Date.now(),place=placeKey(cell), changed=false;
     Array.from(new Set(actors)).forEach(function(actor){
       var runs=runsOf(actor);
-      if(runs.some(r=>r.managed===runId&&r.place===place))return;
+      if(runs.some(r=>r.managed===runId))return;
       next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,last:now,chests:[],managed:runId}])};
       changed=true;
     });
@@ -37261,7 +37259,7 @@ module.exports = {
       return null;
     }
     var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
+    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
     if (managed&&managed.runId&&tier===1&&run&&run.kind==='new')return null;
     if (run && (run.kind === 'spent' || run.kind === 'had')) {
       try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
@@ -37513,9 +37511,11 @@ module.exports = {
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
     var bodyNow = Date.now();
-    var bodyPlace = tierOf(bodyCell) === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow) : null;
-    if (bodyRun && bodyRun.kind === 'spent') return SPENT_LINE;
+    var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
+    var tier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
+    var bodyPlace = tier === 1 ? placeKey(bodyCell) : '';
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow, null, managed && managed.runId) : null;
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
     var next = JSON.parse(JSON.stringify(ledger));
     var reward = next.entries[reference];
     if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow, '');
@@ -37807,19 +37807,22 @@ module.exports = {
     if (!party || party.members.length < 2 || !ask) return [];
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
-    return online.filter(function (other) { return party.members.indexOf(profileOf(other)) >= 0 && near(other, ask.door); });
+    var insidePlace = placeOf(lower(ask.building));
+    return online.filter(function (other) {
+      return party.members.indexOf(profileOf(other)) >= 0 && !insidePlace[cellOfActor(other)];
+    });
   }
 
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
-    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS);
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
   }
 
   function refreshParty(actorId, ask) {
     var others = partyAtDoor(actorId, ask);
     others.forEach(function (id) {
       var value = state.asked[id];
-      if (value && value.door === ask.door) show(id, view(value.building, id, ''));
+      if (value && value.door === ask.door && near(id, ask.door)) show(id, view(value.building, id, ''));
     });
     return others;
   }
@@ -37966,7 +37969,7 @@ module.exports = {
     if (what === 'enter' || what === 'solo') {
       var group = what === 'enter' && ask ? partyAtDoor(actorId, ask) : [];
       if (group.length > 1 && !group.every(function (id) { return isReady(id, ask); })) {
-        toProfile(profileId, 'Everyone at the door must be ready. You may go in alone.');
+        toProfile(profileId, 'Everyone outside must be at the door and ready. You may go in alone.');
         show(actorId, view(ask.building, actorId, 'Waiting for the party.'));
         return true;
       }
@@ -41038,7 +41041,20 @@ module.exports = {
     var owner = desc ? chestOwner(desc) : null;
     if (!owner) { return ''; }
     var mark = null; try { mark = mp.get(refrId, REWARD_MARK) || null; } catch (e2) { mark = null; }
-    if (mark && mark.ready) { return ''; }
+    if (mark && mark.ready) {
+      var run = owner.run, loot = g.__thornswoodDungeonLoot;
+      if (run && run.status === 'reward_pending' && run.definition.tier === 1 && loot && loot.reserveManaged) {
+        var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+        var pos = mp.get(actorId, 'pos');
+        var isInside = vector(pos) && run.definition.segments.some(s => s.cell === cell &&
+          (s.interior !== false || dist2(pos, s.center) <= Math.pow(s.radius + run.definition.activationDistance, 2)));
+        if (!isInside ||
+            !loot.reserveManaged([actorId], cell, run.id)) {
+          tell(pid, 'Tier 1 reward is locked for this character.'); return 'held';
+        }
+      }
+      return '';
+    }
     if (!mark && !owner.run) { return ''; }
     tell(pid, 'This chest stays shut until every enemy in ' + owner.d.name + ' is down.');
     return 'held';

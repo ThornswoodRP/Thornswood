@@ -369,7 +369,14 @@ if (r && r.D) {
     yes('K6 the chest holds the grant and is marked ready', m2.ready === true && m2.grantId === g.id &&
       JSON.stringify(r.props[CHEST + ':inventory'].entries) === JSON.stringify(g.entries));
     yes('K7 the same run rolls the same grant again', JSON.stringify(D.createGrants(JSON.parse(JSON.stringify(rewarded)))[0].entries) === JSON.stringify(g.entries));
+    let reserved = false;
+    r.box.__thornswoodDungeonLoot.reserveManaged = (actors, cell, runId) => reserved && actors[0] === ACTOR[OTHER] && cell === CAVE && runId === rewarded.id;
+    if (rewarded.status === 'reward_pending') {
+      yes('K8a reward refuses a Tier 1 character whose run cannot be reserved', D.pressed(ACTOR[OTHER], CHEST) === 'held');
+    }
+    reserved = true;
     yes('K8 the chest opens now', D.pressed(ACTOR[OTHER], CHEST) === '');
+    delete r.box.__thornswoodDungeonLoot.reserveManaged;
     r.props[CHEST + ':inventory'] = {entries: []};
     D.tick(now += 1000);
     const done = r.run(id);
