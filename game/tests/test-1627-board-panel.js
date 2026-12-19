@@ -183,6 +183,9 @@ function boot(reg, w) {
     // stewards given are stewards of every board here (#2551, a steward is
     // of one hold: tests/test-2551-hold-offices.js).
     'function isGuard() { return false; }',
+    'function isStaffHere() { return false; }',
+    'function isCourtOf() { return false; }',
+    'function boardFee(hold, type, fallback) { return fallback; }',
     'function isJarlOf() { return false; }',
     'function isStewardOf(pid) { return isSteward(pid); }',
     'function cancelHaul() { return true; }',
@@ -319,7 +322,7 @@ attempt('J\'s Boards tab', function () {
   const ns = v.read.wall.map(function (r) { return r.n; }).join(',');
   yes('J5 the wall is the newest ten still up, numbered by their real place, with the gap kept',
       ns === '12,10,9,8,7,6,5,4,3,2' && v.read.older === 1);
-  yes('J6 a job says who took it', v.read.wall[0].job === true && v.read.wall[0].taken === 'Bob' &&
+  yes('J6 a job shows Taken without exposing names', v.read.wall[0].job === true && v.read.wall[0].taken === 'Taken' &&
       v.read.wall[0].title === 'Clear the cellar' && v.read.wall[0].text === 'Rats, and a lot of them.' &&
       v.read.wall[0].reward === 5 && v.read.wall[0].name === 'Alice');
 
@@ -404,7 +407,7 @@ attempt('the panels', function () {
   try { new vm.Script(page); new vm.Script(journal); } catch (e) { parses = false; }
   yes('U1 both pages parse', parses);
   yes('U2 the board panel has Your jobs, with Put it back only on this board\'s rows',
-      page.indexOf("out += '<h3>Your jobs</h3>';") !== -1 &&
+      page.includes('Your jobs</h3>') &&
       /if \(mine\.hold === b\.hold\) \{\s*out \+= '<button data-do="drop" data-n="'/.test(page) &&
       page.indexOf("if (verb === 'drop' && n) { net('/dropjob ' + n); return; }") !== -1);
   yes('U3 and the line that counts the older ones', /var older = Number\(b\.older\) \|\| 0;/.test(page) &&

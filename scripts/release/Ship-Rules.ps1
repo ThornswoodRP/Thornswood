@@ -2010,6 +2010,14 @@ function Get-ShipDeleteAlways {
 # page in it puts the pictures on every install that is missing them.
 # tests\test-start-screen-art.ps1 holds this list to the pictures the page names.
 $ShipTravelsWith = @{
+    'Data\Platform\UI\thornswood-board.js' = @(
+        'Data\Platform\UI\thornswood-board-wood.webp',
+        'Data\Platform\UI\thornswood-board-notice.webp',
+        'Data\Platform\UI\thornswood-board-job.webp',
+        'Data\Platform\UI\thornswood-board-wanted.webp',
+        'Data\Platform\UI\thornswood-board-vellum.webp',
+        'Data\Platform\UI\thornswood-board-ledger.webp'
+    )
     'Data\Platform\UI\thornswood-select.js' = @(
         'Data\Platform\UI\thornswood-scroll.webp',
         'Data\Platform\UI\thornswood-scroll-open.webp'
