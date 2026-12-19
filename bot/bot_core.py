@@ -54,7 +54,7 @@ TICKET_DESKS = [
     ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 'support')),
 ]
 # Every channel a ticket thread can be off.
-TICKET_NAMES = [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
+TICKET_NAMES = ['tickets'] + [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
                                                   if n not in dict(TICKET_DESKS)]
 
 
@@ -66,9 +66,19 @@ def desk_of(kind):
     return None
 
 
+def unified_ticket_channel(guild):
+    # Do not confuse the previous staff-only #tickets log with the public desk.
+    return next((ch for ch in guild.text_channels
+                 if ch.name.lower() == 'tickets' and
+                 getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets'), None)
+
+
 def ticket_channel(guild, kind):
     """The channel this kind of ticket opens its thread off: its desk, or on a
        server not yet split, the one channel of before."""
+    unified = unified_ticket_channel(guild)
+    if unified is not None:
+        return unified
     desk = desk_of(kind)
     ch = by_name(guild, [desk]) if desk else None
     if ch is not None:
