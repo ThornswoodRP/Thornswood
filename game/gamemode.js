@@ -19426,36 +19426,6 @@ log('gamemode loaded:',
     return yes(s);
   }
 
-  // Only the hall may call these. The grant is recorded once on the
-  // character, and a refund never touches points placed by a trade or class.
-  function creationPoints(state) {
-    if (state.creationPointsGranted) return state;
-    var s = clone(state);
-    s.creationPointsGranted = true;
-    s.points = (Number(s.points) || 0) + 5;
-    return s;
-  }
-
-  function refundCreationPoints(state, skill) {
-    var s = clone(state);
-    if (!s.creationPointsGranted) return no('there are no creation points to take back');
-    if (skill !== 'all' && !treeSkill(skill)) return no('no such sub-skill');
-    var keys = skill === 'all' ? Object.keys(s.tree || {}) : [skill];
-    var refunded = 0;
-    keys.forEach(function (key) {
-      if (!treeSkill(key)) return;
-      var have = Number(s.tree[key]) || 0;
-      var movable = Math.max(0, have - placedIn(s, key));
-      var take = skill === 'all' ? movable : Math.min(1, movable);
-      if (!take) return;
-      s.tree[key] = have - take;
-      refunded += take;
-    });
-    if (!refunded) return no('there are no unplaced points to take back');
-    s.points += refunded;
-    return yes(s);
-  }
-
   // ------------------------------------------------------------- the book --
 
   /** The spell by name, case and spacing as the person typed it, or null. */
