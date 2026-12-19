@@ -425,7 +425,12 @@
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
-      if (window.thornswoodJournal) add('journal','Journal','People','People','journal','journal');
+      if (window.thornswoodJournal) {
+        var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
+        add('journal','Journal','People','People','journal','journal');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
+      }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
@@ -2107,6 +2112,7 @@
   window.thornswoodMenu = {
     open: open,
     openExisting: openExisting,
+    refreshTabs: function () { sayHas(); if (shown) draw(false); },
     requestClose: function () { requestClose(''); },
     setCharacter: function (c) {
       var had = character && !character.creating;

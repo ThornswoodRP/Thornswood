@@ -46,6 +46,15 @@ const expression = C.readText + ';(' + (function (sources) {
   click('.tab-search-results button');
 
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
+  window.thornswoodJournal.setData({group:{show:true,books:[],canBusiness:true},boards:{list:[{hold:'rift',where:'Riften'}]}});
+  yes('books expose Office only when the authenticated social view grants it',!!root.querySelector('[data-group=Office]'));
+  click('[data-tab=boards]');
+  yes('boards have their own existing navigation surface',!!root.querySelector('#ts-journal [data-board=rift]') && !root.querySelector('#ts-journal [data-new]'));
+  click('[data-group=Office]');
+  yes('books and ledgers move out of personal journals',!!root.querySelector('#ts-journal [data-found=business]') && !root.querySelector('#ts-journal [data-board]'));
+  window.thornswoodJournal.setData(null);
+  yes('Office is removed when its book grant is removed',!root.querySelector('[data-group=Office]'));
+
   click('[data-group=Help]');
   click('[data-tab=settings]');
   yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);

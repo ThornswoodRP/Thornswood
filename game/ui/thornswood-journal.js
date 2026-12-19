@@ -63,6 +63,7 @@
   var DESTRUCTIVE_ARM_MS = 5000; // The same second-press window as Office.
   var readingShared = -1;
   var openGroup = '';
+  var escSection = 'journal';
   var onBoards = false;  // the Boards tab is what the right side shows (issue 1627)
   // Who was in front of you when J opened, { id, name }, or null. The plugin
   // hands it over from the look prompt (#1630); see setFacing.
@@ -470,6 +471,12 @@
     keep.focus();
   }
 
+  function escSections() {
+    var result = ['journal'];
+    if (data && data.boards && (data.boards.list || []).length) result.push('boards');
+    if (data && data.group && data.group.show) result.push('books');
+    return result;
+  }
   function drawSide() {
     var side = root.querySelector('#' + ID + '-side');
     var html = '<h3>Yours</h3>';
@@ -497,8 +504,9 @@
                 '<div style="color:rgba(217,207,180,.7);font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
       }
     }
+    if (escHost && escSection !== 'journal') html = '';
     var group = data && data.group;
-    if (group && group.show) {
+    if (group && group.show && (!escHost || escSection === 'books')) {
       html += '<h3>Group</h3>';
       var gb = group.books || [];
       if (!gb.length) { html += '<div class="none">No book yet.</div>'; }
@@ -517,7 +525,7 @@
         }
       }
     }
-    html += boardsSide();
+    if (!escHost || escSection === 'boards') html += boardsSide();
     put(side, html, 'side');
 
     var items = side.querySelectorAll('button[data-book],button[data-new],button[data-shared]');
@@ -1230,9 +1238,19 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodJournal = {
+    escSections: escSections,
     attachEsc: function (host, key) {
-      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
-      onBoards = false;
+      build();
+      var previous = escSection;
+      escSection = key || 'journal';
+      if (escSection !== previous || (!escHost && escSection !== 'journal')) {
+        openBook = ''; openGroup = ''; openPage = ''; readingShared = -1; editing = false;
+        onBoards = escSection === 'boards';
+        if (escSection === 'books' && data && data.group && data.group.books && data.group.books[0]) {
+          openGroup = data.group.books[0].id;
+        }
+      }
+      escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       draw(); return true;
     },
     detachEsc: function () {
@@ -1271,7 +1289,10 @@
       if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
       draw();
     },
-    setData: function (d) { took(function () { data = d || null; }); },
+    setData: function (d) {
+      took(function () { data = d || null; });
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
+    },
     // The journals, from their own property (#4485): see journalData.
     setJournals: function (j) { took(function () { journalData = j || null; }); }
   };
