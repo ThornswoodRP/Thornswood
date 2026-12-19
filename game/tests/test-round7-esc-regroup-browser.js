@@ -152,7 +152,16 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
   menu.openTab('server-health');
   yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
+  var recordTabs=[{key:'staff-record',label:'Record',ready:true,via:'record'}];
+  menu.setData({at:10.1,tabs:recordTabs});menu.openTab('staff-record');
+  yes('staff record requests the selected period',lines.includes('/menustaff record 7'));
+  menu.setData({at:10.2,tabs:recordTabs,record:{days:7,rows:[{at:new Date().toISOString(),by:'Aela',byProfile:41,did:'warn',who:'Bjorn',whoProfile:43,why:'Repeated disturbance'},{at:new Date().toISOString(),by:'Aela',byProfile:41,did:'freeze',who:'Brenna',whoProfile:44,why:'Scene'}]}});
+  var recordSearch=root.querySelector('input[aria-label="Find a person"]');recordSearch.value='#43';recordSearch.dispatchEvent(new Event('input'));
+  yes('staff records filter by numeric target and actual record fields',root.textContent.includes('Repeated disturbance')&&!root.textContent.includes('Brenna'));
+  var period=root.querySelector('select[aria-label="Record period"]');period.value='30';period.dispatchEvent(new Event('change'));
+  yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
   menu.setData({at:11,tabs:[],health:null});
+  yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
