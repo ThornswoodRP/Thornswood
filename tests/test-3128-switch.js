@@ -95,6 +95,7 @@ function game(opts) {
     HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     note: function (t) { g.notes.push(t); },
