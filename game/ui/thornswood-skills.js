@@ -668,6 +668,7 @@
   var section = 'profession';
   var escHost = null;
   var rowAt = 0;
+  var treeTab = 'Body';
   var mine = null;         // what the server says this character is: the panel view
   var picked = {};         // section -> { row: key, subs: [keys] } chosen in the panel, not yet sent
   var later = {};          // section -> true when "Choose later" was clicked; this page's mark only
@@ -1816,7 +1817,7 @@
   function viewKey() {
     var v = null;
     if (mine) { v = {}; for (var k in mine) if (!NOT_DRAWN[k]) v[k] = mine[k]; }
-    return JSON.stringify([tableGen, sections, section, picked, later, marked, markedStaff, v, progressShape(),
+    return JSON.stringify([tableGen, sections, section, treeTab, picked, later, marked, markedStaff, v, progressShape(),
                            candidate, endArmed, dyeTarget, guideAt, section === 'tree' && pickInFlight('tree')]);
   }
 
@@ -2332,34 +2333,46 @@
     water: 'in the water', shallow: 'wading', fire: 'in a fire'
   };
 
+  var needsFillOpen={};
   function drawNeeds() {
     var v = bodyView();
     if (!v) return;
     var wrap = el('div', 'cards');
-    if (escHost) {
+    if (typeof escHost!=='undefined' && escHost) {
       function compactMeter(name, value, band) {
         var card = el('div', 'card');
         var nm = el('div','name',name);
-        nm.appendChild(el('span','tag',String(value) + ' / 100'));
+        nm.appendChild(el('span','tag',(band||'')+' · '+String(value)));
         card.appendChild(nm);
         var bar = el('div','pbar');
         bar.setAttribute('role','progressbar'); bar.setAttribute('aria-label',name);
         bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100');
         bar.setAttribute('aria-valuenow',String(value));
         var fill = el('div','pfill'); fill.style.width = Math.max(0,Math.min(100,Number(value))) + '%';
+        fill.style.background=Number(value)>60?'#8ea56a':Number(value)>30?'#c19b58':'#b77562';
+        if(name==='Temperature')fill.style.background=Number(value)<35?'#7cadd5':Number(value)>70?'#b77562':'#8ea56a';
         bar.appendChild(fill); card.appendChild(bar);
-        if (band) card.appendChild(el('div','desc',band));
+        var fills=el('button','tsbtn','Fills it');
+        var descriptions={Hunger:'Food from your pack replenishes hunger.',Thirst:'Drink water or other drinks to replenish thirst.',Rest:'Sit or sleep in a permitted bed.',Temperature:'Move toward shelter and comfort. Warmth comes from a nearby fire, dry clothes and hot drinks.'};
+        var info=el('div','desc',descriptions[name]);info.hidden=!(typeof needsFillOpen!=='undefined'&&needsFillOpen[name]);fills.onclick=function(){info.hidden=!info.hidden;if(typeof needsFillOpen!=='undefined')needsFillOpen[name]=!info.hidden;};card.appendChild(fills);card.appendChild(info);
         wrap.appendChild(card);
       }
       if (!v.survivalPaused) {
-        compactMeter('Hunger',v.food,BAND_WORDS[v.foodBand]); compactMeter('Thirst',v.drink,BAND_WORDS[v.drinkBand]);
-        compactMeter('Rest',v.rest,BAND_WORDS[v.restBand]);
+        compactMeter('Hunger',v.food,({fine:'Fed',weary:'Hungry',bad:'Very hungry',spent:'Starving'})[v.foodBand]);
+        compactMeter('Thirst',v.drink,({fine:'Hydrated',weary:'Thirsty',bad:'Very thirsty',spent:'Parched'})[v.drinkBand]);
+        compactMeter('Rest',v.rest,({fine:'Rested',weary:'Tired',bad:'Weary',spent:'Exhausted'})[v.restBand]);
       }
       compactMeter('Temperature',v.temp,tempWord(v.temp));
       var effects = v.currentEffects || {};
       var names = { speedMult:'Movement speed', staminaRateMult:'Stamina recovery', magickaRateMult:'Magicka recovery',
                     healthRateMult:'Health recovery', attackDamageMult:'Attack damage' };
-      var card = el('div','card'); card.appendChild(el('div','name','Current effects'));
+      var card = el('div','card'); card.appendChild(el('div','name','On you'));
+      var timed=Array.isArray(v.timedEffects)?v.timedEffects:[];
+      timed.forEach(function(effect){
+        var row=el('div','desc',effect.name),deadline=Date.now()+Math.max(0,Number(effect.remainingMs)||0);card.appendChild(row);
+        function tick(){var left=Math.max(0,Math.ceil((deadline-Date.now())/1000));row.textContent=effect.name+' · '+Math.floor(left/60)+'m '+left%60+'s';row.hidden=!left;return left;}
+        tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(!escHost||section!=='body'||row.isConnected===false||!tick())clearInterval(id);},1000);}
+      });
       Object.keys(effects).forEach(function (key) {
         var value = Number(effects[key]);
         if (value) {
@@ -2370,7 +2383,7 @@
             ' ' + (value > 0 ? '+' : '') + value + (percent ? '%' : '')));
         }
       });
-      if (!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
+      if (!timed.length&&!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
       wrap.appendChild(card); elBody.appendChild(wrap); return;
     }
     function meter(name, value, band, extra) {
@@ -3340,7 +3353,55 @@
     elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
   }
 
+  function drawUnlocks() {
+    var unlocked=(mine&&mine.unlocks)||[], pts=Number(mine&&mine.points)||0;
+    unlocked.forEach(function(u){
+      var row=el('div','skill');
+      row.appendChild(el('div','sn',u.name));
+      row.appendChild(el('div','sd',u.owned?'Unlocked':u.cost+' point'+(u.cost===1?'':'s')));
+      var reason=u.blocked?'Needs '+u.blocked:u.reason;
+      if (reason) row.appendChild(el('div','sd',reason));
+      var buy=el('button','tsbtn ghost',u.owned?'Unlocked':'Unlock');
+      buy.disabled=!!(u.owned||!u.available||u.blocked||pts<u.cost||pickInFlight('tree'));
+      buy.onclick=function(){
+        if(buy.disabled)return;
+        send('tree','unlock '+u.id); redrawAfterPick('tree'); draw();
+      };
+      row.appendChild(buy);
+      if (creating()&&u.owned) {
+        var undo=el('button','tsbtn ghost','Take back');
+        undo.disabled=pickInFlight('tree');
+        undo.onclick=function(){refundPoint('unlock:'+u.id);};
+        row.appendChild(undo);
+      }
+      elBody.appendChild(row);
+    });
+    var costs=mine&&mine.changeChoices;
+    if(costs) elBody.appendChild(el('p','lead','Class change: '+(costs.class.cost||'Free')+' · Profession change: '+(costs.profession.cost||'Free')));
+  }
+
   function drawTree() {
+    if (mine && mine.pointOrigins) {
+      var origin=mine.pointOrigins;
+      elBody.appendChild(el('p','lead',origin.creation+' at creation · '+(origin.ranks===null?'Rank history unavailable':origin.ranks+' from ranks')+
+        ' · '+origin.creationLeft+' creation points left · '+origin.rankLeft+' rank points left'));
+      var tabs=el('div','nav');
+      ['Body','Combat','Magic','Stealth','Unlocks'].forEach(function(name){
+        var button=el('button','tsbtn '+(treeTab===name?'go':'ghost'),name);
+        button.onclick=function(){treeTab=name;draw();};
+        tabs.appendChild(button);
+      });
+      elBody.appendChild(tabs);
+      if(treeTab==='Unlocks'){drawUnlocks();return;}
+      if(treeTab!=='Body') {
+        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
+        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
+          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
+        });
+        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
+        return;
+      }
+    }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();

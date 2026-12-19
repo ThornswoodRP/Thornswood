@@ -908,6 +908,34 @@
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
+    function activeView(actor){
+      var held=questsOf(actor),others=othersOf(actor);
+      if(!held||!others)return [];
+      var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
+      if(held.sceneBudget&&held.sceneBudget.held)ids=ids.concat(Object.keys(held.sceneBudget.held));
+      var seen={};
+      return ids.filter(function(id){if(seen[id]||!byId[id])return false;seen[id]=true;return !!held.open[id]||!!(held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id])||waitOf(held,others,id)>deps.now();}).map(function(id){
+        var row=byId[id],open=held.open[id],source=kills&&kills.rows.find(function(k){return k.id===id;}),liability=held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id];
+        var isOpen=!!open||!!liability;
+        var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
+        var mine=mineNames[id], retrieval=retrievalByQuest[id];
+        var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
+        var marker=source&&source.position?{position:source.position,cell:source.world}:retrieval&&retrieval.position?{position:retrieval.position,cell:retrieval.world||retrieval.cell}:null;
+        var drawn=open?Number(open.drawn)||0:0;
+        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
+          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
+          gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
+          waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
+          position:marker&&marker.position,cell:marker&&marker.cell,
+          canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
+      });
+    }
+    function abandonFromJournal(actor,id,token){
+      var held=questsOf(actor),row=byId[id];
+      if(!held||!own(byId,id)||!row||deps.ready&&!deps.ready(actor))return {ok:false,why:'unavailable'};
+      if(!current(actor,held.owner))return {ok:false,why:'identity'};
+      return walkAway(actor,id,held,token);
+    }
     function describe(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
@@ -1045,6 +1073,7 @@
       return noteContainer(actor, refrId, cell, held);
     }
     return {
+      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },

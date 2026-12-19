@@ -18508,6 +18508,53 @@ log('gamemode loaded:',
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
                 spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
 
+  var UNLOCKS = {
+    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {name:'Pick locks',cost:2,available:true},
+    rob: {name:'Pickpocket',cost:2,available:true},
+    sneak: {name:'Sneak attacks',cost:2,available:true},
+    dual: {name:'Dual wield',cost:1,available:true},
+    saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The complete inventory limit is not available yet.'}
+  };
+
+  function pointOrigins(state) {
+    var s=state||fresh(), total=Number(s.points)||0;
+    var left=Number.isSafeInteger(s.creationLeft)?Math.max(0,Math.min(total,s.creationLeft)):0;
+    return {creation:s.creationPointsGranted?5:0,creationLeft:left,rankLeft:Math.max(0,total-left),
+      ranks:Number.isSafeInteger(s.rankPointsEarned)?s.rankPointsEarned:null};
+  }
+  function spendPool(s,cost,account) {
+    var left=pointOrigins(s).creationLeft;
+    var used=Math.min(left,cost);
+    s.points-=cost;
+    s.creationLeft=left-used;
+    if (account && used) {
+      s.creationSpent=Object.assign({},s.creationSpent||{});
+      s.creationSpent[account]=(Number(s.creationSpent[account])||0)+used;
+    }
+  }
+  function unlockChoices(state) {
+    var s=state||fresh();
+    return Object.keys(UNLOCKS).map(function(id){
+      var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
+      return {id:id,name:u.name,cost:u.cost,owned:owned,available:u.available,needs:u.needs||'',
+        reason:u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+    });
+  }
+  function buyUnlock(state,id) {
+    var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
+    if (!u||!u.available) return no(u?u.reason:'no such unlock');
+    if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
+    if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
+    if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
+    spendPool(s,u.cost,'unlock:'+id);
+    s.unlocks=Object.assign({},s.unlocks||{});
+    s.unlocks[id]=u.cost;
+    return yes(s);
+  }
+
   // ------------------------------------------------------------ the state --
   /*
     What is stored on the actor. Every field optional; a missing one means
@@ -18551,7 +18598,7 @@ log('gamemode loaded:',
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {} };
+             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -18819,7 +18866,7 @@ log('gamemode loaded:',
     var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
     if (!result.ok) return result;
     var next = result.state;
-    next.points = (Number(next.points)||0)-cost;
+    spendPool(next,cost,'change:'+kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -19095,6 +19142,7 @@ log('gamemode loaded:',
       a rank comes through here, so nothing can raise one quietly.
     */
     s.points = (s.points || 0) + TUNING.treePointsPerRank;
+    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += TUNING.treePointsPerRank;
 
     if (s.prof === 'mage' && mine && next === 'master') {
       s.spells.points += LIMITS.mageMasterSpells;
@@ -19302,7 +19350,58 @@ log('gamemode loaded:',
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
     s.tree[skill] = have + 1;
-    s.points -= 1;
+    spendPool(s,1,skill);
+    return yes(s);
+  }
+
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.creationLeft = 5;
+    s.points = (Number(s.points) || 0) + 5;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
+    var accounts=s.creationSpent||{};
+    if (!Number.isSafeInteger(s.creationLeft)) {
+      // Legacy in-progress creation had only the shared five-point grant.
+      var left=Math.min(5,Number(s.points)||0), budget=5-left;
+      accounts={};
+      Object.keys(s.tree||{}).forEach(function(key){
+        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
+        if (used) {accounts[key]=used; budget-=used;}
+      });
+      s.creationLeft=left;
+    }
+    var keys=skill==='all'?Object.keys(accounts):[skill], refunded=0;
+    keys.forEach(function(key){
+      var available=Number(accounts[key])||0;
+      if (key.indexOf('unlock:')===0) {
+        var id=key.slice(7), cost=Number(s.unlocks&&s.unlocks[id])||0;
+        if (!cost || available!==cost) return;
+        if (id==='ride' && s.unlocks.saddle) return;
+        delete s.unlocks[id];
+        delete accounts[key];
+        refunded+=cost;
+        return;
+      }
+      if (!treeSkill(key)) return;
+      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
+      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      if (!take) return;
+      s.tree[key]-=take; accounts[key]-=take; refunded+=take;
+    });
+    if (!refunded) return no('there are no unplaced creation points to take back');
+    s.points+=refunded;
+    s.creationLeft=(Number(s.creationLeft)||0)+refunded;
+    s.creationSpent=accounts;
     return yes(s);
   }
 
@@ -19935,6 +20034,8 @@ log('gamemode loaded:',
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
+    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
+    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -31909,6 +32010,8 @@ module.exports = {
       toProfile(profileId, 'That is your own job.');
       return true;
     }
+    var wait=n.questWait&&Number(n.questWait[profileId])||0;
+    if(wait>Date.now()){toProfile(profileId,'You can take it again in '+Math.ceil((wait-Date.now())/1000)+' seconds.');return true;}
     var who = 'somebody';
     try {
       var ap = mp.get(actorId, 'appearance');
@@ -32064,14 +32167,16 @@ module.exports = {
     panel puts Put it back on the rows of the board you stand at, and J,
     which is read only, has none.
   */
-  function jobsOf(profileId) {
+  function jobsOf(profileId, includeWaiting) {
     var out = [];
     for (var hold in notices) {
       if (!Object.prototype.hasOwnProperty.call(notices, hold)) { continue; }
       var list = notices[hold];
       for (var i = 0; i < list.length; i++) {
         var n = list[i];
-        if (n.job && Number(n.taken) === Number(profileId) && !n.down) {
+        var active=n.job&&Number(n.taken)===Number(profileId)&&!n.down;
+        var waitUntil=includeWaiting&&n.job&&!n.down&&n.questWait&&Number(n.questWait[profileId])||0;
+        if (active || waitUntil>Date.now()) {
           // A job's title, reward and body (#2554); a letter and a haul keep their one line.
           var plain = !n.letter && !n.haul;
           out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1,
@@ -32079,7 +32184,9 @@ module.exports = {
                      title: plain ? String(n.title || '') : '',
                      reward: plain ? (Math.floor(Number(n.pay)) || 0) : 0,
                      text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
-                     letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain) });
+                     letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain),
+                     position:boards[hold]&&boards[hold].pos,cell:boards[hold]&&boards[hold].cell,
+                     active:active,waitUntil:active?0:waitUntil });
         }
       }
     }
@@ -32089,6 +32196,7 @@ module.exports = {
   /** Hand one back, so it does not sit dead on the board. */
   function dropJob(parts, actorId, profileId, toProfile) {
     var hold = boardHere(actorId);
+    if(parts[2] && parts[2]!==hold){toProfile(profileId,'Stand at the board you took it from.');return true;}
     if (!hold) {
       toProfile(profileId, 'Stand at the board you took it from.');
       return true;
@@ -32115,9 +32223,17 @@ module.exports = {
       the board for somebody else, so it comes down.
     */
     if (n.haul) { return cancelHaul(hold, at, n, 'drop', actorId, profileId, toProfile); }
-    n.taken = 0;
-    n.takenName = null;
-    save();
+    var quests=g.__thornswoodQuests;
+    var seconds=quests&&quests.leaveSeconds?quests.leaveSeconds():0;
+    var previous={taken:n.taken,takenName:n.takenName,questWait:n.questWait};
+    n.taken=0;
+    n.takenName=null;
+    if(seconds>0){
+      var waits={},now=Date.now();
+      Object.keys(n.questWait||{}).forEach(function(pid){if(n.questWait[pid]>now)waits[pid]=n.questWait[pid];});
+      waits[profileId]=now+seconds*1000;n.questWait=waits;
+    }
+    if(save()===false){Object.assign(n,previous);toProfile(profileId,'Could not safely put that job back.');return true;}
     plog(profileId, 'gave a job back in', hold);
     toProfile(profileId, 'You put it back on the board.');
     refreshPanel(actorId);
@@ -34971,7 +35087,7 @@ module.exports = {
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
-    boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
+    jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,
@@ -46352,6 +46468,8 @@ return module.exports;
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
+      pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
+      unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -46528,6 +46646,7 @@ return module.exports;
       '      if (front && typeof front.localCritterClass === "function") front.localCritterClass(v && typeof v === "object" ? v["class"] : null);',
       '    } catch (critterError) { ctx.sp.printConsole("Torchbug class delivery failed: " + critterError); }',
       '    if (!v || typeof v !== "object") { return; }',
+      '    globalThis.thornswoodPaidUnlocks = v.unlocks && typeof v.unlocks === "object" ? v.unlocks : null;',
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',
@@ -46717,6 +46836,8 @@ return module.exports;
       s = active.state;
     }
     s.v = 1;
+    // New records explicitly opt in to the matching native unlock policy.
+    if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -46738,6 +46859,10 @@ return module.exports;
       view.identity = { profile: pid, name: personName(actorId), race: race };
       try { var books=g.__thornswoodBooks; if(books&&books.membershipFacts)view.identity.memberships=books.membershipFacts(pid); }catch(eMembership){clog('could not read membership facts',eMembership);}
       try { var facts=g.__thornswoodOwnRoleFacts; if(facts)view.identity.discord=facts(pid); }catch(eRoles){clog('could not read role facts',eRoles);}
+      var quests=g.__thornswoodQuests,property=g.__thornswoodProperty;
+      try {
+        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[]};
+      } catch(eQuests) { clog('could not read the quests for the panel:',eQuests); }
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
@@ -46807,6 +46932,8 @@ return module.exports;
         } catch (ePack) { gold = null; }
         view.identity.gold = gold;
         try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
+        var tradeApi=g.__thornswoodTrade;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
       }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
@@ -47994,6 +48121,12 @@ return module.exports;
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'unlock') {
+        about = 'spend';
+        r = P.buyUnlock(s,String(parts[2]||'').toLowerCase());
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -54283,6 +54416,9 @@ function thornswoodBooks(env) {
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
+    journalOffices: function(pid) {
+      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
+    },
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },
     membershipFacts: function (pid) {
@@ -54408,7 +54544,7 @@ function thornswoodBooks(env) {
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -55676,6 +55812,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return made.why || ('Started ' + made.journal.title + '.');
     }
 
+    if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
+
     if (verb === 'drop') {
       return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
     }
@@ -55722,7 +55860,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return '';
     }
 
-    if (verb === 'share' || verb === 'unshare') {
+    if(verb==='delegate') {
+      if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
+      return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
+    }
+    if (verb === 'share' || verb === 'unshare' || verb === 'shareaccess') {
       var jid2 = String(parts[2] || '');
       var pid2 = String(parts[3] || '-');
       var who = parts.slice(4).join(' ').trim();
@@ -55741,6 +55883,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         return 'Not shared any more.';
       }
 
+      if(verb==='shareaccess') {
+        var mode=String(parts[4]||''), target=String(parts[5]||'');
+        if(parts.length!==6)return 'Choose one recipient and access level.';
+        return soc.share(actorId,jid2,pid2==='-'?'':pid2,target,mode)||'Share access saved.';
+      }
       var resolved = soc.resolveShare(actorId, who);
       if (!resolved.pid) { return resolved.why || 'Share with which friend?'; }
       var refused = soc.share(actorId, jid2, pid2 === '-' ? '' : pid2, resolved.pid);
@@ -55876,6 +56023,20 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
+    if(word==='/myquests'){
+      if(!needCharacter())return;
+      var questApi=g.__thornswoodQuests;
+      if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
+        var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
+        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+      }
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      }
+      var characterApi=g.__thornswoodCharacter;
+      if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
+      return;
+    }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal
       // backslashes. Nothing here passes through the legacy title/body codec.
@@ -66135,8 +66296,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** What the panel draws. */
   function view(actorId) {
     var n = settle(actorId);
-    var t = tempBand(n.temp);
+    var t = tempBand(n.temp),now=Date.now();
+    var durations=[['Ale damage bonus',n.aleHelpUntil],['Cooked meal '+(n.mealHelp||''),n.mealHelpUntil],['Burnt meal',n.burntUntil],['Hangover',n.hangoverUntil],['Withdrawal',n.withdrawalUntil],['Drug effect',n.drugUntil],['Tea warmth',n.teaUntil]].filter(function(row){return Number(row[1])>now;}).map(function(row){return {name:row[0],remainingMs:row[1]-now};});
     return {
+      timedEffects:durations,
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
@@ -72863,6 +73026,8 @@ module.exports = {
     if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || text.length > SOCIAL.pageChars) {
       return 'That page is too long or invalid. Nothing was saved.';
     }
+    var shared=/^shared_([0-9]+)_(.+)$/.exec(journalId);
+    if(shared)return sharedJournalWrite(actorId,Number(shared[1]),shared[2],pageId,title,text);
     return writePage(actorId, journalId, pageId, title, text, true);
   }
 
@@ -72928,6 +73093,24 @@ module.exports = {
     return '';
   }
 
+  // Only the owner can change the saved pin. Coordinates come from the
+  // authoritative actor location, never the journal command or another player.
+  function pinJournal(actorId,journalId,pageId,remove){
+    var current=readNow(actorId);
+    if(!current)return 'That journal is unavailable.';
+    var next=JSON.parse(JSON.stringify(current)),book=findJournal(next,journalId);
+    var page=book&&book.pages.find(function(p){return p.id===pageId;});
+    if(!page)return 'That is not one of your pages.';
+    if(remove)delete page.pin;
+    else {
+      var location=whereIs(actorId);
+      if(!location.cell||!Array.isArray(location.pos)||location.pos.length!==3||!location.pos.every(Number.isFinite))return 'Your location could not be read.';
+      page.pin={cell:location.cell,pos:location.pos.slice()};
+    }
+    if(!write(actorId,next))return 'Could not confirm the map pin was changed.';
+    return remove?'Map pin removed.':'Your present location is pinned to the page.';
+  }
+
   function dropJournal(actorId, journalId) {
     var s = stateOf(actorId);
     for (var i = 0; i < s.journals.length; i++) {
@@ -72976,13 +73159,96 @@ module.exports = {
     return { pid: profileOf(target.actorId), why: '' };
   }
 
-  function share(actorId, journalId, pageId, pid) {
+  function journalAccess(mode) {
+    return mode===true?'read':(['read','write','edit','share'].indexOf(mode)>=0?mode:'');
+  }
+  function mergedAccess(a,b) {
+    a=journalAccess(a);b=journalAccess(b);
+    if(a==='share'||b==='share')return 'share';
+    if(a==='edit'||b==='edit'||(a==='read'&&b==='write')||(a==='write'&&b==='read'))return 'edit';
+    return a||b;
+  }
+  function journalOffices(pid) {
+    var api=g.__thornswoodBooks;
+    try {return api&&api.journalOffices?api.journalOffices(pid):[];}catch(e){return [];}
+  }
+  function accessFrom(flags,pid,offices) {
+    var mode=journalAccess(flags&&flags[pid]);
+    (offices||journalOffices(pid)).forEach(function(o){mode=mergedAccess(mode,flags&&flags['office:'+o.id]);});
+    return mode;
+  }
+  function journalSharedAccess(book,page,pid,offices) {
+    return mergedAccess(accessFrom(book.shared,pid,offices),page&&accessFrom(page.shared,pid,offices));
+  }
+  function sharedJournalWrite(actorId,ownerPid,journalId,pageId,title,text) {
+    var owner=actorForProfile(ownerPid);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var receipt=journalSaveState(actorId,true);
+    if(!receipt)return 'The shared save cannot be confirmed right now.';
+    var current=readNow(owner);
+    if(!current)return 'The journal is unavailable.';
+    var s=JSON.parse(JSON.stringify(current)),book=findJournal(s,journalId),mine=profileOf(actorId);
+    if(!book)return 'No such shared journal.';
+    var page=book.pages.filter(function(p){return p.id===pageId;})[0]||null;
+    if(pageId&&!page)return 'No such shared page.';
+    var mode=journalSharedAccess(book,page,mine);
+    if(['write','edit','share'].indexOf(mode)<0)return 'You have no permission to write there.';
+    var same=receipt.result;
+    if(same&&same.status==='uncertain'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return 'The earlier shared save is uncertain. Check with its owner before repeating it.';
+    if(same&&same.status==='saved'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return '';
+    if(typeof text!=='string'||typeof title!=='string'||title.length>60||text.length>SOCIAL.pageChars)return 'That entry is invalid or too long.';
+    if(page&&mode==='write'){
+      var joined=String(page.text||'')+(page.text?'\n':'')+text;
+      if(joined.length>SOCIAL.pageChars)return 'The entry would exceed the page limit.';
+      page.text=joined;
+    } else {
+      if(!page){
+        if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
+        page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{}};
+        book.pages.push(page);
+      }
+      page.title=title||'Entry';page.text=text;
+    }
+    page.at=Date.now();
+    if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
+    if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
+    push(owner);
+    return '';
+  }
+
+  function delegateJournalShare(actorId,ownerPid,jid,pid,target,mode){
+    var owner=actorForProfile(ownerPid), mine=profileOf(actorId);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var current=readNow(owner), access=journalAccess(mode);
+    if(!current||!access)return 'The journal or access level is unavailable.';
+    var s=JSON.parse(JSON.stringify(current)),book=findJournal(s,jid);
+    if(!book)return 'No such journal.';
+    var page=pid?book.pages.filter(function(p){return p.id===pid;})[0]:null;
+    if(pid&&!page)return 'No such page.';
+    if(journalSharedAccess(book,page,mine)!=='share')return 'You cannot share that journal.';
+    // A delegate can share with a friend on the delegate's own list. The
+    // owner can revoke the resulting flag and remains the only owner.
+    var friend=stateOf(actorId).friends[target];
+    if(!friend||Number(target)===ownerPid)return 'Choose a friend to share with.';
+    var flags=page?page.shared:book.shared;
+    if(!flags){flags={};if(page)page.shared=flags;else book.shared=flags;}
+    flags[target]=access;
+    if(!write(owner,s))return 'The share could not be saved.';
+    push(owner);
+    return '';
+  }
+
+  function share(actorId, journalId, pageId, pid, mode) {
     var s = stateOf(actorId);
     var j = findJournal(s, journalId);
     if (!j) { return 'No such journal.'; }
-    if (!s.friends[pid]) { return 'You can only share with a friend.'; }
+    var access=mode===undefined?true:journalAccess(mode);
+    if(!access)return 'No such access level.';
+    if(String(pid).indexOf('office:')===0){
+      if(!journalOffices(profileOf(actorId)).some(function(o){return 'office:'+o.id===pid;})) return 'That office is unavailable to you.';
+    } else if (!s.friends[pid]) { return 'You can only share with a friend.'; }
     if (!pageId) {
-      j.shared[pid] = true;
+      j.shared[pid] = access;
     } else {
       var found = null;
       for (var i = 0; i < j.pages.length; i++) {
@@ -72990,7 +73256,7 @@ module.exports = {
       }
       if (!found) { return 'No such page.'; }
       if (!found.shared) { found.shared = {}; }
-      found.shared[pid] = true;
+      found.shared[pid] = access;
     }
     write(actorId, s);
     return '';
@@ -73007,7 +73273,7 @@ module.exports = {
   */
   function sharedWithMe(actorId) {
     var mine = profileOf(actorId);
-    var out = [];
+    var out = [], offices=journalOffices(mine);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       if (all[i] === actorId) { continue; }
@@ -73017,15 +73283,21 @@ module.exports = {
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
         var pages = [];
-        var whole = !!(book.shared && book.shared[mine]);
+        var whole = accessFrom(book.shared,mine,offices);
         for (var p = 0; p < book.pages.length; p++) {
           var page = book.pages[p];
-          if (whole || (page.shared && page.shared[mine])) {
-            pages.push({ id: page.id, title: page.title, text: page.text, at: page.at });
+          var access=journalSharedAccess(book,page,mine,offices);
+          if(access) {
+            var row={id:page.id,title:access==='write'?'Write an entry':page.title};
+            if(access!=='write')row.at=page.at;
+            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=page.pin;}
+            if(access!=='read')row.access=access;
+            pages.push(row);
           }
         }
-        if (pages.length) {
-          out.push({ from: who, title: book.title, whole: whole, pages: pages });
+        if (pages.length || whole) {
+          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read',
+            owner:profileOf(all[i]),id:book.id,pages:pages });
         }
       }
     }
@@ -73080,9 +73352,12 @@ module.exports = {
     var save = journalSaveState(actorId, false);
     var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
+    var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
+    parts.push(officeKeys.join(','));
     var all = online();
     for (var i = 0; i < all.length; i++) {
-      if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
+      var flags=sharesOf(all[i]);
+      if (all[i] === actorId || !(flags[mine] || officeKeys.some(function(k){return flags[k];}))) { continue; }
       var theirs = read(all[i]);
       parts.push(all[i] + ':' + (theirs ? theirs.at : 0) + ':' + (wrote[all[i]] || 0) + ':' + nameOfPerson(all[i]));
     }
@@ -73094,6 +73369,8 @@ module.exports = {
     var save = journalSaveState(actorId, false);
     return {
       journals: s.journals,
+      myLocation:whereIs(actorId),
+      offices: journalOffices(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
@@ -73567,8 +73844,8 @@ module.exports = {
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
-    share: share, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    share: share, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };
@@ -74959,7 +75236,7 @@ module.exports = {
     begin: begin, add: add, remove: remove, gold: gold, sale: sale, saleById: saleById,
     confirm: confirm, cancel: cancel, tradeOf: tradeOf,
     carrying: carrying, labelOf: labelOf, within: within,
-    view: view, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
+    view: view, history:history, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
     open: open, trades: trades, describe: describe
   };
 
@@ -78845,6 +79122,12 @@ module.exports = {
         returned+=Math.max(0,Number(s.tree[key]||0)-keep);
         if (keep) s.tree[key]=keep; else delete s.tree[key];
       });
+      Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
+      var creationRefund=0;
+      Object.keys(s.creationSpent||{}).forEach(function(id){if(!/^change:/.test(id)) creationRefund+=Math.max(0,Number(s.creationSpent[id])||0);});
+      s.creationLeft=Math.min(5,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
+      s.creationSpent={};
+      s.unlocks={};
       s.points=(Number(s.points)||0)+returned;
     } else {
       s.choiceChanges=Object.assign({},s.choiceChanges || {});
@@ -85505,7 +85788,7 @@ function createKillContracts(deps) {
           !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
       sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
-        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);if(!row.position)row.position=kept[3].slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -85529,7 +85812,7 @@ function createKillContracts(deps) {
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
       sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
+        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -88965,6 +89248,34 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
+    function activeView(actor){
+      var held=questsOf(actor),others=othersOf(actor);
+      if(!held||!others)return [];
+      var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
+      if(held.sceneBudget&&held.sceneBudget.held)ids=ids.concat(Object.keys(held.sceneBudget.held));
+      var seen={};
+      return ids.filter(function(id){if(seen[id]||!byId[id])return false;seen[id]=true;return !!held.open[id]||!!(held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id])||waitOf(held,others,id)>deps.now();}).map(function(id){
+        var row=byId[id],open=held.open[id],source=kills&&kills.rows.find(function(k){return k.id===id;}),liability=held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id];
+        var isOpen=!!open||!!liability;
+        var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
+        var mine=mineNames[id], retrieval=retrievalByQuest[id];
+        var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
+        var marker=source&&source.position?{position:source.position,cell:source.world}:retrieval&&retrieval.position?{position:retrieval.position,cell:retrieval.world||retrieval.cell}:null;
+        var drawn=open?Number(open.drawn)||0:0;
+        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
+          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
+          gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
+          waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
+          position:marker&&marker.position,cell:marker&&marker.cell,
+          canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
+      });
+    }
+    function abandonFromJournal(actor,id,token){
+      var held=questsOf(actor),row=byId[id];
+      if(!held||!own(byId,id)||!row||deps.ready&&!deps.ready(actor))return {ok:false,why:'unavailable'};
+      if(!current(actor,held.owner))return {ok:false,why:'identity'};
+      return walkAway(actor,id,held,token);
+    }
     function describe(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
@@ -89102,6 +89413,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return noteContainer(actor, refrId, cell, held);
     }
     return {
+      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },

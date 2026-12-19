@@ -61,7 +61,7 @@
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
   var groupFieldError = null;
   var DESTRUCTIVE_ARM_MS = 5000; // The same second-press window as Office.
-  var readingShared = -1;
+  var readingShared = -1, sharedDraft=null;
   var openGroup = '';
   var escSection = 'journal';
   var onBoards = false;  // the Boards tab is what the right side shows (issue 1627)
@@ -1007,11 +1007,58 @@
       if (!sh) { put(main, '<div class="none">Gone.</div>'); return; }
       var out = '<div class="from">' + esc(sh.title) + ', from ' + esc(sh.from) +
                 (sh.whole ? ' (the whole journal)' : ' (shared pages)') + '</div>';
-      for (var i = 0; i < sh.pages.length; i++) {
-        out += '<div style="margin-bottom:22px"><b>' + esc(sh.pages[i].title) + '</b>' +
-               '<div class="read">' + esc(sh.pages[i].text) + '</div></div>';
+      function level(mode){return {write:'Write only',edit:'Read and write',share:'Read, write and share',read:'Read'}[mode]||'Read';}
+      function mayWrite(mode){return ['write','edit','share'].indexOf(mode)>=0;}
+      var receipt=jd()&&jd().journalSave;
+      for(var i=0;i<sh.pages.length;i++){
+        var p=sh.pages[i], mode=p.access||'read';
+        out+='<div style="margin-bottom:22px"><b>'+esc(p.title)+'</b> <span>'+level(mode)+'</span>';
+        if(mode!=='write'){out+='<div class="read">'+esc(p.text)+'</div>';if(p.pin)out+='<button data-shared-map="'+esc(p.id)+'">Map pin</button>';}
+        if(mayWrite(mode))out+='<button data-shared-edit="'+esc(p.id)+'" data-mode="'+esc(mode)+'">'+(mode==='write'?'Add entry':'Edit page')+'</button>';
+        if(mode==='share')out+='<button data-shared-delegate="'+esc(p.id)+'">Share page</button>';
+        out+='</div>';
       }
-      put(main, out);
+      if(sh.whole&&mayWrite(sh.access))out+='<button data-shared-edit="" data-mode="'+esc(sh.access)+'">New entry</button>';
+      if(sh.whole&&sh.access==='share')out+='<button data-shared-delegate="">Share journal</button>';
+      if(receipt&&receipt.journalId==='shared_'+sh.owner+'_'+sh.id)out+='<div class="from">'+(receipt.status==='saved'?'Entry saved.':'Save uncertain. Keep your entry and check with its owner.')+'</div>';
+      out+='<div id="'+ID+'-shared-editor"></div>';
+      put(main,out);
+      var pins=main.querySelectorAll('button[data-shared-map]');
+      for(var pm=0;pm<pins.length;pm++)pins[pm].onclick=function(){var page=sh.pages.find(p=>p.id===this.getAttribute('data-shared-map'));if(page&&page.pin)showJournalPin(page,false);};
+      var editor=main.querySelector('#'+ID+'-shared-editor');
+      var actions=main.querySelectorAll('button[data-shared-edit]');
+      for(var a=0;a<actions.length;a++)actions[a].onclick=function(){
+        var id=this.getAttribute('data-shared-edit'),mode=this.getAttribute('data-mode');
+        var page=sh.pages.filter(function(x){return x.id===id;})[0];
+        sharedDraft={book:sh.owner+'_'+sh.id,id:id,mode:mode,title:page&&mode!=='write'?page.title:'Entry',text:page&&mode!=='write'?page.text:''};
+        renderSharedEditor();
+      };
+      function renderSharedEditor(){
+        if(!sharedDraft||sharedDraft.book!==sh.owner+'_'+sh.id)return;
+        var currentPage=sh.pages.filter(function(p){return p.id===sharedDraft.id;})[0];
+        if(sharedDraft.id?!currentPage||!mayWrite(currentPage.access):!sh.whole||!mayWrite(sh.access))return;
+        var id=sharedDraft.id,mode=sharedDraft.mode;
+        editor.innerHTML='<input aria-label="Entry title" id="'+ID+'-shared-title" maxlength="60" value="'+esc(sharedDraft.title)+'"><textarea aria-label="Entry text" id="'+ID+'-shared-text" maxlength="'+pageLimit()+'">'+esc(sharedDraft.text)+'</textarea><button id="'+ID+'-shared-save">Save entry</button>';
+        var titleField=editor.querySelector('#'+ID+'-shared-title'),textField=editor.querySelector('#'+ID+'-shared-text');
+        titleField.oninput=function(){sharedDraft.title=titleField.value;};
+        textField.oninput=function(){sharedDraft.text=textField.value;};
+        editor.querySelector('#'+ID+'-shared-save').onclick=function(){
+          var title=editor.querySelector('#'+ID+'-shared-title').value,text=editor.querySelector('#'+ID+'-shared-text').value;
+          sharedDraft.title=title;sharedDraft.text=text;sharedDraft.pending=true;
+          net('/journal-write-v1 '+JSON.stringify(['shared_'+sh.owner+'_'+sh.id,id,title,text]));
+        };
+      }
+      if(sharedDraft&&sharedDraft.pending&&receipt&&receipt.status==='saved'&&receipt.journalId==='shared_'+sharedDraft.book&&receipt.pageId===sharedDraft.id&&receipt.title===sharedDraft.title&&receipt.text===sharedDraft.text)sharedDraft=null;
+      renderSharedEditor();
+      var delegates=main.querySelectorAll('button[data-shared-delegate]');
+      for(var d=0;d<delegates.length;d++)delegates[d].onclick=function(){
+        var id=this.getAttribute('data-shared-delegate');
+        var opts=((data&&data.friends)||[]).map(function(f){return '<option value="'+esc(f.p)+'">'+esc(f.name)+'</option>';}).join('');
+        editor.innerHTML='<select aria-label="Friend" id="'+ID+'-shared-who">'+opts+'</select>'+accessSelect('shared-access')+'<button id="'+ID+'-shared-share">Share</button>';
+        editor.querySelector('#'+ID+'-shared-share').onclick=function(){
+          net('/journal delegate '+sh.owner+' '+sh.id+' '+(id||'-')+' '+editor.querySelector('#'+ID+'-shared-access').value+' '+editor.querySelector('#'+ID+'-shared-who').value);
+        };
+      };
       return;
     }
 
@@ -1029,7 +1076,8 @@
       var whoId = friends[f].p != null && friends[f].p !== '' ? String(friends[f].p) : friends[f].name;
       pick += '<option value="' + esc(whoId) + '">' + esc(friends[f].name) + '</option>';
     }
-    pick += '</select>';
+    ((jd()&&jd().offices)||[]).forEach(function(o){pick+='<option value="office:'+esc(o.id)+'">'+esc(o.name)+' (office)</option>';});
+    pick += '</select>'+accessSelect('access');
 
     var html =
       '<div class="bar">' +
@@ -1062,6 +1110,7 @@
         '<div class="bar">' +
         '<input id="' + ID + '-ptitle" aria-label="Page title" maxlength="' + TITLE_CHARS + '" value="' + esc(pageDraft ? pageDraft.title : page.title) + '" style="max-width:320px">' +
         '<span class="grow"></span>' +
+        '<button data-do="map-pin">Map pin</button>' +
         '<button data-do="sharepage">Share this page</button>' +
         '<button data-do="unsharepage">Stop sharing it</button>' +
         '<button class="go" data-do="save">Save</button>' +
@@ -1123,6 +1172,8 @@
       'Escape' + (keyName ? ' or ' + keyName : '') + ' closes this. Sharing needs them to be a friend.';
   }
 
+  function accessSelect(id){return '<select id="'+ID+'-'+id+'" aria-label="Share access"><option value="read">Read</option><option value="edit">Read and write</option><option value="share">Read, write and share</option><option value="write">Write only</option></select>';}
+
   function sayNeedFriend() {
     var foot = root && root.querySelector('#' + ID + '-foot');
     if (foot) { foot.textContent = 'Pick a friend first. Sharing only works with somebody on your list.'; }
@@ -1133,11 +1184,39 @@
     return el ? String(el.value || '') : '';
   }
 
+  function showJournalPin(page,owner,book){
+    var old=root.querySelector('#'+ID+'-map-pin');if(old&&old.remove)old.remove();
+    var panel=document.createElement('div');panel.id=ID+'-map-pin';panel.className='read';
+    var caption=document.createElement('div');caption.textContent=page.title||'Map pin';panel.appendChild(caption);
+    var info=document.createElement('div');info.textContent=page.pin?'Saved location · '+String(page.pin.cell):'No location saved';panel.appendChild(info);
+    function add(text,run){var b=document.createElement('button');b.textContent=text;b.onclick=run;panel.appendChild(b);}
+    if(page.pin&&Array.isArray(page.pin.pos)){
+      var map=document.createElement('div');map.style.cssText='position:relative;width:190px;height:136px;border:1px solid rgba(198,170,109,.42);background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(198,170,109,.22) 30px),repeating-linear-gradient(90deg,rgba(11,10,8,.94) 0 29px,rgba(198,170,109,.22) 30px)';
+      var here=jd()&&jd().myLocation;
+      function dot(label,x,y,color){var d=document.createElement('div');d.textContent=label;d.style.cssText='position:absolute;top:'+y+'%;left:'+x+'%;transform:translate(-50%,-50%);color:'+color;map.appendChild(d);}
+      if(here&&here.cell===page.pin.cell&&Array.isArray(here.pos)){
+        var dx=page.pin.pos[0]-here.pos[0],dy=page.pin.pos[1]-here.pos[1];
+        var scale=Math.max(Math.abs(dx),Math.abs(dy),70);
+        dot('◆',50+dx/scale*38,50-dy/scale*38,'#c6aa6d');dot('●',50,50,'#f6e9c8');
+        info.textContent='Pin · '+Math.round(Math.hypot(dx,dy)/70)+' m from your last position';
+      }else{dot('◆',50,50,'#c6aa6d');info.textContent='Saved location · '+String(page.pin.cell);}
+      panel.appendChild(map);
+      add('Open the world map here',function(){
+        leavePage(function(){tell('map-pin '+JSON.stringify({title:page.title,cell:page.pin.cell,pos:page.pin.pos,openMap:true}));close();});
+      });
+      add('Leave a marker',function(){tell('map-pin '+JSON.stringify({title:page.title,cell:page.pin.cell,pos:page.pin.pos}));});
+    }
+    if(owner){add(page.pin?'Pin my location again':'Pin my location',function(){net('/journal pin '+book.id+' '+page.id);});if(page.pin)add('Remove pin',function(){net('/journal unpin '+book.id+' '+page.id);});}
+    add('Close',function(){panel.remove();});
+    var main=root.querySelector('#'+ID+'-main');if(main)main.appendChild(panel);
+  }
+
   function act(verb, book, button) {
     book = book && bookOf(book.id);
     if (!book || (verb === 'save' && !pageOf(book, openPage))) { drawJournalFoot(); return; }
 
     var who = val('who');
+    if(verb==='map-pin'){var page=pageOf(book,openPage);if(page)showJournalPin(page,true,book);return;}
     if (verb === 'rename') {
       net('/journal title ' + book.id + ' ' + val('title'));
       return;
@@ -1183,14 +1262,14 @@
     }
     if (verb === 'sharebook') {
       if (!who) { sayNeedFriend(); return; }
-      net('/journal share ' + book.id + ' - ' + who);
+      net('/journal shareaccess ' + book.id + ' - ' + (val('access')||'read') + ' ' + who);
       return;
     }
     if (verb === 'unsharebook') { net('/journal unshare ' + book.id + ' -'); return; }
     if (verb === 'sharepage') {
       if (!openPage) { return; }
       if (!who) { sayNeedFriend(); return; }
-      net('/journal share ' + book.id + ' ' + openPage + ' ' + who);
+      net('/journal shareaccess ' + book.id + ' ' + openPage + ' ' + (val('access')||'read') + ' ' + who);
       return;
     }
     if (verb === 'unsharepage') {
