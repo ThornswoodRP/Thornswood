@@ -174,6 +174,7 @@ function openRegister(text) {
     if (r.keeper === null && lines.length) { throw new Error('Stall ' + id + ' holds goods with no keeper.'); }
     out.stalls[id] = { keeper: r.keeper ? copy(r.keeper) : null, hold: r.hold, since: r.since, last: r.last, lines: lines,
       due: Number.isSafeInteger(r.due) ? r.due : r.since + 7 * DAY,
+      givenBy:typeof r.givenBy==='string'?r.givenBy.slice(0,80):'',
       activity: Array.isArray(r.activity) ? r.activity.filter(function (a) { return isObj(a) && party(a.who) && Number.isSafeInteger(a.at) && typeof a.text === 'string'; }).slice(-80) : [] };
   });
   s.out.forEach(function (x) {
@@ -228,13 +229,13 @@ function mine(state, id, who) {
 }
 
 /* Claiming costs nothing, and only a free stall can be claimed (property.md). */
-function claim(state, stall, who, now) {
+function claim(state, stall, who, now, givenBy) {
   if (!party(who)) { throw new Error('Who is claiming cannot be read.'); }
   var r = rec(state, stall.id);
   if (r && r.keeper) {
     throw new Error(same(r.keeper, who) ? 'This stall is already yours.' : 'Somebody already keeps this stall.');
   }
-  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, activity: [] };
+  state.stalls[stall.id] = { keeper: copy(who), hold: stall.hold, since: now, last: now, lines: [], due: now + 7 * DAY, givenBy:typeof givenBy==='string'?givenBy.slice(0,80):'', activity: [] };
 }
 
 /* The keeper was here: the 14 day clock starts again, the way living in a house keeps it. */
@@ -532,7 +533,7 @@ function stallView(input) {
       return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text };
     });
   }
-  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now; }
+  if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
   if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
@@ -1407,7 +1408,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         var resolver = g.__thornswoodStaff;
         var person = resolver && resolver.find ? resolver.find(w.name) : null;
         if (!person || !person.actorId || !person.pid || profileOf(person.actorId) !== person.pid) { throw new Error('No unique character by that name is here.'); }
-        change(function (next) { BOOK.claim(next, stalls[s.id], { actor: person.actorId, profile: person.pid }, Date.now()); });
+        change(function (next) { BOOK.claim(next, stalls[s.id], { actor: person.actorId, profile: person.pid }, Date.now(),nameOfActor(actorId)); });
         said = 'The stall was given to ' + nameOfActor(person.actorId) + '.';
       } else if (w.verb === 'rent') {
         if (officer(profileId, stalls[s.id]) !== 'steward') { throw new Error('Only the Steward of this hold can set rent.'); }
@@ -1454,6 +1455,12 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
     keeperHere: keeperHere,
+    ownerClaims:function(actorId,pid){
+      return Object.keys(stalls).map(function(id){
+        var k=BOOK.keeperOf(state,id), row=state.stalls[id],st=stalls[id];
+        return k&&k.actor===actorId&&k.profile===pid?{id:id,hold:st.hold,name:st.place,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due}:null;
+      }).filter(Boolean);
+    },
     claimsView: function(pid) {
       var check=g.__thornswoodIsStaff;
       if(typeof check!=='function'||!check(pid))return [];
