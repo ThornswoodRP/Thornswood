@@ -118,6 +118,16 @@ its preloader) can lose one of them: take out that file's line alone, and
 the publisher takes that one entry out by its file id
 (`New-NexusRevision.ps1 -RemoveFile`, #7524).
 
+A file whose entry lists the files it installs (see "Listing the files of a
+patched mod" below) is the exception: it carries no installer answers to
+change, so a patch its installer put in for a mod that goes (Embers XD's for
+Capital Windhelm Expansion) comes off by its line. Take the patch out of the
+file's `plugins`, with its line under `plugins`, and the publisher takes it
+off the entry's list and off the plugin list
+(`New-NexusRevision.ps1 -DropPlugin`, #9569). A plugin taken out takes its
+own load rule with it. A rule of a plugin that stays and names one that goes
+is changed in the same record, by that plugin's `after`.
+
 ## Moving a mod to a new file
 
 Change its `fileId`, and its plugins if the new file brings others. Name

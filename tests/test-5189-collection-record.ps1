@@ -325,6 +325,18 @@ try {
     $cs5 = Get-CollectionChangeSet ([pscustomobject]@{ mods = @($rec4.mods | Where-Object { $_.modId -ne 2 }); plugins = $rec.plugins }) $pubJson
     Yes 'S13 a kept file''s choices that say the published ones again ask for nothing' (-not @($cs5.Problems | Where-Object { $_ -match 'choices' }).Count -and -not @($cs5.Answers).Count) (@($cs5.Problems) -join ' | ')
     $pubJson.mods[0].PSObject.Properties.Remove('choices')
+    # #9569: a kept file whose entry lists its files, and whose line no
+    # longer names one of its plugins, takes that plugin off its list; the
+    # check, which reads the base record, sees the same from its plugins.
+    $pubJson.mods[0] | Add-Member -NotePropertyName hashes -NotePropertyValue @([pscustomobject]@{ path = 'A.esm'; md5 = ('1' * 32) }, [pscustomobject]@{ path = 'A - Patch.esp'; md5 = ('2' * 32) }, [pscustomobject]@{ path = 'meshes\a.nif'; md5 = ('3' * 32) })
+    $cs6 = Get-CollectionChangeSet $rec $pubJson
+    Yes 'S16 a plugin a listed kept file no longer brings comes off its list, and its other files stay' (@($cs6.DropPlugin).Count -eq 1 -and $cs6.DropPlugin[0].modId -eq 1 -and $cs6.DropPlugin[0].fileId -eq 10 -and $cs6.DropPlugin[0].name -eq 'A - Patch.esp' -and -not $cs6.Empty -and (@(Format-CollectionChangeSet $cs6) -join "`n") -match 'take A - Patch\.esp off the files mod 1 file 10 lists') ((@($cs6.Problems) + @(Format-CollectionChangeSet $cs6)) -join ' | ')
+    $pubJson.mods[0].PSObject.Properties.Remove('hashes')
+    $pubJson.mods[0] | Add-Member -NotePropertyName plugins -NotePropertyValue @('A.esm', 'A - Patch.esp')
+    $cs7 = Get-CollectionChangeSet $rec $pubJson
+    Yes '    and the check reads it from the base record''s plugins' (@($cs7.DropPlugin).Count -eq 1 -and $cs7.DropPlugin[0].name -eq 'A - Patch.esp')
+    $pubJson.mods[0].PSObject.Properties.Remove('plugins')
+    Yes '    and a file with neither asks for nothing' (-not @((Get-CollectionChangeSet $rec $pubJson).DropPlugin).Count)
     $rr5 = [pscustomobject]@{ version = 1; issue = 5189; what = 'w'; collection = '7essxf'; game = 'skyrimspecialedition'; revision = 6; mods = @([pscustomobject]@{ modId = 5; fileId = 50; name = 'five'; plugins = @('E.esp'); choices = $ch }); plugins = @([pscustomobject]@{ name = 'E.esp'; master = $false; light = $false; masters = @(); after = @('Skyrim.esm') }); dropped = @() }
     $t5 = ConvertTo-CollectionRecordText $rr5
     Yes 'S14 the record writes a mod''s choices on its line, and they read back the same' ($t5 -match '"choices": \{ "type": "fomod", "options": \[\{ "name": "Options", "groups": \[\{ "name": "Add-ons", "choices": \[\{ "name": "Dawnguard", "idx": 0 \}\] \}\] \}\] \}' -and (ConvertTo-CollectionRecordText ($t5 | ConvertFrom-Json)) -ceq $t5 -and -not @(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)).Count) (@(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)) -join ' | ')

@@ -192,7 +192,7 @@
 // It refuses an entry with no hashes given neither, a list given for an
 // entry with hashes of its own, one with patches (their folder is
 // in the archive), one a mod rule names by md5, logical file name, tag or
-// file name, one whose plugin a plugin rule names, and one whose plugin is a
+// file name, one whose plugin a rule of a plugin it keeps names, and one whose plugin is a
 // master of a plugin the revision still installs, because each of those
 // needs the rest of the collection worked out again in Vortex on One.
 // collection.json says nothing of masters, so they come in an entry of
@@ -204,6 +204,30 @@
 // and writes no line.
 // On stdout: <entry name>\tremoved\t\tfile <id>, <plugin>\tplugin\t\tremoved,
 // and <plugin>\tplugin\t\tkept, <entry> installs it too.
+//
+// A plugin taken out takes its own plugin rule with it (#9569): the rule
+// says where that plugin loads, and the plugin is gone. A rule of another
+// plugin that names it still stops the run, unless that plugin goes in the
+// same run too, or a "rule" entry gives it a new rule first: New-NexusRevision
+// writes the rules before what it takes out, so the rule a record changes
+// is the new one by then. The masters check above looks only at the plugins
+// the revision keeps: a plugin that another entry of the same run takes out
+// is not left behind, so the order the entries come in does not matter.
+//
+// A PLUGIN OFF A FILE LIST (#9569). An entry with "dropPlugin": true takes
+// one plugin off the list of files of an entry that lists them (FILE HASHES
+// ON A PATCHED ENTRY above), and off the plugin list:
+//   { "dropPlugin": true, "modId": "37085", "fileId": "800804",
+//     "name": "Embers XD - Patch - Capital Windhelm Expansion.esp" }
+// It is how a patch an installer put in for a mod that is taken out goes
+// with that mod: a listed entry carries no answers to change (#6888), and
+// Vortex installs it by its list. The archive's other files stay as the
+// list has them. It refuses an entry that lists no files, a name that is
+// not a plugin at the top of the list, one the entry patches, and the last
+// file of the list; the plugin rules and masters are held as for a mod
+// taken out.
+// On stdout: <entry name>\tdropPlugin\t\t<plugin>, and <plugin>\tplugin\t\tremoved,
+// or <plugin>\tplugin\t\tkept, <entry> installs it too.
 
 'use strict';
 const fs = require('fs');
@@ -388,14 +412,100 @@ function setUnlisted(collection, swaps) {
   UNLISTED.set(collection, set);
 }
 
+// The plugins a file entry puts in Data, lower case, from its file hashes
+// (or files, for an entry taken out that lists none). A dinput entry's
+// paths are from the game folder, not Data (Engine Fixes' preloader,
+// #7524), so its plugins are the files at the top of its Data folder and a
+// file at its own top is not one.
+function pluginsOfFiles(m, files) {
+  const out = [];
+  const root = m && m.details && m.details.type === 'dinput';
+  for (const h of (Array.isArray(files) ? files : [])) {
+    let p = String(h.path || '');
+    if (root) {
+      const d = /^data[\\/](.+)$/i.exec(p);
+      if (!d) continue;
+      p = d[1];
+    }
+    if (/^[^\\/]+\.es[mpl]$/i.test(p) && out.indexOf(p.toLowerCase()) < 0) out.push(p.toLowerCase());
+  }
+  return out;
+}
+
+// Every plugin the run takes out, by "remove" and "dropPlugin" entries,
+// lower case (#9569): a plugin going in the same run is not one the
+// revision keeps, whichever entry comes first.
+const GOING = new WeakMap();
+function goingOf(collection) { return GOING.get(collection) || new Set(); }
+function setGoing(collection, swaps) {
+  const going = new Set();
+  for (const sw of swaps) {
+    if (!sw || typeof sw !== 'object') continue;
+    if (sw.dropPlugin === true && sw.name) going.add(String(sw.name).toLowerCase());
+    if (sw.remove !== true) continue;
+    const e = collection.mods.find(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(sw.modId) && (sw.fileId === undefined || String(m.source.fileId) === String(sw.fileId)));
+    if (!e) continue;
+    const files = (Array.isArray(e.hashes) && e.hashes.length) ? e.hashes : sw.hashes;
+    for (const p of pluginsOfFiles(e, files)) going.add(p);
+  }
+  // A plugin an entry the run keeps still lists stays installed.
+  const removed = new Set(), dropped = new Map();
+  for (const sw of swaps) {
+    if (!sw || typeof sw !== 'object') continue;
+    if (sw.remove === true) for (const m of collection.mods) if (m.source && m.source.type === 'nexus' && String(m.source.modId) === String(sw.modId) && (sw.fileId === undefined || String(m.source.fileId) === String(sw.fileId))) removed.add(m);
+    if (sw.dropPlugin === true && sw.name) dropped.set(String(sw.fileId) + '/' + String(sw.name).toLowerCase(), true);
+  }
+  for (const m of collection.mods) {
+    if (removed.has(m)) continue;
+    for (const p of pluginsOfFiles(m, m.hashes)) if (!dropped.has(String(m.source && m.source.fileId) + '/' + p)) going.delete(p);
+  }
+  GOING.set(collection, going);
+}
+
+// What taking plugins out leaves broken, held the same way for a mod taken
+// out and a plugin taken off a list: a plugin rule of a plugin the revision
+// keeps that names one, and a plugin it keeps that has one as a master. A
+// plugin's own rule goes with it. how says what takes them out, for the stop.
+function takePluginsOut(collection, plugins, how) {
+  if (!plugins.length) return;
+  const going = goingOf(collection);
+  if (collection.pluginRules && Array.isArray(collection.pluginRules.plugins)) {
+    const pr = collection.pluginRules.plugins;
+    for (const r of pr) {
+      const own = String(r.name).toLowerCase();
+      if (plugins.indexOf(own) >= 0 || going.has(own)) continue;
+      const names = [].concat(r.after || [], r.before || []).map(n => String(n).toLowerCase());
+      const hit = plugins.find(p => names.indexOf(p) >= 0);
+      if (hit) stop('A plugin rule of ' + r.name + ', which the revision keeps, names ' + hit + ', which ' + how + ' takes out. Give ' + r.name + ' its new rule in the record.');
+    }
+  }
+  // A plugin the revision still installs that has one of these as a master
+  // would stop the game loading (#4191). collection.json does not say what
+  // a plugin's masters are, so each plugin left has to be given them.
+  const masters = mastersOf(collection);
+  const listedName = (p) => { const q = (collection.plugins || []).find(x => String(x.name).toLowerCase() === p); return q ? String(q.name) : p; };
+  const left = (Array.isArray(collection.plugins) ? collection.plugins : []).map(q => String(q.name).toLowerCase()).filter(n => plugins.indexOf(n) < 0 && !going.has(n));
+  for (const u of unlistedOf(collection)) if (plugins.indexOf(u) < 0 && !going.has(u) && left.indexOf(u) < 0) left.push(u);
+  for (const n of left) {
+    const ms = masters ? masters.get(n) : undefined;
+    if (ms === undefined) stop('Nothing says which masters ' + listedName(n) + ' has, so ' + how + ' cannot be shown not to take one of them away. The masters come from records\\collection.json when it follows the revision this starts from.');
+    const hit = plugins.find(p => ms.indexOf(p) >= 0);
+    if (hit) stop(listedName(n) + ', which the revision still installs, has ' + listedName(hit) + ' as a master, and ' + how + ' takes it away. Take out what needs it in the same run.');
+  }
+  // The rules go last, once nothing above has stopped the run.
+  if (collection.pluginRules && Array.isArray(collection.pluginRules.plugins)) collection.pluginRules.plugins = collection.pluginRules.plugins.filter(r => plugins.indexOf(String(r.name).toLowerCase()) < 0);
+}
+
 function applySwaps(collection, swaps) {
   const lines = [];
   if (!Array.isArray(collection.mods)) stop('collection.json has no mods list, so it is not a collection Vortex wrote.');
   setUnlisted(collection, swaps);
   setMasters(collection, swaps);
   setMasterFlags(collection, swaps);
+  setGoing(collection, swaps);
   for (const sw of swaps) {
     if (onlyContext(sw)) continue;
+    if (sw.dropPlugin === true) { applyDropPlugin(collection, sw, lines); continue; }
     if (sw.add === true) { applyAdd(collection, sw, lines); continue; }
     if (sw.replicate === true) { applyReplicate(collection, sw, lines); continue; }
     if (sw.patch === true) { applyPatch(collection, sw, lines); continue; }
@@ -909,53 +1019,15 @@ function applyRemove(collection, rm, lines) {
     if (bad) stop('The files read from ' + e.name + '\'s archive have ' + bad + '.');
   }
   const filesOf = (m) => (m === e && !own) ? rm.hashes : (Array.isArray(m.hashes) ? m.hashes : []);
-  // A dinput entry's paths are from the game folder, not Data (Engine
-  // Fixes' preloader, #7524), so its plugins are the files at the top of
-  // its Data folder and a file at its own top is not one.
-  const pluginsOf = (m) => {
-    const out = [];
-    const root = m && m.details && m.details.type === 'dinput';
-    for (const h of filesOf(m)) {
-      let p = String(h.path || '');
-      if (root) {
-        const d = /^data[\\/](.+)$/i.exec(p);
-        if (!d) continue;
-        p = d[1];
-      }
-      if (/^[^\\/]+\.es[mpl]$/i.test(p) && out.indexOf(p.toLowerCase()) < 0) out.push(p.toLowerCase());
-    }
-    return out;
-  };
   // A plugin another entry's hashes name too is still installed by that
   // entry, so it stays (#4191); only the rest leave Data.
   const kept = new Map();
   for (const m of collection.mods) {
     if (m === e) continue;
-    for (const p of pluginsOf(m)) if (!kept.has(p)) kept.set(p, m.name);
+    for (const p of pluginsOfFiles(m, filesOf(m))) if (!kept.has(p)) kept.set(p, m.name);
   }
-  const brought = pluginsOf(e);
-  const plugins = brought.filter(p => !kept.has(p));
-  const pr = (collection.pluginRules && Array.isArray(collection.pluginRules.plugins)) ? collection.pluginRules.plugins : [];
-  for (const r of pr) {
-    const names = [r.name].concat(r.after || [], r.before || []).map(n => String(n).toLowerCase());
-    const hit = plugins.find(p => names.indexOf(p) >= 0);
-    if (hit) stop('A plugin rule names ' + hit + ', which ' + e.name + ' brings. Take it out in Vortex on One.');
-  }
-  // A plugin the revision still installs that has one of these as a master
-  // would stop the game loading (#4191). collection.json does not say what
-  // a plugin's masters are, so each plugin left has to be given them.
-  if (plugins.length) {
-    const masters = mastersOf(collection);
-    const listedName = (p) => { const q = (collection.plugins || []).find(x => String(x.name).toLowerCase() === p); return q ? String(q.name) : p; };
-    const left = (Array.isArray(collection.plugins) ? collection.plugins : []).map(q => String(q.name).toLowerCase()).filter(n => plugins.indexOf(n) < 0);
-    for (const u of unlistedOf(collection)) if (plugins.indexOf(u) < 0 && left.indexOf(u) < 0) left.push(u);
-    for (const n of left) {
-      const ms = masters ? masters.get(n) : undefined;
-      if (ms === undefined) stop('Nothing says which masters ' + listedName(n) + ' has, so taking out ' + e.name + ' cannot be shown not to take one of them away. The masters come from records\\collection.json when it follows the revision this starts from.');
-      const hit = plugins.find(p => ms.indexOf(p) >= 0);
-      if (hit) stop(listedName(n) + ', which the revision still installs, has ' + listedName(hit) + ' as a master, and taking out ' + e.name + ' takes it away. Take it out in Vortex on One, with what needs it.');
-    }
-  }
+  const brought = pluginsOfFiles(e, filesOf(e));
+  takePluginsOut(collection, brought.filter(p => !kept.has(p)), 'taking out ' + e.name);
   collection.mods.splice(collection.mods.indexOf(e), 1);
   lines.push([String(e.name), 'removed', '', 'file ' + e.source.fileId].join('\t'));
   if (Array.isArray(collection.plugins)) {
@@ -965,6 +1037,37 @@ function applyRemove(collection, rm, lines) {
       if (kept.has(p)) { lines.push([String(collection.plugins[at].name), 'plugin', '', 'kept, ' + kept.get(p) + ' installs it too'].join('\t')); continue; }
       lines.push([String(collection.plugins[at].name), 'plugin', '', 'removed'].join('\t'));
       collection.plugins.splice(at, 1);
+    }
+  }
+}
+
+// A PLUGIN OFF A FILE LIST above (#9569).
+function applyDropPlugin(collection, dp, lines) {
+  for (const k of ['modId', 'fileId', 'name']) if (dp[k] === undefined || dp[k] === null || dp[k] === '') stop('A plugin to take off a file list has no ' + k + '.');
+  const name = String(dp.name);
+  if (!/^[^\\/]+\.es[mpl]$/i.test(name)) stop(name + ' is not a plugin at the top of a mod (.esm, .esp or .esl), so it is not one to take off a file list.');
+  const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.fileId) === String(dp.fileId) && String(m.source.modId) === String(dp.modId));
+  if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus file ' + dp.fileId + ' of mod ' + dp.modId + ', so there is no one entry to take ' + name + ' off.');
+  const e = hits[0];
+  if (!Array.isArray(e.hashes) || !e.hashes.length) stop(e.name + ' lists no files of its own, so its installer decides what it puts in Data and ' + name + ' cannot be taken off it here. Give it its list first (-Replicate), in a revision of its own.');
+  const low = name.toLowerCase();
+  if (pluginsOfFiles(e, e.hashes).indexOf(low) < 0) stop(e.name + '\'s list of files has no plugin ' + name + ' at its top, so there is nothing to take off.');
+  if (e.patches && Object.keys(e.patches).some(k => k.toLowerCase() === low)) stop(e.name + ' patches ' + name + ', so taking it off would leave a patch with no file.');
+  const rest = e.hashes.filter(h => String(h.path).toLowerCase() !== low);
+  if (!rest.length) stop(name + ' is the only file ' + e.name + ' lists. Take the mod out instead.');
+  let keptBy = '';
+  for (const m of collection.mods) {
+    if (m === e || keptBy) continue;
+    if (pluginsOfFiles(m, m.hashes).indexOf(low) >= 0) keptBy = String(m.name);
+  }
+  if (!keptBy) takePluginsOut(collection, [low], 'taking it off ' + e.name);
+  e.hashes = rest;
+  lines.push([String(e.name), 'dropPlugin', '', name].join('\t'));
+  if (Array.isArray(collection.plugins)) {
+    const at = collection.plugins.findIndex(q => String(q.name).toLowerCase() === low);
+    if (at >= 0) {
+      if (keptBy) lines.push([String(collection.plugins[at].name), 'plugin', '', 'kept, ' + keptBy + ' installs it too'].join('\t'));
+      else { lines.push([String(collection.plugins[at].name), 'plugin', '', 'removed'].join('\t')); collection.plugins.splice(at, 1); }
     }
   }
 }
@@ -1069,4 +1172,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { payloadOf, copyRevision, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyRemove, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };
+module.exports = { payloadOf, copyRevision, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyRemove, applyDropPlugin, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };
