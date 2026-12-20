@@ -36,6 +36,12 @@ function yes(what, cond) {
 }
 
 const NAME = tables.inGamemode(src, 'BUILDING_NAME');
+// The code a newer site goes by after its name (#8931).
+const CODE = tables.inGamemode(src, 'BUILDING_CODE');
+/* What staff ask /tp for: the name, and a newer site's code after it. */
+function asked(k) {
+  return CODE && Object.prototype.hasOwnProperty.call(CODE, k) ? NAME[k] + ', site ' + CODE[k] : NAME[k];
+}
 const BYDOOR = tables.inGamemode(src, 'BUILDING_BY_DOOR');
 const DATA = tables.inGamemode(src, 'DATA');
 yes('the named building table is in the gamemode', NAME !== null);
@@ -73,7 +79,7 @@ function rig(opts) {
     is measuring itself.
   */
   const fn = new Function(
-    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA',
+    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA',
     'g', 'idOf', 'mp', 'log', 'Object', 'String',
     block + '\nreturn { places: places, findPlace: findPlace, namedPlace: namedPlace,' +
             ' index: buildNamedDoors };');
@@ -83,7 +89,7 @@ function rig(opts) {
                    start: { desc: '3c:Skyrim.esm', pos: [19189.1, -12006.5, -4558.4], rot: [0, 0, 309.9] },
                    arrival: { desc: '1605e:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0] } } },
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
-    BYDOOR, NAME, DATA, opts.globals || {},
+    BYDOOR, NAME, CODE, DATA, opts.globals || {},
     function (desc) { return opts.noDoors ? 0 : idFor(desc); },
     {
       get: function (id, key) {
@@ -182,7 +188,7 @@ if (api && NAME && BYDOOR) {
 
   // S2: a named building resolves.
   {
-    const names = Object.keys(NAME).map(function (k) { return NAME[k]; });
+    const names = Object.keys(NAME).map(asked);
     const one = names.find(function (n) { return n.indexOf(' ') !== -1; }) || names[0];
     const r = api.findPlace(one.toLowerCase());
     yes('S2 a named building resolves by its full name (' + one + ')',
@@ -203,7 +209,7 @@ if (api && NAME && BYDOOR) {
       if (counts[w] === 1) {
         uniqueWord = w;
         for (const k in NAME) {
-          if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = NAME[k]; break; }
+          if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = asked(k); break; }
         }
         break;
       }
@@ -270,10 +276,10 @@ if (api && NAME && BYDOOR) {
     // which is the inside case. It must still resolve rather than refuse.
     const first = Object.keys(NAME)[0];
     rigCell = first;
-    const r2 = rig().findPlace(String(NAME[first]).toLowerCase());
+    const r2 = rig().findPlace(String(asked(first)).toLowerCase());
     yes('S7 a building whose doors all read as inside still resolves', !!r2.where);
     rigCell = '3c:Skyrim.esm';
-    const r3 = rig().findPlace(String(NAME[first]).toLowerCase());
+    const r3 = rig().findPlace(String(asked(first)).toLowerCase());
     yes('S7 and an outside door is used when there is one',
         !!r3.where && r3.where.desc === '3c:Skyrim.esm');
   }

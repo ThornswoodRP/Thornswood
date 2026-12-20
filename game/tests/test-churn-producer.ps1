@@ -19,22 +19,23 @@
   The full build takes nine minutes and needs the game's plugins, so this runs
   the reader alone. It lifts the real STATION_VERBS and the real
   ReadStationVerbs out of Build-RecipeTable.ps1's syntax tree and runs them
-  against the real game\gamemode.js, so what is under test is the shipped
-  code and not a copy of it.
+  against what the real parts in game\gamemode build (#5348), so what is
+  under test is the shipped code and not a copy of it.
 
-  -Recipe and -GameMode point it at other copies, which is how it was shown
-  to fail on the files from before this change.
+  -Recipe and -GameMode (a folder of parts) point it at other copies, which
+  is how it was shown to fail on the files from before this change.
 
   Read only.
 #>
 [CmdletBinding()]
-param([string]$Recipe, [string]$GameMode)
+param([string]$Recipe, [string]$GameMode, [string]$Builder)
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Recipe) { $Recipe = Join-Path $Here '..\..\scripts\dev\Build-RecipeTable.ps1' }
-if (-not $GameMode) { $GameMode = Join-Path $Here '..\..\game\gamemode.js' }
+if (-not $GameMode) { $GameMode = Join-Path $Here '..\..\game\gamemode' }
+if (-not $Builder) { $Builder = Join-Path $Here '..\..\scripts\dev\Build-Gamemode.js' }
 
 $script:pass = 0
 $script:fail = 0
@@ -74,7 +75,7 @@ $named = @($STATION_VERBS | Where-Object { $_.Fn -eq 'churn' })
 Yes 'STATION_VERBS names churn() once' ($named.Count -eq 1)
 Yes 'and says it is the farmer''s' ($named.Count -eq 1 -and $named[0].Who -eq 'farmer')
 
-$res = ReadStationVerbs $GameMode
+$res = ReadStationVerbs $GameMode $Builder (Join-Path $Here '..\..\scripts\release\Get-ScratchDir.ps1')
 foreach ($b in $res.Bad) { Write-Host ("      the reader says: {0}" -f $b) }
 Yes 'the reader has no complaint about any station in the gamemode' ($res.Bad.Count -eq 0)
 

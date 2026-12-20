@@ -6,9 +6,8 @@ What it does:
 
   Joins    draws a card and puts it in JOIN_CHANNEL, #welcome-travelers on
            the server Apply-Discord.py makes
-  Tickets  a panel in each ticket desk (TICKET_DESKS: #get-help,
-           #report-someone, #apply-to-playtest, #apply-for-a-seat and
-           #apply-for-staff), one private thread per
+  Tickets  a consolidated #tickets panel and the legacy application desks
+           (#apply-to-playtest, #apply-for-a-seat and #apply-for-staff), one private thread per
            ticket, and a copy pushed to the site so the inbox has it whether
            or not anybody was looking at Discord. #ticket-log is the council
            only channel closed tickets are written down in, and where a
@@ -204,6 +203,7 @@ import bot_notices  # noqa: E402,F401
 import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
+import bot_game_announcements  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
