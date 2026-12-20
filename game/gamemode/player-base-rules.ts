@@ -8,7 +8,7 @@
     ['staminaRate', 'Stamina regeneration', 0, 100], ['magickaRate', 'Magicka regeneration', 0, 100]
   ];
   var movementFields=[['carryWeight','Carry weight',0,10000],['speedMult','Move speed',1,1000]];
-  function movementReady(){var c=g.__thornswoodCharacter;return !!(c&&c.supportsPlayerBaseMovement===true&&typeof mp.supportsPlayerBaseMovement==='function'&&mp.supportsPlayerBaseMovement());}
+  function movementReady(){var c=g.__thornswoodCharacter;return !!(c&&c.supportsPlayerBaseMovement===true&&'supportsPlayerBaseMovement' in mp&&typeof mp.supportsPlayerBaseMovement==='function'&&mp.supportsPlayerBaseMovement());}
   function activeFields(){return movementReady()?fields.concat(movementFields):fields;}
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
@@ -18,7 +18,7 @@
   function object(obj) { return !!obj && typeof obj === 'object' && !Array.isArray(obj); }
   function nativeReady() {
     var c = g.__thornswoodCharacter;
-    return typeof mp.getPlayerBaseCatalog === 'function' && typeof mp.setPlayerBaseOverrides === 'function' &&
+    return 'getPlayerBaseCatalog' in mp && 'setPlayerBaseOverrides' in mp && typeof mp.getPlayerBaseCatalog === 'function' && typeof mp.setPlayerBaseOverrides === 'function' &&
       !!(c && typeof c.refreshPlayerBase === 'function');
   }
   function allowed(pid) {
