@@ -421,6 +421,27 @@
         "Status": "switch"
       }
     },
+    "Refresh-RunnerFirewall": {
+      "script": "scripts/vps/Refresh-RunnerFirewall.ps1",
+      "reads": [
+        "scripts/deploy/Install-Runner.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/admin/ShipAccess.ps1",
+        "scripts/vps/admin/admin.js",
+        "scripts/vps/admin/ops-access.js",
+        "scripts/vps/admin/ship-access.js"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Install": "switch",
+        "Status": "switch"
+      }
+    },
     "Hold-Server": {
       "script": "scripts/vps/Hold-Server.ps1",
       "reads": [
