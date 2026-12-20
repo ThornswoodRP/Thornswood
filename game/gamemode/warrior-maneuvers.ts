@@ -318,7 +318,7 @@
   function engineMost(actorId, which) {
     var at = Object.prototype.hasOwnProperty.call(ENGINE_MOST, which) ? ENGINE_MOST[which] : null;
     if (!at) { return 0; }
-    if (typeof mp.getPlayerBaseValues === 'function') {
+    if ('getPlayerBaseValues' in mp && typeof mp.getPlayerBaseValues === 'function') {
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];

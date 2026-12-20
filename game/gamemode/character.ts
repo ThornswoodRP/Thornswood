@@ -53,10 +53,10 @@
       updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){}})();',
       updateNeighbor: ''
     });
-  } catch (e) { /* already registered */ }
+  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
 
   function refreshPlayerBase(actorId) {
-    if (typeof mp.getPlayerBaseValues !== 'function') return false;
+    if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
     try {
       var values = mp.getPlayerBaseValues(actorId);
       if (!values) return false;

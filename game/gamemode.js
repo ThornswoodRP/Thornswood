@@ -46702,10 +46702,10 @@ return module.exports;
       updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){}})();',
       updateNeighbor: ''
     });
-  } catch (e) { /* already registered */ }
+  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
 
   function refreshPlayerBase(actorId) {
-    if (typeof mp.getPlayerBaseValues !== 'function') return false;
+    if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
     try {
       var values = mp.getPlayerBaseValues(actorId);
       if (!values) return false;
@@ -51266,7 +51266,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   function engineMost(actorId, which) {
     var at = Object.prototype.hasOwnProperty.call(ENGINE_MOST, which) ? ENGINE_MOST[which] : null;
     if (!at) { return 0; }
-    if (typeof mp.getPlayerBaseValues === 'function') {
+    if ('getPlayerBaseValues' in mp && typeof mp.getPlayerBaseValues === 'function') {
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
