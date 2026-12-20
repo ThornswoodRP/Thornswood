@@ -494,7 +494,7 @@ const asJson = { 'content-type': 'application/json' };
       roles.some(x=>x.name === 'Support' && x.tier === 'member') && !roles.some(x=>x.name === 'Playtester'));
     yes('role evidence time comes from the actual Discord read and is current', r.json.people.some(x=>x.id === LORE_ID &&
       x.roles.includes('Loremaster') && Number.isSafeInteger(x.roleCheckedAt) && Date.now()-x.roleCheckedAt < 30000));
-    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false}}};
+    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false,ban:false,reports:false}}};
     const turn = (server, rolePolicy) => ask('POST', (server==='dev'?'/dev':'')+'/api/live', serverKey,
       JSON.stringify({people:[],done:[],rolePolicy}));
     r = await turn('main', snapshot);
@@ -513,6 +513,12 @@ const asJson = { 'content-type': 'application/json' };
     yes('ordinary Playtester never gains staff rights', r.status===403 || r.status===401);
     r = await ask('GET','/api/staff/records',{cookie:cookieFor(LORE_ID,'Lore')});
     yes('record denial applies to direct staff records API', r.status===403);
+    r = await ask('POST','/api/staff/game/ban',serverKey,JSON.stringify({byProfileId:7002,profileId:7000,why:'test',minutes:1}));
+    yes('the keyed in-game ban route checks role policy using its real profile account', r.status===403);
+    r = await ask('POST','/api/staff/game/reports',serverKey,JSON.stringify({byProfileId:7002,act:'view'}));
+    yes('the keyed in-game reports route also checks role policy', r.status===403);
+    r = await ask('POST','/api/staff/game/note',serverKey,JSON.stringify({byProfileId:7002,profileId:7000,why:'test'}));
+    yes('the keyed in-game note route applies record denial', r.status===403);
     r = await ask('GET','/api/ledger?server=main',{cookie:cookieFor(LORE_ID,'Lore')});
     yes('trade denial applies to Main ledger read', r.status===403);
     const corrupt = {...snapshot,revision:2,roles:roles.concat([{name:'Playtester',tier:'admin',council:true}])};

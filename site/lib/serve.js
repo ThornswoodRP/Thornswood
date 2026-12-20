@@ -1227,7 +1227,7 @@ async function handle(req, res) {
     if(!staffId)return sendJson(res,403,{error:'unlinked staff character'});
     const permission=await standing(staffId);
     if(permission.lookupFailed)return sendJson(res,503,{error:'could not confirm staff role'});
-    if(!permission.dev||permission.banned)return sendJson(res,403,{error:'staff only'});
+    if(!staffPolicy.allowed(gameReports[1]?'dev':'main',permission,'reports',Date.now()))return sendJson(res,403,{error:'staff only'});
     const serverSource=gameReports[1]?'in game on the dev server':'in game';
     const list=trimInbox(jsonFile(INBOX,[]),Date.now());
     const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
@@ -1274,7 +1274,7 @@ async function handle(req, res) {
       if (!byIdU) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });
       const stU = await standingCached(byIdU);
       if (stU.lookupFailed && !stU.admin) return sendJson(res, 503, { error: 'could not ask Discord' });
-      if (!stU.admin || stU.banned) {
+      if (!staffPolicy.allowed(staffGame[1]?'dev':'main',stU,'ban',Date.now(),'admin')) {
         return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
       }
       const hit = findDead(o);
@@ -1295,7 +1295,7 @@ async function handle(req, res) {
     if (!byId) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });
     const st = await standingCached(byId);
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, { error: 'could not ask Discord' });
-    if (!st.dev || st.banned) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
+    if (!staffPolicy.allowed(staffGame[1]?'dev':'main',st,staffGame[2]==='note'?'record':'ban',Date.now())) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
     const byName = String(o.byName || st.name || '').slice(0, 60);
     const name = String(o.name || '').slice(0, 60);
     const key = recordKey(pid);
