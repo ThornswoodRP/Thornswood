@@ -249,10 +249,28 @@ const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.st
 const allRefs = plugin.records.filter(r => r.tag === 'REFR');
 const questSites = Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/quest-content.json'), 'utf8')).sites);
 const questIds = new Set(questSites.map(s => localFid(s.ref)));
-const refs = allRefs.filter(r => !questIds.has(r.fid));
+// Ferry cabins are authored fixtures with their own non-overlapping record
+// range and exact parent. No arbitrary new reference is accepted.
+const ferryIds = new Set();
+for(let i=0;i<5;i++){
+  const cell=0x05029000+i;
+  const record=plugin.records.find(r=>r.tag==='CELL'&&r.fid===cell);
+  yes('3 ferry passenger cell '+i+' exists as a new interior',!!record&&record.subs.some(r=>r.tag==='DATA'&&(r.body.readUInt16LE(0)&1)));
+  for(let j=0;j<24;j++){
+    const fid=0x05029100+i*0x20+j;
+    ferryIds.add(fid);
+    const ref=allRefs.find(r=>r.fid===fid);
+    const base=j<12?0x985a2:j<22?0x98594:0x88237;
+    yes('3 ferry fixture '+i+'/'+j+' has its exact cell and solid/light base',
+      !!ref&&ref.groups.some(g=>g[0]===cell&&g[1]===9)&&
+      ref.subs.some(r=>r.tag==='NAME'&&r.body.readUInt32LE(0)===base)&&
+      ref.subs.map(r=>r.tag).join(',')==='EDID,NAME,DATA'&&!(ref.flags&0x800));
+  }
+}
+const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
-const declaredIds = new Set([...bySite.keys(), ...questIds]);
-yes('3 every placement is exactly a declared station or dedicated quest source',
+const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds]);
+yes('3 every placement is exactly a declared station, ferry fixture or dedicated quest source',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,
