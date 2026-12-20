@@ -79,8 +79,9 @@
         if (!Array.isArray(online) || online.indexOf(actor) < 0 ||
             Number(mp.get(actor, 'profileId')) !== row.pid || mp.get(actor, 'isDead') !== false ||
             mp.getActorRuntimeIdentity(actor) !== row.life ||
-            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || !roles.playtester(row.pid) ||
-            (row.godmode && mp.get(actor, 'isGodMode') !== true)) {
+            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || (!roles.playtester(row.pid)&&!(g.__thornswoodStaffPermissions&&(g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) ||
+            (row.godmode && mp.get(actor, 'isGodMode') !== true)||
+            (g.__thornswoodStaffPermissions && ((row.fly||row.godmode)&&!g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||row.invisible&&!g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) {
           revoke(actor, row, 'The staff session or its authority ended.'); return;
         }
         if (Number(current.x) !== row.until) { publish(actor,row); }

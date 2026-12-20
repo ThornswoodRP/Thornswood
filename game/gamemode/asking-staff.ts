@@ -388,7 +388,7 @@
         var p = people[i];
         if (p.profileId === profileId) { continue; }
         var staff = false;
-        try { staff = !!isStaff(p.profileId); } catch (e) { staff = false; }
+        try { staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(p.profileId,'reports','staff'):!!isStaff(p.profileId); } catch (e) { staff = false; }
         if (!staff) { continue; }
         if (about && about.could.some(function (c) { return c.profileId === p.profileId; })) { keptOut++; continue; }
         toProfile(p.profileId, line, 'staff');

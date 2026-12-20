@@ -12,6 +12,15 @@ into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
 
+## Swimming
+
+Swim in heavy armour costs one skill point. Untrained characters take off
+worn heavy pieces when their feet reach swimming depth. Every piece stays in
+the pack, with no movement or health penalty from this equipment rule.
+Heavy pieces can be equipped again on shore. Wading and dry interiors do not
+require training. The trained character may keep heavy armour worn in deep
+water and the skill stays with their character.
+
 ## What one point is worth
 
 | Sub-skill | One point | Filled, the perk |

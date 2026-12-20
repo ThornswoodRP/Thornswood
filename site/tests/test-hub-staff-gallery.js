@@ -560,6 +560,95 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
     r = await liveAsk('main','heal');
     yes('omitted policy after installation is fail-closed', r.status===403);
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: {profiles:[7000],dev:{chars:[{id:7000,slot:1}]}},
+      [LORE_ID]: {profiles:[7002],chars:[{id:7002,slot:1}]},
+      [OWNER_ID]: {profiles:[7003,7004],dev:{chars:[{id:7003,slot:1}]},chars:[{id:7004,slot:1}]}
+    }));
+    const copy = (body, headers=serverKey, route='/dev/api/staff/game/role-policy-copy') => ask('POST',route,headers,JSON.stringify(body));
+    const withReceipt = (rolePolicy, policyCopyDone) => ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[],rolePolicy,policyCopyDone}));
+    r = await turn('main',snapshot);
+    r = await copy({byProfileId:7003,revision:1});
+    yes('copy waits for a current source and target policy', r.status===403 || r.status===409);
+    r = await turn('dev',rewritten);
+    r = await copy({byProfileId:7003,revision:1},asJson);
+    yes('copy needs the authenticated game door', r.status===401);
+    r = await copy({byProfileId:7000,revision:1});
+    yes('Dev member without Council is denied', r.status===403);
+    r = await copy({byProfileId:7004,revision:1});
+    yes('an account cannot request a Dev copy from its Main character',r.status===403);
+    r = await copy({byProfileId:7003,revision:0});
+    yes('stale source revision is denied',r.status===409);
+    r = await copy({byProfileId:7003,revision:1});
+    const id = r.json?.id;
+    yes('real Dev Council creates immutable copy with exact Main revision',r.status===200 && r.json.state==='waiting' && r.json.mainRevision===1 && /^[a-f0-9]{32}$/.test(id));
+    r = await copy({byProfileId:7003,revision:1});
+    yes('retry returns the same pending id',r.status===200 && r.json.id===id);
+    r = await turn('dev',rewritten);
+    yes('Dev heartbeat receives no Main mutation',r.status===200 && r.json.policyCopy===null);
+    r = await turn('main',snapshot);
+    yes('only Main authenticated heartbeat receives immutable choices',r.status===200 && r.json.policyCopy?.id===id &&
+      r.json.policyCopy?.byId===OWNER_ID && r.json.policyCopy?.expectedRevision===1 && r.json.policyCopy?.overrides.Loremaster.items===true);
+    r = await withReceipt(snapshot,{id,ok:true,revision:2});
+    r = await copy({byProfileId:7003,id});
+    yes('claimed success without matching applied revision is withheld',r.status===200 && r.json.state==='waiting');
+    r = await withReceipt({...rewritten,revision:2},{id,ok:true,revision:2});
+    yes('a matching authenticated Main receipt retires the request',r.status===200 && r.json.policyCopy===null);
+    r = await copy({byProfileId:7003,id});
+    yes('Dev Council reads the proven actual applied revision', r.status===200 && r.json.state==='done' && r.json.revision===2);
+    r = await withReceipt({...rewritten,revision:2},{id,ok:false,why:'late duplicate'});
+    r = await copy({byProfileId:7003,id});
+    yes('late duplicate receipt does not alter a finished request',r.status===200 && r.json.state==='done');
+    r = await turn('dev',{...snapshot,revision:2});
+    r = await copy({byProfileId:7003,revision:2});
+    const changedId = r.json?.id;
+    yes('a second Council request can follow a finished one',r.status===200 && changedId!==id);
+    r = await turn('main',{...rewritten,revision:3,overrides:{Loremaster:{movement:false}}});
+    r = await copy({byProfileId:7003,id:changedId});
+    yes('an independent Main revision change refuses the outdated copy',r.status===200 && r.json.state==='failed');
+
+    fs.writeFileSync(linkedPath,JSON.stringify({
+      [TESTER_ID]:{profiles:[7000],chars:[{id:7000,slot:1}]},
+      [LORE_ID]:{profiles:[7002],chars:[{id:7002,slot:1}]},
+      [OWNER_ID]:{profiles:[7003,7004],chars:[{id:7003,slot:1}],dev:{chars:[{id:7004,slot:1}]}}
+    }));
+    const askLedger = (realm, body, headers=serverKey) => ask('POST',(realm==='dev'?'/dev':'')+'/api/staff/game/trade-log',headers,JSON.stringify(body));
+    const pushLedger = (realm, n, flagged, kind='trade', at=Date.now(), things=[]) => ask('POST',(realm==='dev'?'/dev':'')+'/api/ledger',asJson,JSON.stringify({key:BOTKEY,rows:[{
+      at,kind,from:{pid:7000,name:'Fixture A'},to:{pid:7002,name:'Fixture B'},gold:n,things,flagged
+    }]}));
+    r = await pushLedger('main',23,true);
+    yes('Main fixture ledger accepted',r.status===200);
+    r = await pushLedger('main',24,false);
+    r = await pushLedger('dev',27,true);
+    await pushLedger('dev',28,true,'sale',Date.now()-3*86400000,[{n:'Iron Ingot',desc:'1234:Skyrim.esm',c:2}]);
+    yes('Dev fixture ledger accepted',r.status===200);
+    r = await turn('main',{...snapshot,revision:4});
+    r = await turn('dev',{...snapshot,revision:3});
+    r = await askLedger('main',{byProfileId:7003},asJson);
+    yes('game trade log cannot be read without the game key',r.status===401);
+    r = await askLedger('main',{byProfileId:7000});
+    yes('ordinary character denied by actual staff authority',r.status===403);
+    r = await askLedger('main',{byProfileId:7002});
+    yes('a trade denial applies to the game read',r.status===403);
+    r = await askLedger('dev',{byProfileId:7003});
+    yes('Dev refuses a Main-only profile even when it belongs to Council',r.status===403);
+    r = await askLedger('main',{byProfileId:7003,limit:101});
+    yes('unbounded game search is denied',r.status===400);
+    r = await askLedger('main',{byProfileId:7003,q:'#7000',flagged:true,limit:1,server:'dev'});
+    yes('game query returns only selected flags and the actual authenticated realm',r.status===200 && r.json.ok && r.json.rows.length===1 && r.json.rows[0].gold===23 && r.json.rows[0].server==='main');
+    r = await askLedger('main',{byProfileId:7003});
+    yes('rapid per-account searches are bounded',r.status===429);
+    r = await askLedger('dev',{byProfileId:7004,limit:1,days:1,kind:'trade'});
+    yes('Dev independently returns only current-day actual Dev trades',r.status===200 && r.json.rows.length===1 && r.json.rows[0].gold===27 && r.json.rows[0].server==='dev' && !r.json.more);
+    await wait(1100);
+    r=await askLedger('dev',{byProfileId:7004,q:'Iron Ingot',days:7,kind:'sale'});
+    yes('item-name search combines with time and category filters',r.status===200 && r.json.rows.length===1 && r.json.rows[0].gold===28);
+    r = await turn('main',{...snapshot,revision:5,overrides:{Loremaster:{trade:true}}});
+    r = await askLedger('main',{byProfileId:7002,limit:1});
+    yes('Council trade grant allows a lower staff rank, and the page sees more matches',r.status===200 && r.json.rows.length===1 && r.json.more===true);
+    r = await turn('main',{...snapshot,revision:6});
+    r = await askLedger('main',{byProfileId:7002});
+    yes('revoked trade permission wins before rate status',r.status===403);
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }
