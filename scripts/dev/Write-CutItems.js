@@ -149,6 +149,9 @@ const WEAPON_TYPE = {
   'Bows': 'Bow'
 };
 
+// The bench the Mage writes spell tomes at (#4672), and nothing else.
+const WRITING_DESK = 'ThornswoodCraftingWritingDesk';
+
 function isDragon(name) {
   const n = name.toLowerCase();
   return n.indexOf('dragonbone') !== -1 || n.indexOf('dragon bone') !== -1 ||
@@ -605,6 +608,12 @@ if (ALREADY_CUT) {
     if (input) {
       return ['cut', 'Asks for ' + clean(input.name || input.item) + ', which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event.'];
     }
+    // A spell tome written at the writing desk (#4672) is named for its spell,
+    // not for what it is made of, so the name rules below are not about it.
+    // They cut Spell Tome: Dragonhide and Spell Tome: Expel Daedra by name,
+    // the makers check found nobody making them, and no content build passed
+    // from 14 Dec (#8968).
+    if (row.benchName === WRITING_DESK) { return null; }
     if (isDragon(name) || isDaedra(name)) {
       return ['cut', 'Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event.'];
     }

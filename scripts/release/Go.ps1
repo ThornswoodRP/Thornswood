@@ -203,11 +203,17 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
 # otherwise stay in the game folder Ship packs from, and every release would
 # keep it on every install. The game's browser has no H.264, so the .mp4 copy
 # of the loop never played and is no longer copied (#4732).
+#
+# Only pictures and video: the Esc menu's page is
+# thornswood-menu.js (#9168), and taking every thornswood-menu.* file took
+# it out of build-1.3.214, so Escape never found its menu on Dev.
 function Remove-RetiredMenuArt([string]$UiDir, [string[]]$Keep) {
   $out = New-Object System.Collections.Generic.List[string]
+  $artKinds = @('.mp4', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif')
   if (-not (Test-Path -LiteralPath $UiDir -PathType Container)) { return @($out) }
   foreach ($s in @(Get-ChildItem -LiteralPath $UiDir -File -Filter 'thornswood-menu.*' -EA SilentlyContinue)) {
     if ($Keep -contains $s.Name) { continue }
+    if ($artKinds -notcontains $s.Extension.ToLowerInvariant()) { continue }
     Remove-Item -LiteralPath $s.FullName -Force
     $out.Add($s.FullName)
   }
@@ -234,15 +240,16 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $open = $md.IndexOf('<!--')
   if ($open -ge 0) { $md = $md.Substring(0, $open) }
   $hints = New-Object System.Collections.Generic.List[string]
-  $list = $false
+  $lore = New-Object System.Collections.Generic.List[string]
+  $list = ''
   foreach ($l in ($md -split "\r?\n")) {
     $head = [regex]::Match($l, '^##\s+(.*?)\s*$')
-    if ($head.Success) { $list = ($head.Groups[1].Value -match '^hints$'); continue }
-    if (-not $list) { continue }
+    if ($head.Success) { $list = $head.Groups[1].Value; continue }
     $item = [regex]::Match($l, '^- (.*?)\s*$')
-    if ($item.Success) { $hints.Add($item.Groups[1].Value) }
+    if ($item.Success -and $list -match '^hints$') { $hints.Add($item.Groups[1].Value) }
+    if ($item.Success -and $list -match '^lore lines$') { $lore.Add($item.Groups[1].Value) }
   }
-  $quoted = foreach ($h in $hints) {
+  $quoted = foreach ($h in @($hints.ToArray()) + @($lore.ToArray())) {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     foreach ($c in $h.ToCharArray()) {
@@ -257,7 +264,9 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $text = "'use strict';`r`n" +
     "// Written by scripts\release\Go.ps1 from site\data\site\lines.md (#3130, #3147). Not edited here.`r`n" +
     "window.THORNSWOOD_HINTS = [`r`n" +
-    (($quoted | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
+    (($quoted | Select-Object -First $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
+    "`r`n];`r`nwindow.THORNSWOOD_LORE = [`r`n" +
+    (($quoted | Select-Object -Skip $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
     "`r`n];`r`n"
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
   if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }

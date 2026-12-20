@@ -14,7 +14,7 @@
        ACTOR_FADE must be the same number.
     3. The menu music browser is closed, not paused, while the game runs.
     4. Voice keeps full quality: every voice panner is HRTF, none cheaper,
-       in the game's voice page and in the launcher's own voice mix.
+       in the launcher's own voice mix, the one voice client (#7002).
     5. Half-rate updates for others' movement (SkyMP's skipUpdates) stay off.
     6. #978: while the game runs the launcher lists the machine's processes
        once, not every two seconds, and still sees the game close on the
@@ -180,9 +180,12 @@ try {
     $pf = Get-Content -LiteralPath $prefs -Raw
     Yes "draw distance: fLODFadeOutMultActors=$fade in SkyrimPrefs.ini, in Skyrim's own key=value style" ($pf -match "(?m)^fLODFadeOutMultActors=$fade\r?$")
     Yes 'draw distance: under [LOD], nothing else in the file moved' ($pf -match "\[LOD\]\r?\nfLODFadeOutMultObjects=5\r?\nfLODFadeOutMultActors=$fade\r?\nfLODFadeOutMultItems=10" -and $pf -match 'fShadowDistance=3000')
-    # Five: the three here, and the animation replacer's two lines, which are
-    # written into a file of their own when it is not there.
-    Yes "the first Play changed the three values here, and the animation replacer's two ($changed)" ($changed -eq 5)
+    # Seven: the three here, the animation replacer's two lines and SKSE Menu
+    # Framework's two (#9209), each written into a file of its own when it is
+    # not there.
+    Yes "the first Play changed the three values here, the animation replacer's two and the mod settings window's two ($changed)" ($changed -eq 7)
+    $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
+    Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
 
     # The same for everybody: a person at Low (5) is raised to it too.
@@ -231,16 +234,16 @@ try {
     Yes 'the menu music makes no browser at all' ($mm -notmatch 'Microsoft\.Web\.WebView2')
 
     # --------------------------------------------- 4. voice quality kept
-    # Two clients since the service's own page went (#1822): the game's voice
-    # page, and the launcher's. Since #4823 the launcher's is its own code,
-    # VoiceMix.cs, in place of voice-host.html in a web view, so its panner
-    # is the HrtfPanner each source in VoiceMix.cs holds (VoiceHrtf.cs, the
-    # port of Chromium's) rather than a Web Audio panningModel.
+    # One client: the launcher's. The service's own page went with #1822 and
+    # the game's voice page plays no audio since #7002. Since #4823 the
+    # launcher's is its own code, VoiceMix.cs, in place of voice-host.html in
+    # a web view, so its panner is the HrtfPanner each source in VoiceMix.cs
+    # holds (VoiceHrtf.cs, the port of Chromium's) rather than a Web Audio
+    # panningModel.
     $t = Read 'game\ui\thornswood-voice.js'
-    $models = @([regex]::Matches($t, "panningModel\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
-    Yes "voice: the game's voice page pans with HRTF, not the cheaper equalpower ($($models -join ', '))" ($models.Count -eq 1 -and $models[0] -eq 'HRTF' -and $t -notmatch 'equalpower')
+    Yes "voice: the game's voice page plays no audio, so it has no panner to cheapen" ($null -ne $t -and $t -notmatch 'panningModel|createPanner|AudioContext')
     $mix = Read 'launcher\app\VoiceMix.cs'
-    Yes "voice: the launcher's voice mix (VoiceMix.cs) pans with HRTF too, not the cheaper equal power" ($null -ne $mix -and $mix -match 'new HrtfPanner\(' -and $mix -notmatch '\bEqualPower\s*\(')
+    Yes "voice: the launcher's voice mix (VoiceMix.cs) pans with HRTF, not the cheaper equal power" ($null -ne $mix -and $mix -match 'new HrtfPanner\(' -and $mix -notmatch '\bEqualPower\s*\(')
 
     # --------------------------------------------- 5. half-rate updates off
     if ($OnWindows) {

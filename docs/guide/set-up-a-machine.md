@@ -179,7 +179,7 @@ the first worked. The nightly does the same into a venv of its own on the VPS,
 because the live bot runs on that box's Python.
 
 Every change goes to the dev channel first. To play on it, switch the launcher:
-on the Play page, the Server dropdown, "Dev". It checks your Discord roles,
+on the Play page, the Realm list, "Dev". It checks your Discord roles,
 then puts the install on the dev channel and takes the dev launcher from
 GitHub; there is no second launcher for dev since #5608. To ship it, this
 machine builds the dev release from a release folder of its own, recorded once
@@ -264,8 +264,9 @@ a build from the clone into the install in one run: the content plugin, the
 recorded SkyMP client, the gamemode and the preflight check when the machine
 has a server build, and the launcher. By default it then publishes the result
 to the dev channel (`Ship.ps1 -Channel dev`), so it needs everything above:
-the VPS access, signing and the dev release folder. It never publishes to
-main. `Install-Everything.cmd -NoShip` only installs, and publishes nothing.
+the VPS access, signing and the dev release folder. That Ship builds from the
+dev folder this machine records, never from the install it just put the
+build in (#4425). It never publishes to main. `Install-Everything.cmd -NoShip` only installs, and publishes nothing.
 The `.cmd` runs `scripts\dev\Install-Thornswood.ps1`, which takes the same
 `-NoShip`, and `-Only` or `-Skip` with the step names its header lists. A PC
 that does not ship needs neither: its first run is the launcher's.
