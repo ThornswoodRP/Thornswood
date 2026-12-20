@@ -197,7 +197,7 @@ The voice service's chat log, which staff read for a report, leaves out
 the ones the front plugin sends by itself (#2723,
 `voice/voice-server.js:PLUGIN_REPORTS`): `/joinpass`, `/place`, `/burn`,
 `/loadorder` and `/loadorderlight`, `/afk active`, `/face done`,
-`/racemenu` and `/racedown`, `/modset`, `/chopped`, `/tspicks`,
+`/racemenu` and `/racedown`, `/modset`, `/chopped`,
 `/rest`, `/mapfound`, and the panels' `refresh`. It writes the ones a key, E, a pick
 or a button sends, marked as a key press (#2251; the chat page marks
 every line that does not come from the chat box, #2732), and the wait in line
@@ -215,7 +215,6 @@ is written as typed.
 | `/place`, `/burn` | The front plugin | Where you stand for warmth, and being on fire, which is also timed for a burn wound. The fire, the room, the roof and the height are the server's own measures: the roof, height and fire distance at the end of `/place` are not read, indoors is taken only from an interior cell the server has someone in and never out of doors (#7805), and `/burn 1` is taken only from someone the server sees in a flame's coals or gave a catch (#4722, #4940) | `gamemode.js:if (word === '/place') {`, `gamemode.js:word === '/burn'` |
 | `/chopped` | The front plugin | A fall of the axe at a chopping block | `gamemode.js:if (word === '/chopped') {` |
 | `/loadorder`, `/loadorderlight` | The front plugin | The client's load order, and its light plugins in light index order (#1715) | `gamemode.js:word === '/loadorder'`, and `game/gamemode/load-order-refusal.ts` |
-| `/tspicks <n>` | The front plugin | Lockpicks that broke | `gamemode.js:word === '/tspicks'` |
 | `/mapfound <desc>` | The front plugin | A map marker the game found, kept for the character when they stand near it and put back on their map at each login (#9059) | `teleport.ts`, then `found` in the map markers block |
 | `/tspicked <id>` | The front plugin | A property door shut to you opened on its lock, a pick, so its holder is sent word (#2680) | `gamemode.js:word === '/tspicked'` |
 | `/moldhere <id>` | U at a door | A key mold pressed into that door | `gamemode.js:word === '/moldhere'` |
