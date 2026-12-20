@@ -46,6 +46,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
 | `thornswoodLastRide` | carriages.ts | no form id (stop key) | state |
+| `thornswoodFerryDeckMarker` | carriages.ts | no form id (private sailing and leg UUID) | state |
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
