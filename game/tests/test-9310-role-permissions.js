@@ -20,6 +20,9 @@ function boot(){
 }
 let api=boot();
 assert(api.council(1));assert(!api.council(2));
+assert.equal(api.forCommand('/staffworld',['/staffworld','npcs','save']),'rules');
+assert.equal(api.forCommand('/staffworld',['/staffworld','spawns','goto']),'world');
+assert.equal(api.forCommand('/staffworld',['/staffworld','time','view']),'world');
 assert(api.allows(2,'movement','staff'));assert(!api.allows(2,'trade','admin'));
 assert(api.allows(4,'items','playtester'));assert(!api.allows(4,'items','staff'));
 assert(!api.save(2,0,[['Moderator','movement',false]]).ok);
