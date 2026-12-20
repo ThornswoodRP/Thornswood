@@ -43,7 +43,9 @@ An ingredient goes in a brew only once your character has eaten one.
 Eating it teaches its first effect, the game's own rule. A brew with
 an ingredient you have never eaten is refused before anything is
 taken, and the line names the ingredient. The ingredients stay in
-your pack.
+your pack. A fixed potion recipe at Thornswood's lab shows up when you have
+eaten every ingredient it calls for and reached the recipe's rank. The
+same requirements apply when you craft it.
 
 Mixing different ingredients makes different things: a brew is the
 effects two or more of its ingredients share. Once you have brewed a

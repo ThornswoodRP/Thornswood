@@ -481,10 +481,10 @@ try:
     roles_before = [(r.name, r.position) for r in g.roles]
     out = run(g, only='Gamemasters,welcome-travelers')
     made = [c[1] for c in g.calls if c[0].startswith('create_')]
-    yes('ONLY Gamemasters,welcome-travelers makes the category and its eight channels',
+    yes('ONLY Gamemasters,welcome-travelers makes the category and its nine channels',
         made == ['Gamemasters', 'gm-announcements', 'gm-rules', 'gm-event-plans',
                  'gm-scene-summaries', 'gm-chat', 'gm-suggestions', 'gm-discipline',
-                 'GM Voice'])
+                 'aetherial-prayers', 'GM Voice'])
     perms = [c for c in g.calls if c[0] in ('set_permissions', 'overwrites')]
     wel = [c for c in g.channels if c.name == 'welcome-travelers'][0]
     yes('  gives #welcome-travelers the bot\'s Attach Files overwrite, and writes no other channel',

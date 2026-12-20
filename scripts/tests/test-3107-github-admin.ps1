@@ -106,7 +106,7 @@ function Invoke-WebRequest {
     return [pscustomobject]@{ StatusCode = 599; Content = '' }
 }
 function OnGitHub([hashtable]$envs, [hashtable]$state, [switch]$Rules) {
-    $base = @{ tokenCode = 200; code = 200; content = '{"ok":true,"lines":["records/build-runners.json: GitHub matches it"],"changed":0,"differs":0}' }
+    $base = @{ tokenCode = 200; code = 200; content = '{"ok":true,"lines":["records/pr-build-runners.json: GitHub matches it"],"changed":0,"differs":0}' }
     foreach ($k in $state.Keys) { $base[$k] = $state[$k] }
     $global:TSadmin = $base
     $global:TScalls = @()
@@ -125,7 +125,7 @@ function OnGitHub([hashtable]$envs, [hashtable]$state, [switch]$Rules) {
 }
 
 $r = OnGitHub @{} @{}
-Yes ("GitHub matching main: exit 0, MATCHES ($($r.Code))") ($r.Code -eq 0 -and $r.Out -match '::notice title=Set-BuildRunners::MATCHES%0Arecords/build-runners\.json: GitHub matches it')
+Yes ("GitHub matching main: exit 0, MATCHES ($($r.Code))") ($r.Code -eq 0 -and $r.Out -match '::notice title=Set-BuildRunners::MATCHES%0Arecords/pr-build-runners\.json: GitHub matches it')
 Yes '  it asked for this run''s token for the audience thornswood-admin, with the request token' (
     $r.Calls.Count -eq 2 -and $r.Calls[0].Uri -eq 'https://token.test/idtoken?api-version=2.0&audience=thornswood-admin' -and $r.Calls[0].Auth -eq 'bearer request-token')
 Yes '  and handed it to the box''s service on 127.0.0.1:7791 alone, past any proxy' ($r.Calls[1].Method -eq 'POST' -and $r.Calls[1].Uri -eq 'http://127.0.0.1:7791/converge' -and $r.Calls[1].Auth -eq 'Bearer oidc-for-this-run' -and $r.Calls[1].NoProxy)
@@ -135,8 +135,8 @@ Yes '-RepoSettings asks for repo-settings and the check, nothing else, and title
     $r.Code -eq 0 -and $r.Calls[1].Body.what -eq 'repo-settings' -and @($r.Calls[1].Body.PSObject.Properties).Count -eq 2 -and $r.Out -match '::notice title=Set-RepoSettings::CHANGED 1%0Arecords/github-repo-settings\.json: release tags made')
 $r = OnGitHub @{ ADMIN_ASK = 'repo-settings' } @{ content = '{"ok":true,"lines":["records/github-repo-settings.json: GitHub matches it"],"changed":0,"differs":0}' }
 Yes '  and so does a run started for repo-settings, with no -RepoSettings' ($r.Code -eq 0 -and $r.Calls[1].Body.what -eq 'repo-settings' -and $r.Out -match '::notice title=Set-RepoSettings::MATCHES')
-$r = OnGitHub @{} @{ content = '{"ok":true,"lines":["records/build-runners.json: thornswood-vps-2, thornswood-build put on"],"changed":1,"differs":1}' }
-Yes 'labels put right: exit 0, CHANGED 1 with the lines' ($r.Code -eq 0 -and $r.Out -match 'Set-BuildRunners::CHANGED 1%0Arecords/build-runners\.json: thornswood-vps-2, thornswood-build put on')
+$r = OnGitHub @{} @{ content = '{"ok":true,"lines":["records/pr-build-runners.json: thornswood-vps-2, thornswood-pr-build put on"],"changed":1,"differs":1}' }
+Yes 'labels put right: exit 0, CHANGED 1 with the lines' ($r.Code -eq 0 -and $r.Out -match 'Set-BuildRunners::CHANGED 1%0Arecords/pr-build-runners\.json: thornswood-vps-2, thornswood-pr-build put on')
 $r = OnGitHub @{ ADMIN_CHECK = 'true' } @{ content = '{"ok":true,"lines":["x would have y put on"],"changed":0,"differs":2}' }
 Yes 'a check that differs: exit 0, DIFFERS 2, and the check reached the service' ($r.Code -eq 0 -and $r.Out -match 'Set-BuildRunners::DIFFERS 2' -and $r.Calls[1].Body.check -eq $true)
 $r = OnGitHub @{ ADMIN_ASK = 'runner-labels' } @{}
@@ -146,7 +146,7 @@ Yes 'installation-repos: exit 0, REPOS 2 with a line for each' ($r.Code -eq 0 -a
 Yes '  asking for that and nothing else' ($r.Calls[1].Body.what -eq 'installation-repos' -and @($r.Calls[1].Body.PSObject.Properties).Count -eq 1)
 $r = OnGitHub @{ ADMIN_ASK = 'secrets' } @{}
 Yes 'an ask it does not know: exit 1, nothing asked' ($r.Code -eq 1 -and $r.Calls.Count -eq 0 -and $r.Out -match 'neither runner-labels nor installation-repos')
-$r = OnGitHub @{} @{ code = 409; content = '{"ok":false,"lines":["STOP no runner records/build-runners.json lists is registered on GitHub"],"changed":0,"differs":0}' }
+$r = OnGitHub @{} @{ code = 409; content = '{"ok":false,"lines":["STOP no runner records/pr-build-runners.json lists is registered on GitHub"],"changed":0,"differs":0}' }
 Yes 'the service stopping: exit 1, an error with its lines' ($r.Code -eq 1 -and $r.Out -match '::error title=Set-BuildRunners::the box''s admin service said no \(HTTP 409\)%0ASTOP no runner')
 $r = OnGitHub @{} @{ code = 403; content = '{"ok":false,"lines":["refused: the token is from the workflow x"]}' }
 Yes 'the service refusing the token: exit 1' ($r.Code -eq 1 -and $r.Out -match 'HTTP 403\)%0Arefused')
@@ -188,9 +188,9 @@ function Session([hashtable]$a, [string]$run, [object[]]$notes) {
 }
 function Note([string]$level, [string]$message, [string]$title = 'Set-BuildRunners') { return @{ annotation_level = $level; title = $title; message = $message } }
 
-$s = Session @{} $done @((Note 'notice' "CHANGED 1`nrecords/build-runners.json: thornswood-vps-2, thornswood-build put on"))
+$s = Session @{} $done @((Note 'notice' "CHANGED 1`nrecords/pr-build-runners.json: thornswood-vps-2, thornswood-pr-build put on"))
 Yes ("it starts the ops repository's github-admin.yml on main and says GitHub matches, exit 0 ($($s.Code))") ($s.Code -eq 0 -and $s.Calls[0] -match '^api -X POST repos/ThornswoodRP/Thornswood-Ops/actions/workflows/github-admin\.yml/dispatches' -and $s.Body.ref -eq 'main' -and $s.Out -match 'runner records now; 1 change\(s\) made')
-Yes '  with check false, and the service''s lines' ($s.Body.inputs.check -eq 'false' -and $s.Out -match 'thornswood-build put on')
+Yes '  with check false, and the service''s lines' ($s.Body.inputs.check -eq 'false' -and $s.Out -match 'thornswood-pr-build put on')
 Yes '  asking for runner-labels' ($s.Body.inputs.ask -eq 'runner-labels')
 $s = Session @{ RepoSettings = $true } $done @((Note 'notice' "CHANGED 1`nrecords/github-repo-settings.json: release tags made (active)" 'Set-RepoSettings'))
 Yes '-RepoSettings: ask repo-settings, it reads the Set-RepoSettings answer, exit 0' ($s.Code -eq 0 -and $s.Body.inputs.ask -eq 'repo-settings' -and $s.Out -match 'matches main''s repository settings record now; 1 change' -and $s.Out -match 'release tags made')
@@ -202,7 +202,7 @@ $s = Session @{ AppRepos = $true; RepoSettings = $true } $done @()
 Yes '-AppRepos with -RepoSettings: exit 1, nothing started' ($s.Code -eq 1 -and $s.Calls.Count -eq 0)
 $s = Session @{ Check = $true } $done @((Note 'notice' "DIFFERS 2`nx would have y put on"))
 Yes '-Check that differs: check true, exit 1' ($s.Code -eq 1 -and $s.Body.inputs.check -eq 'true' -and $s.Out -match 'differs from main''s runner records in 2')
-$s = Session @{ Check = $true } $done @((Note 'notice' "MATCHES`nrecords/build-runners.json: GitHub matches it"))
+$s = Session @{ Check = $true } $done @((Note 'notice' "MATCHES`nrecords/pr-build-runners.json: GitHub matches it"))
 Yes '-Check that matches: exit 0' ($s.Code -eq 0 -and $s.Out -match 'GitHub matches main')
 $s = Session @{} $done @((Note 'failure' "the box's admin service said no (HTTP 503)`nthere is no App here yet"))
 Yes 'a stopped runner: exit 1 with its reason' ($s.Code -eq 1 -and $s.Out -match 'no App here yet')

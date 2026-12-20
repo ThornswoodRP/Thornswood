@@ -45,7 +45,7 @@ foreach ($dir in 'scripts', '.github', 'records') {
 }
 Yes ('  and no script, workflow or record names them (' + ($named -join ', ') + ')') (-not $named.Count)
 $g = Text '.github\workflows\gate-map.yml'
-Yes 'gate-map.yml runs the whole gate under the trace' ($g -match 'Trace-Gate-Here\.ps1' -and $g -match '(?m)^\s+\.\\scripts\\dev\\Run-Gate\.ps1 -Throttle \d+ -BudgetSeconds \d+ -StartLog ')
+Yes 'gate-map.yml runs the whole gate under the trace, in shares since #8060' ($g -match 'Trace-Gate-Here\.ps1' -and $g -match '(?m)^\s+\.\\scripts\\dev\\Run-Gate\.ps1 (-Shard \$env:SHARE -Of \$env:OF )?-Throttle \d+ -BudgetSeconds \d+ -StartLog ')
 
 # ---- 2. the tracer ---------------------------------------------------------------
 $x = Text 'scripts\dev\Trace-Gate-Box.ps1'

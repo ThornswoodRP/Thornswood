@@ -11,7 +11,8 @@
   Four gaps follow from that, and all four are silent.
 
   1. window.skymp, with .send for talking outward and .on for hearing back,
-     does not exist. The front guards that one, so it fails quietly.
+     does not exist, and this file leaves it so (#4768, at "skymp" below).
+     The front guards that one, so it fails quietly.
 
   2. window.chatMessages does not exist. The chat draws its list straight off
      that global rather than off its own props, so the first render throws.
@@ -225,8 +226,9 @@
     // every call, so the front can be looked at in an ordinary browser.
     sp.sendMessage = function () {
       try {
-        console.log('[bridge] sendMessage outside the game:',
-                    Array.prototype.slice.call(arguments));
+        // As JSON, so what the page was handed stays on this one line (#6006).
+        console.log('[bridge] sendMessage outside the game: ' +
+                    JSON.stringify(Array.prototype.slice.call(arguments)));
       } catch (e) { }
     };
   }
@@ -238,42 +240,28 @@
   // The chat reads this global directly in getList. It has to exist before the
   // first render, not merely before the first message.
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
+  var allChatMessages = window.chatMessages.slice();
+  var currentChatTab = 'all';
+  var chatTabs = [['all','All'],['plain','Local'],['party','Party'],['faction','Faction'],['business','Business'],['staff','Staff']];
+  function visibleChatMessages() {
+    return allChatMessages.filter(function (m) {
+      return currentChatTab === 'all' || currentChatTab === m.category;
+    });
+  }
 
   // --------------------------------------------------------------- skymp ---
-  // window.mp.send in the front funnels into window.skymp.send({type, data}),
-  // and everything coming back is a Redux action handed to the 'message'
-  // listener. Both directions go over sendMessage, the only channel there is.
-  if (!window.skymp) {
-    var handlers = {};
-
-    window.skymp = {
-      send: function (obj) {
-        try { sp.sendMessage('thornswood-ui', JSON.stringify(obj)); }
-        catch (e) {
-          try { console.log('[bridge] send failed: ' + e); } catch (e2) { }
-        }
-      },
-      on: function (name, fn) {
-        if (typeof fn !== 'function') return;
-        (handlers[name] = handlers[name] || []).push(fn);
-      },
-      off: function (name, fn) {
-        var l = handlers[name];
-        if (!l) return;
-        var i = l.indexOf(fn);
-        if (i !== -1) l.splice(i, 1);
-      },
-      dispatch: function (name, arg) {
-        var l = handlers[name];
-        if (!l) return;
-        for (var i = 0; i < l.length; i++) {
-          try { l[i](arg); } catch (e) {
-            try { console.log('[bridge] handler threw: ' + e); } catch (e2) { }
-          }
-        }
-      }
-    };
-  }
+  // No window.skymp is made here, on purpose (#4768). The front calls it in
+  // two places, both in App.js and both inside a try. window.mp.send funnels
+  // into window.skymp.send({type, data}), and its one caller is the anim
+  // list, which App draws only when "loggined", which nothing sets (gap 3
+  // above). window.skymp.on('message') would hand Redux actions to the front,
+  // and nothing in the game sends any. skymp's own client was what answered
+  // both; this one is not that client. This file used to make a stand-in that
+  // posted every send on sendMessage('thornswood-ui'), a channel no plugin
+  // listens on, so a send looked delivered and went nowhere. Left absent, the
+  // front's own guard takes both calls and nothing pretends to carry them.
+  // Every line the page says goes over sendMessage on a channel a plugin
+  // hears, and game/tests/test-4768-ui-channels.js holds each one to that.
 
   // ---------------------------------------------------------------- typing --
   // Whether the person is deliberately talking, as opposed to playing.
@@ -375,6 +363,82 @@
   }
 
   /*
+    READING BACK (#4420).
+
+    Many panels answer in the chat, and the box shows a dozen lines, so a
+    long answer or a busy room pushed a line out of sight before it was
+    read, and nothing brought it back. The front's list can scroll, but no
+    key moved it and this page draws no pointer to drag it with. And add()
+    set the front's needToScroll on every line, so any line arriving put
+    the list back on the newest one.
+
+    So with the box open, Page Up shows the box's worth of lines before what
+    is shown and Page Down the box's worth after, keeping two lines of the
+    last view so the place is not lost. While the list is back, a new line
+    is kept but does not move it, and the line that drops off the top as
+    LINES_KEPT is passed is taken out of where the view sits, so what is
+    being read stays put. Shutting the box, by sending or Escape or the
+    idle close, puts the list on the newest line, so the chat read over a
+    shoulder is never stuck in the past.
+
+    LINES_KEPT is how many lines the list holds; an older line is gone. The
+    BACK_CLASS on <html> draws "Page Down for newer lines" on the list
+    while it is back, for the same reason as the fade's class: React owns
+    #chat and nothing owns <html>.
+  */
+  var LINES_KEPT = 50;
+  var BACK_CLASS = 'thornswood-chat-back';
+  var KEEP_IN_VIEW = 2;
+  var back = false;
+
+  function chatList() {
+    return document.querySelector('#chat .chat-list');
+  }
+
+  function lastTop(list) {
+    return Math.max(0, list.scrollHeight - list.clientHeight);
+  }
+
+  function markBack(on) {
+    back = !!on;
+    window.needToScroll = !back;
+    if (back) document.documentElement.classList.add(BACK_CLASS);
+    else document.documentElement.classList.remove(BACK_CLASS);
+  }
+
+  // One line's height, read off the list: the gap between two lines' tops.
+  function lineStep(list) {
+    var a = list.firstElementChild, b = a && a.nextElementSibling;
+    if (a && b && b.offsetTop > a.offsetTop) return b.offsetTop - a.offsetTop;
+    return a && a.offsetHeight ? a.offsetHeight : 20;
+  }
+
+  function readBack(dir) {
+    var list = chatList();
+    if (!list) return;
+    var step = Math.max(lineStep(list), list.clientHeight - KEEP_IN_VIEW * lineStep(list));
+    var to = Math.min(lastTop(list), Math.max(0, list.scrollTop + dir * step));
+    list.scrollTop = to;
+    // At the newest line within a pixel, the list follows again.
+    markBack(lastTop(list) - list.scrollTop > 1);
+  }
+
+  function toNewest() {
+    markBack(false);
+    if (window.scrollToLastMessage) window.scrollToLastMessage();
+  }
+
+  // How far up the list moves when the oldest `count` lines are taken out:
+  // the distance from the first line's top to the top of the first one kept.
+  function dropHeight(list, count) {
+    var first = list.firstElementChild, kept = first;
+    for (var i = 0; i < count && kept; i++) kept = kept.nextElementSibling;
+    if (!first) return 0;
+    if (!kept) return list.scrollHeight;
+    return Math.max(0, kept.offsetTop - first.offsetTop);
+  }
+
+  /*
     The needs bars, hidden from the Settings panel in the game (NeedsBars in
     Thornswood.ini, window.THORNSWOOD.needsBars, #3126). The bars are a div the
     server's own script writes into this page, #ts-hud, and it is rewritten
@@ -382,6 +446,7 @@
     than taking the node out. The Body page on K still says every one of them.
   */
   var NEEDS_CLASS = 'thornswood-needs-hidden';
+  var CHAT_GAME_MENU_CLASS = 'thornswood-chat-game-menu';
 
   function applyNeedsBars() {
     var c = window.THORNSWOOD;
@@ -401,6 +466,7 @@
    * keyboard and the mouse away with nothing on screen to give them back.
    */
   function focusInput(prefill) {
+    if (document.documentElement.classList.contains(CHAT_GAME_MENU_CLASS)) { return false; }
     var el = input();
     if (!el) {
       window.thornswoodTyping = false;
@@ -408,6 +474,7 @@
       return false;
     }
     window.thornswoodTyping = true;
+    drawChatTabs();
     openedAt = Date.now();
     lastKey = Date.now();
     unfade();
@@ -439,10 +506,22 @@
       }
     } catch (e) { }
     if (was) {
+      drawChatTabs();
       tell('typing-off');
+      // Back on the newest line for whoever glances at the chat next.
+      if (back) toNewest();
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
+    }
+  }
+
+  function setGameMenuOpen(open) {
+    if (open) {
+      document.documentElement.classList.add(CHAT_GAME_MENU_CLASS);
+      if (window.thornswoodTyping) { blurInput(); }
+    } else {
+      document.documentElement.classList.remove(CHAT_GAME_MENU_CLASS);
     }
   }
 
@@ -517,6 +596,13 @@
     if (!window.thornswoodTyping) return;
     var k = e.key;
     if (k === 'Escape' || e.keyCode === 27) { setTimeout(blurInput, 0); return; }
+    // Reading back (#4420). Taken here so the box itself does nothing with
+    // them; they are not a line's keys.
+    if (k === 'PageUp' || e.keyCode === 33 || k === 'PageDown' || e.keyCode === 34) {
+      e.preventDefault();
+      readBack(k === 'PageUp' || e.keyCode === 33 ? -1 : 1);
+      return;
+    }
     if ((k === 'Enter' || e.keyCode === 13) && !e.shiftKey) {
       // Not the one that opened the box. See the note on openedAt.
       if (Date.now() - openedAt < 400) { return; }
@@ -683,12 +769,18 @@
   css.textContent = [
     HIDE.join(',') + '{display:none !important}',
 
+    '#tw-chat-tabs{display:flex;gap:4px;position:absolute;top:-24px;left:8px;z-index:1}',
+    '#tw-chat-tabs button{border:1px solid #7c694a;background:rgba(12,10,8,.88);color:#d9cfb4;font:13px Georgia,serif;padding:3px 7px}',
+    '#tw-chat-tabs button[aria-selected=true]{color:#f6e9c8;border-color:#d8bd7e}',
+    '#tw-chat-tabs[hidden]{display:none!important}',
+
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
     // faded chat costs the compositor nothing. See fadeLater.
     '#chat{transition:opacity .25s ease}',
     'html.' + FADE_CLASS + ' #chat{opacity:0 !important;visibility:hidden !important;' +
       'transition:opacity .8s ease,visibility 0s linear .8s !important}',
+    'html.' + CHAT_GAME_MENU_CLASS + ' #chat{display:none !important}',
 
     // The needs bars, when the Settings panel says not to draw them.
     'html.' + NEEDS_CLASS + ' #ts-hud{display:none !important}',
@@ -709,22 +801,41 @@
     '#chat .chat-input{background-color:transparent !important;' +
       'border-radius:0 !important;box-shadow:none !important}',
 
+    // The server's name on a line the server wrote (#4240), framed and
+    // shaded. thornswood-chat.js puts this class only on lines that came
+    // from the service itself, and no text a person types can draw a frame,
+    // so a character named Thornswood cannot write a line that looks like
+    // a notice or a roll.
+    '#chat .ts-server{border:1px solid #c6aa6d;border-radius:3px;' +
+      'background-color:rgba(198,170,109,.22);padding:0 4px;font-weight:bold}',
+
     // The resize arrow, top right of the message list. It drags the box
     // bigger, which is a thing nobody asked for and a thing that puts a
     // cursor on screen in the middle of playing.
     '#chat .chat-corner,#chat .react-resizable-handle{display:none !important}',
 
-    /* No scrollbar, and no scrolling.
+    /* No scrollbar: reading back is on keys (#4420).
      *
-     * The message list is a fixed window onto the last few lines and it
-     * already follows the newest one. A scrollbar on it is a control that only
-     * works with a mouse, and reaching for the mouse while playing means
-     * taking the keyboard off the game. The old lines are not lost, there is
-     * just no way to drag back to them, which is the right trade for a chat
-     * you read over your shoulder. */
-    '#chat .chat-messages,#chat .chat-body,#chat ul,#chat ol{' +
-      'overflow:hidden !important;scrollbar-width:none !important}',
+     * The message list, the front's .chat-list, is a window onto the last
+     * LINES_KEPT lines and follows the newest one. A scrollbar on it is a
+     * control that only works with a mouse, and this page draws no pointer,
+     * so the bar stays hidden. With the box open, Page Up and Page Down move
+     * the list back and forward a box at a time (see readBack), and shutting
+     * the box puts it on the newest line again. Lines older than LINES_KEPT
+     * are gone.
+     *
+     * No scroll anchoring on the list: the browser's own would move the
+     * view when a line drops off the top, and readBack keeps the view on
+     * the line being read itself. */
+    '#chat .chat-list{overflow-anchor:none !important}',
     '#chat ::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}',
+
+    // While the list is back from the newest line, it says so and names the
+    // key that goes forward, at its bottom edge over the last line shown.
+    '#chat .chat-main>.list{position:relative}',
+    'html.' + BACK_CLASS + ' #chat .chat-main>.list::after{content:"Page Down for newer lines";' +
+      'position:absolute;right:8px;bottom:0;padding:0 6px;font-size:13px;color:#c6aa6d;' +
+      'background-color:rgba(0,0,0,.55);border-radius:3px;pointer-events:none}',
 
     /* And no mouse cursor anywhere on this page.
      *
@@ -775,6 +886,41 @@
   var shown = false;
   var tries = 0;
 
+  // Tabs filter the retained history; sending still uses the existing
+  // explicit slash commands and never silently changes the destination.
+  function drawChatTabs() {
+    if (!document.querySelector) return;
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var tabs = document.getElementById('tw-chat-tabs');
+    if (!tabs || tabs.parentNode !== host) {
+      tabs = document.createElement('div');
+      tabs.id = 'tw-chat-tabs';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', 'Chat history');
+      chatTabs.forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('data-chat-tab', entry[0]);
+        button.textContent = entry[1];
+        button.onclick = function () {
+          currentChatTab = entry[0];
+          window.chatMessages = visibleChatMessages();
+          markBack(false);
+          draw();
+          if (window.thornswoodTyping && input()) input().focus();
+        };
+        tabs.appendChild(button);
+      });
+      host.appendChild(tabs);
+    }
+    tabs.hidden = !window.thornswoodTyping;
+    Array.prototype.forEach.call(tabs.children || [], function (button) {
+      button.setAttribute('aria-selected', String(button.getAttribute('data-chat-tab') === currentChatTab));
+    });
+  }
+
   function draw() {
     var w = widgets();
     if (!w) return false;
@@ -784,7 +930,8 @@
     setTimeout(function () {
       hideNonRp();
       keepSheet();
-      if (!window.thornswoodTyping) blurInput();
+      if (window.thornswoodTyping) drawChatTabs();
+      else blurInput();
     }, 0);
     return true;
   }
@@ -793,6 +940,7 @@
     line: run,
     focusInput: focusInput,
     blurInput: blurInput,
+    setGameMenuOpen: setGameMenuOpen,
 
     /*
       The Settings panel changed how long the chat stays up or whether the
@@ -856,26 +1004,40 @@
         return false;
       }
 
-      window.chatMessages.push({
+      // Read back from the newest line, the view stays on what is being
+      // read: the height of the lines that drop off the top comes off it.
+      var list = back ? chatList() : null;
+      var drop = allChatMessages.length >= LINES_KEPT &&
+        (currentChatTab === 'all' || currentChatTab === allChatMessages[0].category) ? 1 : 0;
+      var up = list && drop > 0 ? dropHeight(list, drop) : 0;
+      allChatMessages.push({
         category: category || 'plain',
         opacity: 1,
         text: text
       });
-      while (window.chatMessages.length > 50) window.chatMessages.shift();
-
+      while (allChatMessages.length > LINES_KEPT) allChatMessages.shift();
+      window.chatMessages = visibleChatMessages();
       draw();
+      if (list) {
+        list.scrollTop = Math.max(0, list.scrollTop - up);
+        markBack(lastTop(list) - list.scrollTop > 1);
+      }
       // Back on screen for a new line, whoever sent it, and the clock starts
       // again. While the box is open it stays up and blurInput starts the
       // clock when it shuts.
       if (window.thornswoodTyping) unfade(); else fadeLater();
-      try { window.needToScroll = true; } catch (e) { }
-      try { if (window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
+      // On the newest line the list follows; read back it stays (#4420).
+      try { window.needToScroll = !back; } catch (e) { }
+      try { if (!back && window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
       return true;
     },
 
     clear: function () {
-      window.chatMessages.length = 0;
+      allChatMessages.length = 0;
+      currentChatTab = 'all';
+      window.chatMessages = [];
       draw();
+      markBack(false);
     },
 
     /** What the game side asks for when something looks wrong. */

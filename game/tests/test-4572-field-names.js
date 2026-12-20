@@ -48,16 +48,23 @@ function audit(p,label,minimum){
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;
-  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0},rows:[],mine:[]});api.open();audit(p,'notice board letters and hauling',4);
+  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0,letterTo:[{pid:12,name:'Brenna'}]},rows:[],mine:[]});api.open();audit(p,'notice board letters and hauling',3);// a letter's reader is a pick of friends, not a text field (#4834)
   const make=p.doc.querySelector('[data-do="compose"]');
   yes('the real board exposes its post form action',!!make);if(make){make.click();audit(p,'notice board post form',3);}
 }
 {
-  const p=page('skills'),api=p.win.thornswoodSkills;
+  // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
+  const p=page('skills'),api=p.win.thornswoodSkills;p.run('menu',fs.readFileSync(path.join(uiRoot,'thornswood-menu.js'),'utf8'));const menu=p.win.thornswoodMenu;
   api.setData(null,{panel:{class:'hunter',profession:'smith',half:'edgewright',ranks:{},tree:{},points:0,
     officePage:{staff:true,door:{name:'A house',by:'Brenna',ours:true,staff:true,owing:[{pid:12,name:'Corvin',owed:20}]},
       company:{fields:[{key:'fee',label:'Haul fee',kind:'percent',value:10}]},craft:{them:{pid:12,name:'Corvin',ranks:[]}}}}});api.open();
-  const office=p.doc.querySelectorAll('.navrow').find(n=>n.textContent.includes('Office'));yes('the real K navigation exposes Office',!!office);if(office){office.click();audit(p,'Office staff forms',7);}
+  menu.open();const staff=p.doc.querySelectorAll('[data-group]').find(n=>n.getAttribute('data-group')==='Staff');
+  yes('the real Esc menu exposes authorized staff tools',!!staff);if(staff){staff.click();
+    const claims=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='staff-door');if(claims){claims.click();audit(p,'Staff claim forms',2);}
+    const crafting=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='staff-craft');if(crafting){crafting.click();audit(p,'Staff progression forms',2);}
+    const world=p.doc.querySelectorAll('[data-section]').find(n=>n.getAttribute('data-section')==='World');if(world){world.click();const company=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='staff-company');if(company){company.click();audit(p,'Staff company forms',1);}}
+  }
+  menu.close();
   api.contractWith({id:12,name:'Brenna'});audit(p,'contract terms',1);
 }
 for(const name of ['box','stall']){

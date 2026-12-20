@@ -212,15 +212,21 @@ finally {
 # Wiring, by reading. The window is not opened here.
 $runAt = $shell.IndexOf('static void Run(')
 $run = $shell.Substring($runAt)
-$ensureAt = $run.IndexOf('Acceptance.Ensure(')
-$loadAt = $run.IndexOf('Config.Load(')
-Yes 'Run asks before it reads config' ($ensureAt -gt 0 -and $loadAt -gt $ensureAt)
-Yes 'uninstall does not ask' ($run -match 'if \(!askedToUninstall && !termsOnFile && !Acceptance\.Ensure\(')
-# A record already on disk is rechecked off the window thread, and only the
-# changed pages are shown (#2616, Patrick 16 Oct).
-Yes 'a record already on disk is rechecked off the window thread' (
-    $run -match 'if \(!askedToUninstall && termsOnFile\)' -and $run.Contains('Acceptance.Recheck(') -and $run.Contains('Acceptance.Ask(which, days, win)'))
-Yes 'declining a change closes the launcher' ($run -match '(?s)Acceptance\.Recheck\(.{0,400}if \(!ok\)\s*\{\s*try \{ Dispatcher\.UIThread\.Invoke\(\(Action\)Quit\); \}')
+$look = Get-Content (Join-Path $app 'ShellLook.cs') -Raw
+$play = Get-Content (Join-Path $app 'ShellPlay.cs') -Raw
+$chars = Get-Content (Join-Path $app 'ShellChars.cs') -Raw
+Yes 'window opens before checking terms' ($run.IndexOf('win.Show()') -ge 0 -and $run.IndexOf('win.Show()') -lt $run.IndexOf('CheckTerms()'))
+Yes 'uninstall does not ask' ($run.Contains('if (!askedToUninstall) CheckTerms();'))
+# The window is handed each changed page's day (#4921).
+Yes 'existing and missing records are checked off the window thread' (
+    $look.Contains('ThreadPool.QueueUserWorkItem') -and $look.Contains('Acceptance.Settle(') -and
+    $look.Contains('Acceptance.Recheck(') -and $look.Contains('Acceptance.Ask(which, days, win)'))
+Yes 'declining leaves Play blocked with a review action' (
+    $look.Contains('termsAccepted = accepted;') -and $shell.Contains('btnPlay.IsEnabled = termsAccepted && all') -and
+    $shell.Contains('win.BtnReviewTerms.IsVisible = !termsAccepted') -and $look.Contains('BtnReviewTerms.Click'))
+Yes 'both Play entry points independently require acceptance' (
+    $play.Contains('if (!termsAccepted && !playing) { CheckTerms(); return; }') -and
+    $chars.Contains('if (!termsAccepted) { CheckTerms(); return; }'))
 Yes 'the recheck asks only when a page changed, and writes the merged record' (
     $acc.Contains('if (!Any(changed)) return true;') -and $acc.Contains('Merge(json, current, changed)'))
 Yes 'the three questions are the only way Ensure writes' (

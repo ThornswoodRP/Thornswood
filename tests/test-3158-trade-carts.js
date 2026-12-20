@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('./fixtures/pack-ids-engine');
 /*
   test-3158-trade-carts.js
 
@@ -22,7 +23,7 @@
        drives; one cart a driver; a raid near the driver, told to the
        driver, refused from afar and for the driver; the cart in only at its
        stop after the road's minutes; a collect at the far end; staff stops,
-       roads, carts and bringing a cart in; the switch off
+       roads, carts and bringing a cart in; no setting switches it off
     R  the routes in: mp.onActivate asks the stop after the dock, /cart is a
        word and never one anybody is told to type, the Office page offers
        staff the panel, Raid cart beside a driver on P
@@ -173,6 +174,37 @@ try {
   const ACT = { a: A.actor, b: B.actor, staff: 0xff000a05 };
   const PID = {}; PID[ACT.a] = 5001; PID[ACT.b] = 5002; PID[ACT.staff] = 5005;
   const CRATE = { whiterun: 0x1a001, riften: 0x1a002, other: 0x1b009 };
+  const CARGO_DESC = '812:Cargo.esp';
+  const CARGO_BEFORE = 0x01000812, CARGO_AFTER = 0x02000812;
+
+  function cargoForms(formId, forgotten = false) {
+    return {
+      encodeInventory: function (inv) {
+        return { entries: inv.entries.map(function (entry) {
+          const stable = { ...entry };
+          if (entry.baseId === formId) { stable.baseId = CARGO_DESC; }
+          if (entry.poisonId === formId + 1) { stable.poisonId = '813:Cargo.esp'; }
+          return stable;
+        }) };
+      },
+      decodeInventory: function (inv) {
+        return { entries: inv.entries.flatMap(function (entry) {
+          const runtime = { ...entry };
+          if (entry.baseId === CARGO_DESC) {
+            if (!formId && forgotten) { return []; }
+            if (!formId) { throw new Error('Cargo.esp is missing'); }
+            runtime.baseId = formId;
+          }
+          if (entry.poisonId === '813:Cargo.esp') {
+            if (!formId && !forgotten) { throw new Error('Cargo.esp is missing'); }
+            if (formId) { runtime.poisonId = formId + 1; }
+            else { delete runtime.poisonId; delete runtime.poisonCount; }
+          }
+          return [runtime];
+        }) };
+      }
+    };
+  }
 
   function start(dir, opt) {
     opt = opt || {};
@@ -180,6 +212,12 @@ try {
     const store = {}, logged = [], told = [];
     function put(id, k, v) { (store[id] = store[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
     put(ACT.a, 'inventory', { entries: [{ baseId: IRON, count: 40 }, { baseId: GOLD, count: 100 }, { baseId: SALT, count: 40, health: 1.2 }] });
+    if (opt.cargoId) {
+      store[ACT.a].inventory.entries.push({ baseId: opt.cargoId, count: 1, name: 'Preserved cargo', health: 1.25 });
+    }
+    if (opt.poisonId) {
+      Object.assign(store[ACT.a].inventory.entries[0], { poisonId: opt.poisonId, poisonCount: 2 });
+    }
     put(ACT.b, 'inventory', { entries: [] });
     put(ACT.staff, 'inventory', { entries: [] });
     [ACT.a, ACT.b, ACT.staff].forEach(function (id) {
@@ -190,7 +228,7 @@ try {
     put(CRATE.riften, 'worldOrCellDesc', CELL); put(CRATE.riften, 'pos', [50000, 0, 0]);
     put(CRATE.other, 'worldOrCellDesc', CELL); put(CRATE.other, 'pos', [9000, 1, 2]);
     const settings = { privDir: 'private' };
-    if (opt.off) { settings.thornswoodTradeCarts = false; }
+    if (opt.off) { settings.thornswoodTradeCarts = false; settings.thornswoodTradeShips = false; }
     const box = {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
@@ -204,6 +242,7 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       mp: {
+        ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return opt.online || [ACT.a, ACT.b, ACT.staff]; }
@@ -212,7 +251,11 @@ try {
         },
         set: function (id, k, v) { put(id, k, v); },
         getDescFromId: function (id) { return id === CRATE.whiterun ? '1a001:Skyrim.esm' : id === CRATE.riften ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : (id >>> 0) >= 0xff000000 ? ((id >>> 0) - 0xff000000).toString(16) : (id >>> 0).toString(16) + ':Skyrim.esm'; },
-        getIdFromDesc: function (d) { const p = String(d).split(':'); return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0; },
+        getIdFromDesc: function (d) {
+          if (d === CARGO_DESC) { return opt.cargoId || 0; }
+          const p = String(d).split(':');
+          return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
+        },
         makeProperty: function () { }
       }
     };
@@ -282,7 +325,7 @@ try {
 
   const d1 = server('world', text);
   const w = start(d1);
-  yes('W0 the carts are on with no setting, and the ships stay off', !!w.tc && !w.box.__thornswoodTradeShips &&
+  yes('W0 the carts are on with no setting, and so are the ships (#5558)', !!w.tc && !!w.box.__thornswoodTradeShips &&
       w.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\), 2 road\(s\), 1 cart\(s\)/.test(l); }));
   yes('W1 E on a stop\'s crate opens the stop, never the container', w.press(ACT.a, CRATE.whiterun) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
@@ -305,6 +348,8 @@ try {
   yes('W6 the loader drives it off, the driver on the journey, the road\'s minutes the least it takes (' + w.view(ACT.a).note + ')',
       !!road && road.driver.actor === ACT.a && road.at === 1000000 && road.arriveAt === 1000000 + 30 * MIN && /Riften stables/.test(w.view(ACT.a).note));
   yes('W7 the driver shows as driving, for Raid cart on P', w.tc.driving(ACT.a, PID[ACT.a]) === true && w.tc.driving(ACT.b, PID[ACT.b]) === false);
+  yes('W7b and the once-a-pass list of drivers names her alone (#5283)',
+      JSON.stringify(w.tc.drivers()) === JSON.stringify({ [(ACT.a >>> 0) + ':' + PID[ACT.a]]: true }));
 
   // The raid.
   w.at(ACT.b, [5000, 0, 0]); w.at(ACT.a, [5300, 0, 0]);
@@ -362,7 +407,7 @@ try {
   const sv = w.view(ACT.staff);
   yes('W23 a stop at the crate staff just opened, and a road, are a draft and change nothing', sv.draft.ports.length === 3 &&
       w.disk().routes.ports.length === 2 && sv.canConfirm);
-  w.say(ACT.staff, '/cart confirm ' + sv.base);
+  w.say(ACT.staff, '/cart confirm ' + sv.base + ' Test reason');
   yes('W24 confirmed: the list in force, written', w.disk().routes.ports.length === 3 && w.disk().routes.ports[2].crate === '1b009:Skyrim.esm' &&
       w.logged.some(function (l) { return /staff confirmed the cart stops: 3 stop\(s\), 3 road\(s\)/.test(l); }));
   w.say(ACT.staff, '/cart add whiterun');
@@ -377,13 +422,17 @@ try {
       w.disk().cargo.holds['cart-1'].sailing.to === 'whiterun');
   w.say(ACT.staff, '/cart staff');
   yes('W27 staff see it on the road', w.view(ACT.staff).onRoad.length === 1 && w.view(ACT.staff).onRoad[0].id === 'cart-1');
+  const routeRows = w.view(ACT.staff).inForce.routes;
+  yes('W27 staff see the historical route total after the cart has left on a different road',
+      routeRows.find(function (r) { return r.from === 'whiterun' && r.to === 'riften'; }).raids === 1 &&
+      routeRows.find(function (r) { return r.from === 'riften' && r.to === 'whiterun'; }).raids === 0);
   w.say(ACT.staff, '/cart bring cart-1');
   yes('W28 and bring it in at its stop', w.disk().cargo.holds['cart-1'].port === 'whiterun' && w.disk().cargo.holds['cart-1'].sailing === null);
 
-  // The switch.
+  // No switch (#5558): features ship on.
   const off = start(server('off', text), { off: true });
-  yes('W29 "thornswoodTradeCarts": false switches the carts off, the register still counted', !off.tc &&
-      off.logged.some(function (l) { return /\[carts\] ready, off/.test(l); }));
+  yes('W29 "thornswoodTradeCarts": false is not read: no setting switches the carts off', !!off.tc &&
+      off.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\)/.test(l); }));
   const brokenDir = server('broken', '{"v":1,"routes":');
   const broken = start(brokenDir);
   yes('W30 a register that does not verify is refused whole and left as it is', !broken.tc &&
@@ -444,6 +493,64 @@ try {
         before === 0 && aboard(x.c, IRON) === 10 && count(x.c.pack(ACT.a), IRON) === 30 && x.c.loads().length === 0);
     yes('C6 and the loader is told it is aboard', x.c.told.some(function (t) { return t.pid === 5001 && /is aboard/.test(t.text); }));
   }
+  {
+    const dir = server('crash-and-reorder', text), held = {};
+    const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: cargoForms(CARGO_BEFORE) });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    yes('C7 a paid debit waiting for a manifest write keeps the item by plugin',
+        first.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
+
+    for (const forgotten of [false, true]) {
+      const without = start(dir, { held: held, cargoForms: cargoForms(0, forgotten) });
+      without.settle(); without.settle();
+      yes('C8 an unavailable item leaves its paid debit recoverable when the plugin is ' +
+          (forgotten ? 'forgotten' : 'missing'), without.loads()[0]?.taken[0]?.baseId === CARGO_DESC &&
+          Object.keys(without.disk().cargo.holds['cart-1'].lines).length === 0);
+    }
+
+    const after = start(dir, { held: held, cargoId: CARGO_AFTER, cargoForms: cargoForms(CARGO_AFTER) });
+    after.settle(); after.settle();
+    const lines = Object.values(after.disk().cargo.holds['cart-1'].lines);
+    yes('C9 the returning plugin resolves the paid debit at its new slot and lands the original stack once',
+        lines.length === 1 && lines[0].aboard === 1 && lines[0].entry.baseId === CARGO_DESC &&
+        lines[0].entry.name === 'Preserved cargo' && lines[0].entry.health === 1.25 &&
+        after.loads().length === 0 && /^pack:/.test(lines[0].receipt) &&
+        count(after.pack(ACT.a), CARGO_AFTER) === 0);
+  }
+  {
+    const dir = server('legacy-cargo-debit', text), held = {};
+    const forms = cargoForms(CARGO_BEFORE);
+    const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    const legacy = first.loads();
+    legacy[0].taken[0].baseId = CARGO_BEFORE;
+    fs.writeFileSync(path.join(dir, 'private', 'cargo-pack-debits.json'), JSON.stringify({ v: 1, debits: legacy }));
+    const sameOrder = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
+    yes('C10 startup upgrades a legacy debit under its original order', sameOrder.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
+    sameOrder.settle();
+    yes('C11 an upgraded legacy debit still lands and clears exactly once', sameOrder.loads().length === 0 &&
+        sameOrder.disk().cargo.holds['cart-1'].lines['1']?.entry.baseId === CARGO_DESC);
+  }
+  {
+    const dir = server('forgotten-cargo-poison', text), held = {};
+    const first = start(dir, { held: held, poisonId: CARGO_BEFORE + 1, cargoForms: cargoForms(CARGO_BEFORE) });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    const without = start(dir, { held: held, cargoForms: cargoForms(0, true) });
+    without.settle();
+    yes('C12 a paid debit also waits if forgetting a plugin would remove part of the stack',
+        without.loads()[0]?.taken[0]?.poisonId === '813:Cargo.esp' && aboard(without, IRON) === 0);
+    const after = start(dir, { held: held, cargoForms: cargoForms(CARGO_AFTER) });
+    after.settle();
+    yes('C13 the original poison and count go aboard when their plugin returns',
+        after.disk().cargo.holds['cart-1'].lines['1']?.entry.poisonId === '813:Cargo.esp' &&
+        after.disk().cargo.holds['cart-1'].lines['1']?.entry.poisonCount === 2 && after.loads().length === 0);
+  }
 
   // ================================================================== R
   const onAct = gm.slice(gm.indexOf("mp.onActivate = guard('onActivate'"), gm.indexOf('const shut = benchGate(casterRefrId, baseDesc);'));
@@ -453,12 +560,15 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8');
-  yes('R4 the Office page offers staff Cart stops and roads while the carts are on', /if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
-      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: staff && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
+  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
+  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) \{[\s\S]*?if\(o\.carts\)wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
+      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
+      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
-      /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cartsNear\.driving\(parseInt\(hex, 16\), np\)/.test(gm));
+      /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cart: drivers\[\(parseInt\(hex, 16\) >>> 0\) \+ ':' \+ np\] === true/.test(gm) &&
+      // Who drives is worked out once a pass, not once a pair (#5283).
+      /var drivers = memo\('drivers', function \(\) \{[\s\S]{0,120}cartsNear\.drivers\(\)/.test(gm));
   const panel = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-ship.js'), 'utf8');
   yes('R6 the panel sends a cart\'s lines under /cart, and draws a stop and a raid', /data\.word === '\/cart' \? '\/cart' : '\/ship'/.test(panel) &&
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));

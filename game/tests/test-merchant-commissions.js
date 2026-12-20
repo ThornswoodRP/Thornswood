@@ -14,7 +14,7 @@ vm.createContext(fixtureContext);
 vm.runInContext(fs.readFileSync(ffile,'utf8').split('const roleMarket=')[0]+';this.fixture={memoryPurses,worldOf};',fixtureContext);
 const fixture=fixtureContext.fixture,catalog=require('../../game/data/merchant-traders.json'),tables=require('../../game/data/merchant-role-tables.json');
 const raw=copy(bundle.commissionRows()),source=require('../../game/data/merchant-quests.json').quests.concat(require('../../game/data/merchant-ranked-quests.json').quests);
-assert.equal(raw.length,241);
+assert.equal(raw.length,242);
 for(const defect of ['missing','empty','hash','substitution','definition','grandfather']) {
  const damaged=copy(raw);if(defect==='missing')damaged.pop();if(defect==='empty')damaged.length=0;
  if(defect==='hash')damaged[0].sourceHash='0'.repeat(64);
@@ -73,6 +73,22 @@ function world(startingPurse=250) {
  return {get api(){return api;},box,purses,deps,native,command,open,select,quote,take,token,
   reload:()=>{api.shutdown();api=bundle.createMerchantTrading(deps);},unit:n=>{unit=n;},rank:n=>{standing=n;},
   clock:n=>{time=n;},now:()=>time,settle:()=>{for(let i=0;i<3;i++)api.recover();}};
+}
+
+{
+ const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world();
+ const check=()=>w.open(row).quests.find(offer=>offer.id===row.id);
+ w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
+ assert.equal(check().canTake,false,'the new order requires Charburner standing');
+ w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});
+ const offer=check();
+ assert.equal(offer.canTake,true,'the new order is open at Charburner Novice');
+ assert.match(w.command('quest','take',row.id,'@'+offer.quoteToken).text,/take the work/);
+ row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
+ w.command('quest','return',row.id,w.token(row));
+ w.settle();
+ assert.equal(w.box.inv[10][15],44);
+ assert.equal(check().state,'cooldown');
 }
 for(const row of rows) {
  const w=world();assert.equal(w.quote(row).canTake,true,row.id);
@@ -199,3 +215,34 @@ console.log('PASS '+ranked.length+' ranked compiled parcel jobs: actual gates, c
  assert.match(w.take(row).text,/take the work/);
  assert.equal(w.purses.read(row.merchantId).purse,1,'taking work holds none of the purse back');
 }
+// #4163: work held when its definition is retired (the generated parcels
+// republished under new IDs) stays the character's at the trader whose
+// ledger holds it: listed as retired, never turned in or paid, and left
+// without payment, which frees its open-job place.
+{
+ const row=ranked.find(row=>/-pack$/.test(row.id)),w=world();
+ assert.match(w.take(row).text,/take the work/);
+ const token=w.token(row),human=w.box.transfer.identity(10);
+ row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
+ w.deps.commissions=allRows.filter(other=>other.id!==row.id);w.reload();
+ const shown=w.open(row).quests.find(q=>q.id===row.id);
+ assert.ok(shown,'the retired work is still listed at its trader');
+ assert.equal(shown.name,'Retired work');assert.equal(shown.state,'open');
+ assert.match(shown.check,/^That work is no longer offered\. You can leave it without payment\./);
+ assert.deepEqual([shown.canTake,shown.canReturn,shown.canAbandon,shown.retired,shown.gold],[false,false,true,true,null]);
+ assert.equal(w.open(ranked.find(other=>other.merchantId!==row.merchantId)).quests.some(q=>q.id===row.id),false,
+  'another trader does not list it');
+ assert.equal(w.command('quest','return',row.id,token).text,'Quest work is unavailable.','nor takes a request for it');
+ w.open(row);
+ assert.equal(w.command('quest','return',row.id,token).text,'That work is no longer offered.');
+ assert.equal(w.box.inv[10][15],40,'retired work pays nothing');
+ assert.match(w.command('quest','abandon',row.id,'@'+(Number(token.slice(1))+1)).text,/Choose the work/,'only its own token leaves it');
+ assert.match(w.command('quest','abandon',row.id,token).text,/leave the work without payment/);
+ const state=w.purses.read(row.merchantId);
+ assert.equal(state.commissions.held[policy.key(human,row.id)],undefined,'leaving it frees its open-job place');
+ assert.equal(state.purse,250);assert.equal(w.box.inv[10][15],40);
+ row.goods.forEach(good=>assert.equal(w.box.inv[10][good.itemId],good.count,'nothing is taken from the character'));
+ assert.equal(w.open(row).quests.some(q=>q.id===row.id),false,'once left it is gone');
+ assert.match(w.command('quest','abandon',row.id,token).text,/Quest work is unavailable|Choose the work/);
+}
+console.log('PASS retired held work is listed at its trader and left without payment');

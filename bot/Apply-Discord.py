@@ -484,7 +484,7 @@ for _h in HOLDS:
 # THE OFFICES A JARL GIVES (#2551). Patrick, 15 Oct: each hold has a Court, a
 # Steward and its Guards, and they are Discord roles, so the role is the one
 # truth for who holds one, in the game and here. That hold's Jarl gives and
-# takes them, from the bot's office panel or from the Office page in the game,
+# takes them, from the bot's office panel or from the Office tab in the game,
 # and the bot sets the role either way. "Steward of <Hold>" replaces the one
 # shared steward office the game kept by itself. The role is on the account,
 # and the game keeps which one character of the account holds the office
@@ -510,7 +510,7 @@ for _name in OFFICE_ROLES:
     ROLES.append((_name, 0xA8977A, False, NONE))
 
 # THE FACTIONS' MEMBERS (#3317, Patrick, 22 Oct: 16 factions, page card
-# q-3317-faction-roster B, each with its 4E 252 entry in lore/factions.md,
+# q-3317-faction-roster B, each with its entry in lore/factions.md,
 # approved by him the same day). One role per faction, its short name, given
 # and taken by that faction's Leader. Not shown on their own.
 #
@@ -561,17 +561,19 @@ ROLES.append(('Banned', 0x4A4A4A, False, NONE))
 # (bot_pings.py, PING_WAS).
 ROLES.append(('Updates Pings',       0x8D9682, False, NONE))
 ROLES.append(('Announcements Pings', 0x8D9682, False, NONE))
+ROLES.append(('Roleplay Connections Pings', 0x8D9682, False, NONE))
 
 # ROLES THIS NEVER MAKES, only puts in order.
 #
 # Discord makes Server Booster itself the first time somebody boosts, Patreon
 # makes its own when the shop is connected in its settings, and the bot makes
-# the two ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
+# the ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
 # here would leave a second role of the same name that nothing hands out, and
 # whichever of the two Discord shows is a coin toss. Nor are their
 # permissions changed: the build leaves those to whatever made them. Their
 # member-list group is the plan's (#3317, keep_role).
-NOT_MADE = ('Server Booster', 'Patreon', 'Updates Pings', 'Announcements Pings')
+PING_ROLES = ('Updates Pings', 'Announcements Pings', 'Roleplay Connections Pings')
+NOT_MADE = ('Server Booster', 'Patreon') + PING_ROLES
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
@@ -748,10 +750,10 @@ PLAN = [
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
  ('Tickets', [
-   dict(kind='text',  name='get-help',       key='HELP',   mode='membersread',
-        topic="It will not install, start or connect. Open a ticket below."),
-   dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
-        topic='Something happened and it should not have. Only you and staff see it.'),
+   dict(kind='text', name='report-a-problem', key='PROBLEMS', mode='membersread',
+        topic='Report a game, launcher or website problem to the development team.'),
+   dict(kind='text', name='tickets', key='TICKETS', mode='membersread',
+        topic='Choose help, reporting, or an application. Your ticket thread is private.'),
  ]),
  # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
  # changed to Updates, News pings to Updates pings, Updates needs changed to
@@ -791,14 +793,13 @@ PLAN = [
    # you a lore master since that is technically lore"). Everybody else
    # reads, and the council posts the words above them.
    dict(kind='text',  name='lore',        key='LORE',     mode='membersread',
-        topic='4E 252. What happened and who you can be.', post=True,
+        topic='4E 205. Skyrim after the Civil War and Dragon Crisis.', post=True,
         extra_roles=('Loremaster',),
         was=(('In Character', 'lore'),)),
-   # The sixteen factions, lore/factions.md as Patrick approved it on 22 Oct
-   # (#3317), with its changelog like the rest.
+   # The faction guide follows lore/factions.md, with its own changelog.
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
-        topic='The sixteen factions of 4E 252: who they are, where they keep, '
-              'who leads them.', post=True),
+        topic='Factions of Skyrim in 4E 205. Background and character ideas.',
+        post=True),
    # A guide with its discussion under it: how the server grows and how its
    # economy works. It was in Out of Character, between #media and
    # #suggestions, and sits with the other guides since (Patrick, 29 Nov
@@ -843,6 +844,9 @@ PLAN = [
         was=(('Thornswood', 'media'),)),
    dict(kind='forum', name='suggestions', key='SUGGESTIONS', mode='open',
         topic=C.SUGGEST_TOPIC, was=(('Help', 'suggestions'),)),
+   dict(kind='text', name='roleplay-connections', mode='chatread',
+        extra_roles=('Member',),
+        topic='Find people to plan scenes, character ties, and roleplay before joining the game.'),
    # Where the Disboard listing is bumped. It was #say-hello until Patrick
    # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
    # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
@@ -1076,6 +1080,8 @@ PLAN = [
         topic='Ideas for scenes, events and how we run them.'),
    dict(kind='text',  name='gm-discipline',      mode='space', space='Gamemasters',
         topic='Reprimands, punishments and bans only. Nothing else.'),
+   dict(kind='text',  name='aetherial-prayers', mode='space', space='Gamemasters',
+        topic='In-character prayers from shrines for the Aetherials to take up.'),
    dict(kind='voice', name='GM Voice',           mode='space', space='Gamemasters'),
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
@@ -1208,7 +1214,7 @@ RETIRED = [
     # from before #ticket-log. Both deleted by Patrick's choice (#3317, page
     # card q-3317-ticket-split, A). -Prune leaves a channel with a thread
     # still open in it (open_threads), so no open ticket goes with it.
-    'tickets-and-applications', 'tickets',
+    'tickets-and-applications', 'get-help', 'report-someone',
     # Every Jarl and faction Leader with the council, and the one faction
     # panel, until each faction got its own category and seats channel
     # (#3317, page card q-3317-faction-category). Its old panel says where
@@ -1331,7 +1337,7 @@ DOC_BOT_NEEDS = BOT_NEEDS + ('create_public_threads', 'send_messages_in_threads'
 
 
 # The channels bot.py opens ticket threads in, by their keys in PLAN.
-TICKET_KEYS = ('HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
+TICKET_KEYS = ('TICKETS', 'PLAYTEST', 'SEATS', 'JOBS')
 
 
 def bot_needs(spec):
@@ -2328,13 +2334,40 @@ def change_lines(key):
     return ['**%s**: %s' % (nice_date(d), line) for d, line, _ in C.CHANGES.get(key) or []]
 
 
+def wrap_doc_prose(text):
+    """Let Discord wrap source prose while retaining Markdown block breaks."""
+    lines = []
+    fence = None
+    continue_line = False
+    for line in text.split('\n'):
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if fence:
+            lines.append(line)
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+        list_item = re.match(r'^ {0,3}(?:[-+*]|\d+[.)])\s+', line)
+        block = (not line.strip() or marker or list_item
+                 or re.match(r'^(?: {4}|\t| {0,3}(?:#{1,6}(?:\s|$)|>|\||-#\s))', line)
+                 or re.fullmatch(r'\*\*.+\*\*', line.strip()))
+        if continue_line and not block:
+            lines[-1] += ' ' + line.lstrip()
+        else:
+            lines.append(line)
+        # Two trailing spaces and a backslash are explicit Markdown breaks.
+        continue_line = bool((not block or list_item) and not line.endswith(('  ', '\\')))
+    return '\n'.join(lines)
+
+
 def doc_with_footer(key, thread=None):
     """A doc's words, ending on its newest change and a link to the
        channel's Changelog thread. The link is the way in: the thread's own
        "started a thread" line can be lost, and Discord archives a quiet
        thread out of the channel's list, but a mention always opens it."""
     lines = C.CHANGES.get(key) or []
-    text = C.DOCS[key]
+    text = wrap_doc_prose(C.DOCS[key])
     if lines:
         d, line, _ = lines[-1]
         where = ('in the Changelog thread, ' + thread.mention) if thread is not None else 'in the Changelog thread'
@@ -3556,7 +3589,7 @@ def _made_by(name):
         return 'Discord'
     if name == 'Patreon':
         return 'Patreon'
-    if name in ('Updates Pings', 'Announcements Pings'):
+    if name in PING_ROLES:
         return 'the bot (bot_pings.py)'
     return 'the build'
 
@@ -4105,6 +4138,21 @@ async def audit(guild):
         for w in logged:
             line(w)
         if not logged:
+            line('nothing')
+    except discord.HTTPException as e:
+        line("Discord's audit log could not be read (%s)" % refused(e))
+
+    # Who deleted a forum post, for as long as Discord keeps it (#8128). The
+    # bot keeps a record of each post it makes in #test-tasks,
+    # #dev-test-tasks and #known-issues; a post somebody else deletes leaves
+    # that record standing, so this says who took each one down and when.
+    print("\n  Forum posts and threads deleted, the last %d days (all Discord "
+          "keeps), oldest first" % THREAD_LOG_DAYS, flush=True)
+    try:
+        gone = await thread_delete_lines(guild)
+        for w in gone:
+            line(w)
+        if not gone:
             line('nothing')
     except discord.HTTPException as e:
         line("Discord's audit log could not be read (%s)" % refused(e))
@@ -5082,6 +5130,34 @@ async def audit_log_lines(guild, days=AUDIT_LOG_DAYS):
         out.append('%s  %s  %s  %s%s%s' % (
             e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, e.action.name.replace('_', ' '),
             target, (': ' + words) if words else '',
+            ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
+    return out
+
+
+# Discord keeps its audit log for 45 days.
+THREAD_LOG_DAYS = 45
+
+
+async def thread_delete_lines(guild, days=THREAD_LOG_DAYS):
+    """One line per thread (a forum post included) deleted in the last days,
+       oldest first: when, who, the thread's name and the channel it was in,
+       as the audit log's before values say them."""
+    import datetime
+    after = discord.utils.utcnow() - datetime.timedelta(days=days)
+    chans = dict((c.id, c.name) for c in guild.channels)
+    out = []
+    async for e in guild.audit_logs(limit=None, after=after, oldest_first=True,
+                                    action=discord.AuditLogAction.thread_delete):
+        who = getattr(e.user, 'name', None) or str(getattr(e, 'user_id', '?'))
+        if getattr(e.user, 'bot', False):
+            who += ' (bot)'
+        before = e.changes.before
+        name = getattr(before, 'name', None) or getattr(e.target, 'name', None) \
+            or str(getattr(e.target, 'id', '?'))
+        parent = getattr(before, 'parent_id', None) or getattr(e.target, 'parent_id', None)
+        where = ('in #' + chans.get(int(parent), str(parent))) if parent else ''
+        out.append('%s  %s  deleted "%s" %s%s' % (
+            e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, name, where,
             ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
     return out
 

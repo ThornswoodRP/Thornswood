@@ -170,6 +170,11 @@ function charterOf(tc, who) {
     /ship draft <edit ...>           see editDraft
     /ship confirm <base>
     /ship add <port>                 a new hold (ship) at a port, staff only
+    /ship move <hold> <port>         staff only: a docked ship stands at that
+                                     port; one at sea is bound there (#4686)
+    /ship settle <hold> <out> have   staff only: a piece left being handed
+    /ship settle <hold> <out> back   out is finished (they have it) or goes
+                                     back aboard (they do not) (#4885)
 */
 function parse(parts) {
   var p = Array.isArray(parts) ? parts.map(function (x) { return String(x); }) : [];
@@ -192,10 +197,19 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
+  }
+  if (verb === 'move') {
+    var m = { verb: 'move', hold: key(p[2]), to: key(p[3]) };
+    return m.hold && m.to ? m : { why: 'Say which ship and which port.' };
+  }
+  if (verb === 'settle') {
+    var t = { verb: 'settle', hold: key(p[2]), out: n(p[3]), how: String(p[4] || '').toLowerCase() };
+    return t.hold && whole(t.out) && (t.how === 'have' || t.how === 'back') ? t
+      : { why: 'Say which ship, which piece, and whether they have it.' };
   }
   return { why: 'The ship does not know that.' };
 }
@@ -291,6 +305,29 @@ function takenOf(reg, names) {
 }
 
 /*
+  WHAT IS STILL BEING HANDED OUT, oldest first, for staff to settle (#4885).
+  A piece is marked as being handed out before it goes into a pack and
+  finished after; a stop or a failed write between the two leaves it
+  waiting, and a ship with one waiting cannot sail or move. Staff look in
+  the person's pack, then finish it or put it back aboard. names as takenOf.
+*/
+function waitingOf(reg, names) {
+  var nameOf = (names && names.nameOf) || function () { return ''; };
+  var itemName = (names && names.itemName) || function () { return 'Goods'; };
+  var all = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var h = reg.state.holds[id];
+    h.outs.forEach(function (o) {
+      if (o.receipt !== null) { return; }
+      var l = h.lines[String(o.line)];
+      all.push({ hold: id, out: o.seq, item: l ? itemName(l.entry) : 'Goods', count: o.count, how: o.how,
+                 to: o.who ? (nameOf(o.who) || 'someone') : 'nobody now', at: o.at });
+    });
+  });
+  return all.sort(function (a, b) { return a.out - b.out; });
+}
+
+/*
   WHAT STAFF SEE: the list in force, the draft, the server's proposal of
   what confirming the draft would do, and what was taken lately, by
   character name (Patrick's A: staff see it).
@@ -299,10 +336,14 @@ function staffView(cargo, reg, draft, crate, names) {
   var d = draft || reg.routes;
   var p = cargo.proposeRoutes(reg.routes, d, reg.state);
   var c = cargo.countsOf(reg);
-  var holdsAt = {};
+  var holdsAt = {}, ships = [];
+  function placeName(k) { var x = portOf(reg.routes, k); return x ? x.name : k; }
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     (holdsAt[h.port] = holdsAt[h.port] || []).push({ id: id, sailing: !!h.sailing });
+    // Every ship, where it stands or where it is bound, for staff to move (#4686).
+    ships.push(h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
+                         : { id: id, at: placeName(h.port), port: h.port });
   });
   return {
     open: true, mode: 'staff',
@@ -313,9 +354,11 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
+    waiting: waitingOf(reg, names),
+    ships: ships,
     changes: p.changes.slice(), strands: p.strands.slice(),
     canConfirm: p.changes.length > 0 && p.strands.length === 0,
     crate: crate ? { here: true, dockOf: portOfCrate(d, crate.desc) || null } : null
@@ -344,14 +387,20 @@ function dockView(input) {
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
   var itemName = input.itemName || function () { return 'Goods'; };
-  var holds = [], incoming = [];
+  var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     if (h.sailing) {
+      if (h.sailing.from === port.key) {
+        var destination = portOf(reg.routes, h.sailing.to);
+        outbound.push({ id:id, to:destination ? destination.name : h.sailing.to,
+          dueMs:Math.max(0,h.sailing.arriveAt-now), voyageMs:h.sailing.arriveAt-h.sailing.at });
+      }
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -366,7 +415,8 @@ function dockView(input) {
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);
@@ -376,14 +426,14 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
       }) : []
     });
   });
   return {
     open: true, mode: 'dock',
     port: { key: port.key, name: port.name },
-    holds: holds, incoming: incoming,
+    holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
@@ -413,9 +463,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = false;
-  try { var settings = mp.getServerSettings(); on = !!settings && settings.thornswoodTradeShips === true; } catch (e) { on = false; }
-
   // The privDir server-settings.json names, or private when it names none.
   // A settings file that will not read or parse names no folder (#2871): the
   // manifest is not looked for in one guessed for it, where a missing file
@@ -438,7 +485,10 @@ return module.exports;
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { reg = TRADE_CARGO.openRegister(t); }
+    try {
+      reg = TRADE_CARGO.openRegister(packText(mp, t, 'in', FILE));
+      migratePackText(mp, t, FILE, writeRegister);
+    }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); reg = null; }
   })();
   if (settingsWhy) {
@@ -447,15 +497,20 @@ return module.exports;
     slog(FILE, 'could not be read (' + unreadable + '), so the ships hold nothing at this start and nothing is written over it until it is put right');
   }
 
+  function writeRegister(text) {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(FILE + '.tmp', text);
+    fs.renameSync(FILE + '.tmp', FILE);
+  }
+
   function commit(next) {
     if (unreadable || !reg) { return false; }
     try {
       // A line closed more than 30 days ago goes as the register writes (#4576).
       next.ships.forget(next.state, Date.now());
-      var text = TRADE_CARGO.saveRegister(next);
-      fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE + '.tmp', text);
-      fs.renameSync(FILE + '.tmp', FILE);
+      // Its pieces kept by plugin (#6245, packText).
+      var text = packText(mp, TRADE_CARGO.saveRegister(next), 'out', FILE);
+      writeRegister(text);
     } catch (e) {
       slog('could not write', FILE + ':', (e && e.message) || e);
       return false;
@@ -476,11 +531,11 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    slog('ready,', on ? 'on:' : 'off ("thornswoodTradeShips": true in server-settings.json switches it on):',
+    slog('ready, on:',
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
-      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before');
+      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before. Staff settle each under Being handed out on the ports and routes panel (#4885)');
     }
   }
 
@@ -489,8 +544,8 @@ return module.exports;
     for the carts block below (#3158), which hands goods the same way: who a
     character is on a manifest, the names shown, what a pack offers, the
     debit out of it, the credit into it, and who a load can be for. Published
-    as __thornswoodCargoHands whether or not the ships are on, because the
-    carts have their own switch.
+    as __thornswoodCargoHands whether or not the ship register read, because
+    the carts hand goods with it from their own register.
   */
   function profileOf(actorId) {
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -730,6 +785,8 @@ return module.exports;
     try {
       var o = JSON.parse(String(t).replace(/^\uFEFF/, ''));
       if (!o || o.v !== 1 || !Array.isArray(o.debits)) { throw new Error('it is not a book of loads'); }
+      // Upgrade legacy item IDs while the order that wrote them is still active.
+      migratePackText(mp, t, LOAD_FILE, writeLoads);
       loads.rows = o.debits;
     } catch (e2) { loads.bad = String((e2 && e2.message) || e2); }
   })();
@@ -738,11 +795,15 @@ return module.exports;
   } else if (loads.rows.length) {
     slog(loads.rows.length, 'load(s) out of a pack wait on its save');
   }
+  function writeLoads(text) {
+    fs.mkdirSync(path.dirname(LOAD_FILE), { recursive: true });
+    mp.writeFileWhole(LOAD_FILE, text);
+  }
   function keepLoads() {
     if (loads.bad) { return false; }
     try {
-      fs.mkdirSync(path.dirname(LOAD_FILE), { recursive: true });
-      mp.writeFileWhole(LOAD_FILE, JSON.stringify({ v: 1, debits: loads.rows }, null, 1));
+      var kept = packIds(mp, { v: 1, debits: loads.rows }, 'out', LOAD_FILE);
+      writeLoads(JSON.stringify(kept, null, 1));
       return true;
     } catch (e) {
       slog('could not write', LOAD_FILE + ':', (e && e.message) || e);
@@ -808,19 +869,38 @@ return module.exports;
   function loadsWaiting(kind, hold) {
     return loads.rows.filter(function (r) { return r && r.kind === kind && r.data && r.data.hold === hold; }).length;
   }
+  // A missing plugin cannot return while this server is running. Keep its
+  // paid debit for recovery and report it once per start.
+  var unavailableLoads = new Set();
   /* What a lander does with a load that landed: put it aboard under its marker's receipt, once. */
   function landAboard(row, landed, receipts, load) {
-    var piece = row.taken && row.taken[0];
-    var name = piece ? itemName(piece) : 'goods';
-    if (!landed) { return 'Your pack was not saved without the ' + name + ', so it is still in your pack and did not go aboard.'; }
+    if (!landed) {
+      return 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
+    }
     var r = 'pack:' + row.marker;
     if (receipts() && receipts()[r] === true) { return ''; }
+    if (unavailableLoads.has(row.marker)) { return null; }
+    var piece;
+    try {
+      piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
+      // The inventory decoder can keep a base item while dropping its
+      // poison or enchantment. A paid debit must keep the whole stack.
+      if (!piece || PACK_ID_KEYS.some(function (k) {
+        return row.taken[0][k] !== undefined && piece[k] === undefined;
+      })) {
+        throw new Error('the complete item in the debit is unavailable in this load order');
+      }
+    } catch (e) {
+      unavailableLoads.add(row.marker);
+      slog('a paid cargo load stays in the debit book for', row.data.hold + ':', (e && e.message) || e);
+      return null;
+    }
     try { load(row.data.hold, { by: row.data.by, for: row.data.for, receipt: r, entry: piece }); }
     catch (e) {
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'Loaded: ' + (piece ? piece.count + ' ' : '') + name + ' is aboard.';
+    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.';
   }
 
   g.__thornswoodCargoHands = {
@@ -830,7 +910,7 @@ return module.exports;
     settleLoads: function () { loadPacks.settle(); }
   };
 
-  if (on && reg) {
+  if (reg) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -902,6 +982,8 @@ return module.exports;
     }
 
     function hook(name, pid) {
+      if(name==='__thornswoodIsStaff'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'world','staff');
+      if(name==='__thornswoodIsAdmin'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'trade','admin');
       var f = g[name];
       try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
     }
@@ -1032,7 +1114,7 @@ return module.exports;
         var out = null;
         try { out = act('begin')(d.hold, d.line, d.count, 'left', d.for, now); } catch (eBegin) { waiting++; return; }
         var n = 0;
-        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold); } catch (eBox) { n = 0; }
+        try { n = prop.boxShipped(port.hold, out.entry, forName, port.name + ', off ' + d.hold, d.for.profile); } catch (eBox) { n = 0; }
         if (!n) {
           try { act('undo')(d.hold, out.out); } catch (eUndo) {
             slog('a line nobody collected could not go into the drop box and could not go back aboard', d.hold + ':', (eUndo && eUndo.message) || eUndo);
@@ -1058,10 +1140,21 @@ return module.exports;
       }
       try { act('finish')(w.hold, out.out, receipt('credit')); } catch (eFinish) {
         // The piece is in the pack and the line is still being handed out on
-        // the manifest. Said, with what staff need to settle it by hand.
+        // the manifest. Said, with what staff need to settle it on the
+        // panel's Being handed out (#4885).
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the ship\'s book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
+      }
+      if (how === 'taken') {
+        var who = partyOf(actorId), info = (nameOf(who) || 'A character') + ' took ' + out.entry.count + ' ' + itemName(out.entry) + ' from ' + w.hold + '.';
+        slog(out.entry.count, 'piece(s) taken from', w.hold);
+        var staff = g.__thornswoodStaff;
+        if (staff && typeof staff.tell === 'function') {
+          try { (mp.get(0, 'onlinePlayers') || []).forEach(function(id){
+            var pid = profileOf(id); if (hook('__thornswoodIsStaff',pid)) staff.tell(pid,info);
+          }); } catch(e) { slog('staff cargo notice could not be sent:', e); }
+        }
       }
       return how === 'delivered' ? 'Collected.' : (how === 'taken' ? 'Taken.' : 'Taken back.');
     }
@@ -1102,10 +1195,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The ship register could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var n = TRADE_CARGO.countsOf(reg);
-        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s)');
+        slog('staff confirmed the ship list:', n.ports, 'port(s),', n.routes, 'route(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('shiproutes',profileId,nameOf(partyOf(actorId))||'staff',0,'ship routes',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -1115,6 +1210,38 @@ return module.exports;
         act('open')('ship-' + k, w.port);
         slog('staff put a ship at a port:', Object.keys(reg.state.holds).length, 'ship(s) in all');
         return 'A ship is at the dock.';
+      }
+      if (w.verb === 'move') {
+        // A docked ship stands at the port; one at sea is bound there, its
+        // cargo and its time to arrive as they were (amend). Either way a
+        // port with a ship at it can come off the list (#4686).
+        var mh = reg.state.holds[w.hold];
+        if (!mh) { throw new Error('There is no ship ' + w.hold + '.'); }
+        var where = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        if (!where) { throw new Error('No port ' + w.to + ' in force.'); }
+        if (mh.sailing) {
+          act('amend')(w.hold, { to: w.to });
+          slog('staff sent a ship at sea to another port');
+          return w.hold + ' is bound for ' + where.name + '.';
+        }
+        act('move')(w.hold, w.to);
+        slog('staff moved a ship to another port');
+        return w.hold + ' is at ' + where.name + '.';
+      }
+      if (w.verb === 'settle') {
+        // A piece a stop or a failed write left being handed out (#4885).
+        // Staff have looked in the person's pack first: have finishes it
+        // under a staff receipt, back puts it back aboard (undo). Either way
+        // the ship can sail again, and the staff log says which.
+        if (!reg.state.holds[w.hold]) { throw new Error('There is no ship ' + w.hold + '.'); }
+        if (w.how === 'have') {
+          act('finish')(w.hold, w.out, receipt('staff'));
+          slog('staff settled piece', w.out, 'of', w.hold, 'as received');
+          return 'Settled: they have it.';
+        }
+        act('undo')(w.hold, w.out);
+        slog('staff settled piece', w.out, 'of', w.hold, 'back aboard');
+        return 'Settled: it is back aboard ' + w.hold + '.';
       }
       return '';
     }
@@ -1129,9 +1256,9 @@ return module.exports;
       if (w.why) { return w.why; }
       var said = '';
       if (w.verb === 'close') { sessions[actorId] = null; push(actorId, { open: false }); return ''; }
-      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add') {
+      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
         if (!hook('__thornswoodIsStaff', profileId)) { return 'Only staff keep the ports and routes.'; }
-        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add') {
+        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
           var staffLog = g.__thornswoodStaff;
           if (staffLog && typeof staffLog.unproven === 'function') {
             var unp = staffLog.unproven(cmd, profileId);

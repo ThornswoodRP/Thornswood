@@ -70,6 +70,20 @@ const UPLOAD_CAP = 100 * 1024 * 1024;
    addresses, through the site and the launcher, could fill the queue for 90
    days. A sender with no Discord account (the hub's password) counts as one. */
 const GALLERY_WAITING_EACH = 20;
+/* What a gallery picture shows a screen reader (#4575): the short
+   description it is sent with, as alt on /api/gallery/submit. Before it
+   nothing asked for one, so every picture said only "Skyrim scene shared
+   by" and a name. The rule is the launcher's GalleryAlt.Clean, agreed with
+   it: each control character and line break becomes a space, the ends are
+   trimmed, and what is left is 1 to GALLERY_ALT_MOST characters. Anything
+   else is refused, and nothing is kept. */
+const GALLERY_ALT_MOST = 200;
+function galleryAlt(raw) {
+  const text = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
+  if (!text) return { why: 'Say in a few words what the picture shows. It is what someone using a screen reader hears in its place.' };
+  if (text.length > GALLERY_ALT_MOST) return { why: 'Keep the description to ' + GALLERY_ALT_MOST + ' characters. It has ' + text.length + '.' };
+  return { alt: text };
+}
 /* The room the disk keeps free (#4404). The site, its stores and its logs
    share the disk with uploads/, so no upload is taken that could leave less
    than this, counting the file at its declared size or the door's cap. */
@@ -86,12 +100,14 @@ const KIND = {
 /*
   SMALLER COPIES OF A GALLERY PICTURE (#3218). Every picture went out as it
   was uploaded: the first on the front page was 1.15 MB at 2563 by 1440 and
-  drawn at about 1229 by 514. The site cannot make a smaller copy, because
-  node reads and writes no pictures and the site installs nothing, so the
-  one that sends the picture makes them (Patrick's answer on the report
-  page, 22 Oct 2026, option B): the upload page and the launcher's gallery
-  button each send an 800 and a 1600 pixel wide copy after the picture, one
-  for each width the picture is wider than, over POST /api/gallery/copy.
+  drawn at about 1229 by 514. The one that sends the picture makes them
+  (Patrick's answer on the report page, 22 Oct 2026, option B): the upload
+  page and the launcher's gallery button each send an 800 and a 1600 pixel
+  wide copy after the picture, one for each width the picture is wider
+  than, over POST /api/gallery/copy. And since #5279 the site makes every
+  copy a picture on the gallery still lacks itself, on Accept and once on
+  the way up, from the picture staff accepted (site/lib/picture-copies.js),
+  so a picture sent without them no longer goes out whole.
 
   WHAT GOES PUBLIC IS WHAT STAFF SAW. The site cannot look at a picture, so
   it cannot tell that a copy shows the same thing as the picture it is a
@@ -99,9 +115,8 @@ const KIND = {
   (pictureSize), and a copy is refused unless it is exactly its width and
   the picture's shape. The rest is staff: the hub and the launcher show the
   copies on the waiting card beside the picture, and Accept says which
-  copies it showed (copies on /api/gallery/approve). Only those go on the
-  gallery. A launcher from before this sends no copies on Accept, so a
-  picture it accepts goes out at full size, as every picture did.
+  copies it showed (copies on /api/gallery/approve). Only those of the
+  sender's go on the gallery; the site draws the rest itself.
 
   The sender may send each copy once, and only while the picture waits, so
   a copy cannot change between staff looking at it and accepting it. Staff
@@ -169,14 +184,16 @@ function pictureSize(file) {
   if (b.length >= 10 && /^GIF8[79]a$/.test(b.subarray(0, 6).toString('ascii'))) {
     return size(b.readUInt16LE(6), b.readUInt16LE(8));
   }
-  if (b.length >= 30 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') {
+  if (b.length >= 16 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') {
+    // Each kind's size ends at its own byte: a lossless WebP's at 25, the
+    // others' at 30. One check for all would miss a small lossless one.
     const chunk = b.subarray(12, 16).toString('ascii');
-    if (chunk === 'VP8 ') return size(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
-    if (chunk === 'VP8L') {
+    if (chunk === 'VP8 ' && b.length >= 30) return size(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
+    if (chunk === 'VP8L' && b.length >= 25) {
       const bits = b.readUInt32LE(21);
       return size((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
     }
-    if (chunk === 'VP8X') return size(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+    if (chunk === 'VP8X' && b.length >= 30) return size(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
     return null;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
@@ -523,7 +540,7 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
 
 // ==== end thornswood upload guard ====
 
-Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_CAP,
+Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_ALT_MOST, GALLERY_CAP, galleryAlt,
   GALLERY_HOLD_DAYS, GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, SMALL_CAP, SMALL_KINDS,
   SMALL_WIDTHS, UP_PART, UP_SMALL, UPLOAD_CAP, UPLOAD_FREE_FLOOR, UPMETA });
 

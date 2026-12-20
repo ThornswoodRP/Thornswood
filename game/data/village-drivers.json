@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "drivers": [
+    {
+      "key": "carriage:darkwatercrossing",
+      "name": "Darkwater Crossing",
+      "hold": "windhelm",
+      "driver": "Annekke Crag-Jumper",
+      "ref": "28000:Thornswood-Content.esp",
+      "base": "13666:Skyrim.esm",
+      "marker": "b6e4b:CFTO.esp",
+      "cell": "96bc:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        120550.2578125,
+        -34049.0078125,
+        -9731.35546875
+      ],
+      "angle": 108.86230755789875
+    },
+    {
+      "key": "carriage:kynesgrove",
+      "name": "Kynesgrove",
+      "hold": "windhelm",
+      "driver": "Roggi Knot-Beard",
+      "ref": "28001:Thornswood-Content.esp",
+      "base": "1403f:Skyrim.esm",
+      "marker": "b6e4c:CFTO.esp",
+      "cell": "b581:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        134183.796875,
+        11545.55078125,
+        -12425.1962890625
+      ],
+      "angle": 91.67327590772624
+    },
+    {
+      "key": "carriage:mixwatermill",
+      "name": "Mixwater Mill",
+      "hold": "windhelm",
+      "driver": "Gilfre",
+      "ref": "28002:Thornswood-Content.esp",
+      "base": "1367a:Skyrim.esm",
+      "marker": "b6e4d:CFTO.esp",
+      "cell": "95e6:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        107035.46875,
+        -6730.36376953125,
+        -12931.236328125
+      ],
+      "angle": 51.56620019573626
+    },
+    {
+      "key": "carriage:karthwasten",
+      "name": "Karthwasten",
+      "hold": "markarth",
+      "driver": "Ainethach",
+      "ref": "28003:Thornswood-Content.esp",
+      "base": "13b69:Skyrim.esm",
+      "marker": "b6e50:CFTO.esp",
+      "cell": "949a:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -130993.1484375,
+        39383.69921875,
+        -6394.669921875
+      ],
+      "angle": 268.32690486491566
+    },
+    {
+      "key": "carriage:oldhroldan",
+      "name": "Old Hroldan",
+      "hold": "markarth",
+      "driver": "Eydis",
+      "ref": "28004:Thornswood-Content.esp",
+      "base": "13b77:Skyrim.esm",
+      "marker": "b6e52:CFTO.esp",
+      "cell": "9a41:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -109633.0546875,
+        -13019.9169921875,
+        -5908.60546875
+      ],
+      "angle": 308.4340215580407
+    },
+    {
+      "key": "carriage:soljundssinkhole",
+      "name": "Soljund's Sinkhole",
+      "hold": "markarth",
+      "driver": "Perth",
+      "ref": "28005:Thornswood-Content.esp",
+      "base": "1996c:Skyrim.esm",
+      "marker": "b6e51:CFTO.esp",
+      "cell": "959f:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -115870.9140625,
+        5901.994140625,
+        -5229.61376953125
+      ],
+      "angle": 308.43391227501394
+    },
+    {
+      "key": "carriage:dragonbridge",
+      "name": "Dragon Bridge",
+      "hold": "solitude",
+      "driver": "Faida",
+      "ref": "28006:Thornswood-Content.esp",
+      "base": "19a28:Skyrim.esm",
+      "marker": "b6e53:CFTO.esp",
+      "cell": "9349:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -100959.984375,
+        81165.3515625,
+        -12555.2529296875
+      ],
+      "angle": 337.08193863533853
+    },
+    {
+      "key": "carriage:thalmorembassy",
+      "name": "Thalmor Embassy",
+      "hold": "solitude",
+      "driver": "Ondolemar",
+      "ref": "28007:Thornswood-Content.esp",
+      "base": "133af:Skyrim.esm",
+      "marker": "b6e54:CFTO.esp",
+      "cell": "923c:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -78863.171875,
+        110918.828125,
+        -2575.9775390625
+      ],
+      "angle": 337.0818293523118
+    },
+    {
+      "key": "carriage:rorikstead",
+      "name": "Rorikstead",
+      "hold": "whiterun",
+      "driver": "Erik",
+      "ref": "28008:Thornswood-Content.esp",
+      "base": "350a7:Skyrim.esm",
+      "marker": "b6e55:CFTO.esp",
+      "cell": "9597:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -82477.875,
+        5177.2119140625,
+        -4608.05712890625
+      ],
+      "angle": 314.1635120829275
+    },
+    {
+      "key": "carriage:riverwood",
+      "name": "Riverwood",
+      "hold": "whiterun",
+      "driver": "Alvor",
+      "ref": "28009:Thornswood-Content.esp",
+      "base": "13475:Skyrim.esm",
+      "marker": "b6e4e:CFTO.esp",
+      "cell": "9712:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        23877.30859375,
+        -42735.2734375,
+        -25.045654296875
+      ],
+      "angle": 211.99450987388533
+    },
+    {
+      "key": "carriage:ivarstead",
+      "name": "Ivarstead",
+      "hold": "riften",
+      "driver": "Wilhelm",
+      "ref": "2800a:Thornswood-Content.esp",
+      "base": "136bb:Skyrim.esm",
+      "marker": "b6e56:CFTO.esp",
+      "cell": "9781:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        75864.046875,
+        -60417.125,
+        10514.357421875
+      ],
+      "angle": 180.00000500895632
+    },
+    {
+      "key": "carriage:shorsstone",
+      "name": "Shor's Stone",
+      "hold": "riften",
+      "driver": "Filnjar",
+      "ref": "2800b:Thornswood-Content.esp",
+      "base": "136c3:Skyrim.esm",
+      "marker": "b6e57:CFTO.esp",
+      "cell": "bbcb:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        163069.546875,
+        -62681.09375,
+        7519.990234375
+      ],
+      "angle": 22.918547788268754
+    },
+    {
+      "key": "carriage:heartwoodmill",
+      "name": "Heartwood Mill",
+      "hold": "riften",
+      "driver": "Grosta",
+      "ref": "2800c:Thornswood-Content.esp",
+      "base": "19c00:Skyrim.esm",
+      "marker": "b6e58:CFTO.esp",
+      "cell": "988b:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        130433.0859375,
+        -95544.875,
+        10899.349609375
+      ],
+      "angle": 67.7921000408561
+    },
+    {
+      "key": "carriage:nightgateinn",
+      "name": "Nightgate Inn",
+      "hold": "dawnstar",
+      "driver": "Hadring",
+      "ref": "2800d:Thornswood-Content.esp",
+      "base": "13627:Skyrim.esm",
+      "marker": "b6e59:CFTO.esp",
+      "cell": "903e:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        72671.6171875,
+        49446.171875,
+        -6221.84375
+      ],
+      "angle": 148.96914421326775
+    },
+    {
+      "key": "carriage:heljarchenhall",
+      "name": "Heljarchen Hall",
+      "hold": "dawnstar",
+      "driver": "Torsten Cruel-Sea",
+      "ref": "2800e:Thornswood-Content.esp",
+      "base": "14136:Skyrim.esm",
+      "marker": "cb328:CFTO.esp",
+      "cell": "90c4:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        31136.921875,
+        36138.4609375,
+        -6951.13232421875
+      ],
+      "angle": 0.0
+    },
+    {
+      "key": "carriage:stonehills",
+      "name": "Stonehills",
+      "hold": "morthal",
+      "driver": "Talib",
+      "ref": "2800f:Thornswood-Content.esp",
+      "base": "13609:Skyrim.esm",
+      "marker": "b6e5a:CFTO.esp",
+      "cell": "93b7:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -8569.984375,
+        64733.74609375,
+        -11604.0263671875
+      ],
+      "angle": 114.59211910167659
+    },
+    {
+      "key": "carriage:windstadmanor",
+      "name": "Windstad Manor",
+      "hold": "morthal",
+      "driver": "Bralsa Drel",
+      "ref": "28010:Thornswood-Content.esp",
+      "base": "18f15:Dragonborn.esm",
+      "marker": "cb327:CFTO.esp",
+      "cell": "92b3:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -25235.3671875,
+        97694.703125,
+        -13407.7236328125
+      ],
+      "angle": 34.377499809738495
+    },
+    {
+      "key": "carriage:halfmoonmill",
+      "name": "Half-Moon Mill",
+      "hold": "falkreath",
+      "driver": "Hert",
+      "ref": "28011:Thornswood-Content.esp",
+      "base": "1367c:Skyrim.esm",
+      "marker": "b6e4f:CFTO.esp",
+      "cell": "9b9c:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -42393.16796875,
+        -60582.2734375,
+        876.9636840820312
+      ],
+      "angle": 314.1635120829275
+    },
+    {
+      "key": "carriage:lakeviewmanor",
+      "name": "Lakeview Manor",
+      "hold": "falkreath",
+      "driver": "Mathies",
+      "ref": "28012:Thornswood-Content.esp",
+      "base": "1364e:Skyrim.esm",
+      "marker": "cb326:CFTO.esp",
+      "cell": "9bf7:Skyrim.esm",
+      "world": "3c:Skyrim.esm",
+      "pos": [
+        -9304.556640625,
+        -71434.9921875,
+        2435.83935546875
+      ],
+      "angle": 347.9999960236039
+    }
+  ]
+}

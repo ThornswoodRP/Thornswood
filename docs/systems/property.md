@@ -11,6 +11,8 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
+- [A jail's guards](#a-jails-guards)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -21,6 +23,7 @@ court's, and the server does not pick a side.
 - [What a home is for](#what-a-home-is-for)
 - [Upkeep](#upkeep)
 - [Furniture](#furniture)
+  - [A bedroll on the road](#a-bedroll-on-the-road)
 - [A shop](#a-shop)
 - [What is not a house](#what-is-not-a-house)
 - [Word to the holder](#word-to-the-holder)
@@ -48,8 +51,8 @@ and the line says which one you hold and that the hold's steward can
 grant you this one instead. More than one comes from a steward, at the
 door (see Stewards and rent). A building a steward granted you is not
 the one you claimed, so it does not stop you claiming one of your own,
-and your own one does not stop a steward granting more. A jail is held
-by its Jarl's office and does not count. A deed carried through the
+and your own one does not stop a steward granting more. A jail building
+counts like any other, and its cells stay the hold's guards'. A deed carried through the
 door is not a claim either: whoever presents it holds the place, and
 the place counts as their own. Buildings somebody held before the rule
 stay theirs until the claim lapses or a steward evicts.
@@ -81,6 +84,33 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
+## City entrances
+
+Only the steward of the city's hold can claim an unheld gate or door that
+takes you directly into the city. A steward can claim more than one entrance.
+City entrances do not count against anyone's ordinary property claim.
+
+To transfer an entrance, give its current deed to the new owner. They take
+ownership when they open a door of that entrance, just as with an ordinary
+deed. The new owner does not need to hold office.
+
+A hold's palace is claimed the same way (Patrick, 7 Dec, #5969): only the
+steward of its hold claims it, inside and out, it does not count against
+their own claim, and it is handed over by its deed. The palace is the seat
+the game marks for each hold's court (Dragonsreach, the Blue Palace,
+Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
+Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
+every room in it and every room you reach only from inside it. Raven Rock
+has none in the game's data.
+
+## A jail's guards
+
+Whoever holds a jail, or a building you have to go through to reach one,
+the hold's guards still pass its locked doors to their cells (#5969).
+Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
+through their barracks or guardhouse, and Windhelm's through the Palace of
+the Kings or the Palace Underworks.
+
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property
@@ -102,7 +132,7 @@ Staff end any of them from anywhere with `/unclaim` (see
 says what they hold, and `property`, `farm`, `storage` or `all` after the
 name ends that part, the same way as giving it up. They are told when they
 are in the world, and each claim ended is a line in the staff log. Evict on
-the Office page still ends a building's claim at its door.
+the Office tab still ends a building's claim at its door.
 
 ## Storage
 
@@ -123,8 +153,11 @@ A character claims one storage of their own, the way they claim one
 property. These are never storage:
 
 - a chest in a building somebody holds, which is the holder's already;
-- a chest in a dungeon, a cave or a sewer, which fills again for whoever
-  comes next ([Dungeon loot](dungeon-loot.md));
+- a chest in any room of a dungeon, a cave or a sewer, which is open to
+  whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
+  room the loot table gives a tier and every interior whose location the
+  game marks as a dungeon, cave, sewer, ruin, den, lair or mine, with
+  nobody in it or not (#8614, Patrick, 10 December 2026);
 - a trade ship's or a cart stop's crate, which opens its panel;
 - a chest set down as furniture, which is the building's.
 
@@ -160,7 +193,7 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 #3893). The building keeps the rent its steward set, at the same amount
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
-stays theirs: the steward sees it at the door on the Office page, the
+stays theirs: the steward sees it at the door on the Office tab, the
 old holder sees it on their property page of K and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
@@ -240,7 +273,7 @@ next number, never used twice.
 A steward is whoever holds a hold's "Steward of <Hold>" Discord role,
 which that hold's Jarl gives, and the Jarl of a hold keeps it as its
 steward too (#2551, [Offices](offices.md)). Only a steward can evict, and only at the
-door: open it, then press Evict on the Office page of the K panel
+door: open it, then press Evict on the Office tab of the Esc menu
 within a minute. A steward evicts and sets rent only in their own
 hold (Patrick, 16 Oct, #2551): Riften's steward settles Riften's
 buildings and no other's. A building's hold is the hold its doors
@@ -252,7 +285,7 @@ steward settles those.
 Staff end claims and set rent at any building, those with no hold
 included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
-No rent on the Office page of K, which staff get at every door, saying
+No rent on the Office tab of the Esc menu, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
 site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
@@ -264,7 +297,7 @@ hold settle it as its steward, like anybody who keeps it.
 
 A steward grants a building at its door, in their own hold, and staff
 grant at any door (#6894). At the door of a building nobody holds, the
-Office page of K lists who is in the world, with Grant beside each name
+Office tab of the Esc menu lists who is in the world, with Grant beside each name
 but the steward's own. Pressing it twice gives the building to that
 person as their own claim would: a new deed number, the deed and the
 master key in their pack, the ground outside the door, and the same 14
@@ -281,11 +314,11 @@ A claim ending never ends a debt (Patrick, 27 Oct, #3893 and #3950).
 When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
-steward sees it at that door on the Office page, the person sees it on
+steward sees it at that door on the Office tab, the person sees it on
 their property page of K, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
-Rent is optional. A steward opens the door, then on the Office page
+Rent is optional. A steward opens the door, then on the Office tab
 sets 50 and the place owes 50 gold every 7 real days, or presses No
 rent and it owes nothing. Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
@@ -299,7 +332,7 @@ place they no longer hold before the rest. Taking it back out makes
 that rent owed again, by them.
 
 Rent handed to a steward in person is counted with Rent paid (Patrick,
-27 Oct, #3895). On the Office page, beside each person who owes at
+27 Oct, #3895). On the Office tab, beside each person who owes at
 that door, the steward types how much they were handed, or leaves it
 empty for all of it, and presses Rent paid. What that person owes goes
 down by it, never below nothing. It is one line in the hold's drop box
@@ -322,7 +355,7 @@ sees what, and who may take what out are on
 [Notice boards](noticeboards.md), under The drop box.
 
 There is no other box. A steward used to be able to mark any container
-as their hold's box from the Office page of the K panel. Patrick
+as their hold's box from the Office tab of the Esc menu. Patrick
 decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
@@ -350,11 +383,12 @@ nothing runs down while you are away, and after a night you come back
 with rest full and 25 back on hunger and on thirst. A bed in an inn
 or a temple nobody holds is 40 an hour, 45 with a fire in reach, and
 logging out in it is the same, with 15 back instead of 25 (Patrick,
-12 Oct, #2246). A bed or bedroll in any other building nobody holds,
-or out on the road, is nobody's to lend: 25 an hour, or 45 with a fire
-in reach. Logged out there, hunger, thirst and rest fall at half their
-pace and the time away takes none below 25, and a night leaves rest at
-least 50. The whole table is on [Exhaustion](exhaustion.md), Logging
+12 Oct, #2246). A bed in any other building nobody holds is nobody's
+to lend: 25 an hour, or 45 with a fire in reach. Logged out there,
+hunger, thirst and rest fall at half their pace and the time away takes
+none below 25, and a night leaves rest at least 50. A bedroll rests
+less than a bed in each of these places, 70 for your own down to 22 on
+the road (Patrick, 6 Dec, #8129). The whole table is on [Exhaustion](exhaustion.md), Logging
 out. A bed in a
 building somebody else holds, who has not let you, is no rest at all.
 Lying down in the bed is how you rest in it, and there is nothing to
@@ -435,14 +469,19 @@ woodworking bench, and anybody can sell or buy one in an ordinary
 
 Inside a building you hold, or whose deed or master key you carry, the
 inventory shows Arrange furniture on the lock key, X unless you changed
-it. It opens the furniture panel, which lists the pieces you carry.
-Place sets one down in front of you, facing you. Look at a piece set
-down there and the line under it offers Move on the key mold's key, U
-unless you changed it, and Pick up on the lock key. Move puts it in
-your hands for a minute: U sets it down in front of you, X turns it.
+it. The editor shows the actual room, furniture from your pack, and the
+selected piece. Choose a piece and aim at a surface to preview it. Adjust
+its coordinates or rotation, then Place. F7 changes the workspace to the
+camera view. U moves the selected piece and X picks it up. The ordinary
+crosshair controls still work outside the editor.
 Pick up puts the item back in your pack; a chest has to be empty
 first. There is nothing to type. A plain key lets you in and does not
-let you move the furniture.
+let you move the furniture. The owner can grant a nearby character permission
+from Who may place. Those grants end when the deed changes hands. The editor
+keeps undo and redo, named layouts and a cap warning. A saved layout moves
+matching furniture, returns unused empty pieces to your pack, and draws
+missing pieces from the pack if available. Filled containers stay in the room. Only the catalogued, unlinked built-in tables and shelves can be removed
+and restored by the editor.
 
 Furniture belongs to the building, not to whoever set it down. It is
 still there after a restart. When a claim lapses, the holder is
@@ -456,8 +495,28 @@ How many pieces a building takes, how far in front of you a piece is
 set, how near you have to be to move one, how long it stays in your
 hands and how far one press turns it are staff numbers in
 `game/data/furniture.json`, with the catalog. Tables, shelves and other
-statics are in the catalog and switched off until a dev check shows
-the server keeps one that was set down.
+statics use the same staged placement as chairs and chests. Their recipes
+are available from the Woodwright.
+
+### A bedroll on the road
+
+Patrick, 6 Dec 2026 (#8129, answer A): a bedroll may be laid anywhere
+out of doors outside a town, with no campfire needed. Out of doors,
+with a bedroll in your pack, the inventory shows Lay a bedroll down on
+the lock key. The panel lists only the bedroll there, and Place lays it
+in front of you. Indoors and in a town it stays in your pack and the
+server says why. A town is the game's own: ground whose location, or
+the location it is inside, is a city or a town in the game's records
+(Whiterun, Solitude, Markarth, Riften and Windhelm throughout, Riverwood,
+Falkreath, Dawnstar, Raven Rock and the other towns where they stand).
+A farm, a mill, a mine or a camp is not a town.
+
+A bedroll laid on the road stays yours until you pick it up: only you
+move it or pick it up, the same keys as furniture indoors. Anybody may
+lie on it. It rests as a bedroll where nobody holds a roof over it, 22
+an hour and 38 with a fire in reach (see
+[Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
+that is a staff press in the staff log. The lifetime of a bedroll follows its own expiry clock across server restarts. Staff can set its lifetime for future placements; the default is eight hours. The owner sees the countdown and can pick it up before expiry.
 
 ## A shop
 
@@ -521,8 +580,9 @@ Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
 `landUpkeep` and `upkeepTick` in the property block (#4564). The register
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
-names no person (the furniture block in `game/gamemode.js`). Eviction and the rent are
-the Office page of the K panel, for a steward (the Steward or the Jarl
+keeps building furniture, receipt-backed changes, claim-scoped editor grants
+and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent are
+the Office tab of the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
 door, and on the property page of K for the holder.

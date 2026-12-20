@@ -57,10 +57,13 @@ const DOCS = {
    every staff role may. The other two stay 'admin': the play sessions and
    the report inbox. The hold economy is 'staff' (#3164, Patrick, 22 Oct:
    staff's hold economy view is a staff page on the hub). So is the gold
-   and trade log (#6270): staff find who moved gold to whom. */
+   and trade log (#6270): staff find who moved gold to whom. And the live
+   page (#9079): who is on, kick, warn, silence, message and announce are
+   every staff role's in the game, so they are on the site; its server log
+   is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
   uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff'
+  ledger: 'staff', live: 'staff'
 };
 
 /* The public front lives at / and needs no password. The working area moved
@@ -108,8 +111,8 @@ const SITE = path.join(DATA, 'site');
    crawler read the same words. home.js kept a second list for the tab until
    #3138, and the two had drifted apart on two pages. */
 const BLURB = {
-  '/':          ['Thornswood', 'A Skyrim roleplay server set fifty years after the civil war. The world still has people in it.'],
-  '/world':     ['The world', 'Fifty years after the Stormcloaks won. A free Skyrim, an Empire with an embassy and no soldiers, and the White Harbour Accord.'],
+  '/':          ['Thornswood', 'A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon Crisis.'],
+  '/world':     ['The world', 'Skyrim in 4E 205, after the Civil War and the Dragon Crisis, while the Jarls choose a successor.'],
   '/rules':     ['Rules', 'Nine rules, short on purpose. Nobody dies without agreeing to, play a person rather than a legend, and staff decide.'],
   '/join':      ['How to join', 'What you need, how to apply, and what happens between pressing Play and arriving in your town.'],
   '/credits':   ['Credits', 'Everyone whose work Thornswood is built on.'],

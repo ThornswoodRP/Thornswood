@@ -41,7 +41,8 @@
 //   {"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}  the nearest crop plot of those bases
 //   {"do":"watch","what":"activate","form":"64b3f:Skyrim.esm"}  was a press on it sent, is it picked
 //   {"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}  stand before that reference
-//   {"do":"refs","refs":["a9d96:Skyrim.esm"]}  what the game holds for each: drawn, open, loaded
+//   {"do":"refs","refs":["a9d96:Skyrim.esm"],"nodes":["DoorLeft"]}  what the game holds for each: drawn, open, loaded, its nodes
+//   {"do":"watch","what":"bones","race":"Falmer","nodes":["NPC LoinCloth_F_04"],"ms":120000}  creatures' bones against the pelvis (#8603)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -160,6 +161,7 @@ let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver or a seat
 let faceOther = false;     // "other": pass over what an earlier face step stood before
 let faceOut = 0, faceSide = 1; // a ref face step's distance and side (#7480)
+let faceStay = false, faceUp = 0; // a ref face step that only turns, and how high above the reference it looks (#7480)
 const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
@@ -176,6 +178,10 @@ let facedCrop = 0;         // the crop plot a face step stood before, by form id
 const presses = [];        // { at, ref } activations this game sent, the character's own
 let cropAsk = null;        // a watch of a press on the crop: the form it counts in the pack
 let cropRead = null;       // { at, harvested, crosshair, onCrop, count } read on update
+let bonesAsk = null;       // a watch of creatures' bones (#8603): the step, read on every update
+let bonesSeen = {};        // per actor, by form id: what the watch has read of it
+let bonesState = null;     // the watch's own counts: rows and shots written
+const animSeen = {};       // per actor, by form id: the last animation events the game sent for it (#8603)
 function isBed(ref) {
   const T = globalThis.Thornswood;
   return !!(T && typeof T.isBedRef === 'function' && T.isBedRef(ref));
@@ -433,6 +439,30 @@ function faceNamedRef(desc, out, side) {
   pc.setAngle(0, 0, Math.atan2(bx - sx, by - sy) * 180 / Math.PI);
   return { ok: true, note: 'before ' + refName(ref) + ', ' + d + ' units ' + (k > 0 ? 'in front' : 'behind') + ', it was ' + was + ' units off' };
 }
+// Turn the character where it stands to look at the reference the step names,
+// "up" units above its own spot, without moving it (#7480). A move of the
+// character to the Helgen gate on 6 Dec did not land, and a picture of the
+// gate is what is missing: the game holds the gate whole, and no shot has yet
+// had it in view. Papyrus angles are degrees: heading 0 north (+y), turning
+// clockwise, and a positive pitch looks down.
+function turnToRef(desc, up) {
+  const pc = sp.Game.getPlayer();
+  if (!pc || !pc.getParentCell()) { return { ok: false, note: 'not in a cell' }; }
+  const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc || ''));
+  if (!m) { return { ok: false, note: 'a ref step names its reference as <id>:<plugin>, not ' + JSON.stringify(desc) }; }
+  const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+  const ref = form ? sp.ObjectReference.from(form) : null;
+  if (!ref) { return { ok: false, note: 'no reference ' + desc + ' in this load order' }; }
+  const wsOf = function (r) { const w = r.getWorldSpace(); return w ? w.getFormID() >>> 0 : 0; };
+  if (!wsOf(ref) || wsOf(ref) !== wsOf(pc)) { return { ok: false, note: refName(ref) + ' is not in the world space the character is in' }; }
+  const sx = pc.getPositionX(), sy = pc.getPositionY(), eye = pc.getPositionZ() + EYE_HEIGHT;
+  const bx = ref.getPositionX(), by = ref.getPositionY(), bz = ref.getPositionZ() + (Number(up) || 0);
+  const flat = Math.hypot(bx - sx, by - sy);
+  const heading = Math.atan2(bx - sx, by - sy) * 180 / Math.PI;
+  const pitch = Math.atan2(eye - bz, flat) * 180 / Math.PI;
+  pc.setAngle(pitch, 0, heading);
+  return { ok: true, note: 'turned to ' + refName(ref) + ', ' + Math.round(flat) + ' units off, heading ' + Math.round((heading + 360) % 360) + ', pitch ' + Math.round(pitch) };
+}
 // What the game holds for each reference a refs step names (#7480): whether
 // it is disabled, its open state (a door's: 0 none, 1 open, 2 opening, 3
 // closed, 4 closing), whether its 3D is loaded, deleted, locked, its base,
@@ -470,6 +500,26 @@ function readRefs(pc, s) {
       cell: read(function () { const c = ref.getParentCell(); return c ? (c.getFormID() >>> 0).toString(16) : ''; }),
       dist: typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? Math.round(Math.hypot(x - px, y - py, z - pz)) : null
     });
+    // Named nodes of its 3D (#7480: a gate's two leaves, DoorLeft and
+    // DoorRight, against the frame they hang in): whether the node is there,
+    // its scale, and its spot in the world and in its parent, as the game's
+    // own NetImmerse reads them. Only once the 3D is loaded, when there is a
+    // node to read.
+    if (Array.isArray(s.nodes) && rows[rows.length - 1].loaded === true) {
+      const N = sp.NetImmerse;
+      rows[rows.length - 1].nodes = s.nodes.map(function (nm) {
+        const n = String(nm);
+        if (!N) { return { node: n, has: 'no NetImmerse in this platform' }; }
+        const has = read(function () { return N.hasNode(ref, n, false); });
+        if (has !== true) { return { node: n, has: has }; }
+        return {
+          node: n, has: true,
+          scale: read(function () { return Math.round(N.getNodeScale(ref, n, false) * 1000) / 1000; }),
+          world: [round(read(function () { return N.getNodeWorldPositionX(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionY(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionZ(ref, n, false); }))],
+          local: [round(read(function () { return N.getNodeLocalPositionX(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionY(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionZ(ref, n, false); }))]
+        };
+      });
+    }
   }
   let on = '';
   try { const r = sp.Game.getCurrentCrosshairRef(); on = r ? refName(r) : ''; } catch (e) { on = 'threw: ' + e; }
@@ -620,7 +670,7 @@ sp.on('update', function () {
   if (faceAsked && !faceDone) {
     try {
       if (faceAsked === 'driver') { faceDone = faceDriver(faceRef); }
-      else if (faceAsked === 'ref') { faceDone = faceNamedRef(faceRef, faceOut, faceSide); }
+      else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide); }
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
     } catch (e) { faceTry = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
   }
@@ -632,6 +682,9 @@ sp.on('update', function () {
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
       if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
       if (refsAsk && !refsDone && inWorld) { refsDone = readRefs(pc, refsAsk); }
+      if (bonesAsk && inWorld) {
+        try { readBones(pc, bonesAsk, lastUpdateAt); } catch (e) { log('could not read the bones of the creatures around:', e); }
+      }
       if (cropAsk) {
         try { cropRead = readCrop(pc, cropAsk, lastUpdateAt); }
         catch (e) { cropRead = { at: lastUpdateAt, error: String(e) }; }
@@ -662,6 +715,133 @@ function readCrop(pc, ask, now) {
   return { at: now, harvested: ref ? !!ref.isHarvested() : null, crosshair: r ? refName(r) : '',
     onCrop: !!(r && facedCrop && (r.getFormID() >>> 0) === facedCrop),
     count: form ? pc.getItemCount(form) : null };
+}
+
+// The bones of the creatures around the character (#8603). On the 9 Dec Dev
+// playtest a Falmer's skirt went up during a fight in Chillwind Depths. The
+// skirt is Skyrim's own Falmer body, skinned to the eight LoinCloth bones
+// under the pelvis, and the installed skeleton holds those bones, the ragdoll
+// and the mappers exactly as Skyrim's does (read on One, 13 Dec), so what
+// moves the skirt is whatever moves those bones while the game runs. A watch
+// of bones reads, on every update, each named node of every creature of that
+// race in the character's cell against the "from" node: how far above it
+// (up), ahead of it (fwd) and to its right (side), in the creature's own
+// heading. It writes a "bones-event" line, with the creature's animation
+// state and the last animation events the game sent for it, each time a
+// node rises above "above" units under the "from" node or jumps more than
+// "jump" units in one update, a "bones-sample" line for each creature every
+// "every" ms, and one "bones" line a creature at the end with the lowest,
+// highest and mean height of each node. The first "shots" events each ask
+// for a picture, two seconds apart. A measurement: it passes either way.
+const BONE_BOOLS = ['IsAttacking', 'IsPowerAttacking', 'IsStaggering', 'IsRecoiling', 'IsBlocking', 'IsSneaking', 'bInJumpState', 'bAnimationDriven', 'bIsSynced'];
+const BONE_INTS = ['iState', 'iSyncIdleLocomotion'];
+if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'; })) {
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter: function (ctx) {
+        const id = ctx.selfId >>> 0;
+        const name = String(ctx.animEventName || '');
+        if (!name || id === 0x14) { return; }
+        const list = animSeen[id] || (animSeen[id] = []);
+        list.push(Date.now() + ' ' + name);
+        if (list.length > 12) { list.shift(); }
+      },
+      leave: function () { }
+    }, 0, 0xffffffff);
+  } catch (e) { log('could not watch the animation events of creatures:', e); }
+}
+function boneStateOf(pc, ac) {
+  const o = {};
+  const put = function (k, fn) { try { o[k] = fn(); } catch (e) { o[k] = 'threw'; } };
+  BONE_BOOLS.forEach(function (n) { put(n, function () { return ac.getAnimationVariableBool(n) ? 1 : 0; }); });
+  BONE_INTS.forEach(function (n) { put(n, function () { return ac.getAnimationVariableInt(n); }); });
+  put('Speed', function () { return Math.round(ac.getAnimationVariableFloat('Speed')); });
+  put('combat', function () { return ac.isInCombat() ? 1 : 0; });
+  put('drawn', function () { return ac.isWeaponDrawn() ? 1 : 0; });
+  put('dead', function () { return ac.isDead() ? 1 : 0; });
+  put('ai', function () { return ac.isAIEnabled() ? 1 : 0; });
+  put('sit', function () { return ac.getSitState(); });
+  put('scale', function () { return Math.round(ac.getScale() * 100) / 100; });
+  put('dist', function () { return Math.round(ac.getDistance(pc)); });
+  return o;
+}
+function readBones(pc, s, now) {
+  const N = sp.NetImmerse;
+  const cell = pc.getParentCell();
+  if (!N || !cell) { return; }
+  const want = String(s.race || '').toLowerCase();
+  const from = String(s.from || 'NPC Pelvis [Pelv]');
+  const nodes = Array.isArray(s.nodes) ? s.nodes.map(String) : [];
+  const above = Number.isFinite(Number(s.above)) ? Number(s.above) : -10;
+  const jump = Number(s.jump) || 15;
+  const every = Number(s.every) || 1000;
+  const most = Number(s.rows) || 400;
+  const mostSamples = Number(s.samples) || 1200;
+  const shots = Number(s.shots) || 0;
+  const tenth = function (v) { return Math.round(v * 10) / 10; };
+  const hex = function (f) { try { return f ? (f.getFormID() >>> 0).toString(16) : ''; } catch (e) { return ''; } };
+  const count = cell.getNumRefs(62);
+  for (let i = 0; i < count; i++) {
+    const ref = cell.getNthRef(i, 62);
+    const ac = ref ? sp.Actor.from(ref) : null;
+    if (!ac) { continue; }
+    const id = ac.getFormID() >>> 0;
+    if (id === 0x14) { continue; }
+    let seen = bonesSeen[id];
+    if (!seen) {
+      const race = ac.getRace();
+      const raceName = race ? String(race.getName() || '') : '';
+      if (want && raceName.toLowerCase().indexOf(want) < 0) { bonesSeen[id] = { skip: true }; continue; }
+      const base = ac.getBaseObject();
+      seen = bonesSeen[id] = { id: id.toString(16), base: hex(base), name: base ? String(base.getName() || '') : '',
+        race: hex(race), raceName: raceName, frames: 0, nodes: {}, last: {}, over: {}, events: 0, sampledAt: 0 };
+      write({ t: 'bones-actor', label: String(s.label || ''), id: seen.id, base: seen.base, name: seen.name, race: seen.race, raceName: raceName });
+    }
+    if (seen.skip || !ac.is3DLoaded()) { continue; }
+    if (N.hasNode(ac, from, false) !== true) {
+      if (!seen.noFrom) { seen.noFrom = true; write({ t: 'bones-event', label: String(s.label || ''), id: seen.id, note: 'no node ' + from }); }
+      continue;
+    }
+    const fx = N.getNodeWorldPositionX(ac, from, false), fy = N.getNodeWorldPositionY(ac, from, false), fz = N.getNodeWorldPositionZ(ac, from, false);
+    // Papyrus heading: 0 north (+y), turning clockwise.
+    const h = ac.getAngleZ() * Math.PI / 180;
+    const read = {};
+    const rose = [], jumped = [];
+    seen.frames++;
+    nodes.forEach(function (nm) {
+      if (N.hasNode(ac, nm, false) !== true) { read[nm] = null; return; }
+      const dx = N.getNodeWorldPositionX(ac, nm, false) - fx, dy = N.getNodeWorldPositionY(ac, nm, false) - fy;
+      const dz = N.getNodeWorldPositionZ(ac, nm, false) - fz;
+      const r = { up: tenth(dz), fwd: tenth(dx * Math.sin(h) + dy * Math.cos(h)), side: tenth(dx * Math.cos(h) - dy * Math.sin(h)) };
+      read[nm] = r;
+      const k = seen.nodes[nm] || (seen.nodes[nm] = { lo: dz, hi: dz, sum: 0, n: 0 });
+      k.lo = Math.min(k.lo, dz); k.hi = Math.max(k.hi, dz); k.sum += dz; k.n++;
+      const prev = seen.last[nm];
+      const isOver = dz > above;
+      if (isOver && !seen.over[nm]) { rose.push(nm); }
+      seen.over[nm] = isOver;
+      if (prev && Math.abs(r.up - prev.up) > jump) { jumped.push(nm); }
+      seen.last[nm] = r;
+    });
+    if ((rose.length || jumped.length) && bonesState.rows < most) {
+      bonesState.rows++;
+      seen.events++;
+      const row = { t: 'bones-event', label: String(s.label || ''), id: seen.id, rose: rose, jumped: jumped, nodes: read,
+        state: boneStateOf(pc, ac), anims: (animSeen[id] || []).slice() };
+      if (bonesState.shots < shots && now - bonesState.shotAt >= 2000) {
+        bonesState.shots++;
+        bonesState.shotAt = now;
+        row.shot = 'bones-' + seen.id + '-' + bonesState.shots;
+        ask('shot', row.shot);
+      }
+      write(row);
+    }
+    if (now - seen.sampledAt >= every && bonesState.samples < mostSamples) {
+      seen.sampledAt = now;
+      bonesState.samples++;
+      write({ t: 'bones-sample', label: String(s.label || ''), id: seen.id, nodes: read, state: boneStateOf(pc, ac) });
+    }
+  }
 }
 
 // Sitting down and getting up, the character's own only, as results lines:
@@ -710,7 +890,7 @@ let ackReadAt = 0;
 function ask(what, arg) {
   askNo++;
   const row = { t: 'ask', n: askNo, do: what, arg: arg };
-  if (what === 'wheel') { row.i = at; }
+  if (what === 'wheel' || what === 'turn') { row.i = at; }
   write(row);
   return askNo;
 }
@@ -748,11 +928,16 @@ let passed = 0;
 // own "task" results line, passed or failed.
 const failedTasks = [];
 let inventoryKey = null;
-let cameraWheelStart = null;
-let cameraWheelRequest = null;
+let cameraInputStart = null;
+let cameraInputRequest = null;
 
-// #6593: an explicitly opted-in timed wait observes the first wheel attempts.
-// No camera, position, input or control setter is called. Only local run receipts.
+function isCameraInput(step) {
+  return step && ((step.do === 'wheel' && (step.delta === 120 || step.delta === -120)) ||
+    (step.do === 'turn' && (step.delta === 96 || step.delta === -96)));
+}
+
+// Camera traces run only in opted-in steps and write local receipts. This
+// plugin observes game state while the runner delivers requested mouse input.
 // buttonEvent is delivered outside the update/Papyrus context, so its "before"
 // is the last update sample (with its age), not a synchronous camera read.
 if (steps.some(s => s && s.cameraTrace === true)) {
@@ -761,7 +946,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     'TweenMenu', 'Console Native UI Menu', 'Dialogue Menu'];
   let active = null;
   let receipts = 0;
-  let wheelCount = 0;
+  let inputCount = 0;
   let traceUntil = 0;
   function safe(read) { try { return read(); } catch (e) { return null; } }
   function number(value) { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
@@ -801,22 +986,23 @@ if (steps.some(s => s && s.cameraTrace === true)) {
       lookingControls: flag(() => sp.Game.isLookingControlsEnabled()),
       menus: menus.filter(name => !!openMenus[name]) };
   }
-  function record(phase, value, wheel) {
+  function record(phase, value, input) {
     if (receipts >= 64) { return; }
     const row = { t: 'camera-trace', phase: phase, i: active.i, sample: value };
-    if (wheel) {
-      row.wheel = wheel.n;
-      row.direction = wheel.direction;
-      row.eventSource = wheel.platform ? 'platform-request' : 'game-buttonEvent';
-      row.wheelAt = wheel.at;
-      row.beforeSampleAgeMs = Math.max(0, wheel.at - wheel.before.sampledAt);
-      if (wheel.platform) {
-        row.requestedDelta = wheel.direction === 'up' ? 120 : -120;
-        row.platformAccepted = wheel.acknowledged ? wheel.acknowledged.ok : null;
-        row.platformAckAt = wheel.acknowledged ? wheel.acknowledged.at : null;
+    if (input) {
+      row[input.kind] = input.n;
+      row.direction = input.direction;
+      row.eventSource = input.platform ? 'platform-request' : 'game-buttonEvent';
+      row[input.kind + 'At'] = input.at;
+      row.beforeSampleAgeMs = Math.max(0, input.at - input.before.sampledAt);
+      if (input.platform) {
+        row.requestedDelta = input.delta;
+        row.platformAccepted = input.acknowledged ? input.acknowledged.ok : null;
+        row.platformAckAt = input.acknowledged ? input.acknowledged.at : null;
+        if (input.kind === 'turn') { row.gameMouseObserved = input.gameMouseObserved; }
       }
-      if (phase !== 'wheel-before' && phase !== 'wheel-request-before') {
-        const before = wheel.before;
+      if (!phase.endsWith('-before')) {
+        const before = input.before;
         row.sameOwnerEpoch = before.ownerEpoch !== null && before.ownerEpoch === value.ownerEpoch &&
           before.targetWorld === value.targetWorld && before.cell === value.cell && before.world === value.world;
         row.actorDeltaXYZ = before.actorXYZ && value.actorXYZ && before.cell === value.cell && before.world === value.world
@@ -826,23 +1012,35 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     receipts++;
     write(row);
   }
-  cameraWheelStart = function (delta) {
-    if (!active || active.i !== at || Date.now() >= active.until || wheelCount >= 8 || receipts >= 63) { return false; }
-    cameraWheelRequest = { n: ++wheelCount, direction: delta === 120 ? 'up' : 'down', at: Date.now(),
-      before: active.last, platform: true, acknowledged: null, after: false, done: false };
-    active.pending.push(cameraWheelRequest);
-    record('wheel-request-before', cameraWheelRequest.before, cameraWheelRequest);
+  cameraInputStart = function (kind, delta) {
+    if (!active || active.i !== at || Date.now() >= active.until || inputCount >= 8 || receipts >= 63) { return false; }
+    let direction = delta > 0 ? 'right' : 'left';
+    if (kind === 'wheel') { direction = delta > 0 ? 'up' : 'down'; }
+    cameraInputRequest = { kind: kind, n: ++inputCount, direction: direction, delta: delta, at: Date.now(),
+      before: active.last, platform: true, acknowledged: null, after: false, done: false, gameMouseObserved: false };
+    active.pending.push(cameraInputRequest);
+    record(kind + '-request-before', cameraInputRequest.before, cameraInputRequest);
     return true;
   };
   sp.on('buttonEvent', function (e) {
-    if (!active || finished || failing || at !== active.i || Date.now() >= active.until || wheelCount >= 8 ||
+    if (!active || finished || failing || at !== active.i || Date.now() >= active.until || inputCount >= 8 ||
         !e || e.device !== 1 || (e.code !== 8 && e.code !== 9) || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
     // Native ButtonEventData exports the device-local mouse idCode (8/9),
     // not the 256-offset DxScanCode enum (264/265).
-    const wheel = { n: ++wheelCount, direction: e.code === 8 ? 'up' : 'down', at: Date.now(), before: active.last, after: false };
+    const wheel = { kind: 'wheel', n: ++inputCount, direction: e.code === 8 ? 'up' : 'down', at: Date.now(), before: active.last, after: false };
     active.pending.push(wheel);
     record('wheel-before', wheel.before, wheel);
   });
+  if (steps.some(s => s && s.do === 'turn' && s.cameraTrace === true)) {
+    sp.on('mouseMove', function (e) {
+      const turn = cameraInputRequest;
+      if (!active || finished || failing || at !== active.i || Date.now() >= active.until ||
+          !turn || turn.kind !== 'turn' || turn.done || !active.pending.includes(turn)) { return; }
+      if (e && e.device === 1 && Number.isFinite(e.inputX) && e.inputX * turn.delta > 0) {
+        turn.gameMouseObserved = true;
+      }
+    });
+  }
   sp.on('update', function () {
     const now = Date.now();
     if (active && (finished || failing || at !== active.i || now >= active.until || receipts >= 63)) {
@@ -852,8 +1050,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     if (finished || failing) { return; }
     const step = steps[at];
     const timed = step && step.do === 'wait' && step.for === 'time' && Number.isFinite(step.ms) && step.ms > 0;
-    const wheelStep = step && step.do === 'wheel' && (step.delta === 120 || step.delta === -120);
-    if (!active && receipts < 63 && (!traceUntil || now < traceUntil) && !seen.has(at) && step && step.cameraTrace === true && (timed || wheelStep)) {
+    if (!active && receipts < 63 && (!traceUntil || now < traceUntil) && !seen.has(at) && step && step.cameraTrace === true && (timed || isCameraInput(step))) {
       seen.add(at);
       if (!traceUntil) { traceUntil = now + 30000; }
       active = { i: at, until: timed ? Math.min(now + step.ms, traceUntil) : traceUntil, last: sample(), pending: [] };
@@ -863,11 +1060,12 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     const due = active.pending.some(w => (!w.platform || w.acknowledged) && (!w.after || now - (w.acknowledged ? w.acknowledged.at : w.at) >= 250));
     if (!due && now - active.last.sampledAt < 250) { return; }
     const value = sample();
-    for (const wheel of active.pending) {
-      if (wheel.platform && !wheel.acknowledged) { continue; }
-      const since = wheel.acknowledged ? wheel.acknowledged.at : wheel.at;
-      if (!wheel.after) { record(wheel.platform ? 'wheel-ack-after' : 'wheel-after', value, wheel); wheel.after = true; }
-      else if (now - since >= 250) { record(wheel.platform ? 'wheel-ack-settled' : 'wheel-settled', value, wheel); wheel.done = true; }
+    for (const input of active.pending) {
+      if (input.platform && !input.acknowledged) { continue; }
+      const since = input.acknowledged ? input.acknowledged.at : input.at;
+      const phase = input.kind + (input.platform ? '-ack' : '');
+      if (!input.after) { record(phase + '-after', value, input); input.after = true; }
+      else if (now - since >= 250) { record(phase + '-settled', value, input); input.done = true; }
     }
     active.pending = active.pending.filter(w => !w.done);
     if (value.cameraState !== active.last.cameraState) { record('state', value); }
@@ -958,6 +1156,7 @@ function failTask() {
   refsDone = null;
   cropAsk = null;
   cropRead = null;
+  bonesAsk = null;
 }
 function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
@@ -993,26 +1192,27 @@ sp.on('tick', function () {
   const late = now - stepAt > limit;
 
   switch (s.do) {
-    case 'wheel': {
-      if (s.cameraTrace !== true || (s.delta !== 120 && s.delta !== -120)) {
-        fail('a wheel step needs cameraTrace and exactly one signed detent (120 or -120)'); return;
+    case 'wheel':
+    case 'turn': {
+      if (s.cameraTrace !== true || !isCameraInput(s)) {
+        fail('a camera input step needs cameraTrace and one supported signed delta'); return;
       }
-      if (late) { fail('the bounded wheel request or its camera samples did not complete'); return; }
+      if (late) { fail('the camera input request or its samples did not complete'); return; }
       if (!waitingAsk) {
         // The update handler must capture the before sample before Windows
         // receives this request. No game API is called from this tick.
-        if (cameraWheelStart && cameraWheelStart(s.delta)) { waitingAsk = ask('wheel', s.delta); }
+        if (cameraInputStart && cameraInputStart(s.do, s.delta)) { waitingAsk = ask(s.do, s.delta); }
         return;
       }
       const reply = readAck(waitingAsk);
-      if (reply && cameraWheelRequest) {
-        if (!cameraWheelRequest.acknowledged) {
-          cameraWheelRequest.acknowledged = { ok: reply.ok === true, at: now };
+      if (reply && cameraInputRequest) {
+        if (!cameraInputRequest.acknowledged) {
+          cameraInputRequest.acknowledged = { ok: reply.ok === true, at: now };
           return;
         }
-        if (cameraWheelRequest.done) {
-          if (cameraWheelRequest.acknowledged.ok) { pass('Windows accepted one wheel event; camera observations are separate evidence'); }
-          else { fail(String(reply.note || 'Windows did not accept the wheel request')); }
+        if (cameraInputRequest.done) {
+          if (cameraInputRequest.acknowledged.ok) { pass('Windows accepted one mouse event; camera observations are separate evidence'); }
+          else { fail(String(reply.note || 'Windows did not accept the mouse request')); }
         }
       }
       return;
@@ -1198,6 +1398,32 @@ sp.on('tick', function () {
           (read.error ? ', read threw: ' + read.error : ''));
         return;
       }
+      if (s.what === 'bones') {
+        // Creatures' bones (#8603), read on every update for ms; at the end
+        // one line a creature, and the step passes either way.
+        if (!bonesAsk) {
+          bonesAsk = Object.assign({}, s); bonesSeen = {};
+          bonesState = { rows: 0, samples: 0, shots: 0, shotAt: 0 };
+          return;
+        }
+        if (now - stepAt < (Number(s.ms) || 60000)) { return; }
+        bonesAsk = null;
+        const list = Object.keys(bonesSeen).map(function (k) { return bonesSeen[k]; }).filter(function (x) { return !x.skip; });
+        const span = {};
+        list.forEach(function (x) {
+          const per = {};
+          Object.keys(x.nodes).forEach(function (nm) {
+            const k = x.nodes[nm];
+            per[nm] = { lo: Math.round(k.lo * 10) / 10, hi: Math.round(k.hi * 10) / 10, mean: k.n ? Math.round(k.sum / k.n * 10) / 10 : null };
+            span[nm] = Math.max(span[nm] === undefined ? -Infinity : span[nm], per[nm].hi);
+          });
+          write({ t: 'bones', label: String(s.label || ''), id: x.id, base: x.base, name: x.name, raceName: x.raceName, frames: x.frames, events: x.events, nodes: per });
+        });
+        pass((s.label ? s.label + ': ' : '') + list.length + ' ' + (s.race || 'creature') + '(s) watched, ' +
+          bonesState.rows + ' event(s), ' + bonesState.shots + ' picture(s)' +
+          (Object.keys(span).length ? '; highest: ' + Object.keys(span).map(function (nm) { return nm + ' ' + Math.round(span[nm]); }).join(', ') : ''));
+        return;
+      }
       if (now - stepAt < (Number(s.ms) || 1500)) { return; }
       const seen = moves.filter(function (m) { return m.t >= prevAt; });
       let value, did;
@@ -1219,6 +1445,7 @@ sp.on('tick', function () {
       if (!faceAsked) {
         faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null;
         faceOut = Number(s.out) || 0; faceSide = Number(s.side) || 1;
+        faceStay = s.stay === true; faceUp = Number(s.up) || 0;
         faceForms = Array.isArray(s.forms) ? s.forms.map(String) : [];
         if (faceAsked === 'crop') { facedCrop = 0; }
         return;

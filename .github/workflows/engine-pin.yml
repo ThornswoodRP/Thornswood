@@ -14,6 +14,8 @@
 # because nothing in the fork could start a run here; now it looks only when
 # woken (WOKEN, NOT TICKING, below). Each look, the job "look" asks GitHub what the next step is (scripts\release\EnginePin.ps1, Get-EnginePinStep):
 #   pinned, building, no-build, recording: nothing to do this look;
+#   queued: the new revision is recorded while the rolling pull request
+#           waits in the merge queue, which holds its branch steady;
 #   aside: another open pull request moves engine/skymp (a pin made by hand,
 #          or a change that needs the pin with it), so this waits for it;
 #   record: the fork built its head green and nothing recorded it, so this
@@ -24,11 +26,25 @@
 #   red:   engine.yml's run for the head ended red. That is a failure to fix
 #          at its cause, so this run goes red with its link and never starts
 #          engine.yml again for that commit (no re-runs, #5148's rules).
+# And once main pins the fork's head, the source notice (#6464):
+#   notice: THIRD-PARTY.md's "On our servers" names another engine than the
+#          one the Release Main runs was built with, so "make" writes it on
+#          main's head (Update-EngineNotice.ps1) and "push" pushes it;
+#   notice-ready: engine-pin/next already carries that; the pull request is
+#          opened if none is.
+#
+# WHAT MAIN RUNS (#6464). A promotion changes what Main runs without a commit
+# here, and the page's Main line used to be read back from the page, so every
+# pin kept the engine it named last and the notice linked an older release's
+# source. look reads what Main runs from GitHub (EnginePin.ps1,
+# Get-EngineMainRuns: the newest Deployment to Main that ended in success, and
+# records\server-build.json at its commit), every pin writes the line from
+# that, and promote-main.yml starts a look once Main runs a new Release.
 # From a fork merge: the fork's push build (20 to 45 minutes), the
 # record (about 3), the pin (about 4) and the build check (about 5).
 #
-# WOKEN, NOT TICKING (plan part 8, Patrick's yes of 31 Oct 2026). Four
-# things start a look the moment they happen, so a step waits for nothing:
+# WOKEN, NOT TICKING (plan part 8, Patrick's yes of 31 Oct 2026).
+# These events start a look the moment they happen:
 #   - engine.yml's "wake" job, when a record run on main ends, green or red;
 #   - a push to main that moves engine/skymp, so a look that stood aside for
 #     another pin pull request moves on once that one merges;
@@ -36,8 +52,11 @@
 #     (the fork's thornswood-wake-pin.yml, with the one secret the fork
 #     holds: a fine-grained token that may start workflows here and do
 #     nothing else, THORNSWOOD_PIN_WAKE);
-#   - another pull request that moves engine/skymp closed without merging
-#     (engine-pin-aside.yml), so a look that stood aside for it moves on.
+#   - another pull request that moves engine/skymp closed without merging,
+#     or the rolling pin leaves the queue without merging
+#     (engine-pin-aside.yml), so a look that stood aside for it moves on;
+#   - promote-main.yml, once the live server runs the Release it promoted, so
+#     the source notice names the engine Main now runs (#6464).
 # The ten-minute tick went once the fork's wake had run for real (1 Nov
 # 2026, 2:50 AM UTC: the fork's build ended green, this ran 5 seconds later,
 # started engine.yml, and engine.yml's wake started this again). Two things
@@ -58,8 +77,8 @@
 # main commit checked out by look, so a later main push cannot change which
 # shallow checkout verifies the bundle. Push verifies one commit over that
 # base, checks its allowed paths and confirms that base is still on main, then
-# force pushes engine-pin/next and opens or updates the pull
-# request (Open-EnginePinPr.ps1). The pull request is the only way the pin
+# force pushes engine-pin/next when it is not queued and opens or updates
+# the pull request (Open-EnginePinPr.ps1). The pull request is the only way the pin
 # reaches main: Bramble merges it under the merge rule like any other, and
 # the release after every change takes it to dev and then main.
 #
@@ -105,11 +124,14 @@ jobs:
       contents: read
       actions: write
       pull-requests: read
+      deployments: read
     outputs:
       step: ${{ steps.look.outputs.step }}
       head: ${{ steps.look.outputs.head }}
       run: ${{ steps.look.outputs.run }}
       open: ${{ steps.look.outputs.open }}
+      main_engine: ${{ steps.look.outputs.main_engine }}
+      main_release: ${{ steps.look.outputs.main_release }}
       base: ${{ steps.main.outputs.commit }}
     steps:
       - name: Check out main
@@ -134,13 +156,32 @@ jobs:
             return (($out -join "`n") | ConvertFrom-Json)
           }
           $pin = "$(@(git ls-tree HEAD engine/skymp) -split '\s+' | Select-Object -Index 2)".Trim()
-          $s = Get-EnginePinStep $pin $get
+          $isQueued = {
+            param([int]$Number)
+            $query = 'query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){isInMergeQueue}}}'
+            $owner, $repo = $env:GITHUB_REPOSITORY.Split('/')
+            $queued = gh api graphql -f "query=$query" -f "owner=$owner" -f "repo=$repo" -F "number=$Number" --jq .data.repository.pullRequest.isInMergeQueue
+            if ($LASTEXITCODE -ne 0 -or $queued -notin @('true','false')) { throw "GitHub did not report queue status for pull request #$Number" }
+            return $queued -eq 'true'
+          }
+          $s = Get-EnginePinStep $pin $get $isQueued
+          # What Main runs (#6464): a pin writes the page's Main line from it,
+          # and once the pin needs nothing the page is held to it.
+          if ($s.Step -eq 'pin' -or $s.Step -eq 'pinned') {
+            $mr = Get-EngineMainRuns $get
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('main_engine=' + $mr.Engine)
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('main_release=' + $mr.Release)
+            if ($s.Step -eq 'pinned') {
+              $n = Get-EngineNoticeStep (Get-EnginePinMain $PWD.Path) $mr $get
+              $s.Step = $n.Step; $s.Pr = $n.Pr; $s.Why = $s.Why.TrimEnd('.') + '. ' + $n.Why
+            }
+          }
           Write-Host ("{0}: {1}" -f $s.Step, $s.Why)
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ("**{0}**: {1}" -f $s.Step, $s.Why)
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('step=' + $s.Step)
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('head=' + $s.Head)
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('run=' + $s.Run)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('open=' + $(if ($s.Step -eq 'ready' -and -not $s.Pr) { 'yes' } else { '' }))
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('open=' + $(if (($s.Step -eq 'ready' -or $s.Step -eq 'notice-ready') -and -not $s.Pr) { 'yes' } else { '' }))
           if ($s.Step -eq 'red') { Write-Host "::error title=Engine pin::$($s.Why)"; exit 1 }
 
       - name: Record the fork's head
@@ -190,7 +231,7 @@ jobs:
   make:
     name: Make the pin
     needs: look
-    if: needs.look.outputs.step == 'pin'
+    if: needs.look.outputs.step == 'pin' || needs.look.outputs.step == 'notice'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -206,23 +247,33 @@ jobs:
       # The node the front's record names (records\front-build.json,
       # builtWith): webpack's output is held to it byte for byte.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.look.outputs.step == 'pin'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
+      # A pin moves engine/skymp; the source notice (#6464) only writes
+      # THIRD-PARTY.md's Main line, so the pin stays where main has it.
       - name: Move the pin on a local branch
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          STEP: ${{ needs.look.outputs.step }}
           HEAD_COMMIT: ${{ needs.look.outputs.head }}
           ENGINE_RUN: ${{ needs.look.outputs.run }}
+          MAIN_ENGINE: ${{ needs.look.outputs.main_engine }}
+          MAIN_RELEASE: ${{ needs.look.outputs.main_release }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c engine-pin/next
           $t = Join-Path $env:RUNNER_TEMP 'pin-title.txt'
           $b = Join-Path $env:RUNNER_TEMP 'pin-body.md'
-          ./scripts/release/Update-EnginePin.ps1 -Commit $env:HEAD_COMMIT -Run $env:ENGINE_RUN -TitleFile $t -BodyFile $b
+          if ($env:STEP -eq 'notice') {
+            ./scripts/release/Update-EngineNotice.ps1 -MainCommit $env:MAIN_ENGINE -Release $env:MAIN_RELEASE -TitleFile $t -BodyFile $b
+          } else {
+            ./scripts/release/Update-EnginePin.ps1 -Commit $env:HEAD_COMMIT -Run $env:ENGINE_RUN -MainCommit $env:MAIN_ENGINE -TitleFile $t -BodyFile $b
+          }
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $m = Join-Path $env:RUNNER_TEMP 'pin-message.txt'
           [IO.File]::WriteAllText($m, ([IO.File]::ReadAllText($t) + "`n`n" + [IO.File]::ReadAllText($b)))
@@ -325,7 +376,19 @@ jobs:
           # The robot's push and pull request start the pull request checks
           # (build-pr.yml, test-tasks.yml, pr-body.yml) themselves.
           $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push --force origin engine-pin/next:refs/heads/engine-pin/next
-          if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin/next could not be pushed'; exit 1 }
+          $result = @(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push --force origin engine-pin/next:refs/heads/engine-pin/next 2>&1 | ForEach-Object { [string]$_ })
+          $pushCode = $LASTEXITCODE
+          $result | ForEach-Object { Write-Host $_ }
+          if ($pushCode -ne 0) {
+            # The branch may enter the queue between look and this push.
+            # GitHub kept it intact. The merge or dequeue will wake us again.
+            if (($result -match '^remote: error: GH006:') -and
+                ($result -match '^remote: - A pull request for this branch has been added to a merge queue\.')) {
+              Write-Host 'The rolling pin entered the merge queue. Its branch and pull request remain intact.'
+              exit 0
+            }
+            Write-Host '::error::engine-pin/next could not be pushed'
+            exit 1
+          }
           ./scripts/release/Open-EnginePinPr.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

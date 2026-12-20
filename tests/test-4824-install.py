@@ -33,8 +33,9 @@ What this holds:
       * config.json: what was on the disk stays, a blank field in the package
         never wipes a filled one, the package's new fields come in, UTF-8
         with no byte order mark;
-      * the profile folders, applied.txt only when there is none, SOURCE
-        CODE.txt, the licence texts, and licences/ replaced whole (#421, #3099);
+      * the profile folders, SOURCE CODE.txt, the licence texts, and
+        licences/ replaced whole (#421, #3099), and no applied.txt, which
+        nothing reads since #5796 (#7234);
       * the checks at the end: the script extender and the address library
         are [next], a wrong build is [next] for the Downgrade button, a
         missing multiplayer client is a [MISS] that fails the install;
@@ -186,13 +187,13 @@ check('the one process the window starts is a site page, checked first',
       re.search(r'IsSitePage\(url\)\) return;\s*try \{ Process\.Start', win) is not None
       and win.count('Process.Start') == 1)
 check('the window will not close while installing',
-      re.search(r'if \(!installing\) return;.*?e\.Cancel = true;', win, re.S) is not None)
+      re.search(r'if \(!installing\)\s*\{.*?return;.*?e\.Cancel = true;', win, re.S) is not None)
 check('it starts on the drive Skyrim is on, found the way the launcher finds it',
       'Steam.SkyrimPath()' in win and 'InstallPlace.StartRoot(skyrimDrive)' in win)
 check('C:\\Thornswood only when there is no Skyrim', '@"C:\\Thornswood"' in place
       and re.search(r'IsNullOrEmpty\(skyrimDrive\)\) return @"C:\\Thornswood"', place) is not None)
 check('another drive asks once more and does not refuse',
-      'Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
+      'Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
 check('another drive is said in the colour for what will not work', 'colour = "Bad";' in place)
 check('the window holds no colour of its own (#2851)',
       not re.search(r'#[0-9A-Fa-f]{6}\b|Colors\.|Color\.From|Color\.Parse|new SolidColorBrush', win)
@@ -200,15 +201,15 @@ check('the window holds no colour of its own (#2851)',
 check('Install writes what was accepted before the steps run',
       win.find('InstallAgreements.Record(') != -1 and win.find('InstallAgreements.Record(') < win.find('steps.Run()'))
 check('the steps refuse to install with no note of what was accepted',
-      'Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
+      'Thornswood Setup' in place and '{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
-      re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root\);', win) is not None)
-check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
+      re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
+check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Open Show the log to read everything it said. The log is saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
 # The own folder card says what the launcher's Settings says.
 about = 'Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on.'
 settings = [p for p in list((ROOT / 'launcher').glob('*.xaml')) + list((ROOT / 'launcher').rglob('*.axaml')) if about in read(p)]
-check('the own folder card has the words of Settings, Maintenance', about in src.get('InstallWindow.cs', '') and len(settings) > 0)
+check('the own folder card has the words of Settings, Maintenance', 'InstallPlace.SayOwnGame' in win and 'The launcher makes' in place and len(settings) > 0)
 check('the tick box says what Settings says', 'Give Thornswood a Skyrim folder of its own' in win)
 check('the own folder box starts ticked (Patrick, 12 Nov)',
       re.search(r'chkOwn = Box\("Give Thornswood a Skyrim folder of its own"[^;]*;\s*chkOwn\.IsChecked = true;', win) is not None)
@@ -231,16 +232,18 @@ check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askY
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
       all(w in sky for w in ['Skyrim is still running (', 'Yes ends it', 'No stops the install and changes nothing']))
-check('the question is a Yes or No box on the window', 'Ask.YesNo(q, Title_, Ask.Icon.Warning)' in win)
+check('the question is a Yes or No box with action labels on the window', 'Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
 check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugger|Debugger\.IsAttached', allcode))
 
 # A copy that fails stops, naming both folders (#2201).
 check('a file that will not copy stops the install, naming both',
       re.search(r'throw CopyFailed\(from, dest, e\)', steps) is not None
       and re.search(r'Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
-check('a hard-linked name in a made folder comes off before the copy (#1233)',
-      steps.find('RemoveSharedNames(payload, files, gameDir)') != -1
-      and steps.find('RemoveSharedNames(payload, files, gameDir)') < steps.find('CopyPayload(payload, files, gameDir)'))
+check('a hard-linked name in a made folder is replaced only once every new copy is whole (#1233, #5598)',
+      'RemoveSharedNames' not in steps
+      and re.search(r'if \(owned == null\) PublishStaged\(staged, files, to\);\s*else DropOldPayload\(\);', steps) is not None
+      and re.search(r'File\.Move\(from, dest, true\)', steps) is not None
+      and steps.find('DropOldPayload();') > steps.find('CopyPayload(payload, files, gameDir)'))
 
 # ---------------------------------------------------------------- the runner
 DRIVER = r'''
@@ -265,7 +268,12 @@ static class Driver
                 var c = new InstallChoice { Root = a[1], Package = a[2], SteamRoot = a[3], SteamGame = a[4], MakeOwnGame = a[5] == "1", VortexGame = a[6] };
                 var lines = new List<string>();
                 double last = -2;
-                var s = new InstallSteps(c, lines.Add, f => last = f, q => true);
+                var s = new InstallSteps(c, lines.Add, f =>
+                {
+                    last = f;
+                    // Make a later package file disappear after copying starts.
+                    if (a.Length > 7 && f > 0.05 && f < 0.90) File.Delete(a[7]);
+                }, q => true);
                 try { s.Run(); w.WriteNull("stop"); }
                 catch (InstallStop e) { w.WriteString("stop", e.Message); }
                 w.WriteNumber("bad", s.Bad);
@@ -312,9 +320,14 @@ static class Driver
 
 namespace Thornswood
 {
-    // Config.cs reaches these two only to log a failure and to lock the file
-    // down on Windows; neither decides what a config.json says.
-    static class Swallow { public static void Note(string where, Exception e) { } }
+    // Config.cs reaches these two only to log (a failure, or a collection
+    // address it put back, #4729) and to lock the file down on Windows;
+    // neither decides what a config.json says.
+    static class Swallow
+    {
+        public static void Note(string where, Exception e) { }
+        public static void Say(string where, string why) { }
+    }
     static class Secrets { public static void LockDown(string path) { } }
 }
 '''
@@ -414,7 +427,6 @@ else:
                 write(pkg / 'Game' / 'Data' / 'SKSE' / 'Plugins' / 'MpClientPlugin.dll', 'client')
             write(pkg / 'Game' / 'Data' / 'Thornswood.esp', 'this build')
             write(pkg / 'Game' / 'Data' / 'Platform' / 'UI' / 'build.js', 'front')
-            write(pkg / 'applied.txt', 'pack-1\npack-2\n\n')
             write(pkg / 'SOURCE CODE.txt', 'where the source is')
             write(pkg / 'GPL-3.0.txt', 'gpl')
             write(pkg / 'licences' / 'lib-a.txt', 'a')
@@ -464,7 +476,7 @@ else:
               cfg.get('Theme') == 'Forge' and cfg.get('ServerAddress') == 'thornswood.net' and cfg.get('Channel') == 'dev')
         check('config.json: UTF-8 with no byte order mark', not cfg_raw.startswith(b'\xef\xbb\xbf'))
         check('the profile folders are made', all((root / 'Profile' / d).is_dir() for d in ['MyGames', 'LocalAppData', 'Default', 'MyGames/Saves']))
-        check('applied.txt is laid down and counted', (root / 'Profile' / 'applied.txt').exists() and '  2 updates marked as already in this build' in r['lines'])
+        check('no applied.txt is laid down (#7234)', not (root / 'Profile' / 'applied.txt').exists() and not any('updates marked' in l for l in r['lines']))
         check('SOURCE CODE.txt and the licence texts go into the install folder',
               (root / 'SOURCE CODE.txt').exists() and (root / 'GPL-3.0.txt').exists() and (root / 'licences' / 'lib-a.txt').exists())
         check('licences/ is replaced whole', not (root / 'licences' / 'old-lib.txt').exists())
@@ -482,7 +494,7 @@ else:
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
               'Installed.' in r['lines']
-              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in the launcher:',
+              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in Thornswood:',
                                     '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
                                     '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
                                     '  3. Press Connect Discord at the bottom of the left sidebar.',
@@ -494,10 +506,9 @@ else:
         check('each step is headed as the script headed it',
               all(h in r['lines'] for h in ['Finding Skyrim', 'The base game', 'Installing the mods', 'Settings', 'Checking']))
 
-        # -- a second run keeps applied.txt as it is
-        (root / 'Profile' / 'applied.txt').write_text('real record\n')
+        # -- a second run over the same install goes through
         r2 = run('install', root, pkg, steam, game, '0', '')
-        check('a second run leaves the real applied.txt as it is', (root / 'Profile' / 'applied.txt').read_text() == 'real record\n' and r2['stop'] is None)
+        check('a second run over the same install goes through', r2['stop'] is None)
 
         # -- own folder chosen: Profile/Payload, nothing into the Steam copy
         root, pkg, steam, game = fixture('own')
@@ -541,6 +552,50 @@ else:
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
                   '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
+        # -- replace two linked names in a made folder, with and without a copy error
+        def linked_replacement(name):
+            root, pkg, steam, game = fixture(name, made=True)
+            vortex = root.parent / 'Vortex'
+            steam_file = game / 'Data' / 'Steam.fixture'
+            vortex_file = vortex / 'Vortex.fixture'
+            write(steam_file, 'original Steam bytes')
+            write(vortex_file, 'original Vortex bytes')
+            own_data = root / 'Game' / 'Data'
+            os.link(steam_file, own_data / 'A.fixture')
+            os.link(vortex_file, own_data / 'B.fixture')
+            write(pkg / 'Game' / 'Data' / 'A.fixture', 'new first file')
+            write(pkg / 'Game' / 'Data' / 'B.fixture', 'new second file')
+            write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
+            return root, pkg, steam, game, vortex, steam_file, vortex_file, own_data
+
+        # Its own names, so the checks after it keep the folders they set up.
+        def linked_cases():
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-fails')
+            before = tree(root)
+            external = (tree(steam), tree(vortex))
+            later = pkg / 'Game' / 'Data' / 'B.fixture'
+            r = run('install', root, pkg, steam, game, '0', '', later)
+            check('failed later copy stops without reporting success', not later.exists() and r['stop'] is not None
+                  and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
+            check('failed later copy leaves the whole install and both links intact', tree(root) == before
+                  and os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and os.path.samefile(vortex_file, own_data / 'B.fixture'))
+            check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
+
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-succeeds')
+            external = (tree(steam), tree(vortex))
+            r = run('install', root, pkg, steam, game, '0', '')
+            installed = tree(own_data)
+            check('successful replacement puts both new files in the made folder', r['stop'] is None
+                  and installed.get('A.fixture') == b'new first file'
+                  and installed.get('B.fixture') == b'new second file'
+                  and not (root / 'Profile' / 'Payload').exists())
+            check('successful replacement leaves both sources unchanged and breaks only the destination links',
+                  (tree(steam), tree(vortex)) == external
+                  and (own_data / 'A.fixture').is_file() and not os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and (own_data / 'B.fixture').is_file() and not os.path.samefile(vortex_file, own_data / 'B.fixture'))
+        linked_cases()
+
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
         r = run('install', root, pkg, steam, game, '0', '')
@@ -559,16 +614,16 @@ else:
         # -- no Steam copy
         root, pkg, steam, game = fixture('nosteam')
         r = run('install', root, pkg, '', '', '0', '')
-        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC.')
+        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC. Install Steam and Skyrim Special Edition in it, then run this again.')
         r = run('install', root, pkg, steam, '', '0', '')
-        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it first.')
+        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it in Steam, then run this again.')
 
         # -- a missing client fails the install with a screenshot line
         root, pkg, steam, game = fixture('nomp', mp=False)
         r = run('install', root, pkg, steam, game, '0', '')
         check('a missing multiplayer client is a [MISS] that fails it',
               r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Discord.' in r['lines'])
+              and '1 check failed. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).' in r['lines'])
 
         # -- the agreements
         a = run('agree')

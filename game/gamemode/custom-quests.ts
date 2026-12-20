@@ -79,13 +79,48 @@
   var expandedRows=typeof MERCHANT_TRADING!=='undefined' && typeof MERCHANT_TRADING.expandedScenes==='function' ?
     MERCHANT_TRADING.expandedScenes() : [];
   SCENE=SCENE.concat(expandedRows.map(function(source){
+    const standing=source.gate.half || source.gate.school || source.gate.profession;
     return {expanded:true,sourceHash:source.sourceHash,id:source.id,kind:'kill',count:source.count,
       name:source.tier.charAt(0).toUpperCase()+source.tier.slice(1)+': '+source.name,
       who:source.gate.rank.charAt(0).toUpperCase()+source.gate.rank.slice(1)+' '+
-        source.gate.profession.charAt(0).toUpperCase()+source.gate.profession.slice(1),gate:source.gate,
+        standing.charAt(0).toUpperCase()+standing.slice(1),gate:source.gate,
       check:source.text+' New guild jobs share a 150-gold daily payment limit, with up to three open jobs.',
       gold:source.rewardGold,hours:source.cooldownHours,merchantRef:source.merchant.reference,role:source.merchant.role};
   }));
+  const bakeryOrder = {
+    id: 'q-whiterun-novice-dumplings',
+    kind: 'bakery',
+    name: 'Dumplings for the Bannered Mare',
+    who: 'Novice Confectioner',
+    check: 'Hulda supplies two Red Apples, two Sacks of Flour, and two Butter. Use the Bannered Mare oven to bake two Apple Dumplings. Bring back your two practice portions. Hulda accepts burnt portions too.',
+    gate: {profession: 'cook', half: 'confectioner', rank: 'novice'},
+    role: 'Cook',
+    merchantRef: '1a66e:Skyrim.esm',
+    recipe: '117f9:HearthFires.esm',
+    goods: [
+      {item: '64b2e:Skyrim.esm', count: 2},
+      {item: '3538:HearthFires.esm', count: 2},
+      {item: '353c:HearthFires.esm', count: 2}
+    ],
+    product: '3533:HearthFires.esm',
+    oven: '35:GourmetTables.esp',
+    count: 2,
+    hours: 24,
+    gold: 15
+  };
+  SCENE.push(bakeryOrder);
+  const lessons = [
+    {id:'q-novice-blightbrewer-first-tastes', kind:'lesson', name:'First tastes for a Blightbrewer',
+      gate:{profession:'alchemist',half:'blightbrewer',rank:'novice'}, who:'Novice Blightbrewer',
+      role:'Alchemist', merchantRef:'1a66d:Skyrim.esm', place:"Arcadia's Cauldron in Whiterun", gold:15,
+      check:'Eat one Red Mountain Flower and one Nightshade to learn their tastes. Return to Arcadia when both are in your alchemy journal.',
+      ingredients:['77e1d:Skyrim.esm','2f44c:Skyrim.esm']},
+    {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
+      gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
+      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+  ];
+  SCENE=SCENE.concat(lessons);
   var byId = {};
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
   var LEGACY_TRADE = {longfin:'Alchemist',pearl:'Enchanter',ebony:'Smith',gem:'Enchanter',stalhrim:'Smith',heartstone:'Smith',
@@ -117,6 +152,52 @@
     var kills = deps.killContracts;
     var budget=typeof MERCHANT_TRADING!=='undefined' ? MERCHANT_TRADING.sceneBudget : null;
     if(expandedRows.length && !budget)throw new Error('Expanded scene reward authority is unavailable.');
+    var rules=deps.questRules || {leaveSeconds:0,pay:{},revision:0};
+    function payBounds(row) { return row.expanded ? [10,150] : [0,100000]; }
+    function validPay(row, gold) {
+      var bounds=payBounds(row);
+      return Number.isSafeInteger(gold) && gold>=bounds[0] && gold<=bounds[1];
+    }
+    function payFor(row,open) {
+      var rule=rules.pay[row.id];
+      if(!open)return rule ? rule.gold : row.gold;
+      var revision=Number.isSafeInteger(open.payRevision)?open.payRevision:0;
+      if(rule && rule.liveRevision>revision)return rule.liveGold;
+      var saved=row.expanded ? open.terms && open.terms.gold : open.rewardGold;
+      return saved===undefined ? row.gold : saved;
+    }
+    function staffSettings() {
+      return {leaveSeconds:rules.leaveSeconds,rows:SCENE.filter(row=>row.kind==='kill').map(function(row){
+        var rule=rules.pay[row.id], bounds=payBounds(row);
+        return {id:row.id,name:row.name,gold:payFor(row,null),mode:rule&&rule.mode||'new',min:bounds[0],max:bounds[1]};
+      })};
+    }
+    function changeSettings(words) {
+      if(!deps.writeQuestRules || rules.error)return {ok:false,why:'Quest settings storage is unavailable.'};
+      var next=JSON.parse(JSON.stringify(rules));
+      if(words[0]==='leave' && words.length===2 && /^\d+$/.test(words[1])) {
+        var seconds=Number(words[1]);
+        if(!Number.isSafeInteger(seconds)||seconds<0||seconds>604800)return {ok:false,why:'Choose a wait from 0 to 604800 seconds.'};
+        next.leaveSeconds=seconds;
+      } else if(words[0]==='pay' && words.length===4 && /^\d+$/.test(words[2]) && ['new','live'].includes(words[3])) {
+        var row=byId[words[1]], gold=Number(words[2]);
+        if(!row||row.kind!=='kill'||!validPay(row,gold))return {ok:false,why:'Choose a valid kill job and reward within its limits.'};
+        if(next.revision===Number.MAX_SAFE_INTEGER)return {ok:false,why:'The quest settings revision is exhausted.'};
+        var previous=next.pay[row.id]||{}, revision=++next.revision;
+        next.pay[row.id]={gold:gold,mode:words[3],liveRevision:words[3]==='live'?revision:previous.liveRevision||0,
+          liveGold:words[3]==='live'?gold:previous.liveGold===undefined?row.gold:previous.liveGold};
+      } else return {ok:false,why:'Use /questsettings leave <seconds> or /questsettings pay <quest-id> <gold> <new|live>.'};
+      if(!deps.writeQuestRules(next))return {ok:false,why:'Quest settings could not be saved.'};
+      rules=next;
+      return {ok:true};
+    }
+    function leaveWait(b,id) {
+      var until=deps.now()+rules.leaveSeconds*1000;
+      if(rules.leaveSeconds>0 && Number.isSafeInteger(until)) {
+        b.cool[id]=Math.max(b.cool[id]||0,until);
+        b.leftUntil[id]=b.cool[id];
+      }
+    }
     function traderFor(row,ref,recovery) {
       if(row.id==='mammoth'||row.id==='orchard')return active && typeof deps.traderRole==='function' && deps.traderRole(ref)==='Cook' && descOf(ref)===LEGACY_OFFER_REF[row.id];
       var retrieval=retrievalByQuest[row.id];
@@ -125,6 +206,8 @@
         var desc=descOf(ref);
         return desc===retrieval.merchant || recovery===true && desc===retrieval.destination;
       }
+      if ((row.kind==='bakery' || row.kind==='lesson'))return active && typeof deps.traderRole==='function' &&
+        deps.traderRole(ref)===row.role && descOf(ref)===row.merchantRef;
       if (typeof deps.traderRole!=='function') return !row.expanded;
       var role=deps.traderRole(ref);
       if(row.expanded)return active && typeof row.role==='string' && row.role.length>0 &&
@@ -136,8 +219,8 @@
       if(typeof deps.traderRole!=='function')return undefined;
       return typeof deps.traderAdmission==='function' ? deps.traderAdmission(actor,ref) || null : null;
     }
-    function admitted(guard) {
-      return guard===undefined || typeof guard==='function' && guard()===true;
+    function admitted(check) {
+      return check===undefined || typeof check==='function' && check()===true;
     }
     /*
       WHAT EACH PERSON HOLDS IS ON THE CHARACTER (#1621), not in a map here.
@@ -205,8 +288,8 @@
     }
     // A saved quest record read into the working view, or null when it is not one.
     function recordOf(actor, raw, owner) {
-      var out = { open: {}, cool: {}, owner:owner, expected: raw === undefined ? null : raw,
-        before: {open: {}, cool: {}} };
+      var out = { open: {}, cool: {}, lessons: {}, leftUntil:{}, owner:owner, expected: raw === undefined ? null : raw,
+        before: {open: {}, cool: {}, lessons: {}, leftUntil:{}} };
       if (raw === undefined || raw === null) return out;
       if (typeof raw !== 'object' || Array.isArray(raw) || raw.v !== 1 ||
           ['open','cool'].some(function(key){return own(raw,key) &&
@@ -218,7 +301,7 @@
       Object.keys(open).forEach(function (id) {
         var o = open[id];
         if(id==='mammoth') {out.open[id]=JSON.parse(JSON.stringify(o));return;}
-        if (own(byId,id) && byId[id].kind==='kill') {
+        if (own(byId,id) && ['kill','bakery'].includes(byId[id].kind)) {
           out.open[id]=JSON.parse(JSON.stringify(o));
           return;
         }
@@ -237,10 +320,24 @@
         var until = whole(cool[id]);
         if (until > t) out.cool[id] = until;
       });
-      out.before = JSON.parse(JSON.stringify({open: out.open, cool: out.cool}));
+      if(own(raw,'lessons')) {
+        if(!raw.lessons || typeof raw.lessons!=='object' || Array.isArray(raw.lessons))out.lessons=null;
+        else for(const lesson of lessons) {
+          const id=lesson.id;
+          if(own(raw.lessons,id))out.lessons[id]=raw.lessons[id]===true;
+        }
+      }
+      if(raw.leftUntil && typeof raw.leftUntil==='object')Object.keys(out.cool).forEach(function(id){
+        if(raw.leftUntil[id]===out.cool[id])out.leftUntil[id]=out.cool[id];
+      });
+      out.before = JSON.parse(JSON.stringify({open: out.open, cool: out.cool, lessons:out.lessons,leftUntil:out.leftUntil}));
       if(own(raw,'sceneBudget')) {
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
+      }
+      if (own(raw, 'folgunthurIvoryClaw')) {
+        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
       }
       return out;
     }
@@ -256,18 +353,22 @@
       for this one, which leaves it alone. A record of theirs that does not
       read refuses the job, the same as this character's own would.
     */
-    function othersOf(actor) {
-      var out = {open: {}, cool: {}, gold: 0, count: 0};
+    function othersOf(actor, requireKin) {
+      var out = {open: {}, cool: {}, lessons: {}, leftUntil:{}, gold: 0, count: 0};
       var kin = null;
       try { kin = typeof deps.kin === 'function' ? deps.kin(actor) : null; } catch (e) { return null; }
-      if (!Array.isArray(kin)) return out;
+      if (!Array.isArray(kin)) return requireKin ? null : out;
+      out.account=true;
       for (var i = 0; i < kin.length; i++) {
         var raw;
         try { raw = deps.load(kin[i]); } catch (e) { note('could not read the quests of', kin[i] + ':', e); return null; }
         var o = recordOf(kin[i], raw, null);
         if (!o) return null;
+        if(!o.lessons)out.account=false;
+        else Object.assign(out.lessons,Object.fromEntries(Object.entries(o.lessons).filter(([,done])=>done)));
         Object.keys(o.open).forEach(function (k) { out.open[k] = true; });
         Object.keys(o.cool).forEach(function (k) { if (o.cool[k] > (out.cool[k] || 0)) out.cool[k] = o.cool[k]; });
+        Object.keys(o.leftUntil).forEach(function(k){out.leftUntil[k]=Math.max(out.leftUntil[k]||0,o.leftUntil[k]);});
         if (o.sceneBudget !== undefined && budget) {
           var v = budget.inspect(o.sceneBudget, deps.now());
           if (!v.ok) return null;
@@ -276,6 +377,12 @@
         }
       }
       return out;
+    }
+
+    function lessonAvailable(actor,id,held,accepting) {
+      const others=othersOf(actor);
+      return !!(held.before.lessons && others && others.account && !held.before.lessons[id] &&
+        !others.lessons[id] && (!accepting || !own(others.open,id)));
     }
     // When this job opens again for the person: the latest wait on any of their characters.
     function waitOf(b, others, id) {
@@ -301,8 +408,8 @@
     function keep(actor, b, changes, eligible, abandoned) {
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
-        var after={open:b.open,cool:b.cool};
-        ['killHistory','killUncertain','sceneBudget'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -326,7 +433,7 @@
     function sceneTerms(row,b) {
       var entry=b.open[row.id],terms=entry && entry.terms;
       if(!row.expanded || !budget || b.sceneBudget===undefined || !budget.inspect(b.sceneBudget,deps.now()).ok ||
-          !terms || terms.hash!==row.sourceHash || terms.gold!==row.gold || terms.hours!==row.hours ||
+          !terms || terms.hash!==row.sourceHash || !validPay(row,terms.gold) || terms.hours!==row.hours ||
           terms.merchant!==row.merchantRef || terms.role!==row.role)return false;
       var held=b.sceneBudget.held[row.id];
       return !!held && held.token===terms.token && held.gold===terms.gold;
@@ -385,14 +492,19 @@
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
       if (own(b.open,id)) return { ok: false, why: 'open' };
-      var others = othersOf(actor);
+      var others = othersOf(actor,row.kind==='bakery');
       if (!others) return { ok: false, why: 'unread' };
       if (own(others.open,id)) return { ok: false, why: 'open' };
+      if(row.kind==='lesson') {
+        if(!others.account || !b.lessons)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+      }
       var left=waitOf(b,others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
       var gate = qualify(actor, row, b);
       if (!gate.ok) return gate;
-      var eligible=function(){return traderFor(row,opts && opts.traderRef) && qualify(actor,row,b,true).ok;};
+      var eligible=function(){return traderFor(row,opts && opts.traderRef) &&
+        (row.kind!=='lesson' || lessonAvailable(actor,id,b,true)) && qualify(actor,row,b,true).ok;};
       if (row.kind==='kill') {
         if(!kills)return {ok:false,why:'unbound'};
         if(typeof deps.traderRole==='function') {
@@ -401,18 +513,30 @@
         }
         var accepted=kills.take(b,id);
         if(!accepted.ok)return accepted;
+        var gold=payFor(row,null);
+        if(rules.pay[id]) { b.open[id].rewardGold=gold; b.open[id].payRevision=rules.revision; }
         if(row.expanded) {
           var mine=budget.inspect(b.sceneBudget,deps.now());
           if(!mine.ok)return mine;
           if(mine.openCount+others.count>=3)return {ok:false,why:'open-limit'};
-          if(mine.availableGold-others.gold<row.gold)return {ok:false,why:'allowance'};
-          var reserved=budget.reserve(b.sceneBudget,id,row.gold,deps.now());
+          if(mine.availableGold-others.gold<gold)return {ok:false,why:'allowance'};
+          var reserved=budget.reserve(b.sceneBudget,id,gold,deps.now());
           if(!reserved.ok)return reserved;
           b.sceneBudget=reserved.next;
-          b.open[id].terms={hash:row.sourceHash,gold:row.gold,hours:row.hours,
+          b.open[id].terms={hash:row.sourceHash,gold:gold,hours:row.hours,
             merchant:row.merchantRef,role:row.role,token:reserved.token};
         }
         return keep(actor,b,[],eligible) ? {ok:true} : {ok:false,why:'unwritten'};
+      }
+      if (row.kind==='bakery') {
+        const accepted=deps.now();
+        const nextOrder=accepted+row.hours*HOUR;
+        if(!Number.isSafeInteger(nextOrder) || accepted<=0)return {ok:false,why:'unwritten'};
+        b.open[id]={token:accepted};
+        // Reserve the supply interval in the same write that issues ingredients.
+        // Finishing or leaving can never collect a second kit during that interval.
+        b.cool[id]=nextOrder;
+        return keep(actor,b,row.goods,eligible) ? {ok:true} : {ok:false,why:'unwritten'};
       }
       if (row.gems) {
         var gem = opts && opts.gem;
@@ -604,6 +728,20 @@
       }, { tool: pick, alive: function(){return active && (!deps.available || deps.available()) && deps.identity(actor) === original;} });
       return '';
     }
+    function bakeryDelivery(actor,row) {
+      let remaining=row.count;
+      const changes=[];
+      // Plain, burnt, then fine, so a player can keep their best portions.
+      for(const item of deps.bakeryPortions) {
+        const count=Math.min(remaining,deps.countGoods(actor,item));
+        if(count>0)changes.push({item,count:-count});
+        remaining-=count;
+      }
+      return remaining===0 ? changes : null;
+    }
+    function bakeryToken(open) {
+      return open && Number.isSafeInteger(open.token) && open.token>0 ? open.token : null;
+    }
     function walkAway(actor, id, held, token) {
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -624,16 +762,30 @@
           var left=kills && kills.abandon(b,id);
           if(!left || !left.ok)return left || {ok:false,why:'unbound'};
         }
+        leaveWait(b,id);
         return keep(actor,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
       }
       if (own(byId,id) && byId[id].kind==='kill') {
         if(!kills)return {ok:false,why:'unbound'};
         var left=kills.abandon(b,id);
         if(!left.ok)return left;
+        leaveWait(b,id);
         return keep(actor,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
       }
       var open = b.open[id];
       if (!open) return { ok: false, why: 'none' };
+      if(byId[id].kind==='bakery') {
+        const current=bakeryToken(open);
+        if(current===null || token!=='@'+current)return {ok:false,why:'session'};
+        delete b.open[id];
+        leaveWait(b,id);
+        return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
+      }
+      if(byId[id].kind==='lesson') {
+        delete b.open[id];
+        leaveWait(b,id);
+        return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
+      }
       var hours=byId[id] && byId[id].hours, now=deps.now(), until=now+hours*3600000;
       // Use only this work's existing normal duration. A partial collection
       // with unavailable terms must fail closed inside the locked snapshot.
@@ -644,10 +796,12 @@
         if(!bundle || !bundle.ok)return {ok:false,why:'unavailable'};
         var changes=bundle.changes.map(function(change){return Object.assign({},change,{upTo:true});});
         delete b.open[id];
+        leaveWait(b,id);
         return keep(actor,b,changes,undefined,changes.length?abandoned:undefined) ? {ok:true} : {ok:false,why:'unwritten'};
       }
       var changes = open.drawn > 0 ? [{item: open.itemDesc, count: -open.drawn, upTo: true}] : [];
       delete b.open[id];
+      leaveWait(b,id);
       if (!keep(actor, b, changes, undefined, changes.length?abandoned:undefined)) return { ok: false, why: 'unwritten' };
       return { ok: true };
     }
@@ -679,8 +833,35 @@
       if (!row || !open) return { ok: false, why: 'none' };
       if (!traderFor(row,traderRef,true)) return {ok:false,why:'role'};
       if(row.expanded && !sceneActionCurrent(row,b,token))return {ok:false,why:'session'};
+      if (row.kind==='bakery') {
+        const current=bakeryToken(open);
+        if(current===null || token!=='@'+current)return {ok:false,why:'session'};
+        const gate=qualify(actor,row,b);
+        if(!gate.ok)return gate;
+        const changes=bakeryDelivery(actor,row);
+        if(!changes)return {ok:false,why:'goods-short'};
+        changes.push({item:GOLD_DESC,count:row.gold});
+        delete b.open[id];
+        const eligible=function(){return traderFor(row,traderRef) && qualify(actor,row,b,true).ok;};
+        return keep(actor,b,changes,eligible) ? {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+      }
+      if(row.kind==='lesson') {
+        const others=othersOf(actor);
+        if(!others || !others.account || !b.lessons)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        const gate=qualify(actor,row,b);
+        if(!gate.ok)return gate;
+        if(!deps.lessonDone(actor,row))return {ok:false,why:'lesson-progress'};
+        const eligible=function(){
+          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && deps.lessonDone(actor,row) && qualify(actor,row,b,true).ok;
+        };
+        delete b.open[id];
+        b.lessons[id]=true;
+        return keep(actor,b,[{item:GOLD_DESC,count:row.gold}],eligible) ?
+          {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+      }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
-      var changes = [];
+      var changes = [], reward=row.gold;
       if (id==='mammoth') {
         var returned=huntBundles && huntBundles.mammothReturn(open);
         if(!returned || !returned.ok)return {ok:false,why:'short'};
@@ -704,19 +885,29 @@
         if(!source)return {ok:false,why:'unbound'};
         if(!deps.traderHold || deps.traderHold(traderRef)!==source.hold)return {ok:false,why:'hold'};
         if(!kills.ready(b,id)) return { ok: false, why: 'short' };
+        reward=payFor(row,open);
+        if(!validPay(row,reward))return {ok:false,why:'recovery'};
         if(row.expanded) {
           if(!sceneTerms(row,b))return {ok:false,why:'recovery'};
+          if(reward!==open.terms.gold) {
+            var others=othersOf(actor), mine=budget.inspect(b.sceneBudget,deps.now());
+            if(!others || !mine.ok || mine.availableGold-others.gold+open.terms.gold<reward)return {ok:false,why:'allowance'};
+            var adjusted=budget.resize(b.sceneBudget,id,open.terms.token,reward,deps.now());
+            if(!adjusted.ok)return adjusted;
+            b.sceneBudget=adjusted.next;
+          }
           var paid=budget.complete(b.sceneBudget,id,open.terms.token,deps.now());
-          if(!paid.ok || paid.gold!==open.terms.gold)return {ok:false,why:'recovery'};
+          if(!paid.ok || paid.gold!==reward)return {ok:false,why:'recovery'};
           b.sceneBudget=paid.next;
-          changes.push({item:GOLD_DESC,count:open.terms.gold});
-        } else changes.push({item: GOLD_DESC, count: row.gold});
+          changes.push({item:GOLD_DESC,count:reward});
+        } else if(reward>0)changes.push({item: GOLD_DESC, count: reward});
       }
       delete b.open[id];
       b.cool[id] = deps.now() + (row.expanded ? open.terms.hours : row.hours) * HOUR;
+      delete b.leftUntil[id];
       var eligible=retrieval ? function(){return traderFor(row,traderRef,true) && descOf(traderRef)===retrieval.destination && qualify(actor,row,b,true).ok;} : (id==='mammoth'||id==='orchard') ? function(){return traderFor(row,traderRef,true) && qualify(actor,row,b,true).ok;} : undefined;
       if (!keep(actor, b, changes,eligible)) return { ok: false, why: 'unwritten' };
-      return { ok: true, gold: row.scarce ? 0 : row.gold };
+      return { ok: true, gold: row.scarce ? 0 : reward };
     }
     function noteKill(killer, victim) {
       var b = questsOf(killer);
@@ -726,15 +917,15 @@
       if(!credited.ok)return credited;
       return keep(killer,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
     }
-    function noteContainer(actor, ref, cell, held) {
+    function noteContainer(actor, ref, cell, held, allowStorage) {
       var selected=retrievalRows.find(function(source){return source.reference===descOf(ref);});
       if(selected) {
         if(!active || !deps.retrievalSources)return 'This retrieval source is unavailable for now.';
         held=held || questsOf(actor);
         if(!held)return UNREAD;
         var row=byId[selected.quest],open=held.open[selected.quest];
-        if(!open)return 'Take this retrieval work from its appointed specialist first.';
-        if(open.drawn)return 'You already have this quest item.';
+        if(!open)return allowStorage ? null : 'Take this retrieval work from its appointed specialist first.';
+        if(open.drawn)return allowStorage ? null : 'You already have this quest item.';
         var eligible=function(atCommit){return deps.retrievalSources.verify(actor,ref) && qualify(actor,row,held,atCommit).ok;};
         if(!eligible(false))return 'This retrieval needs a closer approach to its original source.';
         open.drawn=1;open.itemDesc=selected.item;
@@ -781,7 +972,73 @@
       return !!place && !!(row.gems ? place.cells && row.gems.every(function(gem){return !!place.cells[gem];}) : place.cell);
     }
     function boundOffer(row) {
+      if(row.kind==='bakery')return deps.bakeryReady===true && Array.isArray(deps.bakeryPortions) && typeof deps.countGoods==='function';
+      if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
+    }
+    function markerFor(actor,row,open,source,retrieval) {
+      if(!open)return null;
+      var known={longfin:deps.longfinSources,pearl:deps.fishingSources,crimson:deps.harvestSources,
+        geode:deps.geodeSources,orchard:deps.orchardSources,mammoth:deps.mammothSources};
+      var service=row.kind==='retrieval'?deps.retrievalSources:known[row.id];
+      var targets=service&&service.locations?service.locations():[];
+      if(retrieval)targets=targets.filter(target=>target.reference===retrieval.reference);
+      if(source&&source.position)targets=[{position:source.position,cell:source.world}];
+      var place=places[row.id];
+      if(!targets.length && place && (row.gems||['ebony','stalhrim','heartstone'].includes(row.id)) && deps.entrancesOf) {
+        targets=deps.entrancesOf(row.gems?place.cells&&place.cells[open.gem]:place.cell);
+      }
+      if(!targets.length && (row.kind==='lesson'||row.kind==='bakery') && deps.locationOf) {
+        var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
+        if(target)targets=[target];
+      }
+      var here=deps.locationOfActor&&deps.locationOfActor(actor);
+      if(here&&deps.entrancesOf) {
+        var entrances=Object.create(null);
+        targets=targets.flatMap(target=>{
+          if(target.cell===here.cell)return [target];
+          if(!own(entrances,target.cell))entrances[target.cell]=deps.entrancesOf(target.cell);
+          return [target].concat(entrances[target.cell]);
+        });
+        targets.sort((a,b)=>{
+          var distance=target=>target.cell===here.cell?Math.hypot(...target.position.map((v,i)=>v-here.position[i])):Infinity;
+          return distance(a)-distance(b)||0;
+        });
+      }
+      var nearest=targets[0]||null;
+      if(nearest&&deps.mapLocation){
+        var display=deps.mapLocation(nearest.cell,nearest.position);
+        if(display)nearest=Object.assign({},nearest,{map:display});
+      }
+      return nearest;
+    }
+    function activeView(actor){
+      var held=questsOf(actor),others=othersOf(actor);
+      if(!held||!others)return [];
+      var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
+      if(held.sceneBudget&&held.sceneBudget.held)ids=ids.concat(Object.keys(held.sceneBudget.held));
+      var seen={};
+      return ids.filter(function(id){if(seen[id]||!byId[id])return false;seen[id]=true;return !!held.open[id]||!!(held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id])||waitOf(held,others,id)>deps.now();}).map(function(id){
+        var row=byId[id],open=held.open[id],source=kills&&kills.rows.find(function(k){return k.id===id;}),liability=held.sceneBudget&&held.sceneBudget.held&&held.sceneBudget.held[id];
+        var isOpen=!!open||!!liability;
+        var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
+        var mine=mineNames[id], retrieval=retrievalByQuest[id];
+        var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
+        var marker=markerFor(actor,row,open,source,retrieval);
+        var drawn=open?Number(open.drawn)||0:0;
+        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
+          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
+          gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
+          waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
+          position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
+          canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
+      });
+    }
+    function abandonFromJournal(actor,id,token){
+      var held=questsOf(actor),row=byId[id];
+      if(!held||!own(byId,id)||!row||deps.ready&&!deps.ready(actor))return {ok:false,why:'unavailable'};
+      if(!current(actor,held.owner))return {ok:false,why:'identity'};
+      return walkAway(actor,id,held,token);
     }
     function describe(actor,traderRef) {
       var held = questsOf(actor);
@@ -800,7 +1057,7 @@
         return {id:row.id,name:row.name,who:row.who,ask:row.ask,holds:row.holds,hours:row.hours,check:row.id==='orchard' ? 'Expert Farmers use the existing orchard plots, claims, shovel and seasonal growth. Return four apples, draw at most ten, and keep extras. A complete ripe harvest must fit the remaining allowance.' : huntCheck,
           state:state,drawn:open ? open.drawn : 0,gem:open && open.gem || '',
           gems:row.gems ? row.gems.slice() : [],locations:location,
-          waitMinutes:until ? Math.max(0,Math.ceil((until-deps.now())/60000)) : 0,
+          waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until ? Math.max(0,Math.ceil((until-deps.now())/60000)) : 0,
           canTake:ready && validDraw && state==='available',canReturn:ready && validDraw && !!open && open.drawn>=row.ask && (!['mammoth','orchard'].includes(row.id) || gate.ok),
           canAbandon:ready && validDraw && !!open};
       });
@@ -812,11 +1069,34 @@
         offers.push({id:row.id,name:row.name,kind:'retrieval',who:'Open to anyone',check:row.check,gold:row.gold,hours:row.hours,
           locations:retrievalPlaces[row.id]+'. Return to the '+(row.handoff?'Eastmarch ':source.hold+' ')+source.role+'.',
           state:open?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':gate.ok?'available':'locked',drawn:open?open.drawn:0,
-          waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
+          waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
           canTake:ready && gate.ok && atOffer && !open && !elsewhere && until<=deps.now(),
           canReturn:ready && gate.ok && atReturn && !!open && open.drawn===1 && open.itemDesc===source.item,
           canAbandon:ready && !!open});
       });
+      if(boundOffer(bakeryOrder) && traderFor(bakeryOrder,traderRef)) {
+        const row=bakeryOrder, open=held.open[row.id], token=bakeryToken(open);
+        const gate=qualify(actor,row,held), until=waitOf(held,others,row.id);
+        const known=others.account===true;
+        const state=open?'open':!known || own(others.open,row.id)?'unavailable':
+          until>deps.now()?'cooldown':gate.ok?'available':'locked';
+        offers.push({id:row.id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,
+          hours:row.hours,token,state,locations:'The Bannered Mare in Whiterun',
+          waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
+          canTake:ready && state==='available',canAbandon:ready && token!==null,
+          canReturn:ready && token!==null && gate.ok && !!bakeryDelivery(actor,row)});
+      }
+      for(const row of lessons) {
+        if(!boundOffer(row) || !traderFor(row,traderRef))continue;
+        const id=row.id, open=held.open[id], gate=qualify(actor,row,held), until=waitOf(held,others,id);
+        const account=others.account && held.lessons;
+        const complete=account && (held.lessons[id] || others.lessons[id]);
+        const state=complete?'complete':open?'open':!account || own(others.open,id)?'unavailable':
+          until>deps.now()?'cooldown':gate.ok?'available':'locked';
+        offers.push({id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,locations:row.place,
+          state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,others.leftUntil[id]||0)===until, canTake:ready && state==='available',canAbandon:ready && state==='open',
+          canReturn:ready && account && state==='open' && gate.ok && deps.lessonDone(actor,row)});
+      }
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
         var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
@@ -825,14 +1105,14 @@
         var effectiveOpen=hasOpen || !!liability;
         var allowance=row.expanded ? budget.inspect(held.sceneBudget,deps.now()) : null;
         var canLeave=!row.expanded || held.sceneBudget!==undefined && allowance.ok;
-        var funds=!row.expanded || allowance.ok && allowance.openCount+others.count<3 && allowance.availableGold-others.gold>=row.gold;
+        var funds=!row.expanded || allowance.ok && allowance.openCount+others.count<3 && allowance.availableGold-others.gold>=payFor(row,null);
         var gate=qualify(actor,row,held),available=kills.available(row.id),done=hasOpen && kills.ready(held,row.id) && !recovered;
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : ''),
-          gold:row.gold,count:row.count,exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
+          gold:payFor(row,open),count:row.count,exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
           who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
-          waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
+          waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
           recovery:canLeave && (recovered || !kills.verified(held,row.id)),
           canTake:ready && gate.ok && !effectiveOpen && !elsewhere && until<=deps.now() && available && funds && kills.verified(held,row.id),
           canReturn:ready && done,canAbandon:ready && effectiveOpen && canLeave && (!row.expanded || sceneActionToken(row,held)!==null)});
@@ -866,8 +1146,26 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function onActivate(actor, refrId) {
-      if(deps.retrievalData)return noteContainer(actor,refrId);
+    function takeIvoryClaw(actor, stillInReach) {
+      var held = questsOf(actor);
+      var claw = 'ab7bb:Skyrim.esm';
+      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
+      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
+        return 'You have already recovered the Ivory Dragon Claw.';
+      }
+      if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
+        return 'You are too far away to take the claw.';
+      }
+      held.folgunthurIvoryClaw = true;
+      held.admission = stillInReach;
+      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
+        return 'You cannot take the claw right now. Try again in a moment.';
+      }
+      return 'You recover the Ivory Dragon Claw.';
+    }
+
+    function onActivate(actor, refrId, baseDesc, allowStorage) {
+      if(deps.retrievalData)return noteContainer(actor,refrId,undefined,undefined,allowStorage);
       var held = questsOf(actor);
       if (!held) return null;
       var retrieval = false;
@@ -879,10 +1177,11 @@
       return noteContainer(actor, refrId, cell, held);
     }
     return {
+      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -918,7 +1217,7 @@
           var ref=mp.getIdFromDesc(source.reference);
           if(!Number.isInteger(ref)||ref<=0||ref>=0xff000000||mp.getDescFromId(ref)!==source.reference||retrievalRefs[ref])
             throw new Error('The retrieval reference register cannot be resolved.');
-          retrievalRefs[ref]=source.reference;
+          retrievalRefs[ref]=source.baseType === 'CONT' ? source.base : true;
         });
         Object.freeze(retrievalRefs);
         try {retrievalSources=MERCHANT_TRADING.createQuestRetrievalSources(mp,retrievalData.sources);}
@@ -987,7 +1286,89 @@
         try {geodeSources=MERCHANT_TRADING.createQuestGeodeSources(mp,geodeData.sources);}
         catch(error){log('The geode work stays unavailable: '+String(error));}
       }
+      const bakeryRecipe=typeof RECIPES_BY_ID!=='undefined' && RECIPES_BY_ID && RECIPES_BY_ID[bakeryOrder.recipe];
+      const foodQuality=typeof FOOD_GROUPS!=='undefined' && FOOD_GROUPS && FOOD_GROUPS.quality;
+      const cookedBakeryId=typeof COOKED_DISHES==='undefined' ? 0 : COOKED_DISHES[bakeryOrder.product];
+      const bakeryPortions=[
+        bakeryOrder.product,
+        foodQuality?.burnt,
+        foodQuality?.fine?.[bakeryOrder.product],
+        cookedBakeryId && cookedBakeryId.toString(16) + ':Thornswood-Content.esp'
+      ];
+      let bakeryOven=0;
+      try { bakeryOven=mp.getIdFromDesc(bakeryOrder.oven); } catch (error) { /* The offer needs its oven. */ }
+      var questRules={leaveSeconds:3600,pay:{},revision:0};
+      var questRulesFile=null;
+      try {
+        questRulesFile=require('path').join((mp.getServerSettings()||{}).privDir||'private','guild-quest-rules.json');
+        var savedRules=JSON.parse(require('fs').readFileSync(questRulesFile,'utf8'));
+        if(!savedRules || !Number.isSafeInteger(savedRules.revision)||savedRules.revision<0 ||
+            !Number.isSafeInteger(savedRules.leaveSeconds)||savedRules.leaveSeconds<0||savedRules.leaveSeconds>604800 ||
+            !savedRules.pay||typeof savedRules.pay!=='object'||Array.isArray(savedRules.pay))throw Error('Invalid guild quest rules.');
+        Object.keys(savedRules.pay).forEach(function(id){
+          var row=byId[id],rule=savedRules.pay[id],min=row&&row.expanded?10:0,max=row&&row.expanded?150:100000;
+          if(!row||row.kind!=='kill'||!rule||!['new','live'].includes(rule.mode)||
+              ![rule.gold,rule.liveGold].every(n=>Number.isSafeInteger(n)&&n>=min&&n<=max)||
+              !Number.isSafeInteger(rule.liveRevision)||rule.liveRevision<0||rule.liveRevision>savedRules.revision)throw Error('Invalid guild quest reward.');
+        });
+        questRules=savedRules;
+      } catch(error) {
+        if(error.code!=='ENOENT'){questRules.error=true;log('Guild quest settings failed to read: '+error);}
+      }
+      function questLocation(id) {
+        try {
+          var loc=mp.get(id,'locationalData');
+          if(!loc||typeof loc.cellOrWorldDesc!=='string'||!loc.cellOrWorldDesc||!Array.isArray(loc.pos)||loc.pos.length!==3||!loc.pos.every(Number.isFinite))return null;
+          return {cell:loc.cellOrWorldDesc,position:loc.pos.slice()};
+        }catch(error){return null;}
+      }
+      function locationOf(ref) {
+        try {
+          var id=mp.getIdFromDesc(ref);
+          if(!Number.isInteger(id)||id<=0||id>=0xff000000||mp.getDescFromId(id)!==ref||mp.get(id,'isDisabled')!==false)return null;
+          return questLocation(id);
+        }catch(error){return null;}
+      }
+      var entranceRefs=Object.create(null);
+      if(typeof BUILDING_BY_DOOR!=='undefined'&&typeof WAY_OUT!=='undefined') {
+        for(var ref of Object.keys(BUILDING_BY_DOOR)) {
+          if(!WAY_OUT[ref]) (entranceRefs[BUILDING_BY_DOOR[ref]] ||= []).push(ref);
+        }
+      }
+      function entrancesOf(cell) {
+        var candidates=[];
+        for(var ref of entranceRefs[cell]||[]) {
+          var location=locationOf(ref);
+          if(!location||location.cell===cell)continue;
+          try {
+            var id=mp.getIdFromDesc(location.cell),record=mp.lookupEspmRecordById(id);
+            if(record&&record.record&&record.record.type==='WRLD')candidates.push(location);
+          }catch(error){log('quest entrance world could not be read:',ref,String(error));}
+        }
+        return candidates;
+      }
       globalThis.__thornswoodQuests = createCustomQuests({
+        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,mapLocation:(cell,pos)=>typeof globalThis.__thornswoodMapLocation==='function'?globalThis.__thornswoodMapLocation(cell,pos):null,
+        writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
+        bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
+          bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&
+          bakeryRecipe.open===true && bakeryRecipe.race==='' && typeof packCount==='function' &&
+          bakeryOven>0 && bakeryPortions.every(item=>typeof item==='string' && item) &&
+          new Set(bakeryPortions).size===bakeryPortions.length,
+        bakeryPortions:bakeryPortions,
+        countGoods:function(actor,item){return packCount(actor,item);},
+        lessonReady:function(row){
+          const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
+          return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
+            !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';
+        },
+        lessonDone:function(actor,row){
+          try {
+            if(row.ingredients)return globalThis.__thornswoodAlchemy.tasteRefusal(actor,row.ingredients)==='';
+            const state=mp.get(actor,questCharacterSource.PROPERTY), staff=globalThis.__thornswoodStaffSpells;
+            return questRulesSource.staffKnown(state).some(spell=>staff.rankOf(spell)==='novice');
+          } catch (error) { return false; }
+        },
         orchardSources:orchardSources,orchardPlots:orchardPlots,orchardFarming:function(){return globalThis.__thornswoodFarming;},
         mammothSources:mammothSources,mammothStock:function(){return globalThis.__thornswoodResourceStock;},
         mammothGoods:function(actor,base){
@@ -1093,6 +1474,22 @@
           var merchants=globalThis.__thornswoodMerchantTrade;
           return merchants && typeof merchants.questAdmission==='function' ? merchants.questAdmission(actor,ref) : null;
         }
+      });
+      if(globalThis.__thornswoodCommandTools)globalThis.__thornswoodCommandTools.register('quest-settings',{
+        command:function(cmd,word,parts,pid,actor){
+          if(word!=='/questsettings')return false;
+          var staff=globalThis.__thornswoodStaff,refused=staff.authorizeTool(cmd,pid,actor,'admin');
+          if(refused){staff.tell(pid,refused);return true;}
+          var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1));
+          if(result.ok) {
+            staff.record('settings',pid,staff.nameOf(actor),0,'',parts.slice(1).join(' '),0,{});
+            var c=globalThis.__thornswoodCharacter;
+            if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);
+          }
+          staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
+          return true;
+        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds>',text:'Set the guild work abandon wait.'},
+          {word:'/questsettings',role:'admin',syntax:'/questsettings pay <quest-id> <gold> <new|live>',text:'Set the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

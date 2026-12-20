@@ -10,8 +10,9 @@ here is built or bundled: the file in the repo is the file that runs.
 `thornswood-front.js` is the one plugin that owns the game's browser: it loads
 the page from `game\ui` once, mounts the overlays into it and does most of
 the client's own work. `thornswood-emotes.js` is the game side of the emote
-wheel, `thornswood-voice.js` the game side of proximity voice (who you are,
-where to call, push to talk), and `thornswood-mark.js` writes down the spot
+wheel, `thornswood-voice.js` the game side of proximity voice (who you are, push
+to talk, the mute list and the launcher's voice status through files the
+launcher reads and writes), and `thornswood-mark.js` writes down the spot
 you stand on for `Mark-Spot.ps1`, and `thornswood-test.js` walks the game
 through a list of steps for `Run-RealClient.ps1` on a dev's PC and does
 nothing anywhere else (`tests\real-client\README.md`). Every one of them
@@ -44,9 +45,9 @@ Thornswood on another drive when the launcher is there; `-Game` names
 another game folder, such as the dev build's), puts the page
 and the overlays from `game\ui` beside them, and removes anything in that
 folder that is not ours. It also puts the menu art and the recorded client in
-place. `-SkipServer` matters: without it Go.ps1 also copies
-`voice\voice-server.js` over the live voice service on the VPS and
-restarts it. The game has to be closed because the launcher holds these files
+place. Without `-SkipServer` Go.ps1 also asks the live server and voice
+whether they answer; it changes nothing there. The game has to be closed
+because the launcher holds these files
 read only while it runs (Hold). Keep puts its own copy back at every Play, so
 Go.ps1 makes what it installs the kept copy, the way a pack does; an edit
 copied in by hand, not through Go.ps1, lasts until the next Play. A new plugin has to be called `thornswood-*.js`: Keep parks any

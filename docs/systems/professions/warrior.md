@@ -101,7 +101,7 @@ trade is the same: the novice row, and no further.
 | --- | --- | --- | --- | --- | --- |
 | Bulwark | Novice | Set | Block costs half stamina for 8 seconds | 15 | 45 seconds |
 | Bulwark | Advanced | Plant | You are not staggered for 8 seconds | 20 | 60 seconds |
-| Bulwark | Expert | Cover | One person within 3 metres takes 20% less damage while you block, for 8 seconds | 25 | 90 seconds |
+| Bulwark | Expert | Cover | One person in your party within 3 metres takes 20% less damage while you block, for 8 seconds | 25 | 90 seconds |
 | Bulwark | Master | Wall | You and your party within 3 metres take 20% less damage for 10 seconds | 40 | 3 minutes |
 | Berserker | Novice | Rush | +4 speed for 5 seconds | 15 | 30 seconds |
 | Berserker | Advanced | Heavy | The next power attack within 8 seconds deals 25% more | 20 | 45 seconds |
@@ -111,8 +111,9 @@ trade is the same: the novice row, and no further.
 You have the rows at your rank and below, on your half. Stamina is
 spent when the maneuver starts. If you do not have it, nothing happens.
 
-The maneuver key opens a small panel with yours, and says whether each
-one's wait is over. It is 9 unless you change it on Settings in the
+The maneuver key opens a small panel with yours, showing stamina, duration,
+and the seconds left before each is ready. Active maneuvers appear on your
+HUD until they expire or their hit is spent. It is 9 unless you change it on Settings in the
 game. Press a maneuver's number, or click it, and it starts.
 The key again, or Escape, closes the panel. Nobody types a maneuver
 (Patrick, 4 Oct: no chat commands for what people do). A pick reaches
@@ -121,8 +122,11 @@ second or two, and the answer comes back in the chat.
 
 Set, Plant, Cover, Wall, Rush and Heavy last as long as the row says.
 Break and Wreck wait 8 seconds for the blow they name, the window Heavy
-has (Patrick, 4 Oct). Cover is for the one person nearest you, within
-3 metres, when you start it.
+has (Patrick, 4 Oct). Cover asks which party member within 3 metres you wish to protect. Choose
+one from the maneuver panel or the party menu. Somebody outside your
+party never gets it, so the person you are fighting is never made
+harder to hurt (issue #4840). With nobody from your party that near,
+or no party, Cover says so and does not start, and no stamina is spent.
 
 What the server does with each, and what the game still has to do on
 somebody's own machine:
@@ -131,12 +135,12 @@ somebody's own machine:
 | --- | --- | --- |
 | Set | The stamina and the wait. A block you make while it runs costs half the stamina | Nothing |
 | Plant | The stamina and the wait. A Break or a Wreck does not stagger you, and your own game refuses every other stagger while it runs | Nothing |
-| Cover | While you block and they stay within 3 metres, a fifth of what each hit took is given back | A hit that kills outright is not softened |
+| Cover | While you block and they stay in your party within 3 metres, a fifth of what each hit took is given back | A hit that kills outright is not softened |
 | Wall | You, and your party within 3 metres of you, get a fifth of what each hit took back | A hit that kills outright is not softened |
 | Rush | +4 speed, through the same hand that puts your skill tree on your character | Nothing |
 | Heavy | The power attack takes a quarter again of what it took | Nothing |
-| Break | The hit staggers a person | Staggering a creature |
-| Wreck | The power attack takes a half again of what it took, and staggers a person | Staggering a creature |
+| Break | The hit staggers a person or a creature with the server NPC stagger capability | Nothing |
+| Wreck | The power attack takes a half again of what it took, and staggers a person or a creature with the same capability | Nothing |
 
 A block costs stamina (Patrick, 12 Oct). It is the game's own rule:
 a quarter of the damage the block stopped. A blocked blow lets a tenth

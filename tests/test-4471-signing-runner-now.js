@@ -16,7 +16,8 @@
        Sign-OnRunner.ps1, and neither release workflow asks for a box runner;
     B  section 1 of the page says what A says and no longer calls a draft
        unsigned or signed later on One;
-    C  the runners note says no release job runs on the box.
+    C  no runner record says the release jobs run on any VPS runner (the
+       note that said so went with records/build-runners.json, #7528).
 
   A goes first, so if signing moves again B and C fail with it. Read only.
 */
@@ -59,12 +60,11 @@ yes('B  and that no release job runs on the box', /No release job runs on the bo
 yes('B  it no longer says a draft is still unsigned or signed later on One',
   !/is still unsigned/.test(s1) && !/is signed later on One/.test(s1) && !/Until the switch-over/.test(s1));
 
-// C: the runners note.
-const runners = JSON.parse(read('records/build-runners.json'));
-yes('C  records/build-runners.json says no release job runs on the box',
-  /No release job runs on the box/.test(runners.about));
-yes('C  and no longer says the release jobs run on any VPS runner',
-  !/the release jobs\) still runs on any VPS runner/.test(runners.about));
+// C: the runner records.
+const records = fs.readdirSync(path.join(ROOT, 'records')).filter((f) => /-runners\.json$/.test(f));
+yes('C  the runner records are there to read (' + records.join(', ') + ')', records.length > 0);
+yes('C  and none says the release jobs run on any VPS runner',
+  records.every((f) => !/release jobs\) still run/.test(JSON.parse(read('records/' + f)).about || '')));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

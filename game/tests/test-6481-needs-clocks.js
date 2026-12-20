@@ -18,13 +18,13 @@ function test(name, run) {
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' should be ' + expected);
 }
-function rig() {
+function rig(paused = false, server = {}) {
   let now = START, god = false, saved;
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const ctx = {
     console: { log() {} }, Date: { now: () => now },
     setInterval: () => 0, clearInterval() {}, guard: (_, fn) => fn, notify() {}, say() {},
-    mp: { makeProperty() {}, get(id, key) {
+    mp: { makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [ACTOR];
       if (key === 'isGodMode') return god;
       if (key === 'worldOrCellDesc') return '3c:Skyrim.esm';
@@ -48,6 +48,49 @@ function clock(r, temp) {
     return needs;
   };
 }
+test('the Main and Dev instance identities pause by default, with an explicit override', () => {
+  for (const [thornswoodServer, port] of [['main', 7777], ['dev', 7787]]) {
+    const server = { thornswoodServer, port };
+    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, true);
+    assert.equal(rig(false, server).api.view(ACTOR).survivalPaused, false);
+    assert.equal(rig(null, { ...server, port: 17777 }).api.view(ACTOR).survivalPaused, false);
+  }
+});
+
+test('pausing the meters keeps temperature, clock and physical cold effects active', () => {
+  const r = rig(true);
+  const initial = Object.assign(r.api.fresh(), { food: 10, drink: 20, rest: 5, temp: 35 });
+  const later = r.api.project(initial, START + 60 * MINUTE, false, {
+    workMultiplier: () => 1, restingGain: () => 10,
+    warmthTarget: () => 20, outdoorCooling: () => 1
+  }).needs;
+  assert.deepEqual([later.food, later.drink, later.rest], [10, 20, 5]);
+  assert.ok(later.temp < initial.temp);
+  assert.equal(later.at, START + 60 * MINUTE);
+  const baseline = r.api.effects(ACTOR, { food: 100, drink: 100, rest: 100, temp: 20 });
+  assert.ok(Object.values(baseline).some(value => value < 0));
+  assert.deepEqual(r.api.effects(ACTOR, { food: 10, drink: 20, rest: 5, temp: 20 }), baseline);
+  r.seed(initial);
+  assert.equal(r.api.tooTiredToCraft(ACTOR), false);
+  r.api.worked(ACTOR, 'woodwright');
+  r.api.ate(ACTOR, 'drink');
+  assert.equal(r.api.read(ACTOR).rest, 5);
+  assert.equal(r.api.read(ACTOR).drink, 20);
+  assert.equal(r.api.view(ACTOR).survivalPaused, true);
+});
+
+test('a character first seen after resuming does not pay for the paused interval', () => {
+  const r = rig();
+  const saved = Object.assign(r.api.fresh(), { food: 60, drink: 70, rest: 80, survivalPaused: true });
+  const environment = { workMultiplier: () => 1, restingGain: () => 0,
+    warmthTarget: n => n.temp, outdoorCooling: () => 1 };
+  const resumed = r.api.project(saved, START + 60 * MINUTE, true, environment).needs;
+  assert.deepEqual([resumed.food, resumed.drink, resumed.rest], [60, 70, 80]);
+  assert.equal(Boolean(resumed.survivalPaused), false);
+  const later = r.api.project(resumed, resumed.at + 30 * MINUTE, false, environment).needs;
+  assert.ok(later.food < 60 && later.drink < 70 && later.rest < 80);
+});
+
 const bands = [
   { name: 'fine', temp: 50, multiplier: 1, food: 180, drink: 90 },
   { name: 'weary cold', temp: 25, multiplier: 1.25, food: 144, drink: 72 },

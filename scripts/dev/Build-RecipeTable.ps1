@@ -451,9 +451,22 @@ $LANGUAGE = 'english'
 # So the Mage is here, with an empty half list, and recipes.json says in as
 # many words that it has no halves and makes nothing by recipe. What a mage
 # knows is spells, and Build-SpellTable.ps1 is what writes those.
+#
+# THE MAGE'S HALVES ARE ITS FIVE SCHOOLS, SINCE #4672. Patrick, 26 October, A
+# on #4672: a Mage writes the spell tomes of their own school at the writing
+# desk, up to their rank in that school. A mage's rank is kept per school
+# (ranks.destruction and the rest, progression.ts), and a row's half is the
+# key the craft gate reads the rank under, so the tome rows' half is the
+# spell's school and the schools stand where another profession's halves do.
+# What a school's rows are, and the rank of each, is named in
+# records\recipe-owners.json (RECIPE_OWNER and RECIPE_RANK): the writing desk
+# makes tomes and nothing else, and a tome's rank is its spell's in the
+# College's book, not a reading of its inputs. A mage has no sister school:
+# the craft gate asks the profession, the school and the rank of a Mage row
+# itself (craftAnswer, the-benches.ts).
 $PROFESSIONS = [ordered]@{
     'Warrior'    = @('Bulwark', 'Berserker')
-    'Mage'       = @()
+    'Mage'       = @('Destruction', 'Restoration', 'Alteration', 'Conjuration', 'Illusion')
     'Alchemist'  = @('Blightbrewer', 'Physicker')
     'Cook'       = @('Hearthcook', 'Confectioner')
     'Smith'      = @('Platewright', 'Edgewright')
@@ -476,7 +489,7 @@ $PROFESSIONS = [ordered]@{
 # profession. It does NOT mean hide it: the panel on K offers all eight.
 $PROFESSION_CRAFTS = [ordered]@{
     'Warrior'    = @{ Crafts = $false; Why = 'warriors do not craft. classes.md gives Bulwark and Berserker combat maneuvers rather than recipes, so there is nothing in the records to find and nothing for a crafting gate to refuse. The profession is offered like any other.' }
-    'Mage'       = @{ Crafts = $false; Why = 'a mage has no halves. classes.md gives the Mage two schools and two starting spells, and none of it is a crafting recipe. What a mage knows is written by scripts\dev\Build-SpellTable.ps1.' }
+    'Mage'       = @{ Crafts = $true;  Why = '' }
     'Alchemist'  = @{ Crafts = $true;  Why = '' }
     'Cook'       = @{ Crafts = $true;  Why = '' }
     'Smith'      = @{ Crafts = $true;  Why = '' }
@@ -639,10 +652,13 @@ $CONDITION_FUNCTIONS_THE_SERVER_HAS = @{
 $CONDITION_VANILLA_PERK = 448
 $PERKS_OFF_IN_LAST_PLUGIN = $true
 $LAST_POLICY_FILE = Join-Path $PSScriptRoot '..\..\game\data\last-plugin-policy.json'
+$lastPolicy = [IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json
 $PERKS_KEPT_IN = @{}
-foreach ($row in @(([IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json).notCopiedFrom)) {
+foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$HIDDEN_RECIPES = @{}
+foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
 # HOW A CONDITION IS READ OUT LOUD. The operator is the top three bits of the
 # CTDA's first byte, and these six are the enum in
@@ -845,8 +861,8 @@ $PRODUCER_TABLES = @(
 # of four descs with the gamemode line quoted in a comment beside each one. That
 # list is a copy, and a copy goes stale the first time somebody changes what a
 # verb hands over or what rank it hands it over at, with nothing anywhere to
-# say the table and the server now disagree. ReadStationVerbs below opens
-# game\gamemode.js, parses its ITEMS and RANK_LADDER lines, takes the body of
+# say the table and the server now disagree. ReadStationVerbs below builds
+# the gamemode from its parts, parses its ITEMS and RANK_LADDER lines, takes the body of
 # each function named here and reads the items out of the body itself. Change
 # mineSalt and the index changes with it; rename an item and the build fails
 # saying so rather than quietly dropping a producer.
@@ -912,10 +928,12 @@ $STATION_VERBS = @(
        What = 'the placed hive, dbf8b3:Thornswood-Content.esp, which is a farmer''s verb: classGate(actorId, ''farm''), one Honeycomb, no rank gate' }
 )
 
-# WHERE THE STATIONS ARE READ FROM. The shipped gamemode, in this folder, which
-# is the same file Deploy-Gamemode.ps1 sends to the server, so what the index
-# believes and what the server does are one file and not two.
-$GAMEMODE_JS = Join-Path $PSScriptRoot '..\..\game\gamemode.js'
+# WHERE THE STATIONS ARE READ FROM. What the parts in game\gamemode build, the
+# gamemode the server runs, made by scripts\dev\Build-Gamemode.js --built
+# rather than read from a built copy on disk (#5348), so what the index
+# believes and what the server does are one source and not two.
+$GAMEMODE_PARTS = Join-Path $PSScriptRoot '..\..\game\gamemode'
+$BUILD_GAMEMODE = Join-Path $PSScriptRoot 'Build-Gamemode.js'
 
 # LOWEST WINS IN THE REVERSE INDEX, and this is a judgement rather than an
 # obvious truth, so it is a knob with the argument written next to it.
@@ -2040,6 +2058,10 @@ $BENCH_OWNER = [ordered]@{
     'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Woodworker'; Half = 'Charburner'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. classes.md gives the Charburner firewood through to coke in as many words, and this bench is that chain.' }
     'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
+    # The writing desk Thornswood-Content.esp ships for #4672. It makes the spell
+    # tomes and nothing else, and every tome row is named in RECIPE_OWNER with
+    # its spell's school, so the bench settles only the profession.
+    'ThornswoodCraftingWritingDesk' = @{ Owner = 'Mage'; Why = 'the writing desk Thornswood-Content.esp ships for #4672. Patrick, 26 October: a Mage writes tomes of their own school at a writing desk; each tome row is named in RECIPE_OWNER with its spell''s school.' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
@@ -2096,6 +2118,7 @@ $TRADE_BENCHES = [ordered]@{
     'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
+    'Mage'       = @{ Home = 'ThornswoodCraftingWritingDesk'; Benches = @('ThornswoodCraftingWritingDesk') }
 }
 
 # The plugin Build-LastPlugin.py writes, from this table among others. This
@@ -2307,7 +2330,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 }
 
 
-# THE STATIONS, READ OUT OF game\gamemode.js. Argued for at STATION_VERBS: this
+# THE STATIONS, READ OUT OF THE GAMEMODE. Argued for at STATION_VERBS: this
 # is a reader and not a copy, so the index cannot drift from what the server
 # actually hands over without the build saying so.
 #
@@ -2317,21 +2340,29 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$path) {
+function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
 
-    if (-not (Test-Path -LiteralPath $path)) {
-        $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $path))
+    if (-not (Test-Path -LiteralPath $parts -PathType Container)) {
+        $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $parts))
         return $res
     }
-    $text = Get-Content -LiteralPath $path -Raw
+    $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
+    try {
+        $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0) {
+            $bad.Add(("the gamemode in {0} did not build (exit {1}): {2}" -f $parts, $LASTEXITCODE, ($said -join ' ')))
+            return $res
+        }
+        $text = [IO.File]::ReadAllText($built)
+    } finally { Remove-Item -LiteralPath $built -Force -ErrorAction SilentlyContinue }
 
     # ITEMS is one generated line: every item gamemode.js names, key -> desc.
     $m = [regex]::Match($text, '(?m)^const ITEMS = (\{.*\});\s*$')
     if (-not $m.Success) {
-        $bad.Add('game\gamemode.js has no "const ITEMS = {...};" line, so no station item can be resolved to a record')
+        $bad.Add('the gamemode has no "const ITEMS = {...};" line, so no station item can be resolved to a record')
         return $res
     }
     $itemsJs = @{}
@@ -2344,7 +2375,7 @@ function ReadStationVerbs([string]$path) {
     # on the two lists being the same list.
     $m2 = [regex]::Match($text, '(?m)^const RANK_LADDER = \[(.*)\];\s*$')
     if (-not $m2.Success) {
-        $bad.Add('game\gamemode.js has no "const RANK_LADDER = [...];" line, so a rankStep index cannot be turned into a rank')
+        $bad.Add('the gamemode has no "const RANK_LADDER = [...];" line, so a rankStep index cannot be turned into a rank')
         return $res
     }
     $ladder = @()
@@ -2354,7 +2385,7 @@ function ReadStationVerbs([string]$path) {
     foreach ($v in $STATION_VERBS) {
         $at = $text.IndexOf('function ' + $v.Fn + '(')
         if ($at -lt 0) {
-            $bad.Add(("game\gamemode.js has no function {0}(), which STATION_VERBS names as a producer" -f $v.Fn))
+            $bad.Add(("the gamemode has no function {0}(), which STATION_VERBS names as a producer" -f $v.Fn))
             continue
         }
         $open = $text.IndexOf('{', $at)
@@ -3693,6 +3724,19 @@ foreach ($desc in $recipes.Keys) {
     $outTypeCount[$o.Type] = $outTypeCount[$o.Type] + 1
     $names = KeywordNames $o
 
+    # This catalogue is built before Thornswood-Last.esp. Refuse the same
+    # recipes that plugin hides so a hidden recipe cannot supply merchant stock.
+    if ($HIDDEN_RECIPES.ContainsKey($desc)) {
+        if ($r.Edid -cne $HIDDEN_RECIPES[$desc]) {
+            throw ("Hidden recipe {0} is {1}, expected {2}." -f $desc, $r.Edid, $HIDDEN_RECIPES[$desc])
+        }
+        $refusedRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Why = 'Thornswood-Last.esp hides this recipe under the shared recipe policy.'
+        }
+        continue
+    }
+
     # 1a. A duplicate dwarven scrap smelt (#613). Thornswood-Content.esp takes
     #     the bench keyword off five of them so the smelter menu hides them,
     #     which put them on the bench NONE rule just below, unowned, before the
@@ -4416,9 +4460,9 @@ foreach ($t in $PRODUCER_TABLES) {
 }
 
 # The stations this repository put in the world, which are in no json table at
-# all. Read out of game\gamemode.js by ReadStationVerbs above rather than
+# all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_JS
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above
@@ -4431,7 +4475,7 @@ if ($stationRead.Ladder.Count -gt 0) {
         }
     }
     if (-not $sameLadder) {
-        Bad ("game\gamemode.js RANK_LADDER is {0} and this script's RANKS is {1}. A rankStep index cannot be turned into a rank while those disagree, so nothing was read off the stations." -f `
+        Bad ("the gamemode's RANK_LADDER is {0} and this script's RANKS is {1}. A rankStep index cannot be turned into a rank while those disagree, so nothing was read off the stations." -f `
              ($stationRead.Ladder -join ', '), ($RANKS -join ', '))
         $stationRead.Rows.Clear()
     }
@@ -4449,7 +4493,7 @@ foreach ($s in $stationRead.Rows) {
     Note ("  {0}() gives {1} ({2}) to a {3} at {4}" -f $s.Fn, $nm, $s.Desc, $s.Who, $s.Rank)
 }
 if ($stationRead.Rows.Count -gt 0) {
-    Note ("the server's own stations: {0} item(s) read out of game\gamemode.js, {1} of them the first to name the item" -f `
+    Note ("the server's own stations: {0} item(s) read out of the gamemode, {1} of them the first to name the item" -f `
           $stationRead.Rows.Count, $stationAdded)
 } else {
     Loud 'nothing was read off the server''s own stations, so the salt quarry, the chopping blocks and the farmyard hand out items this table believes nobody produces'
@@ -5945,12 +5989,20 @@ foreach ($desc in $owned.Keys) {
     $spellTxt = ''
     $rowSpell = StaffSpellOf $r
     if ($rowSpell) { $spellTxt = ', "spell": ' + (JsonStr $rowSpell) }
+    # Fixed potions know their ingredients from the recipe, not the craft request.
+    $tasteTxt = ''
+    if ($r.Owner -eq 'Alchemist' -and $r.OutType -eq 'ALCH') {
+        $tastes = @($r.InputList | Where-Object {
+            $items.ContainsKey($_.Desc) -and $items[$_.Desc].Type -eq 'INGR'
+        } | ForEach-Object { JsonStr $_.Desc })
+        $tasteTxt = ', "tasteFirst": [' + ($tastes -join ', ') + ']'
+    }
     $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
                    ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
                    ', "owner": ' + (JsonStr $r.Owner) + ', "half": ' + (JsonStr $r.Half) +
                    ', "race": ' + (JsonStr $r.Race) +
                    ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
-                   ', "open": ' + $dayOneTxt + $spellTxt +
+                   ', "open": ' + $dayOneTxt + $spellTxt + $tasteTxt +
                    $(if ($r.PSObject.Properties['Roll']) { ', "roll": ' + (JsonStr $r.Roll) } else { '' }) + ' },')
 }
 
@@ -6188,7 +6240,12 @@ Write-Host ("the block, ready to install: {0} recipes, {1} lines" -f $blockRows.
 $head = [Math]::Min($lines.Count, 24)
 for ($z = 0; $z -lt $head; $z++) { Write-Host $lines[$z] }
 if ($lines.Count -gt $head) { Note ("... and {0} more lines. -JsOut writes the whole block to a file." -f ($lines.Count - $head)) }
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal + [Environment]::NewLine + ($staffLines -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

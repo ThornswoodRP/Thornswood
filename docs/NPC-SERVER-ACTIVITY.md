@@ -97,6 +97,13 @@ and the other three every 10 or 100 ms. Dev's 6:35 AM profile put that waking,
 its timers and the minute line's count of each run at about 2.5 s of the
 15.5 s its JavaScript thread was busy in 120 s (#3181).
 
+The background pass keeps its beat of 20 ms after each pass, and runs on a
+beat only when the first NPC in its queue is due by then, or the minute report
+is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
+NPC stationary it still ran 3,000 times a minute: 85 ms a minute of a server
+with nobody near, and 8.6 million runs, about 240 s, of the two days the
+spoilage and gold scenarios play in the stand-in server (#7738).
+
 ## Walking
 
 Movement follows walkable triangles in the local region, on the navigation

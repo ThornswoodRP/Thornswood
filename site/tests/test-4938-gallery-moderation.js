@@ -59,7 +59,7 @@ function audit() {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
 }
 function seed(name, reports = []) {
-  write('data/gallery.json', []); write('data/gallery-pending.json', [{ name, by: 'Photographer', at: Date.now() }]);
+  write('data/gallery.json', []); write('data/gallery-pending.json', [{ name, by: 'Photographer', alt: 'A test picture', at: Date.now() }]);
   write('data/gallery-reports.json', reports); fs.writeFileSync(path.join(dir, 'refuse.txt'), '');
 }
 // Accept takes only a picture whose file is on the site (#4401).

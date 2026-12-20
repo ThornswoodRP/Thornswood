@@ -338,7 +338,7 @@ class Copies(unittest.TestCase):
         r.put([row])
         other = r.folder / 'dev-source'
         other.write_text(json.dumps(row) + '\n', encoding='utf-8')
-        bot.MODERATION_LOGS = [('live', str(r.source)), ('dev', str(other))]
+        bot.MODERATION_LOGS = [('live', str(r.source)), ('site', str(other))]
         r.run()
         self.assertEqual(len(r.a.messages), 2)
         self.assertEqual(len(r.index()), 2)

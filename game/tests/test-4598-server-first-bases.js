@@ -46,6 +46,7 @@ yes('S0 CHOPPING_BLOCKS, chopWood and mineOre are in the gamemode', !!blocksLine
 const BLOCKS = blocksLine ? new Function(blocksLine[0].replace(/^const CHOPPING_BLOCKS = /, 'return ').replace(/;$/, ''))() : [];
 // Three veins, one of them in a plugin this load order does not have.
 const ORES = { '1001:Skyrim.esm': { name: 'Iron Ore' }, '1002:Skyrim.esm': { name: 'Gold Ore' }, '9:Missing.esp': { name: 'Moon Ore' } };
+const CHARGEN = { hallDoors: { whiterun: { base: 'a57:Thornswood-Last.esp' } } };
 function idOf(desc) {
   const m = /^([0-9a-f]+):(.+)$/i.exec(desc);
   if (!m) { return 0; }
@@ -67,12 +68,22 @@ if (firstBlock && blocksLine) {
     sendCustomPacket: function (u, text) { sent.push({ u: u, packet: JSON.parse(text) }); }
   };
   const G = {};
-  const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'ORES_BY_BASE', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
+  const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'ORES_BY_BASE', 'CHARGEN', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
+    cut('const FOLGUNTHUR_CATA_LEVERS =', ';') + '\n' +
+    cut('const YSGRAMOR_EXIT_CHAINS =', ';') + '\n' +
+    cut('const FOLGUNTHUR_SHAFT_CONTROLS =', ';') + '\n' +
+    cut('const FOLGUNTHUR_BRIDGE_KEYHOLE =', ';') + '\n' +
+    cut('const FOLGUNTHUR_ROTATING_LEVERS =', ';') + '\n' +
+    cut('const FOLGUNTHUR_CLAW_GATES =', ';') + '\n' +
+    cut('const FOLGUNTHUR_ENTRY_PULLS =', ';') + '\n' +
+    cut('const GEIRMUND_EXIT_LEVER =', ';') + '\n' +
+    cut('const HARMUGSTAHL_LEVERS =', ';') + '\n' +
+    cut('const PILLAR_PUZZLE_PULLS =', ';') + '\n' +
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
-  const api = run(mp, idOf, BLOCKS, ORES, function (n, f) { return f; }, function () { }, G,
+  const api = run(mp, idOf, BLOCKS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
-  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002]);
-  yes('S1 the list is every chopping block and every vein that is loaded (' + (api && api.bases.length) + ')',
+  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xa57, 0xff1]);
+  yes('S1 the list is every loaded chopping block, vein and hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);
   yes('S2 it is told on a timer, and nothing is sent at load', timers.length === 1 && sent.length === 0);
@@ -80,6 +91,11 @@ if (firstBlock && blocksLine) {
   yes('S3 a connection is sent the packet the client reads (skymp#166)', sent.length === 1 && sent[0].u === 7 &&
       sent[0].packet.customPacketType === 'serverFirstBases' && Array.isArray(sent[0].packet.bases) &&
       sent[0].packet.bases.length === want.length);
+  yes('S3 Folgunthur controls, claw keyholes and rotating door levers, Ysgramor chains, Geirmund\'s exit lever, Harmugstahl\'s levers and the two puzzle pulls (#8491) use placed IDs only',
+      sent[0].packet.references.join() ===
+        [0xadba3, 0x85659, 0x85658, 0x85657, 0x10f995, 0xdbdbd, 0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9, 0xe6cd3, 0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653, 0x85643, 0x85644, 0x85646, 0x85d9f, 0x85da0, 0xa5df2,
+          0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c, 0x0401db8f, 0xdb5cd].join() &&
+      [0x21513, 0x98665, 0xf13b4, 0xf13b5, 0xabaa5].every(id => !sent[0].packet.bases.includes(id)));
   timers[0].f(); timers[0].f();
   yes('S4 once: the same connection is not sent it again', sent.length === 1);
   online = [0xff000a01, 0xff000a02];
@@ -95,12 +111,18 @@ if (firstBlock && blocksLine) {
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
 
+const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
+yes('The front plugin also learns to skip its extra activation for a hold door',
+    !!publishedBases && /CHARGEN\.hallDoors/.test(publishedBases));
+
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {
   function rig(o) {
     const r = { ends: [], given: [], CHOP_AT: {} };
     const fn = new Function('blockIsOff', 'halfGate', 'toolGate', 'addItem', 'ITEMS', 'swingEnd', 'CHOP_AT', 'economyGathered',
-      'creditWork', 'wearTool', 'notify', 'say', 'ALLOW', 'Date', chopWoodSrc + '\nreturn chopWood;');
+      'creditWork', 'wearTool', 'notify', 'say', 'ALLOW', 'Date',
+      // Beside the block: test-4795-gather-reach.js holds the reach (#4795).
+      'function withinResourceReach() { return true; }\n' + chopWoodSrc + '\nreturn chopWood;');
     r.chop = fn(function () { return o.off || null; }, function () { return o.half || null; }, function () { return o.tool || null; },
       function (a, d, n) { if (o.noWood) { return false; } r.given.push(n); return true; }, { firewood: 'wood' },
       function (a) { r.ends.push(a); }, r.CHOP_AT, function () { }, function () { return ''; }, function () { return ''; },
@@ -132,7 +154,7 @@ if (mineOreSrc) {
   const mp = new Proxy({}, { get: function (t, k) { return function () { calls.push(k); }; } });
   const SESSION = {};
   const fn = new Function('mp', 'isVein', 'ORES_BY_BASE', 'ORE_ONE_PLACE', 'globalThis', 'classGate', 'toolGate', 'MINE_SESSION',
-    mineOreSrc + '\nreturn mineOre;');
+    'function withinResourceReach() { return true; }\n' + mineOreSrc + '\nreturn mineOre;');
   [['M1 not a miner', function () { return 'Only a miner works a seam.'; }, function () { return null; }],
    ['M2 no pickaxe', function () { return null; }, function () { return 'You need a pickaxe.'; }]].forEach(function (c) {
     calls.length = 0;

@@ -25,10 +25,10 @@
        does not install, a list that breaks a rule, a rule that loops with
        the order the game sets, a full plugin no rule holds, a mod whose
        page has not been read, a plugin the servers load taken out without
-       dropped, a full plugin moved to another index without wipe (a new
+       dropped, a full plugin moved to another index (a new
        master, and two plugins swapped), a revision that is not
        collection-plugins.json's, and a light plugin written as not light;
-       YES again once dropped and wipe say why
+       YES again for a documented drop; NO for a wipe field
     S  the change set the merge asks of Nexus: a new file is -Add with its
        plugins' rules, a mod gone whole is -Remove, a mod's one file moved is
        -Mod and -FileId with its dropPatch, a changed rule is -Rule; and a
@@ -249,8 +249,13 @@ try {
         $c.Permissions.mods = @($c.Permissions.mods | Sort-Object { $_.modId }) }
     $r = Invoke-Check (New-Fixture 'shift' $newMaster)
     Yes 'C8 a new master moves the full plugins after it to another index: NO' ($r.Code -eq 1 -and $r.Out -match 'moves 3 full plugin\(s\) the servers load to another index \(B\.esp from 6 to 7') $r.Out
-    $r = Invoke-Check (New-Fixture 'wipe' { param($c) & $newMaster $c; $c.Record | Add-Member -NotePropertyName wipe -NotePropertyValue 'Patrick, a planted answer' })
-    Yes 'C8 and YES once wipe names the decision' ($r.Code -eq 0) $r.Out
+    $wipeRoot = New-Fixture 'wipe' $newMaster
+    $wipeRecordPath = Join-Path $wipeRoot 'records/collection.json'
+    $wipeRecord = [IO.File]::ReadAllText($wipeRecordPath) | ConvertFrom-Json
+    $wipeRecord | Add-Member -NotePropertyName wipe -NotePropertyValue 'A previously accepted override'
+    [IO.File]::WriteAllText($wipeRecordPath, ($wipeRecord | ConvertTo-Json -Depth 8), $utf8)
+    $r = Invoke-Check $wipeRoot
+    Yes 'C8 a collection cannot authorize a character wipe' ($r.Code -eq 1 -and $r.Out -match 'field it does not know: wipe') $r.Out
 
     $r = Invoke-Check (New-Fixture 'swap' { param($c)
             $p = @($c.Record.plugins); $c.Record.plugins = @($p[0], $p[1], $p[3], $p[2], $p[4])

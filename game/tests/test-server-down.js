@@ -61,6 +61,8 @@ function lift(first) {
 
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
+const titleFn = lift('  function returnedToTitle() {');
+const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const consts = between('  const PROBE_MS = ', '  let probe = null;');
 const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
 // The tick's own order: the probe is asked, then the quit is considered.
@@ -68,17 +70,18 @@ const tick = between('    checkServer(now);', '\n    // The name is a guess');
 
 yes('say() is in the plugin', sayFn !== null);
 yes('note() is in the plugin', noteFn !== null);
+yes('the native title handler is in the plugin', titleFn !== null);
 yes('the probe settings are in the plugin', consts !== null);
 yes('checkServer and onStrike are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 
-const ready = sayFn && noteFn && consts && server && tick;
+const ready = sayFn && noteFn && titleFn && consts && server && tick;
 
 /**
  * The real code, with a clock, a probe and a game you control.
  *
- * Game calls work in update and throw anywhere else, the same as
- * CallNativeApi.cpp. The probe's answer is delivered on tick, the same as
+ * Papyrus calls work in update and throw anywhere else, the same as
+ * CallNativeApi.cpp. The probe's answer and native title arrive on tick, the same as
  * SkyrimPlatform.cpp. Nothing that decides anything is stubbed.
  */
 function harness(opts) {
@@ -90,6 +93,8 @@ function harness(opts) {
   const logs = [];
   const quits = [];
   const closed = [];
+  const choices = [];
+  const tagsRemoved = [];
   const world = { __thornswoodInWorld: true };
   let pending = null;
 
@@ -113,29 +118,31 @@ function harness(opts) {
     },
     mpClientPlugin: {
       destroyClient: function () {
-        if (ctx.where !== 'update') { refuse('mpClientPlugin.destroyClient'); }
         closed.push(clock.t);
       }
-    }
+    },
+    storage: { idTextNickname: { 42: 19 } },
+    destroyText: function (id) { tagsRemoved.push(id); }
   };
   const probe = { get: function (p, o, cb) { pending = cb; } };
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'probe', 'globalThis', 'Date',
-    'askServerBases',
-    sayFn + '\n' + noteFn + '\n' + consts + '\n' + server +
+    'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
+    sayFn + '\n' + noteFn + '\n' + consts + '\n' + server + '\n' + titleState + titleFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
+    'return { frame: frame, nativeTitle: returnedToTitle, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
     '  grace: RESTART_GRACE_MS,' +
     // typeof, so FRONT can point at a plugin from before the deadline and S7
     // fails there rather than the whole file throwing.
     '  deadline: typeof PROBE_DEADLINE_MS === "undefined" ? 15000 : PROBE_DEADLINE_MS };');
-  const api = fn(sp, log, guard, probe, world, clockDate, function () { });
+  const api = fn(sp, log, guard, probe, world, clockDate, function () {}, true, 4242,
+    result => choices.push(result), () => sp.storage.idTextNickname, () => {}, { js: () => {} });
 
   const h = {
     clock: clock, screen: screen, refused: refused, logs: logs, quits: quits,
-    closed: closed,
+    closed: closed, choices: choices, tagsRemoved: tagsRemoved,
     world: world, strikesToLeave: api.strikesToLeave, every: api.every,
     grace: api.grace, deadline: api.deadline,
     /* How the server answers the next probe. Up until a scenario says not. */
@@ -147,6 +154,10 @@ function harness(opts) {
     /* Extra time before the first update after the outage is called. */
     stall: 0,
     left: function () { return logs.join('\n').indexOf('server unreachable') !== -1; },
+    nativeTitle: function () {
+      ctx.where = 'tick';
+      try { api.nativeTitle(); } finally { ctx.where = 'update'; }
+    },
     /* Frames of `step` ms for `ms` ms, delivering any answer on tick. */
     run: function (ms, step) {
       step = step || 16;
@@ -232,6 +243,15 @@ if (ready) {
         h.world.__thornswoodInWorld === false);
     yes('S1 and the log still has the outage in it',
         h.logs.join('\n').indexOf('the server has gone down') !== -1);
+    yes('S1 character choice waits for the native title to open', h.choices.length === 0);
+    const closedAtQuit = h.closed.length;
+    h.nativeTitle();
+    yes('S1 native title brings back character choice with the same character',
+        h.choices.length === 1 && h.choices[0].id === 4242 && h.choices[0].switched === true);
+    yes('S1 native title clears the old name tags', h.tagsRemoved.join() === '19');
+    h.nativeTitle();
+    yes('S1 repeated native title does not reopen choice or close the connection again',
+        h.choices.length === 1 && h.closed.length === closedAtQuit && h.tagsRemoved.length === 1);
 
     // Never twice: sitting at the main menu afterwards says nothing more.
     const n = h.screen.length;
@@ -283,6 +303,9 @@ if (ready) {
         h.screen.length === 6);
     yes('S4 and the failure is in the log', h.logs.join('\n')
         .indexOf('could not quit to the main menu') !== -1);
+    h.nativeTitle();
+    yes('S4 a failed quit leaves no pending picker on a later native title event',
+        h.choices.length === 0 && h.tagsRemoved.length === 0);
   }
 
   // S5: a slow first frame after the outage is called. The line that lands
@@ -385,6 +408,8 @@ if (ready) {
         h.screen[before].text.indexOf('connection to the server was lost') !== -1);
     yes('S8 and closes the new connection before the menu',
         h.closed.filter(function (c) { return c > h.quits[0] && c < h.quits[1]; }).length >= 1);
+    h.nativeTitle();
+    yes('S8 native title brings back choice for the new outage', h.choices.length === 1);
   }
 }
 

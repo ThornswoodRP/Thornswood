@@ -3,6 +3,13 @@
 What you type. Enter opens the box. A line that starts with `/` is a
 command. A line that does not is speech.
 
+With the box open, Page Up reads back through the lines the chat
+holds, a box at a time, and Page Down comes forward again. A line that
+arrives meanwhile is kept without moving what you are reading, and the
+box says "Page Down for newer lines" until you are back at the newest.
+Shutting the box goes back to the newest line. The chat holds the last
+50 lines; older ones are gone. Open the chat to filter by Local, Faction, Business or Staff. The tabs filter history; the command you type still chooses where your line goes. Each private channel has its own colour. Page Up and Page Down still read back through the chosen tab (#4420).
+
 If the chat input refuses Enter, its text stays in the open box. You can
 edit it, press Enter again, or use Escape to return to the game.
 
@@ -20,6 +27,11 @@ How a line is said, out of character, and the dice are typed, and the
 help names them. There are no buttons for them on the chat box.
 Decided by Patrick on 4 Oct (#1639): "Allow those commands and don't
 do buttons."
+
+A line the server writes, such as a notice, an answer to a command or a
+roll, starts with Thornswood in a gold frame. Only the server's lines
+get the frame, so a character named Thornswood cannot write a line that
+looks like one (#4240).
 
 Speech is local. Two people on the Whiterun road are not read by a
 smith in Markarth.
@@ -71,6 +83,7 @@ What floats:
 - `/me`, and what the character does.
 - `/do`, and what there is to see.
 - `/ooc` and `/o`.
+- `/p` sends a message to the current party across cells. It appears in Party chat and stays off overhead text.
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
 

@@ -1,7 +1,7 @@
 <#
   test-playtester-diagnostics-fixes.ps1
 
-  End-to-end harness for four failure modes seen in live playtesting:
+  End-to-end harness for launcher failure modes:
     1. Missing Thornswood Client Runtime distribution files (libcef.dll,
        libnode.dll, chrome_elf.dll, etc.) under Data\Platform\Distribution
        when SkyrimPlatform is installed: Checks.MissingDistribution, the
@@ -25,6 +25,8 @@
        what Vortex had when it opened and that the launcher reads it again
        when Vortex closes (29 Nov: no download offered); ShellVortexWatch
        polls VortexRunning().
+    5. A leftover legacy folder supplies a revision only when the Vortex
+       database is absent.
 
   Builds the full launcher with a driver on .NET 10 SDK (Launcher-Csc.ps1)
   inside a temporary directory and cleans it up afterwards.
@@ -261,7 +263,6 @@ namespace Thornswood
             Paths.Replaced = Path.Combine(Paths.ProfileDir, "Replaced");
             Paths.StateFile = Path.Combine(Paths.ProfileDir, "swap.json");
             Paths.PlayedFile = Path.Combine(Paths.ProfileDir, "played.flag");
-            Paths.AppliedFile = Path.Combine(Paths.ProfileDir, "applied.txt");
             Paths.PacksDir = Path.Combine(Paths.ProfileDir, "Packs");
             Paths.LogFile = Path.Combine(Paths.ProfileDir, "launcher.log");
             Paths.CfgFile = Path.Combine(ts, "config.json");
@@ -588,6 +589,37 @@ namespace Thornswood
             }
         }
 
+        static void TestVortexRevisionFallback()
+        {
+            string oldDir = Checks.VortexStateDirForTest;
+            string fixtures = Path.Combine(T, "revision-fixtures");
+            var cfg = new Config();
+            cfg.CollectionUrl = "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf";
+            try
+            {
+                foreach (string name in new[] { "compressed", "revision-deleted", "other-slug", "corrupt", "legacy" })
+                {
+                    string vortex = Path.Combine(fixtures, "collection-" + name, "Vortex");
+                    Directory.CreateDirectory(Path.Combine(vortex, "skyrimse", "mods", "collection_7essxf_99_legacy"));
+                    Checks.VortexStateDirForTest = Path.Combine(vortex, "state.v2");
+                    int expected = name == "compressed" ? 2 : name == "legacy" ? 99 : 0;
+                    Yes("Vortex installed revision with a stale revision 99 folder: " + name,
+                        Checks.CollectionRevision(cfg) == expected && !Checks.CollectionStateLocked);
+                    if (name == "other-slug")
+                    {
+                        string manifest = Path.Combine(Checks.VortexStateDirForTest, "MANIFEST-000002");
+                        using (var held = new FileStream(manifest, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                            Yes("Held Vortex database with no matching revision keeps its locked status",
+                                Checks.CollectionRevision(cfg) == 0 && Checks.CollectionStateLocked);
+                    }
+                }
+            }
+            finally
+            {
+                Checks.VortexStateDirForTest = oldDir;
+            }
+        }
+
         static void TestKeepSkipsPerSessionCharactersList()
         {
             string root = Path.Combine(T, "case5-keep");
@@ -613,6 +645,78 @@ namespace Thornswood
                 after.IndexOf("stale", StringComparison.Ordinal) < 0 && !Keep.Held().Contains(rel));
         }
 
+        // ---- Scenario 6: Missing light plugins (not in Vortex vs in Vortex with unchanged deploy stamp) ----
+        static void TestMissingLightPluginsFixabilityAndRestore(int port)
+        {
+            string steam, staging, game;
+            Config cfg = InitScene("missing-light", port, out steam, out staging, out game);
+            byte[] masterBytes = File.ReadAllBytes(Path.Combine(game, "Data\\Skyrim.esm"));
+            byte[] lightA = PluginBytes(true, "LIGHT-A");
+            byte[] lightB = PluginBytes(true, "LIGHT-B");
+
+            PutBytes(Path.Combine(staging, "ModB\\LightB.esp"), lightB);
+            PutBytes(Path.Combine(steam, "Data\\LightB.esp"), lightB);
+            PutBytes(Path.Combine(game, "Data\\LightB.esp"), lightB);
+
+            // Only LightB.esp is in Vortex's deployment record; LightA.esp is absent from Vortex and Data.
+            var deployList = new List<string[]> { new[] { "LightB.esp", "ModB", "1000" } };
+            WriteDeploy(steam, staging, deployList, DateTime.UtcNow.AddMinutes(-2));
+
+            string list = "*LightA.esp\r\n*LightB.esp\r\n";
+            Put(Path.Combine(Paths.Golden, "plugins.txt"), list);
+            Put(Path.Combine(Paths.LocalAD, "plugins.txt"), list);
+            Put(Path.Combine(Paths.Golden, "loadorder.txt"), "Skyrim.esm\r\nUpdate.esm\r\nDawnguard.esm\r\nHearthFires.esm\r\nDragonborn.esm\r\nLightA.esp\r\nLightB.esp\r\n");
+
+            lock (servedLock)
+            {
+                served.Clear();
+                string mastersJson = Entry("Skyrim.esm", masterBytes) + "," + Entry("Update.esm", masterBytes) + "," + Entry("Dawnguard.esm", masterBytes) + "," + Entry("HearthFires.esm", masterBytes) + "," + Entry("Dragonborn.esm", masterBytes);
+                served["/api/servers/thornswood/manifest.json"] = Encoding.UTF8.GetBytes(
+                    "{\"versionMajor\":1,\"mods\":[" + mastersJson + "]," +
+                    "\"light\":[" + Entry("LightA.esp", lightA) + "," + Entry("LightB.esp", lightB) + "]," +
+                    "\"loadOrder\":[\"Skyrim.esm\",\"Update.esm\",\"Dawnguard.esm\",\"HearthFires.esm\",\"Dragonborn.esm\",\"LightA.esp\",\"LightB.esp\"]," +
+                    "\"served\":[]}");
+            }
+            typeof(Verify).GetField("manifestCache", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+
+            // 6a: LightA.esp is in plugins.txt but missing from Data and Vortex.
+            List<Issue> scanNoCopy = Verify.Run(cfg);
+            Issue missingA = null, bogusLightOrder = null;
+            foreach (Issue i in scanNoCopy)
+            {
+                if (string.Equals(i.Plugin, "LightA.esp", StringComparison.OrdinalIgnoreCase) && i.FileMissing) missingA = i;
+                if (i.Text != null && i.Text.IndexOf("light position", StringComparison.OrdinalIgnoreCase) >= 0) bogusLightOrder = i;
+            }
+            Yes("6a. Missing light plugin absent from Vortex is not Fixable and emits no bogus light order mismatch",
+                missingA != null && !missingA.Fixable && bogusLightOrder == null);
+
+            // 6b: Now Vortex has LightA.esp in staging and deployed, OwnGame is Active with the exact same
+            // deployment stamp (so Refresh short-circuits as "already matches"), yet Game\Data lost LightA.esp.
+            PutBytes(Path.Combine(staging, "ModA\\LightA.esp"), lightA);
+            PutBytes(Path.Combine(steam, "Data\\LightA.esp"), lightA);
+            deployList.Add(new[] { "LightA.esp", "ModA", "2000" });
+            WriteDeploy(steam, staging, deployList, DateTime.UtcNow.AddMinutes(-1));
+            Directory.CreateDirectory(OwnGame.Dir);
+            Put(Path.Combine(OwnGame.Dir, "files.txt"), "L|V|" + lightB.Length + "|0|Data\\LightB.esp\r\n");
+            long stamp = new FileInfo(Path.Combine(steam, "Data\\vortex.deployment.json")).LastWriteTimeUtc.Ticks;
+            Put(Path.Combine(OwnGame.Dir, "made.txt"), "source=" + steam + "\r\ngame=" + steam + "\r\ndeployment=" + stamp + "\r\nrules=18\r\nkinds=1\r\n");
+
+            List<Issue> scanWithCopy = Verify.Run(cfg);
+            Issue fixableA = null, bogusOrder2 = null;
+            foreach (Issue i in scanWithCopy)
+            {
+                if (string.Equals(i.Plugin, "LightA.esp", StringComparison.OrdinalIgnoreCase) && i.FileMissing) fixableA = i;
+                if (i.Text != null && i.Text.IndexOf("light position", StringComparison.OrdinalIgnoreCase) >= 0) bogusOrder2 = i;
+            }
+            Yes("6b. Missing light plugin present in Vortex is Fixable and still emits no bogus light order mismatch",
+                fixableA != null && fixableA.Fixable && bogusOrder2 == null);
+
+            int restored = OwnGame.RestoreMissingPlugins(cfg, delegate { });
+            List<Issue> scanAfter = Verify.Run(cfg);
+            Yes("6c. RestoreMissingPlugins falls through after no-op Refresh, restores LightA.esp, and Scan clears",
+                restored == 1 && File.Exists(Path.Combine(game, "Data\\LightA.esp")) && scanAfter.Count == 0);
+        }
+
         static int Main(string[] args)
         {
             T = args[0];
@@ -623,7 +727,9 @@ namespace Thornswood
                 TestStaleHardLinkRefreshAndSync(port);
                 TestLastPluginDiagnostics(port);
                 TestLockedVortexState();
+                TestVortexRevisionFallback();
                 TestKeepSkipsPerSessionCharactersList();
+                TestMissingLightPluginsFixabilityAndRestore(port);
             }
             catch (Exception ex)
             {
@@ -656,6 +762,8 @@ if (-not $OnWindows) {
 }
 
 try {
+    & python (Join-Path $Repo 'tests\fixtures\vortex-collection-state.py') (Join-Path $T 'revision-fixtures')
+    if ($LASTEXITCODE -ne 0) { throw 'Vortex collection fixture generation failed' }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     $out = Invoke-LauncherExe $dll $T 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE

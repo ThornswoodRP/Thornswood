@@ -65,7 +65,23 @@ for(const [i,key] of expectedKeys.entries()) {
 // Every old station and every new quest placement is accounted for. An extra
 // accidental placement cannot hide behind filtering to the station bases.
 const stations=JSON.parse(fs.readFileSync(path.join(root,'game/data/station-sites.json'),'utf8')).sites;
-const expected=new Set(Object.values(stations).concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+const expected=new Set(Object.values(stations).filter(r=>r.standBy!=='server').concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+// Closed ferry passenger cabins share this plugin. Account for each new
+// fixture only after checking its exact identity, parent cell, and base.
+for(let i=0;i<5;i++) {
+ const cell=0x05029000+i, cabin=records.get(cell);
+ assert(cabin&&cabin.tag==='CELL','missing ferry cabin '+i);
+ assert(fields(cabin.body).get('DATA').readUInt16LE(0)&1,'ferry cabin must be an interior');
+ for(let j=0;j<24;j++) {
+  const id=0x05029100+i*0x20+j, ref=records.get(id);
+  assert(ref&&ref.tag==='REFR','missing ferry fixture '+i+'/'+j);
+  const f=fields(ref.body);
+  assert.deepEqual([...f.keys()],['EDID','NAME','DATA']);
+  assert.equal(f.get('NAME').readUInt32LE(0),j<12?0x985a2:j<22?0x98594:0x88237);
+  assert(ref.groups.some(g=>g[0]===cell&&g[1]===9),'ferry fixture belongs to its own cabin');
+  expected.add(id);
+ }
+}
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers
 // must not become ordinary unbounded fishing while that controller is absent.

@@ -139,6 +139,7 @@ Yes '  and hands the server''s exit code back as the task''s' ($format -and $for
 # ---- 2. run, through Task Scheduler ----------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -273,9 +274,10 @@ try {
 }
 finally {
     Remove-ScratchTask $name
-    if ($server) { Stop-Process -Id ([int]$server.ProcessId) -Force -ErrorAction SilentlyContinue }
-    if ($child) { Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue }
-    if ($parent) { Stop-Process -Id ([int]$parent.ProcessId) -Force -ErrorAction SilentlyContinue }
+    # By each one's mark, its number and when it began, as CIM read it: the
+    # task's end may have ended them already, and Windows gives a freed
+    # number to the next process that starts, another harness's (#7922).
+    foreach ($q in $server, $child, $parent) { if ($q) { Stop-MarkedProcess (Get-ProcessMark $q) } }
     # Tried a few times: the writer, stopped a moment ago, can still hold the
     # log open, a file another program has open. Checked below either way.
     for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $scratch); $i++) {

@@ -252,6 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, TRADE_KEY = 35, MUTE_KEY = 38, PARTY_KEY = 25, JOURNAL_KEY = 36;',
     'const SKILLS_KEY = 37, CHAT_KEY = 28, ESC = 1;',
+    'function returnFromHallWalk() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     // The / and P watchers on the game's own menus (test-slash-key.js).
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };',
@@ -273,6 +274,7 @@ function client(opt) {
     // Hand over the letter (#1595), Activate on somebody you carry a letter
     // for, asked first. test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }',
+    'function robPress() { return false; }',
     'function boxPress() { return false; }',
     'function boardPress() { return false; }',
     'function driverPress() { return false; }',
@@ -291,6 +293,10 @@ function client(opt) {
     // open here; test-3163-spoilage.js has what it does.
     'const PRESERVE_KEY = FRIEND_KEY;',
     'function preservePress() { return false; }',
+    'const ini=iniText; let lookingAt=""; function nearList(){return {};}',
+    'function escapeHtml(value){return value;}',
+    require('./fixtures/look-actions')(front).bindings,
+    require('./fixtures/look-actions')(front).press,
     PIECES_FRONT.mold,
     // The same key after the mold says no: sleeping on a person inside a
     // building you hold (#1603, SLEEP_KEY is MOLD_KEY in the plugin) and a
@@ -540,7 +546,7 @@ try {
       const w = client(); clockOf = w;
       w.crosshair = null;
       w.press(21);
-      yes('C10 Y still goes to the friend verb', w.verbs.length === 1 && w.verbs[0] === 'friend');
+      yes('C10 Y without a person leaves the look action alone', w.verbs.length === 0);
     }
   }
 } finally {
@@ -719,10 +725,11 @@ function boot(E, claims, smiths) {
     'var MOLD_REACH = ' + REACH + ';',
     'var BUILDING_BY_DOOR = {}; BUILDING_BY_DOOR[' + JSON.stringify(DOOR_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
     'BUILDING_BY_DOOR[' + JSON.stringify(INSIDE_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
-    'var BUILDING_NAME = {}; BUILDING_NAME[' + JSON.stringify(HOUSE) + '] = "Breezehome";',
+    'var BUILDING_NAME = {}; BUILDING_NAME[' + JSON.stringify(HOUSE) + '] = "Breezehome"; var BUILDING_CODE = {};',
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',
+    'function isPublicDungeon() { return false; }',
     'function save() {}',
     'function pushAll() {}',
     'function plog() {}',

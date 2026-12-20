@@ -465,7 +465,7 @@ function pageChecks() {
     r = await ask('GET', '/api/gallery/who', null, { as: '612' });
     const up = path.join(dir, 'uploads');
     const before = fs.existsSync(up) ? fs.readdirSync(up).length : 0;
-    await partial('/api/gallery/submit?name=cut.png', 5000, 300, 'drop',
+    await partial('/api/gallery/submit?name=cut.png&alt=A%20test%20picture', 5000, 300, 'drop',
                   'Cookie: ' + cookieFor('612') + '\r\nOrigin: http://127.0.0.1:' + port + '\r\n');
     yes('a picture cut off halfway: the site took it, and says the half file is removed',
         await heard(site, () => log, /upload cut off after \d+ bytes on "\/api\/gallery\/submit", the half file is removed/, 10000));

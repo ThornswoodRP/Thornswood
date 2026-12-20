@@ -57,11 +57,11 @@ guild until someone submits a line with both.
 
 Each guild trader starts with 250 gold. It is once, when that trader
 is first stood up. After that the purse
-changes only when they buy and sell, the way a person's purse does.
+changes through trading and explicit contributions from an authorized staff character's own carried gold.
 They do not mint. They do not receive the starting 40. An empty
 purse refuses a buy. An empty shelf refuses a sale.
 
-They start with gold and no goods. Stock is what they have bought.
+They start with gold and no goods. Stock is what they have bought or received from an authorized staff character's pack. Staff contributions use the same saved inventory receipt as trade, keep the hold price ledger and commission reservations intact, and require the contributor to stand within trade range.
 The quests they give are on [Custom quests](quests.md). A supply
 quest pays out of this same purse. A scene quest does not. Its gold
 is created, at the amount written on that quest, and it does not
@@ -154,8 +154,13 @@ gold are removed. Incoming payment or goods wait for that exact debit
 to be saved. The purse and shelf then change together in the ledger,
 and the incoming inventory is credited. Completion waits for its exact
 saved receipt. Other inventory earned or spent during the save is kept.
-Item names, condition, charge and other inventory details stay with the
-goods. A reload resumes the saved offer without paying twice. The record limit is
+A trader buys, shelves and sells only the plain piece its price book
+prices (#4721): no condition or quality tier in its name, no enchantment,
+temper, soul or poison, and not worn on the body. Such a piece stays in the
+pack, and the panel and the sale line name it. A commission turn-in takes
+plain pieces the same way. Food's days left, and salted or smoked, are
+the food's own freshness, not another piece: such food is sold, shelved and
+aged as [Spoilage](spoilage.md) says (#8118). A reload resumes the saved offer without paying twice. The record limit is
 512 KiB. Before removing anything, the server reserves space for both
 recovery inventory snapshots at their full 128 KiB limits. After the
 outgoing inventory is saved, its redundant snapshots are retired in the

@@ -139,7 +139,7 @@ function el() {
 
 function panelRig(creatingNow) {
   const clock = makeClock();
-  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow } };
+  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow, pending: [] } };
   w.elClose = el(); w.elClose.className = 'tsbtn ghost';
   w.elCloseLabel = el(); w.elCloseLabel.textContent = 'Close';
   w.elCloseKey = el();
@@ -150,7 +150,7 @@ function panelRig(creatingNow) {
   w.elSettings = el();
   const api = { close: function () { w.closed++; } };
   const prelude =
-    "var section = 'review', status = '', statusKind = '', footKey = '';\n" +
+    "var section = 'review', status = '', statusKind = '', footKey = '', pending = mine.pending;\n" +
     // SkillsKey's name, which the Close button's key cap shows (#1919).
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
@@ -177,6 +177,15 @@ function panelRig(creatingNow) {
 
 let panelQuits = [];   // every 'quit' the panel sent, for the front below
 if (P.drawFoot && P.closeByHand && P.onclick) {
+  {
+    const w = panelRig(true);
+    w.mine.pending.push({ section: 'class' });
+    w.press(); w.press();
+    yes('pending choices prevent closing before the server answers', w.quits() === 0 && w.label() === 'Close Skyrim');
+    w.mine.pending.length = 0;
+    w.press(); w.press();
+    yes('after the server answers the normal two-press close works', w.quits() === 1);
+  }
   // While creating: the button says what it does, and K is not on it.
   {
     const w = panelRig(true);
@@ -308,12 +317,17 @@ function frontRig(opts) {
     };
   };
   const body =
+    // The frame line's count of menu asks, which the race handler adds to (#4478).
+    'let menuAsks = 0;\n' +
     F.iniNumber + '\n' + (F.keyName || 'function keyName(c) { return "#" + c; }\n') + '\n' +
     F.raceMenuOpen + '\n' +
-    // The code before the change has none of these; the race watcher there
-    // does not read closingGame, so it is only declared when the block is.
+    // The race watcher first, as the plugin registers it: the close key line
+    // reads the answer it keeps (#4478). The code before the change has none
+    // of the close key block; the race watcher there does not read
+    // closingGame, so it is only declared when the block is.
+    F.race + '\n' +
     (F.closeKey || '') + '\n' + (F.closeGame || '') + '\n' + (F.creatingFrom || '') + '\n' +
-    F.race + '\n' + F.messages + '\n';
+    F.messages + '\n';
   new Function('sp', 'T', 'Date', 'ini', 'log', 'say', 'guard', 'tellServer', 'treeFromView', 'treeFromMap',
                'maneuversFromView', 'perksFromView', 'overheadMessage', body)(
     sp, T, clock.Date, opts.ini === undefined ? '' : opts.ini,
@@ -549,8 +563,6 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
   const modList = modsAt >= 0 ? front.slice(modsAt, front.indexOf('];', modsAt)) : '';
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  // The mod settings menu, a key by name: F4.
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus.
   [59, 60, 64].forEach(function (c) { take(c, 'skymp5-client'); });
   // Skyrim's controlmap.txt in play: Quicksave F5, Quickload F9, CameraPath
@@ -579,7 +591,7 @@ yes('the social keys still wait out the RaceSex Menu',
 // API callers and the focus timeout must obey the same creation boundary.
 {
   const method = page.slice(page.indexOf('    close: function () {'), page.indexOf('    toggle: function () {'));
-  const w = { root: { className: '' }, active: true, told: [],
+  const w = { escHost: false, root: { className: '' }, active: true, told: [],
     quitArmed: 0, candidate: null, dyeTarget: null, contractWith: null, endArmed: null, guideAt: '', officeResets: 0 };
   w.creating = () => w.active;
   // close() also puts down an Office action waiting on its second press (#6802).

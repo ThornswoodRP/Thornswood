@@ -257,12 +257,12 @@ try {
       /'\/contract withdraw ' \+ Number\(c\.n\)/.test(K));
   yes('K4 the staff list is drawn only when the server sent it', /Array\.isArray\(contractsView\(\)\.all\)/.test(K));
   yes('K5 a K typed into the terms is the box\'s, not the panel\'s',
-      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA'\) && e\.key !== 'Escape'\) return;/.test(K));
+      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA' \|\|\s*e\.target\.tagName === 'SELECT'\) && e\.key !== 'Escape'\) return;/.test(K));
   yes('K6 the look prompt offers Write a contract on K, or Read their contract with ct',
-      /keyRow\(CONTRACT_NAME, row\.ct \? 'Read their contract' : 'Write a contract', !!row\.ct\)/.test(F) &&
+      /keyRow\('Contract', row\.ct \? 'Read their contract' : 'Write a contract', !!row\.ct\)/.test(F) &&
       /let CONTRACT_KEY = SKILLS_KEY;/.test(F) && /CONTRACT_KEY = SKILLS_KEY;/.test(F));
   yes('K7 K on a person opens K\'s Contracts on them, after Take on and Dye their hair',
-      /if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\s*\/\/[^\n]*\n\s*if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}/.test(F) &&
+      /lookMatches\('Contract',e\) && contractPress\(\)/.test(F) &&
       /window\.thornswoodSkills\.contractWith\(/.test(F) && /contractWith: function \(who\)/.test(K));
   const page = read('docs/systems/contracts.md');
   const said = (BLOCK.match(/'[^'\n]*'/g) || []).filter(function (s) { return s !== "'/contract'"; }).join(' ');

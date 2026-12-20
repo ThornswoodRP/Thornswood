@@ -222,7 +222,7 @@ if (S) {
   global.__thornswoodSeasonUnit = function () { return 0.60; };
 }
 const rainOverBare = S && S.skyAdjust(4, { place: 'outdoors', high: 0 });
-yes('rain may mark bare ground, and indoors drops the forced sky',
+yes('rain may mark bare ground, and indoors the meter reads no forced sky',
   !!rainOverBare && rainOverBare.kind === 'rain' && rainOverBare.place === 'rain' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).place === 'indoors' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).id === 0);
@@ -266,6 +266,34 @@ yes('a plot paused in winter resumes from where the clock stopped',
   !!S && S.grownMs(EPOCH + 3 * WEEK - 1000, EPOCH + 4 * WEEK + 2500, 'novice') === 3500 &&
   S.grownMs(EPOCH + 3 * WEEK - 1000, EPOCH + 4 * WEEK + 2500, 'expert') === 2500);
 
+// Staff weather uses the same shared sky and survives restarting the block.
+if (S) {
+  S.resetRolls();
+  global.__thornswoodSeasonUnit = function () { return 0; };
+  const rev=S.staffWeatherView().revision;
+  const climate='RiftHoldLocation',other='PaleHoldLocation';
+  yes('weather roster enumerates real holds and Solstheim, never unknown worlds',S.staffWeatherView().rows.length===10);
+  yes('unknown hold, stale revision and invalid duration cannot change the roll',
+      !S.staffWeather(rev,'mountains','snow',20)&&!S.staffWeather(rev+1,climate,'snow',20)&&!S.staffWeather(rev,climate,'snow',1441));
+  const beforeOther=S.ensureRoll(other,Date.now());
+  yes('staff hold edit selects and persists an actual Cathedral record',S.staffWeather(rev,climate,'snow',20));
+  const forced=S.ensureRoll(climate,Date.now());
+  yes('shared hold override leaves other climates on their own roll',forced.kind==='snow'&&forced.forced&&S.ensureRoll(other,Date.now())===beforeOther);
+  const saved=JSON.parse(fs.readFileSync(path.join(tmp,'private','season.json'),'utf8'));
+  yes('saved weather uses stable descriptors, expiry and revision',saved.rolls[climate].desc===forced.desc&&saved.rolls[climate].forced===true&&saved.weatherRevision===rev+1&&!('id' in saved.rolls[climate]));
+  const restored=boot();
+  yes('restart reads override and revision',restored.staffWeatherView().revision===rev+1&&restored.ensureRoll(climate,Date.now()).desc===forced.desc);
+  const later=restored.ensureRoll(climate,forced.until);
+  yes('expiry resumes the normal seasonal roll',!later.forced&&later.kind!=='snow');
+  yes('a completed override cannot be reset as if active',!restored.staffWeather(rev+1,climate,'normal',0));
+  yes('staff can end a future override immediately',restored.staffWeather(rev+1,climate,'rain',20)&&restored.staffWeather(rev+2,climate,'normal',0)&&!restored.ensureRoll(climate,Date.now()).forced);
+  // Failure after choosing a valid record must retain both the original and revision.
+  const retryRevision=restored.staffWeatherView().revision,original=restored.ensureRoll(climate,Date.now());
+  const rename=fs.renameSync;fs.renameSync=function(){throw Error('simulated write failure');};
+  let failed;try{failed=restored.staffWeather(retryRevision,climate,'rain',30);}finally{fs.renameSync=rename;}
+  yes('failed write rolls back the override and revision',!failed&&restored.staffWeatherView().revision===retryRevision&&restored.ensureRoll(climate,Date.now())===original);
+}
+
 const hiveSrc = liftFn('hive');
 const isHiveSrc = liftFn('isHive');
 const hivesLine = src.indexOf("const HIVES = {") >= 0;
@@ -274,7 +302,7 @@ if (hiveSrc && isHiveSrc) {
   const hives = src.slice(src.indexOf('const HIVES = {'), src.indexOf('function isHive('));
   hiveApi = new Function(
     'classGate', 'addItem', 'creditWork', 'cooldownLeft', 'stampCooldown', 'waitWord', 'ITEMS', 'HARVEST_COOLDOWN_MS',
-    'function economyGathered() { }\n' + hives + '\n' + isHiveSrc + '\n' + hiveSrc + '\nreturn { hive: hive, isHive: isHive, HIVES: HIVES };'
+    'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + hives + '\n' + isHiveSrc + '\n' + hiveSrc + '\nreturn { hive: hive, isHive: isHive, HIVES: HIVES };'
   )(
     function (actorId) { return actorId === 2 ? 'Only a farmer can bring a crop in. Ask one.' : null; },
     function (actorId, desc, n) { hiveApi && hiveApi.given.push({ actorId: actorId, desc: desc, n: n }); return true; },

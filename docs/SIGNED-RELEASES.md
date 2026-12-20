@@ -288,8 +288,9 @@ ThornswoodSigning rather than on the profile; the account has one profile,
 ThornswoodRelease, so today that is the same thing. The `release`
 environment allows tags `v*` only, and the two repository variables the
 sign step reads, `AZURE_SIGNING_CLIENT_ID` and `AZURE_SIGNING_TENANT_ID`,
-are set. No subscription id is needed: the workload identity sign in takes
-only those two and the token file, and the unused
+are set. No subscription id is needed: the sign in takes only those two and
+GitHub's token (since #6202 one `az login --allow-no-subscriptions` for the
+whole job, which every signing call in it then uses), and the unused
 `AZURE_SIGNING_SUBSCRIPTION_ID` was taken off this repository (Patrick,
 27 Oct, #3717). The fork's signing keeps its own copy for its azure/login.
 

@@ -229,7 +229,7 @@ function loadStaff(opts) {
   if (opts && opts.staffState) g.__thornswoodStaffState = opts.staffState;
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
     'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors', 'Date',
-    STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
+    require('./fixtures/character-number-source')(src) + '\n' + STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
   w.api = run(mp, require, g, { log() { } }, URL, Buffer,
     function () { w.logs.push(Array.prototype.join.call(arguments, ' ')); },
     function (n, fn) { return fn; }, function () { return 1; },
@@ -416,6 +416,17 @@ async function adminRoleOnly() {
     let r = await passFor(BJORN_D, 2002);
     yes('to start with, Bjorn gets a join pass for both his characters',
         r.status === 200 && !!r.j.pass && (await passFor(BJORN_D, 2003)).status === 200);
+
+    const linkedBeforeDelete = readData('linked.json', {});
+    const temporaryDelete = JSON.parse(JSON.stringify(linkedBeforeDelete));
+    temporaryDelete[BJORN_D].retired = [2002];
+    temporaryDelete[BJORN_D].chars = [{ id: 2003, slot: 1 }];
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(temporaryDelete));
+    const retiredPass = await passFor(BJORN_D, 2002);
+    yes('the pass route rejects retired IDs even while the account still holds an old check-in',
+        retiredPass.status === 403 && retiredPass.j.why === 'deleted character' &&
+        (await passFor(BJORN_D, 2003)).status === 200);
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(linkedBeforeDelete));
 
     // ------------------------------------------------ 1. one character --
     console.log('\none character:');
@@ -637,8 +648,8 @@ async function adminRoleOnly() {
         /function putNote[\s\S]*?jsonFile\(NOTES/.test(siteSrc));
     const recUses = siteSrc.split('staffRecords(Date.now())').length - 1;
     yes('and hands the records only behind a staff role',
-        recUses === 2 && /records: w\.dev \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
-        /if \(!w\.dev\) return sendJson\(res, 403, \{ error: 'staff only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
+        recUses === 2 && /records: w\.dev && staffPolicy\.allowed\('main', w, 'record', Date\.now\(\)\) \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
+        /if \(!w\.dev \|\| !staffPolicy\.allowed\('main',w,'record',Date\.now\(\)\)\) return sendJson\(res, 403, \{ error: 'staff record permission required' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
     yes('the game server has no word that reads a note back',
         !/notes\.json/.test(STAFF_SRC || '') && !/'\/notes'/.test(STAFF_SRC || ''));
 
@@ -965,7 +976,7 @@ async function adminRoleOnly() {
     }
 
     w = loadStaff();
-    staffLine(w, '/pk Sigrid fell to the dragon at Helgen');
+    staffLine(w, '/pk #6006 fell to the dragon at Helgen');
     yes('/pk answers the moderator and says nobody else was told',
         await until(() => w.to(1001).some((t) => /^Sigrid is dead for good\. .*Nobody else was told\.$/.test(t))));
     // The Soul Cairn block tells them and takes them there (#7475,
@@ -1171,6 +1182,10 @@ async function adminRoleOnly() {
     fs.writeFileSync(path.join(PRIV, 'allowed.json'), JSON.stringify({ at: new Date().toISOString(), profiles: [], bans: [], pk: [2003] }));
     await wait(20);
     w = loadStaff();
+    staffLine(w, '/unpk #2002 made by mistake');
+    yes('an exact living ID cannot select the dead character on its account',
+        await until(() => w.to(1001).some((t) => t === 'Character #2002 is not dead for good.')) &&
+        !readData('pk.json', {})['2003'].undone);
     staffLine(w, '/unpk Hrefna made by mistake');
     yes('with both of the account\'s slots held by living characters, /unpk says so and changes nothing',
         await until(() => w.to(1001).some((t) => t === 'Every character slot on that account is taken (2 of 2), so Hrefna is still ' +
@@ -1180,7 +1195,7 @@ async function adminRoleOnly() {
     delete roster0.who['2005'];
     fs.writeFileSync(path.join(DATA, 'roster.json'), JSON.stringify(roster0));
     const unAt = Date.now();
-    staffLine(w, '/unpk Hrefna made by mistake');
+    staffLine(w, '/unpk #2003 made by mistake');
     yes('with a slot free, /unpk from an admin in the game brings the character back and says so',
         await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot, ' +
           'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.')));

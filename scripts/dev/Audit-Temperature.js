@@ -1,7 +1,7 @@
 // Audit-Temperature.js
 //
 // What every input to the temperature is actually worth, run through the real
-// needs block out of gamemode.js with the real tables installed in it.
+// needs block out of the gamemode (what game/gamemode builds) with the real tables installed in it.
 //
 // Patrick, 23 September, after an evening of it: "This temperature shit is not
 // working like at all with clothes, fire, water, wind, snow, indoors, nothing
@@ -18,16 +18,18 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
+// The gamemode as the server runs it: what the parts in game/gamemode build,
+// made in memory (#5348), or the one file GM names.
 const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+const src = (process.env.GM ? fs.readFileSync(process.env.GM, 'utf8')
+  : require('./gamemode-source.js').build(path.join(__dirname, '..', '..', 'game', 'gamemode'))).split(CR).join('');
 
 const A = '// ==== thornswood needs: hunger, thirst and exhaustion ====';
 const B = '// ==== end thornswood needs ====';
 const a = src.indexOf(A);
 const b = src.indexOf(B);
 if (a < 0 || b < 0) {
-  console.error('the needs block is not in gamemode.js');
+  console.error('the needs block is not in the gamemode');
   process.exitCode = 1;
   return;
 }
@@ -42,12 +44,36 @@ function table(name, fallback) {
 const WARMTH = table('WARMTH', { items: {} });
 const WEATHER = table('WEATHER', { most: 0, mid: 0, items: {} });
 const WATERS = table('WATERS', { items: {} });
+/*
+  The fires. The server measures how far the nearest one is itself, out of
+  FIRE_SPOTS (#4940), and no longer reads a distance the client sends, so a
+  scenario's fire is a spot placed that far from where it stands, in a cell
+  of its own. The reach and the coals are the installed table's.
+*/
+const SPOTS = table('FIRE_SPOTS', { reach: 300, inside: 90, items: {} });
+const FIRE_SPOTS = { reach: SPOTS.reach, inside: SPOTS.inside, items: {} };
+/*
+  EVERYDAY CLOTHES (#6479): the starting farm clothes and boots. The place
+  targets are for somebody dressed like this, and each piece is worth its own
+  degrees against them, so a scenario wears these unless it says otherwise.
+*/
+const EVERYDAY = ['1be1a:Skyrim.esm', '1be1b:Skyrim.esm'];
 
 // ------------------------------------------------------------------ the rig
 const clock = { now: 1700000000000 };
 const store = {};
 const worn = {};
 const cells = {};
+const pos = {};
+/*
+  THE ROOM IS THE CELL AND THE HEIGHT IS THE POSITION (#8321, #9037). The
+  block takes indoors from the cell the server has somebody in, against the
+  load order's worldspaces, and the height from where they stand; the
+  client's roof and height fields are not read. So each scenario stands in a
+  cell of its own, a room when it has a roof and a worldspace when it does
+  not, at the height it names, the way game\tests\test-temp.js's rig does.
+*/
+const WORLDSPACES = new Set();
 const ids = {};
 let nextId = 0x10;
 function idOf(desc) {
@@ -62,9 +88,9 @@ const mp = {
     return '';
   },
   get: (id, key) => {
-    if (key === 'worldOrCellDesc') { return cells[id] || 'cell:X.esm'; }
+    if (key === 'worldOrCellDesc') { return cells[id] || ''; }
     if (key === 'inventory') { return { entries: worn[id] || [] }; }
-    if (key === 'pos') { return [0, 0, 0]; }
+    if (key === 'pos') { return pos[id] || [0, 0, 0]; }
     if (key === 'equipment') { return { inv: { entries: worn[id] || [] } }; }
     return store[id] ? store[id].v : undefined;
   },
@@ -77,28 +103,33 @@ const block = src.slice(a, b);
 const fn = new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-  'idOf', 'WARMTH', 'WEATHER', 'WATERS',
+  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
   block + '\nreturn globalThis.__thornswoodNeeds;');
 const g = {};
 const api = fn(g, mp, fakeDate, { log: () => {} }, () => 0, () => {},
                (n, f) => f, () => {}, () => {}, Math, Number, String, Object,
-               isFinite, idOf, WARMTH, WEATHER, WATERS);
+               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS, WORLDSPACES);
 
 // ------------------------------------------------------------- the scenarios
 /*
   Each one is a place the client can actually report, with the fields it
-  sends: the word, the weather id, night, roof, height and the fire distance.
-  A person is made fresh for each, so nothing carries over.
+  sends: the word, the weather id, night, roof and height; and a fire that
+  far away when there is one. A person is made fresh for each, so nothing
+  carries over.
 */
 let who = 100;
 function run(what, place, opts) {
   const id = who++;
   api.view(id);                       // make a state at comfort
   const o = opts || {};
-  if (o.wear) { worn[id] = o.wear.map((d) => ({ baseId: idOf(d), worn: true })); }
-  if (o.cell) { cells[id] = o.cell; }
-  api.place(id, place, o.sky || '-', o.night ? '1' : '0', o.roof ? '1' : '0',
-            String(o.high || 0), o.fire === undefined ? '-' : String(o.fire));
+  worn[id] = (o.wear || EVERYDAY).map((d) => ({ baseId: idOf(d), worn: true }));
+  cells[id] = (o.roof ? 'room' : 'open') + id + ':X.esm';
+  if (!o.roof) { WORLDSPACES.add(cells[id]); }
+  pos[id] = [0, 0, o.high || 0];
+  if (o.fire !== undefined) {
+    FIRE_SPOTS.items[cells[id]] = [[o.fire, 0, o.high || 0, 1, 0]];
+  }
+  api.place(id, place, o.sky || '-', o.night ? '1' : '0');
   const v0 = api.view(id);
   // The clock is this file's own, the way the harness drives it: move it and
   // ask again, so every number below is the shipped settle curve.
@@ -111,7 +142,7 @@ function run(what, place, opts) {
     at.push(Math.round(api.view(id).temp));
   }
   const v = api.view(id);
-  return { what: what, target: v0.tempTarget, at: at, band: v.tempBand, cover: v.cover };
+  return { what: what, target: v0.tempTarget, at: at, band: v.tempBand, clothes: v.clothes };
 }
 
 function warm(desc) {
@@ -126,6 +157,10 @@ function warm(desc) {
 const furBody = warm({ m: 'fur', c: 'body' });
 const furFeet = warm({ m: 'fur', c: 'feet' });
 const clothBody = warm({ m: 'cloth', c: 'body' });
+const furHead = warm({ m: 'fur', c: 'head,hair,circlet,ears' }) || warm({ m: 'fur', c: 'head' });
+const furHands = warm({ m: 'fur', c: 'hands' });
+const steelBody = warm({ m: 'heavy', c: 'body' });
+const steelFeet = warm({ m: 'heavy', c: 'feet' });
 
 /*
   A weather id out of the installed table, by what kind it is, AS THE CLIENT
@@ -154,10 +189,12 @@ function sky(kind) {
 }
 
 const rows = [];
-rows.push(run('indoors, dry, nothing on', 'indoors', { roof: true }));
+rows.push(run('indoors, everyday clothes', 'indoors', { roof: true }));
+rows.push(run('indoors, nothing on', 'indoors', { roof: true, wear: [] }));
 rows.push(run('indoors, at a hearth (90 away)', 'indoors', { roof: true, fire: 90 }));
 rows.push(run('indoors, standing IN the fire', 'indoors', { roof: true, fire: 0 }));
 rows.push(run('outdoors, clear day', 'outdoors', { sky: sky('clear') }));
+rows.push(run('outdoors, clear day, nothing on', 'outdoors', { sky: sky('clear'), wear: [] }));
 rows.push(run('outdoors, clear night', 'outdoors', { sky: sky('clear'), night: true }));
 rows.push(run('outdoors, rain', 'rain', { sky: sky('rain') }));
 rows.push(run('outdoors, snow', 'snow', { sky: sky('snow') }));
@@ -169,10 +206,20 @@ rows.push(run('high up, 12,000 units', 'outdoors', { sky: sky('clear'), high: 12
 rows.push(run('wading, shallow water', 'shallow', { sky: sky('clear') }));
 rows.push(run('swimming', 'water', { sky: sky('clear') }));
 rows.push(run('swimming at night in snow', 'water', { sky: sky('snow'), night: true }));
-rows.push(run('at a forge', 'fire', { roof: true }));
+// A forge is a fire at their feet, in a room (#4940, #8321).
+rows.push(run('at a forge', 'indoors', { roof: true, fire: 0 }));
 if (furBody && furFeet) {
-  rows.push(run('snow, nothing on', 'snow', { sky: sky('snow') }));
+  rows.push(run('snow, nothing on', 'snow', { sky: sky('snow'), wear: [] }));
   rows.push(run('snow, fur body and boots', 'snow', { sky: sky('snow'), wear: [furBody, furFeet] }));
+  if (furHead && furHands) {
+    const furs = [furBody, furFeet, furHead, furHands];
+    rows.push(run('snow, fur head to toe', 'snow', { sky: sky('snow'), wear: furs }));
+    rows.push(run('indoors, fur head to toe', 'indoors', { roof: true, wear: furs }));
+    rows.push(run('at a forge, fur head to toe', 'indoors', { roof: true, fire: 0, wear: furs }));
+  }
+}
+if (steelBody && steelFeet) {
+  rows.push(run('snow, steel cuirass and boots', 'snow', { sky: sky('snow'), wear: [steelBody, steelFeet] }));
 }
 if (clothBody) {
   rows.push(run('snow, a cloth shirt', 'snow', { sky: sky('snow'), wear: [clothBody] }));
@@ -183,20 +230,21 @@ console.log('');
 console.log('TEMPERATURE, AS THE SHIPPED CODE COMPUTES IT');
 console.log('comfort is 50. target is where it is heading; the four numbers are');
 console.log('what the meter reads after 10s, 30s, 1m and 3m from a fresh 50.');
+console.log('everybody wears the starting farm clothes and boots unless it says.');
 console.log('');
-console.log('  ' + 'situation'.padEnd(38) + 'target   10s  30s   1m   3m   cover  band');
+console.log('  ' + 'situation'.padEnd(38) + 'target   10s  30s   1m   3m  clothes band');
 console.log('  ' + '-'.repeat(84));
 for (const r of rows) {
   console.log('  ' + r.what.padEnd(38) +
               String(r.target).padStart(5) + '   ' +
               r.at.map((n) => String(n).padStart(4)).join(' ') + '   ' +
-              (r.cover + '%').padStart(5) + '  ' + r.band);
+              String(r.clothes).padStart(6) + '  ' + r.band);
 }
 console.log('');
 
 // What the tables actually hold, since a table that resolved nothing looks
 // exactly like every input being worth zero.
-console.log('the tables inside gamemode.js:');
+console.log('the tables the gamemode reads:');
 console.log('  warmth  ' + Object.keys(WARMTH.items || {}).length + ' wearables');
 console.log('  weather ' + Object.keys(WEATHER.items || {}).length + ' records, ' +
             'middle wind ' + WEATHER.mid + ', windiest ' + WEATHER.most);

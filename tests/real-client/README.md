@@ -57,6 +57,15 @@ newest Dev Deployment that links it. A build's own Release cannot take it,
 because Releases here are immutable once published. A draft makes no tag and
 only the team sees it, and the ten newest runs are kept. It ends 0 only when every step passed.
 
+A game that has not taken the run file `-StallMinutes` (3) after it came up
+is stuck before its steps (#8888: on 13 Dec its main thread waited before
+the data load for four minutes, and its logs could not say on what). The run
+then looks at it from outside before closing it: every thread's call stack
+and Windows' wait chain go into `game-stacks.txt` with the run, main thread
+first, and a dump of its stacks, threads and handles goes beside the run
+folder, `temp\real-client\<run>-dump\`, which stays on the PC. The result
+is `stalled`.
+
 The game runs the build's own plugin. The launcher keeps its build's
 `Data\Platform` files and puts them back before every Play, so a copy laid
 in by hand never reaches the game (26 Nov: such a copy was put back, and the
@@ -133,9 +142,11 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). One in another world space fails the step. |
-| `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. `helgen-gate.json` is the Helgen gates (#7480). |
+| `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
+| `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
 | `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
 | `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
+| `{"do":"watch","what":"bones","race":"Falmer","from":"NPC Pelvis [Pelv]","nodes":["NPC LoinCloth_F_04"],"above":-10,"jump":15,"every":1000,"shots":3,"ms":60000}` | a measurement of the creatures of that race in the character's cell for `ms` (#8603, `falmer-skirts.json`): on every update each named node against the `from` node, how far above it (`up`), ahead of it (`fwd`) and to its right (`side`) in the creature's own heading. A node that rises above `above` or moves more than `jump` units in one update writes a `{"t":"bones-event",...}` line with the creature's animation state and the last animation events the game sent for it, and the first `shots` of those ask for a picture, two seconds apart. Each creature gets a `bones-sample` line every `every` ms and one `bones` line at the end with the lowest, highest and mean height of each node. It passes either way. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
@@ -285,10 +296,14 @@ real-game operation; preparing this file does not run it.
 
 `throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
 6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
-the Kings in Windhelm, sits on the throne the tester sat on, reads the camera
-state and whether looking and the camera switch are enabled while seated,
-presses the view key once and stands up, then does the same on an ordinary
-chair. Its camera trace stays local, so it runs without `-Publish`.
+the Kings in Windhelm and tests looking while on the throne, while standing,
+and while on an ordinary chair. Each test takes paired screenshots around
+one `{"do":"turn","delta":96,"cameraTrace":true}` step. The runner sends one
+relative horizontal mouse event to the focused game. The trace records
+Windows acceptance and whether Skyrim reported a matching mouse movement.
+Compare room landmarks in each screenshot pair to see whether the camera
+actually turned. The plan tests the view key separately on each seat. Its
+trace stays local, so run it without `-Publish`.
 
 `face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
 reference, whatever its name: a jarl's throne is no chair, bench or stool.

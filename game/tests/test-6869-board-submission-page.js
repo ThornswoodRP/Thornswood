@@ -30,8 +30,10 @@ function page(){
 try{
  yes('whole gamemode loads',w.boot());if(w.loaded()){
   attachScenarioReservation(w);w.arrive(sender);w.run(30000);
+  // A letter is for a friend, picked by profile (#4834): Lydia "Red" Stone is Brenna's, as 1002.
+  {const soc=w.box().__thornswoodSocial,s=soc.stateOf(sender);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(sender,s);}
   for(const kind of ['letter','haul']){
-   const p=page();p.fill(kind,kind==='letter'?{to:'Lydia "Red" Stone',letter:'SEALED-PAGE-6869'}:{pay:' 25 ',dest:'whiterun',haul:' Full crates  with "labels" '});
+   const p=page();p.fill(kind,kind==='letter'?{to:'1002',letter:'SEALED-PAGE-6869'}:{pay:' 25 ',dest:'whiterun',haul:' Full crates  with "labels" '});
    const before=p.values(kind);w.holdSaves(true);p.press(kind);
    yes(kind+' uses one private correlated request with the exact board hold',p.sent.length===1&&p.sent[0].startsWith('/board-submit-v1 ')&&JSON.parse(p.sent[0].slice('/board-submit-v1 '.length))[2]==='windhelm');
    yes(kind+' invoking send preserves the complete raw draft',JSON.stringify(p.values(kind))===JSON.stringify(before));
@@ -46,7 +48,7 @@ try{
   const copy=value=>JSON.parse(JSON.stringify(value));
   const receiptOnly=(value,id)=>{const next=copy(value);next.boardSubmissions.results=next.boardSubmissions.results.filter(r=>r.id===id);return next;};
   const request=p=>JSON.parse(p.sent.at(-1).slice('/board-submit-v1 '.length));
-  function ready(body){const p=page();p.fill('letter',{to:'Lydia',letter:body});return p;}
+  function ready(body){const p=page();p.fill('letter',{to:'1002',letter:body});return p;}
   for(const mode of ['edit','aba','direct']){
    const p=ready('Original '+mode);p.press('letter');p.flush();
    if(mode==='aba'){p.fill('letter',{letter:'Away'},true);p.fill('letter',{letter:'Original '+mode},true);}
@@ -92,7 +94,7 @@ try{
    bad.boardSubmissions.results=[{id,kind:'haul',hold:'windhelm',status:'posted'},{id,kind:'letter',hold:'riften',status:'posted'},{id,kind:'letter',hold:'windhelm',status:'pending'},{id:'not-a-token',kind:'letter',hold:'windhelm',status:'posted'}];
    feed(p,bad);yes('malformed foreign-kind hold and pending results never clear a draft',p.field('letter').value==='Validate results');
    feed(p,receiptOnly(good,id));yes('ignoring malformed results still permits its later real committed result',p.values('letter').every(v=>v===''));
-   const fresh=page();fresh.fill('letter',{to:'Lydia',letter:'Fresh page draft'},true);feed(fresh,good);
+   const fresh=page();fresh.fill('letter',{to:'1002',letter:'Fresh page draft'},true);feed(fresh,good);
    yes('a new page instance ignores historical committed results',fresh.field('letter').value==='Fresh page draft');
   }
   {
@@ -100,7 +102,7 @@ try{
    p.fill('letter',{letter:'Second request'},true);p.press('letter');const second=request(p)[1];p.flush();const both=actual();
    feed(p,receiptOnly(both,first));yes('an earlier result cannot erase the later pending edit',p.field('letter').value==='Second request');
    feed(p,receiptOnly(both,second));yes('the current matching result clears after out-of-order delivery',p.values('letter').every(v=>v===''));
-   p.fill('letter',{to:'Lydia',letter:'Second request'},true);feed(p,both);
+   p.fill('letter',{to:'1002',letter:'Second request'},true);feed(p,both);
    yes('duplicate results never clear newly typed identical content',p.field('letter').value==='Second request');
   }
   {
@@ -135,7 +137,8 @@ try{
    const p=ready('No crypto');p.win.crypto=null;p.press('letter');yes('missing secure random source keeps the draft with no fallback or send',p.sent.length===0&&p.field('letter').value==='No crypto');
    const q=ready('Overlong '+ 'x'.repeat(8300));q.press('letter');yes('an oversized private request is refused whole without truncating the draft',q.sent.length===0&&q.field('letter').value.length>8300);
   }
-  for(const field of ['to','letter'])for(const invalid of ['bad\ud800text','bad\udc00text']){
+  // Who it is for is a pick that sends a profile id (#4834), so only the words can carry text that will not encode.
+  for(const field of ['letter'])for(const invalid of ['bad\ud800text','bad\udc00text']){
    const p=ready('Valid body');p.fill('letter',{[field]:invalid});const values=p.values('letter');p.press('letter');
    yes(field+' unpaired UTF16 keeps the mounted refusal and raw draft',p.sent.length===0&&JSON.stringify(p.values('letter'))===JSON.stringify(values)&&/invalid text/.test(p.field('letter-reason').textContent));
   }

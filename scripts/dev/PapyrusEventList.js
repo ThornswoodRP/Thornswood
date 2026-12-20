@@ -15,15 +15,20 @@
 //   that one machine, and nobody else sees what it does.
 //
 //   THE SERVER. The server's own Papyrus machine is sent the names every
-//   SendPapyrusEvent call in skymp5-server\cpp spells out, but it attaches a
-//   script only to a placed reference, from that reference's record and its
-//   base record, and only when its script storage has the script:
+//   SendPapyrusEvent call in skymp5-server\cpp spells out. It attaches a
+//   script to a placed reference, from that reference's record and its base
+//   record, and since fork #282 (issues #8191, #8192) to a quest, its aliases
+//   and a magic effect on an actor, each sent the events its own code names
+//   and an alias or effect also the events of what it is on. It attaches a
+//   script only when its script storage has it:
 //   ScriptStorageFactory.cpp builds that storage from the built in scripts
 //   (skymp5-server\standard_scripts, compiled into the binary), the data\scripts
 //   folder (the fork's skymp5-scripts\pex, which the server build copies there)
-//   and any archive the "archives" setting names. InitScripts drops a few
-//   scripts by name, and every script but Sweet* on a form below 05000000 in an
-//   exterior while disableVanillaScriptsInExterior is on.
+//   any archive the "archives" setting names and, once the fork reads it (issue
+//   #5035), any folder the "scriptFolders" setting names. InitScripts drops a
+//   few scripts by name and, while the fork still had it, every script but
+//   Sweet* on a form below 05000000 in an exterior with
+//   disableVanillaScriptsInExterior on.
 //
 // records\papyrus-events.json is the list. scripts\dev\Audit-PapyrusEvents.py
 // judges the load order against it, and game\tests\test-papyrus-event-list.js holds
@@ -57,6 +62,9 @@ const FILES = {
   serverCmake: 'skymp5-server/CMakeLists.txt',
   refr: 'skymp5-server/cpp/server_guest_lib/MpObjectReference.cpp',
   worldState: 'skymp5-server/cpp/server_guest_lib/WorldState.h',
+  worldStateCpp: 'skymp5-server/cpp/server_guest_lib/WorldState.cpp',
+  quests: 'skymp5-server/cpp/server_guest_lib/Quests.cpp',
+  effects: 'skymp5-server/cpp/server_guest_lib/MagicEffectScripts.cpp',
 };
 const STANDARD_DIR = 'skymp5-server/standard_scripts';
 const DATA_PEX_DIR = 'skymp5-scripts/pex';
@@ -65,7 +73,7 @@ const SERVER_CPP = 'skymp5-server/cpp';
 const SEARCHES = [
   ['blockPapyrusEvents(false)', 'skymp5-client/src'],
   ['SendPapyrusEvent', SERVER_CPP],
-  ['GetPapyrusVm().AddObject', SERVER_CPP],
+  ['AddObject(', SERVER_CPP],
   ['disableVanillaScriptsInExterior', 'skymp5-server'],
 ];
 
@@ -377,6 +385,10 @@ function readServer(src) {
   });
   if (!/\/\s*"scripts"\s*\)/.test(storage)) { throw new Error(FILES.storage + ': the folder is no longer dataDir/scripts'); }
   if (!/"archives"/.test(storage)) { throw new Error(FILES.storage + ': archives no longer come from the "archives" setting'); }
+  // Folders of loose game scripts the "scriptFolders" setting names (fork
+  // #267, issue #5035). Read only when the factory makes a folder storage
+  // for that setting, not merely names it.
+  const foldersSetting = /"scriptFolders"/.test(storage);
 
   // CMake comments start with #; a C reader would take standard_scripts/* for one.
   const cmake = src.show(FILES.serverCmake).replace(/#[^\n]*/g, '');
@@ -394,10 +406,37 @@ function readServer(src) {
   if (!/for\s*\(\s*auto\s+record\s*:\s*\{\s*base\.rec\s*,\s*refr\.rec\s*\}\s*\)/.test(init)) {
     throw new Error(FILES.refr + ': InitScripts no longer reads a reference\'s own record and its base record');
   }
-  const attachers = src.grepFiles('GetPapyrusVm().AddObject', SERVER_CPP);
-  if (attachers.length !== 1 || attachers[0] !== FILES.refr) {
-    throw new Error('scripts are attached somewhere other than InitScripts: ' + attachers.join(', '));
+  // Every place that hands the machine an object to attach scripts to, and
+  // what each one attaches them to. A placed reference (InitScripts), and
+  // since fork #282 (issues #8191 and #8192) a quest and its aliases
+  // (Quests.cpp) and a magic effect on an actor (MagicEffectScripts.cpp).
+  // Any other place is a shape this does not know.
+  const ATTACHERS = {};
+  ATTACHERS[FILES.refr] = { kinds: ['references'], functions: ['void MpObjectReference::InitScripts()'] };
+  ATTACHERS[FILES.quests] = {
+    kinds: ['aliases', 'quests'],
+    functions: ['void QuestGameObject::AttachQuestScripts()',
+                'void QuestGameObject::AttachAliasScripts('],
+  };
+  ATTACHERS[FILES.effects] = {
+    kinds: ['magicEffects'],
+    functions: ['void MagicEffectScripts::OnEffectApplied('],
+  };
+  const attachers = src.grepFiles('AddObject(', SERVER_CPP).filter(function (f) { return /\.cpp$/.test(f); });
+  const unknown = attachers.filter(function (f) { return !has(ATTACHERS, f); });
+  if (unknown.length || attachers.indexOf(FILES.refr) < 0) {
+    throw new Error('scripts are attached somewhere this does not know: ' + attachers.join(', '));
   }
+  const attachesTo = [];
+  let attachCode = init;
+  attachers.sort().forEach(function (file) {
+    ATTACHERS[file].kinds.forEach(function (k) { attachesTo.push(k); });
+    if (file === FILES.refr) { return; }
+    const code = stripComments(src.show(file));
+    ATTACHERS[file].functions.forEach(function (sig) {
+      attachCode += '\n' + functionBody(code, sig, file);
+    });
+  });
   const drops = [];
   const dn = /stricmp\(\s*val\.data\(\)\s*,\s*"([^"]+)"\s*\)/g;
   while ((m = dn.exec(init)) !== null) { drops.push(m[1]); }
@@ -405,22 +444,65 @@ function readServer(src) {
   const below = /GetFormId\(\)\s*<\s*(0x[0-9A-Fa-f]+)/.exec(init);
   const ws = stripComments(src.show(FILES.worldState));
   const flag = /bool\s+disableVanillaScriptsInExterior\s*=\s*(true|false)\s*;/.exec(ws);
-  if (!sweet || !below || !flag) { throw new Error(FILES.refr + ': the exterior rule in InitScripts is not in a shape this reads'); }
-  const setters = src.grepFiles('disableVanillaScriptsInExterior', 'skymp5-server')
-    .filter(function (f) { return f !== FILES.refr && f !== FILES.worldState; });
-
-  return {
-    sends: sortedUnique(sends),
-    attachesTo: 'references',
-    dropsByName: sortedUnique(drops),
-    exterior: {
+  // The exterior rule (upstream's hack that kept only Sweet* scripts on a
+  // reference outdoors) is either all there or all gone: the fork took it
+  // out for issue #5035. Any piece of it without the rest is a shape this
+  // does not know.
+  const anyOfRule = !!sweet || !!flag || /disableVanillaScriptsInExterior/.test(init);
+  let exterior;
+  if (!anyOfRule) {
+    exterior = { on: false };
+  } else {
+    if (!sweet || !below || !flag) { throw new Error(FILES.refr + ': the exterior rule in InitScripts is not in a shape this reads'); }
+    const setters = src.grepFiles('disableVanillaScriptsInExterior', 'skymp5-server')
+      .filter(function (f) { return f !== FILES.refr && f !== FILES.worldState; });
+    exterior = {
       on: flag[1] === 'true' && setters.length === 0,
       formIdBelow: below[1].toLowerCase(),
       keepsPrefix: sweet[1],
-    },
-    loads: { builtIn: builtIn, dataScripts: dataScripts },
+    };
+  }
+
+  // What each script object other than a reference is sent. Quests and their
+  // aliases get the events Quests.cpp sends them by name (OnInit, OnUpdate),
+  // a magic effect the ones MagicEffectScripts.cpp sends (OnEffectStart,
+  // OnEffectFinish, OnUpdate). WorldState::SendPapyrusEvent passes a
+  // reference's events on to the aliases that hold it and an actor's to the
+  // effects on it, all but the names it keeps back.
+  const objectSends = {};
+  const OWN_SENDERS = { quests: FILES.quests, aliases: FILES.quests, magicEffects: FILES.effects };
+  sortedUnique(attachesTo).forEach(function (kind) {
+    if (!has(OWN_SENDERS, kind)) { return; }
+    const code = stripComments(src.show(OWN_SENDERS[kind]));
+    const names = [];
+    const re = /SendEvent\([^;]*?"(On[A-Za-z]+)"/g;
+    let n;
+    while ((n = re.exec(code)) !== null) { names.push(n[1]); }
+    if (!names.length) { throw new Error(OWN_SENDERS[kind] + ': no event sent by name to ' + kind); }
+    objectSends[kind] = sortedUnique(names);
+  });
+  const forwards = { to: [], except: [] };
+  let forwardCode = '';
+  if (Object.keys(objectSends).length) {
+    const wsCpp = stripComments(src.show(FILES.worldStateCpp));
+    forwardCode = functionBody(wsCpp, 'void WorldState::SendPapyrusEvent(', FILES.worldStateCpp);
+    if (/AliasesHolding\(/.test(forwardCode)) { forwards.to.push('aliases'); }
+    if (/EffectsOn\(/.test(forwardCode)) { forwards.to.push('magicEffects'); }
+    const kept = /stricmp\(\s*eventName\s*,\s*"([A-Za-z]+)"\s*\)/g;
+    while ((m = kept.exec(forwardCode)) !== null) { forwards.except.push(m[1]); }
+    forwards.except = sortedUnique(forwards.except);
+  }
+
+  return {
+    sends: sortedUnique(sends),
+    attachesTo: sortedUnique(attachesTo),
+    objectSends: objectSends,
+    forwards: forwards,
+    dropsByName: sortedUnique(drops),
+    exterior: exterior,
+    loads: { builtIn: builtIn, dataScripts: dataScripts, foldersSetting: foldersSetting },
     storageFingerprint: fingerprint(storage),
-    attachFingerprint: fingerprint(init),
+    attachFingerprint: fingerprint(attachCode + '\n' + forwardCode),
   };
 }
 
@@ -436,8 +518,11 @@ function readList(fork, commit) {
 // ------------------------------------------------------- the repository --
 
 // Every file here that writes or edits the server's settings, and whether
-// any of them names an "archives" setting. Comments are left out.
-function archivesWriters(repo) {
+// any of them names an "archives" setting (or, with name, another setting).
+// Comments are left out.
+function archivesWriters(repo, name) {
+  const key = name || 'archives';
+  const named = new RegExp('(^|[^\\w-])[\'"]?' + key + '[\'"]?\\s*(=|:)(?!=)');
   const dirs = ['scripts/deploy', 'installer'];
   const hits = [];
   dirs.forEach(function (d) {
@@ -451,7 +536,7 @@ function archivesWriters(repo) {
         const lines = fs.readFileSync(p, 'utf8').split('\n');
         lines.forEach(function (line, i) {
           const code = line.replace(/(^|\s)#.*$/, '').replace(/\/\/.*$/, '');
-          if (/(^|[^\w-])['"]?archives['"]?\s*(=|:)(?!=)/.test(code)) {
+          if (named.test(code)) {
             hits.push(path.relative(repo, p).split(path.sep).join('/') + ':' + (i + 1));
           }
         });
@@ -476,8 +561,12 @@ function forkPart(rec) {
       blockerFingerprint: c.blockerFingerprint, serviceFingerprint: c.serviceFingerprint,
     },
     server: {
-      sends: s.sends, attachesTo: s.attachesTo, dropsByName: s.dropsByName, exterior: s.exterior,
-      loads: { builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts },
+      sends: s.sends, attachesTo: s.attachesTo, objectSends: s.objectSends, forwards: s.forwards,
+      dropsByName: s.dropsByName, exterior: s.exterior,
+      loads: {
+        builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts,
+        foldersSetting: (s.loads || {}).foldersSetting,
+      },
       storageFingerprint: s.storageFingerprint, attachFingerprint: s.attachFingerprint,
     },
   };
@@ -515,19 +604,27 @@ const NOTE = 'The fork\'s Papyrus event list, both halves, read out of the fork\
   'scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. ' +
   'client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each ' +
   'person\'s machine, where a script that runs is seen by that one machine only. server: the event names ' +
-  'the server\'s own Papyrus machine is sent, and which scripts it can load and attach (only to placed ' +
-  'references). loads.archives is not the fork\'s: it is the "archives" setting Thornswood writes, which ' +
-  'no deploy script writes today. The fingerprints hold the code too intricate to read as a list. ' +
+  'the server\'s own Papyrus machine is sent, and which scripts it can load and what it attaches them to ' +
+  '(attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; ' +
+  'objectSends: the events each of those is sent by name; forwards: the kinds a reference\'s or an actor\'s ' +
+  'events are passed on to, all but the names in except). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
+  'loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork\'s: they are ' +
+  'the "archives" and "scriptFolders" settings Thornswood writes. exterior.on false with nothing else: the ' +
+  'fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. ' +
   'game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, ' +
   'run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.';
 
-function build(list, commit, archives) {
+function build(list, commit, archives, scriptFolders) {
   return {
     _note: NOTE,
     readAt: commit,
     client: list.client,
     server: Object.assign({}, list.server, {
-      loads: { builtIn: list.server.loads.builtIn, dataScripts: list.server.loads.dataScripts, archives: archives || [] },
+      loads: {
+        builtIn: list.server.loads.builtIn, dataScripts: list.server.loads.dataScripts,
+        foldersSetting: list.server.loads.foldersSetting,
+        archives: archives || [], scriptFolders: scriptFolders || [],
+      },
     }),
   };
 }
@@ -556,8 +653,10 @@ function main(argv) {
   let rec = null;
   try { rec = readRecord(); } catch (e) { rec = null; }
   if (write) {
-    const archives = rec && rec.server && rec.server.loads && Array.isArray(rec.server.loads.archives) ? rec.server.loads.archives : [];
-    const out = build(list, commit, archives);
+    const had = rec && rec.server && rec.server.loads ? rec.server.loads : {};
+    const archives = Array.isArray(had.archives) ? had.archives : [];
+    const scriptFolders = Array.isArray(had.scriptFolders) ? had.scriptFolders : [];
+    const out = build(list, commit, archives, scriptFolders);
     fs.writeFileSync(RECORD, JSON.stringify(out, null, 2) + '\n');
     const was = rec ? differences(rec, list) : ['there was no record'];
     console.log('Wrote records\\papyrus-events.json from the fork at ' + commit.slice(0, 8) + '.');

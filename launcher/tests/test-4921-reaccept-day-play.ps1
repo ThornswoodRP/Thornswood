@@ -5,23 +5,22 @@
 
   Issue #4921. With a record of the terms, the privacy policy and the rules
   on disk, the launcher asks the site whether a page changed since it was
-  accepted (Acceptance.Recheck) and asks again for only that page. Two
-  things were wrong with it:
+  accepted (Acceptance.Recheck) and asks again for only that page.
 
-  1. The window said a page "has changed since you accepted it. Read what
-     changed" but named no day, and its link was the whole page. The site
-     sends the day each wording last changed with the page (/api/page's
-     changed), and the launcher kept only the text. Now the day is read and
-     named, and each changed page also links its changes.
-  2. The recheck runs off the window thread after the window opens, up to
-     three eight second fetches, and nothing in the Play gate waited on it,
-     so Play could start the game before the question that should stop it.
-     Now Play, StartPlay and the button all wait on termsChecking, which is
-     set before the recheck starts and cleared only with its answer.
+  The window said a page "has changed since you accepted it. Read what
+  changed" but named no day, and its link was the whole page. The site
+  sends the day each wording last changed with the page (/api/page's
+  changed), and the launcher kept only the text. Now the day is read and
+  named, and each changed page also links its changes.
+
+  Play waiting for the answer is main's CheckTerms (ShellLook.cs): Play
+  needs termsAccepted, which only the answer sets, and
+  test-prior-acceptance.ps1 holds that. This holds that CheckTerms hands
+  the days to the window.
 
   Builds the whole launcher with the .NET SDK (Add-LauncherType -Launcher,
-  tests/Launcher-Csc.ps1) for 1, and reads Shell.Run, the button and the two
-  ways into Play for 2. No window, no site, no browser.
+  tests/Launcher-Csc.ps1), and reads ShellLook.cs. No window, no site, no
+  browser.
 #>
 [CmdletBinding()]
 param()
@@ -52,33 +51,10 @@ function Body([string]$text, [string]$signature) {
     }
     return ''
 }
-$shell = Src 'Shell.cs'; $play = Src 'ShellPlay.cs'; $chars = Src 'ShellChars.cs'; $terms = Src 'ShellTerms.cs'; $acc = Src 'Acceptance.cs'
+$look = Src 'ShellLook.cs'; $acc = Src 'Acceptance.cs'
 
-# ---- 2. Play waits for the recheck ------------------------------------------
-$run = Body $shell 'static void Run('
-$setAt = $run.IndexOf('termsChecking = true;')
-$queueAt = $run.IndexOf('ThreadPool.QueueUserWorkItem', [Math]::Max(0, $setAt))
-$showAt = $run.IndexOf('win.Show();')
-Yes '2 the hold is set before the recheck is started, and before the window shows' ($setAt -gt 0 -and $queueAt -gt $setAt -and $showAt -gt $setAt)
-Yes '2 it is let go only with the recheck''s answer, and not after a decline' (
-    $run -match 'if \(ok\) Dispatcher\.UIThread\.Post\(TermsChecked\);' -and
-    $run -match 'ok = Acceptance\.Recheck\(' -and $run -match 'if \(!ok\)\s*\{\s*try \{ Dispatcher\.UIThread\.Invoke\(\(Action\)Quit\); \}')
-$runCode = [regex]::Replace($run, '(?m)//.*$', '')
-Yes '2 a recheck that throws is no answer: ok starts false, so the finally does not let Play go' (
-    $runCode -match 'bool ok = false, answered = false;' -and $runCode -notmatch 'bool ok = true;')
-Yes '2 answered is set only once Recheck has returned' ($runCode -match '(?s)ok = Acceptance\.Recheck\(.*?\}\);\s*answered = true;')
-Yes '2 the throw is told to the window, which keeps the hold' ($runCode -match 'else if \(!answered\) Dispatcher\.UIThread\.Post\(TermsFailed\);')
-$failed = Body $terms 'static void TermsFailed()'
-Yes '2 TermsFailed keeps Play held, says why in the log, and draws Play' (
-    $failed -match 'termsCheckFailed = true;\s*Log\(TermsHeldLine\);\s*DrawStatus\(\);' -and $failed -notmatch 'termsChecking = false')
-Yes '2 after a failure the held line says Play stays off, not that it comes back' ($terms -match '(?s)TermsHeldLine => termsCheckFailed\s*\?\s*"The launcher could not finish checking[^"]*Play stays off')
-$checked = Body $terms 'static void TermsChecked()'
-Yes '2 TermsChecked clears the hold and draws Play again' ($checked -match 'termsChecking = false;\s*DrawStatus\(\);')
-$termsCode = [regex]::Replace($terms, '(?m)//.*$', '')
-Yes '2 the hold is no timer or wait: nothing in ShellTerms.cs counts time' ($terms.Length -gt 0 -and $termsCode -notmatch 'Timer|Sleep|Delay|Wait')
-Yes '2 the Play button stays off while the recheck runs' ((Body $shell 'static bool DrawStatus()') -match 'btnPlay\.IsEnabled = [^;]*!termsChecking;')
-Yes '2 Play refuses while the recheck runs, whatever called it' ((Body $play 'static async Task PlayAsync()') -match 'if \(termsChecking\) \{ Log\(TermsHeldLine\); return; \}')
-Yes '2 StartPlay refuses first, before Discord or the folder' ((Body $chars 'static async Task StartPlayAsync()') -match '\{\s*(//[^\n]*\n\s*)*if \(termsChecking\) \{ Log\(TermsHeldLine\); return; \}')
+# ---- the days reach the window -------------------------------------------
+Yes '1 CheckTerms hands each changed page''s day to the window' ($look.Contains('(which, days) => Dispatcher.UIThread.Invoke(() => Acceptance.Ask(which, days, win))'))
 
 # ---- 1. the day, and what changed ------------------------------------------
 $asm = $null
@@ -119,5 +95,4 @@ Yes '1 a changed page''s row links what changed, named for a screen reader' (
     $build -match 'if \(only != null\)' -and $build -match 'changes\.Content = "See what changed";' -and
     $build -match 'AutomationProperties\.SetName\(changes, ChangesNames\[i\]\);' -and $build -match 'OpenPage\(historyUrl\)')
 Yes '1 the window says it with the days' ($build -match 'say\.Text = Saying\(only, days\);')
-Yes '1 Shell hands the days to the window' ($shell.Contains('Acceptance.Ask(which, days, win)'))
 Done
