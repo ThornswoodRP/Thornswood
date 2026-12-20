@@ -245,6 +245,13 @@ try {
     }
     $artGm = (Get-FileHash -LiteralPath (Join-Path $art.Folder 'game\gamemode.js') -Algorithm SHA256).Hash.ToLowerInvariant()
     Write-Host ('TIME  {0,6:N1} s  the laid build and the gamemode artifact' -f $setup.Elapsed.TotalSeconds)
+    # What every child run pays before it does any of its own work: a pwsh
+    # starting, and Artifact.ps1 dot-sourced with its C# types compiled.
+    $probe = [Diagnostics.Stopwatch]::StartNew()
+    & $shell -NoProfile -NonInteractive -Command 'exit 0' | Out-Null
+    Write-Host ('TIME  {0,6:N1} s  a pwsh that starts and exits' -f $probe.Elapsed.TotalSeconds); $probe.Restart()
+    & $shell -NoProfile -NonInteractive -Command ('. ''' + (Join-Path $fresh 'scripts\deploy\Artifact.ps1') + '''; Initialize-ThornswoodArtifactType') | Out-Null
+    Write-Host ('TIME  {0,6:N1} s  a pwsh that loads Artifact.ps1 and compiles its types' -f $probe.Elapsed.TotalSeconds)
     $env:TS_PUB_HAS = $art.Sha256
     # PowerShell scripts rather than .cmd files: a .cmd runs through cmd.exe,
     # which splits an unquoted argument at an ampersand, and a temp folder can
