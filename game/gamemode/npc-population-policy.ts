@@ -22,6 +22,9 @@
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
+// How far a summoned creature may stand from its caster (#9538): further,
+// and it stops until its caster comes back or the summons block moves it.
+const SUMMON_LEASH=2048;
 // The one place the province cap is read (#2697). Staff may give a cap for
 // each world stage in the same file (stageMost, by stage id); the patrol
 // keeper reads the current stage from the world stage register (#2685) and
@@ -223,6 +226,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }
   api.makeProperty('thornswoodNpcHome',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   api.makeProperty('thornswoodNpcCommanded',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A creature a person summoned (#9538) carries {caster}, set by the
+  // summons block (summons.ts) with a temporary commanded marker, before
+  // admission. Its home is wherever its caster stands (the runtime moves it).
+  api.makeProperty('thornswoodNpcSummon',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   // A Thalmor patrol member (#1390) carries {road, slot}, set by the patrol
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
@@ -333,6 +340,12 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // Only trusted spawn commands set this private marker. They keep
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
+        // A summon (#9538): never kept, and leashed to its caster, not to
+        // where it was set down.
+        const summoned=!kept && call('get',id,'thornswoodNpcSummon');
+        if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
+          rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
+        }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
@@ -375,6 +388,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.summon) policy.summon={caster:rule.summon};
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.

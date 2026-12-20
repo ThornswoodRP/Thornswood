@@ -883,6 +883,57 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
   }
+  /*
+    SUMMONS (#9538). A summoned creature fights what fights its caster:
+    the nearest NPC within SIGHT of the caster whose fight is with the
+    caster or with the creature, or who would start one with the caster
+    (hostile(), the game's own rule, the aggro radius included). It never
+    starts a fight with a person; one who strikes it is fought back like
+    any blow (combatTarget, in update). With nobody to fight it keeps
+    within FOLLOW_NEAR of its caster, walking, and runs to catch up from
+    beyond FOLLOW_RUN.
+  */
+  const FOLLOW_NEAR=160,FOLLOW_RUN=600;
+  function sideOf(other) {
+    const summon=other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || null : other.state;
+  }
+  // Whose side a target is on, read now: a summon's is its caster's.
+  function liveSide(id,live) {
+    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+  }
+  function casterFoe(a,casterId,caster) {
+    let target=0,targetState=null,best=Infinity;
+    const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
+    let inspected=0;
+    search: for(let dx=-3;dx<=3;dx++) for(let dy=-3;dy<=3;dy++) {
+      for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
+        if(id===a.id) continue;
+        const other=actors.get(id);
+        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        const near=distance(other.pos,caster.pos);
+        if(near>SIGHT) continue;
+        const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
+          hostile(other.state,caster,near);
+        const d=distance(other.pos,a.pos);
+        if(fights && d<best) {target=id;targetState=other.state;best=d;}
+        if(++inspected>=48) break search;
+      }
+    }
+    return {target,targetState};
+  }
+  function follow(a,s,caster) {
+    a.hurry=false;
+    if(!caster || caster.cellOrWorld!==a.cell) {a.path=[];return;}
+    const d=distance(a.pos,caster.pos);
+    if(d<=FOLLOW_NEAR) {a.path=[];return;}
+    a.hurry=d>FOLLOW_RUN;
+    const surface=npcSurface(a.node,caster.pos);
+    const tn=surface!==null && Math.abs(caster.pos[2]-surface)<96 && walkable(a.node,s) ? a.node : locate(a.bank,caster.pos,s);
+    const route=tn && pathTo(a,tn,[caster.pos[0],caster.pos[1],npcSurface(tn,caster.pos)+a.lift]);
+    a.path=route || [];
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -895,6 +946,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
+    /*
+      A SUMMONED CREATURE KEEPS TO ITS CASTER (#9538). Its home is wherever
+      its caster stands, so it never wanders off on a leash of its own, and
+      with its caster in another place, or gone, it stops where it is until
+      the summons block (summons.ts) moves it or sends it away.
+    */
+    const summon=a.policy && a.policy.summon;
+    const caster=summon ? humans.get(summon.caster) : null;
+    if(caster && caster.cellOrWorld===s.cellOrWorld) {a.policy.home=caster.pos.slice();a.policy.cell=caster.cellOrWorld;}
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -947,7 +1007,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false;
-    if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
+    // A summon never turns on its caster, whatever blow it took (#9538).
+    if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
@@ -955,6 +1017,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       target=a.target;
       engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
+    } else if(summon) {
+      if(caster) ({target,targetState}=casterFoe(a,summon.caster,caster));
     } else {
       let best=Infinity;
       for(const [id,h] of humans) {
@@ -971,7 +1035,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           const d=distance(other.pos,a.pos);
-          if(d<best && hostile(s,other.state,d)) {target=id;targetState=other.state;best=d;}
+          // A summon is fought as its caster is (#9538): it has no side of
+          // its own, so whoever would fight its caster fights it.
+          const side=sideOf(other);
+          if(side && d<best && hostile(s,side,d)) {target=id;targetState=other.state;best=d;}
           if(++inspected>=32) break search;
         }
       }
@@ -983,7 +1050,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
+        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -1049,10 +1116,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
       a.mode='ambient';a.target=0;
-      if(!a.path.length && at>=a.dwell) ambient(a);
+      if(summon) follow(a,s,caster);
+      else if(!a.path.length && at>=a.dwell) ambient(a);
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' && !a.hurry ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);

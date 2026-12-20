@@ -237,6 +237,17 @@ WHAT IT PUTS IN THE PLUGIN
       seams have them. A host piece that moved since it was measured stops
       the build: the table is measured again.
 
+  12. No game makes a summoned creature of its own (#9538). Skyrim's
+      SummonCreature effect makes the creature in the caster's own game,
+      which the server never hears of, and the engine's world cleaner
+      takes every actor the server does not own out of each game, so a
+      summon flashed and went and nobody else saw it. The server makes it
+      instead (game/gamemode/summons.ts). Every winning magic effect whose
+      archetype is SummonCreature (18) is copied with its archetype set to
+      Script (1), every other field as it was, its creature (the
+      associated item) included: a Script effect with no script does
+      nothing in anybody's game, and the server reads the creature off it.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them, form ids moved into this plugin's numbering. A quest and a location
@@ -440,6 +451,13 @@ HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
 PASSIVE_SPELL = 4  # SPEL SPIT spell type
 RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
+# A magic effect's DATA (#9538): its associated item (a summon's creature)
+# and its archetype, by their offsets, and the two archetypes this reads.
+MGEF_DATA_SIZE = 152
+MGEF_ASSOCIATED = 0x08
+MGEF_ARCHETYPE = 0x40
+SUMMON_CREATURE = 18
+SCRIPT_EFFECT = 1
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
 RIEKLING_PASSIVE_SPEED = 5.0
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
@@ -475,7 +493,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'ALCH', b'COBJ',
+GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'ALCH', b'COBJ',
                b'CELL', b'WRLD', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
@@ -967,6 +985,23 @@ FIELDS = {
         'dlstrings': {b'CNAM'},
         'drop': set(),
     },
+    # A summoning effect (#9538). Its DATA holds form ids at these offsets:
+    # the associated item, casting light, hit and enchant shaders,
+    # projectile, explosion, casting, hit and enchant art, impact data,
+    # dual cast data, hit and enchant visuals, equip ability, image space
+    # modifier and perk. Its sounds (SNDD) are a kind then a sound each, and
+    # its description (DNAM) is a localised string that may be in any of
+    # the three tables (their ids are one numbering).
+    b'MGEF': {
+        'fid': {b'MDOB'},
+        'array': {b'KWDA', b'ESCE'},
+        'structs': {b'DATA': (152, (8, 24, 32, 36, 72, 76, 92, 96, 100, 108, 116, 120, 124, 128, 132, 136)),
+                    b'SNDD': (8, (4,))},
+        'plain': {b'EDID', b'KSIZ', b'CIS1', b'CIS2'},
+        'strings': {b'FULL'},
+        'anystrings': {b'DNAM'},
+        'drop': set(),
+    },
     b'SPEL': {
         'fid': {b'ETYP', b'EFID'},
         'array': set(),
@@ -1176,6 +1211,15 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
             b = rn.vmad(src, b, entry.tag == b'QUST', what)
         elif t in table.get('swaps', ()):
             b = model_swaps(src, b, rn, what)
+        elif t in table.get('anystrings', ()):
+            if src.localised:
+                sid = struct.unpack('<I', b)[0]
+                found = [strings(src, kind).get(sid) for kind in ('strings', 'dlstrings', 'ilstrings')] if sid else [b'']
+                found = [text for text in found if text is not None]
+                if len(found) != 1:
+                    raise SystemExit('STOP. %s %s names string %d, which %d of %s\'s string tables have. '
+                                     'Nothing was written.' % (what, t.decode(), sid, len(found), src.name))
+                b = found[0] + b'\x00'
         elif t in table['strings'] or t in table.get('dlstrings', ()):
             if src.localised:
                 kind = 'dlstrings' if t in table.get('dlstrings', ()) else 'strings'
@@ -2123,6 +2167,38 @@ def drop_starting_spells(pairs, source, removed):
     return [(tag, struct.pack('<I', count) if tag == b'SPCT' else value) for tag, value in kept]
 
 
+def summon_effects(plugins, win):
+    """Every winning magic effect that summons a creature in the caster's own
+    game (#9538), sorted by its id: [entry]."""
+    out = []
+    for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if tag != b'MGEF' or e.flags & DELETED:
+            continue
+        data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
+        if len(data) >= MGEF_ARCHETYPE + 4 and struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] == SUMMON_CREATURE:
+            out.append(e)
+    return out
+
+
+def summon_override(plugins, entry, rn, strings):
+    """The effect's winning record with its archetype Script, every other
+    field as it was, its creature included."""
+    src = plugins[entry.pi]
+    what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    pairs = []
+    for t, b in subrecords(src.data(entry)):
+        if t == b'DATA':
+            if len(b) != MGEF_DATA_SIZE or struct.unpack_from('<I', b, MGEF_ARCHETYPE)[0] != SUMMON_CREATURE \
+                    or not struct.unpack_from('<I', b, MGEF_ASSOCIATED)[0]:
+                raise SystemExit('STOP. %s is not a summon of a creature. Nothing was written.' % what)
+            b = bytearray(b)
+            struct.pack_into('<I', b, MGEF_ARCHETYPE, SCRIPT_EFFECT)
+            b = bytes(b)
+        pairs.append((t, b))
+    return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+            pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
+
+
 def riekling_ability_override(plugins, wins, rn, strings):
     entry = wins.get((b'SPEL', RIEKLING_ABILITY))
     if entry is None or entry.flags & DELETED:
@@ -2450,7 +2526,7 @@ def build(data_dir, tables_dir=None):
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
-                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
+                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'MGEF'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
     elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
@@ -2474,6 +2550,8 @@ def build(data_dir, tables_dir=None):
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     thrones = throne_sources(plugins, win)
+    # 12. The summoning effects (#9538).
+    summons = summon_effects(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -3060,7 +3138,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs]
+                  [e for e, _, _ in hold_locs] + summons
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -3088,6 +3166,7 @@ def build(data_dir, tables_dir=None):
                'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones],
+               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -3521,6 +3600,17 @@ def build(data_dir, tables_dir=None):
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
     manifest['counts']['armourMaterials'] = len(armours)
+    # The summoning effects made Script effects (#9538), each with the
+    # creature it names, which the server makes (game/gamemode/summons.ts).
+    manifest['summons'] = {
+        'issue': 9538,
+        'effects': [{'effect': desc_of(plugins[e.pi].gid(e.fid), canon), 'editorId': edid_of(plugins, e),
+                     'wonBy': plugins[e.pi].name,
+                     'creature': desc_of(plugins[e.pi].gid(struct.unpack_from(
+                         '<I', dict(subrecords(plugins[e.pi].data(e)))[b'DATA'], MGEF_ASSOCIATED)[0]), canon)}
+                    for e in summons],
+    }
+    manifest['counts']['summonsMadeScript'] = len(summons)
     return plugin, manifest, recipe
 
 
@@ -3531,6 +3621,7 @@ def make_recipe(plugin, made, plugins):
     for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
                       (b'SPEL', made.get('spel', [])), (b'CONT', made.get('cont', [])),
+                      (b'MGEF', made.get('mgef', [])),
                       (b'MESG', made.get('mesg', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
@@ -4098,7 +4189,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
                                               for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'MESG'):
+    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -4252,6 +4343,20 @@ def verify(data_dir, plugin_bytes, manifest):
         entry = win.get((b'MESG', last.gid(fid)))
         if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
             fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
+    # 12. Every summoning effect is the Script effect this made, and nothing
+    # left in the load order summons a creature in anybody's own game (#9538).
+    effects = winners(source_plugins, {b'MGEF'})
+    for entry in summon_effects(source_plugins, effects):
+        fid, flags, data, _ = summon_override(
+            source_plugins, entry, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'MGEF'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the summoning effect %s must differ only in its archetype'
+                         % desc_of(source_plugins[entry.pi].gid(entry.fid), canon))
+    left = summon_effects(plugins, winners(plugins, {b'MGEF'}))
+    if left:
+        fails.append('%d effects still summon a creature in the caster\'s own game: %s'
+                     % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))

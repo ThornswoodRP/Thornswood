@@ -51867,6 +51867,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -85791,6 +85794,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
+// How far a summoned creature may stand from its caster (#9538): further,
+// and it stops until its caster comes back or the summons block moves it.
+const SUMMON_LEASH=2048;
 // The one place the province cap is read (#2697). Staff may give a cap for
 // each world stage in the same file (stageMost, by stage id); the patrol
 // keeper reads the current stage from the world stage register (#2685) and
@@ -85992,6 +85998,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }
   api.makeProperty('thornswoodNpcHome',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   api.makeProperty('thornswoodNpcCommanded',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A creature a person summoned (#9538) carries {caster}, set by the
+  // summons block (summons.ts) with a temporary commanded marker, before
+  // admission. Its home is wherever its caster stands (the runtime moves it).
+  api.makeProperty('thornswoodNpcSummon',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   // A Thalmor patrol member (#1390) carries {road, slot}, set by the patrol
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
@@ -86102,6 +86112,12 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // Only trusted spawn commands set this private marker. They keep
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
+        // A summon (#9538): never kept, and leashed to its caster, not to
+        // where it was set down.
+        const summoned=!kept && call('get',id,'thornswoodNpcSummon');
+        if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
+          rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
+        }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
@@ -86144,6 +86160,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.summon) policy.summon={caster:rule.summon};
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
@@ -87156,6 +87173,57 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
   }
+  /*
+    SUMMONS (#9538). A summoned creature fights what fights its caster:
+    the nearest NPC within SIGHT of the caster whose fight is with the
+    caster or with the creature, or who would start one with the caster
+    (hostile(), the game's own rule, the aggro radius included). It never
+    starts a fight with a person; one who strikes it is fought back like
+    any blow (combatTarget, in update). With nobody to fight it keeps
+    within FOLLOW_NEAR of its caster, walking, and runs to catch up from
+    beyond FOLLOW_RUN.
+  */
+  const FOLLOW_NEAR=160,FOLLOW_RUN=600;
+  function sideOf(other) {
+    const summon=other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || null : other.state;
+  }
+  // Whose side a target is on, read now: a summon's is its caster's.
+  function liveSide(id,live) {
+    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+  }
+  function casterFoe(a,casterId,caster) {
+    let target=0,targetState=null,best=Infinity;
+    const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
+    let inspected=0;
+    search: for(let dx=-3;dx<=3;dx++) for(let dy=-3;dy<=3;dy++) {
+      for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
+        if(id===a.id) continue;
+        const other=actors.get(id);
+        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        const near=distance(other.pos,caster.pos);
+        if(near>SIGHT) continue;
+        const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
+          hostile(other.state,caster,near);
+        const d=distance(other.pos,a.pos);
+        if(fights && d<best) {target=id;targetState=other.state;best=d;}
+        if(++inspected>=48) break search;
+      }
+    }
+    return {target,targetState};
+  }
+  function follow(a,s,caster) {
+    a.hurry=false;
+    if(!caster || caster.cellOrWorld!==a.cell) {a.path=[];return;}
+    const d=distance(a.pos,caster.pos);
+    if(d<=FOLLOW_NEAR) {a.path=[];return;}
+    a.hurry=d>FOLLOW_RUN;
+    const surface=npcSurface(a.node,caster.pos);
+    const tn=surface!==null && Math.abs(caster.pos[2]-surface)<96 && walkable(a.node,s) ? a.node : locate(a.bank,caster.pos,s);
+    const route=tn && pathTo(a,tn,[caster.pos[0],caster.pos[1],npcSurface(tn,caster.pos)+a.lift]);
+    a.path=route || [];
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -87168,6 +87236,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
+    /*
+      A SUMMONED CREATURE KEEPS TO ITS CASTER (#9538). Its home is wherever
+      its caster stands, so it never wanders off on a leash of its own, and
+      with its caster in another place, or gone, it stops where it is until
+      the summons block (summons.ts) moves it or sends it away.
+    */
+    const summon=a.policy && a.policy.summon;
+    const caster=summon ? humans.get(summon.caster) : null;
+    if(caster && caster.cellOrWorld===s.cellOrWorld) {a.policy.home=caster.pos.slice();a.policy.cell=caster.cellOrWorld;}
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -87220,7 +87297,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false;
-    if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
+    // A summon never turns on its caster, whatever blow it took (#9538).
+    if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
@@ -87228,6 +87307,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       target=a.target;
       engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
+    } else if(summon) {
+      if(caster) ({target,targetState}=casterFoe(a,summon.caster,caster));
     } else {
       let best=Infinity;
       for(const [id,h] of humans) {
@@ -87244,7 +87325,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           const d=distance(other.pos,a.pos);
-          if(d<best && hostile(s,other.state,d)) {target=id;targetState=other.state;best=d;}
+          // A summon is fought as its caster is (#9538): it has no side of
+          // its own, so whoever would fight its caster fights it.
+          const side=sideOf(other);
+          if(side && d<best && hostile(s,side,d)) {target=id;targetState=other.state;best=d;}
           if(++inspected>=32) break search;
         }
       }
@@ -87256,7 +87340,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
+        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -87322,10 +87406,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
       a.mode='ambient';a.target=0;
-      if(!a.path.length && at>=a.dwell) ambient(a);
+      if(summon) follow(a,s,caster);
+      else if(!a.path.length && at>=a.dwell) ambient(a);
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' && !a.hurry ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -92444,6 +92529,231 @@ try {
 // NPC startup, where the merchant purses are read (#2652), is the last.
 if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__thornswoodReleaseWaiting(); }
 
+/*
+  SUMMONED CREATURES ARE THE SERVER'S (#9538).
+
+  Playtest 15 (18 Dec 2026): "tried summoning a dremora with Sanguine Rose
+  but it either didnt work or the dremora was invisible". Measured that
+  night and in the fork at the commit engine\skymp pins:
+
+  - A summon was only ever each game's own. Skyrim's SummonCreature effect
+    makes the creature in the caster's game, the server never hears of it,
+    and the engine's world cleaner (worldCleanerService.ts) takes every
+    actor the server does not own out of each game, one a frame: the
+    caster's front log lists its removals ("world cleaner removed ... not
+    the server's"). So a summon flashed and went, nobody else ever saw it,
+    and its blows could not count, being from an actor the server does not
+    know. Every conjured creature the progression grants (Conjure Familiar,
+    the atronachs, the Dremora Lord) was the same.
+  - The Sanguine Rose is a staff, and a staff casts its enchantment. The
+    platform looked every cast up as a spell and dropped the rest, so the
+    server heard nothing of it (fork, Refs this issue: a staff's cast now
+    reaches the server, from the hand that holds it).
+
+  So the server makes the creature. On every cast the engine accepts
+  (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
+  spell, scroll or staff enchantment is read; the first that summons a
+  creature places that creature beside its caster, as a server actor every
+  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  every summoning effect of the load order into one that summons nothing in
+  anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
+  its creature, so the server's is the only one: an effect summons when its
+  archetype is SummonCreature (18), or Script (1) naming a creature, which
+  is how the Last plugin leaves it.
+
+  The creature is a temporary commanded spawn (#2623) that also carries
+  thornswoodNpcSummon {caster}: the NPC population gives it a home that is
+  its caster (npc-population-policy.ts), and the NPC runtime walks it after
+  its caster and has it fight what fights its caster
+  (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
+  its time is up, when it dies, when its caster casts another, falls, or
+  leaves, and is moved beside its caster when its caster goes through a
+  door or further than its leash, as the game's own summon follows. One a caster:
+  the game's own limit without its Twin Souls perk, which nobody here holds.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var SCRIPT = 1, SUMMON_CREATURE = 18;
+  var MARK = 'thornswoodNpcSummon';
+  // Set down this far in front of the caster, turned to face them.
+  var AHEAD = 100;
+  // Further than this from its caster in the same place, it is moved
+  // beside them: the population's SUMMON_LEASH, less a step.
+  var TOO_FAR = 1900;
+  // A summon whose effect names no duration (a mod's) lasts the game's
+  // usual minute.
+  var USUAL_SECONDS = 60;
+
+  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
+  // gamemode reload keeps the summons standing and still sends them away.
+  var byCaster = g.__thornswoodSummonsByCaster || new Map();
+  g.__thornswoodSummonsByCaster = byCaster;
+  var creatureOfEffect = new Map();
+
+  function slog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[summons]');
+    console.log(a.join(' '));
+  }
+  function hex(n) { return (Number(n) >>> 0).toString(16); }
+
+  function lookup(id) {
+    if (!id) { return null; }
+    try { return mp.lookupEspmRecordById(id) || null; } catch (e) { return null; }
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  function u32(b, at) {
+    if (!b || b.length < at + 4) { return null; }
+    return (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000;
+  }
+  function globalOf(res, local) {
+    if (!res || !local || typeof res.toGlobalRecordId !== 'function') { return 0; }
+    try { return Number(res.toGlobalRecordId(local)) || 0; } catch (e) { return 0; }
+  }
+
+  /** The creature an effect summons, or 0. */
+  function creatureOf(effectId) {
+    if (creatureOfEffect.has(effectId)) { return creatureOfEffect.get(effectId); }
+    var res = lookup(effectId), creature = 0;
+    if (res && res.record && res.record.type === 'MGEF') {
+      var data = null;
+      fieldsOf(res).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+      var archetype = u32(data, 0x40);
+      var named = globalOf(res, u32(data, 0x08));
+      if (named && (archetype === SUMMON_CREATURE || archetype === SCRIPT)) {
+        var npc = lookup(named);
+        if (npc && npc.record && npc.record.type === 'NPC_') { creature = named; }
+      }
+    }
+    creatureOfEffect.set(effectId, creature);
+    return creature;
+  }
+
+  /** The first summon among a cast's effects: { creature, seconds }, or null. */
+  function summonOf(spellId) {
+    var res = lookup(spellId);
+    var type = res && res.record && res.record.type;
+    if (type !== 'SPEL' && type !== 'ENCH' && type !== 'SCRL') { return null; }
+    var fields = fieldsOf(res), effect = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var t = String(fields[i].type);
+      if (t === 'EFID') { effect = globalOf(res, u32(fields[i].data, 0)); continue; }
+      if (t !== 'EFIT' || !effect) { continue; }
+      var creature = creatureOf(effect), duration = u32(fields[i].data, 8);
+      effect = 0;
+      if (creature) { return { creature: creature, seconds: duration > 0 ? duration : USUAL_SECONDS }; }
+    }
+    return null;
+  }
+
+  function isOnline(actorId) {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
+    return online.indexOf(actorId) !== -1;
+  }
+  function whereIs(actorId) {
+    try {
+      var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      var pos = mp.get(actorId, 'pos'), angle = mp.get(actorId, 'angle');
+      if (!cell || !Array.isArray(pos) || pos.length < 3) { return null; }
+      return { cell: cell, pos: pos.slice(0, 3), facing: Array.isArray(angle) ? Number(angle[2]) || 0 : 0 };
+    } catch (e) { return null; }
+  }
+
+  function dismiss(casterId, why) {
+    var s = byCaster.get(casterId);
+    if (!s) { return; }
+    byCaster.delete(casterId);
+    if (!removeSpawned(s.id)) {
+      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
+      return;
+    }
+    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  }
+
+  /** Where a summon stands beside its caster: in front of them, facing them. */
+  function besideOf(at) {
+    var turn = at.facing / 180 * Math.PI;
+    return {
+      cellOrWorldDesc: at.cell,
+      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      rot: [0, 0, (at.facing + 180) % 360]
+    };
+  }
+
+  /** Places creature beside casterId for ms; returns its id, or 0 and why. */
+  function place(casterId, creature, ms) {
+    var at = whereIs(casterId);
+    if (!at) { return { id: 0, why: 'the caster has no place' }; }
+    var ref = 0;
+    try {
+      ref = mp.place(creature);
+      mp.set(ref, 'locationalData', besideOf(at));
+      var population = g.__thornswoodNpcPopulation;
+      if (!population) { throw new Error('the NPC population is not running'); }
+      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+      mp.set(ref, MARK, { caster: casterId });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
+      if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+    } catch (e) {
+      if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
+      return { id: 0, why: String(e && e.message ? e.message : e) };
+    }
+    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    return { id: ref, why: '' };
+  }
+
+  /** Every cast the engine accepted, from mp.onSpellCast. */
+  function cast(casterId, spellId) {
+    if (!isOnline(casterId)) { return; }
+    var summon = summonOf(spellId);
+    if (!summon) { return; }
+    dismiss(casterId, 'its caster summoned again');
+    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    if (!made.id) {
+      slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
+      return;
+    }
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+  }
+
+  /*
+    Once a second: each summon whose time is up, that died, or whose caster
+    fell or left is sent away; one whose caster went through a door or out
+    of its leash is moved to stand beside them again.
+  */
+  function sweep() {
+    var now = Date.now();
+    byCaster.forEach(function (s, casterId) {
+      var dead = false;
+      // Nothing to send away when the server no longer has it at all.
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { dismiss(casterId, 'it fell'); return; }
+      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
+      var casterDead = false;
+      try { casterDead = mp.get(casterId, 'isDead') === true; } catch (e) { casterDead = true; }
+      if (!isOnline(casterId) || casterDead) { dismiss(casterId, 'its caster fell or left'); return; }
+      var at = whereIs(casterId), mine = whereIs(s.id);
+      if (!at || !mine) { return; }
+      var far = at.cell !== mine.cell ||
+        Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
+      if (!far) { return; }
+      // The game's own summon goes through a door with its caster; the
+      // server's goes the same way, by the move the NPC runtime uses.
+      try { mp.set(s.id, 'locationalData', besideOf(at)); }
+      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      s.cell = at.cell;
+      slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
+    });
+  }
+
+  if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
+  g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
+
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster };
+})();
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on
