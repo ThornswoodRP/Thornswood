@@ -19,7 +19,7 @@ from bot_staff_channel import watch_trouble
 from bot_reports import watch_prayers, watch_reports
 from bot_tickets import watch_closed_tickets
 from bot_ticket_panels import ensure_panel, watch_lines
-from bot_offices import ensure_office_panel, ensure_office_roles
+from bot_offices import ensure_office_panel, ensure_office_roles, watch_office_panels
 from bot_factions import ensure_faction_panel
 from bot_github import KNOWN_REPO, github_token_kind
 from bot_roadmap import watch_known_issues
@@ -195,6 +195,7 @@ async def on_ready():
         asyncio.create_task(watch_join_numbers())
         asyncio.create_task(watch_closed_tickets())
         asyncio.create_task(watch_lines())
+        asyncio.create_task(watch_office_panels())
 
     log('up as %s' % client.user)
     log('github: the issues of %s, with a %s token' % (KNOWN_REPO, github_token_kind()))
