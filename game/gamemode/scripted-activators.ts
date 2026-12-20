@@ -200,6 +200,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+// The staff rule page edits the same live tuning used by catches and traps.
+globalThis.__thornswoodFishingRules = FISH_TUNING;
+
 /** True when this base is one of the water records in the generated table
  *  above. Never a bare lookup, for the reason own() in the progression block
  *  was written: the descriptor names a record in the world, and '__proto__'
@@ -306,6 +309,7 @@ const GAME_TUNING = {
   },
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
+globalThis.__thornswoodHangingGameRules=GAME_TUNING;
 
 /** True when this base is one of the hanging game records in the generated
  *  table above. Never a bare lookup, for the reason own() in the progression
@@ -1453,7 +1457,7 @@ function collectFishTrap(actorId, refrId) {
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
     return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
-  if (got > 0) { economyGathered(actorId, caught.produce, got); }
+  if (got > 0) { economyGathered(actorId, caught.produce, got); globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got); }
   let raised = null;
   try { raised = creditWork(actorId, 'fish'); } catch (e2) { raised = null; }
   const word = season && season.yieldWord ? season.yieldWord() : '';
@@ -1629,6 +1633,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
+  if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
   /*
@@ -2231,6 +2236,7 @@ function loot(actorId, refrId, baseDesc) {
     if(!quests || typeof quests.dressMammoth!=='function')return 'This mammoth ground is unavailable for now.';
     const result=quests.dressMammoth(actorId,refrId,baseDesc);
     if(!result || !result.ok)return result && result.text || 'This mammoth ground is unavailable for now.';
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
@@ -2315,6 +2321,7 @@ function loot(actorId, refrId, baseDesc) {
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
+  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
     ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
@@ -2747,6 +2754,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     log('came in: the press by', casterRefrId.toString(16), 'was not written:', e);
   }
   /*
+    A BUILT DUNGEON'S CHEST (the dungeons block, the Server Mechanics
+    package). Before the spoils block: a chest picked for a draft is taken
+    by the press, and a reward chest stays shut until its run is cleared.
+    Only for a person; a press it cannot read goes on.
+  */
+  const builtDungeons = globalThis.__thornswoodDungeons;
+  if (builtDungeons && builtDungeons.pressed && casterRefrId) {
+    let heldBy = '';
+    try { heldBy = builtDungeons.pressed(casterRefrId, refrId); } catch (e) {
+      log('the built dungeon chest at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      heldBy = '';
+    }
+    if (heldBy) return false;
+  }
+  /*
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press
@@ -2941,9 +2963,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // everybody else and for a dead cow, so loot() and the fall through stay
     // exactly as they were for those presses.
     /*
-      E ON A GUILD TRADER OPENS THE PANEL. /merchant with the id still works.
+      E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    const rides = globalThis.__thornswoodCarriages;
+    if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
+      notify(casterRefrId, line);
+      say(casterRefrId, line);
+    })) return false;
     const merchants = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMerchantTrade;
     if (merchants && merchants.activate) {
       let opened = null;

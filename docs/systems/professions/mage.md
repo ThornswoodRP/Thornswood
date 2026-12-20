@@ -105,4 +105,5 @@ says what that semester is.
 
 The tome recipes and the rule of who writes them are in the server
 too. The writing desk is in the content plugin and is not yet placed
-in the world, and nothing makes paper or ink yet (issue 8423).
+in the world. A Haberdasher makes the paper at the loom and a
+Charburner the ink at the charcoal kiln (issue 8423).

@@ -163,27 +163,39 @@ function matches(person, q) {
   name; empty finds everything. flagged keeps only the flagged rows. At most
   LEDGER_FIND_MOST rows, and the answer says when there were more.
 */
-function searchLedger(text, srv, flaggedOnly, now) {
+function searchLedger(text, srv, flaggedOnly, now, filters) {
   text = String(text || '').trim();
   const q = {};
   if (/^\d{15,25}$/.test(text)) q.account = text;
   else if (/^\d{1,14}$/.test(text)) q.pid = Number(text);
   else if (text) q.name = text.toLowerCase();
   const any = !text;
-  const cut = ledgerDay(now - (LEDGER_KEEP_DAYS - 1) * 86400000);
+  const days = filters?.days || LEDGER_KEEP_DAYS;
+  const limit = filters?.limit || LEDGER_FIND_MOST;
+  const scanLimit = filters ? 100000 : Infinity;
+  const byteLimit = filters ? 32 * 1024 * 1024 : Infinity;
+  let bytes = 0;
+  let scanned = 0;
+  const cut = ledgerDay(now - (days - 1) * 86400000);
   const rows = [];
   let more = false;
   for (const f of dayFiles(srv === 'main' || srv === 'dev' ? srv : '')) {
     if (f.day < cut) continue;
     let lines = [];
-    try { lines = fs.readFileSync(f.file, 'utf8').split('\n'); } catch (e) { continue; }
+    try {
+      if (filters && (bytes += fs.statSync(f.file).size) > byteLimit) { more = true; break; }
+      lines = fs.readFileSync(f.file, 'utf8').split('\n');
+    } catch (e) { continue; }
     for (let i = lines.length - 1; i >= 0; i--) {
       if (!lines[i]) continue;
+      if (++scanned > scanLimit) { more = true; break; }
       let row;
       try { row = JSON.parse(lines[i]); } catch (e) { continue; }
       if (flaggedOnly && !row.flagged) continue;
-      if (!any && !matches(row.from, q) && !matches(row.to, q)) continue;
-      if (rows.length >= LEDGER_FIND_MOST) { more = true; break; }
+      if (filters?.kind && row.kind !== filters.kind) continue;
+      const itemMatch = filters && text && [...(Array.isArray(row.things)?row.things:[]), ...(Array.isArray(row.backThings)?row.backThings:[])].some(t => String(t.n||'').toLowerCase().includes(text.toLowerCase()) || String(t.desc||'').toLowerCase().includes(text.toLowerCase()));
+      if (!any && !matches(row.from, q) && !matches(row.to, q) && !itemMatch) continue;
+      if (rows.length >= limit) { more = true; break; }
       rows.push(row);
     }
     if (more) break;

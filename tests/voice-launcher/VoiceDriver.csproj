@@ -43,6 +43,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../launcher/app/VoiceCaptions.cs" Link="launcher/VoiceCaptions.cs" />
     <Compile Include="../../launcher/app/VoiceSession.cs" Link="launcher/VoiceSession.cs" />
     <Compile Include="../../launcher/app/VoiceGameProcess.cs" Link="launcher/VoiceGameProcess.cs" />
     <Compile Include="../../launcher/app/VoiceLoop.cs" Link="launcher/VoiceLoop.cs" />
