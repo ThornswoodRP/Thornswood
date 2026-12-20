@@ -482,6 +482,7 @@ CONTENTS = (
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
+    (r'CELL ThornswoodFerryCabin', 'own', 'ferry cabins'),
     (r'(REFR|CELL|WRLD) ', 'own', None),
     (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
@@ -2633,6 +2634,39 @@ VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(
                                                 'game', 'data', 'village-drivers.json'))
 
 
+# A closed common passenger cabin per ferry line. All geometry uses Skyrim
+# ship pieces, with an explicit regular floor and enclosing walls independent
+# of the original dock and its claimable properties.
+FERRY_LINES = ('coast', 'honrich', 'ilinalta', 'solstheim', 'maiden')
+
+
+def ferry_cabins(plugin_masters):
+    own = len(plugin_masters) << 24
+    cells, refs = [], {}
+    for i, line in enumerate(FERRY_LINES):
+        cell = own | (0x29000 + i)
+        # Interior passenger space.
+        record = own_record(b'CELL', cell, [
+            (b'EDID', zstr('ThornswoodFerryCabin' + line.title())),
+            (b'FULL', zstr('Ferry passenger cabin')),
+            (b'DATA', struct.pack('<H', 1)),
+            # Warm ambient lighting, measured from the master ship interior.
+            (b'XCLL', bytes.fromhex('363540003f474900515768000000000000c028450000000000000000000000000000fa44cdcc4c3f3b35430030353d00363740003632400019191d0052506300000000000000803f4e585700cdcc4c3f0000fa4300409c4500000000')),
+        ])
+        cells.append(record)
+        # The measured modular floor is 256 by 256, top surface at z=0.
+        # Walls are 256 units long and high, with no doors or containers.
+        pieces = [(0x985a2, (x, y, 0), 0) for x in (-128, 128) for y in (-256, 0, 256)]
+        pieces += [(0x985a2, (x, y, 256), 0) for x in (-128, 128) for y in (-256, 0, 256)]
+        pieces += [(0x98594, (x, y, 0), 0) for x in (-256, 256) for y in (-256, 0, 256)]
+        pieces += [(0x98594, (x, y, 0), 90) for x in (-128, 128) for y in (-384, 384)]
+        pieces += [(0x88237, (0, y, 196), 0) for y in (-220, 220)]
+        for j, (base, pos, angle) in enumerate(pieces):
+            fid = own | (0x29100 + i * 0x20 + j)
+            refs[fid] = (placement(fid, base, pos, angle, 'ThornswoodFerryCabinPart' + str(i) + '_' + str(j)), cell)
+    return cells, refs
+
+
 def village_drivers():
     doc = json.load(open(VILLAGE_DRIVERS, encoding='utf-8'))
     rows = doc['drivers']
@@ -3362,6 +3396,12 @@ def main():
         actor = placement(fid, base, row['pos'], row['angle'], 'ThornswoodCoach' + row['key'].split(':')[1].title())
         actor.tag = b'ACHR'
         want[fid], want_cell[fid], want_world[fid] = actor, cell, 0x3c
+    ferry_cells, ferry_refs = ferry_cabins(plugin_masters)
+    ferry_cell_ids = {r.fid for r in ferry_cells}
+    if ferry_cell_ids & (record_ids | set(want)) or set(ferry_refs) & (record_ids | set(want) | ferry_cell_ids):
+        raise ValueError('Ferry cabin identity collides with content')
+    for fid, (ref, cell) in ferry_refs.items():
+        want[fid], want_cell[fid], want_world[fid] = ref, cell, None
     # A shifted sea marker must remain in its declared exterior grid. Verify
     # against Bethesda's CELL data, rather than assuming its anchor's cell.
     exterior = {(b'CELL', local_fid(r['cell'], plugin_masters, PLUGIN))
@@ -3390,7 +3430,8 @@ def main():
             raise ValueError('Native sea water changed; remeasure quest markers: ' + name)
     need = set()
     for f in want:
-        need.add((b'CELL', want_cell[f]))
+        if want_cell[f] not in ferry_cell_ids:
+            need.add((b'CELL', want_cell[f]))
         if want_world[f] is not None:
             need.add((b'WRLD', want_world[f]))
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
@@ -3413,7 +3454,7 @@ def main():
             return 1
         if r.tag not in tags:
             tags.append(r.tag)
-    if copies:
+    if copies or ferry_cells:
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     tree = [Grup(t + b'\x00' * 8 + GROUP_STAMP, []) for t in GROUP_ORDER if t in tags]
     for r in records:
@@ -3425,12 +3466,16 @@ def main():
         else:
             w = next(want_world[f] for f in want if want_cell[f] == fid)
             put_cell(tree, rec, ctx, w, GROUP_STAMP)
+    for cell in ferry_cells:
+        obj = cell.fid & 0xffffff
+        ctx = ((2, struct.pack('<i', obj % 10)), (3, struct.pack('<i', (obj // 10) % 10)), False)
+        put_cell(tree, cell, ctx, None, GROUP_STAMP)
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
-    holds = records + [want[f] for f in sorted(want)]
+    holds = records + ferry_cells + [want[f] for f in sorted(want)]
     left = [(r, w) for r in holds for w in other_server_names(r)]
     if left:
         print('')
@@ -3475,6 +3520,7 @@ def main():
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
     print('  %d village coach driver placements' % len(driver_rows))
+    print('  %d ferry cabins, %d fixtures' % (len(ferry_cells), len(ferry_refs)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
@@ -3491,7 +3537,7 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records:
+    for r in records + ferry_cells:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))

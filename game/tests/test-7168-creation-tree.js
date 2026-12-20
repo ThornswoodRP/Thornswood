@@ -62,6 +62,10 @@ if (!P || !P.TUNING) { done(); return; }
   const readyBow = Object.assign(P.clone(chosen), {bowPolicy:1});
   const bow = P.buyUnlock(readyBow,'bow');
   yes('An admitted character unlocks a second bow for one point', bow.ok && bow.state.points===4 && bow.state.unlocks.bow===1 && !P.buyUnlock(bow.state,'bow').ok);
+  yes('Swimming only accepts payment after the character has a native enforcement policy', !P.buyUnlock(chosen,'swim').ok);
+  const readySwim = Object.assign(P.clone(chosen), {swimPolicy:1});
+  const swim = P.buyUnlock(readySwim,'swim');
+  yes('The swimming skill costs one point and cannot be bought twice', swim.ok && swim.state.points===4 && swim.state.unlocks.swim===1 && !P.buyUnlock(swim.state,'swim').ok);
   yes('Already spent creation unlock can be returned during creation', P.refundCreationPoints(unlock.state,'unlock:locks').state.points===5);
   let rank = P.rankUp(chosen,'miner');
   yes('Rank source is tracked separately from free creation points', rank.ok && P.pointOrigins(rank.state).rankLeft===1 && P.pointOrigins(rank.state).creationLeft===5);

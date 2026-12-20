@@ -1241,6 +1241,13 @@
       try { if (merchantTrade && merchantTrade.questReady(actorId)) s.bowPolicy = 1; }
       catch (eBow) { /* Old pending purchases must finish before opt-in. */ }
     }
+    // The native server owns water geometry and worn heavy armour. Old
+    // engines keep the option unavailable and do not charge skill points.
+    s.swimPolicy = 0;
+    if ('supportsHeavyArmourSwimming' in mp && typeof mp.supportsHeavyArmourSwimming === 'function') {
+      try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
+      catch (eSwim) { /* Capability must be positively confirmed. */ }
+    }
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1276,7 +1283,9 @@
         writeState would ask for itself. See officeView.
       */
       var dungeonRoles=g.__thornswoodCommandRoles;
-      view.dungeonStaff=!!(g.__thornswoodDungeons&&dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid));
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
+      var staffWorld=g.__thornswoodStaffWorld;
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
