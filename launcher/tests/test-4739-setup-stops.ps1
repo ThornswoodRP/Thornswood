@@ -113,8 +113,10 @@ foreach ($f in 'InstallSteps.cs', 'InstallWindow.cs', 'InstallAgreements.cs', 'I
             $c = [regex]::Match($code, 'const string ' + $a + ' = ((?:\s*"(?:[^"\\]|\\.)*"\s*\+?)+);')
             $a = $c.Groups[1].Value
         } elseif ($a -match '^([A-Z]\w*)\(') {
-            # A sentence built by a method of the same file: read the method.
-            $a = Body $code $Matches[1]
+            # A sentence built by a method of the same file: read the method,
+            # and keep what the argument adds after it, such as InstallSteps'
+            # StoppedLine(step) + " Run ... again".
+            $a = (Body $code $Matches[1]) + "`n" + $a
         }
         $checked++
         $words = (@(Literals $a) -join '')
