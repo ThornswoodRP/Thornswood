@@ -599,7 +599,7 @@ try {
     const s13 = A.staleChecks(m13, ['test-boots.js', 'test-copy.js'], tree13(), tree13({ [f('game/module.js')]: '100644 5', [f('game/gm.js')]: '100644 6' }), [tables], inputs);
     const why = s13.why['test-boots.js'] || 'not held';
     yes('a harness that boots code carrying a builder\'s input whole is held back when that input changes (' + why + ')',
-        s13.run.indexOf('test-boots.js') >= 0 && new RegExp(f('game/gm.js').replace(/[.]/g, '\\.') + ' carries ' + f('game/module.js').replace(/[.]/g, '\\.')).test(why));
+        s13.run.indexOf('test-boots.js') >= 0 && why.indexOf(f('game/gm.js') + ' carries ' + f('game/module.js')) >= 0);
     yes('  and the result names what carries it', JSON.stringify(s13.carried) === JSON.stringify({ [f('game/gm.js')]: [f('game/module.js')] }));
     yes('  a test file that holds the same text is no carrier', s13.run.indexOf('test-copy.js') < 0);
     const p13 = A.staleChecks(m13, ['test-boots.js'], tree13(), tree13({ [f('game/parts/boot.ts')]: '100644 7', [f('game/gm.js')]: '100644 8' }), [tables], inputs);
