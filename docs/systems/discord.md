@@ -242,8 +242,8 @@ Category mode: membersread.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #get-help | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: It will not install, start or connect. Open a ticket below. |
-| #report-someone | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Something happened and it should not have. Only you and staff see it. |
+| #report-a-problem | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Report a game, launcher or website problem to the development team. |
+| #tickets | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Choose help, reporting, or an application. Your ticket thread is private. |
 
 ### Information
 
@@ -739,7 +739,7 @@ Category mode: hold (Raven Rock).
 
 Categories retired by the plan, removed by `-Prune` once empty: Help, The Holds, Voice, Factions.
 
-Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, tickets, seats.
+Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, get-help, report-someone, seats.
 
 Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, lawspeakers-saga, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
 

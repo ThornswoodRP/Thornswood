@@ -27,6 +27,13 @@
       folder with config.json in it.
     - merge-release.yml builds and signs it once and puts it beside each
       channel's Setup.exe under the names the site looks for.
+    - A step that fails says why in the launcher's own plain words
+      (launcher\app\Failure.cs, compiled in), never the exception's Message
+      (#8399): its Said(), run from the built program with the exceptions
+      Windows and WebClient really throw, names the file or the thing and
+      says what to do next, its own sentences pass as written, and the whole
+      exception goes to Profile\launcher.log, which the box names only when
+      it was written.
 
   Builds under out\harness\ (which git ignores) and deletes its own folder.
 #>
@@ -92,11 +99,60 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
             $field = $move.GetField('ExpectedSigner', [Reflection.BindingFlags]'NonPublic, Static')
             $mine = if ($field) { [string]$field.GetRawConstantValue() } else { '' }
             Yes 'the move program holds the download to the launcher''s own signer, read from Updater.cs at its build' ($mine.Length -gt 0 -and $mine -eq $theirs)
+
+            # What the box says when a step fails (#8399), from the built
+            # program's Said() and its Swallow, with a scratch install's log.
+            $said = $move.GetMethod('Said')
+            $swallow = [Reflection.Assembly]::LoadFile($exe).GetType('Thornswood.Swallow', $true)
+            $logField = $swallow.GetField('LogFile')
+            $writtenField = $swallow.GetField('Written')
+            $install = Join-Path $work 'install'
+            $log = Join-Path (Join-Path $install 'Profile') 'launcher.log'
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path $log -Parent)
+            $logField.SetValue($null, $log)
+            $gone = Join-Path $install 'Thornswood-moved-from.txt'
+            $cases = @(
+                @{ Name = 'a file not there'; What = $null; Ex = (New-Object IO.FileNotFoundException ("Could not find file '" + $gone + "'."), $gone); Words = @(($gone + ' is not there')) },
+                @{ Name = 'a folder not there'; What = $null; Ex = (New-Object IO.DirectoryNotFoundException ("Could not find a part of the path '" + $gone + "'.")); Words = @(($gone + ' is not there')) },
+                @{ Name = 'a setup Windows would not start'; What = "the new launcher's setup"; Ex = (New-Object ComponentModel.Win32Exception 5); Words = @("Windows refused the launcher access to the new launcher's setup") },
+                @{ Name = 'a setup antivirus took away'; What = "the new launcher's setup"; Ex = (New-Object ComponentModel.Win32Exception 2); Words = @("The new launcher's setup is not there") },
+                @{ Name = 'no network'; What = $null; Ex = (New-Object Net.WebException ("The remote name could not be resolved: 'thornswood.net'"), ([Net.WebExceptionStatus]::NameResolutionFailure)); Words = @('The server could not be reached') },
+                @{ Name = 'a download the drive had no room for'; What = $null; Ex = (New-Object Net.WebException ('An exception occurred during a WebClient request.', (& { $e = New-Object IO.IOException ("There is not enough space on the disk. : '" + $gone + "'"); $e.HResult = [int]0x80070070; $e }))); Words = @(('The drive ' + $gone + ' is on is full')) }
+            )
+            foreach ($c in $cases) {
+                $text = [string]$said.Invoke($null, [object[]]@(([Exception]$c.Ex.psobject.BaseObject), $c.What))
+                Write-Host ('      ' + $c.Name + ': ' + ($text -replace "`n", ' | '))
+                $windows = @($c.Ex.Message)
+                if ($c.Ex.InnerException) { $windows += $c.Ex.InnerException.Message }
+                $own = $true
+                foreach ($w in $windows) { if ($text.Contains($w)) { $own = $false } }
+                Yes ('the box for ' + $c.Name + ' carries no exception''s Message') $own
+                $named = $true
+                foreach ($w in $c.Words) { if (-not $text.Contains($w)) { $named = $false } }
+                Yes ('the box for ' + $c.Name + ' says what it was in plain words') $named
+                Yes ('the box for ' + $c.Name + ' says what to do next') ($text.Contains('Start Thornswood again to try once more, or install the new launcher from thornswood.net/downloads.'))
+                $logged = [IO.File]::ReadAllText($log)
+                Yes ('the whole exception for ' + $c.Name + ' goes to Profile\launcher.log, and the box names it') ($logged.Contains($c.Ex.ToString()) -and [bool]$writtenField.GetValue($null) -and $text.Contains($log))
+            }
+            $ours = "The new launcher's setup ended with code 1603, so it may not have installed."
+            $text = [string]$said.Invoke($null, [object[]]@(([Exception](New-Object Exception $ours).psobject.BaseObject), "the new launcher's setup"))
+            Yes 'the move program''s own sentence is said as written' ($text.Contains($ours))
+            # An install with no Profile folder: nothing is made, and the box
+            # does not point at a log that is not there.
+            $logField.SetValue($null, (Join-Path (Join-Path (Join-Path $work 'no-install') 'Profile') 'launcher.log'))
+            $text = [string]$said.Invoke($null, [object[]]@(([Exception](New-Object IO.FileNotFoundException ("Could not find file '" + $gone + "'."), $gone).psobject.BaseObject), $null))
+            Yes 'with no Profile folder the box names no log, and no folder is made' (-not [bool]$writtenField.GetValue($null) -and -not $text.Contains('launcher.log') -and -not (Test-Path -LiteralPath (Join-Path $work 'no-install')))
         }
     } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+
+# ---- what a failure says (#8399): Failure's words, never a Message
+$moveProj = Get-Content -LiteralPath (Join-Path $repo 'launcher\move\Move.csproj') -Raw
+Yes 'the move program compiles the launcher''s own Failure.cs' ($moveProj.Contains('<Compile Include="..\app\Failure.cs"'))
+Yes 'its message box shows Said(), and Said() asks Failure' ($main.Contains('MessageBox.Show(Said(ex, what)') -and $program.Contains('Failure.Why('))
+Yes 'no line of the move program reads an exception''s Message' (-not [regex]::IsMatch($program, '\.Message\b'))
 
 # ---- the signer and the order of the steps
 Yes 'the move program writes no signer name of its own' (-not [regex]::IsMatch($program, 'ExpectedSigner = "'))

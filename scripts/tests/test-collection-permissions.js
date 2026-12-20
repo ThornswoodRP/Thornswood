@@ -18,7 +18,8 @@
 //      date, who read it, a collections value the check knows and the page's
 //      own words, with no mail address copied in;
 //   2. it is the record of the revision records\collection-plugins.json is,
-//      and every plugin there but the game's own six is named by a mod in it,
+//      and every plugin there but the game's own (the six, and what
+//      records/creation-plugins.json names) is named by a mod in it,
 //      so a plugin cannot reach the servers from a mod nobody read;
 //   3. every mod in it has a reading, or is one of Thornswood's own two;
 //   4. the check refuses a mod with no reading, a mod the record does not
@@ -42,6 +43,10 @@ const cp = require(path.join(ROOT, 'scripts', 'release', 'collection-permissions
 const PLUGINS = path.join(ROOT, 'records', 'collection-plugins.json');
 const OURS = [192001, 192762];   // Thornswood Content and the Thornswood Client Runtime
 const GAME = ['skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm', '_resourcepack.esl'];
+// And the Skyrim.ccc plugins records/creation-plugins.json names: game files
+// every copy has, which no mod carries (docs/LOAD-ORDER-MOVE.md).
+const CREATION = path.join(ROOT, 'records', 'creation-plugins.json');
+if (fs.existsSync(CREATION)) { for (const c of JSON.parse(fs.readFileSync(CREATION, 'utf8').replace(/^\uFEFF/, '')).plugins) { GAME.push(String(c.name).toLowerCase()); } }
 
 let pass = 0, fail = 0;
 function yes(what, cond, more) {

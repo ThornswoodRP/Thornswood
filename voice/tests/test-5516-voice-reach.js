@@ -355,10 +355,9 @@ function onRoster(me, other) { return !!me.roster && me.roster.some((r) => r.pee
   yes('8624 after return: both listeners get audio again without reconnecting the sockets',
       await heardPacket(4, [b, third], [b, third]) && !a.closed && !b.closed && !third.closed);
 
-  // --------------------------------------------- both clients follow the roster
-  const overlay = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
+  // ------------------------------------------------ the launcher follows the roster
+  // The launcher is the one voice client (#7002: the game's overlay makes no
+  // connections of its own).
   const launcher = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'VoiceSession.cs'), 'utf8');
-  yes('the game\'s overlay closes a connection to whoever leaves its roster and opens one to whoever comes on',
-      /conns\.forEach\(function \(_, id\) \{ if \(!want\.has\(id\)\) drop\(id\); \}\);/.test(overlay) && /open\(id, p, myPeer < id\);/.test(overlay));
-  yes('so does the launcher', /if \(!seen\.Contains\(id\)\) Drop\(id\);/.test(launcher));
+  yes('the launcher closes a connection to whoever leaves its roster', /if \(!seen\.Contains\(id\)\) Drop\(id\);/.test(launcher));
 })().then(finish, (e) => { fail++; console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); finish(); });

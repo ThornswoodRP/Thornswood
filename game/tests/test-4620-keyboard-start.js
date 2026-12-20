@@ -4,7 +4,7 @@ const makePage = require('../../tests/fixtures/panel-page.js');
 const source = fs.readFileSync(process.env.SELECT || path.join(__dirname, '../ui/thornswood-select.js'), 'utf8');
 let pass = 0, fail = 0;
 function yes(label, value, detail) { console.log((value ? 'PASS ' : 'FAIL ') + label); if (!value && detail) console.log(JSON.stringify(detail)); value ? pass++ : fail++; }
-function rig() {
+function rig(preview) {
   const p = makePage(); let now = 10000; const timers = [];
   class Clock extends Date { static now() { return now; } }
   p.win.Date = Clock;
@@ -13,6 +13,7 @@ function rig() {
   p.messages = [];
   p.win.skyrimPlatform.sendMessage = (...args) => p.messages.push(args);
   p.win.THORNSWOOD_SELECT = { slots: 2, characters: [{ profileId: 11, name: 'Aldis' }, { profileId: 22, name: 'Sera' }] };
+  if (preview) { p.win.THORNSWOOD_SELECT.intro=false; p.win.THORNSWOOD_SELECT.front=true; p.win.THORNSWOOD_SELECT.characters[0].preview='one'; p.win.THORNSWOOD_SELECT.characters[1].preview='two'; }
   p.run('select', source);
   p.api = p.win.thornswoodSelect;
   p.node = selector => p.doc.querySelector('#ts-select ' + selector);
@@ -110,5 +111,18 @@ function rig() {
   p.api.keys(true); p.key('ArrowDown', { repeat: true }); p.key('Enter');
   yes('repeated arrows and a fresh Enter still choose a character',
     p.messages.some(m => m[1] === 'select:want 22'));
+}
+{
+  const p=rig(true); p.api.keys(true);
+  const requests=()=>p.messages.filter(m=>m[0]==='thornswood'&&m[1]==='preview');
+  yes('the highlighted saved character requests a local preview without choosing a seat',requests().at(-1)?.[2]===11 && p.pickCount()===0);
+  p.api.previewState(11,'ready');
+  yes('the live stage becomes visible only after the matching native reply',p.doc.querySelector('#ts-select').classList.contains('preview-live'));
+  p.key('ArrowDown');
+  yes('highlighting a second slot requests its own preview',requests().at(-1)?.[2]===22);
+  p.api.previewState(11,'ready');
+  yes('a superseded preview reply cannot expose the first character',!p.doc.querySelector('#ts-select').classList.contains('preview-live'));
+  p.key('Enter');
+  yes('playing still requests a seat and cancels the local preview',p.messages.some(m=>m[0]==='thornswood'&&m[1]==='preview-close') && p.messages.some(m=>m[1]==='select:want 22'));
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

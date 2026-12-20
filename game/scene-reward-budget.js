@@ -82,6 +82,16 @@ function reserve(raw, key, amount, now) {
   next.held[key] = {gold: amount, at: now, token: token};
   return {ok: true, next: next, token: token};
 }
+function resize(raw, key, token, amount, now) {
+  if (!id(key) || !integer(token, 1) || !gold(amount)) return {ok: false, why: 'request'};
+  var result = prepare(raw, now);
+  if (!result.ok) return result;
+  var next = result.next, row = next.held[key];
+  if (!row || row.token !== token) return {ok: false, why: 'reservation'};
+  if (inspect(next, now).availableGold + row.gold < amount) return {ok: false, why: 'allowance'};
+  row.gold = amount;
+  return {ok: true, next: next};
+}
 function close(raw, key, token, now, pay) {
   if (!id(key) || !integer(token, 1)) return {ok: false, why: 'request'};
   var result = prepare(raw, now);
@@ -92,6 +102,6 @@ function close(raw, key, token, now, pay) {
   if (pay) next.paid.push([now, row.gold]);
   return {ok: true, next: next, gold: pay ? row.gold : 0};
 }
-module.exports = Object.freeze({reserve: reserve, inspect: inspect,
+module.exports = Object.freeze({reserve: reserve, inspect: inspect, resize: resize,
   complete: function(raw, key, token, now) { return close(raw, key, token, now, true); },
   cancel: function(raw, key, token, now) { return close(raw, key, token, now, false); }});
