@@ -87090,8 +87090,13 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     nearOrder=Array.from(near);nearCursor%=Math.max(1,nearOrder.length);wake();
     schedule(humanTick,1000);
   }
-  function pathTo(a,targetNode,targetPos) {
-    if(!withinHome(a,targetPos)) return null;
+  // A fight keeps to the actor's cell, not its home circle (#8985): see
+  // update(). Anything else keeps to the home circle.
+  function withinCell(a,pos,cell=a.cell) {
+    return !a.policy || cell===a.policy.cell;
+  }
+  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+    if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
     for(let i=0;i<queue.length && i<128;i++) {
@@ -87103,7 +87108,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center))) {
+            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center))) {
+          previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
+        }
+      }
+    }
+    return null;
+  }
+  // The way back into the home circle after a fight carried the actor out
+  // of it (#8985): the fewest triangles from where it stands to one whose
+  // point it would stand on is inside the circle, through the middle of each
+  // edge it crosses, as a chase's route goes. That point is the home itself
+  // on the triangle the home is on, else the triangle's centre. Each leg
+  // stays inside one triangle, so every step of it is on the navmesh. The
+  // search reads only what the actor's bank holds, once per walk home.
+  function routeHome(a) {
+    const home=a.policy.home,homeNode=locate(a.bank,home,a.state);
+    const goal=n=>{
+      if(n===homeNode) {const z=npcSurface(n,home);if(z!==null) {const p=standAt(a,[home[0],home[1],z]);if(withinHome(a,p)) return p;}}
+      const c=standAt(a,n.center);
+      return withinHome(a,c) ? c : null;
+    };
+    const queue=[a.node],previous=new Map([[a.node,null]]);
+    for(let i=0;i<queue.length;i++) {
+      const n=queue[i],end=goal(n);
+      if(end) {
+        const edges=[];let at=n;
+        while(previous.get(at)) {const edge=previous.get(at);edges.push(edge.middle);at=edge.from;}
+        return edges.reverse().map(p=>standAt(a,p)).concat([end]);
+      }
+      for(const link of n.links) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -87173,7 +87208,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.paused=true;a.path=[];a.target=0;return;
     }
     a.paused=false;
-    if(!withinHome(a,s.pos,s.cellOrWorld)) {
+    // Another cell than its home's is never walked out of. Outside the home
+    // circle in its own cell is a fight that carried it there, or the walk
+    // back after one (#8985).
+    if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
     if(a.approach) {
@@ -87212,8 +87250,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       on the edge of the radius, the "rather interesting motion" testers
       saw. The game keeps a combat target until it is lost, so an actor
       keeps the one hostility gave it (a.engaged, engaged here) until it
-      falls, leaves, goes further than 4096, stands outside the actor's
-      home, becomes its friend, or (in a fight) has no route, all checked
+      falls, leaves, goes further than 4096, leaves the actor's cell
+      (#8985: a fight may cross the home circle), becomes its friend, or (in a fight) has no route, all checked
       below.
       Anything that clears a.target (a pause, a displacement) ends it. A
       retaliation keeps its own end: the engine forgets the blow after 30
@@ -87249,13 +87287,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       }
     }
+    // Somebody who hurt it, or whom it is already fighting, is followed
+    // anywhere in its cell (#8985). Until 13 Dec 2026 they had to stand inside
+    // its home circle too, so a troll shot from 1,800 units away, outside its
+    // 1,536, stood still until it died. A fight still only starts inside the
+    // circle: what it guards is its home.
+    const fighting=retaliation || a.mode==='combat' && a.target===target;
+    const room=fighting ? withinCell : withinHome;
     if(targetState && (targetState.isDead || targetState.isDisabled || targetState.cellOrWorld!==a.cell ||
-        distance(a.pos,targetState.pos)>4096 || !withinHome(a,targetState.pos))) {target=0;targetState=null;}
+        distance(a.pos,targetState.pos)>4096 || !room(a,targetState.pos))) {target=0;targetState=null;}
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
-            distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
+            distance(a.pos,live.pos)>4096 || !room(a,live.pos)) {target=0;targetState=null;}
         else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
@@ -87277,7 +87322,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       const flee=s.confidence===0;
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=flee || tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination,room);
       if(route) {
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
@@ -87320,12 +87365,26 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
-      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
-      a.mode='ambient';a.target=0;
-      if(!a.path.length && at>=a.dwell) ambient(a);
+      if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
+      a.target=0;
+      // A fight that carried it out of its home circle ends with the walk
+      // back (#8985), the way the game's own actors go back to where they
+      // were after one.
+      if(!withinHome(a,a.pos)) {
+        if(a.mode!=='return' || !a.path.length) {
+          const route=routeHome(a);
+          if(!route) throw new Error('No walkable way back into the home leash');
+          a.path=route;a.dwell=0;
+        }
+        a.mode='return';
+      } else {
+        if(a.mode==='return') a.path=[];
+        a.mode='ambient';
+        if(!a.path.length && at>=a.dwell) ambient(a);
+      }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -87339,7 +87398,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
     // A swimmer keeps its height over the bed, never above its depth.
     if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
-    if(!withinHome(a,pos)) throw new Error('Movement would leave the home leash');
+    // Only a fight or the walk back after one leaves the home circle (#8985).
+    if(!(a.mode==='combat' || a.mode==='return' ? withinCell(a,pos) : withinHome(a,pos)))
+      throw new Error('Movement would leave the home leash');
     if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
