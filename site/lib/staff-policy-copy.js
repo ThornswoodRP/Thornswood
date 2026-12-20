@@ -13,6 +13,7 @@ const { reportLine } = require('./limits');
 const FILE = path.join(DATA, 'staff-role-policy-copies.json');
 const EXPIRES = 2 * 60000;
 const KEEP = 20;
+const RECEIPT_MS = 30 * 86400000;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function rows() {
@@ -98,4 +99,13 @@ function copyTurn(done, now) {
     expectedRevision: waiting.expectedRevision, overrides: waiting.overrides, expiresAt: waiting.expiresAt };
 }
 
-module.exports = { requestCopy, copyTurn };
+function sweepPolicyCopies(now) {
+  const list = rows();
+  if (!list) return 0;
+  const before = JSON.stringify(list);
+  expire(list, now);
+  const kept = list.filter((row) => row.state === 'waiting' || row.expiresAt + RECEIPT_MS > now);
+  if (before !== JSON.stringify(kept) && !putJson(FILE, kept)) return 0;
+  return list.length - kept.length;
+}
+module.exports = { requestCopy, copyTurn, sweepPolicyCopies };
