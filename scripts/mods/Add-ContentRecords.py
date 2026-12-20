@@ -2698,8 +2698,10 @@ INITIALLY_DISABLED, DELETED_FLAG = 0x800, 0x20
 
 def creation_cellar_plan(cellar_path=CREATION_CELLAR, chargen_path=CHARGEN):
     """The cellar table and the nine doors, checked against each other."""
-    doc = json.load(open(cellar_path, encoding='utf-8'))
-    chargen = json.load(open(chargen_path, encoding='utf-8'))
+    with open(cellar_path, encoding='utf-8') as f:
+        doc = json.load(f)
+    with open(chargen_path, encoding='utf-8') as f:
+        chargen = json.load(f)
     towns = {row['key']: row for row in chargen['towns'].values() if row.get('start')}
     doors = chargen.get('hallDoors', {})
     hall = chargen.get('hall', {})
