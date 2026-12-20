@@ -16,7 +16,10 @@ parts, and neither is a script:
   (`launcher\app\InstallWindow.cs`), which asks what the old setup window
   asked, and then runs every step the old install script took, in compiled
   code (`launcher\app\InstallSteps.cs`), with the bar on the bytes copied and
-  every line in the window and in `Profile\setup-log.txt`.
+  every line in the window and in `Profile\setup-log.txt`. Each line of that
+  log has its time, and its last says how long setup took. The unpack before
+  the window opens is Velopack's, timed in its own log, which the second line
+  names (#4737).
 
 Until #4824, `setup\Bootstrap.cs` built `Thornswood-Setup.exe`, which
 downloaded the payload from the site and ran the install script,
@@ -88,6 +91,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-6390-setup-focus.ps1` | Every control the keyboard reaches in the setup window shows a focus mark of 3 to 1 or more against what it sits on, in Forge and in a contrast theme, as it opens, with Install on and while it installs, and none in Windows' accent colour: run on the real window on Avalonia's headless platform | Pull request and nightly |
 | `launcher/tests/test-4681-install-room.ps1` | What the install window says about room on each drive is what the install refuses: the window's line, its Install button and InstallSteps all read InstallPlace.Rooms and InstallPlace.Short, held over a spread of free space on both drives | Pull request and nightly |
 | `launcher/tests/test-4746-setup-logs-kept.ps1` | A setup run keeps the last run's log beside its own (InstallLog.Open), and a stop names a log only when one was written (InstallLog.Where), driven on the real InstallLog.cs twice | Pull request and nightly |
+| `launcher/tests/test-4737-setup-log-times.ps1` | Every line of the setup log has its time, the first gives the date and the clock's UTC offset, the second names Velopack's log of the unpack, and the last says how long setup took (InstallLog.Stamped, Header, Before and Took, driven on the real InstallLog.cs; InstallWindow.Work writes through them) | Pull request and nightly |
 | `launcher/tests/test-4757-stopped-setup-room.ps1` | A setup stopped part way can start again when the room is there: what is left in the install folder's Profile\Payload, which the install takes away before it copies, counts as room (InstallPlace.Leftover), in the window and in InstallSteps | Pull request and nightly |
 | `launcher/tests/test-5272-setup-stop.ps1` | The install window's button is Stop for the whole install, worded for the copy, and the window's X asks the same stop; the real InstallSteps, run with Stop pressed, stop before the next step or the next file of the copy and leave no staging folder behind | Pull request and nightly |
 | `launcher/tests/test-4751-existing-install.ps1` | Setup run again starts on the install already on the PC, found from Thornswood's entries in Installed apps (Register.Installs, InstallPlace.Earlier), says so under the folder, and asks before a second install in another folder | Pull request and nightly |
@@ -234,9 +238,12 @@ link beside it that opens the page on the site in the browser
 reads is the current text, never a copy inside the launcher.
 
 When Install is pressed, the install writes `Profile\accepted.json`: the time
-in UTC, and for each page its address and the SHA-256 of its text as
-`https://thornswood.net/api/page/<name>` serves it at that moment, which is the
-version accepted. A page the site did not answer for is recorded with an empty
+in UTC; the age statement in the words that were ticked, with that time, kept
+as a record of a statement as the terms page says, not as proof of age
+(#4417); for each page its address and the SHA-256 of its text as
+`https://thornswood.net/api/page/<name>` serves it once Skyrim is closed, which
+is the version accepted; and `pagesRead`, the time the pages were read. A page
+the site did not answer for is recorded with an empty
 hash, and the install carries on: the boxes were ticked either way. Nothing
 about the person or the machine goes in it. A note that cannot be written
 stops setup there, before its steps start, with the file, the reason and what
