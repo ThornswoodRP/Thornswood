@@ -160,6 +160,12 @@ function Invoke-RestMethod {
         $n = [uri]::UnescapeDataString([string](@($q -split '&' | Where-Object { $_ -like 'name=*' }) -replace '^name=', ''))
         return (& $ok @(@($s.dns) | Where-Object { $_.name -eq $n }))
     }
+    if ($Method -eq 'POST' -and $path -match '^zones/[0-9a-f]+/dns_records$') {
+        if ($b.name -ne 'dev-preview.thornswood.net') { throw 'Unexpected DNS create' }
+        $s.dns += [pscustomobject]@{id='preview';name=$b.name;type=$b.type;content=$b.content;proxied=$b.proxied}
+        Save-Cf $s
+        return (& $ok ([pscustomobject]@{id='preview'}))
+    }
     if ($Method -eq 'PATCH' -and $path -match '^zones/[0-9a-f]+/dns_records/(\S+)$') {
         $id = $Matches[1]
         if ($env:TW_PATCH_FAILS -and $id -eq $env:TW_PATCH_FAILS) { throw (New-Object Exception 'STUB 400') }
@@ -225,7 +231,7 @@ try {
     $rec = [IO.File]::ReadAllText($Shipped) | ConvertFrom-Json
     Yes 'the shipped record routes both names to Caddy on 127.0.0.1:443 with each name''s certificate, then 404' (
         (@($rec.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service + '>' + [string]$_.originRequest.originServerName }) -join ' ') -eq
-        'thornswood.net>https://127.0.0.1:443>thornswood.net www.thornswood.net>https://127.0.0.1:443>www.thornswood.net >http_status:404>')
+        'thornswood.net>https://127.0.0.1:443>thornswood.net www.thornswood.net>https://127.0.0.1:443>www.thornswood.net dev-preview.thornswood.net>https://127.0.0.1:443>dev-preview.thornswood.net >http_status:404>')
     Yes '  and names cloudflared from its own release, by SHA-256' ([string]$rec.cloudflared.url -eq ('https://github.com/cloudflare/cloudflared/releases/download/' + $rec.cloudflared.version + '/cloudflared-windows-amd64.exe') -and [string]$rec.cloudflared.sha256 -match '^[0-9a-f]{64}$')
     Yes '  and is the account and zone Set-Turnstile.ps1 and the connector use' ($rec.account -eq 'c7738b46d6dea435f5228b00b6198706' -and $rec.zone -eq 'd2b885b1adae2d20ec1a00300e06d827')
     $recText = [IO.File]::ReadAllText($Shipped)
@@ -408,14 +414,14 @@ try {
     $cf = Cf
     Yes 'a -Sealed run makes the tunnel once, managed at Cloudflare' ($all -match 'TUNNEL OK' -and $cf.made -eq 1 -and $cf.tunnels[0].remote_config -eq $true -and $cf.tunnels[0].name -eq 'thornswood-box')
     if ($all -notmatch 'TUNNEL OK') { Write-Host ('      it said: ' + $all) }
-    Yes '  writes the record''s routes and reads them back' ($cf.puts -eq 1 -and (@($cf.config.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service }) -join ' ') -eq 'thornswood.net>https://127.0.0.1:443 www.thornswood.net>https://127.0.0.1:443 >http_status:404')
+    Yes '  writes the record''s routes and reads them back' ($cf.puts -eq 1 -and (@($cf.config.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service }) -join ' ') -eq 'thornswood.net>https://127.0.0.1:443 www.thornswood.net>https://127.0.0.1:443 dev-preview.thornswood.net>https://127.0.0.1:443 >http_status:404')
     $tf = Join-Path $tunnelDir 'token.txt'
     Yes '  writes the tunnel''s token to token.txt, and nothing else there' ((Test-Path -LiteralPath $tf) -and [IO.File]::ReadAllText($tf) -ceq $runToken)
     Yes '  downloads the recorded cloudflared and keeps it, hash checked' ((Asked) -match 'DOWNLOAD https://github\.com/cloudflare/cloudflared/releases/download/' -and (Test-Path -LiteralPath (Join-Path $tunnelDir 'cloudflared.exe')))
     $task = [IO.File]::ReadAllText($env:TW_TASK) | ConvertFrom-Json
     $arg = [string]@($task.Actions)[0].Arguments
     Yes '  and the task runs it with --token-file and no token on its command line' ($arg -match '--token-file "' -and $arg -notmatch '--token ' -and -not $arg.Contains($runToken) -and $arg -match '--no-autoupdate' -and $arg -match '--metrics 127\.0\.0\.1:20241')
-    Yes '  and DNS is not touched' (@($cf.dns | Where-Object { $_.type -eq 'CNAME' }).Count -eq 0 -and (Asked) -notmatch 'PATCH')
+    Yes '  and apex/www DNS is not touched' (@($cf.dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' }).Count -eq 0 -and (Asked) -notmatch 'PATCH')
     $trig = @($task.Triggers)
     Yes '  and the task starts it when the box''s network connects, not at boot (#5779)' (
         $trig.Count -eq 1 -and [string]$trig[0].Subscription -match 'Path="Microsoft-Windows-NetworkProfile/Operational"' -and [string]$trig[0].Subscription -match 'EventID=10000' -and $trig[0].Enabled)
@@ -473,12 +479,12 @@ try {
     $env:TW_CARRY = '1'
     $env:TW_PATCH_FAILS = 'rec-www'
     $all = Tunnel 'Switch'
-    Yes '  and puts the first back when the second cannot be changed' ($all -match 'COULD NOT CHANGE www\.thornswood\.net' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' }).Count -eq 0)
+    Yes '  and puts the first back when the second cannot be changed' ($all -match 'COULD NOT CHANGE www\.thornswood\.net' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' }).Count -eq 0)
     Remove-Item Env:\TW_PATCH_FAILS
     $all = Tunnel 'Switch'
     $cf = Cf
     $cname = $cf.tunnels[0].id + '.cfargotunnel.com'
-    Yes '-Switch makes both names proxied CNAMEs at the tunnel once cloudflared carries them' ($all -match 'DNS SWITCHED' -and @($cf.dns | Where-Object { $_.type -eq 'CNAME' -and $_.content -eq $cname -and $_.proxied }).Count -eq 2)
+    Yes '-Switch makes both names proxied CNAMEs at the tunnel once cloudflared carries them' ($all -match 'DNS SWITCHED' -and @($cf.dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' -and $_.content -eq $cname -and $_.proxied }).Count -eq 2)
     Yes '  and leaves the box''s own DNS-only name alone' (@($cf.dns | Where-Object { $_.name -eq $boxName -and $_.type -eq 'A' -and -not $_.proxied }).Count -eq 1)
     $all = Tunnel 'Switch'
     Yes '  and a second -Switch says it is already done' ($all -match 'is already on the tunnel' -and $all -match 'DNS ALREADY')
@@ -496,7 +502,7 @@ try {
     $env:TW_WEBOFF = 'Thornswood Web 443'
     $all = Tunnel 'Back'
     Yes '-Back while Set-WebFirewall -Close has the box''s 443 off is refused, says to open it first, and leaves DNS alone (#5351)' (
-        $all -match 'Thornswood Web 443 off' -and $all -match "Box-Run\.ps1 -Line 'Set-WebFirewall'" -and $all -match 'DNS NOT CHANGED' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' }).Count -eq 2)
+        $all -match 'Thornswood Web 443 off' -and $all -match "Box-Run\.ps1 -Line 'Set-WebFirewall'" -and $all -match 'DNS NOT CHANGED' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' }).Count -eq 2)
     Remove-Item Env:\TW_WEBOFF
     $all = Tunnel 'Back'
     $cf = Cf
@@ -505,14 +511,14 @@ try {
     $cf.dns[1].proxied = $false
     [IO.File]::WriteAllText($env:TW_CF, (ConvertTo-Json -InputObject $cf -Depth 12))
     $all = Tunnel 'Switch'
-    Yes 'a name that is neither the box''s proxied A record nor the tunnel''s stops -Switch with DNS unchanged' ($all -match 'which is neither' -and $all -match 'DNS NOT CHANGED' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' }).Count -eq 0)
+    Yes 'a name that is neither the box''s proxied A record nor the tunnel''s stops -Switch with DNS unchanged' ($all -match 'which is neither' -and $all -match 'DNS NOT CHANGED' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' }).Count -eq 0)
 
     $cf = Cf
     $cf.dns[1].proxied = $true
     $cf.dns[2].proxied = $true
     [IO.File]::WriteAllText($env:TW_CF, (ConvertTo-Json -InputObject $cf -Depth 12))
     $all = Tunnel 'Switch'
-    Yes 'a box name that is not one DNS-only A record stops -Switch, since the box''s address is not known' ($all -match 'is not one DNS-only A record' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' }).Count -eq 0)
+    Yes 'a box name that is not one DNS-only A record stops -Switch, since the box''s address is not known' ($all -match 'is not one DNS-only A record' -and @((Cf).dns | Where-Object { $_.type -eq 'CNAME' -and $_.name -ne 'dev-preview.thornswood.net' }).Count -eq 0)
     $cf = Cf
     $cf.dns[2].proxied = $false
     [IO.File]::WriteAllText($env:TW_CF, (ConvertTo-Json -InputObject $cf -Depth 12))

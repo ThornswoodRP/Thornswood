@@ -257,6 +257,7 @@ function ask(method, where, headers, body) {
   });
 }
 const asJson = { 'content-type': 'application/json' };
+const previewKey = crypto.randomBytes(32).toString('hex');
 
 (async () => {
   PORT = 0;
@@ -264,6 +265,7 @@ const asJson = { 'content-type': 'application/json' };
     cwd: dir,
     env: Object.assign({}, process.env, {
       THORNSWOOD_DOCS_PORT: '0',
+      THORNSWOOD_PREVIEW_SIGNING_KEY: previewKey,
       THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1',
       THORNSWOOD_DOCS_LOCAL: '1',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
@@ -290,6 +292,20 @@ const asJson = { 'content-type': 'application/json' };
     let r = await ask('GET', '/api/hello', { cookie: cookieFor(LORE_ID, 'Lore') });
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
+    r = await ask('GET','/dev-preview',{});
+    yes('the preview ticket is unavailable to public visitors',r.status===403);
+    r = await ask('GET','/dev-preview',{cookie:cookieFor(TESTER_ID,'Tester')});
+    yes('a Playtester cannot obtain a preview ticket',r.status===403);
+    const preview = require('../lib/preview-access');
+    const previewGate = preview.gateway(previewKey,Date.now()-1000);
+    r = await ask('GET','/dev-preview',{cookie:cookieFor(LORE_ID,'Lore')});
+    const issued = /name="ticket" value="([\w.-]+)"/.exec(r.body)?.[1];
+    yes('staff obtain a role-only one-time preview ticket through their actual identity',r.status===200 && issued && !r.body.includes(LORE_ID));
+    const session = previewGate.redeem(issued);
+    yes('ticket is accepted once and role stays staff',!!session && previewGate.session(preview.COOKIE+'='+session)==='staff' && previewGate.redeem(issued)===null);
+    yes('tampered, expired or wrong-purpose credentials cannot be redeemed', previewGate.redeem(issued+'x')===null && previewGate.redeem(preview.issue(preview.keyFrom(previewKey),'admin',Date.now()-65000))===null && previewGate.redeem(session)===null);
+    yes('fixture session expires and other process cannot replay earlier tickets',!previewGate.session(preview.COOKIE+'='+session,Date.now()+preview.SESSION_MS+1) && !preview.gateway(previewKey,Date.now()+1).redeem(issued));
+
 
     const linkedPath = path.join(dir, 'data', 'linked.json');
     const rosterPath = path.join(dir, 'data', 'roster.json');

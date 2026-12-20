@@ -73,8 +73,10 @@ const top = blocks(lines);
 yes('the Caddyfile\'s braces balance', top.balanced);
 yes('nothing sits loose outside a block', !top.blocks.some(function (b) { return b.loose; }));
 const sites = top.blocks.filter(function (b) { return b.head !== ''; });
-yes('there is exactly one site block, so every route is in it (' + sites.length + ')', sites.length === 1);
-const site = sites[0] || { head: '', body: [] };
+yes('there are separate production and preview host blocks', sites.length === 2);
+const site = sites.find(s=>s.head==='thornswood.net, www.thornswood.net') || { head: '', body: [] };
+const preview = sites.find(s=>s.head==='dev-preview.thornswood.net');
+yes('the preview host proxies only its dedicated fixture backend', !!preview&&preview.body.filter(l=>/^reverse_proxy\b/.test(l.text)).length===1&&preview.body.some(l=>l.text==='reverse_proxy 127.0.0.1:43935')&&preview.body.some(l=>l.text==='Cache-Control "private, no-store"'));
 yes('  and it is the name and its www', site.head === 'thornswood.net, www.thornswood.net');
 
 const routes = site.body.filter(function (l) { return /^(handle_path|reverse_proxy)\b/.test(l.text); });
@@ -123,8 +125,8 @@ lines.forEach(function (l, i) {
   if (/^header_down\b/.test(t) && NAMES.some(function (n) { return t.toLowerCase().indexOf(n.toLowerCase()) >= 0; })) others.push((i + 1) + ': ' + t);
 });
 const headerBlocks = lines.filter(function (l) { return l.trim() === 'header {'; }).length;
-yes('there is one header block in the file and nothing else touches the four' +
-    (others.length ? ': ' + others.join('; ') : ''), headerBlocks === 1 && others.length === 0);
+yes('there is a header block for each separate host and nothing else touches the four' +
+    (others.length ? ': ' + others.join('; ') : ''), headerBlocks === 2 && others.length === 0);
 
 // The site's own answers carry it too, set before anything is read.
 const handleAt = server.indexOf('async function handle(req, res) {');

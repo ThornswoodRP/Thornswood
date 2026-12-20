@@ -84,6 +84,7 @@ require('./lib/members');
 require('./lib/staff-policy');
 require('./lib/staff-announcements');
 require('./lib/staff-game-announcements');
+require('./lib/preview-access');
 require('./lib/staff-policy-copy');
 require('./lib/passes');
 require('./lib/characters');

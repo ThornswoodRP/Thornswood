@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket,
+module.exports = { doorPage, errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket,
   notAllowedPage, notFoundPage, passLoginKey, plainPage, readTicket,
   takeHandCode, versionCompare, versionParts, wantsHtml };
 

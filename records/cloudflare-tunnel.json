@@ -20,6 +20,11 @@
       "service": "https://127.0.0.1:443",
       "originRequest": { "originServerName": "www.thornswood.net" }
     },
+    {
+      "hostname": "dev-preview.thornswood.net",
+      "service": "https://127.0.0.1:443",
+      "originRequest": { "originServerName": "dev-preview.thornswood.net" }
+    },
     { "service": "http_status:404" }
   ],
   "dns": [

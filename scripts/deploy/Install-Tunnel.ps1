@@ -217,7 +217,8 @@ function Read-ThornswoodTunnelRecord([string]$Path) {
     }
     $names = @($r.dns | ForEach-Object { [string]$_.name })
     $routed = @($ing | Where-Object { $_.PSObject.Properties['hostname'] } | ForEach-Object { [string]$_.hostname })
-    if (($names -join ',') -ne ($routed -join ',')) { throw 'the DNS names and the routed names are not the same list' }
+    $primary = @($routed | Where-Object { $_ -ne 'dev-preview.thornswood.net' })
+    if (($names -join ',') -ne ($primary -join ',')) { throw 'the DNS names and the routed names are not the same list' }
     if ($r.PSObject.Properties['box']) { throw 'the record names the box; its name is vps.json''s alone (test-vps-defaults)' }
     return $r
 }
@@ -634,6 +635,20 @@ try {
     `$gotLines = @(`$got.config.ingress | ForEach-Object { & `$line `$_ }) -join ' | '
     if (`$gotLines -ne `$wantLines) { 'the routes read back as ' + `$gotLines + ', not ' + `$wantLines; 'TUNNEL REFUSED'; exit 1 }
     'routes: ' + `$wantLines
+    # The preview has its own fixed host and is never part of the apex's
+    # switch/back set. It is an authenticated fixture route on the same Caddy.
+    `$previewName = 'dev-preview.thornswood.net'
+    `$preview = @(`$rec.ingress | Where-Object { [string]`$_.hostname -eq `$previewName })
+    if (`$preview.Count -eq 1) {
+        `$existing = @(Cf 'GET' ('zones/' + `$rec.zone + '/dns_records?name=' + [uri]::EscapeDataString(`$previewName)))
+        `$cname = `$id + '.cfargotunnel.com'
+        if (`$existing.Count -eq 0) {
+            `$null = Cf 'POST' ('zones/' + `$rec.zone + '/dns_records') @{ type='CNAME'; name=`$previewName; content=`$cname; proxied=`$true }
+        } elseif (`$existing.Count -ne 1 -or `$existing[0].type -ne 'CNAME' -or `$existing[0].content -ne `$cname -or -not `$existing[0].proxied) {
+            throw 'The dedicated preview hostname already has a different DNS record; left in place.'
+        }
+        'preview DNS points to the dedicated tunnel host'
+    }
 
     # 3. The folder, locked: nothing from C:\, only SYSTEM, Administrators
     # and whoever runs this, plus the task's SID below.

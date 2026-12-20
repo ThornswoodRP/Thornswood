@@ -72,6 +72,7 @@ const { LINKED, post } = require('./discord');
 const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
   ROSTER_HELD_FRESH_MS, slotsFor } = require('./roster');
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
+const previewAccess = require('./preview-access');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
@@ -95,7 +96,7 @@ const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
 const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, doorPage, readTicket, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
@@ -412,6 +413,25 @@ async function handle(req, res) {
   const w = await who(req, (pageLoad || submitDoor) ? SUBMIT_WAIT_MS : PLAY_ANSWER_MS,
                       staleShell);
 
+  // The optional isolated design review host has its own one-time credential.
+  // It is disabled unless a separate preview signing key is provisioned.
+  if (route === '/dev-preview' && req.method === 'GET') {
+    const key = previewAccess.issuerKey();
+    if (!key) return send(res,404,'Preview access is not configured.','text/plain; charset=utf-8');
+    const now = Date.now();
+    if (!w.id || !w.play || w.banned || w.lookupFailed || !(w.admin || w.dev) ||
+        !w.roleCheckedAt || now-w.roleCheckedAt > 120000 || w.roleCheckedAt > now) {
+      return send(res,403,'Current Discord staff access is required.','text/plain; charset=utf-8');
+    }
+    const ticket = previewAccess.issue(key,w.admin?'admin':'staff',now);
+    const form = doorPage('Dev website preview', '<h1>Dev website preview</h1>' +
+      '<p>The preview has isolated example data and accepts no changes.</p><form method="post" action="' + previewAccess.ORIGIN + '/enter">' +
+      '<input type="hidden" name="ticket" value="' + ticket + '"><button type="submit">Open preview</button></form>');
+    return send(res,200,form,'text/html; charset=utf-8', {
+      'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',
+      'Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action " + previewAccess.ORIGIN
+    });
+  }
   // ---------------------------------------------------------- member login
   if (p === '/api/login' && req.method === 'POST') {
     const from = loginKey(req);

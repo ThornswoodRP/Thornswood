@@ -153,6 +153,13 @@
         "At": "^[0-9a-f]{40}$"
       }
     },
+    "Install-WebsitePreview": {
+      "script": "scripts/deploy/Install-WebsitePreview.ps1",
+      "reads": ["scripts/deploy/ServiceAccount.ps1", "scripts/vps/Lock-Folder.ps1", "scripts/dev/Hosted-Preview.js"],
+      "timeoutMinutes": 15,
+      "fixed": [],
+      "params": {"Status": "switch"}
+    },
     "Deploy-Docs": {
       "script": "scripts/deploy/Deploy-Docs.ps1",
       "reads": [
