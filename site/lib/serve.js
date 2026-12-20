@@ -90,7 +90,7 @@ const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
+const { doorPage, errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
   notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
@@ -419,12 +419,12 @@ async function handle(req, res) {
       return send(res,403,'Current Discord staff access is required.','text/plain; charset=utf-8');
     }
     const ticket = previewAccess.issue(key,w.admin?'admin':'staff',now);
-    const form = '<!doctype html><meta charset="utf-8"><title>Dev website preview</title><h1>Dev website preview</h1>' +
+    const form = doorPage('Dev website preview', '<h1>Dev website preview</h1>' +
       '<p>The preview has isolated example data and accepts no changes.</p><form method="post" action="' + previewAccess.ORIGIN + '/enter">' +
-      '<input type="hidden" name="ticket" value="' + ticket + '"><button type="submit">Open preview</button></form>';
+      '<input type="hidden" name="ticket" value="' + ticket + '"><button type="submit">Open preview</button></form>');
     return send(res,200,form,'text/html; charset=utf-8', {
       'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',
-      'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action " + previewAccess.ORIGIN
+      'Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action " + previewAccess.ORIGIN
     });
   }
   // ---------------------------------------------------------- member login

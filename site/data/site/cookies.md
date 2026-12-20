@@ -1,6 +1,6 @@
 # Cookies
 
-Last changed: 11 November 2026.
+Last changed: 20 December 2026.
 
 This page is every cookie and every piece of browser storage thornswood.net
 uses, what each one is for, and how long it lasts. The site uses them for
@@ -16,12 +16,13 @@ embed.
 | `twa` | the site | Signed Discord identity. Access is checked against your Discord roles each time; signing in alone does not grant staff access. | Up to 30 days; cleared on sign-out, and a copy made before a sign-out is refused after it. |
 | `twst_*` | the site | One-use security state during a Discord sign-in, scoped to `/auth/discord`. | Ten minutes; cleared when the sign-in returns. |
 | `tw` | the site | Fallback member-password sign-in, used only when Discord sign-in is not set up. Ignored when it is. | Up to one year; cleared on sign-out. |
+| `__Host-tw-preview` | the separate website review host, if enabled | Signed synthetic staff or admin display role for the isolated read-only design copy. It carries no production account identity. | 15 minutes; scoped to the preview host. |
 | `tw-age-18` | the site | Remembers that this browser stated eighteen or older. It does not verify age. | One year. |
 | `__cf_bm` | Cloudflare | Tells a browser apart from a script hammering the site. Cloudflare sets it only while its Bot Fight Mode is on for the site. | Ends after 30 minutes of nothing. |
 | `cf_clearance` | Cloudflare | Says this browser passed a Cloudflare check, so it is not asked again. | Set by Cloudflare. |
 
 The three sign-in cookies are HttpOnly and SameSite=Lax, and Secure over
-HTTPS. `tw-age-18` is SameSite=Lax and Secure over HTTPS, and is not HttpOnly,
+HTTPS. The opt-in preview host cookie is HttpOnly, Secure and SameSite=Strict. `tw-age-18` is SameSite=Lax and Secure over HTTPS, and is not HttpOnly,
 because the page reads it. Cloudflare makes its two separately for every site
 and says it does not use them to follow anybody from site to site
 ([Cloudflare's cookies](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/)).

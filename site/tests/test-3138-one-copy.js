@@ -127,7 +127,8 @@ const set = [];
 [/const (?:COOKIE|ADMIN|ATTEMPT)\s*=\s*'([^']+)'/g].forEach(function (re) {
   let m; while ((m = re.exec(server))) set.push(m[1]);
 });
-yes('server.js names the three sign-in cookies', set.length === 3);
+yes('site source names the three main-site sign-in cookies and the isolated preview cookie',
+    set.length === 4 && set.includes('__Host-tw-preview'));
 set.forEach(function (n) {
   const shown = /_$/.test(n) ? n + '*' : n;
   yes('/cookies names the ' + shown + ' cookie', named(shown));
