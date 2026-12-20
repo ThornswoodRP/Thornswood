@@ -215,6 +215,7 @@ jobs:
           name: content-laid
           path: ${{ runner.temp }}/content-laid
       - name: Lay the content build
+        id: content
         shell: pwsh
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
@@ -246,6 +247,15 @@ jobs:
         env:
           SHARE: ${{ matrix.share }}
           OF: ${{ strategy.job-total }}
+          # A pull request's trial over a build of other inputs leaves out
+          # the content checks that read what it changed, as its own checks
+          # do (Run-Gate.ps1, CONTENT_SAME no): over the old build they say
+          # nothing of the change, and one that boots the gamemode stops on
+          # a table the change adds (#8984: every scenario, on
+          # "CLIMATE_CELLS.json is not there"). Main's own runs trace every
+          # harness, whatever the build, so its map names them all.
+          CONTENT_SAME: ${{ github.event_name == 'pull_request' && steps.content.outputs.same || '' }}
+          CONTENT_COMMIT: ${{ github.event_name == 'pull_request' && steps.content.outputs.commit || '' }}
         run: |
           # This share's part of build.yml's gate. Its exit code is kept for
           # the last step, and this step ends 0, so the trace is read either
