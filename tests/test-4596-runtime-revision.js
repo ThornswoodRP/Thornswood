@@ -77,10 +77,16 @@ yes('P3 the page names the pinned archive and the measured component versions',
       table.some((line) => line.includes(version)) && page.includes(version)));
 yes('P4 the page does not list the old Skyrim Platform script or licence',
     page.length > 0 && !/___systemPolyfill\.js|SkyrimPlatform-LICENSE\.txt|GPL/i.test(page));
+// A link on the page goes to the Windows SDK redistributable list itself:
+// its target parsed whole, that origin and that path, not text that only
+// holds the address somewhere.
+const sdkLink = [...page.matchAll(/\]\(([^)\s]+)\)/g)].some((match) => {
+  try { const u = new URL(match[1]); return u.origin === 'https://learn.microsoft.com' && u.pathname === '/en-us/legal/windows-sdk/redist'; }
+  catch (e) { return false; }
+});
 yes('P5 the page separates the compiler terms from the licence texts in the archive',
     page.includes('BSD-3-Clause') && /Unicode/.test(page) && /\bMIT\b/.test(page) &&
-    page.includes("Windows SDK's terms for Distributable Code") &&
-    page.includes('https://learn.microsoft.com/en-us/legal/windows-sdk/redist') &&
+    page.includes("Windows SDK's terms for Distributable Code") && sdkLink &&
     /No Microsoft licence text is included/.test(page));
 
 console.log('');
