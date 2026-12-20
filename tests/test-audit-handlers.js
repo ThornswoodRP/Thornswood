@@ -69,17 +69,21 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The fifteen events with a fixed name: eleven read out of
+// The sixteen events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
-// fork #115 added for the time a craft takes (#3161), and
+// fork #115 added for the time a craft takes (#3161),
 // onEquipItemAttempt, which the fork added to ask before an item goes on
-// (#2262). The last two came with the pin at c5e01b53 (#4896).
+// (#2262), and onPickUpItem, which fork #271 added to say what a pickup
+// gave (#6272). onCraftWork and onEquipItemAttempt came with the pin at
+// c5e01b53 (#4896).
 const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem',
-                'onEquipItemAttempt', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
+                'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
+// onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
+const LOOT_EVENT = 'onLootTaken';
 // The Papyrus family: the engine calls mp['onPapyrusEvent:' + name] for each
 // of these. They are the server half of the fork's event list,
 // records\papyrus-events.json (issue #503), read out of every
@@ -142,7 +146,7 @@ yes('every one of them is built with guard() under its own name',
     }));
 yes('every one is an event the fork actually raises, so none of them is a handler that never fires',
     registered.every(function (h) {
-      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || isFamilyName(h.name);
+      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || h.name === LOOT_EVENT || isFamilyName(h.name);
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
@@ -179,7 +183,7 @@ if (handlersSrc !== null) {
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
   yes('the take watcher refuses quest items and the original take limit',
       (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
-      /if\(questItemBlocked\(baseId\)\)return false;/.test(takeSrc) &&
+      /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
@@ -188,7 +192,7 @@ if (handlersSrc !== null) {
 
 if (listSrc !== null) {
   yes('the list names all fixed events and the completed robbery notice',
-      EVENTS.concat(ROBBERY_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
+      EVENTS.concat(ROBBERY_EVENT, LOOT_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
   yes('the list names the Papyrus family by the name the engine looks up',
       listSrc.indexOf("mp['" + PAPYRUS_PREFIX + "<Name>']") !== -1);
   yes('the list names every Papyrus event the fork sends',
@@ -319,16 +323,8 @@ if (getNames === null) {
     if (lit) { literal.push(lit[1]); } else { runtime.push(g); }
   });
   literal.sort();
-  const expected = EVENTS.slice();
-  // The pickup receipt was added by the fork after the original event list.
-  // Older checkouts still have the original list of names.
-  const hasPickupEvent = ['PickUpItemEvent.cpp', 'PickUpItemEvent.h']
-    .some((file) => fs.existsSync(path.join(eventsDir, file)));
-  if (hasPickupEvent) { expected.push('onPickUpItem'); }
-  yes('the fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
-      JSON.stringify(literal) === JSON.stringify(expected.sort()) &&
-      (!hasPickupEvent || getNames.some((g) =>
-        g.file === 'PickUpItemEvent.cpp' && g.expr === '"onPickUpItem"')));
+  yes('the sixteen fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
+      JSON.stringify(literal) === JSON.stringify(EVENTS.slice().sort()));
 
   // The two families whose name is built when they fire, each checked by what
   // its own source says the name is.

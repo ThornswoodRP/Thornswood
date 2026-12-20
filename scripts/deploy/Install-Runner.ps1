@@ -45,9 +45,9 @@
   thornswood-pr-<computer> and the label thornswood-pr (-Number n puts the
   number on the end of each, the same as on the box). What changes from the box:
     - The account is shut out of every C:\Thornswood* folder, not only
-      C:\Thornswood-*: on a developer machine the play build and the vault
-      are C:\Thornswood and C:\Thornswood Vault, and neither has the hyphen
-      (nor had C:\ThornswoodTemps&Worktrees, the worktrees until #2900).
+      C:\Thornswood-*: on a developer machine the play build is
+      C:\Thornswood, which has no hyphen (nor had C:\Thornswood Vault or
+      C:\ThornswoodTemps&Worktrees, gone since 13 Dec and #2900).
       -AlsoDeny adds any other folder (another drive, say) to that list.
     - Defender keeps scanning the runner's folder unless -DefenderSkip is given.
       On the VPS the speed was worth it; on a machine people work on, a pull

@@ -21,6 +21,11 @@
       and a scratch asset folder: it says which assets it would send and which
       are missing, and sends nothing.
 
+    -Send and -Have with -Locked (#4571), against a scratch -SiteDir: a file
+      goes to the channel's locked folder, never its assets folder, and -Have
+      -Locked lists the locked folder alone; -Locked with neither is refused;
+      and Publish-Update.ps1 sends the files the ship root builds that way,
+      never in a pack.
   The dry run needs ssh on the path only to find out that it cannot reach a
   VPS; it is pointed at an address that answers nothing, and -Check is the
   switch that makes an unreachable site a line on screen rather than a stop.
@@ -239,5 +244,39 @@ try {
     Yes 'it never printed the address of the VPS it was not given' ($text -notmatch '192\.135\.112\.23')
 }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+
+# ---------------------------------------------- the locked folder (#4571) --
+$lt = Join-Path ([IO.Path]::GetTempPath()) ('ts-remirror-locked-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $lt -Force | Out-Null
+try {
+    $shell = Get-BoxPowerShell
+    $siteL = Join-Path $lt 'site'
+    $bodyF = Join-Path $lt 'femalebody_0.nif'; [IO.File]::WriteAllText($bodyF, 'a built body')
+    $openF = Join-Path $lt 'chat.js'; [IO.File]::WriteAllText($openF, 'our own file')
+    $bodySha = (Get-FileHash -LiteralPath $bodyF -Algorithm SHA256).Hash.ToLowerInvariant()
+    $openSha = (Get-FileHash -LiteralPath $openF -Algorithm SHA256).Hash.ToLowerInvariant()
+    function Mirror([string[]]$more) {
+        $out = & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $mirror -Dev -SiteDir $siteL -WorkDir $lt @more 2>&1
+        return @{ Code = $LASTEXITCODE; Out = (@($out) -join [Environment]::NewLine) }
+    }
+    $r = Mirror @('-Send', $openF, '-Quiet')
+    $r2 = Mirror @('-Send', $bodyF, '-Quiet', '-Locked')
+    Yes ('locked: -Send -Locked puts the file in feed-dev\locked under its sha256' + $(if ($r2.Code) { " ($($r2.Out))" } else { '' })) ($r2.Code -eq 0 -and
+        (Test-Path -LiteralPath (Join-Path $siteL "feed-dev\locked\$bodySha")))
+    Yes '  and never in the assets folder the site serves to anyone' (-not (Test-Path -LiteralPath (Join-Path $siteL "feed-dev\assets\$bodySha")) -and
+        (Test-Path -LiteralPath (Join-Path $siteL "feed-dev\assets\$openSha")) -and -not (Test-Path -LiteralPath (Join-Path $siteL "feed-dev\locked\$openSha")))
+    $h = Mirror @('-Have', '-Locked')
+    $ha = Mirror @('-Have')
+    Yes '  -Have -Locked lists the locked folder alone, -Have the assets alone' ($h.Code -eq 0 -and $ha.Code -eq 0 -and
+        $h.Out.Trim() -eq $bodySha -and $ha.Out.Trim() -eq $openSha)
+    $c = Mirror @('-Check', '-Locked')
+    Yes '  -Locked with neither -Send nor -Have is refused' ($c.Code -ne 0 -and $c.Out -match '-Locked goes with -Send or -Have')
+    $pub = [IO.File]::ReadAllText((Join-Path $repo 'scripts\release\Publish-Update.ps1'))
+    Yes 'Publish-Update.ps1 packs no file the ship root builds' ($pub.Contains('$groups = @(,@($changed | Where-Object { -not (Test-ShipLocked $_) }))'))
+    Yes '  sends those to the locked folder, the rest to the assets folder' ($pub -match 'if \(Test-ShipLocked \$k\) \{ \$lockedFiles \+= ' -and
+        $pub -match "Send = \`$lockedFiles; Quiet = \`$true; WorkDir = \`$DistDir; Locked = \`$true")
+    Yes '  and holds the record to both folders before the feed names it' ($pub -match "\`$haveArgs\['Locked'\] = \`$true")
+}
+finally { Remove-Item -LiteralPath $lt -Recurse -Force -ErrorAction SilentlyContinue }
 
 Done

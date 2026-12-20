@@ -265,14 +265,13 @@ try {
     Remove-Item -LiteralPath $empty -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# ---- 5. the box's engine tools (Bootstrap-VPS.ps1) ---------------------------
+# ---- 5. no engine tools on the box (Bootstrap-VPS.ps1, #8517) ----------------
+# The engine is built only on GitHub's runner (section 1: no VPS fallback, no
+# runner of the box), so the box gets no C++ workload, CMake or yarn.
 $boot = ReadLf 'scripts/vps/Bootstrap-VPS.ps1'
-Yes 'Bootstrap-VPS.ps1 takes -IncludeEngineTools' ($boot -match '\[switch\]\$IncludeEngineTools')
-Yes '  on its own, with no launcher Build Tools under it (#5374)' ($boot -notmatch 'IncludeBuildTools' -and $boot -notmatch 'MSBuildTools')
-Yes '  puts in the C++ workload and Visual Studio''s CMake, into a Build Tools install that is there or a new one' ($boot -match "'Microsoft\.VisualStudio\.Workload\.VCTools', '--includeRecommended'" -and $boot -match "'Microsoft\.VisualStudio\.Component\.VC\.CMake\.Project'" -and $boot -match "@\('modify', '--installPath'" -and $boot -match 'Start-Process -FilePath \$vsBoot')
-Yes '  through Microsoft''s installer, held to its signature' ($boot -match 'Installer\\setup\.exe' -and $boot -match '(?s)Get-AuthenticodeSignature -LiteralPath \$setup.*?Microsoft Corporation' -and $boot -match '(?s)Get-AuthenticodeSignature -LiteralPath \$vsBoot.*?Microsoft Corporation')
-Yes '  and a pinned classic yarn into Node''s own folder' ($boot -match "\[string\]\`$YarnVersion = '1\.22\.22'" -and $boot -match "install --global --prefix \`$et\.NodeDir \('yarn@' \+ \`$YarnVersion\)")
-Yes '  and finds them where Build-Engine.ps1 looks' ($boot -match 'Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake\.exe' -and $engine -match 'Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake\.exe')
+Yes 'Bootstrap-VPS.ps1 has no -IncludeEngineTools and no -YarnVersion' ($boot -notmatch '\$IncludeEngineTools' -and $boot -notmatch '\$YarnVersion')
+Yes '  and adds no C++ workload or Visual Studio CMake to the Build Tools install' ($boot -notmatch 'Microsoft\.VisualStudio\.Workload\.VCTools' -and $boot -notmatch 'Microsoft\.VisualStudio\.Component\.VC\.CMake\.Project')
+Yes '  and installs no yarn' ($boot -notmatch "'yarn@'" -and $boot -notmatch 'install --global')
 
 # ---- 6. the page -------------------------------------------------------------
 $readme = ReadLf 'engine/README.md'

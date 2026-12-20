@@ -293,7 +293,7 @@ async function lateJoin(room) {
 function source() {
   console.log('\n4. the overlay\'s own source:');
   yes('the range is said on every welcome',
-      /if \(m\.t === 'welcome'\) \{ myPeer = Number\(m\.peer\) \|\| 0; sayMode\(\); return; \}/.test(OVERLAY_SRC));
+      /if \(m\.t === 'welcome'\) \{ sayMode\(\); return; \}/.test(OVERLAY_SRC));
   yes('and the chat hands every welcome to the overlay after it marks the socket in',
       /if \(msg\.t === 'welcome'\) \{[\s\S]*?joined = true;[\s\S]*?fanout\(msg\);/.test(CHAT_SRC));
 }

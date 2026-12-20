@@ -48,14 +48,14 @@ namespace Thornswood
             bool hasLog = written && log != null && File.Exists(log);
             bool hasLauncher = launcherLog != null && File.Exists(launcherLog);
             if (hasLog && hasLauncher)
-                return "Everything it said is below, and saved in " + log + ", and what Windows said behind it is in " + launcherLog +
-                       ". Send staff a screenshot of this window, or those files, in the Discord.";
+                return "Open Show the log to read everything it said. The log is saved in " + log + ", and what Windows said behind it is in " + launcherLog +
+                       ". Send staff a screenshot of this window, or those files, in " + Failure.StaffDiscord + ".";
             if (hasLog)
-                return "Everything it said is below, and saved in " + log + ". Send staff a screenshot of this window, or that file, in the Discord.";
+                return "Open Show the log to read everything it said. The log is saved in " + log + ". Send staff a screenshot of this window, or that file, in " + Failure.StaffDiscord + ".";
             if (hasLauncher)
-                return "Everything it said is below. It could not be saved to a file of its own, and what Windows said behind it is in " + launcherLog +
-                       ". Send staff a screenshot of this window, or that file, in the Discord.";
-            return "Everything it said is below. It could not be saved to a file, so send staff a screenshot of this window in the Discord.";
+                return "Open Show the log to read everything it said. It could not be saved to a file of its own, and what Windows said behind it is in " + launcherLog +
+                       ". Send staff a screenshot of this window, or that file, in " + Failure.StaffDiscord + ".";
+            return "Open Show the log to read everything it said. It could not be saved to a file, so send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
         }
     }
 }

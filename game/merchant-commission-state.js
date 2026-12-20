@@ -63,7 +63,8 @@ function goods(value) {
  return integer(value.reduce((sum,row)=>sum+row.count*row.unit,0),0,MAX_GOLD);
 }
 function cooldownAt(value){return Array.isArray(value)?value[0]:value;}
-function cooldownWait(value){return Array.isArray(value)?value[1]*3600000:WAIT;}
+function cooldownWait(value){return Array.isArray(value)?value.length===3?value[1]*1000:value[1]*3600000:WAIT;}
+function abandonedCooldown(value){return Array.isArray(value)&&value.length===3&&value[2]==='left';}
 function read(raw) {
  if(raw===undefined)return empty();
  function bad(){throw Error('Saved commission promises cannot be verified.');}
@@ -84,7 +85,8 @@ function read(raw) {
  }
  for(const name of Object.keys(raw.cool)) {
   const stamp=raw.cool[name],bundle=Array.isArray(stamp);
-  if(!keyParts(name)||bundle&&(raw.v!==2||stamp.length!==2||!owns(stamp,0)||!owns(stamp,1)||!CADENCES.includes(stamp[1]))||
+  if(!keyParts(name)||bundle&&(raw.v!==2||!owns(stamp,0)||!owns(stamp,1)||
+    !(stamp.length===2&&CADENCES.includes(stamp[1])||abandonedCooldown(stamp)&&integer(stamp[1],1,604800)))||
     !integer(cooldownAt(stamp),1))bad();
  }
  return copy(raw);
@@ -127,15 +129,17 @@ function reserve(raw,human,id,terms,at) {
  read(next);
  return {ok:true,next,token};
 }
-function close(raw,human,id,token,at,pay) {
+function close(raw,human,id,token,at,pay,leaveSeconds=0) {
+ if(!integer(leaveSeconds,0,604800))return {ok:false,why:'request'};
  const next=prepare(raw,at),name=key(human,id),row=name&&next.held[name];
  if(!row||!integer(token,1)||row.token!==token)return {ok:false,why:'session'};
  if(at<row.at)return {ok:false,why:'time'};
  if(pay&&Object.keys(next.cool).length>=MAX_COOL)return {ok:false,why:'capacity'};
  delete next.held[name];
  if(pay)next.cool[name]=owns(row,'goods')?[at,row.hours]:at;
+ else if(leaveSeconds){next.v=2;next.cool[name]=[at,leaveSeconds,'left'];}
  return {ok:true,next,gold:pay?row.gold:0,terms:row};
 }
-module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,
- cancel:(raw,human,id,token,at)=>close(raw,human,id,token,at,false),
+module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,abandonedCooldown,
+ cancel:(raw,human,id,token,at,leaveSeconds)=>close(raw,human,id,token,at,false,leaveSeconds),
  finish:(raw,human,id,token,at)=>close(raw,human,id,token,at,true)};
