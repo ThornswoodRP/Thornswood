@@ -281,7 +281,9 @@
 
 .PARAMETER Mod
   The mods to move to a new file, by their numbers on the website, in the same
-  order as -FileId and -Archive.
+  order as -FileId and -Archive. A mod the revision carries as more than one
+  file names the file that moves after a colon, <mod>:<its file id now>, and
+  its other files stay as they are (#9569).
 
 .PARAMETER FileId
   Each mod's new file id, the number Send-NexusFile.ps1 printed.
@@ -828,8 +830,11 @@ if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not 
 $Mod = @($Mod | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $FileId = @($FileId | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($Mod.Count -ne $FileId.Count -or $Mod.Count -ne $Archive.Count) { Die ('-Mod, -FileId and -Archive go together, one of each for every mod: ' + $Mod.Count + ', ' + $FileId.Count + ' and ' + $Archive.Count + ' were given.') }
+$moveFrom = @{}
 for ($i = 0; $i -lt $Mod.Count; $i++) {
-  if ($Mod[$i] -notmatch '^\d+$') { Die ('-Mod ' + $Mod[$i] + ' is not a mod number.') }
+  if ($Mod[$i] -notmatch '^(\d+)(?::(\d+))?$') { Die ('-Mod ' + $Mod[$i] + ' is not a mod number, or a mod number and the file id that moves.') }
+  if ($Matches[2]) { $moveFrom[$i] = $Matches[2] }
+  $Mod[$i] = $Matches[1]
   if ($FileId[$i] -notmatch '^\d+$') { Die ('-FileId ' + $FileId[$i] + ' is not a file id.') }
 }
 $Remove = @($Remove | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -1020,7 +1025,9 @@ for ($i = 0; $i -lt $Mod.Count; $i++) {
   $swap = [ordered]@{ modId = $m; fileId = $fid; version = [string](Get-NexusField $v 'version'); md5 = $facts.Md5Hex; fileSize = $facts.Size; logicalFilename = [string](Get-NexusField $v 'name')
     fileExpression = (Get-NexusFileExpression $m $fid) }
   # Each file the entry patches, as the new archive holds it.
-  $entry = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.modId -eq $m }) | Select-Object -First 1
+  $from = $moveFrom[$i]
+  if ($from) { $swap.from = $from }
+  $entry = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.modId -eq $m -and (-not $from -or [string]$_.source.fileId -eq $from) }) | Select-Object -First 1
   $patched = if ($entry -and $entry.PSObject.Properties['patches'] -and $entry.patches) { @($entry.patches.PSObject.Properties | ForEach-Object { $_.Name }) } else { @() }
   if ($patched.Count) {
     $look = Join-Path $scratch ('patched-' + $m)

@@ -131,7 +131,10 @@ is changed in the same record, by that plugin's `after`.
 ## Moving a mod to a new file
 
 Change its `fileId`, and its plugins if the new file brings others. Name
-under `dropPatch` any patch of the old file that has to go with it.
+under `dropPatch` any patch of the old file that has to go with it. A mod the
+collection carries as more than one file can move one of them the same way:
+the files both keep are matched, so the publisher knows which file moves and
+names it (`New-NexusRevision.ps1 -Mod <mod>:<its file id now>`, #9569).
 The publisher gives the moved archive a fresh Vortex reference tag and moves
 its tagged ordering references with it. Keeping the old tag would let Vortex
 accept the old download before it checks the changed file id or hash.

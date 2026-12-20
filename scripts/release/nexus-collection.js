@@ -517,8 +517,12 @@ function applySwaps(collection, swaps) {
       if (sw[k] === undefined || sw[k] === null || sw[k] === '') stop('A swap has no ' + k + '.');
     }
     if (!/^[0-9a-f]{32}$/.test(String(sw.md5))) stop('The md5 for mod ' + sw.modId + ' is not 32 lower case hex characters.');
-    const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(sw.modId));
-    if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus mod ' + sw.modId + ', so there is no one entry to change. ' + entriesNext(hits, 'A mod the revision does not carry goes in with -Add, a file naming it and its archive.', 'A mod with more than one entry is changed in Vortex on One.'));
+    // A mod carried as more than one file names the file that moves (from),
+    // so the entry is known; the files it keeps stay as they are (#9569).
+    const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(sw.modId) &&
+      (sw.from === undefined || String(m.source.fileId) === String(sw.from)));
+    if (sw.from !== undefined && hits.length !== 1) stop('The revision has no entry for file ' + sw.from + ' of Nexus mod ' + sw.modId + ' to move.');
+    if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus mod ' + sw.modId + ', so there is no one entry to change. ' + entriesNext(hits, 'A mod the revision does not carry goes in with -Add, a file naming it and its archive.', 'A mod with more than one entry names the file that moves: -Mod ' + sw.modId + ':<its file id>.'));
     const e = hits[0];
     // A patched entry lists the files its archive installs (#6888), and a
     // move gives the new archive's list, made by the same installer with the

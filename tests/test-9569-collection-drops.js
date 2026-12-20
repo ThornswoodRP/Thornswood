@@ -8,7 +8,9 @@
 // plugin loads: the rule now goes with it. And two mods where one's plugin is
 // the other's master (JK's Skyrim and its patch) could only go in one order,
 // because the masters check counted a plugin the same run takes out later
-// as one the revision keeps.
+// as one the revision keeps. And a mod carried as two files could not move
+// one of them to a new file (Common Clothes' plugin file): the move now names
+// the file it leaves.
 'use strict';
 const assert = require('node:assert/strict');
 const { applySwaps } = require('../scripts/release/nexus-collection.js');
@@ -111,5 +113,34 @@ for (const [what, change, sw, re] of [
     assert.equal(JSON.stringify(c), before);
   });
 }
+
+// A mod carried as two files, one of them moving to a new file (Common
+// Clothes: its plugin file moves, its texture file stays): the move names the
+// file it leaves, and only that entry changes.
+function twoFiles() {
+  const c = base();
+  c.mods.push(entry('Clothes plugin', 5063, 160449, ['CommonClothes.esp']));
+  c.mods.push(entry('Clothes textures', 5063, 10870, ['textures\\cloth.dds']));
+  c.plugins.push({ name: 'CommonClothes.esp', enabled: true });
+  return c;
+}
+const moveCloth = { modId: '5063', fileId: '160448', version: '.99', md5: md5('c'), fileSize: 5370, logicalFilename: 'ESP --- All craftable only',
+  fileExpression: 'CC-160448', hashes: [{ path: 'CommonClothes.esp', md5: md5('d') }] };
+yes('a move that names the file it leaves changes that entry of a mod with two files, and the other stays', () => {
+  const c = twoFiles();
+  applySwaps(c, [Object.assign({ from: '160449' }, moveCloth), masters]);
+  const cloth = c.mods.filter(m => m.source.modId === 5063);
+  assert.deepEqual(cloth.map(m => m.source.fileId), [160448, 10870]);
+  assert.deepEqual(cloth[0].hashes.map(h => h.md5), [md5('d')]);
+  assert.equal(cloth[1].hashes[0].path, 'textures\\cloth.dds');
+});
+yes('a move of a mod with two files that names neither is refused, saying how to name one', () => {
+  const c = twoFiles();
+  assert.throws(() => applySwaps(c, [moveCloth, masters]), /2 entries for Nexus mod 5063.*-Mod 5063:<its file id>/s);
+});
+yes('a move that names a file the mod does not have is refused', () => {
+  const c = twoFiles();
+  assert.throws(() => applySwaps(c, [Object.assign({ from: '1' }, moveCloth), masters]), /no entry for file 1 of Nexus mod 5063/);
+});
 
 if (failed) { console.log(failed + ' check(s) failed'); process.exitCode = 1; }

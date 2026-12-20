@@ -810,7 +810,10 @@ function Get-CollectionChangeSet($R, $Collection) {
             }
             continue
         }
-        if ($there.Count -eq 1 -and $here.Count -eq 1 -and $pAll.Count -eq 1) {
+        # A mod carried as more than one file with one of them changed: the
+        # files both keep are matched, so the one left on each side is the
+        # move, named by the file it leaves (#9569).
+        if ($there.Count -eq 1 -and $here.Count -eq 1) {
             # An entry that lists the files it installs (#6888) is moved with
             # the new archive's list, made by its installer with the answers
             # the record gives the new file (#6908). One with no list keeps no
@@ -820,6 +823,7 @@ function Get-CollectionChangeSet($R, $Collection) {
             $hasChoices = (Get-CollectionKeys $here[0].Entry) -contains 'choices'
             if ($hasChoices -and -not $listed) { $problems.Add("mod $mid moves to file $($here[0].FileId) with choices; New-NexusRevision moves a file and keeps no installer answers for the new one") }
             $mv = [ordered]@{ modId = $mid; fileId = $here[0].FileId; dropPatch = @() }
+            if ($pAll.Count -gt 1) { $mv.from = $there[0].FileId }
             if ((Get-CollectionKeys $here[0].Entry) -contains 'dropPatch') { $mv.dropPatch = [string[]]@($here[0].Entry.dropPatch) }
             if ($hasChoices -and $listed) { $mv.choices = $here[0].Entry.choices }
             $move.Add([pscustomobject]$mv)
@@ -898,7 +902,7 @@ function Format-CollectionChangeSet($C) {
     $out = New-Object Collections.Generic.List[string]
     foreach ($a in @($C.Add)) { $out.Add("add mod $($a.modId) file $($a.fileId)" + $(if (@($a.plugins).Count) { ': ' + ((@($a.plugins) | ForEach-Object { $_.name + $(if (@($_.after).Count) { ' after ' + (@($_.after) -join ', ') } else { '' }) }) -join '; ') } else { '' })) }
     foreach ($a in @($C.Answers)) { $out.Add("give mod $($a.modId) file $($a.fileId) its installer answers as Vortex records them") }
-    foreach ($m in @($C.Move)) { $out.Add("move mod $($m.modId) to file $($m.fileId)" + $(if (@($m.dropPatch).Count) { ', dropping its patch of ' + (@($m.dropPatch) -join ', ') } else { '' })) }
+    foreach ($m in @($C.Move)) { $out.Add("move mod $($m.modId)" + $(if ($m.PSObject.Properties['from'] -and $m.from) { " from file $($m.from)" } else { '' }) + " to file $($m.fileId)" + $(if (@($m.dropPatch).Count) { ', dropping its patch of ' + (@($m.dropPatch) -join ', ') } else { '' })) }
     foreach ($r in @($C.Remove)) { $out.Add("take mod $r out") }
     foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out, keeping its mod's other files") }
     foreach ($d in @($C.DropPlugin)) { $out.Add("take $($d.name) off the files mod $($d.modId) file $($d.fileId) lists") }

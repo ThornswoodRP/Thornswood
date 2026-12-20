@@ -337,6 +337,14 @@ try {
     Yes '    and the check reads it from the base record''s plugins' (@($cs7.DropPlugin).Count -eq 1 -and $cs7.DropPlugin[0].name -eq 'A - Patch.esp')
     $pubJson.mods[0].PSObject.Properties.Remove('plugins')
     Yes '    and a file with neither asks for nothing' (-not @((Get-CollectionChangeSet $rec $pubJson).DropPlugin).Count)
+    # #9569: a mod carried as two files, one moving to a new file: the file
+    # both keep is matched, so the move names the file it leaves.
+    $pub2 = [pscustomobject]@{ mods = @(
+        [pscustomobject]@{ name = 'cloth plugin'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 91 } },
+        [pscustomobject]@{ name = 'cloth textures'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 90 } }) }
+    $rec2 = [pscustomobject]@{ mods = @([pscustomobject]@{ modId = 9; fileId = 92; name = 'cloth plugin'; plugins = @('C.esp') }, [pscustomobject]@{ modId = 9; fileId = 90; name = 'cloth textures'; plugins = @() }); plugins = @([pscustomobject]@{ name = 'C.esp'; after = @('Skyrim.esm') }) }
+    $cs8 = Get-CollectionChangeSet $rec2 $pub2
+    Yes 'S17 a mod with two files moves the one the record changes, naming the file it leaves' (-not @($cs8.Problems).Count -and @($cs8.Move).Count -eq 1 -and $cs8.Move[0].fileId -eq 92 -and $cs8.Move[0].from -eq 91 -and (@(Format-CollectionChangeSet $cs8) -join "`n") -match 'move mod 9 from file 91 to file 92') ((@($cs8.Problems) + @(Format-CollectionChangeSet $cs8)) -join ' | ')
     $rr5 = [pscustomobject]@{ version = 1; issue = 5189; what = 'w'; collection = '7essxf'; game = 'skyrimspecialedition'; revision = 6; mods = @([pscustomobject]@{ modId = 5; fileId = 50; name = 'five'; plugins = @('E.esp'); choices = $ch }); plugins = @([pscustomobject]@{ name = 'E.esp'; master = $false; light = $false; masters = @(); after = @('Skyrim.esm') }); dropped = @() }
     $t5 = ConvertTo-CollectionRecordText $rr5
     Yes 'S14 the record writes a mod''s choices on its line, and they read back the same' ($t5 -match '"choices": \{ "type": "fomod", "options": \[\{ "name": "Options", "groups": \[\{ "name": "Add-ons", "choices": \[\{ "name": "Dawnguard", "idx": 0 \}\] \}\] \}\] \}' -and (ConvertTo-CollectionRecordText ($t5 | ConvertFrom-Json)) -ceq $t5 -and -not @(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)).Count) (@(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)) -join ' | ')
