@@ -234,6 +234,16 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setData({tabs:[craftingTabs[0]],session:'craft',revision:3,at:13,pages:craftPages});
   menu.openTab('fishing');
   yes('loss of work grant removes its subpages',!root.querySelector('[data-rule-page=Mining]'));
+  var combatTabs=[{key:'equipment',label:'Weapon damage',ready:false,via:'panel'},{key:'spellDamage',label:'Spell damage',ready:false,via:'panel'},{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}];
+  menu.setData({tabs:combatTabs,session:'combat',revision:1,at:14,pages:{},combatRules:{revision:4,fields:[{key:'playerToNpc',label:'Character to NPC damage',value:100,def:100}]}});
+  menu.openTab('combat-rules');
+  yes('whole server combat appears under the Combat group',!!root.querySelector('[data-rule-page="Whole server"]'));
+  var combatNumber=root.querySelector('input[aria-label="Character to NPC damage, percent"]');
+  combatNumber.value='80';combatNumber.dispatchEvent(new Event('input'));
+  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
+  yes('whole server settings send the correct revision and edited factor',lines.includes('/menustaff combatrules 4 '+encodeURIComponent(JSON.stringify({playerToNpc:80}))));
+  menu.setData({tabs:combatTabs.slice(0,2),at:15,pages:{}});menu.openTab('equipment');
+  yes('unsupported engine hides whole server controls',!root.querySelector('[data-rule-page="Whole server"]'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');
