@@ -18,6 +18,8 @@ to List-CellRefs.py that came with it:
       loose file under meshes wins over both; every holder is named;
   M4  a model in no archive says NOT FOUND and the run exits 1;
   M5  a path with "..", a path that is no .nif and five models are refused;
+  M7  a furniture marker lists each position's place, heading in degrees,
+      animation and entry points, and a collision object says so (#4672);
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
@@ -27,6 +29,7 @@ Read only, apart from its own temporary folder.
 
 import importlib.util
 import json
+import math
 import os
 import struct
 import subprocess
@@ -81,6 +84,12 @@ def forge_nif(mark):
                           struct.pack('<II', 0, 0) + struct.pack('<4f', 0, 0, 1, 1) +
                           struct.pack('<I', len(tex)) + tex.encode('ascii') + bytes(16)]
     nif.node(hidden, 'NiNode', 'Unlit', 1, (0.0, 0.0, 0.0), IDENT, 1.0, [])
+    # A seat in front of the forge, facing back at it, and its collision.
+    seat = nif.add('BSFurnitureMarkerNode')
+    nif.blocks[seat] = ['BSFurnitureMarkerNode', struct.pack('<iI', nif.string('FRN'), 2) +
+                        struct.pack('<4fHH', 0.0, -40.0, 0.0, math.pi, 1, 3) +
+                        struct.pack('<4fHH', 12.5, -40.0, 0.0, 0.0, 2, 1)]
+    nif.add('bhkCollisionObject', struct.pack('<iHi', 0, 1, -1))
     return nif.bytes()
 
 
@@ -140,6 +149,14 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('M6 a shape\'s bounding sphere is placed and scaled in the model (%s)' % flames.get('sphere'),
         flames.get('sphere') == [100.0, -10.0, 25.0, 60.0])
     yes('M6 a node and a particle system carry no sphere', 'sphere' not in fire and 'sphere' not in embers)
+
+    seat = next((r for r in rows if r.get('type') == 'BSFurnitureMarkerNode'), {})
+    yes('M7 a furniture marker lists each position, heading in degrees, animation and entry (%s)' % seat.get('markers'),
+        seat.get('name') == 'FRN' and seat.get('markers') == [
+            {'at': [0.0, -40.0, 0.0], 'heading': 180.0, 'animation': 1, 'entry': 3},
+            {'at': [12.5, -40.0, 0.0], 'heading': 0.0, 'animation': 2, 'entry': 1}])
+    yes('M7 a collision object says so', any(r.get('type') == 'bhkCollisionObject' and r.get('collision') is True
+                                             for r in rows))
 
     loose = os.path.join(data, 'meshes', 'Architecture', 'Fixture')
     os.makedirs(loose)
