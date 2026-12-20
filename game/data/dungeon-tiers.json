@@ -1,14 +1,14 @@
 {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587).",
   "copyIds": {
     "first": "200000",
     "step": "4000"
   },
   "enemies": {
     "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$",
     "kinds": {
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
@@ -29,7 +29,8 @@
       "bear": "bear",
       "sabrecat": "sabrecat",
       "wisp": "wisp",
-      "icewraith": "icewraith"
+      "icewraith": "icewraith",
+      "dragon": "^dunLabyrinthianUndeadDragon$"
     },
     "roles": {
       "missile": "missile|archer",
@@ -199,6 +200,13 @@
           "missile": "84095:Skyrim.esm",
           "magic": "84095:Skyrim.esm"
         }
+      },
+      "dragon": {
+        "word": "skeletal dragons",
+        "melee1h": "9192c:Skyrim.esm",
+        "melee2h": "9192c:Skyrim.esm",
+        "missile": "9192c:Skyrim.esm",
+        "magic": "9192c:Skyrim.esm"
       }
     },
     "endChestLock": {
@@ -822,23 +830,6 @@
           "base": "3df17:Skyrim.esm",
           "ambush": "f31e2:Skyrim.esm"
         }
-      }
-    },
-    {
-      "name": "Labyrinthian",
-      "hold": "Hjaalmarch",
-      "location": "19262:Skyrim.esm",
-      "tiers": [
-        5
-      ],
-      "cells": [
-        "83559:Skyrim.esm",
-        "91872:Skyrim.esm",
-        "f2cab:Skyrim.esm"
-      ],
-      "copies": {},
-      "takenOut": {
-        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
       }
     },
     {
@@ -2322,6 +2313,377 @@
         "4": {
           "word": "a necromancer",
           "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Labyrinthian",
+      "hold": "Hjaalmarch",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9583",
+      "cells": [
+        "83559:Skyrim.esm",
+        "91872:Skyrim.esm",
+        "f2cab:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1e440:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "pos": [
+            2138.02880859375,
+            -5213.93896484375,
+            1468.4285888671875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.2999974489212036
+          ]
+        },
+        "354cd:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            -8592.34375,
+            -4619.37939453125,
+            452.0861511230469
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.008403871208429337
+          ]
+        },
+        "354ce:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            2445.462646484375,
+            -717.1591796875,
+            -1153.299560546875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "waysOut": {
+        "22794:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "2ec000",
+          "cells": {
+            "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "2f0000",
+          "cells": {
+            "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "2f4000",
+          "cells": {
+            "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "2f8000",
+          "cells": {
+            "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "spider",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll",
+          "wisp"
+        ],
+        "5": [
+          "draugr",
+          "skeleton",
+          "skeever",
+          "troll",
+          "warlock",
+          "wisp",
+          "dragon"
+        ]
+      },
+      "takenOut": {
+        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
+      },
+      "doorsFor": {
+        "93356:Skyrim.esm": {
+          "tiers": [
+            5
+          ],
+          "why": "The Thoroughfare's door into the Tribune, Morokei's chamber: a worldspace, which no copy takes, so every tier shares it, and only tier 5 may reach it (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026)."
+        }
+      },
+      "lockedOutside": {
+        "1e488:Skyrim.esm": "The trapdoor from Tamriel into the Tribune, the back way to Morokei's chamber, shut so no tier below 5 walks around its door (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). Leaving the Tribune by it still works: a teleport does not check the lock of the door it lands at."
+      }
+    },
+    {
+      "name": "Fort Dunstad",
+      "hold": "the Pale",
+      "location": "1917e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "design": "The designer's hold list, #9584",
+      "cells": [
+        "15282:Skyrim.esm",
+        "52390:Skyrim.esm",
+        "5258c:Skyrim.esm",
+        "7144c:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dd3:Skyrim.esm": {
+          "room": "15282:Skyrim.esm",
+          "pos": [
+            256.0,
+            -640.0,
+            4.396945953369141
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            4.4703489265884855e-07
+          ]
+        },
+        "52479:Skyrim.esm": {
+          "room": "52390:Skyrim.esm",
+          "pos": [
+            -1403.061767578125,
+            -644.8279418945312,
+            2624.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.097782850265503
+          ]
+        },
+        "525e5:Skyrim.esm": {
+          "room": "52390:Skyrim.esm",
+          "pos": [
+            129.3502960205078,
+            398.0860900878906,
+            1844.07421875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415927410125732
+          ]
+        },
+        "525e9:Skyrim.esm": {
+          "room": "52390:Skyrim.esm",
+          "pos": [
+            -731.2664794921875,
+            -337.1507568359375,
+            2112.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -2.356194496154785
+          ]
+        },
+        "525f7:Skyrim.esm": {
+          "room": "5258c:Skyrim.esm",
+          "pos": [
+            256.0,
+            320.0,
+            768.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "52625:Skyrim.esm": {
+          "room": "15282:Skyrim.esm",
+          "pos": [
+            -1941.705078125,
+            -96.70623779296875,
+            512.0888061523438
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707963705062866
+          ]
+        },
+        "715a9:Skyrim.esm": {
+          "room": "7144c:Skyrim.esm",
+          "pos": [
+            148.66265869140625,
+            224.0297088623047,
+            913.6715698242188
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "2fc000",
+          "cells": {
+            "15282:Skyrim.esm": "2fc000:Thornswood-Content.esp",
+            "52390:Skyrim.esm": "2fc001:Thornswood-Content.esp",
+            "5258c:Skyrim.esm": "2fc002:Thornswood-Content.esp",
+            "7144c:Skyrim.esm": "2fc003:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "300000",
+          "cells": {
+            "15282:Skyrim.esm": "300000:Thornswood-Content.esp",
+            "52390:Skyrim.esm": "300001:Thornswood-Content.esp",
+            "5258c:Skyrim.esm": "300002:Thornswood-Content.esp",
+            "7144c:Skyrim.esm": "300003:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "304000",
+          "cells": {
+            "15282:Skyrim.esm": "304000:Thornswood-Content.esp",
+            "52390:Skyrim.esm": "304001:Thornswood-Content.esp",
+            "5258c:Skyrim.esm": "304002:Thornswood-Content.esp",
+            "7144c:Skyrim.esm": "304003:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "bandit"
+        ],
+        "4": [
+          "bandit"
+        ]
+      }
+    },
+    {
+      "name": "Fort Fellhammer",
+      "hold": "the Pale",
+      "location": "1917f:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "design": "The designer's hold list, #9584",
+      "cells": [
+        "15284:Skyrim.esm",
+        "446bf:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dd5:Skyrim.esm": {
+          "room": "15284:Skyrim.esm",
+          "pos": [
+            36.45704650878906,
+            39.850547790527344,
+            11.088088989257812
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.4854058623313904
+          ]
+        },
+        "44740:Skyrim.esm": {
+          "room": "446bf:Skyrim.esm",
+          "pos": [
+            -765.8677978515625,
+            -564.6888427734375,
+            -50.28111267089844
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "308000",
+          "cells": {
+            "15284:Skyrim.esm": "308000:Thornswood-Content.esp",
+            "446bf:Skyrim.esm": "308001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
         }
       }
     }

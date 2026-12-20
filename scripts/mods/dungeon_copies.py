@@ -84,6 +84,19 @@ server's reader both leave out of the world, along with whatever names it as
 its enable parent. outside() gives them by the worldspace and cell they stand
 in, for Add-ContentRecords.py to place.
 
+DOORS ONLY SOME TIERS OPEN (#9587). A place names in doorsFor a door of its
+rooms that only the tiers listed may go through, with why; in every other
+tier that door, in the place as Skyrim has it and in each copy, carries a
+lock no key opens (XLOC level 255, no key). Labyrinthian's Thoroughfare door
+into the Tribune is one: the Tribune is a worldspace, which no copy takes,
+so every tier shares Morokei's chamber, and only tier 5 may reach it
+(Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). A place
+names in lockedOutside a door of Skyrim's outside its rooms that gets the
+same lock, with why: the Tribune's trapdoor from Tamriel, so the back way in
+is shut too. A teleport never checks the lock on the door it lands at, so
+leaving by that door still works. outside() gives these with the things
+taken out.
+
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a placed thing with a subrecord this does not know, a known
 subrecord of a size it does not know, or any other subrecord holding the form
@@ -312,6 +325,14 @@ class Cast(object):
         self.lock = (e or {}).get('endChestLock', {}).get(str(tier))
         self.boss_ref = fid_of(place['bossRef']) if place.get('bossRef') else None
         self.npcs, self.turn = npcs, 0
+        self.shut = set()
+        for desc, door in sorted((place.get('doorsFor') or {}).items()):
+            if not door.get('why'):
+                raise ValueError('%s opens %s to some tiers and does not say why' % (place['name'], desc))
+            if not door.get('tiers') or not set(door['tiers']) <= set(place['tiers']):
+                raise ValueError('%s opens %s to tiers %r, not tiers it offers' % (place['name'], desc, door.get('tiers')))
+            if tier not in door['tiers']:
+                self.shut.add(fid_of(desc))
         if not e:
             self.kinds_here = self.boss = self.lock = self.boss_ref = None
             return
@@ -363,6 +384,8 @@ class Cast(object):
         switch_on: this is the boss-marked actor of a room whose every boss
         starts switched off, so it is switched on to stand as the boss.
         fid: the masters' form id of the thing, which bossRef names."""
+        if tag == b'REFR' and fid is not None and fid in self.shut:
+            return shut(pairs), flags
         if self.kinds_here is None and self.lock is None and not self.boss:
             return pairs, flags
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
@@ -399,6 +422,20 @@ class Cast(object):
             self.turn += 1
             to = self.base_of[(k, self.role(edid), ambush)]
         return [(t, struct.pack('<I', to) if t == b'NAME' else b) for t, b in pairs], flags
+
+
+# A lock no key opens: level 255 is Skyrim's "requires a key", and the key is
+# none (DOORS ONLY SOME TIERS OPEN, at the top).
+SHUT = struct.pack('<B3xIB3x8x', 255, 0, 0)
+
+
+def shut(pairs):
+    """pairs with the lock no key opens: in place of its own lock, or before
+    XNDP or DATA, where Skyrim's own locked doors carry it."""
+    if any(t == b'XLOC' for t, _ in pairs):
+        return [(t, SHUT if t == b'XLOC' else b) for t, b in pairs]
+    at = next((i for i, (t, _) in enumerate(pairs) if t in (b'XNDP', b'DATA')), len(pairs))
+    return pairs[:at] + [(b'XLOC', SHUT)] + pairs[at:]
 
 
 # What follows XLRT in a placed thing, in the order the game writes them: a
@@ -624,6 +661,11 @@ def originals(table, w, fid_of, cell_records):
             if got is None or got[1].tag != b'ACHR' or got[2] not in cells:
                 raise ValueError('%s names its boss as %s, which is no actor standing in its rooms'
                                  % (place['name'], place['bossRef']))
+        for desc in sorted(place.get('doorsFor') or {}):
+            got = w.refs.get(fid_of(desc))
+            if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) not in w.tels:
+                raise ValueError('%s opens %s to some tiers, which is no door standing in its rooms'
+                                 % (place['name'], desc))
         on = standing_in(w, cells) if cast.boss else set()
         kids = collections.defaultdict(list)
         for f in sorted(f for c in cells for f in w.by_cell[c] if f in w.refs):
@@ -643,19 +685,21 @@ def originals(table, w, fid_of, cell_records):
 def outside(last, masters_dir, plugin_masters, fid_of, table=None):
     """THINGS OUTSIDE ITS ROOMS: [(world, cell, persistent, [(fid, tag, flags,
     data)])], each thing a place's takenOut names as its winning master's
-    record flagged Initially Disabled, grouped by the worldspace and cell it
+    record flagged Initially Disabled and each door its lockedOutside names
+    with the lock no key opens (DOORS ONLY SOME TIERS OPEN), grouped by the worldspace and cell it
     stands in (persistent: the worldspace's persistent cell), in form id
     order. Form ids are this plugin's numbering, which is the masters' own."""
     table = table or load()
     want = {}
     for place in table['places']:
-        for desc, why in sorted((place.get('takenOut') or {}).items()):
-            f = fid_of(desc)
-            if f in want:
-                raise ValueError('%s takes out %s, which %s takes out too' % (place['name'], desc, want[f][0]))
-            if not why:
-                raise ValueError('%s takes out %s and does not say why' % (place['name'], desc))
-            want[f] = (place['name'], desc)
+        for key, how in (('takenOut', 'out'), ('lockedOutside', 'shut')):
+            for desc, why in sorted((place.get(key) or {}).items()):
+                f = fid_of(desc)
+                if f in want:
+                    raise ValueError('%s names %s outside, which %s names too' % (place['name'], desc, want[f][0]))
+                if not why:
+                    raise ValueError('%s names %s in %s and does not say why' % (place['name'], desc, key))
+                want[f] = (place['name'], desc, how)
     if not want:
         return []
     names = [m.lower() for m in plugin_masters]
@@ -675,15 +719,21 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
                 src, e, ours(world) if world is not None else None, ours(cell) if cell is not None else None,
                 child == 8)
     groups = collections.defaultdict(list)
-    for f, (place, desc) in sorted(want.items()):
+    for f, (place, desc, how) in sorted(want.items()):
         got = found.get(f)
         if not got:
-            raise ValueError('%s takes out %s, which no master places' % (place, desc))
+            raise ValueError('%s names %s outside, which no master places' % (place, desc))
         src, e, world, cell, persistent = got
         if world is None:
-            raise ValueError('%s takes out %s, which stands in a room, not outside' % (place, desc))
-        flags = (e.flags & ~COMPRESSED) | INITIALLY_DISABLED
-        groups[(world, cell, persistent)].append((f, e.tag, flags, pack(subrecords(src.data(e)))))
+            raise ValueError('%s names %s outside, which stands in a room' % (place, desc))
+        pairs = list(subrecords(src.data(e)))
+        if how == 'out':
+            flags = (e.flags & ~COMPRESSED) | INITIALLY_DISABLED
+        else:
+            if e.tag != b'REFR' or b'XTEL' not in dict(pairs):
+                raise ValueError('%s shuts %s, which is no door' % (place, desc))
+            flags, pairs = e.flags & ~COMPRESSED, shut(pairs)
+        groups[(world, cell, persistent)].append((f, e.tag, flags, pack(pairs)))
     return [(w, c, p, kids) for (w, c, p), kids in sorted(groups.items())]
 
 
