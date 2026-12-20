@@ -107,6 +107,23 @@ function rig(files, journalSettings) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
+{
+  const trade=rig({}), results=[];
+  let authorized=true, life='initial', callbacks=[];
+  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
+  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
+  trade.box.mp.getActorRuntimeIdentity=()=>life;
+  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
+  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
+  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
+  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
+  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
+  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
+  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
+  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
+  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
+  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
+}
 const journalRig = rig({},true);
 const jMenu = journalRig.M;
 yes('journal limits appear for authorized staff and are absent for ordinary characters',

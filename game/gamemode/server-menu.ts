@@ -490,13 +490,15 @@
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok, record, personalRecord, reports) {
+  function viewFor(pid, said, ok, record, personalRecord, reports, tradeLog) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var policy=g.__thornswoodStaffPermissions;
     var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
+    var mayReadTrade=tradeAllowed(pid);
+    if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -507,16 +509,20 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record, personalRecord, reports) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports,tradeLog)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={};
+  var viewers={}, reportRequests={}, tradeRequests={};
+  function tradeAllowed(pid) {
+    var policy=g.__thornswoodStaffPermissions;
+    return policy?policy.allows(pid,'trade','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin;
+  }
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -563,6 +569,29 @@
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     var policy=g.__thornswoodStaffPermissions;
+    if(verb==='tradelog') {
+      var staff=g.__thornswoodStaff;
+      if(!tradeAllowed(pid)||!staff||!staff.tradeLogCall) { show(actorId,pid,'Trade log access ended.',false); return true; }
+      var query;
+      try{query=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){query=null;}
+      if(words.length!==2||!query||typeof query.q!=='string'||query.q.length>64||typeof query.flagged!=='boolean'||
+         ![1,7,30,90].includes(query.days)||typeof query.kind!=='string'||!['','trade','sale','take','drop','put','takeback'].includes(query.kind)) {
+        show(actorId,pid,'Invalid trade log filters.',false);return true;
+      }
+      var prior=tradeRequests[pid], now=Date.now();
+      if(prior&&now-prior.at<1000){show(actorId,pid,'',false,null,null,null,{query:query,error:'Wait a second before another search.'});return true;}
+      var request={at:now,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actorId):null};
+      tradeRequests[pid]=request;
+      staff.tradeLogCall({byProfileId:pid,q:query.q,flagged:query.flagged,days:query.days,kind:query.kind,limit:40},function(ok,result){
+        if(g.__thornswoodServerMenu!==apiRef||tradeRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!tradeAllowed(pid)||
+           request.life!==null&&mp.getActorRuntimeIdentity(actorId)!==request.life)return;
+        var realm=String((mp.getServerSettings()||{}).thornswoodServer||'').toLowerCase()==='dev'?'dev':'main';
+        if(!ok||!result||!Array.isArray(result.rows)||result.rows.length>40||result.rows.some(r=>!r||r.server!==realm)) {
+          show(actorId,pid,'',false,null,null,null,{query:query,error:'Trade log unavailable.'});return;
+        }
+        show(actorId,pid,'',true,null,null,null,{query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
+      });return true;
+    }
     if(verb==='roles') {
       if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
       var result;
