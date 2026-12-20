@@ -752,6 +752,7 @@
   function send(text, press, notice, since) {
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
+    if(typeof window!=='undefined'&&window.thornswoodMenu&&window.thornswoodMenu.isObserving&&window.thornswoodMenu.isObserving())return false;
 
     var dice = ROLL.exec(text);
     if (dice) {

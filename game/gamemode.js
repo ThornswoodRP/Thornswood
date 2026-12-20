@@ -57729,6 +57729,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var parts = commandParts(cmd.text);
     var word = parts[0].toLowerCase();
     var arg = (parts[1] || '').toLowerCase();
+    var observation=g.__thornswoodObservation;
+    // Relay commands bypass the native gameplay packet fence. The spectator
+    // menu can only close locally via its exact native session receipt.
+    if(observation&&observation.active(actorOf(profileId))){return;}
 
     // The plugin, not a person: the race menu just closed on this client.
     // Answered with nothing, whatever the state, and never echoed.
@@ -91077,7 +91081,7 @@ function questItemBlocked(baseId) {
   function shutdown(){Object.keys(active).forEach(function(id){end(Number(id),'The gamemode reloaded.');});}
   if(g.__thornswoodObservation){g.__thornswoodObservation.shutdown();}
   if(g.__thornswoodObservationTimer)clearInterval(g.__thornswoodObservationTimer);
-  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready};
+  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,active:function(actor){return !!active[actor];}};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
     help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch a character in your loaded scene. Close the staff menu to end observation.'}]

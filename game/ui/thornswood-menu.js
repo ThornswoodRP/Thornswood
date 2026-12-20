@@ -3542,6 +3542,7 @@
   });
 
   window.thornswoodMenu = {
+    isObserving: function(){return observationMode;},
     open: open,
     showAnnouncement:showAnnouncement,
     openExisting: openExisting,

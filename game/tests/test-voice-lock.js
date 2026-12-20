@@ -37,13 +37,14 @@ yes('and VoiceLockKey in Thornswood.ini moves it', /LOCK_KEY = grab\('VoiceLockK
 const handler = span("sp.on('buttonEvent', guard('keys', (e) => {", '\n}));\n');
 const letter = span('function letterOf(code) {', '\n}\n');
 const send = span('function sendTalking() {', '\n}\n');
-const now = span('function talkingNow() {', '}');
+const now = span('function observing() {', 'function talkingNow() { return !observing() && (pttHeld || voiceLocked); }');
 yes('the handler and its helpers are in the plugin', !!(handler && letter && send && now));
 
 function rig(opt) {
   opt = opt || {};
   const w = { files: [], pageTalking: [], notes: [], handlers: {} };
   const sp = {
+    storage: { thornswoodObservationActive: false },
     on: function (n, f) { (w.handlers[n] = w.handlers[n] || []).push(f); },
     Debug: { notification: function (t) { w.notes.push(t); } }
   };
@@ -61,12 +62,19 @@ function rig(opt) {
   w.key = function (code, down) {
     (w.handlers.buttonEvent || []).forEach(function (f) { f({ code: code, isDown: down, isUp: !down }); });
   };
+  w.observing = function(on) { sp.storage.thornswoodObservationActive=on; };
   w.tap = function (code) { w.key(code, true); w.key(code, false); };
   w.talking = function () { return /^1 /.test(w.files[w.files.length - 1] || ''); };
   return w;
 }
 
 if (handler && letter && send && now) {
+  {
+    const w=rig(); w.tap(24); w.observing(true); w.tap(47);
+    yes('observation closes an already locked microphone and ignores push-to-talk', !w.talking());
+    w.tap(24);yes('observation prevents relocking the microphone',!w.talking());
+    w.observing(false);w.tap(24);yes('after observation voice requires a fresh deliberate key press',w.talking());
+  }
   {
     const w = rig();
     w.tap(24);

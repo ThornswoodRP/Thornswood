@@ -73,7 +73,7 @@
   function shutdown(){Object.keys(active).forEach(function(id){end(Number(id),'The gamemode reloaded.');});}
   if(g.__thornswoodObservation){g.__thornswoodObservation.shutdown();}
   if(g.__thornswoodObservationTimer)clearInterval(g.__thornswoodObservationTimer);
-  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready};
+  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,active:function(actor){return !!active[actor];}};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
     help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch a character in your loaded scene. Close the staff menu to end observation.'}]
