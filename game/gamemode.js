@@ -15618,6 +15618,7 @@ log('gamemode loaded:',
     g.__thornswoodAskSite('/api/staff/game/role-policy-copy',Object.assign({byProfileId:pid},body),done);
   }
   function forCommand(word,parts) {
+    if(word==='/staffworld')return String(parts[1]).toLowerCase()==='npcs'?'rules':'world';
     if(word==='/craftstaff')return ['items','give'].includes(String(parts[1]).toLowerCase())?'items':'progression';
     if(word==='/downstaff')return ['minutes','seconds'].includes(String(parts[1]).toLowerCase())?'rules':'progression';
     return commandKeys[word]||'';
@@ -20424,6 +20425,7 @@ log('gamemode loaded:',
     RiftHoldLocation: true,
     FalkreathHoldLocation: true
   };
+  var WEATHER_HOLDS = {WhiterunHoldLocation:'Whiterun',HaafingarHoldLocation:'Haafingar',RiftHoldLocation:'The Rift',ReachHoldLocation:'The Reach',EastmarchHoldLocation:'Eastmarch',FalkreathHoldLocation:'Falkreath',HjaalmarchHoldLocation:'Hjaalmarch',PaleHoldLocation:'The Pale',WinterholdHoldLocation:'Winterhold',DLC2SolstheimLocation:'Solstheim'};
   var HIGH = 6000;
   var SOLSTHEIM = '800:dragonborn.esm';
   // The climate of a worldspace with coordinates of its own (#4319): no
@@ -20523,7 +20525,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {} };
+    return { epoch: now, rolls: {}, weatherRevision: 0 };
   }
 
   function loadState() {
@@ -20546,9 +20548,9 @@ log('gamemode loaded:',
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls };
+    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
 
   function saveState() {
@@ -20558,9 +20560,9 @@ log('gamemode loaded:',
         if (!Object.prototype.hasOwnProperty.call(state.rolls, k)) { continue; }
         if (k === '__proto__') { continue; }
         var row = state.rolls[k];
-        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
+        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0 }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -20696,6 +20698,33 @@ log('gamemode loaded:',
       if (kind) { skyPools[kind].push({ desc: d, k: k }); }
     }
     return skyPools;
+  }
+
+  function weatherView(now) {
+    return {revision:state.weatherRevision||0,rows:Object.keys(WEATHER_HOLDS).map(function(climate){
+      var row=state.rolls[climate];if(!row||row.until<=now)row=null;
+      return {climate:climate,name:WEATHER_HOLDS[climate],kind:row?row.kind:'',until:row?row.until:0,forced:!!(row&&row.forced)};
+    })};
+  }
+  function staffWeather(revision,climate,kind,minutes) {
+    var previousRevision=state.weatherRevision||0;
+    if(revision!==previousRevision||revision>=Number.MAX_SAFE_INTEGER||!Object.prototype.hasOwnProperty.call(WEATHER_HOLDS,climate))return false;
+    var prior=state.rolls[climate];
+    if(kind==='normal'){
+      if(!prior||prior.forced!==true)return false;
+      delete state.rolls[climate];
+    }else{
+      if(!['clear','cloudy','rain','snow'].includes(kind)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false;
+      var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
+      if(!pool.length)return false;
+      var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,hex:id.toString(16),until:Date.now()+minutes*60000,forced:true};
+    }
+    state.weatherRevision=previousRevision+1;
+    if(!saveState()){
+      if(prior)state.rolls[climate]=prior;else delete state.rolls[climate];state.weatherRevision=previousRevision;return false;
+    }
+    return true;
   }
 
   function ensureRoll(climate, now) {
@@ -20989,6 +21018,8 @@ log('gamemode loaded:',
       if(!saveState()){state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
+    staffWeather:staffWeather,
+    staffWeatherView:function(){return weatherView(Date.now());},
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
     // When the season at t gives way to the next one. Time before the first
@@ -25104,7 +25135,7 @@ module.exports = {
   function save(durable) {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
         owing: owing, storage: storage, rideJourneys: rideJourneys };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
@@ -28555,6 +28586,42 @@ module.exports = {
   var NOTICE_FEE = 20;
   var JOB_FEE = 30;
   var boardFees = loadPart('boardFees', {});
+  var boardFeeShares = loadPart('boardFeeShares', {});
+  var BOARD_FEE_KINDS=['notice','job','letter','parcel','haul'];
+  function boardDeletedShare(hold,kind){var v=boardFeeShares[hold]&&boardFeeShares[hold][kind];return Number.isInteger(v)&&v>=0&&v<=100?v:50;}
+  function boardFeeDeleted(hold,kind,fee){return Math.floor(fee*boardDeletedShare(hold,kind)/100);}
+  function settledBoardCost(row,fee){
+    var deleted=row.data.deletedFee;
+    // Old durable debits carried the whole fee to the court.
+    if(!Number.isSafeInteger(deleted)||deleted<0||deleted>fee)return row.data.cost;
+    var court=fee-deleted,hold=row.data.hold;
+    if(court>0){
+      var d=dropboxOf(hold), item=d.items.find(r=>r.kind==='board-fee');
+      if(!item){item={n:d.next++,by:0,name:'Notice board fees',kind:'board-fee',baseId:GOLD_ID,count:0,what:'Gold',at:Date.now()};d.items.push(item);}
+      item.count+=court;
+      boxLog(hold,{act:'in',n:item.n,who:0,whoName:'Notice board',by:0,byName:'Notice board fees',what:'Gold',count:court,note:'Court fee share'});
+    }
+    return row.data.cost-fee;
+  }
+  function boardRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function boardRuleRows(pid){
+    if(!boardRuleAllowed(pid))return null;
+    return LEDGER_HOLDS.filter(h=>Object.prototype.hasOwnProperty.call(boards,h)).map(function(hold){
+      return {hold:hold,name:boards[hold].where||hold,rows:BOARD_FEE_KINDS.map(function(kind){
+        var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
+        return {kind:kind,amount:boardFee(hold,kind,def),deleted:boardDeletedShare(hold,kind)};
+      })};
+    });
+  }
+  function setBoardRule(pid,hold,kind,expectedAmount,expectedDeleted,amount,deleted){
+    var rows=boardRuleRows(pid), group=rows&&rows.find(r=>r.hold===hold), row=group&&group.rows.find(r=>r.kind===kind);
+    if(!row||row.amount!==expectedAmount||row.deleted!==expectedDeleted||!Number.isSafeInteger(amount)||amount<0||amount>1000000||!Number.isInteger(deleted)||deleted<0||deleted>100)return false;
+    var oldFees=boardFees,oldShares=boardFeeShares;
+    boardFees=Object.assign({},oldFees,{[hold]:Object.assign({},oldFees[hold],{[kind]:amount})});
+    boardFeeShares=Object.assign({},oldShares,{[hold]:Object.assign({},oldShares[hold],{[kind]:deleted})});
+    if(save(true))return true;
+    boardFees=oldFees;boardFeeShares=oldShares;return false;
+  }
   function boardFee(hold, type, fallback) {
     var value = boardFees[hold] && boardFees[hold][type];
     return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -28711,8 +28778,9 @@ module.exports = {
         Company's drop offs, left for somebody who was not there to take
         them, which a steward hands out. Carriage and ferry fares go in by
         themselves, as real gold, each time a fare is paid.
-      - Notice and job fees never go in. They leave the world and stay a
-        record (funds, above), so the Court never has money it does not.
+      - Notice-board fees are split at posting: the court share enters this
+        box, the deleted share leaves the world, and only held reward remains
+        on the ledger. Older pending posts keep their original settlement.
       - Anybody may take back what they put in, rent included: then the rent
         simply is not paid any more. That hold's officers may take anything.
       - Every deposit and every take is recorded with the character's name,
@@ -28904,6 +28972,7 @@ module.exports = {
     if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
     if (own || boxRecipient(it, actorId, profileId)) { return true; }
     if (isStewardOf(profileId, hold)) { return true; }
+    if (it.kind === 'board-fee') return isCourtOf(profileId,hold);
     var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
     return rent && isCourtOf(profileId, hold);
   }
@@ -28922,7 +28991,7 @@ module.exports = {
       if (mine) { mineGold += gold; }
       if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
       var countVisible = Number(it.count) || 0;
-      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
         countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       }
       if (gold) allGold += countVisible;
@@ -29177,7 +29246,7 @@ module.exports = {
     var have = Number(it.count) || 0;
     var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
-    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
       var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       if (count === undefined || count === null || count === '') n = rentAvailable;
       if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
@@ -32423,7 +32492,7 @@ module.exports = {
     if (wanted) { made.wanted = true; }
     // On the board only once the pack's take is saved (#4901): landPost.
     var r = packs.begin(actorId, goldCut(cost, short),
-      'post', { hold: hold, made: made, cost: cost, fee: fee, reward: reward });
+      'post', { hold: hold, made: made, cost: cost, fee: fee, reward: reward, deletedFee:boardFeeDeleted(hold,isJob?'job':'notice',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your ' + (wanted ? 'wanted poster' : (isJob ? 'job' : 'notice')) + ' goes on the board in ' + hold +
        ' once your pack is saved, in a moment.'));
@@ -32443,7 +32512,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,fee);
     plog(made.name, 'posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
     if (made.wanted) {
       return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold for the board. Settle its written bounty in play.';
@@ -33007,14 +33076,14 @@ module.exports = {
       plog(n.name, 'took down a', what, 'for', n.to, 'in', hold, 'and had', back, 'back');
       toProfile(profileId, 'You take the ' + what + ' down. The ' + back + ' gold for the courier comes back ' +
                 'to you. ' + (boxed ? 'What was in it is in this hold\'s drop box for you. ' : '') +
-                'The fee stays with ' + hold + '.');
+                'The fee is not refunded.');
       refreshPanel(actorId);
       return true;
     }
     plog(n.name, 'took down', n.job ? 'a job' : 'a notice', 'in', hold + ':', n.title,
          n.job ? 'and had the ' + back + ' reward back' : '');
     toProfile(profileId, 'You take it down. ' + (n.job ? 'The ' + back + ' gold reward comes back to you. ' : '') +
-              'The fee stays with ' + hold + '.');
+              'The fee is not refunded.');
     refreshPanel(actorId);
     return true;
   }
@@ -33059,7 +33128,7 @@ module.exports = {
     var boxed = n.parcel ? parcelToBox(hold, n) : 0;
     takedown(hold, at, profileId);
     var kind = n.parcel ? 'parcel' : n.letter ? 'letter' : (n.wanted ? 'wanted poster' : (n.job ? 'job' : 'notice'));
-    var fee = (boxed ? 'What was in it is in this hold\'s drop box for its sender. ' : '') + 'The fee stays with ' + hold + '.';
+    var fee = (boxed ? 'What was in it is in this hold\'s drop box for its sender. ' : '') + 'The fee is not refunded.';
     var held = n.letter ? 'gold for the courier' : 'gold reward';
     // A letter's words are sealed, and the log does not record them either.
     plog('law:', how === 'guard' ? 'a guard of' : 'the Jarl of', hold, '(' + personName(actorId) + ', profile ' + profileId + ') took down',
@@ -33203,7 +33272,7 @@ module.exports = {
     var postingCut = boardSubmissionCut(actorId, profileId, written,
                                         goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.'));
     var r = packs.begin(actorId, postingCut,
-                        'letter', { hold: hold, made: made, cost: cost });
+                        'letter', { hold: hold, made: made, cost: cost, deletedFee:boardFeeDeleted(hold,'letter',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your letter for ' + to + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33220,7 +33289,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,cost-LETTER_PAY);
     plog(made.name, 'posted a letter for', made.to, 'in', hold, 'for', cost, 'gold');
     return 'Your letter for ' + made.to + ' is on the board in ' + hold + '. That cost ' + cost +
            ' gold: ' + (cost - LETTER_PAY) + ' for the board, and ' + LETTER_PAY +
@@ -33308,7 +33377,7 @@ module.exports = {
       var paid = payFor(entries);
       if (typeof paid === 'string') { return paid; }
       return { entries: paid.entries, taken: [paid.taken[0], kept] };
-    }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay });
+    }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay, deletedFee:boardFeeDeleted(hold,'parcel',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your parcel for ' + addressee.name + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33330,7 +33399,7 @@ module.exports = {
     made.parcel = { entry: kept, count: count, what: what };
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,cost-pay);
     plog(made.name, 'posted a parcel for', made.to, 'in', hold, 'for', cost, 'gold, holding', count, what);
     return 'Your parcel for ' + made.to + ' is on the board in ' + hold + ', with ' +
            (count > 1 ? count + ' ' : '') + what + ' in it. That cost ' + cost + ' gold: ' + (cost - pay) +
@@ -33744,7 +33813,7 @@ module.exports = {
     var postingCut = goldCut(cost, short);
     if (submission) postingCut = boardSubmissionCut(actorId, profileId, submission, postingCut);
     var r = packs.begin(actorId, postingCut, 'haul',
-                        { hold: hold, made: made, cost: cost, fee: fee, pay: pay, dest: dest });
+                        { hold: hold, made: made, cost: cost, fee: fee, pay: pay, dest: dest, deletedFee:boardFeeDeleted(hold,'haul',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your haul to ' + dest + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33767,7 +33836,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,fee);
     plog(cost, 'gold onto', hold + '\'s ledger:', 'a haul to ' + dest + ': the ' + fee + ' fee, and ' + pay + ' pay held');
     plog(made.name, 'posted a haul in', hold, 'to', dest, 'for', pay, 'gold and the', fee, 'fee');
     return 'Your haul to ' + dest + ' is on the board in ' + hold + ', number ' +
@@ -33940,13 +34009,13 @@ module.exports = {
           : n.owedFor === 'parcel'
           ? 'While you were away, a guard took your parcel for ' + (n.to || 'somebody') + ' in ' + hold +
             ' down. The ' + owed + ' gold for the courier is back in your pack, and what was in it is in ' + hold +
-            '\'s drop box for you. The fee stays with ' + hold + '.'
+            '\'s drop box for you. The fee is not refunded.'
           : n.owedFor === 'letter'
           ? 'While you were away, a guard took your letter for ' + (n.to || 'somebody') + ' in ' + hold +
-            ' down. The ' + owed + ' gold for the courier is back in your pack. The fee stays with ' + hold + '.'
+            ' down. The ' + owed + ' gold for the courier is back in your pack. The fee is not refunded.'
           : n.owedFor === 'job'
           ? 'While you were away, a guard took your job in ' + hold + ' down: ' + (n.title || '') + '. The ' +
-            owed + ' gold reward is back in your pack. The fee stays with ' + hold + '.'
+            owed + ' gold reward is back in your pack. The fee is not refunded.'
           : n.owedFor === 'reward'
           ? 'While you were away, ' + (n.name || 'the person who posted it') + ' said the job you took in ' + hold +
             ' is done: ' + (n.title || '') + '. The ' + owed + ' gold reward is in your pack.'
@@ -33956,12 +34025,12 @@ module.exports = {
             '. The ' + owed + ' gold is in your pack.'
           : n.owedFor === 'wanted'
           ? 'While you were away, your wanted poster in ' + hold + ' was taken down: ' + (n.title || '') + '. The ' +
-            owed + ' gold reward is back in your pack. The fee stays with ' + hold + '.'
+            owed + ' gold reward is back in your pack. The fee is not refunded.'
           : n.owedFor === 'hauled'
           ? 'While you were away, your haul to ' + n.dest + ' was confirmed. ' + owed + ' gold is in your pack.' +
             ((Number(n.kept) || 0) ? ' The company kept ' + n.kept + '.' : '')
           : 'While you were away, your haul to ' + n.dest + ' came down. The ' + owed +
-            ' gold pay is back in your pack. The fee stays with ' + hold + '.';
+            ' gold pay is back in your pack. The fee is not refunded.';
         if (!owe(Number(n.owedTo), { baseId: GOLD_ID, count: owed }, line)) { continue; }
         withdraw(hold, owed, (n.letter ? 'letter ' + (j + 1) + ' for ' + (n.to || 'somebody')
                               : n.haul ? 'haul ' + (j + 1) + ' to ' + n.dest
@@ -34383,7 +34452,7 @@ module.exports = {
     n.back = pay;
     takedown(hold, at, profileId);
     var later = owed ? ' when they are next in the world' : '';
-    var fee = 'The fee stays with ' + hold + '.';
+    var fee = 'The fee is not refunded.';
     var office = how === 'guard' ? 'a guard' : (how === 'jarl' ? 'the Jarl' : 'a steward');
     plog(how === 'drop' ? (n.takenName || 'the hauler') + ' dropped' : (how === 'own' ? n.name : office) + ' took down',
          'a haul to', n.dest, 'in', hold, 'and', pay, owed ? 'is held for' : 'went back to', n.name);
@@ -35796,6 +35865,7 @@ module.exports = {
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
+    boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
     jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
@@ -36676,6 +36746,17 @@ module.exports = {
     try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
     catch (e) { plog('could not save ride rules:', e); return false; }
   }
+  function fareRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function fareRuleRows(pid){
+    if(!fareRuleAllowed(pid)||rulesBroken||!rideRules)return null;
+    return Object.keys(DEFAULT_FARES).map(function(key){return {key:key,amount:rideRules.fares[key],shares:(rideRules.shares[key]||[33,33,34]).slice()};});
+  }
+  function setFareRule(pid,key,expected,amount,shares){
+    var rows=fareRuleRows(pid), row=rows&&rows.find(r=>r.key===key);
+    if(!row||!Array.isArray(expected)||JSON.stringify([row.amount].concat(row.shares))!==JSON.stringify(expected)||!Array.isArray(shares))return false;
+    var next=JSON.parse(JSON.stringify(rideRules));next.fares[key]=amount;next.shares[key]=shares.slice();
+    return saveRules(next);
+  }
   function fareKind(from,to) {
     if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
     if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
@@ -37216,6 +37297,7 @@ module.exports = {
   }
 
   g.__thornswoodCarriages = {
+    fareRuleRows:fareRuleRows,setFareRule:setFareRule,
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
@@ -48404,7 +48486,8 @@ return module.exports;
       var dungeonRoles=g.__thornswoodCommandRoles;
       view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
       var staffWorld=g.__thornswoodStaffWorld;
-      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
+      view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
@@ -79928,6 +80011,34 @@ module.exports = {
     return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
   }
 
+  function canMoveSelf(pid, actorId) {
+    if (state.frozen[pid]) {
+      tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+      return false;
+    }
+    var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+    if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+      tell(pid, 'Movement safeguards are unavailable.');
+      return false;
+    }
+    if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+      tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+      return false;
+    }
+    return true;
+  }
+
+  function goToHabitat(cmd,pid,actorId,key) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
+    var population=g.__thornswoodNpcPopulation;
+    var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    if(!canMoveSelf(pid,actorId))return false;
+    var me=nameOf(actorId);
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+  }
+
   function toCommand(cmd, words, pid, actorId, look) {
     var refused = authorizeTool(cmd, pid, actorId, 'staff');
     if (refused) { tell(pid, refused); return true; }
@@ -79955,21 +80066,7 @@ module.exports = {
     }
     if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
     var chosen = matches[0];
-    if (chosen.who.pid === pid) {
-      if (state.frozen[pid]) {
-        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
-        return true;
-      }
-      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
-      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
-        tell(pid, 'Movement safeguards are unavailable.');
-        return true;
-      }
-      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
-        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
-        return true;
-      }
-    }
+    if (chosen.who.pid === pid && !canMoveSelf(pid, actorId)) { return true; }
     var destination = chosen.dest.place;
     if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
     sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
@@ -80674,7 +80771,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
@@ -83016,6 +83113,13 @@ module.exports = {
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
+  function feeRulesView(pid){
+    var policy=g.__thornswoodStaffPermissions;
+    if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+  }
   function viewFor(pid, said, ok, record, personalRecord, reports, tradeLog) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
@@ -83025,6 +83129,8 @@ module.exports = {
     var rolesPage=policy&&policy.view(pid);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
+    var feeRules=feeRulesView(pid);
+    if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
     var mayReadTrade=tradeAllowed(pid);
     if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
     var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
@@ -83040,7 +83146,7 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, combatRules:combatRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, combatRules:combatRules, feeRules:feeRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
@@ -83106,6 +83212,21 @@ module.exports = {
       catch(e){result={ok:false,why:'Invalid combat settings.'};}
       show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
       if(result.ok)showStaff(actorId);
+      return true;
+    }
+    if(verb==='fees') {
+      var allowed=feeRulesView(pid), change, result=false;
+      if(!allowed){show(actorId,pid,'Fee rules access ended.',false);return true;}
+      try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
+      if(words.length===2&&Array.isArray(change)){
+        if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
+      }
+      if(result){
+        var staff=g.__thornswoodStaff;
+        try{if(staff&&staff.record)staff.record('settings',pid,me,0,'','Fare and fee rule: '+JSON.stringify(change),0,{tab:'fee-rules'});}catch(e){mlog('could not audit fee rule:',e);}
+        show(actorId,pid,'Saved.',true);showStaff(actorId);
+      }else show(actorId,pid,'Fee or shares invalid, or settings changed. Review and try again.',false);
       return true;
     }
     if(verb==='tradelog') {
@@ -84572,6 +84693,19 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     return pending;
   }
+  function staffLedgerView(reference) {
+    assertOwner();
+    const identity=references.get(reference);
+    if(!identity||!identity.active)return null;
+    const state=ledger.entries[reference];if(!state)return {reference,purse:null,revision:null,pending:false,stock:[]};
+    const stock=state.stock.map(row=>{
+      const desc=typeof api.getDescFromId==='function'?String(api.getDescFromId(row.baseId)||''):'';
+      const entry=row.entry||{};
+      return {desc,name:String(row.name||entry.name||desc||'Goods').slice(0,100),count:row.count,
+        named:typeof entry.name==='string'&&entry.name!==row.name,ageUnknown:row.ageUnknown===true};
+    });
+    return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -84712,7 +84846,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END
@@ -84849,11 +84983,45 @@ function thalmorPatrolTable(doc,keep,stage) {
   }
   return table;
 }
+// Rules are limited to the natural outdoor cast. Dungeon spawns, patrols,
+// staff-commanded creatures and protected service actors retain their own policy.
+function worldNpcKind(row) {
+  if(!row || !['enemy','animal'].includes(row[6]) ||
+      !['wilderness','bandit-camp','giant-camp'].includes(row[7]) ||
+      typeof row[12]!=='string' || !/^[a-z0-9-]{1,64}$/.test(row[12]))return null;
+  return row[6]+':'+row[12];
+}
+function createWorldNpcRulesStore(api,settings,fs,path,log) {
+  const file=path.join(settings.privDir||'private','world-npc-rules.json');
+  return {
+    read(){try{return JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}
+      catch(error){if(error.code==='ENOENT')return null;log('World NPC rules unavailable: '+error);throw error;}},
+    write(value){try{if(typeof api.writeFileWhole!=='function')return false;
+      fs.mkdirSync(path.dirname(file),{recursive:true});api.writeFileWhole(file,JSON.stringify(value));return true;}
+      catch(error){log('World NPC rules could not be saved: '+error);return false;}}
+  };
+}
 function createNpcPopulation(api,data,plugins,merchants,options) {
   const invoke=Reflect.apply;
   if(data.version!==1 || JSON.stringify(data.plugins)!==JSON.stringify(plugins))
     throw new Error('NPC population catalogue does not match the installed load order');
   const allowed=new Map(),byBase=new Map(),configured=new Map(),counts=new Map();
+  const kinds=new Map(),kindCounts=new Map(),appliedRules=new Map(),appliedReturns=new Map(),habitats=new Map();
+  const ruleStore=options&&(options.staffRules||(options.staffSettings&&createWorldNpcRulesStore(api,options.staffSettings,require('fs'),require('path'),options.log)));
+  let rules={version:1,revision:0,rows:{},habitats:{}},rulesBroken=false;
+  const cleanValue=value=>{
+    const whole=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
+    const multiplier=n=>Number.isFinite(n)&&n>=0.1&&n<=100;
+    if(!value||Object.keys(value).length!==6||
+      !(value.tier===null||whole(value.tier,0,5))||
+      !(value.aggression===null||whole(value.aggression,0,3))||
+      !(value.returnMinutes===null||whole(value.returnMinutes,1,1440))||
+      !(value.extraCap===null||whole(value.extraCap,0,1000))||
+      !(value.healthMultiplier===null||multiplier(value.healthMultiplier))||
+      !(value.damageMultiplier===null||multiplier(value.damageMultiplier)))return null;
+    return {tier:value.tier,aggression:value.aggression,returnMinutes:value.returnMinutes,extraCap:value.extraCap,
+      healthMultiplier:value.healthMultiplier,damageMultiplier:value.damageMultiplier};
+  };
   const resolve=(desc,call)=>{
     const id=typeof call==='function' ? call('getIdFromDesc',desc) : api.getIdFromDesc(desc);
     if(!Number.isInteger(id) || id<=0) throw new Error('Unresolved NPC catalogue identity: '+desc);
@@ -84882,6 +85050,68 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!byBase.has(base)) byBase.set(base,[]);
     byBase.get(base).push(rule);
     counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
+    const kind=worldNpcKind(row);
+    const habitat=habitats.get(rule.bucket)||{key:rule.bucket,eligible:true,placed:0,caps:new Set(),returns:new Set(),first:null};
+    habitat.eligible=habitat.eligible&&!!kind;habitat.placed++;habitat.caps.add(row[9]||4);habitat.returns.add(row[5]);if(!habitat.first&&!(row[11]&1))habitat.first=rule;habitats.set(rule.bucket,habitat);
+    if(kind){if(!kinds.has(kind))kinds.set(kind,{kind,role:row[6],species:row[12],placed:0,tiers:new Set(),returns:new Set()});
+      const entry=kinds.get(kind);entry.placed++;entry.tiers.add(row[8]||0);entry.returns.add(row[5]);}
+  }
+  // A mixed bucket must never change the population of dungeon or service actors.
+  for(const [key,row] of habitats)if(!row.eligible)habitats.delete(key);
+  const cleanHabitat=value=>{
+    if(!value||Object.keys(value).length!==2||
+      !(value.cap===null||Number.isInteger(value.cap)&&value.cap>=1&&value.cap<=1000)||
+      !(value.returnMinutes===null||Number.isInteger(value.returnMinutes)&&value.returnMinutes>=1&&value.returnMinutes<=1440))return null;
+    return {cap:value.cap,returnMinutes:value.returnMinutes};
+  };
+  if(ruleStore){try{const saved=ruleStore.read();if(saved!==null){
+      if(!saved||saved.version!==1||!Number.isSafeInteger(saved.revision)||saved.revision<0||
+          !saved.rows||typeof saved.rows!=='object'||Array.isArray(saved.rows)||
+          Object.keys(saved.rows).some(key=>! /^(enemy|animal):[a-z0-9-]{1,64}$/.test(key)||!cleanValue(saved.rows[key]))||
+          (saved.habitats!==undefined&&(!saved.habitats||typeof saved.habitats!=='object'||Array.isArray(saved.habitats)||
+            Object.keys(saved.habitats).some(key=>!cleanHabitat(saved.habitats[key])))))
+        throw new Error('Invalid World NPC rules');
+      rules={...saved,habitats:saved.habitats||{}};
+    }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
+  const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol?worldNpcKind(rule.row):null;
+  const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
+  const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
+  const capOf=rule=>{const value=habitatOf(rule);return value&&value.cap!==null?Math.max(value.cap,habitats.get(rule.bucket).placed):rule.row[9]||4;};
+  const returnOf=rule=>{const habitat=habitatOf(rule),value=overrideOf(rule);return habitat&&habitat.returnMinutes!==null?habitat.returnMinutes:value&&value.returnMinutes!==null?value.returnMinutes:rule.row[5];};
+  function staffHabitatView(){
+    return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken,rows:Array.from(habitats.values(),row=>({
+      key:row.key,canGo:!!row.first,placed:row.placed,admitted:counts.get(row.key)||0,caps:Array.from(row.caps).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),
+      value:Object.prototype.hasOwnProperty.call(rules.habitats,row.key)?{...rules.habitats[row.key],cap:rules.habitats[row.key].cap===null?null:Math.max(row.placed,rules.habitats[row.key].cap)}:{cap:null,returnMinutes:null}
+    }))};
+  }
+  function staffHabitatSave(revision,key,value){
+    if(closed||!committed||!ruleStore||rulesBroken||revision!==rules.revision||revision>=Number.MAX_SAFE_INTEGER||!habitats.has(key))return false;
+    const next={...rules,revision:revision+1,habitats:{...rules.habitats}};
+    if(value===null)delete next.habitats[key];else{const clean=cleanHabitat(value);if(!clean||clean.cap!==null&&clean.cap<habitats.get(key).placed)return false;Object.defineProperty(next.habitats,key,{value:clean,enumerable:true,configurable:true,writable:true});}
+    if(ruleStore.write(next)!==true)return false;
+    rules=next;return true;
+  }
+  function staffHabitatDestination(key){
+    const row=habitats.get(key);
+    return row&&row.first?{desc:row.first.row[2],pos:row.first.row[3].slice(),rot:[0,0,0]}:null;
+  }
+  function staffNpcView(){
+    const defaults={tier:null,aggression:null,returnMinutes:null,extraCap:null,healthMultiplier:null,damageMultiplier:null};
+    return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken&&typeof api.setNpcDifficultyTier==='function'&&typeof api.setNpcCombatStats==='function',
+      kinds:Array.from(kinds.values(),row=>({kind:row.kind,role:row.role,species:row.species,placed:row.placed,
+        extra:kindCounts.get(row.kind)||0,tiers:Array.from(row.tiers).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),value:rules.rows[row.kind]||defaults}))
+        .sort((a,b)=>a.role.localeCompare(b.role)||a.species.localeCompare(b.species)),
+      protected:Array.from(allowed.values()).filter(rule=>['trader','transport'].includes(rule.row[6])).map(rule=>({
+        reference:rule.row[0],base:rule.row[1],cell:rule.row[2],role:rule.row[13]||rule.row[6],protected:true
+      }))};
+  }
+  function staffNpcSave(revision,key,value){
+    if(closed||!committed||!ruleStore||rulesBroken||typeof api.setNpcDifficultyTier!=='function'||typeof api.setNpcCombatStats!=='function'||
+        revision!==rules.revision||revision>=Number.MAX_SAFE_INTEGER||!kinds.has(key))return false;
+    const next={...rules,revision:revision+1,rows:{...rules.rows}};
+    if(value===null)delete next.rows[key];else{const clean=cleanValue(value);if(!clean)return false;next.rows[key]=clean;}
+    if(ruleStore.write(next)!==true)return false;
+    rules=next;return true;
   }
   // What the previous load of the gamemode had decided (#3296), from its
   // handover(): each NPC's rule and policy, and the habitat counts that
@@ -84892,7 +85122,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   if(carried) {
     counts.clear();
     for(const [bucket,count] of carried.counts) counts.set(bucket,count);
-    for(const [id,entry] of carried.configured) configured.set(id,entry);
+    for(const [id,entry] of carried.configured){configured.set(id,entry);
+      const kind=kindOf(entry.rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);}
+
   }
   api.makeProperty('thornswoodNpcHome',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   api.makeProperty('thornswoodNpcCommanded',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
@@ -85011,7 +85243,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
         .sort((a,b)=>Math.hypot(...a.row[3].map((v,j)=>v-anchor[j]))-
           Math.hypot(...b.row[3].map((v,j)=>v-anchor[j])))[0];
-      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=(rule.row[9]||4)) rule=null;
+      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
+      if(rule){const kind=kindOf(rule),value=overrideOf(rule);if(kind&&value&&value.extraCap!==null&&
+        (kindCounts.get(kind)||0)>=value.extraCap)rule=null;}
       if(closed) return null;
       if(rule) {
         // A patrol member's home is always its road's point, so staff moving
@@ -85037,7 +85271,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         {type:'form',desc},[rule.row[13],true]);
       if(closed) return null;
     }
-    call('set',id,'spawnDelay',rule.row[5]*60);
+    call('set',id,'spawnDelay',returnOf(rule)*60);
+    if(kindOf(rule))appliedReturns.set(id,returnOf(rule));
     if(closed) return null;
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
@@ -85059,6 +85294,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     }
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
+    const kind=kindOf(rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
     return policy;
   }
@@ -85066,9 +85302,30 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return whileCurrent(owner,undefined,(call,current)=>{
       if(!committed || closed) return;
       const entry=configured.get(id);
-      if(entry && api.setNpcDifficultyTier) call('setNpcDifficultyTier',id,entry.rule.row[8] || 0);
+      if(entry && !kindOf(entry.rule) && api.setNpcDifficultyTier &&
+          !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,entry.rule.row[8]||0);
+      if(entry && kindOf(entry.rule))applyWorldRules(id,entry.rule,call);
       if(closed) return;
       if(entry && merchants) merchants.prepare(id,current);
+    });
+  }
+  function applyWorldRules(id,rule,call){
+    if(!kindOf(rule))return;
+    const value=overrideOf(rule);
+    if(api.setNpcDifficultyTier)call('setNpcDifficultyTier',id,value&&value.tier!==null?value.tier:rule.row[8]||0);
+    if(api.setNpcCombatStats)call('setNpcCombatStats',id,value&&(value.healthMultiplier!==null||value.damageMultiplier!==null)?JSON.stringify({
+      healthMultiplier:value.healthMultiplier===null?1:value.healthMultiplier,damageMultiplier:value.damageMultiplier===null?1:value.damageMultiplier}):null);
+    appliedRules.set(id,value||null);
+    const minutes=returnOf(rule);
+    if(appliedReturns.get(id)!==minutes){call('set',id,'spawnDelay',minutes*60);appliedReturns.set(id,minutes);}
+  }
+  function worldNpcState(id,state,owner){
+    return whileCurrent(owner,state,call=>{
+      const entry=configured.get(id);if(!entry||!kindOf(entry.rule))return state;
+      if(state.isServerControlled===true&&(appliedRules.get(id)!==overrideOf(entry.rule)||appliedReturns.get(id)!==returnOf(entry.rule)))applyWorldRules(id,entry.rule,call);
+      const value=overrideOf(entry.rule);
+      if(value&&value.aggression!==null){state.aggression=value.aggression;if(state.aggression===0)state.aggroRadius=[0,0,0];}
+      return state;
     });
   }
   function release(id) {
@@ -85076,7 +85333,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(id>=0xff000000 && entry) {
       if(!entry.rule.commanded) counts.set(entry.rule.bucket,Math.max(0,(counts.get(entry.rule.bucket)||0)-1));
       if(entry.rule.patrol && patrolSlots.get(entry.rule.patrol)===id) patrolSlots.delete(entry.rule.patrol);
-      configured.delete(id);
+      const kind=kindOf(entry.rule);if(kind)kindCounts.set(kind,Math.max(0,(kindCounts.get(kind)||0)-1));
+      configured.delete(id);appliedRules.delete(id);appliedReturns.delete(id);
     }
   }
   // An NPC carried on from the previous load has its purse read by this
@@ -85084,7 +85342,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   function resume(id,owner) {
     return whileCurrent(owner,undefined,(call,current)=>{
       if(!committed || closed) return;
-      if(configured.has(id) && merchants) merchants.prepare(id,current);
+      const entry=configured.get(id);
+      if(entry&&kindOf(entry.rule)&&api.getNpcAIState&&call('getNpcAIState',id)?.isServerControlled===true)applyWorldRules(id,entry.rule,call);
+      if(entry&&merchants)merchants.prepare(id,current);
     });
   }
   // Stops, and gives the next load what this one decided, for options.carry.
@@ -85099,12 +85359,13 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(!entry||entry.rule.commanded||entry.rule.patrol)continue;
       const bucket=entry.rule.bucket;
       // Read only configured native references; never resolve a new form.
-      try{const state=api.getNpcAIState(id);if(state&&state.isDead===false&&state.isDisabled===false)byBucket.set(bucket,(byBucket.get(bucket)||0)+1);}
+      try{const state=api.getNpcAIState(id);if(state&&typeof state.isDead==='boolean'&&typeof state.isDisabled==='boolean'){
+        const alive=state.isDead===false&&state.isDisabled===false;byBucket.set(bucket,(byBucket.get(bucket)||0)+(alive?1:0));}}
       catch(error){continue;}
     }
     return Array.from(byBucket,([key,alive])=>({key,alive}));
   }
-  return {staffSpawnCounts,configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
+  return {staffSpawnCounts,staffHabitatView,staffHabitatSave,staffHabitatDestination,staffNpcView,staffNpcSave,worldNpcState,configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
     const live=new Set(ids);
     for(const id of configured.keys()) if(id>=0xff000000 && !live.has(id)) release(id);
   },admit:(id,state,owner)=>whileCurrent(owner,false,(call,current)=>{
@@ -85114,7 +85375,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return current();
   }),returnMinutes:id=>{
     const entry=configured.get(id),rule=entry ? entry.rule : allowed.get(id);
-    return rule && rule.row[5];
+    return rule && returnOf(rule);
   },keepsAlive:id=>{
     // Only the active placed cast. Both Northern Maiden ports count as ferry service.
     const row=allowed.get(id)?.row;
@@ -86034,6 +86295,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
+    if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
     if(s.isStaggered) return;
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
@@ -90483,9 +90745,108 @@ function questItemBlocked(baseId) {
 (function(){
   'use strict';
   var g=globalThis,VIEW='thornswoodStaffWorld',stamp=Date.now(),viewers=Object.create(null),announced=Object.create(null);
-  function permit(pid,tier){
+  // Game calendar settings are separate from the realm's real-time systems.
+  // Load once per gamemode evaluation and write before native publication.
+  var clockState={version:1,revision:0,realMs:0,gameMs:0,rate:1},clockUsable=false,clockPath=null;
+  function validClock(doc){return doc&&doc.version===1&&Number.isSafeInteger(doc.revision)&&doc.revision>=0&&
+    Number.isSafeInteger(doc.realMs)&&doc.realMs>=0&&doc.realMs<=100000000000000&&Number.isSafeInteger(doc.gameMs)&&doc.gameMs>=0&&doc.gameMs<=100000000000000&&Number.isInteger(doc.rate)&&doc.rate>=1&&doc.rate<=60&&
+    (doc.realMs!==0||(doc.gameMs===0&&doc.rate===1));}
+  function clockApi(){return ('getRealmClock' in mp)&&('setRealmClock' in mp)&&typeof mp.getRealmClock==='function'&&typeof mp.setRealmClock==='function';}
+  function writeClock(doc){try{var fs=require('fs'),path=require('path');fs.mkdirSync(path.dirname(clockPath),{recursive:true});mp.writeFileWhole(clockPath,JSON.stringify(doc));return true;}
+    catch(error){log('Realm game clock settings could not be saved: '+error);return false;}}
+  function publishClock(doc){mp.setRealmClock(doc.realMs,doc.gameMs,doc.rate);}
+  function loadClock(){
+    if(!clockApi()||typeof mp.writeFileWhole!=='function'||typeof require!=='function')return;
+    try{
+      clockPath=require('path').join((mp.getServerSettings()||{}).privDir||'private','realm-game-clock.json');
+      var fs=require('fs');try{var doc=JSON.parse(fs.readFileSync(clockPath,'utf8'));if(!validClock(doc))throw Error('Invalid realm game clock');clockState=doc;}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      publishClock(clockState);clockUsable=true;
+    }catch(error){log('Realm game clock settings unavailable: '+error);}
+  }
+  function clockView(){if(!clockApi())return null;try{var clock=mp.getRealmClock();if(!clock||!Number.isSafeInteger(clock.realMs)||!Number.isSafeInteger(clock.gameMs)||!Number.isInteger(clock.rate))return null;
+      return {gameMs:clock.gameMs,realMs:clock.realMs,rate:clock.rate,revision:clockState.revision,editable:clockUsable};}catch(error){return null;}}
+  function setClock(revision,action,arg){
+    if(!clockUsable||revision!==clockState.revision||revision>=Number.MAX_SAFE_INTEGER)return false;
+    var current=clockView();if(!current)return false;
+    var next={version:1,revision:revision+1,realMs:current.realMs,gameMs:current.gameMs,rate:current.rate};
+    if(action==='rate')next.rate=Number(arg);
+    else if(action==='hour'){
+      if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(arg))return false;
+      var time=arg.split(':');next.gameMs=Math.floor(current.gameMs/86400000)*86400000+(Number(time[0])*60+Number(time[1]))*60000;
+    }else if(action==='reset'){next.realMs=0;next.gameMs=0;next.rate=1;}else return false;
+    if(!validClock(next)||!writeClock(next))return false;
+    try{publishClock(next);clockState=next;return true;}
+    catch(error){
+      // Keep the prior durable and native setting when a publication fails.
+      if(!writeClock(clockState))clockUsable=false;
+      try{publishClock(clockState);}catch(other){clockUsable=false;log('Realm game clock rollback failed: '+other);}
+      log('Realm game clock publication failed: '+error);return false;
+    }
+  }
+  loadClock();
+  var announceBook={version:1,revision:0,rows:[]},announcePath=null,announceUsable=false;
+  function validAnnouncement(row){return row&&typeof row.id==='string'&&/^[a-f0-9]{32}$/.test(row.id)&&Number.isSafeInteger(row.by)&&row.by>0&&typeof row.name==='string'&&row.name.length<=80&&typeof row.text==='string'&&row.text.length>0&&row.text.length<=300&&!/[\u0000-\u001f\u007f]/.test(row.text)&&Number.isSafeInteger(row.when)&&Number.isSafeInteger(row.sentAt)&&['queued','dispatching','sent','partial','cancelled','expired'].includes(row.status)&&typeof row.banner==='boolean'&&Array.isArray(row.targets)&&row.targets.length<=500&&row.targets.every(n=>Number.isSafeInteger(n)&&n>0)&&Array.isArray(row.done)&&row.done.every(n=>row.targets.includes(n));}
+  function validAnnouncementBook(doc){return doc&&doc.version===1&&Number.isSafeInteger(doc.revision)&&doc.revision>=0&&Array.isArray(doc.rows)&&doc.rows.length<=500&&doc.rows.every(validAnnouncement)&&new Set(doc.rows.map(r=>r.id)).size===doc.rows.length;}
+  function loadAnnouncements(){
+    if(typeof require!=='function'||typeof mp.writeFileWhole!=='function')return;
+    try{announcePath=require('path').join((mp.getServerSettings()||{}).privDir||'private','scheduled-announcements.json');
+      try{var doc=JSON.parse(require('fs').readFileSync(announcePath,'utf8'));if(!validAnnouncementBook(doc))throw Error('Invalid scheduled announcements');announceBook=doc;}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      announceUsable=true;
+    }catch(error){log('Scheduled announcements unavailable: '+error);}
+  }
+  function updateAnnouncement(id,mutate){
+    if(!announceUsable||announceBook.revision>=Number.MAX_SAFE_INTEGER)return false;
+    var rows=JSON.parse(JSON.stringify(announceBook.rows));if(mutate(rows)!==true)return false;
+    var next={version:1,revision:announceBook.revision+1,rows:rows};if(!validAnnouncementBook(next))return false;
+    try{var fs=require('fs');fs.mkdirSync(require('path').dirname(announcePath),{recursive:true});mp.writeFileWhole(announcePath,JSON.stringify(next));announceBook=next;return true;}
+    catch(error){log('Scheduled announcement save failed: '+error);return false;}
+  }
+  function announceView(pid){return {editable:announceUsable,revision:announceBook.revision,rows:announceBook.rows.map(r=>({id:r.id,name:r.name,text:r.text,when:r.when,status:r.status,banner:r.banner,dispatched:r.done.length,targeted:r.targets.length,canCancel:r.status==='queued'&&(r.by===pid||permit(pid,'admin'))})).reverse()};}
+  function scheduleAnnouncement(pid,actor,revision,when,banner,text){
+    if(revision!==announceBook.revision||!Number.isSafeInteger(when)||when<Date.now()-5000||when>Date.now()+30*86400000||typeof text!=='string'||!text||text.length>300||/[\u0000-\u001f\u007f]/.test(text))return false;
+    var id=require('crypto').randomBytes(16).toString('hex'),row={id,by:pid,name:String(name(actor)).slice(0,80),text,when,status:'queued',banner,sentAt:0,targets:[],done:[]};
+    return updateAnnouncement(id,function(rows){
+      // Retain recent terminal status while bounding the private book.
+      for(var i=rows.length-1;i>=0;i--)if(!['queued','dispatching'].includes(rows[i].status)&&rows[i].when<Date.now()-7*86400000)rows.splice(i,1);
+      if(rows.length>=500||rows.some(r=>r.by===pid&&r.text===text&&r.when===when&&['queued','dispatching','sent'].includes(r.status)))return false;
+      rows.push(row);return true;
+    });
+  }
+  function cancelAnnouncement(pid,revision,id){
+    if(revision!==announceBook.revision)return false;
+    return updateAnnouncement(id,function(rows){var r=rows.find(x=>x.id===id&&x.status==='queued');if(!r||r.by!==pid&&!permit(pid,'admin'))return false;r.status='cancelled';return true;});
+  }
+  function announceRecipients(){var ids=new Map();(mp.get(0,'onlinePlayers')||[]).forEach(function(actor){var pid=Number(mp.get(actor,'profileId'));if(Number.isSafeInteger(pid)&&pid>0)ids.set(pid,actor);});return ids;}
+  function dispatchAnnouncements(){
+    if(!announceUsable)return;
+    var staff=g.__thornswoodStaff;if(!staff)return;
+    var row=announceBook.rows.find(r=>['queued','dispatching'].includes(r.status)&&r.when<=Date.now());if(!row)return;
+    var id=row.id,now=Date.now();
+    if(row.status==='queued'){
+      if(now-row.when>10*60000){updateAnnouncement(id,rows=>{rows.find(r=>r.id===id).status='expired';return true;});return;}
+      var recipients=Array.from(announceRecipients().keys());
+      if(!updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);r.status='dispatching';r.targets=recipients;r.sentAt=now;return true;}))return;
+      row=announceBook.rows.find(r=>r.id===id);
+      staff.record('announce',row.by,row.name,0,'',row.text,0,{from:'game',realm:realm(),scheduled:id});
+    }
+    var online=announceRecipients();
+    row.targets.filter(pid=>!row.done.includes(pid)).forEach(function(pid){
+      var actor=online.get(pid);if(!actor||now-row.sentAt>30000)return;
+      // A stable per-session event id is deduplicated by the owner script and
+      // browser. We acknowledge publication, not a read or delivery receipt.
+      try{mp.set(actor,'thornswoodAnnouncement',{id:id,text:row.text,banner:row.banner,until:row.sentAt+30000});}
+      catch(error){log('Scheduled announcement publish failed: '+error);return;}
+      updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);if(!r.done.includes(pid))r.done.push(pid);return true;});
+    });
+    row=announceBook.rows.find(r=>r.id===id);
+    if(row.done.length===row.targets.length||now-row.sentAt>30000)updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);r.status=r.done.length===r.targets.length?'sent':'partial';return true;});
+  }
+  loadAnnouncements();
+  function permit(pid,tier,tab){
     var policy=g.__thornswoodStaffPermissions,roles=g.__thornswoodCommandRoles;
-    return policy?policy.allows(pid,'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
+    return policy?policy.allows(pid,tab==='npcs'?'rules':'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
   }
   function realm(){return String((mp.getServerSettings()||{}).thornswoodServer||'main').toLowerCase();}
   function name(actor){return g.__thornswoodStaff.nameOf(actor);}
@@ -90500,48 +90861,74 @@ function questItemBlocked(baseId) {
     var stateByRef=new Map(merchants.ledgerStates().map(x=>[x.reference,x.state]));
     return Array.from(authored,([ref,r])=>{var state=stateByRef.get(ref),hold='';try{if(typeof holdAt==='function')hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){hold='';}return {reference:ref,name:r[13]||r[12]||ref,cell:r[2],hold:hold,purse:state&&Number.isInteger(state.purse)?state.purse:null,stock:state&&Array.isArray(state.stock)?state.stock.length:null};});
   }
-  function spawnRows(){
+  function spawnRows(query){
     var npc=g.__thornswoodNpcPopulation,runtime=g.__thornswoodNpcRuntime;
     if(!npc||!runtime||typeof NPC_POPULATION_DATA==='undefined')return null;
     var groups=new Map(),live=new Map((npc.staffSpawnCounts?npc.staffSpawnCounts():[]).map(row=>[row.key,row.alive]));
     NPC_POPULATION_DATA.keep.forEach(function(r){
-      var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,returnMinutes:r[5]};
+      var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,species:[],returnMinutes:r[5]};
       row.placed++;
+      if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
+      if(!row.hold&&typeof holdAt==='function'){try{row.hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){row.hold='';}}
       if(r[6]==='trader'||r[6]==='transport')row.protected++;
       // Only count loaded actors already known by the runtime. Merely reading
       // this panel must not make a placement wake up or load a scene.
       groups.set(key,row);
     });
-    return {rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
+    var settings=npc.staffHabitatView?npc.staffHabitatView():null;
+    var byKey=new Map((settings&&settings.rows||[]).map(row=>[row.key,row]));
+    groups.forEach(row=>{row.setting=byKey.get(row.key)||null;});
+    query=query||['all','',0];
+    var group=query[0],q=query[1].toLowerCase(),matches=Array.from(groups.values()).filter(r=>{
+      var dungeon=['dungeon','cave','sewer'].includes(r.habitat);
+      return (group==='all'||(group==='dungeons'?dungeon:group==='towns'?r.habitat==='city':!dungeon&&r.habitat!=='city'))&&(!q||String(r.key+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind+' '+r.species.join(' ')).toLowerCase().includes(q));
+    });
+    var size=30,offset=Math.min(query[2],Math.max(0,Math.floor((matches.length-1)/size)*size));
+    return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:matches.slice(offset,offset+size),group:group,query:query[1],offset:offset,total:matches.length,size:size,runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
-  function describe(pid,tab,said){
-    var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
+  function describe(pid,tab,said,select,offset){
+    var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
-    if(tab==='announcements')r.history=announceHistory();
-    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[]};
+    if(tab==='announcements'){r.history=announceHistory();r.scheduled=announceView(pid);}
+    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null,clock:clockView()};
     if(tab==='economy'){
       var economy=g.__thornswoodEconomy;
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
       r.merchants=merchantRows();
+      var ledger=g.__thornswoodNpcMerchants;
+      if(select&&ledger&&ledger.staffLedgerView){
+        var details=ledger.staffLedgerView(select);if(details){var from=Math.max(0,Math.min(Number.isSafeInteger(offset)?offset:0,Math.max(0,details.stock.length-1)));
+          r.merchant={reference:details.reference,purse:details.purse,revision:details.revision,pending:details.pending,total:details.stock.length,offset:from,stock:details.stock.slice(from,from+100)};}
+      }
+
     }
-    if(tab==='spawns')r.spawns=spawnRows();
+    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
+    if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
+    if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
   }
-  function show(actor,pid,tab,said){
-    try{mp.set(actor,VIEW,describe(pid,tab,said));}catch(error){log('Staff world view failed: '+error);}
+  function show(actor,pid,tab,said,select,offset){
+    try{mp.set(actor,VIEW,describe(pid,tab,said,select,offset));}catch(error){log('Staff world view failed: '+error);}
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns'].indexOf(tab)<0)return;
-    if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff')){
+    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
     var action=String(parts[2]||'view'),said='';
     if(action==='close'){delete viewers[actor];return;}
-    viewers[actor]={pid:pid,tab:tab,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):''};
+    var old=viewers[actor],life=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):'';
+    viewers[actor]={pid:pid,tab:tab,life:life,query:old&&old.pid===pid&&old.tab===tab&&old.life===life?old.query:null};
     try{
-      if(action==='view'){show(actor,pid,tab);return;}
+      if(action==='view'){show(actor,pid,tab,'',viewers[actor].query);return;}
+      if(tab==='spawns'&&action==='query'){
+        var query=JSON.parse(parts.slice(3).join(' '));
+        if(!Array.isArray(query)||query.length!==3||!['all','dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%30!==0)return;
+        viewers[actor].query=query;show(actor,pid,tab,'',query);return;
+      }
+      if(tab==='economy'&&action==='merchant'){var selected=JSON.parse(parts.slice(3).join(' '));if(!Array.isArray(selected)||selected.length!==2||typeof selected[0]!=='string'||selected[0].length>160)return;show(actor,pid,tab,'',selected[0],selected[1]);return;}
       if(tab==='announcements'&&action==='send'){
         var text=parts.slice(3).join(' ').trim();
         if(!text||text.length>300||/[\u0000-\u001f\u007f]/.test(text)){said='Enter an announcement up to 300 characters.';}
@@ -90551,32 +90938,82 @@ function questItemBlocked(baseId) {
           staff.record('announce',pid,name(actor),0,'',text,0,{from:'game',realm:realm()});
           recipients.forEach(function(n){staff.tell(n,'Announcement from staff: '+text);});announced[pid]={text:text,at:Date.now()};said='Sent to '+recipients.size+' current characters.';
         }
+      }else if(tab==='announcements'&&action==='schedule'){
+        var when=parts[4]==='now'?Date.now():Number(parts[4]),banner=parts[5]==='banner',message=parts.slice(6).join(' ').trim();
+        if(!scheduleAnnouncement(pid,actor,Number(parts[3]),when,banner,message))said='The announcement could not be scheduled. Refresh and check the date.';
+        else{staff.record('announceschedule',pid,name(actor),0,'',message,0,{from:'game',realm:realm(),when:when});said='Announcement scheduled.';dispatchAnnouncements();}
+      }else if(tab==='announcements'&&action==='cancel'){
+        if(!cancelAnnouncement(pid,Number(parts[3]),String(parts[4]||'')))said='The scheduled announcement could not be cancelled. Refresh first.';
+        else{staff.record('announcecancel',pid,name(actor),0,'',String(parts[4]),0,{from:'game',realm:realm()});said='Scheduled announcement cancelled.';}
       }else if(tab==='time'&&action==='season'){
-        if(!permit(pid,'admin'))said='Only an authorized admin may set the season.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set the season.';
         else{
           var season=g.__thornswoodSeason,old=Number(parts[3]),target=String(parts[4]||''),index=['spring','summer','autumn','winter'].indexOf(target);
           if(!season||!season.epoch||!season.setEpoch||old!==season.epoch()||index<0)said='Season settings changed or were unavailable. Refresh first.';
           else if(season.setEpoch(Date.now()-index*season.WEEK)!==true)said='The season setting could not be saved.';
           else{staff.record('season',pid,name(actor),0,'',target,0,{from:'game',realm:realm()});said='Season saved as '+target+'.';}
         }
+      }else if(tab==='time'&&action==='clock'){
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set game time.';
+        else{
+          var change=String(parts[4]||''),value=String(parts[5]||'');
+          if(!setClock(Number(parts[3]),change,value))said='The game clock could not be saved. Refresh first.';
+          else{staff.record('gameclock',pid,name(actor),0,'',change+' '+value,0,{from:'game',realm:realm()});said='Game clock saved.';}
+        }
+      }else if(tab==='time'&&action==='weather'){
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set the weather.';
+        else{
+          var sky=g.__thornswoodSeason,revision=Number(parts[3]),climate=String(parts[4]||''),kind=String(parts[5]||''),minutes=Number(parts[6]);
+          if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
+          else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
+        }
+      }else if(tab==='spawns'&&(action==='save'||action==='reset')){
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit habitat settings.';
+        else{
+          var habitat=g.__thornswoodNpcPopulation,change=JSON.parse(parts.slice(4).join(' '));
+          var key=change&&change[0],value=action==='reset'?null:change&&change[1];
+          if(!Array.isArray(change)||change.length!==(action==='reset'?1:2)||typeof key!=='string'||!habitat||!habitat.staffHabitatSave||!habitat.staffHabitatSave(Number(parts[3]),key,value))said='Habitat settings could not be saved. Refresh and check the values.';
+          else{staff.record('habitat',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='Habitat settings saved.';}
+        }
+      }else if(tab==='spawns'&&action==='goto'){
+        var key=JSON.parse(parts.slice(3).join(' '));
+        if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said='The habitat move was refused.';
+        else said='Moved to the recorded habitat.';
+      }else if(tab==='patrols'&&action==='save'){
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may change patrol settings.';
+        else{
+          var patrol=g.__thornswoodPatrolSettings,change=JSON.parse(parts.slice(4).join(' '));
+          if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
+          else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
+        }
+      }else if(tab==='npcs'&&(action==='save'||action==='reset')){
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
+        else{
+          var npc=g.__thornswoodNpcPopulation,revision=Number(parts[3]),key=String(parts[4]||''),value=null;
+          if(action==='save')value=JSON.parse(parts.slice(5).join(' '));
+          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said='The rule could not be saved. Refresh and check the values.';
+          else{staff.record('worldnpcrules',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='World NPC rule saved.';}
+        }
       }else said='That action is unavailable.';
     }catch(error){log('Staff world action failed: '+error);said='The action could not complete.';}
-    show(actor,pid,tab,said);
+    show(actor,pid,tab,said,viewers[actor]&&viewers[actor].query);
   }
   function watch(){
+    dispatchAnnouncements();
     var online=mp.get(0,'onlinePlayers');
     Object.keys(viewers).forEach(function(key){var actor=Number(key),row=viewers[key];
       try{
         if(online.indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==row.pid||row.life&&mp.getActorRuntimeIdentity(actor)!==row.life){delete viewers[key];return;}
-        if(!permit(row.pid,'staff')){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');}
+        if(!permit(row.pid,'staff',row.tab)){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');}
       }catch(error){delete viewers[key];log('Staff world access check failed: '+error);}
     });
   }
   if(g.__thornswoodStaffWorldTimer)clearInterval(g.__thornswoodStaffWorldTimer);
   g.__thornswoodStaffWorldTimer=setInterval(guard('staff world viewers',watch),1000);
+  mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   g.__thornswoodStaffWorld={permitted:permit,describe:describe,command:command};
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
@@ -90802,8 +91239,11 @@ function carryKey(populationData) {
   const from=text.indexOf(marker('POPULATION POLICY')),to=text.indexOf(marker('SERVER RUNTIME',true),from);
   const at=text.lastIndexOf(marker('SERVER STARTUP')),until=text.indexOf(marker('SERVER STARTUP',true),at);
   if(from<0 || to<0 || at<0 || until<0) throw new Error('the NPC blocks are not in the loading file');
+  const fs=require('fs'),path=require('path');
+  let patrolSettings='';
+  try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -90899,7 +91339,8 @@ try {
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
-      key,carry:carried ? populationCarry : null});
+      key,carry:carried ? populationCarry : null,log,
+      staffSettings:cfgNpc});
     current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
@@ -92608,18 +93049,81 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     return keys.filter(function (k) { return !Object.prototype.hasOwnProperty.call(known, k); });
   }
 
+  var SETTINGS='thalmor-patrol-settings.json',staffDoc=null,staffRevision=0,activeRevision=null,staffError='',staffReady=false,roadDrafts=new Map();
+  function copy(value){return JSON.parse(JSON.stringify(value));}
+  function authoredDoc(){return typeof STAFF_DATA!=='undefined'&&STAFF_DATA['thalmor-patrols.json']?copy(STAFF_DATA['thalmor-patrols.json']):JSON.parse(fs.readFileSync(path.join(__dirname,'data','thalmor-patrols.json'),'utf8').replace(/^\uFEFF/,''));}
+  function validDoc(doc){
+    try{
+      thalmorPatrolTable(doc,NPC_POPULATION_DATA.keep,null);
+      if(!Array.isArray(doc.roads)||doc.roads.length>100)return false;
+      var seen=new Set(),permittedBases=new Set(authoredDoc().roads.flatMap(r=>r.bases));
+      return doc.roads.every(function(road){
+        if(!road||seen.has(road.id)||typeof road.name!=='string'||!road.name.trim()||road.name.length>80||typeof road.on!=='boolean'||!Array.isArray(road.bases)||!road.bases.every(b=>permittedBases.has(b)))return false;
+        seen.add(road.id);var candidate=copy(doc);candidate.on=true;candidate.most=1;candidate.stageMost={};candidate.roads=[{...copy(road),on:true}];
+        return thalmorPatrolTable(candidate,NPC_POPULATION_DATA.keep,null).roads.length===1;
+      });
+    }catch(error){tlog('staff patrol settings validation failed:',error);return false;}
+  }
+  function readStaffDoc(){
+    staffDoc=authoredDoc();
+    try{var saved=JSON.parse(fs.readFileSync(path.join(privateDir(),SETTINGS),'utf8'));
+      if(!saved||saved.version!==1||!Number.isSafeInteger(saved.revision)||saved.revision<0||!validDoc(saved.settings))throw Error('Invalid saved patrol settings');
+      staffDoc=saved.settings;staffRevision=saved.revision;
+    }catch(error){if(error.code!=='ENOENT'){staffError=String(error.message||error);staffDoc=null;return;}}
+    staffReady=!!staffDoc&&typeof mp.writeFileWhole==='function';
+  }
+  function storeStaff(next){
+    if(!staffReady||staffRevision>=Number.MAX_SAFE_INTEGER||!validDoc(next))return false;
+    try{fs.mkdirSync(privateDir(),{recursive:true});mp.writeFileWhole(path.join(privateDir(),SETTINGS),JSON.stringify({version:1,revision:staffRevision+1,settings:next}));staffDoc=next;staffRevision++;return true;}
+    catch(error){tlog('staff patrol settings could not be saved:',error);return false;}
+  }
+  function staffView(pid){
+    var reg=readRegister(),standing=g.__thornswoodThalmorPatrols,stage=currentStage(stageRegister()),draft=roadDrafts.get(pid)?.road,doc=staffDoc;
+    if(!doc)return {editable:false,error:staffError,revision:staffRevision,activeRevision};
+    var current=new Map((standing&&standing.roads||[]).map(r=>[r.id,r]));
+    var rows=doc.roads.map(function(road){var slots=reg&&reg.roads[road.id],active=current.get(road.id),members=0;
+      if(slots&&active)Object.keys(slots).forEach(key=>{var id=parseInt(slots[key],16)>>>0,slot=Number(key);if(slot<active.bases.length&&holds(id,active.id,slot,active.bases[slot])){try{var state=mp.getNpcAIState(id);if(state&&!state.isDisabled&&!state.isDead)members++;}catch(error){tlog('could not inspect a current patrol member:',error);}}});
+      return {id:road.id,name:road.name,on:road.on,points:road.points.length,members:reg?members:null,active:!!active,returnMinutes:road.returnMinutes||doc.returnMinutes||45,leash:road.leash||doc.leash||1536};});
+    var stages=stageRegister(),list=stages&&stages.stages?stages.stages():[];
+    return {editable:staffReady,revision:staffRevision,activeRevision,stage:stage.id,activeCap:standing&&!standing.hold?thalmorPatrolCap(standing):null,on:doc.on,most:doc.most||0,returnMinutes:doc.returnMinutes||45,leash:doc.leash||1536,tier:doc.tier===undefined?null:doc.tier,stageMost:doc.stageMost||{},stages:list.map(s=>({id:s.id,name:s.name||s.id})),roads:rows,draft:draft?{id:draft.id,name:draft.name,points:draft.points.length}:null};
+  }
+  function pointFor(actor){try{if(String(mp.get(actor,'worldOrCellDesc')).toLowerCase()!==THALMOR_PATROL_WORLD.toLowerCase())return null;var pos=mp.get(actor,'pos');return Array.isArray(pos)&&pos.length===3&&pos.every(Number.isFinite)?pos.slice():null;}catch(error){tlog('could not read a draft point:',error);return null;}}
+  function staffChange(pid,actor,revision,change){
+    if(!staffReady||revision!==staffRevision||!Array.isArray(change)||!change.length)return false;
+    var operation=change[0],next=copy(staffDoc),road,point,draft;
+    if(operation==='global'){
+      var v=change[1];if(!v||typeof v.on!=='boolean')return false;
+      var knownStages=stageRegister(),list=knownStages&&knownStages.stages?knownStages.stages():[];
+      if(!v.stageMost||typeof v.stageMost!=='object'||Array.isArray(v.stageMost)||Object.keys(v.stageMost).some(id=>!list.some(s=>s.id===id)&&!Object.prototype.hasOwnProperty.call(next.stageMost||{},id)))return false;
+      next.on=v.on;next.most=v.most;next.returnMinutes=v.returnMinutes;next.leash=v.leash;next.tier=v.tier;next.stageMost=v.stageMost;
+    }else if(operation==='road'){
+      road=next.roads.find(r=>r.id===change[1]);var settings=change[2];if(!road||!settings||typeof settings.on!=='boolean')return false;
+      road.on=settings.on;road.returnMinutes=settings.returnMinutes;road.leash=settings.leash;
+    }else if(operation==='point'){
+      road=next.roads.find(r=>r.id===change[1]);point=pointFor(actor);if(!road||!point||road.points.length>=4)return false;
+      if(road.points.some(p=>Math.hypot(...p.map((x,i)=>x-point[i]))<10))return false;
+      road.points.push(point);road.bases.push(road.bases[0]);
+    }else if(operation==='draft'){
+      if(!/^[a-z0-9-]{1,32}$/.test(change[1])||typeof change[2]!=='string'||!change[2].trim()||change[2].length>80||next.roads.some(r=>r.id===change[1]))return false;
+      var base=authoredDoc().roads[0]?.bases[0];point=pointFor(actor);if(!base||!point)return false;
+      var runtime=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);
+      draft={id:change[1],name:change[2],on:false,world:THALMOR_PATROL_WORLD,points:[point],bases:[base]};roadDrafts.set(pid,{runtime,road:draft});return true;
+    }else if(operation==='draftpoint'){
+      var held=roadDrafts.get(pid),identity=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);draft=held&&held.runtime===identity?held.road:null;point=pointFor(actor);if(!draft||!point||draft.points.length>=4)return false;
+      if(draft.points.some(p=>Math.hypot(...p.map((x,i)=>x-point[i]))<10))return false;
+      draft.points.push(point);draft.bases.push(draft.bases[0]);return true;
+    }else if(operation==='draftsave'){
+      var held=roadDrafts.get(pid),identity=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);draft=held&&held.runtime===identity?held.road:null;if(!draft)return false;next.roads.push(copy(draft));if(!storeStaff(next))return false;roadDrafts.delete(pid);return true;
+    }else if(operation==='draftcancel'){roadDrafts.delete(pid);return true;}
+    else return false;
+    return storeStaff(next);
+  }
+  try{readStaffDoc();}catch(error){staffError=String(error.message||error);staffReady=false;}
+  g.__thornswoodPatrolSettings={view:staffView,change:staffChange,usesStage:id=>!!(staffDoc&&staffDoc.stageMost&&Object.prototype.hasOwnProperty.call(staffDoc.stageMost,id))};
   // The staff's file, checked. null when it cannot be used at all.
   function readTable(stage) {
-    var doc = null;
-    try {
-      // #2873: on a server the file is not beside this one; STAFF_DATA carries it.
-      doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['thalmor-patrols.json']
-        ? JSON.parse(JSON.stringify(STAFF_DATA['thalmor-patrols.json']))
-        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'thalmor-patrols.json'), 'utf8').replace(/^\uFEFF/, ''));
-    } catch (e) {
-      tlog('game/data/thalmor-patrols.json would not read, so no patrol is stood up or taken down:', e && e.message);
-      return null;
-    }
+    var doc=staffDoc;
+    if(!doc){tlog('The patrol settings would not read, so no patrol is stood up or taken down:',staffError);return null;}
     try {
       return thalmorPatrolTable(doc, NPC_POPULATION_DATA.keep, stage.id);
     } catch (e2) {
@@ -92764,6 +93268,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     if (changed) {
       try { writeRegister(reg); } catch (e) { tlog('the register could not be written:', e && e.message); }
     }
+    activeRevision=staffRevision;
     tlog(table.on ? 'on' : 'off', '- stage', table.stage || '(none)', 'cap', thalmorPatrolCap(table), '-', table.roads.length, 'road(s) may stand;', made, 'stood up,', kept, 'already there,', gone, 'taken down');
   }
 

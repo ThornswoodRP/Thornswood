@@ -602,6 +602,13 @@
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
+  function feeRulesView(pid){
+    var policy=g.__thornswoodStaffPermissions;
+    if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+  }
   function viewFor(pid, said, ok, record, personalRecord, reports, tradeLog) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
@@ -611,6 +618,8 @@
     var rolesPage=policy&&policy.view(pid);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
+    var feeRules=feeRulesView(pid);
+    if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
     var mayReadTrade=tradeAllowed(pid);
     if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
     var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
@@ -626,7 +635,7 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, combatRules:combatRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, combatRules:combatRules, feeRules:feeRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
@@ -692,6 +701,21 @@
       catch(e){result={ok:false,why:'Invalid combat settings.'};}
       show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
       if(result.ok)showStaff(actorId);
+      return true;
+    }
+    if(verb==='fees') {
+      var allowed=feeRulesView(pid), change, result=false;
+      if(!allowed){show(actorId,pid,'Fee rules access ended.',false);return true;}
+      try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
+      if(words.length===2&&Array.isArray(change)){
+        if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
+      }
+      if(result){
+        var staff=g.__thornswoodStaff;
+        try{if(staff&&staff.record)staff.record('settings',pid,me,0,'','Fare and fee rule: '+JSON.stringify(change),0,{tab:'fee-rules'});}catch(e){mlog('could not audit fee rule:',e);}
+        show(actorId,pid,'Saved.',true);showStaff(actorId);
+      }else show(actorId,pid,'Fee or shares invalid, or settings changed. Review and try again.',false);
       return true;
     }
     if(verb==='tradelog') {

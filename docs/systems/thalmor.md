@@ -104,6 +104,14 @@ one strays. It ships off, with three candidate roads from the cut
 Immersive Patrols II Justiciar placements in the Pale, Haafingar and
 Hjaalmarch. A road off Tamriel's ground, with fewer than 2 or more than
 4 points, or with a point beside a walled town or village is refused.
+Staff can inspect the current roads and use Staff, World, Patrols to stage
+realm-specific changes for the next gamemode reload. An authorized admin can
+change the province and stage caps, return time, leash, difficulty and road
+settings. New roads are drafted from the character's actual Tamriel position
+with an existing patrol creature record. A draft needs two distinct points
+and is saved disabled. The panel shows the settings in force and any saved
+revision still awaiting reload.
+
 At each start the server stands up any member that is missing, at its
 own point, and takes down the members of a road staff turned off. If the
 world stage cannot be read at a start, nobody is stood up or taken down

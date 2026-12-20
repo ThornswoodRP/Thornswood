@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -100,12 +101,70 @@ namespace Thornswood
         {
             int count = shownScanIssues.Count;
             int visible = showScanMore ? count : Math.Min(4, count);
-            var lines = new List<string>();
-            for (int i = 0; i < visible; i++) lines.Add("• " + Says(shownScanIssues[i]));
-            txtVerifyNote.Text = string.Join("\n", lines);
-            txtVerifyNote.IsVisible = visible > 0;
+            StackPanel rows = win.VerifyRows;
+            while (rows.Children.Count > visible)
+                rows.Children.RemoveAt(rows.Children.Count - 1);
+            for (int i = 0; i < visible; i++)
+            {
+                if (i == rows.Children.Count)
+                    rows.Children.Add(ActionRow(delegate(object selected) { ActOnIssue((Issue)selected); }));
+                Issue issue = shownScanIssues[i];
+                string action = IssueAction(issue);
+                FillActionRow((Grid)rows.Children[i], issue, Says(issue), action, issue.Blocking ? "Bad" : "Warn",
+                    action == "Fix" ? "Run Scan and Fix for the detected problems." : null);
+            }
+            rows.IsEnabled = !fixing && !scanning;
             win.BtnVerifyMore.IsVisible = count > 4;
             win.BtnVerifyMore.Content = showScanMore ? "Show 4" : (count - 4) + " more";
+        }
+
+        // Both the Play checklist and Scan and Fix use these aligned rows.
+        static Grid ActionRow(Action<object> selected)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+            row.Children.Add(new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            var action = new Button { Theme = Look("Ghost"), Padding = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center };
+            action.Click += delegate { if (action.Tag != null) selected(action.Tag); };
+            Grid.SetColumn(action, 1);
+            row.Children.Add(action);
+            return row;
+        }
+
+        static void FillActionRow(Grid row, object target, string problem, string label, string colour, string tip)
+        {
+            var text = (TextBlock)row.Children[0];
+            if (text.Text != problem) text.Text = problem;
+            IBrush ink = Res(colour);
+            if (!ReferenceEquals(text.Foreground, ink)) text.Foreground = ink;
+            var action = (Button)row.Children[1];
+            action.Tag = target;
+            if (!Equals(action.Content, label)) action.Content = label;
+            string name = label + ": " + problem;
+            if (AutomationProperties.GetName(action) != name) AutomationProperties.SetName(action, name);
+            if (!Equals(ToolTip.GetTip(action), tip)) ToolTip.SetTip(action, tip);
+        }
+
+        static string IssueAction(Issue issue)
+        {
+            if (issue.Kind == IssueKind.Steam) return "Open Steam";
+            if (issue.Fixable && !triedByFix.Contains(FixKey(issue))) return "Fix";
+            if (issue.Kind == IssueKind.UpdateCheck) return "Check now";
+            if (!issue.Fixable && issue.FileMissing && issue.Kind == IssueKind.Plugins && (issue.WhatWill ?? "").Contains("Vortex"))
+                return "Open collection";
+            return "What to do";
+        }
+
+        static void ActOnIssue(Issue issue)
+        {
+            if (issue == null || fixing || scanning) return;
+            switch (IssueAction(issue))
+            {
+                case "Open Steam": OpenSteam(); break;
+                case "Fix": RunFix(); break;
+                case "Check now": CheckUpdatesBackground(true); break;
+                case "Open collection": OpenCollection(); break;
+                default: Ask.Tell(Says(issue), "What to do", Ask.Icon.Info); break;
+            }
         }
 
         // serving: the resources port accepted a connection, which is the only

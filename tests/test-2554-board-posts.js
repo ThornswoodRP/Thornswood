@@ -207,7 +207,7 @@ attempt('the lengths', function () {
   yes('L5 a 60 character title and a 600 character body with newlines in it go up: "' + r.mine + '"',
       r.mine === 'Your notice is on the board in whiterun. That cost 20 gold.' && list().length === 1 &&
       list()[0].title === 'T'.repeat(60) && list()[0].text === body600.slice(0, 600) &&
-      gold(ALICE) === g0 - 20 && ledger() === f0 + 20);
+      gold(ALICE) === g0 - 20 && ledger() === f0);
   const legacyWords=new Function(slice(gm,'  function postWords(line) {','\n  }\n')+'\nreturn postWords;')();
   yes('L5 legacy typed posts retain their original trimmed boundary',
       legacyWords('Title :: '+('y'.repeat(99)+'\\n').repeat(6)).body===body600.trim());
@@ -255,12 +255,12 @@ attempt('a job', function () {
   const at = list().length;
   const job = list()[at - 1];
   yes('J3 posting a job takes the reward and the fee together: "' + r.mine + '"',
-      gold(ALICE) === g0 - 80 && ledger() === f0 + 80 && job.job === true && job.pay === 50 &&
+      gold(ALICE) === g0 - 80 && ledger() === f0 + 50 && job.job === true && job.pay === 50 &&
       job.title === 'Mend my fence' && job.text === 'The north side, before the snow.' &&
       /That cost 80 gold: 30 for the board, and the 50 reward, held until you say the job is done/.test(r.mine));
   yes('J3 and the reward is held on the ledger, so nothing else can spend it', W.heldOn('whiterun') === h0 + 50);
   r = say(ALICE, '/notice Selling a horse :: A good one.');
-  yes('J4 a notice takes only its fee', gold(ALICE) === g0 - 100 && ledger() === f0 + 100 && !list()[at].pay);
+  yes('J4 a notice takes only its fee', gold(ALICE) === g0 - 100 && ledger() === f0 + 50 && !list()[at].pay);
 
   const row = panel(BOB).wall.filter(function (x) { return x.n === at; })[0];
   yes('J5 the wall row has its title, Job, its reward, who and when, and its body for when it is opened',
@@ -305,8 +305,8 @@ attempt('take downs', function () {
   const at = list().length;
   const r = say(ALICE, '/unpin ' + at);
   yes('T1 the poster takes an untaken job down: the reward comes back, the fee stays: "' + r.mine + '"',
-      r.mine === 'You take it down. The 20 gold reward comes back to you. The fee stays with whiterun.' &&
-      gold(ALICE) === g0 - 30 && ledger() === f0 + 30 && !!list()[at - 1].down);
+      r.mine === 'You take it down. The 20 gold reward comes back to you. The fee is not refunded.' &&
+      gold(ALICE) === g0 - 30 && ledger() === f0 && !!list()[at - 1].down);
 
   // Carol posts a job, Bob takes it, Carol goes away, a guard takes it down.
   const c0 = gold(CAROL);
@@ -317,7 +317,7 @@ attempt('take downs', function () {
   const f1 = ledger();
   const g = say(GUARD, '/unpin ' + cat);
   yes('T2 a guard takes Carol\'s taken job down while she is away: the reward is held for her: "' + g.mine + '"',
-      g.mine === 'You take Carol\'s job down. The 40 gold reward goes back to them when they are next in the world. The fee stays with whiterun.' &&
+      g.mine === 'You take Carol\'s job down. The 40 gold reward goes back to them when they are next in the world. The fee is not refunded.' &&
       list()[cat - 1].owed === 40 && list()[cat - 1].owedFor === 'job' && ledger() === f1 && W.heldOn('whiterun') >= 40);
   yes('T2 and Bob is told it is off his list', (g.by[BOB.pid] || []).join(' ') ===
       'The job in whiterun you took was taken down by a guard. It is off your list.');
@@ -329,7 +329,7 @@ attempt('take downs', function () {
       gold(CAROL) === c0 - 30 && ledger() === f1 - 40 && Number(list()[cat - 1].owed) === 0);
   yes('T4 and she is told why', toasts.some(function (t) {
     return t[0] === CAROL.a && t[1] === 'While you were away, a guard took your job in whiterun down: Guard the gate. ' +
-      'The 40 gold reward is back in your pack. The fee stays with whiterun.';
+      'The 40 gold reward is back in your pack. The fee is not refunded.';
   }));
   inDir(function () { W.haulTick(); W.settlePacks(); });
   yes('T4 a second tick pays nothing more', gold(CAROL) === c0 - 30 && ledger() === f1 - 40);
