@@ -3,6 +3,7 @@ A Jarl's hold offices.
 
 Part of the bot: bot.py loads it (#5357).
 """
+import asyncio
 import traceback
 
 import discord
@@ -18,7 +19,7 @@ from bot_tickets import is_staff
 # they are Discord roles ("<Hold> Court", "Steward of <Hold>", "Guard of
 # <Hold>", made by Apply-Discord.py and never hoisted). That hold's Jarl gives
 # and takes them, two ways, for their own hold only: here, with Add and Remove
-# buttons, and in the game on the Office tab of the Esc menu, where the site sets the
+# buttons, and in the game on the Office page of K, where the site sets the
 # same roles with this bot's token. The role is the one truth either way, so
 # nothing here or in the game keeps a list of who holds what.
 #
@@ -38,9 +39,9 @@ OFFICE_PANEL = ('**Hold offices**\n\n'
                 'its Guards here, for their own hold only. Press Add or Remove '
                 'beside the office, then pick the person. The roles are the '
                 'same ones the game reads, and a Jarl can change them there '
-                'too, on the Office tab of the Esc menu. In the game the office is held '
+                'too, on the Office page of K. In the game the office is held '
                 'by one character: the one the Jarl named there, or the one '
-                'its holder chooses on the Office tab of the Esc menu. Every change is '
+                'its holder chooses on the Office page of K. Every change is '
                 'said to staff. Staff can manage offices in any hold.')
 
 
@@ -230,7 +231,7 @@ async def office_change(interaction, office, town, member, add):
     log('office: Discord id %s, hold %s, %s Discord id %s the %s role'
         % (who.id, town, 'gave' if add else 'took from', member.id, name))
     await _say(interaction, ('%s holds the %s role now. In the game they choose which '
-                             'character holds it, on the Office tab of the Esc menu.' if add
+                             'character holds it, on the Office page of K.' if add
                              else '%s no longer holds the %s role.') % (shown, name))
     await report_say(office_text({
         'did': 'office', 'from': 'panel', 'give': bool(add), 'office': office,
@@ -382,12 +383,51 @@ def _office_ids_wanted():
     return out
 
 
-def office_panel_is_current(msg):
+def office_roster(guild):
+    """List actual Discord role holders without mentioning accounts or pinging them."""
+    rows = []
+    for town in OFFICE_TOWNS:
+        lines = []
+        for office, label in OFFICES:
+            role = _role(guild, office_role(office, town))
+            if role is None or not guild.chunked:
+                shown = 'Unavailable'
+            else:
+                names = sorted((as_typed(m.display_name, 48) for m in role.members
+                                if not m.bot), key=str.casefold)
+                visible = []
+                for name in names:
+                    if len(', '.join(visible + [name])) > 110:
+                        break
+                    visible.append(name)
+                shown = ', '.join(visible) or 'Nobody'
+                if len(visible) < len(names):
+                    shown = ', '.join(visible + ['%d more' % (len(names) - len(visible))])
+            lines.append('%s: %s' % ('Guards' if office == 'guard' else label, shown))
+        rows.append((town, ' | '.join(lines)))
+    return rows
+
+
+def office_roster_embed(rows):
+    embed = discord.Embed(title='Current office holders')
+    for town, value in rows:
+        embed.add_field(name=town, value=value, inline=False)
+    return embed
+
+
+def office_panel_is_current(msg, roster):
+    embeds = getattr(msg, 'embeds', [])
     return (getattr(msg, 'content', None) == OFFICE_PANEL and
-            _hold_ids(msg) == _office_ids_wanted())
+            _hold_ids(msg) == _office_ids_wanted() and len(embeds) == 1 and
+            embeds[0].title == roster.title and
+            [(f.name, f.value, f.inline) for f in embeds[0].fields] ==
+            [(f.name, f.value, f.inline) for f in roster.fields])
 
 
-async def ensure_office_panel(guild):
+_PANEL_LOCK = asyncio.Lock()
+
+
+async def ensure_office_panel(guild, rows=None):
     """The office panel in #choose-your-hold, under the hold panel, found again by its own buttons."""
     ch = by_name(guild, HOLD_CHANNEL)
     if ch is None:
@@ -397,17 +437,37 @@ async def ensure_office_panel(guild):
     if missing:
         log('these office roles are missing, so those offices cannot be given '
             'until Apply-Discord.py makes them: %s' % ', '.join(missing))
+    roster = office_roster_embed(office_roster(guild) if rows is None else rows)
     try:
-        async for m in ch.history(limit=30):
-            if (m.author.id == client.user.id and m.components and
-                    any(i.startswith('thornswood:office:') for i in _hold_ids(m))):
-                if office_panel_is_current(m):
-                    log('office panel is already current in #%s' % ch.name)
-                    return
-                await m.edit(content=OFFICE_PANEL, view=OfficePanel())
-                log('office panel updated in #%s' % ch.name)
-                return
-        await ch.send(OFFICE_PANEL, view=OfficePanel())
-        log('office panel posted in #%s' % ch.name)
+        async with _PANEL_LOCK:
+            async for m in ch.history(limit=30):
+                if (m.author.id == client.user.id and m.components and
+                        any(i.startswith('thornswood:office:') for i in _hold_ids(m))):
+                    if office_panel_is_current(m, roster):
+                        log('office panel is already current in #%s' % ch.name)
+                        return True
+                    await m.edit(content=OFFICE_PANEL, view=OfficePanel(), embed=roster,
+                                 allowed_mentions=discord.AllowedMentions.none())
+                    log('office panel updated in #%s' % ch.name)
+                    return True
+            await ch.send(OFFICE_PANEL, view=OfficePanel(), embed=roster,
+                          allowed_mentions=discord.AllowedMentions.none())
+            log('office panel posted in #%s' % ch.name)
+            return True
     except Exception:
         log('office panel failed:\n' + traceback.format_exc())
+
+
+async def watch_office_panels():
+    """Reflect role changes made in Discord or in-game from the gateway cache."""
+    await client.wait_until_ready()
+    previous = {}
+    while not client.is_closed():
+        for guild in client.guilds:
+            try:
+                rows = office_roster(guild)
+                if previous.get(guild.id) != rows and await ensure_office_panel(guild, rows):
+                    previous[guild.id] = rows
+            except Exception:
+                log('office panel refresh failed:\n' + traceback.format_exc())
+        await asyncio.sleep(60)
