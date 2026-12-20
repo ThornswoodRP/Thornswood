@@ -126,3 +126,5 @@ How each kind of JSON state takes a format change today, and how it is put back.
 Done: the box-side reads (#2404), the feed store's contracts (#2420) and holding every feed send to them (#2180), `bans.json` failing closed (#2186), and `pk.json`, `linked.json`, `sessions.json` and `signins.json` held with a readiness signal, `/api/ready` (#2180).
 
 No slice of #2180 is left. What the options above name (a version field on the site's files, atomic writes for the record writers, more clash checks) is a change of its own, taken only when a format change needs it.
+
+The Dev realm private `staff-restart-request.json`, `staff-restart-receipt.json` and `staff-restart-capability.json` hold one authorized maintenance request, its box acknowledgement and a capability heartbeat. A consumed request is removed before the restart, never replayed after an interruption. The Council-only view reads the current receipt without exposing the requester account.

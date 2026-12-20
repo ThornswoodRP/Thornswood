@@ -361,7 +361,7 @@ if (r0 && r0.M) {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   const bot = read('bot/bot_moderation.py');
   yes('W1 /menustaff is a staff word, so the staff block asks for staff, the proven chat and the join pass first',
-    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me\)/.test(staff));
+    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
   yes('W2 the chat block answers the word and never names it to anybody', /'\/menustaff',/.test(words) &&
     !/const PLAYER_WORDS = \[[^\]]*\/menustaff/.test(words));
   yes('W3 the server menu part loads after the staff blocks, progression and needs',
