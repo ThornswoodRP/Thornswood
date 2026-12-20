@@ -21,9 +21,11 @@
                     ops repository, ThornswoodRP/Thornswood-Ops, since
                     this one went public (#4013, Patrick's A on #3685).
                     records/build-runners.json is the build cap
-                    (#2994). One's off-box runners, which a record could
-                    name, went with #9098. It stops for a record whose
-                    runners GitHub does not have, since every job asking for its label would
+                    (#2994). A runner the box does not number (One's
+                    thornswood-pr-*, which a record could list by name
+                    until One's runners went, #9159) carries no record's
+                    label. It stops for a record whose runners GitHub does
+                    not have, since every job asking for its label would
                     then wait for a runner that never comes. A label of
                     our own that no record names any more comes off every
                     runner, so a record taken off main takes its label with
@@ -368,6 +370,9 @@ function planLabels(record, runners) {
   for (const r of runners) {
     const n = runnerNumber(r.name);
     const has = (r.labels || []).some(l => l.name === label);
+    // Only a box runner the record numbers carries it: One's runners, which a
+    // record could name until they and their drive went (#9098, #9159), are
+    // gone, and any runner not numbered here has it taken off.
     const should = n > 0 && want.indexOf(n) >= 0;
     if (should) carry++;
     if (has && !should) changes.push({ id: r.id, name: r.name, do: 'take off' });

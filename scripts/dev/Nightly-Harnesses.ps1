@@ -34,6 +34,10 @@
   header, with its measured time beside it ("NIGHTLY CLOCK: 600 seconds"),
   and gets that clock instead, never more than 600 (#1273).
 
+  The longer clock off the box (#4981), which a few heavy harnesses had on
+  One's runners, went with those runners (#9098, #9159): every machine that
+  runs the harnesses now gives each one the clock above.
+
   What a harness leaves running when it ends is killed too, and named.
 
   INSIDE ITS TIME (#2357). The job that runs this has 45 minutes and is

@@ -1268,7 +1268,7 @@
                       "script":  "scripts/deploy/Remirror-Site-Feed.ps1",
                       "scope":  "Send-Asset",
                       "via":  "scp",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/assets/$sha.part\" }",
+                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/$box/$sha.part\" }",
                       "does":  "writes the feed, news or files store",
                       "class":  "feed-send",
                       "reason":  "writes the feed, news or files store"
@@ -1547,7 +1547,7 @@
                       "script":  "scripts/oneoff/Fix-Voice.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reinstalls the voice task",
                       "class":  "admin",
                       "reason":  "Register-ScheduledTask"
@@ -1772,7 +1772,7 @@
                       "script":  "scripts/release/Go.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -1898,7 +1898,7 @@
                       "script":  "scripts/release/Publish-Server.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target \"pwsh -NoProfile -EncodedCommand $enc\" } | ForEach-Object { \"$_\".Trim() })",
+                      "anchor":  "$out = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target $farLine } | ForEach-Object { \"$_\".Trim() })",
                       "does":  "seeds the server root",
                       "class":  "admin",
                       "reason":  "first install, writes outside any stage"

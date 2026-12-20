@@ -24,9 +24,9 @@
        and this harness among them;
     3. build.yml's gate step and scripts\dev\Run-Gate.ps1, which it runs
        (#3114), parsed with the PowerShell parser the runner uses: the
-       script calls Gate-Harnesses.ps1, stops when that fails, takes its
-       share of the cores from the build count Get-MachineBuilds reads from
-       the runner records (run over planted records, #4292), runs what it
+       script calls Gate-Harnesses.ps1, stops when that fails, takes all of
+       the machine's cores up to six, reading no runner record for a count of
+       builds (#9159), runs what it
        returns through Nightly-Harnesses.ps1 (all of it unless a pull
        request's map chose fewer) and fails when that does, and neither
        names a harness itself, since a name there is a second list that
@@ -180,7 +180,7 @@ Yes 'build.yml has a step that runs Run-Gate.ps1 (#3114)' ($null -ne $gate)
 if ($null -eq $gate) { Done }
 $g = Get-Named $gate
 Yes 'the gate step parses' ($g.Errors -eq 0)
-Yes 'it runs its share through Run-Gate.ps1 with a throttle and a budget, its checks into its report (#5295), and fails when that does' ($gate -match "(?m)^\.\\scripts\\dev\\Run-Gate\.ps1 -Shard \`$env:SHARD -Of \`$env:OF -Throttle [1-9]\d* -BudgetSeconds \d+ -Report \(Join-Path \`$env:RUNNER_TEMP 'gate-report\\share\.xml'\)\s*\r?\nexit \`$LASTEXITCODE\s*$")
+Yes 'it runs its share through Run-Gate.ps1 with a throttle and a budget, its checks into its report (#5295), and fails when that does' ($gate -match "(?m)^\.\\scripts\\dev\\Run-Gate\.ps1 -Shard \`$env:SHARD -Of \`$env:OF -Throttle [1-9]\d* -BudgetSeconds \d+ -Report \(Join-Path \`$env:RUNNER_TEMP 'gate-report\\share\.xml'\)( @traced)?\s*\r?\nexit \`$LASTEXITCODE\s*$")
 Yes 'the pick runs Run-Gate.ps1 -Pick before it and fails when that does (#5183)' ([IO.File]::ReadAllText($Workflow) -match "(?m)^          \./scripts/dev/Run-Gate\.ps1 -Pick \(\[int\]\`$env:SHARES\) -LinuxShares \(\[int\]\`$env:LINUX_SHARES\)\r?\n          exit \`$LASTEXITCODE\r?\n")
 Yes ('the step names no harness itself' + $(if ($g.Named.Count) { ' (' + ($g.Named -join ', ') + ')' } else { '' })) ($g.Named.Count -eq 0)
 
@@ -190,7 +190,13 @@ $r = Get-Named $rg
 Yes 'Run-Gate.ps1 parses' ($r.Errors -eq 0)
 Yes 'it takes its list from Gate-Harnesses.ps1' ($rg -match "(?m)^\`$gate = @\(& \(Join-Path \`$Here 'Gate-Harnesses\.ps1'\)\)\s*$")
 Yes 'and stops when that fails, before running any' ($rg -match '(?m)^\$gate = @\(.*\r?\nif \(\$LASTEXITCODE -ne 0\) \{ exit 1 \}')
-Yes 'its share of the cores is the machine''s cores, at most six, read from no runner record (#9098)' ($rg -match '(?m)^\$share = \[Math\]::Min\(6, \[Math\]::Max\(1, \[Environment\]::ProcessorCount\)\)\s*$' -and $rg -notmatch 'Get-MachineBuilds' -and $rg -notmatch '-runners\.json')
+# Every build runs alone on its machine: One's pull request runners, whose
+# offBox lists counted the builds sharing its cores (#3860, #4292), went with
+# its runner drive (#9098), and the count with them (#9159).
+Yes 'its share of the cores is all of the machine''s, up to six' ($rg -match '(?m)^\$share = \[Math\]::Min\(6, \[Math\]::Max\(1, \[Environment\]::ProcessorCount\)\)\s*$')
+$fnAst = [System.Management.Automation.Language.Parser]::ParseInput($rg, [ref]$null, [ref]$null).Find({
+    param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-MachineBuilds' }, $true)
+Yes '  and Run-Gate.ps1 reads no runner record for a count of builds (no Get-MachineBuilds, no -runners.json)' ($null -eq $fnAst -and $rg -notmatch 'runners\.json')
 Yes 'it runs what it chose through Nightly-Harnesses.ps1, the whole gate unless a pull request''s map chose fewer (#3114)' (
     $rg -match '(?m)^\$run = \$gate\s*$' -and $rg -match "(?m)^\s+\`$with = @\{ Only = \(\`$run -join ' '\); Throttle = \`$Throttle; Share = \`$share; BudgetSeconds = \`$BudgetSeconds \}\s*$" -and
     $rg -match "(?m)^\s+& \(Join-Path \`$Here 'Nightly-Harnesses\.ps1'\) @with\s*\r?\n\s+\`$code = \`$LASTEXITCODE\s*$")

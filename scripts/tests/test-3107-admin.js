@@ -20,9 +20,8 @@
 //      ten minutes at most;
 //   3. the records' rules and the plan for one record, the cases #2994's
 //      test held Set-BuildRunners.ps1 to: a listed runner without the label
-//      gets it, a VPS runner the record does not list, or any runner not
-//      named thornswood-vps[-<n>], loses it (an offBox list gives none of
-//      them the label since #9098), a right one is left alone, a listed runner GitHub does not
+//      gets it, a VPS runner the record does not list or a runner the box
+//      does not number (One's, #9159) loses it, a right one is left alone, a listed runner GitHub does not
 //      have is named, and a record whose runners GitHub has none of, one
 //      that names a label every runner carries, lists no runners, or names a
 //      label another record names, stops; and a label of our own that no
@@ -215,16 +214,15 @@ const p = admin.planLabels(rec4, mixed);
 const did = (name) => (p.changes.find(c => c.name === name) || {}).do;
 yes('a listed runner without the label gets it', did('thornswood-vps-2') === 'put on');
 yes('a VPS runner the record does not list loses it', did('thornswood-vps-5') === 'take off');
-yes('  and so does a runner that is not a box runner, which never takes box jobs', did('thornswood-pr-one') === 'take off');
+yes('  and so does a runner the box does not number, which never takes box jobs', did('thornswood-pr-one') === 'take off');
 yes('a runner that is right is left alone', !did('thornswood-vps') && !did('thornswood-vps-3') && p.changes.length === 3);
 yes('a listed runner GitHub does not have is named', p.lines.some(l => /runner 4 is in records\/build-runners\.json but not registered/.test(l)));
 yes('  and nothing is refused', p.refuse === '');
-// One's off-box runners went with #9098: a record's offBox list, should one
-// be left, gives no runner the label and names nothing.
-const recOne = Object.assign({}, rec4, { offBox: ['thornswood-pr-one', 'thornswood-pr-one-5'] });
-const pOne = admin.planLabels(recOne, mixed);
-yes('an offBox list in a record gives no runner the label (#9098)', (pOne.changes.find(c => c.name === 'thornswood-pr-one') || {}).do === 'take off' && !pOne.lines.some(l => /off-box/.test(l)));
-yes('  and the admin service reads no offBox list', !/offBox/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'admin', 'admin.js'), 'utf8')));
+// One's runners and the offBox list that named them went with One's runner
+// drive (#9098, #9159): a record that still says offBox keeps no label on one.
+const pOne = admin.planLabels(Object.assign({}, rec4, { offBox: ['thornswood-pr-one'] }), mixed);
+yes('a runner the box does not number loses the label, whatever a record still says of it',
+  (pOne.changes.find(c => c.name === 'thornswood-pr-one') || {}).do === 'take off' && !pOne.lines.some(l => /thornswood-pr-one/.test(l)));
 yes('a record whose runners GitHub has none of is refused', /never comes/.test(admin.planLabels({ file: 'r', label: 'thornswood-build', runners: [9] }, mixed).refuse));
 yes('runner numbers: thornswood-vps is 1, thornswood-vps-<n> is n, anything else none',
   admin.runnerNumber('thornswood-vps') === 1 && admin.runnerNumber('thornswood-vps-7') === 7 && admin.runnerNumber('thornswood-pr-one') === 0 && admin.runnerNumber('thornswood-vps-x') === 0);

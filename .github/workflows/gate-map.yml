@@ -111,7 +111,6 @@ on:
       - '*/tests/*.py'
       - '*/tests/*.c'
       - '!*/tests/test-*'
-      - 'records/*-runners.json'
       - .gitattributes
       - .gitmodules
   pull_request:
@@ -309,10 +308,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The traced commit, and its tree, which the map is measured from.
+      # The traced commit, and its tree, which the map is measured from; and
+      # its history, from which Harness-Home.js tells which harnesses in
+      # tests/ are new (#6107). Every commit and tree, no old file contents.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -387,6 +390,19 @@ jobs:
           path: ${{ runner.temp }}/gate-map
           retention-days: 3
           if-no-files-found: error
+
+      # A harness added to tests/ that reads only one product, by this map,
+      # belongs in that product's tests folder (#6107). Only the map says what
+      # a harness reads, and a pull request's new harness is in no map until
+      # main's trace runs it, so it is held here, after the map is kept: a
+      # harness in the wrong place makes this run red and never costs the map.
+      - name: Hold new harnesses in tests/ to their product's tests folder
+        shell: pwsh
+        run: |
+          $map = Join-Path $env:RUNNER_TEMP 'gate-map'
+          $l = Get-Content -Raw -LiteralPath (Join-Path $map 'latest.json') | ConvertFrom-Json
+          node scripts/dev/Harness-Home.js (Join-Path $map ([string]$l.key + '.map.json'))
+          exit $LASTEXITCODE
 
   # The whole gate on Linux, beside the trace (#5293). Nothing is traced: it
   # only says which harnesses passed and what each said, for the job below.

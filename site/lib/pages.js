@@ -57,10 +57,13 @@ const DOCS = {
    every staff role may. The other two stay 'admin': the play sessions and
    the report inbox. The hold economy is 'staff' (#3164, Patrick, 22 Oct:
    staff's hold economy view is a staff page on the hub). So is the gold
-   and trade log (#6270): staff find who moved gold to whom. */
+   and trade log (#6270): staff find who moved gold to whom. And the live
+   page (#9079): who is on, kick, warn, silence, message and announce are
+   every staff role's in the game, so they are on the site; its server log
+   is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
   uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff'
+  ledger: 'staff', live: 'staff'
 };
 
 /* The public front lives at / and needs no password. The working area moved

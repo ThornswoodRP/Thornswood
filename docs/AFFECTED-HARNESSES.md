@@ -11,6 +11,17 @@ trace each, and builds the one map from all their traces
 (`Affected-Harnesses.js join`): on one runner the whole gate, by then about
 1,760 harnesses, no longer fit the job's 2,700 seconds, and every run left
 103 to 585 of them out of the map.
+Since #5961 (7 Dec 2026) the merge queue's passed build keeps a map of its
+tree too. A pull request's pick measures its change from the commit its map
+was traced on, so with only the nightly map every pull request counted hours
+of other people's merges as its own change (PR 8292 changed two site files
+and ran 1,533 of 1,785 harnesses). The queue's pick measures the group's
+change from the newest map, and the harnesses that change reaches, and those
+that always run, run on its Windows shares under the trace; every other
+harness read nothing that changed, so it keeps its entry from that map
+(`Affected-Harnesses.js compose`). A change that reaches the whole gate
+keeps no map in the queue: gate-map.yml traces again after it.
+`Gate-Map.ps1 -Fetch` reads the newer of the two.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -244,7 +255,8 @@ builds in full.
 
 Only a `pull_request` run is narrowed at all. On main, in the merge queue
 and on a run by hand, `Run-Gate.ps1 -Pick` runs the whole gate every time,
-and the map only times it. On a pull request the rules below, from `FORCE`
+and the map only times it, and in the queue and by hand says which
+harnesses run under the trace for the run's own map (#5961). On a pull request the rules below, from `FORCE`
 in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 
 | Path | Why |

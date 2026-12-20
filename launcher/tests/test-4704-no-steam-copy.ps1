@@ -54,7 +54,10 @@ $gate = [regex]::Match($window, '(?s)void Gate\(\)\s*\{(.*?)\n        \}')
 Yes '1. the window''s gate is found' $gate.Success
 Yes '1. Install is on only through InstallPlace.CanInstall, with the Skyrim found and the boxes' (
     $gate.Groups[1].Value -match 'btnGo\.IsEnabled = InstallPlace\.CanInstall\(skyrimPath, InstallAgreements\.AllTicked\(all\)\);')
-Yes '1. and nothing else in the window turns Install on' (@([regex]::Matches($window, 'btnGo\.IsEnabled = true')).Count -eq 0)
+Yes '1. Continue needs a Steam copy and Retry returns to the gate' (
+    $gate.Groups[1].Value -match 'btnGo\.IsEnabled = InstallPlace\.CanInstall\(skyrimPath, true\);' -and
+    $window -match 'else if \(finished && installedRoot == null\) ShowChoices\(\);' -and
+    $window -match 'btnGo\.Content = "Continue";[\s\S]*?Gate\(\);')
 Yes '1. the Skyrim line reads the same fact: no Steam copy is said as no Steam copy, whatever drive a Vortex folder is on' (
     $window.Contains('InstallPlace.SaySkyrim(skyrimPath.Length == 0 ? "" : skyrimDrive, root, out colour)'))
 

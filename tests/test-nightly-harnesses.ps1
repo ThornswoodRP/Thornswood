@@ -46,9 +46,10 @@
     8. -StartLog (#3114) adds a line of JSON as each harness starts, with
        its process id and start time, and as it ends, with its exit code and
        whether it said SKIP, for scripts\dev\Trace-Gate-Here.ps1 to read.
-    9. no runner gives a harness a longer clock: the off-box clock list
-       (#4981) went with One's runners (#9098), so a harness keeps its own
-       clock on every runner.
+    9. no runner gets a longer clock for its name: the off-box clock One's
+       runners had (#4981) went with them (#9098, #9159), so a harness on a
+       runner still called thornswood-pr-* keeps 300 s like everywhere else,
+       and the script keeps no list of heavy harnesses for it.
    10. no pwsh it starts rewrites PowerShell's shared start-up profile
        (#5752): it sets DOTNET_MultiCoreJitNoProfileGather=1 before any
        harness starts, and a pwsh started with that reads the profile but
@@ -364,10 +365,9 @@ try {
         (@($byName['test-2-skip.js'].skips) -join '|') -eq 'SKIP  not here|NOT RUN  that either' -and @($byName['test-1-ok.js'].skips).Count -eq 0)
     Yes '  and how many lines it began with PASS or ok' ($ends.Count -eq 3 -and $byName['test-1-ok.js'].passes -eq 1 -and $byName['test-2-skip.js'].passes -eq 1 -and $byName['test-3-red.ps1'].passes -eq 0)
 
-    # ---- 9. no longer clock off the box (#9098) ------------------------------
-    # One's off-box runners gave a few heavy harnesses a 600 s clock (#4981);
-    # they went with One's runner drive, and so did the list. A runner of any
-    # name keeps each harness's own clock: with 400 s, a 300 s clock fits.
+    # ---- 9. no longer clock off the box (#4981, #9159) ------------------
+    # The budget proves the clock: with 400 s, a 600 s clock does not fit
+    # and the harness is not started, where a 300 s one does and runs.
     $hv = Join-Path $work 'heavy'
     Put (Join-Path $hv 'tests\test-2914-nexus-scripts.ps1') "Write-Host 'PASS  stand-in'`nexit 0`n"
     $runnerWas = $env:RUNNER_NAME
@@ -376,13 +376,13 @@ try {
             $env:RUNNER_NAME = $name
             $where = $(if ($name) { $name } else { 'no runner' })
             $r = Run $hv @('-Only', 'test-2914-nexus-scripts.ps1', '-BudgetSeconds', '400')
-            Yes "on $where test-2914-nexus-scripts.ps1 keeps 300 s: it fits in 400 s, runs and passes, and nothing says longer (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-2914-nexus-scripts.ps1' -and $r.Said -notmatch 'longer clock' -and $r.Said -notmatch 'off the box')
+            Yes "on $where the once heavy harness keeps 300 s: it fits in 400 s, runs and passes, and nothing says off the box (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-2914-nexus-scripts.ps1' -and $r.Said -notmatch 'longer clock' -and $r.Said -notmatch 'off the box')
         }
     } finally {
         if ($null -eq $runnerWas) { Remove-Item Env:\RUNNER_NAME -ErrorAction SilentlyContinue } else { $env:RUNNER_NAME = $runnerWas }
     }
     $src = [IO.File]::ReadAllText($script)
-    Yes 'Nightly-Harnesses.ps1 keeps no off-box clock list and reads no runner name (#9098)' ($src -cnotmatch 'OFF_BOX_CLOCK|RUNNER_NAME')
+    Yes '  and Nightly-Harnesses.ps1 keeps no off-box list and reads no runner name for a clock' ($src -notmatch 'OFF_BOX_CLOCK' -and $src -notmatch 'RUNNER_NAME')
 
     # 10. The start-up profile (#5752).
     $src = [IO.File]::ReadAllText($script)

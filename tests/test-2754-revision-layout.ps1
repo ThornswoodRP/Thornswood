@@ -1,7 +1,27 @@
 <#
   test-2754-revision-layout.ps1
 
+  NIGHTLY CLOCK: 450 seconds. Hosted Windows runs reached 300 seconds while
+  the last serial revision cases were still running (254.9 processor seconds
+  and 627 processes on a fully occupied four-core gate). Keep all cases and
+  their existing checks, with a bounded clock for the complete harness.
+
       pwsh -NoProfile -File .\tests\test-2754-revision-layout.ps1
+
+  ONE BUILD OF THE LAYOUT'S C# (#8976). Every case runs Install-NexusRevision.ps1
+  whole, in a pwsh of its own, about 75 runs since #8541 gave each of its stops
+  a case. Each run that got past its checks compiled NexusLayout.cs,
+  WabbajackModlist.cs and XxHash64.cs again with Add-Type, about 2.2 s a run in
+  about 45 runs (measured 13 Dec 2026), and on a gate share four to six at once
+  on 4 busy cores the harness was killed at 300.5 s (run 49171574316). So the
+  three files are built once here, with the same Add-Type of pwsh, into this
+  run's own temp folder, and each run goes through run-layout.ps1 (written
+  below), which serves that one request, those three files exactly, from the
+  build and passes every other Add-Type to the real one. Every run still does
+  every step of the script; a row at the end holds that each run that asked
+  for the three files got the build and none compiled them again. The gate
+  runs on GitHub's own runners, a fresh machine a share, so the build is
+  this run's alone.
 
   Install-NexusRevision.ps1 (#2754) against the stand-in Nexus on this
   machine's loopback address (tests\fixtures\nexus-standin.js), with a small
@@ -71,6 +91,13 @@
        beside the record, a row for every placed compiled script, a dinput
        mod's Data\Scripts too, with its file id and sha256, and nothing of
        the script itself.
+   11. (#8542) node ending non-zero for Read-PexCalls.js --read or --record,
+       or Check-SkyUIMenus.js --holding, stops the run with no record; with
+       a node on PATH ahead of the real one that ends 3 for the switch asked.
+       -KeepPlugins end to end: every placed plugin, and what SkyUI's menu
+       check reads, kept as files.txt names it. Mod Organizer 2 from GitHub,
+       which the stand-in answers for: an error, or bytes that are not the
+       pin, stops the run with nothing left in the cache.
 
   OFF WINDOWS (#2969) every run writes only the record (-Record), because a
   game folder is laid out on Windows, and the same layout is held through
@@ -108,6 +135,16 @@ function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2754-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 function Done {
+    # The one build (#8976): once any run got past the script's checks, each
+    # that asked for the three layout files got the build, and none compiled
+    # them again (a changed list in the script would, and is named here).
+    if ($env:TS2754_LAYOUT_LOG) {
+        $loads = @(if (Test-Path -LiteralPath $env:TS2754_LAYOUT_LOG) { [IO.File]::ReadAllLines($env:TS2754_LAYOUT_LOG) | Where-Object { $_ } })
+        $again = @($loads | Where-Object { $_ -ne 'served' })
+        Yes ('every run that asked for the layout''s three C# files got the one build (' + @($loads | Where-Object { $_ -eq 'served' }).Count + ' runs), and none compiled them again') ($loads.Count -gt 0 -and $again.Count -eq 0)
+        foreach ($x in $again) { Write-Host ('      ' + $x) }
+        $env:TS2754_LAYOUT_LOG = $null
+    }
     if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
     if (Test-Path -LiteralPath $T) { [IO.Directory]::Delete($T, $true) }
     Write-Host ''
@@ -160,10 +197,73 @@ $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $script:outs = New-Object System.Collections.Generic.List[string]
+
+# ---- one build of the layout's C# (#8976) ---------------------------------------
+# The three files Install-NexusRevision.ps1 hands Add-Type, built once by the
+# Add-Type of a pwsh of its own into this run's temp folder. run-layout.ps1
+# runs the script in its own pwsh with Add-Type shadowed for that one request.
+$layoutFiles = @((P $repo 'scripts\release\NexusLayout.cs'), (P $repo 'scripts\release\WabbajackModlist.cs'), (P $repo 'launcher\app\XxHash64.cs'))
+$layoutDll = P $T 'layout-build\Thornswood.NexusLayout.dll'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $layoutDll) | Out-Null
+$env:TS2754_LAYOUT_FILES = ($layoutFiles -join '|')
+$env:TS2754_LAYOUT_DLL = $layoutDll
+$env:TS2754_LAYOUT_LOG = P $T 'layout-build\loads.txt'
+$env:TS2754_SCRIPT = $script_
+$bp = New-Object Diagnostics.ProcessStartInfo
+$bp.FileName = $pwsh
+foreach ($a in @('-NoProfile', '-Command', 'Add-Type -LiteralPath ($env:TS2754_LAYOUT_FILES -split ''\|'') -OutputAssembly $env:TS2754_LAYOUT_DLL -OutputType Library')) { [void]$bp.ArgumentList.Add($a) }
+$bp.UseShellExecute = $false; $bp.CreateNoWindow = $true; $bp.RedirectStandardOutput = $true; $bp.RedirectStandardError = $true
+$bpr = [Diagnostics.Process]::Start($bp)
+$bpe = $bpr.StandardError.ReadToEndAsync(); $bpo = $bpr.StandardOutput.ReadToEnd(); $bpr.WaitForExit()
+Yes 'the layout''s three C# files build once, with the Add-Type of pwsh, into this run''s temp folder' ($bpr.ExitCode -eq 0 -and (Test-Path -LiteralPath $layoutDll))
+if (-not (Test-Path -LiteralPath $layoutDll)) { Write-Host ('      ' + ($bpo + $bpe.Result).Trim()); Done }
+$runLayout = P $T 'run-layout.ps1'
+Put $runLayout @'
+# test-2754's runner for Install-NexusRevision.ps1 (#8976): the script runs
+# whole, with its one Add-Type of the three layout files served from the
+# build the harness made, and every other Add-Type the real one.
+function Get-Ts2754Key([string[]]$paths) { return ((@($paths | ForEach-Object { [IO.Path]::GetFullPath(([string]$_).Replace('\', '/')).Replace('\', '/') }) -join '|').ToLowerInvariant()) }
+$ts2754Want = Get-Ts2754Key ($env:TS2754_LAYOUT_FILES -split '\|')
+$ts2754Ours = @($ts2754Want -split '\|')
+function global:Add-Type {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)][string]$TypeDefinition,
+        [string[]]$LiteralPath, [string[]]$Path, [string[]]$AssemblyName, [string]$Language,
+        [string[]]$ReferencedAssemblies, [string]$Name, [string]$Namespace, [string[]]$MemberDefinition,
+        [string[]]$UsingNamespace, [string]$OutputAssembly, [string]$OutputType, [string[]]$CompilerOptions,
+        [switch]$PassThru, [switch]$IgnoreWarnings)
+    if ($LiteralPath) {
+        $key = Get-Ts2754Key $LiteralPath
+        if ($key -eq $ts2754Want) {
+            [IO.File]::AppendAllText($env:TS2754_LAYOUT_LOG, "served`n")
+            Microsoft.PowerShell.Utility\Add-Type -LiteralPath $env:TS2754_LAYOUT_DLL
+            return
+        }
+        if (@($key -split '\|' | Where-Object { $ts2754Ours -contains $_ }).Count) { [IO.File]::AppendAllText($env:TS2754_LAYOUT_LOG, ('compiled ' + ($LiteralPath -join ', ') + "`n")) }
+    }
+    Microsoft.PowerShell.Utility\Add-Type @PSBoundParameters
+}
+# The command line as the script's own parameters: -Name value, or -Switch.
+$ts2754Splat = @{}
+$ts2754Args = @($args)
+for ($i = 0; $i -lt $ts2754Args.Count; $i++) {
+    $n = [string]$ts2754Args[$i]
+    if (-not $n.StartsWith('-')) { [Console]::Error.WriteLine('run-layout.ps1: ' + $n + ' is not a parameter name'); exit 2 }
+    if ($i + 1 -lt $ts2754Args.Count -and -not ([string]$ts2754Args[$i + 1]).StartsWith('-')) { $ts2754Splat[$n.Substring(1)] = [string]$ts2754Args[$i + 1]; $i++ }
+    else { $ts2754Splat[$n.Substring(1)] = $true }
+}
+$global:LASTEXITCODE = 0
+# Every way the script ends is an exit (0 done, 1 Die), which sets
+# LASTEXITCODE here; anything it throws ends the run with 1, as pwsh -File does.
+try { & $env:TS2754_SCRIPT @ts2754Splat }
+catch { [Console]::Error.WriteLine(($_ | Out-String)); exit 1 }
+exit $LASTEXITCODE
+'@
 function Run([string[]]$arguments) {
     $p = New-Object Diagnostics.ProcessStartInfo
     $p.FileName = $pwsh
-    foreach ($a in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script_) + $arguments + @('-NoPause')) { [void]$p.ArgumentList.Add($a) }
+    foreach ($a in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runLayout) + $arguments + @('-NoPause')) { [void]$p.ArgumentList.Add($a) }
     $p.UseShellExecute = $false; $p.CreateNoWindow = $true; $p.RedirectStandardOutput = $true; $p.RedirectStandardError = $true
     $pr = [Diagnostics.Process]::Start($p)
     $e = $pr.StandardError.ReadToEndAsync()
@@ -770,7 +870,7 @@ YesR 'a record written before layout.json carried the rules is refused, and says
 # ---- 9: the modlist (#6244) ---------------------------------------------------------
 # -Modlist writes the record's revision as a Wabbajack modlist. Mod Organizer 2
 # is a made-up 7z here, put in the cache with a record of its own that pins it,
-# so nothing is fetched from GitHub.
+# so nothing is fetched (part 11 has the stand-in answer for GitHub).
 # The writer with the launcher's XxHash64, by the compiler the build runs.
 [void](Add-LauncherType -File @((P $repo 'scripts\release\WabbajackModlist.cs'), (P $repo 'launcher\app\XxHash64.cs')))
 Yes 'xxHash64 names "abc" as Wabbajack does (mQl3rfUsvEQ=)' ([Thornswood.XxHash64]::Base64([Thornswood.XxHash64]::OfBytes([Text.Encoding]::ASCII.GetBytes('abc'))) -eq 'mQl3rfUsvEQ=')
@@ -867,6 +967,73 @@ $sc = if (Test-Path -LiteralPath (P $scRec 'scripts.json')) { [IO.File]::ReadAll
 $dp = if ($sc) { @($sc.scripts | Where-Object { $_.path -eq 'Data\Scripts\delta.pex' }) } else { @() }
 Yes 'Delta''s Data\Scripts\delta.pex, from a dinput mod, is a row with its file id, sha256 and why it would not read' ($dp.Count -eq 1 -and $dp[0].fileId -eq 900004 -and $dp[0].mod -eq 'Delta' -and $dp[0].sha256 -eq (Sha (P $T 'src\Delta\delta_1\Data\Scripts\delta.pex')) -and $dp[0].error -match 'not a compiled Papyrus script')
 Yes '  and nothing of the script is in the record' ($null -ne $sc -and -not ([IO.File]::ReadAllText((P $scRec 'scripts.json'))).Contains('"script"'))
+
+# ---- 11: node or GitHub ending badly (#8542) -------------------------------------
+# A node on PATH ahead of the real one, which ends 3 when the switch the script
+# names is the one asked to fail, and otherwise runs the real node. Each stop
+# that reads what node said must stop the run, with nothing left in the record.
+$shimDir = P $T 'node-shim'
+New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
+Put (P $shimDir 'node.ps1') ("if (`$args.Count -ge 2 -and [string]`$args[1] -eq `$env:TS_8542_NODE_FAIL) { 'stopped on purpose'; exit 3 }`n& '" + $node.Source.Replace("'", "''") + "' @args`nexit `$LASTEXITCODE`n")
+function NodeFails([string]$switch, [string[]]$arguments) {
+    $path = $env:PATH
+    try {
+        $env:PATH = $shimDir + [IO.Path]::PathSeparator + $path
+        $env:TS_8542_NODE_FAIL = $switch
+        return (Run $arguments)
+    }
+    finally { $env:PATH = $path; $env:TS_8542_NODE_FAIL = $null }
+}
+$nf = P $T 'nf-read'
+$r = NodeFails '--read' @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-Scripts')
+YesR 'Read-PexCalls.js --read ending 3 stops the run, naming the mod, and writes no record' ($r.Code -eq 1 -and $r.Out -match 'Delta \(mod 104, file 900004\): Read-PexCalls\.js --read ended 3 \(stopped on purpose\), so what its scripts call is not known' -and -not (Test-Path -LiteralPath (P $nf 'files.txt'))) $r
+$nf = P $T 'nf-record'
+$r = NodeFails '--record' @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-Scripts')
+YesR 'Read-PexCalls.js --record ending 3 stops the run, and no scripts.json is written' ($r.Code -eq 1 -and $r.Out -match 'Read-PexCalls\.js --record ended 3: stopped on purpose' -and -not (Test-Path -LiteralPath (P $nf 'scripts.json'))) $r
+
+# -KeepPlugins end to end: Pi brings an archive and a menu SkyUI's check reads.
+# Pi.bsa is not a real archive, so the check cannot say what it holds and it is
+# kept. Every plugin and menu file kept is the copy files.txt names.
+$arc['pi'] = Zip 'Pi' @{ 'Pi.bsa' = 'not a real archive'; 'Interface\pi.swf' = 'pi menu' }
+$ids['pi'] = 900012
+$serve['900012'] = @{ path = $arc['pi']; name = 'Pi.zip' }
+Control @{ serve = $serve }
+$colKeep = P $T 'col-keep'
+Write-Col $colKeep (Collection @($alphaE, $betaE, $gammaE, $deltaE, $epsE, (Entry 'pi' 'Pi' @{})) @($rule))
+New-Item -ItemType Directory -Force -Path (P $colKeep 'patches\Epsilon') | Out-Null
+[IO.File]::WriteAllBytes((P $colKeep 'patches\Epsilon\Eps.esp.diff'), $patch)
+$kp = P $T 'keep-record'
+$r = Run @('-CollectionArchive', $colKeep, '-Revision', '5', '-Cache', $cache, '-Record', $kp, '-KeepPlugins')
+YesR 'the record with -KeepPlugins runs to the end and says what it kept' ($r.Code -eq 0 -and $r.Out -match 'and 5 plugins, the copies the layout places' -and $r.Out -match 'and 2 files SkyUI''s menu check reads') $r
+$listed = @{}
+if (Test-Path -LiteralPath (P $kp 'files.txt')) { foreach ($l in [IO.File]::ReadAllLines((P $kp 'files.txt'))) { $c = $l.Split("`t"); if ($c.Count -eq 4) { $listed[$c[3]] = $c[0] } } }
+function Kept([string]$dir, [string]$rel) { $f = P $dir $rel; return ((Test-Path -LiteralPath $f -PathType Leaf) -and $listed.ContainsKey('Data\' + $rel) -and (Sha $f) -eq $listed['Data\' + $rel]) }
+$plKept = @(if (Test-Path -LiteralPath (P $kp 'plugins')) { Get-ChildItem -LiteralPath (P $kp 'plugins') -File | ForEach-Object { $_.Name } | Sort-Object })
+Yes ('the plugins folder holds each placed plugin: ' + ($plKept -join ' ')) (($plKept -join ' ') -eq 'Alpha.esp Beta.esp Eps.esp Gamma.esp Zeta.esp')
+Yes '  each the copy files.txt names, Eps.esp patched and Gamma.esp the FOMOD''s choice' (@($plKept | Where-Object { -not (Kept (P $kp 'plugins') $_) }).Count -eq 0 -and $plKept.Count -eq 5)
+Yes 'the menus folder holds Pi.bsa and Interface\pi.swf at their paths, each the copy files.txt names' ((Kept (P $kp 'menus\Data') 'Pi.bsa') -and (Kept (P $kp 'menus\Data') 'Interface\pi.swf'))
+$nf = P $T 'nf-holding'
+$r = NodeFails '--holding' @('-CollectionArchive', $colKeep, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-KeepPlugins')
+YesR 'Check-SkyUIMenus.js --holding ending 3 stops the run, naming the mod, and writes no record' ($r.Code -eq 1 -and $r.Out -match 'Pi \(mod 112, file 900012\): Check-SkyUIMenus\.js --holding ended 3, so which of its archives SkyUI''s menu check reads is not known' -and -not (Test-Path -LiteralPath (P $nf 'files.txt'))) $r
+
+# Mod Organizer 2 from GitHub, which the stand-in answers for: an error, and
+# bytes that are not the pin, each stop the run and leave nothing in the cache;
+# the pinned bytes are kept and used.
+$moName2 = 'Mod.Organizer-9.9.8.7z'
+$moPath2 = '/ModOrganizer2/modorganizer/releases/download/v9.9.8/' + $moName2
+$moUrl2 = 'https://github.com' + $moPath2
+$moFile2 = P $cache ('mo2\' + $moName2)
+Put $moRec ([ordered]@{ version = '9.9.8'; url = $moUrl2; name = $moName2; size = (Get-Item -LiteralPath $moFile).Length; sha256 = (Sha $moFile) } | ConvertTo-Json)
+Control @{ github = @{ $moPath2 = @{ status = 404 } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-404'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'GitHub answering 404 for Mod Organizer 2 stops the run, naming the address' ($r.Code -eq 1 -and $r.Out.Contains('GitHub answered 404 for ' + $moUrl2 + '.') -and -not (Test-Path -LiteralPath $moFile2) -and -not (Test-Path -LiteralPath (P $T 'wj-404\thornswood.wabbajack'))) $r
+Control @{ github = @{ $moPath2 = @{ path = $arc['alpha'] } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-other'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'a download that is not the pinned Mod Organizer 2 stops the run and is deleted' ($r.Code -eq 1 -and $r.Out.Contains('The download of ' + $moUrl2 + ' is not the Mod Organizer 2 ') -and $r.Out -match 'It was deleted\.' -and -not (Test-Path -LiteralPath $moFile2) -and -not (Test-Path -LiteralPath (P $T 'wj-other\thornswood.wabbajack'))) $r
+Control @{ github = @{ $moPath2 = @{ path = $moFile } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-got'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'the pinned Mod Organizer 2, downloaded, is kept in the cache and the modlist is written' ($r.Code -eq 0 -and (Test-Path -LiteralPath $moFile2) -and (Sha $moFile2) -eq (Sha $moFile) -and (Test-Path -LiteralPath (P $T 'wj-got\thornswood.wabbajack'))) $r
+Control @{ github = @{} }
 
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)

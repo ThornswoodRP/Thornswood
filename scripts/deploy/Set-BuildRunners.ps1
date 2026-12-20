@@ -30,11 +30,13 @@
 
   A record is { "label": ..., "runners": [1, 2] }: the runners it lists
   (thornswood-vps is 1, thornswood-vps-<n> is n) carry the label and no other
-  runner does (One's off-box runners went with #9098). Changing one is a pull request to the
-  record; once it merges, the Desk runs this script and GitHub matches it a
-  minute later. -Check says only what differs. The workflow it starts is in
-  the private ops repository, where the runners are registered (#4013), so a
-  push here cannot start it by itself.
+  runner does. One's pull request build runners, which a record's offBox
+  named (26 Oct 2026, #4010), went with its runner drive (#9098, #9159), and
+  a runner the box does not number carries no record's label. Changing one
+  is a pull request to the record; once it merges, the Desk runs this script
+  and GitHub matches it a minute later. -Check says only what differs. The
+  workflow it starts is in the private ops repository, where the runners are
+  registered (#4013), so a push here cannot start it by itself.
 
   NO BUILD LABEL (#7528). From 21 Oct 2026 the heavy jobs asked for a
   second label, thornswood-build, which records\build-runners.json put on

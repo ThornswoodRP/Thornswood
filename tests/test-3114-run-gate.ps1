@@ -163,7 +163,7 @@ exit 0
     $r = Invoke-Gate 'pull_request'
     Yes ('a pull request runs what its change reaches and what always runs (' + $(if ($r.Asked) { $r.Asked.Only } else { 'nothing' }) + ')') ($r.Code -eq 0 -and $r.Asked -and $r.Asked.Only -eq 'test-a.js test-c.js')
     Yes '  with the throttle, the share and the budget' ($r.Asked -and $r.Asked.Throttle -eq 6 -and $r.Asked.Budget -eq 1800 -and $r.Asked.Share -ge 1)
-    Yes '  says which map, and why each one runs' ($r.Text -match ('main ' + $base.Substring(0, 8)) -and $r.Text -match 'the handed-on map, standing in' -and $r.Text -match 'runs test-a\.js: reads a\.txt' -and $r.Text -match 'runs test-c\.js: always' -and $r.Text -match '2 of 3 gate harnesses')
+    Yes '  says which map, and why each one runs' ($r.Text -match ('The traced map: ' + $base.Substring(0, 8)) -and $r.Text -match 'the handed-on map, standing in' -and $r.Text -match 'runs test-a\.js: reads a\.txt' -and $r.Text -match 'runs test-c\.js: always' -and $r.Text -match '2 of 3 gate harnesses')
     Yes '  and does not say whole, so it keeps no note' (-not $r.Whole)
     Yes '  having fetched the map into the runner''s temp folder, never read the runner''s own gate-map (#5338)' ((Test-Path -LiteralPath (Join-Path (Join-Path $temp 'gate-map-fetched') 'latest.json')) -and $r.Text -notmatch 'names no commit')
     Yes '  having asked Gate-Map.ps1 with the job''s token' ((Test-Path -LiteralPath $tokenFile) -and [IO.File]::ReadAllText($tokenFile) -eq 't0ken')
@@ -183,7 +183,7 @@ exit 0
     $null = GitOk -C $sr commit -q -am 'change a'
     $env:STUB_MAP = ''
     $r = Invoke-Gate 'pull_request' 'github-hosted'
-    Yes 'with no map on GitHub it runs the whole gate and says whole, and why' ($r.Asked -and $r.Asked.Only -eq 'test-a.js test-b.js test-c.js' -and $r.Whole -and $r.Text -match 'The whole gate runs: main''s nightly gate map could not be fetched')
+    Yes 'with no map on GitHub it runs the whole gate and says whole, and why' ($r.Asked -and $r.Asked.Only -eq 'test-a.js test-b.js test-c.js' -and $r.Whole -and $r.Text -match 'The whole gate runs: main''s gate map could not be fetched')
     $nocommit = Join-Path $scratch 'nocommit'
     $null = New-Item -ItemType Directory -Path $nocommit
     Set-Content -LiteralPath (Join-Path $nocommit 'latest.json') -Value '{"key":"nothing","commit":"x"}'
@@ -311,6 +311,27 @@ exit 0
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
     Yes '  with no Linux shares asked for, everything runs on Windows' ($p -and [int]$p.of -eq 2 -and [int]$p.linux.of -eq 0 -and $r.Outputs -match '(?m)^linux_shares=\[\]\s*$')
+    Yes '  and a pull request''s pick traces nothing (#5961)' ($r.Outputs -match '(?m)^trace=false\s*$')
+
+    # #5961: the merge queue's pick runs every harness its change reaches,
+    # and every one that always runs, on a Windows share under the trace,
+    # whatever the platforms file says, for its tree's map; the rest keep
+    # their places, and it hands on the map it read for the job "map".
+    $winOf = { param($p) @(foreach ($x in @($p.shares)) { foreach ($n in @($x)) { [string]$n } }) | Sort-Object }
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes ('the queue''s pick runs the whole gate, what its change reaches on Windows for the trace (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and $p.whole -and
+        ((& $winOf $p) -join ' ') -eq 'test-a.js test-c.js' -and [int]$p.linux.of -eq 1 -and (@(@($p.linux.shares)[0]) -join ' ') -eq 'test-b.js')
+    Yes '  says so, and hands on trace=true and the map it read' ($r.Outputs -match '(?m)^trace=true\s*$' -and $r.Outputs -match ('(?m)^base=' + [regex]::Escape((Join-Path $temp 'gate-map-fetched')) + '\s*$') -and
+        $r.Text -match '2 harnesses run under the trace on the Windows shares for this commit''s map: 2 the change from the map reaches or that always run, and 0 that run on Windows anyway; the other 1 keep')
+    $env:STUB_MAP = ''
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
+    Yes '  with no map to measure from, the queue keeps none and traces nothing' ($r.Code -eq 0 -and $r.Outputs -match '(?m)^trace=false\s*$' -and $r.Outputs -match '(?m)^base=\s*$' -and $r.Text -match 'keeps no map of its own')
+    $r = Invoke-Gate 'workflow_dispatch' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes '  and a run by hand traces the whole gate on Windows, with no map to hand on' ($r.Code -eq 0 -and $p -and ((& $winOf $p) -join ' ') -eq 'test-a.js test-b.js test-c.js' -and
+        $r.Outputs -match '(?m)^trace=true\s*$' -and $r.Outputs -match '(?m)^base=\s*$' -and $r.Text -match 'A run by hand traces the whole gate')
+    $env:STUB_MAP = $plat
     Set-Content -LiteralPath $pfile -Value ('{"format":1,"commit":"' + ('f' * 40) + '","harnesses":{"test-a.js":{"linux":true}}}')
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
@@ -357,7 +378,7 @@ exit 0
     $env:STUB_MAP = ''
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
-    Yes ('with no map the pick is the whole gate by place in the list, saying why (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and $p.whole -and (@(@($p.shares)[0]) -join ' ') -eq 'test-a.js test-c.js' -and (@(@($p.shares)[1]) -join ' ') -eq 'test-b.js' -and $r.Text -match 'The whole gate runs: main''s nightly gate map could not be fetched' -and $r.Text -match 'Split by place in the list')
+    Yes ('with no map the pick is the whole gate by place in the list, saying why (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and $p.whole -and (@(@($p.shares)[0]) -join ' ') -eq 'test-a.js test-c.js' -and (@(@($p.shares)[1]) -join ' ') -eq 'test-b.js' -and $r.Text -match 'The whole gate runs: main''s gate map could not be fetched' -and $r.Text -match 'Split by place in the list')
 
     # ---- 8. the content checks (#5191, stage 4). b.txt stands for what
     # the content build writes and d.txt for one of its inputs; test-b reads
@@ -443,21 +464,26 @@ exit 0
     $env:CONTENT_SAME = ''
     Remove-Item -LiteralPath $mods, (Join-Path $sr 'game') -Recurse -Force
 
-    # ---- this build's share of the cores (#3860): the machine's cores, at
-    # most six. One's five builds took the box's count until 27 Oct 2026, six
-    # cores each of its 22, and ran out of time; then they shared One's cores
-    # by the runner records' offBox count, until #9098 took One's runners
-    # away. No build has gone to the box since 31 Oct (#5119, #7528), so every
-    # build has its machine to itself, whatever a runner record lists.
+    # ---- this build's share of the cores (#3860): all of the machine's, up
+    # to six, for every build runs alone on its machine. One's five builds
+    # shared its 22 cores until 27 Oct 2026 by the count the runner records'
+    # offBox lists gave; those runners went with One's runner drive (#9098),
+    # and their count with them (#9159). No build has gone to the box since
+    # 31 Oct (#5119), so a box runner builds alone too (#7528).
     $pc = [Environment]::ProcessorCount
     $want = [int][Math]::Min(6, [Math]::Max(1, $pc))
-    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3"]}'
-    foreach ($w in @(@('thornswood-vps-2', 'BOX', 'self-hosted'), @('thornswood-pr-one-3', 'ONE', 'self-hosted'), @('GitHub Actions 7', 'GH', 'github-hosted'))) {
-        $env:RUNNER_NAME = $w[0]; $env:COMPUTERNAME = $w[1]
-        $r = Invoke-Gate 'workflow_dispatch' $w[2]
-        Yes ("on {0}, a build has the cores to itself, at most six ({1} of {2}), whatever a record lists" -f $w[0], $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq $want -and $r.Text -match 'One build at once on this machine')
-    }
-    Remove-Item -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json')
+    $env:RUNNER_NAME = 'thornswood-vps-2'; $env:COMPUTERNAME = 'BOX'
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3","thornswood-pr-elsewhere"]}'
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'other-runners.json') -Value '{"label":"y","runners":[1],"offBox":["thornswood-pr-one-3","thornswood-pr-one-4"]}'
+    $r = Invoke-Gate 'workflow_dispatch'
+    Yes ("on the box, a build has the cores to itself, though a record lists two box runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq $want -and $r.Text -match '1 build at once on this machine')
+    $env:RUNNER_NAME = 'thornswood-pr-one-3'; $env:COMPUTERNAME = 'ONE'
+    $r = Invoke-Gate 'workflow_dispatch'
+    Yes ("  and so does a runner an old record's offBox list still names, which no longer counts builds ({0})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' })) ($r.Asked -and $r.Asked.Share -eq $want -and $r.Text -match '1 build at once on this machine')
+    $env:RUNNER_NAME = 'GitHub Actions 7'; $env:COMPUTERNAME = 'HOSTED'
+    $r = Invoke-Gate 'workflow_dispatch' 'github-hosted'
+    Yes '  and so does GitHub''s hosted runner' ($r.Asked -and $r.Asked.Share -eq $want)
+    Remove-Item -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json'), (Join-Path (Join-Path $sr 'records') 'other-runners.json')
 } finally {
     Set-Location -LiteralPath $here
     foreach ($n in $keepEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $keepEnv[$n]) }

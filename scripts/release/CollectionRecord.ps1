@@ -70,6 +70,12 @@ if (-not $script:CollectionRecordHere) { $script:CollectionRecordHere = Split-Pa
 # resource pack (records\collection-plugins.json has all six from Data).
 $script:CollectionBaseMasters = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 $script:CollectionGameOwn = @($script:CollectionBaseMasters + '_ResourcePack.esl')
+# And the Skyrim.ccc plugins the servers load, which are game files too
+# (records\creation-plugins.json, docs\LOAD-ORDER-MOVE.md): no collection
+# installs or takes out ccBGSSSE001-Fish.esm.
+if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
+    $script:CollectionGameOwn += @(Read-ThornswoodCreationPlugins (Join-Path $script:CollectionRecordHere '..\..') | ForEach-Object { $_.Name })
+}
 # Thornswood's own plugins: Content goes up from the repository as a mod of
 # the collection, and Last is built on every machine from its recipe.
 $script:CollectionOurs = @('Thornswood-Content.esp', 'Thornswood-Last.esp')
