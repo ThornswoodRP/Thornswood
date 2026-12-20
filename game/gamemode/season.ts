@@ -738,12 +738,21 @@
     }
   };
   /*
-    The spawn hook is this block's alone since #8085 took durability's
-    pre-#1651 record pass out. A failure is logged with the actor and the
-    login goes on, under the sky stored at logout.
+    The spawn hook is this block's since #8085 took durability's pre-#1651
+    record pass out. A session that ended in staff flight is first set down
+    where the flight took off (#8935, the staff tools block), so the sky
+    below is written for where the character will stand. A failure in either
+    is logged with the actor and the login goes on: under the place and the
+    sky stored at logout.
   */
   g.__thornswoodSpawn = g.__thornswoodSpawn || {};
   g.__thornswoodSpawn.loading = function (actorId) {
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      slog('staff tools could not set', Number(actorId).toString(16), 'down where its flight took off:', e1);
+    }
     try { loading(actorId); } catch (e) {
       slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }

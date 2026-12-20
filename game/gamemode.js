@@ -21365,12 +21365,21 @@ log('gamemode loaded:',
     }
   };
   /*
-    The spawn hook is this block's alone since #8085 took durability's
-    pre-#1651 record pass out. A failure is logged with the actor and the
-    login goes on, under the sky stored at logout.
+    The spawn hook is this block's since #8085 took durability's pre-#1651
+    record pass out. A session that ended in staff flight is first set down
+    where the flight took off (#8935, the staff tools block), so the sky
+    below is written for where the character will stand. A failure in either
+    is logged with the actor and the login goes on: under the place and the
+    sky stored at logout.
   */
   g.__thornswoodSpawn = g.__thornswoodSpawn || {};
   g.__thornswoodSpawn.loading = function (actorId) {
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      slog('staff tools could not set', Number(actorId).toString(16), 'down where its flight took off:', e1);
+    }
     try { loading(actorId); } catch (e) {
       slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
@@ -91975,6 +91984,7 @@ function questItemBlocked(baseId) {
   }
   var WORDS = ['/fly', '/phase', '/godmode', '/invisible', '/cleareffects', '/killall'];
   var OWNER = 'thornswoodStaffTools', VISIBLE = 'thornswoodStaffVisible';
+  var TAKEOFF = 'private.thornswoodStaffTakeoff';
   var REACH = 1500, MOST = 40, PHASE = 256;
   var GODMODE_SPEED = 50;
   var active = {}, serial = Number(g.__thornswoodStaffToolsSerial) || 0;
@@ -92014,13 +92024,49 @@ function questItemBlocked(baseId) {
     if (property.lockedJailHere(actor, pid)) { return 'A guard has a cell locked here.'; }
     return '';
   }
-  function publish(actor, row) {
+  /*
+    WHERE A FLIGHT TOOK OFF (#8935). Flight has no collisions, so the place a
+    flight reaches can be inside a floor or a wall: on Main on 13 Dec a
+    character in god mode ended 60 units under Jorrvaskr's floor, quit, and
+    joined again. The server had saved that place and loaded the character
+    into it, under the floor, and it fell out of the world.
+
+    A flight that ends in its owner's game comes down where that game puts
+    the character. A flight that ends with the game gone (a quit, joining
+    again, a server restart) has nobody to come down, so the place it reached
+    is not one the character stands at. The last place the character stood
+    is where the flight took off: saved with the character when flight
+    starts, forgotten when the owner's game ends it, and the place the
+    character loads at when a session ended in the air (loading below).
+  */
+  function takeoff(actor, flying, inGame) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (flying) { if (!saved) { mp.set(actor, TAKEOFF, place(actor)); } return; }
+    if (saved && inGame) { mp.set(actor, TAKEOFF, null); }
+  }
+  function loading(actor) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (!saved) { return; }
+    mp.set(actor, 'locationalData', {cellOrWorldDesc:saved.desc, pos:saved.pos.slice(), rot:saved.rot.slice()});
+    mp.set(actor, TAKEOFF, null);
+    var pid = Number(mp.get(actor, 'profileId')), stuck = g.__thornswoodStuck;
+    if (stuck && stuck.teleported) { stuck.teleported(pid, actor); }
+    log('staff tools: ' + Number(actor).toString(16) + ' left the game in flight; it loads where the flight took off, ' +
+        saved.desc + ' ' + saved.pos.map(Math.round).join(','));
+  }
+  function publish(actor, row, gone) {
     var seq = ++serial; g.__thornswoodStaffToolsSerial = serial;
     row.flight = (row.fly === true || row.godmode === true) && !movementRefusal(row.pid,Number(actor));
+    takeoff(actor, row.flight, !gone);
     var current = pass(row.pid), until = current ? Number(current.x) : 0;
     row.until = until;
     mp.set(actor, OWNER, {fly: row.flight, godmode: row.godmode === true, seq: seq,run:RUN,until:until});
     mp.set(actor, VISIBLE, {invisible: row.invisible === true, seq: seq,run:RUN,until:until});
+  }
+  function inGame(actor, row) {
+    var online = mp.get(0, 'onlinePlayers');
+    return Array.isArray(online) && online.indexOf(Number(actor)) >= 0 &&
+      !!row.life && mp.getActorRuntimeIdentity(Number(actor)) === row.life;
   }
   function revoke(actor, row, why) {
     row.speed = false;
@@ -92032,7 +92078,12 @@ function questItemBlocked(baseId) {
       try { if (needs && needs.godmodeChanged) { needs.godmodeChanged(Number(actor)); } }
       catch (e) { log('staff tools: needs could not redraw after revocation: ' + e); }
     }
-    publish(actor, {});
+    // A session that cannot be read as the owner's game is taken as ended:
+    // the takeoff is kept for the next load, and the revocation goes on.
+    var gone = true;
+    try { gone = !inGame(actor, row); }
+    catch (e) { log('staff tools: could not read whether ' + actor + ' is in its owner\'s game; its takeoff is kept: ' + e); }
+    publish(actor, {}, gone);
     delete active[actor];
     report('/tools-off', row.pid, Number(actor), why);
   }
@@ -92277,7 +92328,7 @@ function questItemBlocked(baseId) {
   if (g.__thornswoodStaffToolsTimer) { clearInterval(g.__thornswoodStaffToolsTimer); }
   g.__thornswoodStaffToolsTimer = setInterval(guard('staffToolAuthority',tick),1000);
   g.__thornswoodStaffTools = {words:WORDS,command:command,tick:tick,ownerScript:ownerScript,visibilityScript:visibilityScript,
-    speedBonus:speedBonus,
+    speedBonus:speedBonus,loading:loading,
     isInvisible:function(actor){var row=active[actor];return !!(row && row.invisible && pass(row.pid) && Number(pass(row.pid).x)>Date.now());},
     shutdown:shutdown};
   g.__thornswoodCommandTools.register('scene-tools',{
