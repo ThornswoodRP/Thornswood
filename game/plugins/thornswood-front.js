@@ -13013,7 +13013,7 @@
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
     'skill-property','skill-guides','online','party','friends','inbox','journal','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;
