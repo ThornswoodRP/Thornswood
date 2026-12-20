@@ -358,6 +358,8 @@ async function who(req, waitMs, staleOk) {
     banned: st.banned,
     inGuild: st.inGuild,
     lookupFailed: st.lookupFailed || '',
+    roles: Array.isArray(st.roles) ? st.roles : [],
+    roleCheckedAt: st.roleCheckedAt || 0,
     id: me.id,
     name: st.name || me.name
   };

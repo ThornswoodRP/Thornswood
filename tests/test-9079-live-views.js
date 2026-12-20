@@ -701,7 +701,7 @@ function ask(method, where, headers, bodyText) {
     // Give, heal and teleport from the page (Patrick, 16 Dec 2026).
     r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'heal', pid: 2002 }));
     yes('C a heal from staff who are not an admin is refused, saying why (' + r.status + ')',
-        r.status === 403 && /only an admin can heal/.test(r.json && r.json.message));
+        r.status === 403 && /administrator or granted progression permission/.test(r.json && r.json.message));
     r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'give', pid: 2002, item: 'iron ingot', count: 0 }));
     yes('C a give with a count out of range is refused in words (' + r.status + ')', r.status === 400 && /1 to 100000/.test(r.json.error));
     r = await ask('POST', '/api/staff/live', asLore, JSON.stringify({ server: 'main', act: 'teleport', pid: 2002, place: 'x'.repeat(121) }));
