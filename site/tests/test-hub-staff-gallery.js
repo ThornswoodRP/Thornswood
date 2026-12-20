@@ -76,7 +76,7 @@ yes('the page gate reads admin as the admin pair and staff as w.dev',
     /LEVEL\[key\] === 'admin' \? !!w\.admin/.test(SERVER) &&
     /LEVEL\[key\] === 'staff' \? !!w\.dev/.test(SERVER));
 yes('the hub api gate lets staff in as well as a member',
-    /if \(!w\.member && !w\.dev\) return sendJson\(res, 401, \{ error: 'sign in first' \}\);/.test(SERVER));
+    /if \(!w\.member && !w\.dev && !\(sharedLive && p === '\/api\/all'\).*sign in first/.test(SERVER));
 yes('the test marks stay a member door under it',
     /if \(!w\.member\) return sendJson\(res, 403, \{ error: 'hub members only' \}\);/.test(SERVER));
 yes('the member lists in /api/all are held back from staff who are not members',
@@ -90,7 +90,7 @@ yes('the uploads door sends a waiting shot through the one staff gate, not a sec
 yes('the hub page knows a staff page from an admin one',
     /if \(S\.level\[k\] === 'staff'\) return !!\(S\.me\.dev \|\| S\.me\.admin\);/.test(HUB));
 yes('and has one answer for who the hub opens for at all',
-    /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev\); \}/.test(HUB));
+    /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
 yes('the home cards are drawn for staff, not for admins alone',
     /if \(inHub\(\)\) \{\s*\n\s*out \+= '<div class="cards">'/.test(HUB));
 yes('the corner says signed in for staff rather than offering them a sign in',
@@ -108,6 +108,7 @@ yes('no em dash in the site the hub page is written with',
 // ---- the scratch site ------------------------------------------------------
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-hub-staff-'));
 const SECRET = crypto.randomBytes(32).toString('hex');
+const BOTKEY = crypto.randomBytes(16).toString('hex');
 const GUILD = '900000000000000000';
 const OWNER_ID = '111111111111111111';
 const LORE_ID = '222222222222222222';
@@ -127,7 +128,7 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
   password: crypto.randomBytes(12).toString('hex'),
   discord: { clientId: 'harness-client', clientSecret: 'harness-secret',
              botToken: 'harness-bot', guildId: GUILD, invite: '' },
-  botKey: crypto.randomBytes(16).toString('hex'),
+  botKey: BOTKEY,
   admins: [],
   secret: SECRET,
   gameCheckPort: 1,
@@ -477,6 +478,53 @@ const asJson = { 'content-type': 'application/json' };
                   JSON.stringify({ name: 'a-shot.png' }));
     yes('a Loremaster ticket can (' + r.status + ')', r.status === 200 && r.json && r.json.removed === 1);
 
+    // The actual keyed game-door reply supplies the role catalogue and age.
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: { profiles: [7000], chars: [{id:7000}] },
+      [LORE_ID]: { profiles: [7002], chars: [{id:7002}] }
+    }));
+    const serverKey = {'x-thornswood-key': BOTKEY, ...asJson};
+    r = await ask('GET', '/api/allowed', {});
+    yes('role catalogue is not public', r.status === 401);
+    r = await ask('GET', '/api/allowed', serverKey);
+    const roles = r.json.staffRoleNames;
+    yes('role catalogue contains configured staff but omits ordinary playtester and patrons', r.status === 200 &&
+      roles.some(x=>x.name === 'Owner' && x.tier === 'admin' && x.council) &&
+      roles.some(x=>x.name === 'Loremaster' && x.tier === 'staff' && !x.council) &&
+      roles.some(x=>x.name === 'Support' && x.tier === 'member') && !roles.some(x=>x.name === 'Playtester'));
+    yes('role evidence time comes from the actual Discord read and is current', r.json.people.some(x=>x.id === LORE_ID &&
+      x.roles.includes('Loremaster') && Number.isSafeInteger(x.roleCheckedAt) && Date.now()-x.roleCheckedAt < 30000));
+    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false}}};
+    const turn = (server, rolePolicy) => ask('POST', (server==='dev'?'/dev':'')+'/api/live', serverKey,
+      JSON.stringify({people:[],done:[],rolePolicy}));
+    r = await turn('main', snapshot);
+    yes('the actual keyed Main snapshot can install policy', r.status === 200);
+    const liveAsk = (server, act, who=LORE_ID) => ask('POST','/api/staff/live',{...asJson,cookie:cookieFor(who,'Staff')},
+      JSON.stringify({server,act,pid:7000,item:'iron ingot',count:1}));
+    r = await liveAsk('main','give');
+    yes('an explicit Main items denial blocks a direct forged site request', r.status===403);
+    r = await liveAsk('dev','give');
+    yes('Main policy does not affect the independent Dev legacy route', r.status===200);
+    r = await liveAsk('main','heal');
+    yes('explicit progression grant allows the site request, subject to game authority', r.status===200);
+    r = await liveAsk('main','give',OWNER_ID);
+    yes('Council retains access', r.status===200);
+    r = await liveAsk('main','give',TESTER_ID);
+    yes('ordinary Playtester never gains staff rights', r.status===403 || r.status===401);
+    r = await ask('GET','/api/staff/records',{cookie:cookieFor(LORE_ID,'Lore')});
+    yes('record denial applies to direct staff records API', r.status===403);
+    r = await ask('GET','/api/ledger?server=main',{cookie:cookieFor(LORE_ID,'Lore')});
+    yes('trade denial applies to Main ledger read', r.status===403);
+    const corrupt = {...snapshot,revision:2,roles:roles.concat([{name:'Playtester',tier:'admin',council:true}])};
+    r = await turn('main',corrupt);
+    r = await liveAsk('main','heal');
+    yes('malformed or escalated policy closes access rather than reviving legacy rights', r.status===403);
+    r = await turn('main',snapshot);
+    r = await liveAsk('main','heal');
+    yes('a valid authoritative heartbeat restores access', r.status===200);
+    r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
+    r = await liveAsk('main','heal');
+    yes('omitted policy after installation is fail-closed', r.status===403);
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }
