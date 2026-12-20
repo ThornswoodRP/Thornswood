@@ -324,10 +324,10 @@
           if (!m.on) hushUntil = 0;
           else if (Number.isFinite(m.remainingMs)) hushUntil = Date.now() + Math.max(0, m.remainingMs);
         }
-        publishMarks(); drawMic(); return;
+        publishSpeaking(); publishMarks(); drawMic(); return;
       }
-      if (m.t === 'pos') { lastWho = m.who || {}; noteRows(lastWho); publishMarks(); drawMic(); return; }
-      if (m.t === 'moved') { applyMoved(lastWho, m); noteRows(m.who || {}, lastWho); publishMarks(); drawMic(); return; }
+      if (m.t === 'pos') { lastWho = m.who || {}; noteRows(lastWho); publishSpeaking(); publishMarks(); drawMic(); return; }
+      if (m.t === 'moved') { applyMoved(lastWho, m); noteRows(m.who || {}, lastWho); publishSpeaking(); publishMarks(); drawMic(); return; }
     };
     n.board(onNet);
   }
@@ -385,7 +385,6 @@
 
   var markSig = '';
   function publishMarks() {
-    publishSpeaking();
     var me = lastWho[cfg.profileId];
     var list = [];
     if (me && me.pos) {
@@ -427,6 +426,7 @@
         cfg.profileId = nextProfile;
       }
       report('config', 'profile ' + cfg.profileId);
+      publishSpeaking();
       publishMarks();
       drawMic();
       connect();

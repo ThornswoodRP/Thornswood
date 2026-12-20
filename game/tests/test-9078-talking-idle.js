@@ -71,8 +71,15 @@ const page = read('game/ui/thornswood-voice.js');
     state.talking = true; delete state.lastWho[7]; publish();
     yes('A7 no row for this person (voice not connected): not speaking', sent.length === 5);
   }
-  const pub = /function publishMarks\(\) \{\n    publishSpeaking\(\);/.test(page);
-  yes('A8 every position tick, move, silence and mute that redraws the marks says it again', pub);
+  // Its own call beside the marks, not inside publishMarks, so the harnesses
+  // that run publishMarks alone (test-2474-heads, test-social) need nothing of it.
+  const rows = (page.match(/noteRows\([^;]*\); publishSpeaking\(\); publishMarks\(\);/g) || []).length;
+  yes('A8 every position tick and move says it again', rows === 2);
+  yes('A8b a silence starting or ending says it again',
+      /noteHush\(m\.profileId, m\.on\);[\s\S]{0,400}?publishSpeaking\(\); publishMarks\(\); drawMic\(\); return;/.test(page));
+  yes('A8c a new profile says it again',
+      /report\('config', 'profile ' \+ cfg\.profileId\);\n      publishSpeaking\(\);/.test(page));
+  yes('A8d publishMarks itself is the marks alone', !/function publishMarks\(\) \{\n    publishSpeaking/.test(page));
   yes('A9 the key and the lock reaching the page say it again',
       /talking = v;\n      publishSpeaking\(\);/.test(page));
 }

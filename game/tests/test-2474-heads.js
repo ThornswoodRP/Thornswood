@@ -296,9 +296,7 @@ function constLine(src, name) {
   if (pub) {
     const sent = [];
     const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
-      // publishSpeaking is the talking idle's (#9078), not the marks':
-      // test-9078-talking-idle.js holds it.
-      'var markSig = "";\nfunction publishSpeaking() { }\n' + pub[0] + '\nreturn publishMarks;');
+      'var markSig = "";\n' + pub[0] + '\nreturn publishMarks;');
     const who = {
       1: { pos: [0, 0, 0], cell: 'c', actor: 0xff000001 },
       2: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000002, talk: 1, mode: 'local' },
