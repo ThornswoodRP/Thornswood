@@ -101,7 +101,7 @@ const desc = typeof v === 'number' ? (v & 0xFFFFFF).toString(16) + ':Thornswood-
 const row = (recipes.recipes || {})[desc];
 yes('T1 the recipe table has the horn as an advanced Woodwright\'s recipe at the woodworking bench, making the Nord War Horn',
     !!row && row.editorId === 'ThornswoodRecipeInstrumentHorn' && row.out === '200b6:Skyrim.esm' && row.makes === 1 &&
-    row.benchName === 'ThornswoodCraftingWoodworking' && row.owner === 'Woodworker' && row.half === 'Woodwright' &&
+    row.benchName === 'ThornswoodCraftingWoodworking' && row.owner === 'Carpenter' && row.half === 'Woodwright' &&
     row.rank === 'advanced' && row.book !== 'cut' &&
     JSON.stringify(row.inputItems.map((x) => [x.item, x.count]).sort()) ===
       JSON.stringify([['3ad68:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]]));

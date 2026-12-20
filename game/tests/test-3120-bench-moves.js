@@ -63,10 +63,10 @@ while ((m = tradeRe.exec(knob)) !== null) {
   TRADES[m[1]] = { home: m[2], benches: (m[3].match(/'([^']+)'/g) || []).map(function (s) { return s.slice(1, -1); }), only: only };
 }
 yes('K1 Build-RecipeTable.ps1 names each trade\'s home bench and the benches it works at (' + Object.keys(TRADES).join(', ') + ')',
-    ['Smith', 'Tailor', 'Woodworker', 'Enchanter', 'Cook', 'Alchemist'].every(function (t) {
+    ['Smith', 'Tailor', 'Carpenter', 'Enchanter', 'Cook', 'Alchemist'].every(function (t) {
       return TRADES[t] && TRADES[t].benches.indexOf(TRADES[t].home) >= 0;
-    }) && TRADES.Tailor.home === 'MCE_CraftingLoom' && TRADES.Woodworker.home === 'ThornswoodCraftingWoodworking' &&
-    TRADES.Tailor.benches.indexOf('CraftingSmithingForge') < 0 && TRADES.Woodworker.benches.indexOf('CraftingSmithingForge') < 0);
+    }) && TRADES.Tailor.home === 'MCE_CraftingLoom' && TRADES.Carpenter.home === 'ThornswoodCraftingWoodworking' &&
+    TRADES.Tailor.benches.indexOf('CraftingSmithingForge') < 0 && TRADES.Carpenter.benches.indexOf('CraftingSmithingForge') < 0);
 function works(trade, row, at) {
   const t = TRADES[trade];
   if (!t || t.benches.indexOf(at) < 0) { return false; }

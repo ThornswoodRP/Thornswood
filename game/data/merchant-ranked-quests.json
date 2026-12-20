@@ -5,7 +5,7 @@
   "source": "Exact copied public recipe, Gatherer and Miner evidence; explicit pinned admission required.",
   "quests": [
     {
-      "id": "q-whiterun-smith-ebony-seam-account",
+      "id": "q-whiterun-smith-ebony-seam-hafted-account",
       "name": "An ebony seam's account",
       "text": "The Smith needs an ebony and silver parcel for the next furnace run, with a spare pick for the mine. Bring the complete parcel.",
       "kind": "commission",
@@ -110,7 +110,7 @@
                 "count": 1,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "ThornswoodRecipeToolHandle"
@@ -131,21 +131,21 @@
       }
     },
     {
-      "id": "q-whiterun-woodworker-outfitter-reserve",
+      "id": "q-whiterun-carpenter-outfitter-reserve",
       "name": "An outfitter's last reserve",
-      "text": "The Woodworker needs a master fishing pole and a full bundle of ebony arrows for an outfitter's reserve. Bring both parts.",
+      "text": "The Carpenter needs a master fishing pole and a full bundle of ebony arrows for an outfitter's reserve. Bring both parts.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "master"
       },
       "merchant": {
         "reference": "1a681:Skyrim.esm",
         "base": "13b9e:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Whiterun",
         "bookHold": "whiterun"
       },
@@ -155,7 +155,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549e:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "1549a:Thornswood-Content.esp",
@@ -167,9 +167,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -218,7 +218,7 @@
           "count": 24,
           "recipe": {
             "reference": "b651:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "139bf:Skyrim.esm",
@@ -230,9 +230,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -1220,9 +1220,9 @@
       }
     },
     {
-      "id": "q-whiterun-woodworker-first-water-kit",
+      "id": "q-whiterun-carpenter-first-water-kit",
       "name": "A first water kit",
-      "text": "The Woodworker needs a crude fishing pole and a fish trap for a beginner water kit. Bring the finished pieces.",
+      "text": "The Carpenter needs a crude fishing pole and a fish trap for a beginner water kit. Bring the finished pieces.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -1233,7 +1233,7 @@
       "merchant": {
         "reference": "1a681:Skyrim.esm",
         "base": "13b9e:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Whiterun",
         "bookHold": "whiterun"
       },
@@ -1243,7 +1243,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -1255,9 +1255,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -1293,7 +1293,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549f:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1549b:Thornswood-Content.esp",
@@ -1305,9 +1305,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -1351,21 +1351,21 @@
       }
     },
     {
-      "id": "q-whiterun-woodworker-orcish-bow-kit",
+      "id": "q-whiterun-carpenter-orcish-bow-kit",
       "name": "An orcish bow kit",
-      "text": "The Woodworker needs an orcish bow and twenty-four orcish arrows for one complete kit.",
+      "text": "The Carpenter needs an orcish bow and twenty-four orcish arrows for one complete kit.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "1a681:Skyrim.esm",
         "base": "13b9e:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Whiterun",
         "bookHold": "whiterun"
       },
@@ -1375,7 +1375,7 @@
           "count": 1,
           "recipe": {
             "reference": "108cfc:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "1398d:Skyrim.esm",
@@ -1423,7 +1423,7 @@
           "count": 24,
           "recipe": {
             "reference": "b654:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "139bb:Skyrim.esm",
@@ -1435,9 +1435,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -1477,21 +1477,20 @@
       }
     },
     {
-      "id": "q-whiterun-woodworker-briquette-tools",
+      "id": "q-whiterun-carpenter-briquette-tools",
       "name": "Fuel and spare handles",
-      "text": "The Woodworker needs three charcoal briquettes and two spare tool handles. Bring fuel and handles as one parcel.",
+      "text": "The Carpenter needs three charcoal briquettes and two spare tool handles. Bring fuel and handles as one parcel.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "expert"
       },
       "merchant": {
         "reference": "1a681:Skyrim.esm",
         "base": "13b9e:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Whiterun",
         "bookHold": "whiterun"
       },
@@ -1499,28 +1498,13 @@
         {
           "item": "15484:Thornswood-Content.esp",
           "count": 3,
-          "recipe": {
+          "classWork": {
             "reference": "15487:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "expert",
             "out": "15484:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 7,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -1528,8 +1512,8 @@
           "count": 2,
           "recipe": {
             "reference": "15491:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "owner": "Carpenter",
+            "half": "Woodwright",
             "rank": "novice",
             "out": "15490:Thornswood-Content.esp",
             "makes": 1,
@@ -1540,9 +1524,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               }
@@ -3143,21 +3127,21 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-novice-pack",
+      "id": "q-solitude-carpenter-novice-pack",
       "name": "Fish Trap and Splint",
-      "text": "The Woodworker in Haafingar needs a Fish Trap and a Splint for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Haafingar needs a Fish Trap and a Splint for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "198b1:Skyrim.esm",
         "base": "13275:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Haafingar",
         "bookHold": "solitude"
       },
@@ -3167,7 +3151,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549f:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1549b:Thornswood-Content.esp",
@@ -3179,9 +3163,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -3218,7 +3202,7 @@
           "count": 1,
           "recipe": {
             "reference": "154c5:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "154c1:Thornswood-Content.esp",
@@ -3230,9 +3214,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -3264,21 +3248,21 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-advanced-pack",
+      "id": "q-solitude-carpenter-advanced-pack",
       "name": "Orcish Arrow and Crude Fishing Pole",
-      "text": "The Woodworker in Haafingar needs forty-eight Orcish Arrows and a Crude Fishing Pole for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Haafingar needs forty-eight Orcish Arrows and a Crude Fishing Pole for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "198b1:Skyrim.esm",
         "base": "13275:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Haafingar",
         "bookHold": "solitude"
       },
@@ -3288,7 +3272,7 @@
           "count": 48,
           "recipe": {
             "reference": "b654:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "139bb:Skyrim.esm",
@@ -3300,9 +3284,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -3335,7 +3319,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -3347,9 +3331,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -3392,21 +3376,21 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-expert-pack",
+      "id": "q-solitude-carpenter-expert-pack",
       "name": "Glass Bow and Glass Arrow",
-      "text": "The Woodworker in Haafingar needs two Glass Bows and forty-eight Glass Arrows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Haafingar needs two Glass Bows and forty-eight Glass Arrows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "198b1:Skyrim.esm",
         "base": "13275:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Haafingar",
         "bookHold": "solitude"
       },
@@ -3416,7 +3400,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfb:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "139a5:Skyrim.esm",
@@ -3464,7 +3448,7 @@
           "count": 48,
           "recipe": {
             "reference": "b653:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "139be:Skyrim.esm",
@@ -3476,9 +3460,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -3518,21 +3502,21 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-master-pack",
+      "id": "q-solitude-carpenter-master-pack",
       "name": "Ebony Bow and Glass Bow",
-      "text": "The Woodworker in Haafingar needs two Ebony Bows and two Glass Bows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Haafingar needs two Ebony Bows and two Glass Bows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "master"
       },
       "merchant": {
         "reference": "198b1:Skyrim.esm",
         "base": "13275:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Haafingar",
         "bookHold": "solitude"
       },
@@ -3542,7 +3526,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cf9:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "139ad:Skyrim.esm",
@@ -3578,7 +3562,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfb:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "139a5:Skyrim.esm",
@@ -5291,7 +5275,7 @@
       }
     },
     {
-      "id": "q-riften-smith-novice-pack",
+      "id": "q-riften-smith-novice-hafted-pack",
       "name": "Fur Helmet and Woodcutter's Axe",
       "text": "The Smith in the Rift needs a Fur Helmet and a Woodcutter's Axe for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -5381,7 +5365,7 @@
                 "count": 1,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "ThornswoodRecipeToolHandle"
@@ -5668,7 +5652,7 @@
       }
     },
     {
-      "id": "q-riften-smith-master-pack",
+      "id": "q-riften-smith-master-hafted-pack",
       "name": "Stalhrim Battleaxe and Woodcutter's Axe",
       "text": "The Smith in the Rift needs two Stalhrim Battleaxes and two Woodcutter's Axes for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -5772,7 +5756,7 @@
                 "count": 1,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "ThornswoodRecipeToolHandle"
@@ -5793,21 +5777,21 @@
       }
     },
     {
-      "id": "q-riften-woodworker-advanced-pack",
+      "id": "q-riften-carpenter-advanced-pack",
       "name": "Nordic Bow and Crude Fishing Pole",
-      "text": "The Woodworker in the Rift needs two Nordic Bows and a Crude Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Rift needs two Nordic Bows and a Crude Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "19dd0:Skyrim.esm",
         "base": "1334d:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Rift",
         "bookHold": "riften"
       },
@@ -5817,7 +5801,7 @@
           "count": 2,
           "recipe": {
             "reference": "2b07f:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "26232:Dragonborn.esm",
@@ -5865,7 +5849,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -5877,9 +5861,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -5922,21 +5906,21 @@
       }
     },
     {
-      "id": "q-riften-woodworker-expert-pack",
+      "id": "q-riften-carpenter-expert-pack",
       "name": "Fine Fishing Pole and Crude Fishing Pole",
-      "text": "The Woodworker in the Rift needs two Fine Fishing Poles and two Crude Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Rift needs two Fine Fishing Poles and two Crude Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "19dd0:Skyrim.esm",
         "base": "1334d:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Rift",
         "bookHold": "riften"
       },
@@ -5946,7 +5930,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549d:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "15499:Thornswood-Content.esp",
@@ -5958,9 +5942,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -6008,7 +5992,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -6020,9 +6004,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -6065,9 +6049,9 @@
       }
     },
     {
-      "id": "q-riften-woodworker-master-pack",
+      "id": "q-riften-carpenter-master-pack",
       "name": "Master Fishing Pole and Fine Fishing Pole",
-      "text": "The Woodworker in the Rift needs two Master Fishing Poles and two Fine Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Rift needs two Master Fishing Poles and two Fine Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -6078,7 +6062,7 @@
       "merchant": {
         "reference": "19dd0:Skyrim.esm",
         "base": "1334d:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Rift",
         "bookHold": "riften"
       },
@@ -6088,7 +6072,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549e:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "1549a:Thornswood-Content.esp",
@@ -6100,9 +6084,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -6151,7 +6135,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549d:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "15499:Thornswood-Content.esp",
@@ -6163,9 +6147,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -8505,21 +8489,21 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-novice-pack",
+      "id": "q-markarth-carpenter-novice-pack",
       "name": "Iron Arrow and Poor Charcoal",
-      "text": "The Woodworker in the Reach needs twenty-four Iron Arrows and a piece of Poor Charcoal for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Reach needs twenty-four Iron Arrows and a piece of Poor Charcoal for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "198eb:Skyrim.esm",
         "base": "133a1:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Reach",
         "bookHold": "markarth"
       },
@@ -8529,7 +8513,7 @@
           "count": 24,
           "recipe": {
             "reference": "b64f:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1397d:Skyrim.esm",
@@ -8541,9 +8525,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -8566,28 +8550,13 @@
         {
           "item": "15481:Thornswood-Content.esp",
           "count": 1,
-          "recipe": {
+          "classWork": {
             "reference": "15480:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "novice",
             "out": "15481:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -8602,21 +8571,20 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-advanced-charcoal-pack",
+      "id": "q-markarth-carpenter-advanced-charcoal-pack",
       "name": "Charcoal and Iron Arrow",
-      "text": "The Woodworker in the Reach needs two pieces of Charcoal and twenty-four Iron Arrows for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Reach needs two pieces of Charcoal and twenty-four Iron Arrows for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "198eb:Skyrim.esm",
         "base": "133a1:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Reach",
         "bookHold": "markarth"
       },
@@ -8624,28 +8592,13 @@
         {
           "item": "33760:Skyrim.esm",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15486:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "advanced",
             "out": "33760:Skyrim.esm",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 4,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -8653,7 +8606,7 @@
           "count": 24,
           "recipe": {
             "reference": "b64f:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1397d:Skyrim.esm",
@@ -8665,9 +8618,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -8699,21 +8652,20 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-expert-pack",
+      "id": "q-markarth-carpenter-expert-pack",
       "name": "Charcoal Briquette and Steel Bolt",
-      "text": "The Woodworker in the Reach needs two Charcoal Briquettes and twenty Steel Bolts for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Reach needs two Charcoal Briquettes and twenty Steel Bolts for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "expert"
       },
       "merchant": {
         "reference": "198eb:Skyrim.esm",
         "base": "133a1:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Reach",
         "bookHold": "markarth"
       },
@@ -8721,28 +8673,13 @@
         {
           "item": "15484:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15487:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "expert",
             "out": "15484:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 7,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -8750,7 +8687,7 @@
           "count": 20,
           "recipe": {
             "reference": "f813:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "bb3:Dawnguard.esm",
@@ -8762,9 +8699,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -8811,21 +8748,20 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-master-pack",
+      "id": "q-markarth-carpenter-master-pack",
       "name": "Coke and Charcoal Briquette",
-      "text": "The Woodworker in the Reach needs two pieces of Coke and two Charcoal Briquettes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Reach needs two pieces of Coke and two Charcoal Briquettes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "master"
       },
       "merchant": {
         "reference": "198eb:Skyrim.esm",
         "base": "133a1:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Reach",
         "bookHold": "markarth"
       },
@@ -8833,55 +8769,25 @@
         {
           "item": "15485:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15488:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "master",
             "out": "15485:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 12,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
           "item": "15484:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15487:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "expert",
             "out": "15484:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 7,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -11565,21 +11471,21 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-novice-pack",
+      "id": "q-windhelm-carpenter-novice-pack",
       "name": "Crude Fishing Pole and Leather Strips",
-      "text": "The Woodworker in Eastmarch needs a Crude Fishing Pole and four Leather Strips for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Eastmarch needs a Crude Fishing Pole and four Leather Strips for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "1b123:Skyrim.esm",
         "base": "1413a:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Eastmarch",
         "bookHold": "windhelm"
       },
@@ -11589,7 +11495,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -11601,9 +11507,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -11674,21 +11580,21 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-advanced-pack",
+      "id": "q-windhelm-carpenter-advanced-pack",
       "name": "Steel Bolt and Steel Ingot",
-      "text": "The Woodworker in Eastmarch needs twenty Steel Bolts and a Steel Ingot for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Eastmarch needs twenty Steel Bolts and a Steel Ingot for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "1b123:Skyrim.esm",
         "base": "1413a:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Eastmarch",
         "bookHold": "windhelm"
       },
@@ -11698,7 +11604,7 @@
           "count": 20,
           "recipe": {
             "reference": "f813:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "bb3:Dawnguard.esm",
@@ -11710,9 +11616,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -11797,21 +11703,21 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-expert-pack",
+      "id": "q-windhelm-carpenter-expert-pack",
       "name": "Glass Bow and Steel Ingot",
-      "text": "The Woodworker in Eastmarch needs two Glass Bows and two Steel Ingots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Eastmarch needs two Glass Bows and two Steel Ingots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "1b123:Skyrim.esm",
         "base": "1413a:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Eastmarch",
         "bookHold": "windhelm"
       },
@@ -11821,7 +11727,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfb:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "139a5:Skyrim.esm",
@@ -11914,21 +11820,20 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-master-pack",
+      "id": "q-windhelm-carpenter-master-pack",
       "name": "Coke and Poor Charcoal",
-      "text": "The Woodworker in Eastmarch needs two pieces of Coke and two pieces of Poor Charcoal for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Eastmarch needs two pieces of Coke and two pieces of Poor Charcoal for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "master"
       },
       "merchant": {
         "reference": "1b123:Skyrim.esm",
         "base": "1413a:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Eastmarch",
         "bookHold": "windhelm"
       },
@@ -11936,55 +11841,25 @@
         {
           "item": "15485:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15488:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "master",
             "out": "15485:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 12,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
           "item": "15481:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15480:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "novice",
             "out": "15481:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -14768,21 +14643,21 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-novice-pack",
+      "id": "q-morthal-carpenter-novice-pack",
       "name": "Crude Fishing Pole and Iron Ingot",
-      "text": "The Woodworker in Hjaalmarch needs a Crude Fishing Pole and an Iron Ingot for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Hjaalmarch needs a Crude Fishing Pole and an Iron Ingot for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "b818d:Arena - Markarth Side.esp",
         "base": "52308:Arena - Markarth Side.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
       },
@@ -14792,7 +14667,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -14804,9 +14679,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -14876,21 +14751,20 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-advanced-charcoal-pack",
+      "id": "q-morthal-carpenter-advanced-charcoal-pack",
       "name": "Charcoal and Crossbow",
-      "text": "The Woodworker in Hjaalmarch needs two pieces of Charcoal and a Crossbow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Hjaalmarch needs two pieces of Charcoal and a Crossbow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "b818d:Arena - Markarth Side.esp",
         "base": "52308:Arena - Markarth Side.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
       },
@@ -14898,28 +14772,13 @@
         {
           "item": "33760:Skyrim.esm",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15486:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "advanced",
             "out": "33760:Skyrim.esm",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 4,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -14927,7 +14786,7 @@
           "count": 1,
           "recipe": {
             "reference": "f80e:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "801:Dawnguard.esm",
@@ -14951,9 +14810,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               }
@@ -14988,21 +14847,21 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-expert-pack",
+      "id": "q-morthal-carpenter-expert-pack",
       "name": "Falmer Arrow and Nordic Bow",
-      "text": "The Woodworker in Hjaalmarch needs ninety-six Falmer Arrows and two Nordic Bows for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Hjaalmarch needs ninety-six Falmer Arrows and two Nordic Bows for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "b818d:Arena - Markarth Side.esp",
         "base": "52308:Arena - Markarth Side.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
       },
@@ -15012,7 +14871,7 @@
           "count": 96,
           "recipe": {
             "reference": "8f0:MoreCraftableEquipment.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "38341:Skyrim.esm",
@@ -15035,9 +14894,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               }
@@ -15058,7 +14917,7 @@
           "count": 2,
           "recipe": {
             "reference": "2b07f:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "26232:Dragonborn.esm",
@@ -15113,21 +14972,20 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-master-pack",
+      "id": "q-morthal-carpenter-master-pack",
       "name": "Coke and Tool Handle",
-      "text": "The Woodworker in Hjaalmarch needs two pieces of Coke and two Tool Handles for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Hjaalmarch needs two pieces of Coke and two Tool Handles for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "master"
       },
       "merchant": {
         "reference": "b818d:Arena - Markarth Side.esp",
         "base": "52308:Arena - Markarth Side.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
       },
@@ -15135,28 +14993,13 @@
         {
           "item": "15485:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15488:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "master",
             "out": "15485:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 12,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -15164,8 +15007,8 @@
           "count": 2,
           "recipe": {
             "reference": "15491:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "owner": "Carpenter",
+            "half": "Woodwright",
             "rank": "novice",
             "out": "15490:Thornswood-Content.esp",
             "makes": 1,
@@ -15176,9 +15019,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               }
@@ -17823,21 +17666,21 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-novice-pack",
+      "id": "q-dawnstar-carpenter-novice-pack",
       "name": "Fish Trap and Iron Ingot",
-      "text": "The Woodworker in the Pale needs a Fish Trap and an Iron Ingot for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Pale needs a Fish Trap and an Iron Ingot for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "33a2:JKs Skyrim.esp",
         "base": "342f:JKs Skyrim.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
       },
@@ -17847,7 +17690,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549f:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1549b:Thornswood-Content.esp",
@@ -17859,9 +17702,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -17932,21 +17775,21 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-advanced-pack",
+      "id": "q-dawnstar-carpenter-advanced-pack",
       "name": "Orichalcum Ingot and Fish Trap",
-      "text": "The Woodworker in the Pale needs two Orichalcum Ingots and a Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Pale needs two Orichalcum Ingots and a Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "profession": "carpenter",
+        "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "33a2:JKs Skyrim.esp",
         "base": "342f:JKs Skyrim.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
       },
@@ -17983,7 +17826,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549f:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1549b:Thornswood-Content.esp",
@@ -17995,9 +17838,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -18041,21 +17884,21 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-expert-pack",
+      "id": "q-dawnstar-carpenter-expert-pack",
       "name": "Fine Fishing Pole and Fish Trap",
-      "text": "The Woodworker in the Pale needs two Fine Fishing Poles and two Fish Traps for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Pale needs two Fine Fishing Poles and two Fish Traps for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "33a2:JKs Skyrim.esp",
         "base": "342f:JKs Skyrim.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
       },
@@ -18065,7 +17908,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549d:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "15499:Thornswood-Content.esp",
@@ -18077,9 +17920,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -18127,7 +17970,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549f:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1549b:Thornswood-Content.esp",
@@ -18139,9 +17982,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -18185,21 +18028,21 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-master-pack",
+      "id": "q-dawnstar-carpenter-master-pack",
       "name": "Master Fishing Pole and Crude Fishing Pole",
-      "text": "The Woodworker in the Pale needs two Master Fishing Poles and two Crude Fishing Poles for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in the Pale needs two Master Fishing Poles and two Crude Fishing Poles for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "master"
       },
       "merchant": {
         "reference": "33a2:JKs Skyrim.esp",
         "base": "342f:JKs Skyrim.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
       },
@@ -18209,7 +18052,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549e:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "1549a:Thornswood-Content.esp",
@@ -18221,9 +18064,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -18272,7 +18115,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -18284,9 +18127,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -21005,21 +20848,21 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-novice-pack",
+      "id": "q-winterhold-carpenter-novice-pack",
       "name": "Splint and Poor Charcoal",
-      "text": "The Woodworker in Winterhold needs a Splint and a piece of Poor Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Winterhold needs a Splint and a piece of Poor Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
         "base": "7da1:Populated Cities Towns Villages Legendary.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
       },
@@ -21029,7 +20872,7 @@
           "count": 1,
           "recipe": {
             "reference": "154c5:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "154c1:Thornswood-Content.esp",
@@ -21041,9 +20884,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -21066,28 +20909,13 @@
         {
           "item": "15481:Thornswood-Content.esp",
           "count": 1,
-          "recipe": {
+          "classWork": {
             "reference": "15480:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "novice",
             "out": "15481:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -21102,21 +20930,21 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-advanced-charcoal-pack",
+      "id": "q-winterhold-carpenter-advanced-charcoal-pack",
       "name": "Nordic Bow and Charcoal",
-      "text": "The Woodworker in Winterhold needs two Nordic Bows and a piece of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Winterhold needs two Nordic Bows and a piece of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
         "base": "7da1:Populated Cities Towns Villages Legendary.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
       },
@@ -21126,7 +20954,7 @@
           "count": 2,
           "recipe": {
             "reference": "2b07f:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "26232:Dragonborn.esm",
@@ -21172,28 +21000,13 @@
         {
           "item": "33760:Skyrim.esm",
           "count": 1,
-          "recipe": {
+          "classWork": {
             "reference": "15486:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "advanced",
             "out": "33760:Skyrim.esm",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 4,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -21208,21 +21021,21 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-expert-pack",
+      "id": "q-winterhold-carpenter-expert-pack",
       "name": "Elven Bow and Nordic Bow",
-      "text": "The Woodworker in Winterhold needs two Elven Bows and two Nordic Bows for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Winterhold needs two Elven Bows and two Nordic Bows for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
         "base": "7da1:Populated Cities Towns Villages Legendary.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
       },
@@ -21232,7 +21045,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfa:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "1399d:Skyrim.esm",
@@ -21280,7 +21093,7 @@
           "count": 2,
           "recipe": {
             "reference": "2b07f:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "26232:Dragonborn.esm",
@@ -21335,21 +21148,20 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-master-charcoal-pack",
+      "id": "q-winterhold-carpenter-master-charcoal-pack",
       "name": "Coke and Charcoal",
-      "text": "The Woodworker in Winterhold needs two pieces of Coke and two pieces of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Winterhold needs two pieces of Coke and two pieces of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "master"
       },
       "merchant": {
         "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
         "base": "7da1:Populated Cities Towns Villages Legendary.esp",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
       },
@@ -21357,55 +21169,25 @@
         {
           "item": "15485:Thornswood-Content.esp",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15488:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "master",
             "out": "15485:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 12,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
           "item": "33760:Skyrim.esm",
           "count": 2,
-          "recipe": {
+          "classWork": {
             "reference": "15486:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "advanced",
             "out": "33760:Skyrim.esm",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 4,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         }
       ],
@@ -23935,21 +23717,21 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-novice-pack",
+      "id": "q-falkreath-carpenter-novice-pack",
       "name": "Leather Strips and Iron Arrow",
-      "text": "The Woodworker in Falkreath needs four Leather Strips and twenty-four Iron Arrows for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Falkreath needs four Leather Strips and twenty-four Iron Arrows for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "1981e:Skyrim.esm",
         "base": "13652:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
       },
@@ -23987,7 +23769,7 @@
           "count": 24,
           "recipe": {
             "reference": "b64f:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1397d:Skyrim.esm",
@@ -23999,9 +23781,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -24033,21 +23815,21 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-advanced-pack",
+      "id": "q-falkreath-carpenter-advanced-pack",
       "name": "Steel Bolt and Orichalcum Ingot",
-      "text": "The Woodworker in Falkreath needs twenty Steel Bolts and an Orichalcum Ingot for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Falkreath needs twenty Steel Bolts and an Orichalcum Ingot for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "1981e:Skyrim.esm",
         "base": "13652:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
       },
@@ -24057,7 +23839,7 @@
           "count": 20,
           "recipe": {
             "reference": "f813:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "bb3:Dawnguard.esm",
@@ -24069,9 +23851,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -24145,21 +23927,21 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-expert-pack",
+      "id": "q-falkreath-carpenter-expert-pack",
       "name": "Elven Bow and Crude Fishing Pole",
-      "text": "The Woodworker in Falkreath needs two Elven Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Falkreath needs two Elven Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "1981e:Skyrim.esm",
         "base": "13652:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
       },
@@ -24169,7 +23951,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfa:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "1399d:Skyrim.esm",
@@ -24217,7 +23999,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -24229,9 +24011,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -24274,21 +24056,21 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-master-pack",
+      "id": "q-falkreath-carpenter-master-pack",
       "name": "Ebony Bow and Crude Fishing Pole",
-      "text": "The Woodworker in Falkreath needs two Ebony Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Falkreath needs two Ebony Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "master"
       },
       "merchant": {
         "reference": "1981e:Skyrim.esm",
         "base": "13652:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
       },
@@ -24298,7 +24080,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cf9:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "139ad:Skyrim.esm",
@@ -24334,7 +24116,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -24346,9 +24128,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -26946,21 +26728,21 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-novice-pack",
+      "id": "q-ravenrock-carpenter-novice-pack",
       "name": "Crude Fishing Pole and Iron Arrow",
-      "text": "The Woodworker in Solstheim needs a Crude Fishing Pole and twenty-four Iron Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Solstheim needs a Crude Fishing Pole and twenty-four Iron Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "novice"
       },
       "merchant": {
         "reference": "18293:Dragonborn.esm",
         "base": "18292:Dragonborn.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Solstheim",
         "bookHold": "ravenrock"
       },
@@ -26970,7 +26752,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -26982,9 +26764,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -27020,7 +26802,7 @@
           "count": 24,
           "recipe": {
             "reference": "b64f:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1397d:Skyrim.esm",
@@ -27032,9 +26814,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -27066,21 +26848,21 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-advanced-pack",
+      "id": "q-ravenrock-carpenter-advanced-pack",
       "name": "Nordic Arrow and Nordic Bow",
-      "text": "The Woodworker in Solstheim needs forty-eight Nordic Arrows and a Nordic Bow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Solstheim needs forty-eight Nordic Arrows and a Nordic Bow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "advanced"
       },
       "merchant": {
         "reference": "18293:Dragonborn.esm",
         "base": "18292:Dragonborn.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Solstheim",
         "bookHold": "ravenrock"
       },
@@ -27090,7 +26872,7 @@
           "count": 48,
           "recipe": {
             "reference": "3cf53:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "2623b:Dragonborn.esm",
@@ -27102,9 +26884,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -27156,7 +26938,7 @@
           "count": 1,
           "recipe": {
             "reference": "2b07f:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "26232:Dragonborn.esm",
@@ -27211,21 +26993,21 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-expert-pack",
+      "id": "q-ravenrock-carpenter-expert-pack",
       "name": "Glass Bow and Nordic Arrow",
-      "text": "The Woodworker in Solstheim needs two Glass Bows and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Solstheim needs two Glass Bows and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "expert"
       },
       "merchant": {
         "reference": "18293:Dragonborn.esm",
         "base": "18292:Dragonborn.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Solstheim",
         "bookHold": "ravenrock"
       },
@@ -27235,7 +27017,7 @@
           "count": 2,
           "recipe": {
             "reference": "108cfb:Skyrim.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "expert",
             "out": "139a5:Skyrim.esm",
@@ -27283,7 +27065,7 @@
           "count": 48,
           "recipe": {
             "reference": "3cf53:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "2623b:Dragonborn.esm",
@@ -27295,9 +27077,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -27356,21 +27138,21 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-master-pack",
+      "id": "q-ravenrock-carpenter-master-pack",
       "name": "Master Fishing Pole and Nordic Arrow",
-      "text": "The Woodworker in Solstheim needs two Master Fishing Poles and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Carpenter in Solstheim needs two Master Fishing Poles and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "half": "woodwright",
         "rank": "master"
       },
       "merchant": {
         "reference": "18293:Dragonborn.esm",
         "base": "18292:Dragonborn.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Solstheim",
         "bookHold": "ravenrock"
       },
@@ -27380,7 +27162,7 @@
           "count": 2,
           "recipe": {
             "reference": "1549e:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "master",
             "out": "1549a:Thornswood-Content.esp",
@@ -27392,9 +27174,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 3,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -27443,7 +27225,7 @@
           "count": 48,
           "recipe": {
             "reference": "3cf53:Dragonborn.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "advanced",
             "out": "2623b:Dragonborn.esm",
@@ -27455,9 +27237,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -29437,21 +29219,20 @@
       }
     },
     {
-      "id": "q-whiterun-charburner-forge-supply",
+      "id": "q-whiterun-woodcutter-forge-supply",
       "name": "Fuel and a handle",
-      "text": "Bring a piece of Poor Charcoal and a Tool Handle to the Woodworker in Whiterun. You can make both at Novice with firewood, or bring goods from another player.",
+      "text": "Bring a piece of Poor Charcoal and a Tool Handle to the Carpenter in Whiterun. A Novice Woodcutter burns the charcoal and a Novice Woodwright cuts the handle, both from firewood, or bring goods from someone else.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
-        "half": "charburner",
+        "classKey": "woodcutter",
         "rank": "novice"
       },
       "merchant": {
         "reference": "1a681:Skyrim.esm",
         "base": "13b9e:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "Whiterun",
         "bookHold": "whiterun"
       },
@@ -29459,28 +29240,13 @@
         {
           "item": "15481:Thornswood-Content.esp",
           "count": 1,
-          "recipe": {
+          "classWork": {
             "reference": "15480:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "cls": "woodcutter",
             "rank": "novice",
             "out": "15481:Thornswood-Content.esp",
             "makes": 1,
-            "bench": "1547f:Thornswood-Content.esp",
-            "inputItems": [
-              {
-                "item": "6f993:Skyrim.esm",
-                "name": "Firewood",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": "woodworker",
-                "producedAt": "novice",
-                "suppliedBy": "woodworker",
-                "suppliedAt": "novice",
-                "hops": 0
-              }
-            ],
-            "needs": []
+            "bench": "1547f:Thornswood-Content.esp"
           }
         },
         {
@@ -29488,8 +29254,8 @@
           "count": 1,
           "recipe": {
             "reference": "15491:Thornswood-Content.esp",
-            "owner": "Woodworker",
-            "half": "Charburner",
+            "owner": "Carpenter",
+            "half": "Woodwright",
             "rank": "novice",
             "out": "15490:Thornswood-Content.esp",
             "makes": 1,
@@ -29500,9 +29266,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               }
@@ -29518,7 +29284,1141 @@
       "cooldownHours": 6,
       "difficulty": {
         "basis": "novice-source",
-        "note": "Both recipes use only Firewood and are available to a Novice Charburner."
+        "note": "Both use only Firewood: the charcoal is Novice Woodcutter work and the handle Novice Woodwright work."
+      }
+    },
+    {
+      "id": "q-whiterun-carpenter-tavern-seats",
+      "name": "Seats for a tavern",
+      "text": "Bring two Wooden Chairs and two Bar Stools to the Carpenter in Whiterun. A Novice Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "novice",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a681:Skyrim.esm",
+        "base": "13b9e:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "Whiterun",
+        "bookHold": "whiterun"
+      },
+      "goods": [
+        {
+          "item": "16001:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16081:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16001:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 3,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16000:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16080:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16000:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 6,
+      "difficulty": {
+        "basis": "novice-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Novice work (#9572)."
+      }
+    },
+    {
+      "id": "q-solitude-carpenter-dock-table",
+      "name": "A table for the docks",
+      "text": "Bring a Wooden Bench and a Square Table to the Carpenter in Solitude. A Novice Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "novice",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "198b1:Skyrim.esm",
+        "base": "13275:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "Haafingar",
+        "bookHold": "solitude"
+      },
+      "goods": [
+        {
+          "item": "16002:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16082:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16002:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16041:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "160c1:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16041:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 5,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 6,
+      "difficulty": {
+        "basis": "novice-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Novice work (#9572)."
+      }
+    },
+    {
+      "id": "q-riften-carpenter-bunkhouse",
+      "name": "A bunkhouse corner",
+      "text": "Bring two Bedrolls and a Round Table to the Carpenter in Riften. A Novice Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "novice",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "19dd0:Skyrim.esm",
+        "base": "1334d:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "the Rift",
+        "bookHold": "riften"
+      },
+      "goods": [
+        {
+          "item": "16005:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16085:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16005:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 3,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16040:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "160c0:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16040:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 5,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 6,
+      "difficulty": {
+        "basis": "novice-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Novice work (#9572)."
+      }
+    },
+    {
+      "id": "q-markarth-carpenter-storeroom",
+      "name": "A storeroom",
+      "text": "Bring a Chest and a Shelf to the Carpenter in Markarth. An Advanced Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "advanced",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "advanced"
+      },
+      "merchant": {
+        "reference": "198eb:Skyrim.esm",
+        "base": "133a1:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "the Reach",
+        "bookHold": "markarth"
+      },
+      "goods": [
+        {
+          "item": "16009:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16089:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16009:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16042:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "160c2:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16042:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 12,
+      "difficulty": {
+        "basis": "advanced-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Advanced work (#9572)."
+      }
+    },
+    {
+      "id": "q-windhelm-carpenter-fine-parlour",
+      "name": "A fine parlour",
+      "text": "Bring two Fine Chairs and a Fine Round Table to the Carpenter in Windhelm. An Advanced Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "advanced",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "advanced"
+      },
+      "merchant": {
+        "reference": "1b123:Skyrim.esm",
+        "base": "1413a:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "Eastmarch",
+        "bookHold": "windhelm"
+      },
+      "goods": [
+        {
+          "item": "16003:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16083:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16003:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16043:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "160c3:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16043:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 6,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 12,
+      "difficulty": {
+        "basis": "advanced-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Advanced work (#9572)."
+      }
+    },
+    {
+      "id": "q-morthal-carpenter-travellers-kit",
+      "name": "A traveller's kit",
+      "text": "Bring a Chest and two Bedrolls to the Carpenter in Morthal. An Advanced Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "advanced",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "advanced"
+      },
+      "merchant": {
+        "reference": "b818d:Arena - Markarth Side.esp",
+        "base": "52308:Arena - Markarth Side.esp",
+        "role": "Carpenter",
+        "hold": "Hjaalmarch",
+        "bookHold": "morthal"
+      },
+      "goods": [
+        {
+          "item": "16009:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16089:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16009:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16005:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16085:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16005:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 3,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 12,
+      "difficulty": {
+        "basis": "advanced-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Advanced work (#9572)."
+      }
+    },
+    {
+      "id": "q-dawnstar-carpenter-bedchamber",
+      "name": "A bedchamber",
+      "text": "Bring a Bed and a Large Chest to the Carpenter in Dawnstar. An Expert Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "expert",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "expert"
+      },
+      "merchant": {
+        "reference": "33a2:JKs Skyrim.esp",
+        "base": "342f:JKs Skyrim.esp",
+        "role": "Carpenter",
+        "hold": "the Pale",
+        "bookHold": "dawnstar"
+      },
+      "goods": [
+        {
+          "item": "16006:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16086:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "expert",
+            "out": "16006:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 6,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 4,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "1600a:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "1608a:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "expert",
+            "out": "1600a:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 6,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 3,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 24,
+      "difficulty": {
+        "basis": "expert-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Expert work (#9572)."
+      }
+    },
+    {
+      "id": "q-falkreath-carpenter-long-table",
+      "name": "A long table",
+      "text": "Bring a Fine Bench and two Wooden Chairs to the Carpenter in Falkreath. An Expert Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "expert",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "expert"
+      },
+      "merchant": {
+        "reference": "1981e:Skyrim.esm",
+        "base": "13652:Skyrim.esm",
+        "role": "Carpenter",
+        "hold": "Falkreath",
+        "bookHold": "falkreath"
+      },
+      "goods": [
+        {
+          "item": "16004:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16084:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "expert",
+            "out": "16004:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 5,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16001:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16081:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "novice",
+            "out": "16001:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 3,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 24,
+      "difficulty": {
+        "basis": "expert-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Expert work (#9572)."
+      }
+    },
+    {
+      "id": "q-winterhold-carpenter-two-beds",
+      "name": "Two double beds",
+      "text": "Bring a Double Bed and a Fine Double Bed to the Carpenter in Winterhold. A Master Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "master",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "master"
+      },
+      "merchant": {
+        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
+        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "role": "Carpenter",
+        "hold": "Winterhold",
+        "bookHold": "winterhold"
+      },
+      "goods": [
+        {
+          "item": "16007:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16087:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "master",
+            "out": "16007:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 8,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 3,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 6,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16008:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16088:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "master",
+            "out": "16008:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 10,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 8,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 48,
+      "difficulty": {
+        "basis": "master-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Master work (#9572)."
+      }
+    },
+    {
+      "id": "q-ravenrock-carpenter-household",
+      "name": "A household",
+      "text": "Bring two Double Beds and a Chest to the Carpenter in Raven Rock. A Master Joiner makes them at the woodworking bench, or bring goods from someone else.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "master",
+      "gate": {
+        "profession": "carpenter",
+        "half": "joiner",
+        "rank": "master"
+      },
+      "merchant": {
+        "reference": "18293:Dragonborn.esm",
+        "base": "18292:Dragonborn.esm",
+        "role": "Carpenter",
+        "hold": "Solstheim",
+        "bookHold": "ravenrock"
+      },
+      "goods": [
+        {
+          "item": "16007:Thornswood-Content.esp",
+          "count": 2,
+          "recipe": {
+            "reference": "16087:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "master",
+            "out": "16007:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 8,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "800e4:Skyrim.esm",
+                "name": "Leather Strips",
+                "type": "MISC",
+                "count": 3,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "hunter",
+                "suppliedAt": "novice",
+                "hops": 2,
+                "suppliedVia": "RecipeLeatherStrips"
+              },
+              {
+                "item": "3f7f8:Skyrim.esm",
+                "name": "Tundra Cotton",
+                "type": "INGR",
+                "count": 6,
+                "producedBy": "gatherer",
+                "producedAt": "novice",
+                "suppliedBy": "gatherer",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "16009:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "16089:Thornswood-Content.esp",
+            "owner": "Carpenter",
+            "half": "Joiner",
+            "rank": "advanced",
+            "out": "16009:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "154e1:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 4,
+                "producedBy": "woodcutter",
+                "producedAt": "novice",
+                "suppliedBy": "woodcutter",
+                "suppliedAt": "novice",
+                "hops": 0
+              },
+              {
+                "item": "5ace4:Skyrim.esm",
+                "name": "Iron Ingot",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": null,
+                "producedAt": null,
+                "suppliedBy": "miner",
+                "suppliedAt": "novice",
+                "hops": 1,
+                "suppliedVia": "RecipeIngotIron"
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 48,
+      "difficulty": {
+        "basis": "master-source",
+        "note": "Furniture the Joiner makes at the woodworking bench; the dearest piece is Master work (#9572)."
       }
     }
   ]

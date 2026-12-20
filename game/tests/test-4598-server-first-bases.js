@@ -119,18 +119,18 @@ yes('The front plugin also learns to skip its extra activation for a hold door',
 if (chopWoodSrc) {
   function rig(o) {
     const r = { ends: [], given: [], CHOP_AT: {} };
-    const fn = new Function('blockIsOff', 'halfGate', 'toolGate', 'addItem', 'ITEMS', 'swingEnd', 'CHOP_AT', 'economyGathered',
+    const fn = new Function('blockIsOff', 'classGate', 'toolGate', 'addItem', 'ITEMS', 'swingEnd', 'CHOP_AT', 'economyGathered',
       'creditWork', 'wearTool', 'notify', 'say', 'ALLOW', 'Date',
       // Beside the block: test-4795-gather-reach.js holds the reach (#4795).
       'function withinResourceReach() { return true; }\n' + chopWoodSrc + '\nreturn chopWood;');
-    r.chop = fn(function () { return o.off || null; }, function () { return o.half || null; }, function () { return o.tool || null; },
+    r.chop = fn(function () { return o.off || null; }, function () { return o.cls || null; }, function () { return o.tool || null; },
       function (a, d, n) { if (o.noWood) { return false; } r.given.push(n); return true; }, { firewood: 'wood' },
       function (a) { r.ends.push(a); }, r.CHOP_AT, function () { }, function () { return ''; }, function () { return ''; },
       function () { }, function () { }, { thornswoodAllow: true }, { now: function () { return 1; } });
     return r;
   }
   const A = 0x14000001, B = 0x000b3949;
-  [['C1 not a woodworker', { half: 'Only a woodworker who took Woodwright.' }],
+  [['C1 not a woodcutter', { cls: 'Only a woodcutter can work a chopping block. Ask one.' }],
    ['C2 no axe', { tool: 'You need a Woodcutter\'s Axe.' }],
    ['C3 a block nobody works', { off: 'Solitude' }],
    ['C4 no firewood in this load order', { noWood: true }]].forEach(function (c) {

@@ -51,7 +51,7 @@
   var REACH = 400;
   // Each trade's guild trader, for the Cook's last line. A class, a warrior
   // and a mage have none of their own, and the line leaves it out.
-  var TRADE_ROLE = { smith: 'Smith', woodworker: 'Woodworker', tailor: 'Tailor',
+  var TRADE_ROLE = { smith: 'Smith', carpenter: 'Carpenter', tailor: 'Tailor',
                      enchanter: 'Enchanter', cook: 'Cook', alchemist: 'Alchemist' };
 
   try {

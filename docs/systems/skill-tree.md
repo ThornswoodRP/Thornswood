@@ -90,6 +90,7 @@ Choosing places points. They cannot be moved.
 | Gatherer | Burden 1 |
 | Miner | Might 1 |
 | Farmer | Endurance 1 |
+| Woodcutter | Vitality 1 |
 | Warrior | Vitality 1, Might 1 |
 | Mage | Capacity 1, Clarity 1 |
 | Alchemist | Toughness 1, Clarity 1 |
@@ -97,7 +98,7 @@ Choosing places points. They cannot be moved.
 | Smith | Might 1, Burden 1 |
 | Enchanter | Capacity 1, Ward 1 |
 | Tailor | Agility 1, Efficiency 1 |
-| Woodworker | Endurance 1, Burden 1 |
+| Carpenter | Endurance 1, Burden 1 |
 | Bulwark | Resilience 1 |
 | Berserker | Might 1 |
 | Blightbrewer | Potency 1 |
@@ -110,8 +111,8 @@ Choosing places points. They cannot be moved.
 | Wardweaver | Ward 1 |
 | Liverywright | Efficiency 1 |
 | Haberdasher | Agility 1 |
-| Charburner | Toughness 1 |
 | Woodwright | Precision 1 |
+| Joiner | Toughness 1 |
 | Each mage school | 1 in that school's placed sub-skill: Destruction potency, Restoration clarity, Alteration ward, Conjuration capacity, Illusion efficiency |
 
 A class places 1, a profession 2, a half 1. A mage also places 1 per

@@ -10,7 +10,7 @@ Until a class is picked, every seam, carcass, plant, fishing spot and
 crop turns you away.
 
 Every plant, tree and rack in the world is somebody's work, split
-resource by resource: one of these five classes, or a short list of
+resource by resource: one of these six classes, or a short list of
 things that are anybody's (a giant's bowl of mammoth cheese) or
 nobody's (a sealed mead barrel). A thing no list names is nobody's.
 It gives nothing, and the server log names it so it can be given its
@@ -32,6 +32,7 @@ you may take out of the world.
 | [Gatherer](classes/gatherer.md) | Take a reagent | [lists/gatherer.md](lists/gatherer.md) |
 | [Miner](classes/miner.md) | Swing a pickaxe at a seam | [lists/miner.md](lists/miner.md) |
 | [Farmer](classes/farmer.md) | Sow and bring in a plot | [lists/farmer.md](lists/farmer.md) |
+| [Woodcutter](classes/woodcutter.md) | Chop at a chopping block, and burn charcoal at the kiln | [lists/class-work.md](lists/class-work.md) for the kiln |
 
 Each list is written with every content build, and its first line
 gives how many rows and placed records the build holds. This page
@@ -44,7 +45,7 @@ is the farmer's and is filed there rather than on the reagent list.
 
 ## Tools
 
-The miner, the farmer, the woodworker, and the fisher need a tool in
+The miner, the farmer, the woodcutter, and the fisher need a tool in
 the pack. It does not have to be equipped. It has 50 uses. The count
 is the tool's, not yours: once it is used, its name says what is
 left, "Pickaxe (12 uses left)", and a tool handed to somebody else
@@ -56,7 +57,7 @@ breaks, the next one is made. Nothing hands you a free replacement.
 | --- | --- |
 | Miner | Any pickaxe except a war pick. The ancient Nordic pick and the Notched Pickaxe both count. A smith makes the next one |
 | Farmer | A shovel. Skyrim has no hoe. Two shovels that look alike both count. A smith makes the next one |
-| Woodworker | A woodcutter's axe. This is the profession, not a class. It is named here because it is the same 50 uses, and it is the tool of their bench work too |
+| Woodcutter | A woodcutter's axe, at the block and at the kiln. A smith makes the next one. A Carpenter carries one too, for their bench work |
 | Fisher | A fishing pole. Crude for novice water, Fine through expert, Master for all of it. A woodwright makes the next one |
 
 Gathering and hunting need your hands. The other bench trades carry a
@@ -69,7 +70,7 @@ is also handed seed. See [Creation](creation.md).
 
 ## Where this is
 
-The five verbs, the pick, the shovel, the axe, the rank gates and
+The six verbs, the pick, the shovel, the axe, the rank gates and
 the lists are in the server. The fishing verb refuses without a
 pole, and the new water is not placed. The numbers for how long a
 seam, a plant, a fish and a crop take are on each class page. They

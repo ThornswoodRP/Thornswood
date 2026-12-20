@@ -22,8 +22,8 @@ it names no town. So each kind has one rule, chosen from what the station is
 for, and SITES below is that rule worked out. The builder checks each site
 against its rule and stops on one that does not follow it.
 
-  kiln     docs\\systems\\professions\\woodworker\\charburner.md: the kiln turns
-           firewood, which a woodworker splits at a chopping block, into the
+  kiln     docs\\systems\\classes\\woodcutter.md: the kiln turns
+           firewood, which a woodcutter splits at a chopping block, into the
            charcoal every forge burns. So one kiln for each of the nine towns
            with a woodworking bench, outside the town: beside the chopping
            block in the open world (Tamriel, not a walled city's own

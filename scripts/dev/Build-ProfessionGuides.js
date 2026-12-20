@@ -58,7 +58,7 @@ const TABLES = require('./GamemodeTables.js');
 
 const RANKS = ['novice', 'advanced', 'expert', 'master'];
 // The profession keys of the K panel, in its order, and the halves of each.
-const PROFESSIONS = ['warrior', 'mage', 'alchemist', 'cook', 'smith', 'enchanter', 'tailor', 'woodworker'];
+const PROFESSIONS = ['warrior', 'mage', 'alchemist', 'cook', 'smith', 'enchanter', 'tailor', 'carpenter'];
 
 /*
   What a person calls each bench, by the keyword BENCH_ACCESS names it by.

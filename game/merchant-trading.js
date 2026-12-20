@@ -52,7 +52,7 @@ var COMMISSIONS=typeof MERCHANT_COMMISSIONS!=='undefined'?MERCHANT_COMMISSIONS:r
 var QUEST_TRANSFER = typeof QUEST_TRANSACTIONS !== 'undefined' ? QUEST_TRANSACTIONS : require('./quest-transactions');
 
 function createRolePermissions(places, tables) {
-  var roles = ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  var roles = ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   var directions = ['buy','sell','supply'], compiled = new Map(), bindings = new Map();
   if (tables !== undefined) {
     if (!tables || typeof tables !== 'object' || Array.isArray(tables) ||

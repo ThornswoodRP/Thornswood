@@ -1010,7 +1010,7 @@
     {
       "reference": "1a681:Skyrim.esm",
       "base": "13b9e:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Whiterun",
       "bookHold": "whiterun"
     },
@@ -1052,7 +1052,7 @@
     {
       "reference": "198b1:Skyrim.esm",
       "base": "13275:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Haafingar",
       "bookHold": "solitude"
     },
@@ -1094,7 +1094,7 @@
     {
       "reference": "19dd0:Skyrim.esm",
       "base": "1334d:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "the Rift",
       "bookHold": "riften"
     },
@@ -1136,7 +1136,7 @@
     {
       "reference": "198eb:Skyrim.esm",
       "base": "133a1:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "the Reach",
       "bookHold": "markarth"
     },
@@ -1178,7 +1178,7 @@
     {
       "reference": "1b123:Skyrim.esm",
       "base": "1413a:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Eastmarch",
       "bookHold": "windhelm"
     },
@@ -1220,7 +1220,7 @@
     {
       "reference": "b818d:Arena - Markarth Side.esp",
       "base": "52308:Arena - Markarth Side.esp",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Hjaalmarch",
       "bookHold": "morthal"
     },
@@ -1262,7 +1262,7 @@
     {
       "reference": "33a2:JKs Skyrim.esp",
       "base": "342f:JKs Skyrim.esp",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "the Pale",
       "bookHold": "dawnstar"
     },
@@ -1304,7 +1304,7 @@
     {
       "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
       "base": "7da1:Populated Cities Towns Villages Legendary.esp",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Winterhold",
       "bookHold": "winterhold"
     },
@@ -1346,7 +1346,7 @@
     {
       "reference": "1981e:Skyrim.esm",
       "base": "13652:Skyrim.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Falkreath",
       "bookHold": "falkreath"
     },
@@ -1388,7 +1388,7 @@
     {
       "reference": "18293:Dragonborn.esm",
       "base": "18292:Dragonborn.esm",
-      "role": "Woodworker",
+      "role": "Carpenter",
       "hold": "Solstheim",
       "bookHold": "ravenrock"
     },

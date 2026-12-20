@@ -40,7 +40,7 @@ MOD.forEach(function (id) {
   yes(id + " (" + (r ? r.name : "missing") + ") is in the cut file as cut, saying why",
     !!cutById[id] && cutById[id].disposition === "cut" && /fishing mod's pole/.test(cutById[id].why) && /#1766/.test(cutById[id].why));
   yes("  and recipes.json carries it out of the open book, its owner kept",
-    !!r && r.book === "cut" && r.owner === "Woodworker" && r.half === "Woodwright");
+    !!r && r.book === "cut" && r.owner === "Carpenter" && r.half === "Woodwright");
 });
 yes("the master pole's reason says it asked for dragon bone, which is cut",
   !!cutById["1f252:FishingInSkyrim.esp"] && /dragon bone, which is cut/.test(cutById["1f252:FishingInSkyrim.esp"].why));
@@ -69,7 +69,7 @@ const fishing = {};
 OURS.forEach(function (id) { fishing[recipes.recipes[id].name] = true; });
 // The list holds the rows; the hand-written page names none of the mod's
 // (#5191: the list writer no longer copies its rows into the page).
-["docs/systems/professions/woodworker/woodwright.md", "docs/systems/lists/woodworker-woodwright.md"].forEach(function (rel) {
+["docs/systems/professions/carpenter/woodwright.md", "docs/systems/lists/carpenter-woodwright.md"].forEach(function (rel) {
   const page = read(rel);
   if (/\/lists\//.test(rel)) {
     const poles = (page.match(/\| ([^|]*Fishing Pole[^|]*) \|/g) || []).map(function (m) { return m.slice(2, -2).trim(); });

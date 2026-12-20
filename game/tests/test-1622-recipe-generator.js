@@ -205,7 +205,7 @@ yes("RECIPE_RANK gives each the fisher page's rank", Object.keys(POLES).every(fu
   return RANK[POLES[p]] && RANK[POLES[p]].Rank === pageRank[p];
 }));
 yes("the trap is the Woodwright's in RECIPE_OWNER", !!OWNER.ThornswoodRecipeFishTrap &&
-  OWNER.ThornswoodRecipeFishTrap.Owner === "Woodworker" && OWNER.ThornswoodRecipeFishTrap.Half === "Woodwright");
+  OWNER.ThornswoodRecipeFishTrap.Owner === "Carpenter" && OWNER.ThornswoodRecipeFishTrap.Half === "Woodwright");
 const ids = { ThornswoodRecipePoleCrude: "1549c:Thornswood-Content.esp", ThornswoodRecipePoleFine: "1549d:Thornswood-Content.esp",
               ThornswoodRecipePoleMaster: "1549e:Thornswood-Content.esp", ThornswoodRecipeFishTrap: "1549f:Thornswood-Content.esp" };
 // The gamemode carries them, in the block once it is rebuilt and in the four
@@ -218,7 +218,7 @@ Object.keys(ids).forEach(function (e) {
   if (m) { try { gate[e] = new Function("return " + m[1])(); } catch (err) { gate[e] = null; } }
 });
 yes("the gate asks the Woodwright for each at the rank RECIPE_RANK names", Object.keys(ids).every(function (e) {
-  return gate[e] && gate[e].owner === "Woodworker" && gate[e].half === "Woodwright" && RANK[e] && gate[e].rank === RANK[e].Rank;
+  return gate[e] && gate[e].owner === "Carpenter" && gate[e].half === "Woodwright" && RANK[e] && gate[e].rank === RANK[e].Rank;
 }));
 
 // ---- the repair kits (#1384) ---------------------------------------------

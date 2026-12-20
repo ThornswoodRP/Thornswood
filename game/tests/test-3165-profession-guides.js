@@ -97,10 +97,13 @@ yes('B2 the rest a piece costs, the craft floor, the party bonus, the study work
 const ACCESS = JSON.parse(/const BENCH_ACCESS = (\{.*\});/.exec(gm)[1]);
 const BUILD = require(path.join(REPO, 'scripts', 'dev', 'Build-ProfessionGuides.js'));
 const benchMiss = [];
+// A class's bench (#9572: the Woodcutter's kiln) is on the class's own page,
+// not a profession guide, so the classes in progression.ts are left out.
+const CLASS_KEYS = ((/var CLASSES = \{([\s\S]*?)\n  \};/.exec(gm) || [])[1] || '').match(/^\s+\w+(?=:\s+\{ name:)/gm).map(function (k) { return k.trim(); });
 Object.keys(ACCESS).forEach(function (id) {
   const bench = ACCESS[id];
   if (bench.shut) return;
-  Object.keys(bench.halves || {}).forEach(function (h) {
+  Object.keys(bench.halves || {}).filter(function (h) { return CLASS_KEYS.indexOf(h) < 0; }).forEach(function (h) {
     const words = BUILD.BENCH_WORDS[bench.name];
     const got = (halvesHere[h] && halvesHere[h].benches) || [];
     if (!got.some(function (x) { return x[0] === words; })) benchMiss.push(h + ' ' + bench.name);
@@ -246,13 +249,13 @@ tab('Cook').onclick();
 text = seen();
 yes('C4 the Cook tab names what a new Confectioner can start with, the way the recipe book does (the perks came off in #4826)',
     /Confectioner: Desserts, breads, sweets/.test(text) && /A new Novice can start with Apple Dumpling/.test(text));
-['Enchanter', 'Tailor', 'Woodworker'].forEach(function (p) { tab(p).onclick(); seen(); });
+['Enchanter', 'Tailor', 'Carpenter'].forEach(function (p) { tab(p).onclick(); seen(); });
 yes('C5 nothing on any tab was sent to the server or said in the chat', sentPage.filter(function (x) { return /pick/.test(x); }).length === 0 && saidLines.length === 0);
 api.close();
 api.open();
 api.setData(null, { panel: smith });
 openNav('Profession guides');
-yes('C5 K shut and opened again reads your own profession, not the last tab', /\bon\b/.test(tab('Smith').className) && !/\bon\b/.test(tab('Woodworker').className));
+yes('C5 K shut and opened again reads your own profession, not the last tab', /\bon\b/.test(tab('Smith').className) && !/\bon\b/.test(tab('Carpenter').className));
 if (process.env.SHOW) console.log(pages.join('\n\n'));
 api.close();
 

@@ -472,7 +472,7 @@ $PROFESSIONS = [ordered]@{
     'Smith'      = @('Platewright', 'Edgewright')
     'Enchanter'  = @('Bladebinder', 'Wardweaver')
     'Tailor'     = @('Liverywright', 'Haberdasher')
-    'Woodworker' = @('Charburner', 'Woodwright')
+    'Carpenter'  = @('Woodwright', 'Joiner')
 }
 
 # WHETHER A PROFESSION MAKES THINGS BY RECIPE AT ALL, and the sentence that
@@ -495,7 +495,7 @@ $PROFESSION_CRAFTS = [ordered]@{
     'Smith'      = @{ Crafts = $true;  Why = '' }
     'Enchanter'  = @{ Crafts = $true;  Why = '' }
     'Tailor'     = @{ Crafts = $true;  Why = '' }
-    'Woodworker' = @{ Crafts = $true;  Why = '' }
+    'Carpenter'  = @{ Crafts = $true;  Why = '' }
 }
 
 # HALVES THAT ARE MEANT TO COME OUT EMPTY, each with the measured reason.
@@ -906,8 +906,10 @@ $STATION_VERBS = @(
     # would put Firewood and Butter on a class". Firewood was the fifth largest
     # unsupplied input in the table, 79 entries, and until chopWood existed
     # nothing in this world produced a single stick of it.
-    @{ Fn = 'chopWood';     Who = 'woodworker';
-       What = 'the chopping blocks, three in Skyrim.esm and Solstheim''s ash one in Dragonborn.esm, which are the Woodwright half''s: halfGate(actorId, ''woodwright''). Bethesda''s records are untouched and the verb is answered server side, because Patrick said on 21 September that a chopping block is "just for getting the firewood and not usable by non woodworkers".'},
+    # The Woodcutter class's verb since #9572 (Patrick, 20 Dec 2026: "the
+    # Woodcutting class is like the wood chopping and kiln use").
+    @{ Fn = 'chopWood';     Who = 'woodcutter';
+       What = 'the chopping blocks, three in Skyrim.esm and Solstheim''s ash one in Dragonborn.esm, which are the Woodcutter class''s: classGate(actorId, ''chop''). Bethesda''s records are untouched and the verb is answered server side, because Patrick said on 21 September that a chopping block is "just for getting the firewood and not usable by non woodworkers".'},
     # Added 24 September, and it is the other half of that same sentence. The
     # food rule in scripts\dev\Build-HarvestTable.ps1 took the churn off the gatherer
     # and gave it to nobody, which left Butter, 46 of the Cook's inputs, with no
@@ -2055,7 +2057,7 @@ foreach ($nameEntry in $RECIPE_NAMES.rank.PSObject.Properties) {
 # rank is the rank of what it takes out of the world and no bench or price
 # rule here reads that. The entries are in records\recipe-owners.json, under
 # "class", each with its Class, its Rank and its Why.
-$CLASSES = @('farmer', 'fisher', 'gatherer', 'hunter', 'miner')
+$CLASSES = @('farmer', 'fisher', 'gatherer', 'hunter', 'miner', 'woodcutter')
 $RECIPE_CLASS = [ordered]@{}
 if ($RECIPE_NAMES.PSObject.Properties['class']) {
     foreach ($nameEntry in $RECIPE_NAMES.class.PSObject.Properties) {
@@ -2078,8 +2080,11 @@ $BENCH_OWNER = [ordered]@{
     # claimed'. The build failed on it the first time the table was rebuilt,
     # with 'Woodworker/Charburner owns no recipes at all', and refused to write
     # game\data\recipes.json, which is the check doing its job.
-    'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Woodworker'; Half = 'Charburner'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. classes.md gives the Charburner firewood through to coke in as many words, and this bench is that chain.' }
-    'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
+    # The kiln's charcoal and its inkwell are the Woodcutter class's since
+    # #9572, named in RECIPE_CLASS; what is left at it is the Tool Handle,
+    # which is Woodwright work (bows, arrows, handles).
+    'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Carpenter'; Half = 'Woodwright'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. Its charcoal is the Woodcutter class''s, named in records\recipe-owners.json (#9572); the handles cut at it are the Woodwright''s.' }
+    'ThornswoodCraftingWoodworking' = @{ Owner = 'Carpenter'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
     # The writing desk Thornswood-Content.esp ships for #4672. It makes the spell
     # tomes and nothing else, and every tome row is named in RECIPE_OWNER with
@@ -2136,7 +2141,7 @@ $TRADE_BENCHES = [ordered]@{
                                   'CraftingSmithingSharpeningWheel', 'DLC1LD_CraftingForgeAetherium', 'CraftingTanningRack')
                       Only = @{ 'CraftingTanningRack' = @('Leather') } }
     'Tailor'     = @{ Home = 'MCE_CraftingLoom'; Benches = @('MCE_CraftingLoom', 'CraftingTanningRack') }
-    'Woodworker' = @{ Home = 'ThornswoodCraftingWoodworking'
+    'Carpenter'  = @{ Home = 'ThornswoodCraftingWoodworking'
                       Benches = @('ThornswoodCraftingWoodworking', 'ThornswoodCraftingCharcoalKiln', 'DLC1CraftingDawnguard') }
     'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
@@ -3887,20 +3892,20 @@ foreach ($desc in $recipes.Keys) {
             # Before the animation rule on purpose. An instrument is a WEAP
             # record with the animation type of a fist and no keywords at all,
             # so nothing further down this chain can tell it from a sword.
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is an instrument, and classes.md gives the Woodwright bows, arrows and instruments in one sentence'
             $instrumentRows.Add(("{0} -> {1} ({2}), animation type {3}, {4} keyword(s)" -f $r.Edid, $o.Name, $o.Edid, $o.WeapAnim, $names.Count))
         } elseif ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $SPEAR_WORDS) -or (MatchesWord $o.Name $SPEAR_WORDS))) {
             # Before the animation rule, like the instruments above: a spear
             # carries a two handed animation and so does a greatsword, so the
             # record cannot tell them apart and the name has to.
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a spear or a pole, which is a shaft of wood with a head on it'
         } elseif ($o.WeapAnim -eq $WEAP_ANIM_STAFF) {
             $ownerName = 'Enchanter'; $half = 'Bladebinder'
             $reason = 'the output is a WEAP whose animation type is a staff, and a staff is an enchantment on a stick'
         } elseif ($WOODWRIGHT_TAKES_BOWS_AND_ARROWS -and ($o.WeapAnim -eq $WEAP_ANIM_BOW -or $o.WeapAnim -eq $WEAP_ANIM_CROSSBOW)) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a WEAP whose animation type is a bow or a crossbow, and classes.md gives the Woodwright bows'
         } else {
             $ownerName = 'Smith'; $half = 'Edgewright'
@@ -3909,7 +3914,7 @@ foreach ($desc in $recipes.Keys) {
     }
     elseif ($o.Type -eq 'AMMO') {
         if ($WOODWRIGHT_TAKES_BOWS_AND_ARROWS) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is AMMO, which is arrows and bolts, and classes.md gives the Woodwright arrows'
         } else {
             $unowned[$desc] = [pscustomobject]@{
@@ -4003,7 +4008,7 @@ foreach ($desc in $recipes.Keys) {
         # never once been reached: that is why the poles sat here with the
         # ingots while the spears went where he asked.
         if ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $FISHING_POLE_WORDS) -or (MatchesWord $o.Name $FISHING_POLE_WORDS))) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a fishing pole, a shaft of wood with a line on it, and a MISC record rather than a WEAP so the spear rule above never sees it'
         } else {
             $unowned[$desc] = [pscustomobject]@{

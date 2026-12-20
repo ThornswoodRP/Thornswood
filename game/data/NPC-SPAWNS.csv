@@ -1128,7 +1128,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 177da:Dragonborn.esm,Enchanter,1773a:Dragonborn.esm,Solstheim,Tel Mithryn,143bc:Dragonborn.esm,interior,trader,darkelf,,,360,1536,17787:Dragonborn.esm,,102.66351318359375,1159.6314697265625,-8.091889381408691
 1828f:Dragonborn.esm,Smith,1828e:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,breton,,,360,512,17ec4:Dragonborn.esm,,-663.4784545898438,-301.1336669921875,0.0
 18291:Dragonborn.esm,Cook,18290:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,17ec0:Dragonborn.esm,,-39.04017639160156,-178.24331665039062,0.0
-18293:Dragonborn.esm,Woodworker,18292:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,17ebf:Dragonborn.esm,,-149.79263305664062,-146.8022918701172,0.0
+18293:Dragonborn.esm,Carpenter,18292:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,17ebf:Dragonborn.esm,,-149.79263305664062,-146.8022918701172,0.0
 182a2:Dragonborn.esm,Alchemist,182a1:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,18277:Dragonborn.esm,,-3.5353641510009766,232.098876953125,0.0
 182af:Dragonborn.esm,Ship Captain,182ae:Dragonborn.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,transport,nord,,,45,512,d74:Skyrim.esm,3c:Skyrim.esm,141309.96875,34083.70703125,-13995.53125
 18305:Dawnguard.esm,Gargoyle,3dcf:Dawnguard.esm,Haafingar,Volkihar Ruins,285a:Dawnguard.esm,dungeon,enemy,dlc1gargoylevariantgreen,2,12,45,1536,285a:Dawnguard.esm,,2585.92578125,1928.16943359375,3840.0
@@ -1156,15 +1156,15 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1933e:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,142ed:Dragonborn.esm,,10045.42578125,849.930419921875,-460.3194580078125
 1939ba:aaaGraniteHill.esp,Tailor,18e8b6:aaaGraniteHill.esp,Falkreath,Granite Hill,18a48:Skyrim.esm,city,trader,nord,,,360,512,626a:aaaGraniteHill.esp,,-1024.0,0.0,512.0
 1965e:Dragonborn.esm,Mounted Riekling,34b51:Dragonborn.esm,Solstheim,Castle Karstaag Ruins,1429e:Dragonborn.esm,dungeon,enemy,dlc2mountedriekling,1,8,30,1536,ed28:Dragonborn.esm,800:Dragonborn.esm,34097.40625,89832.9140625,6269.3974609375
-1981e:Skyrim.esm,Woodworker,13652:Skyrim.esm,Falkreath,Falkreath,18a49:Skyrim.esm,city,trader,nord,,,360,512,13a76:Skyrim.esm,,-1219.1793212890625,-180.9888458251953,-0.1077728271484375
+1981e:Skyrim.esm,Carpenter,13652:Skyrim.esm,Falkreath,Falkreath,18a49:Skyrim.esm,city,trader,nord,,,360,512,13a76:Skyrim.esm,,-1219.1793212890625,-180.9888458251953,-0.1077728271484375
 198a0:Skyrim.esm,Cook,13266:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,imperial,,,360,512,16a0e:Skyrim.esm,,-204.85626220703125,-453.2304382324219,0.0
 198ac:Skyrim.esm,Tailor,132ab:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,highelf,,,360,512,16a0f:Skyrim.esm,,21.030447006225586,-535.8790283203125,0.0
-198b1:Skyrim.esm,Woodworker,13275:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,redguard,,,360,512,169fe:Skyrim.esm,,-247.2842254638672,-1140.2867431640625,1.52587890625e-05
+198b1:Skyrim.esm,Carpenter,13275:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,redguard,,,360,512,169fe:Skyrim.esm,,-247.2842254638672,-1140.2867431640625,1.52587890625e-05
 198c5:Skyrim.esm,Enchanter,132aa:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,bretonracevampire,,,360,512,16a04:Skyrim.esm,,-1115.4222412109375,1085.11181640625,576.4193725585938
 198d2:Skyrim.esm,Alchemist,13260:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,breton,,,360,512,16a11:Skyrim.esm,,21.52102279663086,-248.43890380859375,0.0
 198d8:Skyrim.esm,Smith,13261:Skyrim.esm,Haafingar,Solitude,18a5a:Skyrim.esm,city,trader,nord,,,360,512,16a10:Skyrim.esm,,-277.358154296875,-1007.031494140625,3.814697265625e-06
 198ea:Skyrim.esm,Tailor,133a5:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,nord,,,360,512,16dff:Skyrim.esm,,439.7211608886719,2819.8076171875,0.0
-198eb:Skyrim.esm,Woodworker,133a1:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,breton,,,360,512,16dff:Skyrim.esm,,-351.8253479003906,2705.2294921875,2.836996078491211
+198eb:Skyrim.esm,Carpenter,133a1:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,breton,,,360,512,16dff:Skyrim.esm,,-351.8253479003906,2705.2294921875,2.836996078491211
 198f7:Skyrim.esm,Alchemist,1338b:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,breton,,,360,512,16df6:Skyrim.esm,,-166.40286254882812,1063.5419921875,-112.0
 19906:Skyrim.esm,Smith,1339a:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,orc,,,360,512,16df2:Skyrim.esm,,519.8775634765625,2151.841064453125,6911.1318359375
 19908:Skyrim.esm,Enchanter,1338e:Skyrim.esm,the Reach,Markarth,18a59:Skyrim.esm,city,trader,highelf,,,360,512,16df2:Skyrim.esm,,-5168.5185546875,-167.9541778564453,6635.326171875
@@ -1173,7 +1173,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 19a53:Dragonborn.esm,Goat,4359c:Skyrim.esm,Solstheim,open ground in DLC2SolstheimWorld,edc4:Dragonborn.esm,wilderness,animal,goat,,6,20,1536,edc4:Dragonborn.esm,800:Dragonborn.esm,71809.296875,69468.65625,2995.24267578125
 19abe:Dragonborn.esm,Goat,4359c:Skyrim.esm,Solstheim,Skaal Village,143bb:Dragonborn.esm,city,animal,goat,,6,20,512,eda3:Dragonborn.esm,800:Dragonborn.esm,72443.6953125,71803.71875,2858.98828125
 19db2:Dawnguard.esm,Bandit,15be5:Skyrim.esm,the Rift,Bthalft,d566f:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,9857:Skyrim.esm,3c:Skyrim.esm,87104.8984375,-86937.234375,11597.5712890625
-19dd0:Skyrim.esm,Woodworker,1334d:Skyrim.esm,the Rift,Riften,18a58:Skyrim.esm,city,trader,nord,,,360,512,16bd9:Skyrim.esm,,-42.64916229248047,-54.30506896972656,64.0
+19dd0:Skyrim.esm,Carpenter,1334d:Skyrim.esm,the Rift,Riften,18a58:Skyrim.esm,city,trader,nord,,,360,512,16bd9:Skyrim.esm,,-42.64916229248047,-54.30506896972656,64.0
 19df0:Skyrim.esm,Enchanter,19def:Skyrim.esm,the Rift,Riften,18a58:Skyrim.esm,city,trader,woodelf,,,360,512,16bd2:Skyrim.esm,,-1226.40966796875,1024.047119140625,128.0
 19df1:Skyrim.esm,Smith,1334c:Skyrim.esm,the Rift,Riften,18a58:Skyrim.esm,city,trader,nord,,,360,512,53081:Skyrim.esm,,-181.75938415527344,-184.0110321044922,64.0
 19dfb:Skyrim.esm,Alchemist,13357:Skyrim.esm,the Rift,Riften,18a58:Skyrim.esm,city,trader,elder,,,360,512,16bce:Skyrim.esm,,0.0,784.0,112.0
@@ -1201,7 +1201,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1a66e:Skyrim.esm,Cook,13ba3:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,nord,,,360,512,1605e:Skyrim.esm,,336.0,-416.0,64.0
 1a672:Skyrim.esm,Enchanter,13ba1:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,breton,,,360,512,165b3:Skyrim.esm,,119.512451171875,-23.152530670166016,69.51840209960938
 1a67c:Skyrim.esm,Smith,13bb9:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,imperial,,,360,512,1db4e:Skyrim.esm,,-16.0,128.0,64.0
-1a681:Skyrim.esm,Woodworker,13b9e:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,woodelf,,,360,512,165b7:Skyrim.esm,,-16.498863220214844,-1200.2633056640625,80.0
+1a681:Skyrim.esm,Carpenter,13b9e:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,woodelf,,,360,512,165b7:Skyrim.esm,,-16.498863220214844,-1200.2633056640625,80.0
 1a684:Skyrim.esm,Tailor,13b9c:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,trader,elder,,,360,512,165b2:Skyrim.esm,,-800.0,-320.0,320.0
 1a6b5:Skyrim.esm,Alchemist,13614:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,elder,,,360,512,13a86:Skyrim.esm,,1088.7137451171875,-91.87908172607422,2.565845489501953
 1a6be:Skyrim.esm,Smith,1361e:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,nord,,,360,512,13a83:Skyrim.esm,,909.4266357421875,18.256004333496094,272.0
@@ -1222,7 +1222,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1aea5:Skyrim.esm,Bandit,34c8c:Skyrim.esm,Eastmarch,Lost Knife Hideout,19267:Skyrim.esm,cave,enemy,nord,1,8,30,1536,15251:Skyrim.esm,,3171.611083984375,2221.01513671875,-1785.241943359375
 1b115:Skyrim.esm,Alchemist,14148:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,highelf,,,360,512,1678c:Skyrim.esm,,1587.1324462890625,-4987.16552734375,72.77753448486328
 1b11a:Skyrim.esm,Cook,1414b:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,elder,,,360,512,16789:Skyrim.esm,,-432.0,-3872.0,320.0
-1b123:Skyrim.esm,Woodworker,1413a:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,darkelf,,,360,512,16782:Skyrim.esm,,-1072.8953857421875,-1134.9822998046875,-128.0
+1b123:Skyrim.esm,Carpenter,1413a:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,darkelf,,,360,512,16782:Skyrim.esm,,-1072.8953857421875,-1134.9822998046875,-128.0
 1b124:Skyrim.esm,Tailor,14140:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,darkelf,,,360,512,16781:Skyrim.esm,,-2954.65576171875,356.79949951171875,-448.0
 1b132:Skyrim.esm,Enchanter,14146:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,elder,,,360,512,1677c:Skyrim.esm,,-2832.0,-2752.0,64.0
 1b135:Skyrim.esm,Smith,14142:Skyrim.esm,Eastmarch,Windhelm,18a57:Skyrim.esm,city,trader,nord,,,360,512,7d033:Skyrim.esm,,1312.3782958984375,-5028.5703125,58.14128494262695
@@ -1788,7 +1788,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 334ee:Skyrim.esm,Wolf,22837:Skyrim.esm,the Rift,Autumnshade Clearing,18ee4:Skyrim.esm,dungeon,animal,wolf,1,8,30,1536,bc51:Skyrim.esm,3c:Skyrim.esm,152423.796875,-79016.1015625,9405.494140625
 335f3:Skyrim.esm,Draugr Overlord,b7988:Skyrim.esm,the Reach,Soljund's Sinkhole,192b1:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f3:Skyrim.esm,,-2177.86279296875,1453.2711181640625,678.9498291015625
 336f2:Skyrim.esm,Draugr,7d8f8:Skyrim.esm,Winterhold,Yngvild,192ca:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f4:Skyrim.esm,,-5350.1357421875,3788.44921875,2071.3974609375
-33a2:JKs Skyrim.esp,Woodworker,342f:JKs Skyrim.esp,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,nord,,,360,512,32b8:JKs Skyrim.esp,,1486.3250732421875,1923.6727294921875,228.70834350585938
+33a2:JKs Skyrim.esp,Carpenter,342f:JKs Skyrim.esp,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,nord,,,360,512,32b8:JKs Skyrim.esp,,1486.3250732421875,1923.6727294921875,228.70834350585938
 33b0a:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Reach,Gloomreach,1918a:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,33779:Skyrim.esm,,2574.25830078125,920.0641479492188,-548.8157958984375
 33b0b:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Reach,Gloomreach,1918a:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,33779:Skyrim.esm,,1468.9383544921875,318.61114501953125,-649.2584838867188
 33b0e:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Reach,Gloomreach,1918a:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,33779:Skyrim.esm,,407.7813720703125,2899.4384765625,-183.89642333984375
@@ -3974,7 +3974,7 @@ b3126:Skyrim.esm,Bandit Chief,3df17:Skyrim.esm,Winterhold,Winter War,192a4:Skyri
 b31a7:Skyrim.esm,Draugr,a6850:Skyrim.esm,the Pale,High Gate Ruins,19195:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,15262:Skyrim.esm,,2428.36962890625,8842.271484375,232.66949462890625
 b31ba:Skyrim.esm,Bandit,b623b:Skyrim.esm,Winterhold,Winter War,192a4:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,b3a9:Skyrim.esm,3c:Skyrim.esm,172302.046875,65724.59375,-13741.8779296875
 b3202:Skyrim.esm,Bandit,b623b:Skyrim.esm,Winterhold,Winter War,192a4:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,b3aa:Skyrim.esm,3c:Skyrim.esm,170585.390625,65674.7265625,-13705.515625
-b4a3:Populated Cities Towns Villages Legendary.esp,Woodworker,7da1:Populated Cities Towns Villages Legendary.esp,Winterhold,Winterhold,18a51:Skyrim.esm,city,trader,elder,,,360,512,13814:Skyrim.esm,,2143.7470703125,154.48138427734375,9.1552734375e-05
+b4a3:Populated Cities Towns Villages Legendary.esp,Carpenter,7da1:Populated Cities Towns Villages Legendary.esp,Winterhold,Winterhold,18a51:Skyrim.esm,city,trader,elder,,,360,512,13814:Skyrim.esm,,2143.7470703125,154.48138427734375,9.1552734375e-05
 b6255:Skyrim.esm,Bandit,b623a:Skyrim.esm,Falkreath,POIPineForest12,978d:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,978d:Skyrim.esm,3c:Skyrim.esm,27532.208984375,-58306.48828125,5551.23876953125
 b6256:Skyrim.esm,Bandit,b623b:Skyrim.esm,Falkreath,POIPineForest12,978d:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,978d:Skyrim.esm,3c:Skyrim.esm,27665.255859375,-58285.984375,5561.9033203125
 b6ce1:Skyrim.esm,Bandit,b6fcd:Skyrim.esm,Falkreath,Embershard,b712c:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,9791:Skyrim.esm,3c:Skyrim.esm,8400.173828125,-57455.23828125,1505.8680419921875
@@ -3985,7 +3985,7 @@ b6fe6:Skyrim.esm,Bandit,3decb:Skyrim.esm,Falkreath,Embershard,b712c:Skyrim.esm,d
 b6fec:Skyrim.esm,Bandit,296fe:Skyrim.esm,Falkreath,Embershard,b712c:Skyrim.esm,dungeon,enemy,imperial,1,8,30,1536,b6be6:Skyrim.esm,,-3676.275146484375,1488.113037109375,8576.533203125
 b6fee:Skyrim.esm,Bandit,3decc:Skyrim.esm,Falkreath,Embershard,b712c:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,b6be6:Skyrim.esm,,-3842.2763671875,1470.176025390625,8593.5302734375
 b797e:Skyrim.esm,Draugr Overlord,b7989:Skyrim.esm,Winterhold,Yngol Barrow,192c9:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f5:Skyrim.esm,,7013.06396484375,-2646.521240234375,-633.5698852539062
-b818d:Arena - Markarth Side.esp,Woodworker,52308:Arena - Markarth Side.esp,Hjaalmarch,Markarth Side,122a30:Arena - Markarth Side.esp,city,trader,woodelf,,,360,512,5c591:Arena - Markarth Side.esp,,-237.17320251464844,-167.08517456054688,261.5469055175781
+b818d:Arena - Markarth Side.esp,Carpenter,52308:Arena - Markarth Side.esp,Hjaalmarch,Markarth Side,122a30:Arena - Markarth Side.esp,city,trader,woodelf,,,360,512,5c591:Arena - Markarth Side.esp,,-237.17320251464844,-167.08517456054688,261.5469055175781
 bab8d:Skyrim.esm,Blackblood Marauder,dc8dc:Skyrim.esm,Haafingar,Broken Oar Grotto,19153:Skyrim.esm,bandit-camp,enemy,nord,,7,45,2048,ba599:Skyrim.esm,,2964.700439453125,2953.84033203125,8089.5068359375
 bab90:Skyrim.esm,Blackblood Marauder,dc8db:Skyrim.esm,Haafingar,Broken Oar Grotto,19153:Skyrim.esm,bandit-camp,enemy,nord,,7,45,2048,ba599:Skyrim.esm,,2890.2998046875,3242.059814453125,8074.833984375
 bab93:Skyrim.esm,Blackblood Marauder,dc8da:Skyrim.esm,Haafingar,Broken Oar Grotto,19153:Skyrim.esm,bandit-camp,enemy,nord,,7,45,2048,ba599:Skyrim.esm,,6132.70654296875,7807.32373046875,8202.2548828125

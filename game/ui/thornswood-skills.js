@@ -269,7 +269,8 @@
         { key: 'fisher', name: 'Fisher', desc: 'The only ones who can take fish from the water. Every fish on every table was caught by one of you.' },
         { key: 'gatherer', name: 'Gatherer', desc: 'The only ones who can harvest flora and loose materials out of the world. Herbs, mushrooms, moss, the makings of every potion.' },
         { key: 'miner', name: 'Miner', desc: 'The only ones who can work an ore vein. Every ingot in Skyrim starts with a miner and a pickaxe.' },
-        { key: 'farmer', name: 'Farmer', desc: 'The only ones who can plant and harvest crops. Grain, vegetables and the bread that comes of them.' }
+        { key: 'farmer', name: 'Farmer', desc: 'The only ones who can plant and harvest crops. Grain, vegetables and the bread that comes of them.' },
+        { key: 'woodcutter', name: 'Woodcutter', desc: 'The only ones who can split firewood at a chopping block, and burn it to charcoal at the kiln.' }
       ]
     },
     profession: {
@@ -306,9 +307,9 @@
           subs: [{ key: 'liverywright', name: 'Liverywright', desc: 'Robes, uniforms, faction dress' },
                  { key: 'haberdasher', name: 'Haberdasher', desc: 'Common and fine clothing' }],
           perk: 'At Master, Master Weaver: clothing that hides armour or turns the weather, without the weight.' },
-        { key: 'woodworker', name: 'Woodworker', desc: 'Timber, from the felling to the finished thing.',
-          subs: [{ key: 'charburner', name: 'Charburner', desc: 'Firewood, coke, campfires' },
-                 { key: 'woodwright', name: 'Woodwright', desc: 'Bows, arrows, instruments' }],
+        { key: 'carpenter', name: 'Carpenter', desc: 'Wood made into the things people use and live with.',
+          subs: [{ key: 'woodwright', name: 'Woodwright', desc: 'Bows, arrows, instruments, handles' },
+                 { key: 'joiner', name: 'Joiner', desc: 'Furniture: beds, chairs, tables, chests' }],
           perk: 'At Master, Master Carver: campfires and kilns give their full warmth.' }
       ]
     },
@@ -588,7 +589,7 @@
     smith: {
       craft: true,
       climb: 'Every craft that goes through at a bench of your half is one piece of work.',
-      where: 'A forge or a skyforge burns one charcoal for each piece, which a Charburner makes at the kiln. A war axe, a battleaxe, a warhammer or a mace takes one Tool Handle as well, also a Charburner\'s.'
+      where: 'A forge or a skyforge burns one charcoal for each piece, which a Woodcutter burns at the kiln. A war axe, a battleaxe, a warhammer or a mace takes one Tool Handle as well, a Woodwright\'s.'
     },
     enchanter: {
       craft: true,
@@ -602,14 +603,14 @@
       craft: true,
       climb: 'Every garment or piece made at a bench of your half is one piece of work.'
     },
-    woodworker: {
+    carpenter: {
       craft: true,
-      climb: 'Every craft at a bench of your half is one piece of work. So is every load of logs split at a chopping block with the woodcutter\'s axe, and that piece counts on Woodwright.',
-      where: 'Firewood is split at a chopping block with the woodcutter\'s axe a Woodworker is handed with the profession. The axe lasts {toolUses} uses, and a Smith makes the next one.'
+      climb: 'Every craft at a bench of your half is one piece of work.',
+      where: 'Firewood is split by a Woodcutter at a chopping block. Your bench work asks for the woodcutter\'s axe you are handed with the profession; it lasts {toolUses} uses, and a Smith makes the next one.'
     }
   };
   // The class whose work an input rests on, as a person says it.
-  var GUIDE_WHO = { miner: 'Miner', hunter: 'Hunter', gatherer: 'Gatherer', farmer: 'Farmer', fisher: 'Fisher', woodworker: 'Woodworker' };
+  var GUIDE_WHO = { miner: 'Miner', hunter: 'Hunter', gatherer: 'Gatherer', farmer: 'Farmer', fisher: 'Fisher', woodcutter: 'Woodcutter', carpenter: 'Carpenter' };
 
   /*
     WHAT MOVES A BAR (#7469). The lines over the Skill tree said how far each
@@ -630,7 +631,8 @@
     fisher: 'Each catch is one piece of work, and so is setting or emptying a fish trap. A catch of nothing is none.',
     gatherer: 'Each plant or material you pick is one piece of work.',
     miner: 'Each swing that takes ore from a seam is one piece of work, however much it gives.',
-    farmer: 'Each crop you sow and each crop you bring in is one piece of work.'
+    farmer: 'Each crop you sow and each crop you bring in is one piece of work.',
+    woodcutter: 'Each split of firewood at a chopping block is one piece of work, and so is each batch of charcoal burned at the kiln.'
   };
   function climbOf(key) {
     if (Object.prototype.hasOwnProperty.call(CLASS_CLIMB, key)) return CLASS_CLIMB[key];

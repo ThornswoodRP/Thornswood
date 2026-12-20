@@ -55,7 +55,7 @@ The person holding the kit can use it on a piece they are repairing,
 when it is their trade's work and they are standing at its bench
 (Patrick, 21 October). A piece is mended by the profession that makes
 it, at the bench it is made at: smiths mend weapons and armour at the
-forge, tailors mend clothing at the loom, a woodworker mends a bow at
+forge, tailors mend clothing at the loom, a carpenter mends a bow at
 the woodworking bench. Either half of that profession may mend it. A
 piece nobody makes, a unique or a dungeon find, is mended where its
 kit is made, by the trade that makes the kit. Anywhere else, the

@@ -139,11 +139,11 @@ const PRIVATE = 'private.';
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
 /* A person's half when the scenario names only the profession. */
 const FIRST_HALF = { smith: 'platewright', cook: 'hearthcook', tailor: 'liverywright', alchemist: 'physicker',
-  woodworker: 'woodwright', enchanter: 'wardweaver', warrior: 'bulwark' };
+  carpenter: 'woodwright', enchanter: 'wardweaver', warrior: 'bulwark' };
 /* Each profession's two halves (progression.ts TABLE): the other one is the sister half. */
 const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 'physicker'], cook: ['hearthcook', 'confectioner'],
   smith: ['platewright', 'edgewright'], enchanter: ['bladebinder', 'wardweaver'], tailor: ['liverywright', 'haberdasher'],
-  woodworker: ['charburner', 'woodwright'] };
+  carpenter: ['woodwright', 'joiner'] };
 
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 

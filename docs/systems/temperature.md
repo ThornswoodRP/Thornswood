@@ -308,7 +308,7 @@ second, and changes your target once you are 25 units nearer or further
 or step into or out of reach (#6479). What the client says about a fire
 is not taken, so typing a fire changes nothing.
 
-A master woodworker's fire or kiln adds 48 at your feet and still
+A master carpenter's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
 weather.
 
@@ -486,6 +486,6 @@ and measures the fire every frame from the fires the server sends.
 
 In it: the season shift on an outdoor target, the roll of the sky, the
 winter's quarter faster cooling under the sky (#3144), the
-master woodworker's 48, the master tailor's 4 degrees, the cold link
+master carpenter's 48, the master tailor's 4 degrees, the cold link
 into hunger and thirst, the 3 minutes of wet, a storm's 15% on
 the road, the bad burn halving what is worn, and a meal's warmth.

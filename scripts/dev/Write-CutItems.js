@@ -211,7 +211,7 @@ const CULTURE_KEEP = new Set([
 // 5 October this named the fishing mod's three instead, which the first pass
 // kept before ours existed; they are in CUT_SINCE below.
 const GOODS_KEEP = new Set([
-  'Woodcutter\'s Axe', 'Shovel', 'Pickaxe',
+  'Woodcutter\'s Axe', 'Shovel', 'Pickaxe', 'Tool Handle',
   'Crude Fishing Pole', 'Fine Fishing Pole', 'Master Fishing Pole', 'Fish Trap',
   'Drum', 'Flute', 'Lute', 'Key', 'Key Mold'
 ]);
@@ -346,15 +346,15 @@ owned.forEach(function (row) {
     record(row, 'cook', 'Cook row, sorted into keep or duplicate below.');
     return;
   }
-  if (row.half === 'Charburner' || GOODS_KEEP.has(name)) {
-    record(row, 'keep', 'Kiln good, tool, fishing pole, or instrument. The job stays.');
+  if (row.half === 'Joiner' || GOODS_KEEP.has(name)) {
+    record(row, 'keep', 'Furniture, a tool or its handle, a fishing pole, or an instrument. The job stays.');
     return;
   }
   if (row.owner === 'Tailor') {
     record(row, 'keep', 'Clothing, a robe, or a tailor good. The tailor book stays. Extra armour is a smith row, not this one.');
     return;
   }
-  if (row.owner === 'Smith' || row.owner === 'Woodworker' || row.owner === 'Enchanter') {
+  if (row.owner === 'Smith' || row.owner === 'Carpenter' || row.owner === 'Enchanter') {
     record(row, 'cut', 'Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made.');
     return;
   }

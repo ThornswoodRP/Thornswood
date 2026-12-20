@@ -9,8 +9,8 @@
   is no. It is the only writer of that property.
 
   IT IS ALSO THE ONE DOOR THE WORLD KNOCKS ON. A salt seam and a nirnroot ask
-  gate() whether this person's class owns that verb, a kiln asks gateHalf()
-  about the charburner half, and each of them calls credit() once the yield is
+  gate() whether this person's class owns that verb, a bench asks gateHalf()
+  about a profession's half, and each of them calls credit() once the yield is
   in somebody's hands, which is what counts the work and raises the rank. The
   stations hold no rules of their own: they know what was pressed and nothing
   about who is allowed to press it.
@@ -1509,7 +1509,7 @@
 
     One sentence, the class that owns it named, and what to do about it,
     because 'you cannot do that' with no name in it is how a person ends up
-    thinking the server is broken. classes.md: the five verbs are exclusive,
+    thinking the server is broken. classes.md: the class verbs are exclusive,
     'if you want leather you know a hunter'.
   */
   var VERB_REFUSAL = {
@@ -1517,7 +1517,8 @@
     fish: 'Only a fisher can fish. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
-    farm: 'Only a farmer can bring a crop in. Ask one.'
+    farm: 'Only a farmer can bring a crop in. Ask one.',
+    chop: 'Only a woodcutter can work a chopping block. Ask one.'
   };
 
   var NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
@@ -1533,9 +1534,9 @@
   }
 
   /**
-    The same for a profession's half rather than a class verb: a kiln is
-    Charburner work, and a Woodwright gets the novice of it for nothing
-    because it is their sister half. The caller passes the sentence for
+    The same for a profession's half rather than a class verb: a woodworking
+    bench piece is Woodwright work, and a Joiner gets the novice of it for
+    nothing because it is their sister half. The caller passes the sentence for
     'you do not work that half', because only the caller knows what was
     pressed.
   */
@@ -2338,7 +2339,7 @@
     liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
     haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
     woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
-    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+    joiner: [{ item: '6f993:Skyrim.esm', count: 2 }]
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
@@ -2773,7 +2774,7 @@
       is written out over TOOLS.
 
       Here for the same reason the seed is here: this is the moment the server
-      learns somebody has become a Miner, a Woodworker or a Farmer, and it
+      learns somebody has become a Miner, a Woodcutter or a Farmer, and it
       cannot run twice, because this line is past the refusal above and neither
       pickClass nor pickProfession will take a second one.
 

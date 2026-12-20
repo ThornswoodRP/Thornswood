@@ -1,7 +1,7 @@
 'use strict';
 // Role admission does not retire actors or write economy state.
 function prepareMerchantRoleStage(population,catalog,stage,native) {
-  const roles=['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  const roles=['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',
     windhelm:'Eastmarch',morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',
     falkreath:'Falkreath',ravenrock:'Solstheim'};

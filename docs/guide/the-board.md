@@ -338,7 +338,7 @@ Put the test filters on the next line after the server. Use one area from
 Launcher, Installer, Discord, Website or In-Game. Use Any when a character or
 location requirement is unrestricted. Use commas for alternatives within one field.
 
-    Test filters: area=In-Game | race=Any | profession=Woodworker | half=Any | class=Any | hold=Any
+    Test filters: area=In-Game | race=Any | profession=Carpenter | half=Any | class=Any | hold=Any
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 

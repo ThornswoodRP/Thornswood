@@ -1,19 +1,19 @@
 # Merchant quest catalogue
 
-There are **253 authored definitions** in
+There are **263 authored definitions** in
 `game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering all 240 merchant/rank slots
 for the 60 retained merchants. Eleven kill scenes are explicitly admitted
-by the pinned activation manifest, along with 242 delivery commissions.
+by the pinned activation manifest, along with 252 delivery commissions.
 The aggregate authoring file stays `active:false` and
 `complete:false`, so adding a draft does not enable it. Runtime includes the 23
-legacy definitions and ten bound routes plus these 252 offers. Source
+legacy definitions and ten bound routes plus these 262 offers. Source
 activation is not proof of a completed Dev deployment.
 
 Four scenes give Novice and Advanced Warriors and Mages different work. Ten
 Novice commissions request goods for specific trades and holds. Eight more
 commissions add six Master offers, one Expert offer and one Novice Enchanter
 offer in Whiterun. Thirteen further parcels complete all 24 Whiterun slots.
-A further 69 parcels complete the Rift, Reach and Haafingar. A final 141 parcels complete Hjaalmarch, Falkreath, Eastmarch, the Pale, Winterhold and Solstheim. All ten holds now have all 240 unique merchant/rank slots;
+A further 69 parcels complete the Rift, Reach and Haafingar. A final 141 parcels complete Hjaalmarch, Falkreath, Eastmarch, the Pale, Winterhold and Solstheim, and ten [Joiner jobs](#the-joiners-furniture) give each hold's Carpenter furniture work. All ten holds now have all 240 unique merchant/rank slots;
 the five class Novice extras share already covered slots. These are deliveries,
 which can include goods obtained from other craftspeople; they do not assert
 that the person returning them crafted them. Neither kind grants ordinary
@@ -108,9 +108,9 @@ are pinned in `merchant-ranked-quests.json`. No existing published terms change.
 | --- | --- | --- | --- | --- |
 | Smith | Advanced Edgewright | Steel for the work rack | 1 Steel Sword, 2 Steel Daggers | 12 hours |
 | Smith | Expert Platewright | A glass defence set | 1 Glass Shield, 1 Glass Helmet | 24 hours |
-| Woodworker | Novice Fisher class | A first water kit | 1 Crude Fishing Pole, 1 Fish Trap | 6 hours |
-| Woodworker | Advanced Woodwright | An orcish bow kit | 1 Orcish Bow, 24 Orcish Arrows | 12 hours |
-| Woodworker | Expert Charburner | Fuel and spare handles | 3 Charcoal Briquettes, 2 Tool Handles | 24 hours |
+| Carpenter | Novice Fisher class | A first water kit | 1 Crude Fishing Pole, 1 Fish Trap | 6 hours |
+| Carpenter | Advanced Woodwright | An orcish bow kit | 1 Orcish Bow, 24 Orcish Arrows | 12 hours |
+| Carpenter | Expert Woodcutter class | Fuel and spare handles | 3 Charcoal Briquettes, 2 Tool Handles | 24 hours |
 | Tailor | Advanced Hunter class | Ribbons for a hunt feast | 2 Wedding Wreaths, 4 Thread | 12 hours |
 | Tailor | Expert Haberdasher | White fur and gilded trimmings | 2 White Fur Cloaks, 2 Gilded Wristguards | 24 hours |
 | Enchanter | Expert Wardweaver | A shield and cloak for the workbench | 1 Glass Shield, 1 Brown Fur Cloak | 24 hours |
@@ -133,6 +133,26 @@ and original cooldowns use the same reviewed bundle protocol as the eight
 ranked parcels below. The Enchanter's delivery uses only its existing public
 wearable permission and makes no particular enchantment claim.
 
+### The Joiner's furniture
+
+The Carpenter's second half, the Joiner, makes the furniture (#9572). Each
+hold's Carpenter offers one Joiner job, spread over the four ranks, and the
+furniture is ranked by size and finish. The jobs are pinned in
+`merchant-ranked-quests.json` like every other parcel.
+
+| Hold | Rank and requirement | Work | Complete parcel | Personal rest |
+| --- | --- | --- | --- | --- |
+| Whiterun | Novice Joiner | Seats for a tavern | 2 Wooden Chairs, 2 Bar Stools | 6 hours |
+| Haafingar | Novice Joiner | A table for the docks | 1 Wooden Bench, 1 Square Table | 6 hours |
+| the Rift | Novice Joiner | A bunkhouse corner | 2 Bedrolls, 1 Round Table | 6 hours |
+| the Reach | Advanced Joiner | A storeroom | 1 Chest, 1 Shelf | 12 hours |
+| Eastmarch | Advanced Joiner | A fine parlour | 2 Fine Chairs, 1 Fine Round Table | 12 hours |
+| Hjaalmarch | Advanced Joiner | A traveller's kit | 1 Chest, 2 Bedrolls | 12 hours |
+| the Pale | Expert Joiner | A bedchamber | 1 Bed, 1 Large Chest | 24 hours |
+| Falkreath | Expert Joiner | A long table | 1 Fine Bench, 2 Wooden Chairs | 24 hours |
+| Winterhold | Master Joiner | Two double beds | 1 Double Bed, 1 Fine Double Bed | 48 hours |
+| Solstheim | Master Joiner | A household | 2 Double Beds, 1 Chest | 48 hours |
+
 ### Ranked parcels in Whiterun
 
 These eight additional jobs keep their complete item lists and original quoted
@@ -143,7 +163,7 @@ producer ranks. No location or return rate changes.
 | Work | Exact offering reference | Requirement | Complete parcel | Personal rest |
 | --- | --- | --- | --- | --- |
 | An ebony seam's account | Smith `1a67c:Skyrim.esm` | Master Miner class | 4 Ebony Ore, 4 Silver Ore, 1 Pickaxe | 48 hours |
-| An outfitter's last reserve | Woodworker `1a681:Skyrim.esm` | Master Woodwright half | 1 Master Fishing Pole, 24 Ebony Arrows | 48 hours |
+| An outfitter's last reserve | Carpenter `1a681:Skyrim.esm` | Master Woodwright half | 1 Master Fishing Pole, 24 Ebony Arrows | 48 hours |
 | Winter vestments for a caravan | Tailor `1a684:Skyrim.esm` | Master Liverywright half | 3 Ragged Robes, 3 Snowy Sabre Fur Cloaks | 48 hours |
 | A ward tutor's demonstration stock | Enchanter `1a672:Skyrim.esm` | Master Alteration standing and at least one learned, mapped Master Alteration spell | 2 Ebony Shields, 2 Ragged Robes | 48 hours |
 | A mammoth supper for the hall | Cook `1a66e:Skyrim.esm` | Master Hearthcook half | 2 Mammoth Steaks, 2 Mammoth Stews | 48 hours |
@@ -191,19 +211,19 @@ buy table. That does not grant legacy supply or commission permission.
 | Work | Offering reference and trade | Required half | Delivery | Recipe reference |
 | --- | --- | --- | --- | --- |
 | Straps for the forge | Whiterun Smith `1a67c:Skyrim.esm` | Platewright | 6 Leather `db5d2:Skyrim.esm` | `1033de:Skyrim.esm` |
-| Arrows for the hunt | Rift Woodworker `19dd0:Skyrim.esm` | Woodwright | 24 Iron Arrows `1397d:Skyrim.esm` | `b64f:Dawnguard.esm` |
+| Arrows for the hunt | Rift Carpenter `19dd0:Skyrim.esm` | Woodwright | 24 Iron Arrows `1397d:Skyrim.esm` | `b64f:Dawnguard.esm` |
 | Thread for mourning cloth | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Haberdasher | 4 Thread `6ce001:Update.esm` | `84a:MoreCraftableEquipment.esp` |
 | A supper for the docks | Haafingar Cook `198a0:Skyrim.esm` | Hearthcook | 2 Salmon Steak `64b3b:Skyrim.esm` | `f4310:Skyrim.esm` |
 | Poultices for the marsh road | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Physicker | 2 Poultice `154c2:Thornswood-Content.esp` | `154c6:Thornswood-Content.esp` |
 
 These five class offers are additional work at the same merchants. A class
 has no profession half. Delivering goods from another craftsperson is valid;
-the customer need not be a Smith, Woodworker, Tailor or Cook.
+the customer need not be a Smith, Carpenter, Tailor or Cook.
 
 | Work | Offering reference and trade | Required class | Delivery | Recipe reference |
 | --- | --- | --- | --- | --- |
 | A spare pick for the mine | Whiterun Smith `1a67c:Skyrim.esm` | Novice Miner | 1 Pickaxe `e3c16:Skyrim.esm` | `1548d:Thornswood-Content.esp` |
-| A spare pole for the lake | Rift Woodworker `19dd0:Skyrim.esm` | Novice Fisher | 1 Crude Fishing Pole `15498:Thornswood-Content.esp` | `1549c:Thornswood-Content.esp` |
+| A spare pole for the lake | Rift Carpenter `19dd0:Skyrim.esm` | Novice Fisher | 1 Crude Fishing Pole `15498:Thornswood-Content.esp` | `1549c:Thornswood-Content.esp` |
 | Boots for the trail | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Novice Hunter | 1 Boots `d1921:Skyrim.esm` | `928:MoreCraftableEquipment.esp` |
 | Soup for the field hands | Haafingar Cook `198a0:Skyrim.esm` | Novice Farmer | 2 Potato Soup `353d:HearthFires.esm` | `3542:HearthFires.esm` |
 | Cotton for marsh-road dressings | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Novice Gatherer | 3 Tundra Cotton `3f7f8:Skyrim.esm` | Harvest `bb947:Skyrim.esm`, no crafting recipe |
@@ -323,7 +343,10 @@ Skyrim's own Charcoal (#6726), and are offered again under new IDs. The
 Solitude Enchanter's and the Riften Smith's Advanced parcels asked for
 burial armour, which #4676 took out of crafting; at the wipe of 29 November
 2026 they came off both lists and the same specialists offer steel in their
-place under new IDs (#7488). The 210 generated parcels outside Whiterun read
+place under new IDs (#7488). When the Carpenter took the Woodworker's
+place and the kiln's charcoal became the Woodcutter class's work (#9572),
+every parcel the Woodworker offered came off both lists and the Carpenter
+offers the same goods under new IDs, its charcoal named as class work. The 210 generated parcels outside Whiterun read
 as a count before each good's record name, with variants in brackets; they
 were rewritten in plain English ("two pairs of Fur Boots", "three white Fur
 Cloaks") and republished under IDs ending in `-pack`, and their `-parcel`
@@ -366,7 +389,7 @@ the current protocol does not preserve. Reconnecting does not move an already
 committed cooldown. Pending saves, missing goods and native inventory/stock
 capacity refusals preserve the accepted job and its original payment.
 
-The 242 delivery commissions add no actor, spawn, harvest, purse refill, new currency
+The 252 delivery commissions add no actor, spawn, harvest, purse refill, new currency
 or character inventory grant. Native inventory, pending-record and private
 ledger byte limits remain in force. No alpha reset is required for this slice.
 
@@ -383,7 +406,7 @@ The eleven published scene IDs and their full authored hashes are pinned in
 `merchant-quest-activation.json`. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
 for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
-the 242 delivery commissions have their separate permanent publication contract above.
+the 252 delivery commissions have their separate permanent publication contract above.
 
 At acceptance, the server reserves the original reward in the same character
 property transaction as its objective and copied terms. At completion,

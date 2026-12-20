@@ -137,19 +137,19 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-rift-woodworker-hunt-arrows",
+      "id": "q-rift-carpenter-hunt-arrows",
       "name": "Arrows for the hunt",
-      "text": "The Woodworker needs a bundle of twenty-four iron arrows for hunters in the Rift. Bring the full bundle.",
+      "text": "The Carpenter needs a bundle of twenty-four iron arrows for hunters in the Rift. Bring the full bundle.",
       "tier": "novice",
       "gate": {
-        "profession": "woodworker",
+        "profession": "carpenter",
         "rank": "novice",
         "half": "woodwright"
       },
       "merchant": {
         "reference": "19dd0:Skyrim.esm",
         "base": "1334d:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Rift",
         "bookHold": "riften"
       },
@@ -160,7 +160,7 @@
           "count": 24,
           "recipe": {
             "reference": "b64f:Dawnguard.esm",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "1397d:Skyrim.esm",
@@ -172,9 +172,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 1,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },
@@ -524,7 +524,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-whiterun-smith-spare-pick",
+      "id": "q-whiterun-smith-spare-hafted-pick",
       "name": "A spare pick for the mine",
       "text": "A spare pick keeps a mining crew working when a tool breaks. Bring one pickaxe for the Whiterun Smith's reserve.",
       "tier": "novice",
@@ -572,7 +572,7 @@
                 "count": 1,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "ThornswoodRecipeToolHandle"
@@ -589,9 +589,9 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-rift-woodworker-spare-pole",
+      "id": "q-rift-carpenter-spare-pole",
       "name": "A spare pole for the lake",
-      "text": "Bring one crude fishing pole to the Rift Woodworker, to replace poles lost or broken around the lake.",
+      "text": "Bring one crude fishing pole to the Rift Carpenter, to replace poles lost or broken around the lake.",
       "tier": "novice",
       "gate": {
         "classKey": "fisher",
@@ -600,7 +600,7 @@
       "merchant": {
         "reference": "19dd0:Skyrim.esm",
         "base": "1334d:Skyrim.esm",
-        "role": "Woodworker",
+        "role": "Carpenter",
         "hold": "the Rift",
         "bookHold": "riften"
       },
@@ -611,7 +611,7 @@
           "count": 1,
           "recipe": {
             "reference": "1549c:Thornswood-Content.esp",
-            "owner": "Woodworker",
+            "owner": "Carpenter",
             "half": "Woodwright",
             "rank": "novice",
             "out": "15498:Thornswood-Content.esp",
@@ -623,9 +623,9 @@
                 "name": "Firewood",
                 "type": "MISC",
                 "count": 2,
-                "producedBy": "woodworker",
+                "producedBy": "woodcutter",
                 "producedAt": "novice",
-                "suppliedBy": "woodworker",
+                "suppliedBy": "woodcutter",
                 "suppliedAt": "novice",
                 "hops": 0
               },

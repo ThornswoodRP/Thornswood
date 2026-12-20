@@ -153,9 +153,9 @@ function person(prof, half, rank) {
   });
   // The owners are data in records/recipe-owners.json, which Build-RecipeTable.ps1 reads (#3470).
   const owns = function (e, owner, half) { const o = recipeOwners['ThornswoodRecipeTool' + e]; return !!o && o.Owner === owner && o.Half === half && !!o.Why; };
-  yes('T6 records/recipe-owners.json names an owner for every tool\'s recipe (smith for four, woodworker for the ladle)',
+  yes('T6 records/recipe-owners.json names an owner for every tool\'s recipe (smith for four, carpenter for the ladle)',
       ['Hammer', 'Shears', 'Alembic', 'RuneKnife'].every(function (e) { return owns(e, 'Smith', 'Edgewright'); }) &&
-      owns('Ladle', 'Woodworker', 'Woodwright'));
+      owns('Ladle', 'Carpenter', 'Woodwright'));
 }
 
 // ---------------------------------------------------------------- the rig
@@ -234,13 +234,13 @@ attempt('benchToolKey', function () {
   yes('K1 a smith\'s row asks for the hammer, a tailor\'s for the shears, a cook\'s for the ladle',
       k({ owner: 'Smith', out: '12eb7:Skyrim.esm' }) === 'smith' && k({ owner: 'Tailor', out: 'x' }) === 'tailor' &&
       k({ owner: 'Cook', out: 'x' }) === 'cook');
-  yes('K1 a woodworker\'s row asks for the woodcutter\'s axe, the one tool of that trade',
-      k({ owner: 'Woodworker', out: 'x' }) === 'woodworker');
+  yes('K1 a carpenter\'s row asks for the woodcutter\'s axe, the one tool of that trade, and so does a woodcutter\'s kiln row',
+      k({ owner: 'Carpenter', out: 'x' }) === 'carpenter' && k({ owner: '', cls: 'woodcutter', out: 'x' }) === 'woodcutter');
   yes('K2 a row nobody owns asks for nothing', k({ owner: '', out: 'x' }) === '' && k({ out: 'x' }) === '' && k(null) === '');
   yes('K3 the row that makes a hammer asks for no hammer, so a smith whose hammer broke can forge another',
       k({ owner: 'Smith', out: TOOLS.smith.give }) === '');
   yes('K3 and that is the hammer alone: a smith forging shears still needs the hammer',
-      k({ owner: 'Smith', out: TOOLS.tailor.give }) === 'smith' && k({ owner: 'Woodworker', out: TOOLS.cook.give }) === 'woodworker');
+      k({ owner: 'Smith', out: TOOLS.tailor.give }) === 'smith' && k({ owner: 'Carpenter', out: TOOLS.cook.give }) === 'carpenter');
 });
 
 // ---------------------------------------------------------- C. mp.onCraft

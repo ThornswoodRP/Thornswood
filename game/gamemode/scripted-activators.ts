@@ -2584,9 +2584,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     all, so it goes on to the engine and the crafting menu opens the way it
     always has.
 
-    Our own kiln is a bench like the rest (#2337): a woodwright is allowed the
-    kiln's novice rows by the sister half rule, so the gate lets them through,
-    the menu opens, and mp.onCraft grades each row they make.
+    Our own kiln is a bench like the rest (#2337): its charcoal rows are the
+    Woodcutter class's (#9572) and its handles the Woodwright's, so the gate
+    lets either through, the menu opens, and mp.onCraft grades each row they
+    make.
   */
   const shut = benchGate(casterRefrId, baseDesc);
   if (shut) {

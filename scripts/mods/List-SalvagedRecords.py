@@ -101,7 +101,7 @@ REMADE = {
     0x5015481: 'Poor Charcoal', 0x5015482: 'Charcoal', 0x5015484: 'Charcoal Briquette',
     0x5015485: 'Coke',
     0x5DBF8B3: "the beehive, a farmer's (farmer.md)",
-    0x501547E: 'the charcoal kiln, the Charburner\'s bench',
+    0x501547E: 'the charcoal kiln, the Woodcutter\'s bench',
     0x5042E69: "the alchemy lab, the Physicker's bench",
     0x5DDE4EF: "the salt quarry, a miner's (miner.md)",
     0x5015480: 'Poor Charcoal at the kiln', 0x5015486: 'Charcoal at the kiln',
@@ -112,16 +112,16 @@ REMADE = {
 # Six recipes come out the same bytes as a version the plugin held, because
 # every field of them is a fact Thornswood's rulebook states: what goes in, how
 # many, what comes out, at which bench. The four kiln recipes are the
-# Charburner page's table; the pickaxe and the axe are the Edgewright page's,
+# Woodcutter page's table; the pickaxe and the axe are the Edgewright page's,
 # as Thornswood made them in #1654 by adding the handle. The harness rebuilds
 # each from its page's row and holds it to it.
 SAME_BY_DESIGN = {
     0x501548D: 'docs/systems/professions/smith/edgewright.md: Pickaxe, 1 Iron Ingot and 1 Tool Handle, makes 1, at the forge',
     0x501548E: "docs/systems/professions/smith/edgewright.md: Woodcutter's Axe, 1 Iron Ingot and 1 Tool Handle, makes 1, at the forge",
-    0x5015480: 'docs/systems/professions/woodworker/charburner.md: Poor Charcoal, 2 firewood, makes 1, at the kiln',
-    0x5015486: 'docs/systems/professions/woodworker/charburner.md: Charcoal, 4 firewood, makes 1, at the kiln',
-    0x5015487: 'docs/systems/professions/woodworker/charburner.md: Charcoal Briquette, 7 firewood, makes 1, at the kiln',
-    0x5015488: 'docs/systems/professions/woodworker/charburner.md: Coke, 12 firewood, makes 1, at the kiln',
+    0x5015480: 'docs/systems/classes/woodcutter.md: Poor Charcoal, 2 firewood, makes 1, at the kiln',
+    0x5015486: 'docs/systems/classes/woodcutter.md: Charcoal, 4 firewood, makes 1, at the kiln',
+    0x5015487: 'docs/systems/classes/woodcutter.md: Charcoal Briquette, 7 firewood, makes 1, at the kiln',
+    0x5015488: 'docs/systems/classes/woodcutter.md: Coke, 12 firewood, makes 1, at the kiln',
 }
 
 # The other server's placements of Thornswood's four stations. Until

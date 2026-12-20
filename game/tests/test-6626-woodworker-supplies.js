@@ -19,7 +19,7 @@ const script = [
 stage.tables = JSON.parse(child.execFileSync('python', ['-c', script], { cwd: root, encoding: 'utf8' }));
 const catalogue = standIn.npcCatalogue(), roster = require('../data/merchant-roster.json');
 const ledger = require('../../scripts/ops/New-AlphaMerchantLedger.js').createAlphaMerchantLedger(roster, require('../data/npc-population.json'));
-const wood = roster.merchants.find(m => m.role === 'Woodworker' && m.bookHold === 'windhelm');
+const wood = roster.merchants.find(m => m.role === 'Carpenter' && m.bookHold === 'windhelm');
 const smith = roster.merchants.find(m => m.role === 'Smith' && m.bookHold === 'windhelm');
 const place = ref => catalogue.population.keep.find(row => row[0] === ref);
 const woodPlace = place(wood.reference), smithPlace = place(smith.reference);
@@ -34,7 +34,7 @@ const w = standIn.world({ name: '6626-woodworker-supplies', loadOrder: catalogue
 // into this isolated server root afterward, exactly before gamemode boot.
 fs.writeFileSync(path.join(w.dir, 'gamemode-tables', 'MERCHANT_STAGE.json'), JSON.stringify(stage));
 w.cast(catalogue);
-const actor = w.person(0xff006626, { profileId: 1000, name: 'Brenna', prof: 'woodworker', half: 'woodwright',
+const actor = w.person(0xff006626, { profileId: 1000, name: 'Brenna', prof: 'carpenter', half: 'woodwright',
   town: 'windhelm', cell: woodPlace[2], pos: [woodPlace[3][0] + 100, woodPlace[3][1], woodPlace[3][2]],
   inventory: { entries: [{ baseId: iron, count: 20 }, { baseId: firewood, count: 20 }, { baseId: gold, count: 100 }] } });
 yes('whole gamemode loads with freshly derived role permissions', w.boot());
@@ -53,9 +53,9 @@ if (w.loaded()) {
     return w.prop(actor, 'thornswoodMerchantView');
   }
   let view = visit(woodPlace);
-  yes('Woodworker still buys ordinary recipe ingredients through the normal trade offer',
+  yes('Carpenter still buys ordinary recipe ingredients through the normal trade offer',
     view.offers.some(o => o.name === 'Iron Ingot' && o.buy === 7));
-  yes('Woodworker collection panel excludes blacksmith ingots', !view.supply.some(o => o.name === 'Iron Ingot'));
+  yes('Carpenter collection panel excludes blacksmith ingots', !view.supply.some(o => o.name === 'Iron Ingot'));
   const before = [w.count(actor, iron), w.count(actor, gold), view.purse];
   const refused = say('/merchant supply Iron Ingot');
   view = w.prop(actor, 'thornswoodMerchantView');

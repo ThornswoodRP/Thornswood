@@ -17,7 +17,7 @@
     B  Transport workers show what they do: nine Coach Drivers, sixteen Ferry
        Operators and two Ship Captains, each with the title the server set.
        The sixty guild traders show their trade the same way: in each of the
-       ten holds one Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist,
+       ten holds one Smith, Carpenter, Tailor, Enchanter, Cook and Alchemist,
        each named by the server for the roster's role.
        Passenger transport workers and guild traders survive lethal damage.
     C  Home: a camp bandit's home is its catalogue place, inside its leash.
@@ -74,7 +74,7 @@ const COACH_ROW = P.keep.find(function (r) { return r[13] === 'Coach Driver'; })
   wrong instead of being left out.
 */
 const ROSTER = require('../../game/data/merchant-roster.json').merchants;
-const TRADES = ['Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist'];
+const TRADES = ['Smith', 'Carpenter', 'Tailor', 'Enchanter', 'Cook', 'Alchemist'];
 function guildTitles() {
   const seen = {};
   ROSTER.forEach(function (m) {

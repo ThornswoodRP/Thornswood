@@ -164,7 +164,7 @@ See [Enchanter](professions/enchanter.md).
 | Bladebinder | Novice staves, and two staff spells from the tome if the student is not an enchanter. |
 | Wardweaver | Novice enchanting of armour and clothing. No recipe rows. |
 | Haberdasher or Liverywright | The novice garments of that half. |
-| Charburner or Woodwright | The novice kiln goods, or the novice woodwork, of that half. |
+| Woodwright or Joiner | The novice woodwork, or the novice furniture, of that half. |
 
 Repair kits follow the same halves. A Platewright's kit, an
 Edgewright's kit, and a Haberdasher's kit are the three repairs on

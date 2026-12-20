@@ -403,6 +403,29 @@ if (harvests.game) {
   write('wild-food.md', got.body);
   index.push('- [Eggs and wild food](wild-food.md) (' + got.names + ')');
 }
+// A class's own bench work (recipes.json classWork, #4675): the charcoal and
+// ink a Woodcutter burns at the kiln (#9572), the bone meal a Hunter grinds.
+// One page for all of them, by class and then by rank.
+{
+  const work = recipes.classWork || {};
+  const ids = Object.keys(work).sort(function (a, b) {
+    const x = work[a], y = work[b];
+    if (x.cls !== y.cls) { return x.cls < y.cls ? -1 : 1; }
+    if (x.rank !== y.rank) { return ranks.indexOf(x.rank) - ranks.indexOf(y.rank); }
+    return clean(x.name) < clean(y.name) ? -1 : 1;
+  });
+  let table = '| Class | Item | Rank | Bench | Asks for | Makes | Recipe |\n| --- | --- | --- | --- | --- | --- | --- |\n';
+  ids.forEach(function (id) {
+    const r = work[id];
+    const cls = String(r.cls || '');
+    table += '| ' + [cls.charAt(0).toUpperCase() + cls.slice(1), clean(r.name), r.rank, r.benchName || '',
+      (r.inputItems || []).map(function (i) { return i.count + ' ' + clean(i.name); }).join(', '),
+      String(r.makes), '`' + id + '`'].join(' | ') + ' |\n';
+  });
+  write('class-work.md', head('Work a class makes at a bench', 'game/data/recipes.json',
+    ids.length + ' rows. No profession owns these: the class named makes them, at its rank.') + table);
+  index.push('- [Class bench work](class-work.md) (' + ids.length + ')');
+}
 if (harvests.unranked) {
   const got = distinctWork('Unranked world plants', 'game/data/harvests.json', harvests.unranked,
     'In the harvest file with no rank. The plan\'s ranks, and which of these are the farmer\'s, are on the gatherer page.');

@@ -84,7 +84,7 @@ const METALS = {
 };
 
 // The item each grade is, by grade (Add-ContentRecords.py CHARCOAL_GRADES).
-// The Charcoal grade is Skyrim's own Charcoal, which the Charburner's kiln
+// The Charcoal grade is Skyrim's own Charcoal, which the Woodcutter's kiln
 // makes (Patrick's B on #6726), so the charcoal found in the world is the
 // same thing.
 const GRADE_ITEMS = [null, '15481:Thornswood-Content.esp', '33760:Skyrim.esm',

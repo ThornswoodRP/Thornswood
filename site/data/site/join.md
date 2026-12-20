@@ -185,7 +185,7 @@ smelting and tanning included, and until you pick a class every seam, carcass,
 plant, fishing spot and crop turns you away. So do not wait long.
 
 You start with the clothes you stand in and forty gold, once. A Miner, a
-Farmer, a Fisher and a Woodworker are handed the tool their work needs the
+Farmer, a Fisher, a Woodcutter and a Carpenter are handed the tool their work needs the
 moment they pick it. Everything else you earn, make, buy or are given.
 
 The same panel is behind **K** from then on: your rank, your recipe book and

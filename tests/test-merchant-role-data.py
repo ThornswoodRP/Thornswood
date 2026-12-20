@@ -26,7 +26,7 @@ def fixture():
             'fires': True, 'inputItems': [{'item': desc(26 + index), 'type': 'MISC'}]}
     records[desc(16)]['type'] = 'ARMO'
     # A direct woodworking resource, as recipe provenance classifies Firewood.
-    recipes['recipes'][desc(81)]['inputItems'][0]['producedBy'] = 'woodworker'
+    recipes['recipes'][desc(81)]['inputItems'][0]['producedBy'] = 'woodcutter'
     recipes['recipes'][desc(80)]['type'] = 'ARMO'
     for n in (40, 41, 42, 43, 44):
         records[desc(n)]['type'] = 'INGR'
@@ -53,25 +53,25 @@ class RoleDataTests(unittest.TestCase):
         self.assertFalse(roles.source_hashes_match({**stored, new: expected[new]}, expected))
         self.assertFalse(roles.source_hashes_match({**stored, 'game/data/hunts.json': '4' * 64}, expected))
 
-    def test_woodworker_collections_require_woodworking_stock(self):
+    def test_carpenter_collections_require_woodworking_stock(self):
         f = fixture()
         rows, records = f[0]['recipes'], f[5]
-        # A public Smith output used by a Woodworker is still Smith stock.
+        # A public Smith output used by a Carpenter is still Smith stock.
         rows['60:Skyrim.esm'] = dict(rows['50:Skyrim.esm'], out='46:Skyrim.esm', type='MISC', name='Iron Ingot')
         rows['50:Skyrim.esm']['inputItems'].append({'item': '46:Skyrim.esm', 'type': 'MISC'})
         # Upstream supply can pass through woodworking; it does not change
         # the canonical producer of a crafted ingredient.
         rows['61:Skyrim.esm'] = dict(rows['51:Skyrim.esm'], out='47:Skyrim.esm', inputItems=[
-            {'item': '46:Skyrim.esm', 'type': 'MISC', 'suppliedBy': 'woodworker'},
+            {'item': '46:Skyrim.esm', 'type': 'MISC', 'suppliedBy': 'woodcutter'},
             {'item': '48:Skyrim.esm', 'type': 'MISC', 'producedBy': 'hunter'},
             {'item': '11:Skyrim.esm', 'type': 'MISC'}])
         tables, _ = roles.derive(*f)
-        self.assertNotIn('46:Skyrim.esm', tables['Woodworker']['supply'])
-        self.assertNotIn('48:Skyrim.esm', tables['Woodworker']['supply'])
-        self.assertIn('1b:Skyrim.esm', tables['Woodworker']['supply'])
-        self.assertIn('11:Skyrim.esm', tables['Woodworker']['supply'])
-        self.assertIn('46:Skyrim.esm', tables['Woodworker']['buy'])
-        self.assertIn('46:Skyrim.esm', tables['Woodworker']['sell'])
+        self.assertNotIn('46:Skyrim.esm', tables['Carpenter']['supply'])
+        self.assertNotIn('48:Skyrim.esm', tables['Carpenter']['supply'])
+        self.assertIn('1b:Skyrim.esm', tables['Carpenter']['supply'])
+        self.assertIn('11:Skyrim.esm', tables['Carpenter']['supply'])
+        self.assertIn('46:Skyrim.esm', tables['Carpenter']['buy'])
+        self.assertIn('46:Skyrim.esm', tables['Carpenter']['sell'])
         self.assertIn('46:Skyrim.esm', tables['Smith']['supply'])
 
     def test_roles_and_measured_nonplant_sources(self):

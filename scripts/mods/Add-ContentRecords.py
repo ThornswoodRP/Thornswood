@@ -1286,7 +1286,7 @@ INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
 # makes a Roll of Paper from linen wrap at the loom (rag paper), and a
 # Charburner makes an Inkwell from charcoal at the charcoal kiln (lamp-black
-# ink). Until then nothing in the world made either, so no tome above could be
+# ink); since #9572 the kiln is the Woodcutter class's. Until then nothing in the world made either, so no tome above could be
 # written. One of each makes one, as the loom's other cotton recipes do; both
 # are novice work (records\recipe-owners.json names the half, since a MISC
 # output names no profession). game\tests\test-8423-paper-and-ink.js holds
@@ -1563,13 +1563,13 @@ CHARCOAL_VALUE, CHARCOAL_WEIGHT = 2, 0.5
 KEY_BOUNDS = (0, -12, -2, 0, 12, 2)
 MOLD_BOUNDS = (-12, -12, 0, 12, 12, 24)
 
-# The four grades of charcoal. docs/systems/professions/woodworker/charburner.md:
+# The four grades of charcoal. docs/systems/classes/woodcutter.md:
 # the kiln's ladder, what each grade takes and makes, and that the grades are
 # how hot a forge burns (smith.md). An item has no gold price here, so each
 # grade is worth and weighs what Skyrim's own charcoal does.
 # The Charcoal grade's recipe makes Skyrim's own Charcoal (Patrick's B on
 # #6726): the forge's recipes name it, so the charcoal found in the world is
-# the same thing the Charburner makes. Its record of this plugin stays, so a
+# the same thing the Woodcutter makes. Its record of this plugin stays, so a
 # stack made before then is still a thing in a pack, and nothing makes more.
 SKYRIM_CHARCOAL = 0x00033760
 CHARCOAL_GRADES = (
@@ -1702,7 +1702,7 @@ BONE_MEAL_MADE = 2
 
 # THE STATIONS.
 #
-# The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
+# The charcoal kiln (classes/woodcutter.md) is Skyrim's smelter marker furniture
 # (CraftingSmelterMarker1, FURN 0x9C6CE): its mesh, bounds, markers and
 # working animation, made a bench that makes things from a recipe list, under
 # Thornswood's kiln keyword in place of the smelter's.

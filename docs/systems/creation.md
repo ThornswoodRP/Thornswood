@@ -49,9 +49,9 @@ Changing a choice updates the preview without issuing anything.
 New characters receive two pieces of Bread and two bottles of clean water
 in the creation hall. The starting purse is 40 gold. The class or profession
 pick hands over its essential tool: a pickaxe for a Miner, a
-woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
+woodcutter's axe for a Woodcutter, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
-hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
+woodcutter's axe for a Carpenter, a hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
 Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
 tool has 50 uses. It works from the pack, and using or equipping it there
 does nothing, so the line that hands it over says so and names the press:
@@ -74,7 +74,7 @@ trade made at a bench asks for it (#7478).
 | Liverywright | 2 Thread |
 | Haberdasher | 1 Tundra Cotton |
 | Woodwright | 2 Firewood, 1 Leather Strip, and 2 Tundra Cotton |
-| Charburner | 2 Firewood |
+| Joiner | 2 Firewood |
 
 Farmers receive three each of Cabbage, Leek, and Potato alongside their
 shovel. Gatherers start by picking novice plants such as thistle and
@@ -142,7 +142,7 @@ The first time, the Cook gives the errand: find the notice board, do a piece
 of your own work, and come back. Before both are done the Cook says which
 are left. After them the errand is finished, and the Cook names where the
 guild's trader of your own profession stands in that hold, for a Smith,
-Woodworker, Tailor, Enchanter, Cook or Alchemist. The page goes when the errand
+Carpenter, Tailor, Enchanter, Cook or Alchemist. The page goes when the errand
 is finished, and **Put this away** on it takes it off at any time.
 
 Only a character who arrives from the hall has first steps. A character
@@ -168,7 +168,7 @@ played against each character in turn.
 ## Where this is
 
 The hall, the face, the K panel, the town, the waiting class and
-profession, the 40 gold, the first steps and the nine tools are in the server: the
+profession, the 40 gold, the first steps and the ten tools are in the server: the
 pickaxe, the woodcutter's axe, the shovel, the crude fishing pole
 a new fisher is handed, without which the water turns them away, and
 the bench trades' hammer, pair of shears, wooden ladle, alembic and rune

@@ -122,7 +122,7 @@ function serverPlaced(prof, subs, cls) {
   return out;
 }
 const SCHOOLS = ['destruction', 'restoration', 'alteration', 'conjuration', 'illusion'];
-const PROFS = ['warrior', 'mage', 'alchemist', 'cook', 'smith', 'enchanter', 'tailor', 'woodworker'];
+const PROFS = ['warrior', 'mage', 'alchemist', 'cook', 'smith', 'enchanter', 'tailor', 'carpenter'];
 const combos = [];
 for (const prof of PROFS) {
   if (prof === 'mage') {

@@ -234,8 +234,8 @@ const L = P.TABLE.limits;
   yes('A2: a Master Cook teaches a Smith two outside trades, each at novice',
       a.ok && b.ok && P.rankOf(b.state, 'hearthcook') === 'novice' && P.rankOf(b.state, 'confectioner') === 'novice' &&
       b.state.masters.hearthcook.id === 7);
-  const mChar = { prof: 'woodworker', half: 'charburner', ranks: { charburner: 'master' } };
-  const third = b.ok ? P.teach(b.state, mChar, 'charburner', who) : { ok: true };
+  const mChar = { prof: 'carpenter', half: 'joiner', ranks: { joiner: 'master' } };
+  const third = b.ok ? P.teach(b.state, mChar, 'joiner', who) : { ok: true };
   yes('A2: a third outside trade is refused (' + third.why + ')', !third.ok && /2 outside trades/.test(third.why));
   yes('A2: a Master Edgewright cannot teach plate', !P.teach(cook, mEdge, 'platewright', who).ok);
 
@@ -243,7 +243,7 @@ const L = P.TABLE.limits;
   yes('A3: ending an outside trade takes its novice list away and keeps it counted',
       endA.ok && endA.ended === 'outside' && !P.rankOf(endA.state, 'hearthcook') &&
       endA.state.taught.indexOf('hearthcook') === -1 && endA.state.untaught.indexOf('hearthcook') !== -1);
-  const after = endA.ok ? P.teach(endA.state, mChar, 'charburner', who) : { ok: true };
+  const after = endA.ok ? P.teach(endA.state, mChar, 'joiner', who) : { ok: true };
   yes('A3: ending one does not open a third', !after.ok);
   yes('A3: only the Master on the record can end it', !P.release(b.state, 'hearthcook', 8).ok);
   const endS = P.release(t.state, 'platewright', 7);
@@ -365,7 +365,7 @@ yes('B8: ending a row whose person no longer names you only clears your list, an
 const CHEF = 0xff000111, SMITH = 0xff000112, KILN = 0xff000113, MAGE = 0xff000114, MAGE2 = 0xff000115;
 person(srv, CHEF, 'Hroki', 111, 'farmer', 'cook', 'hearthcook', function (s) { s.ranks.hearthcook = 'master'; s.ranks.confectioner = 'master'; });
 person(srv, SMITH, 'Sven', 112, 'miner', 'smith', 'edgewright');
-person(srv, KILN, 'Ash', 113, 'gatherer', 'woodworker', 'charburner', function (s) { s.ranks.charburner = 'master'; });
+person(srv, KILN, 'Ash', 113, 'gatherer', 'carpenter', 'joiner', function (s) { s.ranks.joiner = 'master'; });
 person(srv, MAGE, 'Tolfdir', 114, 'gatherer', 'mage', ['destruction', 'alteration'], function (s) { s.ranks.destruction = 'master'; });
 person(srv, MAGE2, 'Onmund', 115, 'gatherer', 'mage', ['restoration', 'illusion']);
 
@@ -456,7 +456,7 @@ const SMITH3 = 0xff000117;
 person(srv, SMITH3, 'Ulla', 117, 'miner', 'smith', 'platewright');
 srv.type(CHEF, '/apprentice Ulla hearthcook');
 const u = st(srv, SMITH3);
-u.taught = ['charburner', 'woodwright'];
+u.taught = ['joiner', 'woodwright'];
 srv.C.writeState(SMITH3, u);
 const ans = srv.answer(SMITH3, '/yes');
 yes('C8: an offer that no longer holds when it is answered writes nothing, and the Master is told why',

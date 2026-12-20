@@ -4,7 +4,9 @@
 // and a soul gem (#4672), and nothing in the world made either the paper or
 // the ink: no recipe, no class's gathering, no chest. Patrick, 7 December,
 // A on #8423: a Haberdasher makes a Roll of Paper from linen wrap at the loom,
-// and a Charburner makes an Inkwell from charcoal at the charcoal kiln.
+// and a Charburner makes an Inkwell from charcoal at the charcoal kiln. The
+// Charburner half became the Woodcutter class on 20 December (#9572), so the
+// ink is a Woodcutter's class work at the kiln.
 //
 // This proves:
 //
@@ -13,9 +15,9 @@
 //      of Skyrim's Inkwells at the charcoal kiln, each at its own form id, and
 //      the plugin's description names both and still fits its 512 bytes;
 //   2. records/recipe-owners.json gives the paper to the Haberdasher and the
-//      ink to the Charburner, both novice;
+//      ink to the Woodcutter class, both novice;
 //   3. the makers waiting list no longer waits on #8423;
-//   4. the Haberdasher, Charburner and Mage pages say who makes them.
+//   4. the Haberdasher, Woodcutter and Mage pages say who makes them.
 //
 // Read only.
 'use strict';
@@ -98,12 +100,12 @@ yes('1 the description with every row\'s words still fits its 512 bytes (' + C.w
 // --------------------------------------------- 2. who makes them, and when
 const owners = JSON.parse(read('records/recipe-owners.json'));
 const po = owners.owner.ThornswoodRecipeRollOfPaper || {};
-const io = owners.owner.ThornswoodRecipeInkwell || {};
+const io = owners.class.ThornswoodRecipeInkwell || {};
 yes('2 the paper is the Haberdasher\'s', po.Owner === 'Tailor' && po.Half === 'Haberdasher');
-yes('2 the ink is the Charburner\'s', io.Owner === 'Woodworker' && io.Half === 'Charburner');
+yes('2 the ink is the Woodcutter\'s', io.Class === 'woodcutter');
 yes('2 both are novice work',
     (owners.rank.ThornswoodRecipeRollOfPaper || {}).Rank === 'novice' &&
-    (owners.rank.ThornswoodRecipeInkwell || {}).Rank === 'novice');
+    io.Rank === 'novice');
 yes('2 both name Patrick\'s answer', /#8423/.test(po.Why || '') && /#8423/.test(io.Why || ''));
 
 // ----------------------------------------------------- 3. the makers list
@@ -112,10 +114,10 @@ yes('3 nothing on the makers waiting list waits on #8423',
     waiting.items.every(function (e) { return e.issue !== '#8423'; }));
 
 // --------------------------------------------------------------- 4. pages
-const char = read('docs/systems/professions/woodworker/charburner.md');
+const char = read('docs/systems/classes/woodcutter.md');
 const hab = read('docs/systems/professions/tailor/haberdasher.md');
 const mage = read('docs/systems/professions/mage.md');
-yes('4 the Charburner page lists the Inkwell, novice, from one charcoal',
+yes('4 the Woodcutter page lists the Inkwell, novice, from one charcoal',
     /^\| Inkwell \| Novice \| 1 charcoal \| 1 \|$/m.test(char));
 yes('4 the Haberdasher page says the paper is novice work at the loom from linen wrap',
     /Roll of Paper is rag paper, novice work at the loom from one\s+linen wrap/.test(hab));

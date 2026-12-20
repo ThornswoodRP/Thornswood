@@ -31,7 +31,7 @@ section adds expanded quests. New offers
 still need their own objective, eligibility and transaction checks.
 
 Each of the ten existing book holds, including Raven Rock, has exactly six
-guild NPCs: Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist. There
+guild NPCs: Smith, Carpenter, Tailor, Enchanter, Cook and Alchemist. There
 is one of each, for 60 total. Reuse suitable authored identities. Exact
 guild relocation remains separate. All other guild traders are retired.
 
@@ -129,7 +129,7 @@ Master spell of the named school, not merely a school selection or a tome
 in the pack. Each of the five schools has such work.
 
 The coverage check enumerates Warrior, Mage, Alchemist, Cook, Smith,
-Enchanter, Tailor and Woodworker; Hunter, Fisher, Gatherer, Miner and Farmer;
+Enchanter, Tailor and Carpenter; Hunter, Fisher, Gatherer, Miner and Farmer;
 all fourteen non-Mage halves; and all five magic schools. A cosmetic text
 label does not count as a server gate. Quest eligibility and quest ownership
 are separate: changing a rank, merchant or session cannot duplicate a

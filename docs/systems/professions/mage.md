@@ -106,4 +106,4 @@ says what that semester is.
 The tome recipes and the rule of who writes them are in the server
 too. The writing desk is in the content plugin and is not yet placed
 in the world. A Haberdasher makes the paper at the loom and a
-Charburner the ink at the charcoal kiln (issue 8423).
+Woodcutter the ink at the charcoal kiln (issues 8423 and 9572).

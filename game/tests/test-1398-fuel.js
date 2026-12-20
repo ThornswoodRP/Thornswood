@@ -243,7 +243,7 @@ function craftRig(state) {
   const A = 0xff000001;
   // Every bench trade's tool in the pack (#3162), so these crafts are not
   // refused for a missing hammer.
-  ['smith', 'tailor', 'cook', 'woodworker'].forEach(function (k) {
+  ['smith', 'tailor', 'cook', 'carpenter'].forEach(function (k) {
     (packs[A] = packs[A] || []).push({ baseId: id(TOOLS_TABLE[k].give), count: 1 });
   });
   return {
@@ -491,8 +491,8 @@ function needsRig(states, spots) {
 }
 
 if (needsSrc && P) {
-  const carver = person('woodworker', 'charburner', 'master');
-  const novice = person('woodworker', 'charburner', 'novice');
+  const carver = person('carpenter', 'woodwright', 'master');
+  const novice = person('carpenter', 'woodwright', 'novice');
   const weaver = person('tailor', 'haberdasher', 'master');
   const A = 0xff000010, B = 0xff000011;
   attempt('Master Carver\'s fire', function () {
@@ -538,7 +538,7 @@ if (needsSrc && P) {
     T.at(B, 'cell:X.esm', [100, 0, 0]);
     T.place(A, 'indoors', '-', '0', '1', '0');
     T.place(B, 'indoors', '-', '0', '1', '0');
-    yes('a novice charburner\'s fire is 34', T.view(B).fireWorth === 34);
+    yes('a novice carpenter\'s fire is 34', T.view(B).fireWorth === 34);
   });
 
   attempt('Master Weaver\'s weather', function () {

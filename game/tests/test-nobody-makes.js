@@ -86,7 +86,7 @@ yes('and the mold that names it is craftable too', !!theMold && theMold.owner ==
 ['Crude Fishing Pole', 'Fine Fishing Pole', 'Master Fishing Pole'].forEach(function (what) {
   const r = rowFor(what);
   yes(what + ' is the Woodwright’s',
-      !!r && r.owner === 'Woodworker' && r.half === 'Woodwright');
+      !!r && r.owner === 'Carpenter' && r.half === 'Woodwright');
   if (r) { yes('  and nobody is not set on it', !r.nobody); }
 });
 {
@@ -96,7 +96,7 @@ yes('and the mold that names it is craftable too', !!theMold && theMold.owner ==
     const ids = Object.keys(table).filter(function (k) { return table[k].name === what; });
     const t = ids.length ? table[ids[0]] : null;
     yes('the fishing mod\'s ' + what + ' keeps the Woodwright as its owner in the recipe table, and is cut there',
-        !!t && t.owner === 'Woodworker' && t.half === 'Woodwright' && t.book === 'cut');
+        !!t && t.owner === 'Carpenter' && t.half === 'Woodwright' && t.book === 'cut');
     yes('  and the gamemode refuses it as cut, so nobody makes it',
         !!r && /^Cut from the open book/.test(String(r.nobody || '')));
   });

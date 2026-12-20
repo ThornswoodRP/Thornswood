@@ -142,8 +142,10 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
   own tool, worn out after 50 uses like a gathering tool. The trade is the
   row's owner, the profession whose work it is, so a Smith making a novice
   tailor's row they were taught asks for the shears, because it is tailoring,
-  and a recipe nobody owns asks for nothing. The key is a key of TOOLS, or ''
-  when the work needs no tool: a Warrior's or a Mage's row, an unowned one.
+  and a recipe nobody owns asks for nothing. A class's bench row (#9572: the
+  Woodcutter's charcoal at the kiln) has no owner and asks for its class's
+  tool, the woodcutter's axe. The key is a key of TOOLS, or '' when the work
+  needs no tool: a Warrior's or a Mage's row, an unowned one.
 
   THE ROW THAT MAKES ITS OWN TRADE'S TOOL ASKS FOR NONE. Every tool the gate
   asks for is made at a bench by somebody holding a tool, so the chain has to
@@ -157,7 +159,7 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
 */
 function benchToolKey(row) {
   if (!row || typeof row !== 'object') { return ''; }
-  const key = String(row.owner || '').toLowerCase();
+  const key = String(row.owner || row.cls || '').toLowerCase();
   const tool = key ? toolFor(key) : null;
   if (!tool) { return ''; }
   if (tool.accept.indexOf(String(row.out || '')) !== -1) { return ''; }
@@ -300,8 +302,8 @@ function benchGate(actorId, baseDesc) {
   which (FUEL_BY_RECIPE), scripts/mods/Build-LastPlugin.py writes them into
   every recipe it copies, and a recipe of a plugin it never copies takes
   them in each person's game (RECIPES_SET_IN_GAME, below). The
-  Charcoal grade is Skyrim's own Charcoal, which the Charburner's kiln
-  makes.
+  Charcoal grade is Skyrim's own Charcoal, which a Woodcutter burns at the
+  kiln (#9572).
 */
 
 /** How many of one item a pack holds, every stack of it counted. */
@@ -666,7 +668,8 @@ function craftAnswer(actorId, row) {
   if (row.cls) {
     const cls = String(row.cls).toLowerCase();
     const clsName = C.nameOf ? C.nameOf(cls) : cls;
-    if (s.cls !== cls) {
+    // The own class, or the one extra class a Master taught (#9574).
+    if (s.cls !== cls && !(P.taughtClass && P.taughtClass(s, cls))) {
       out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
                     ' work, not a profession\'s, and you are ' +
                     (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';

@@ -1040,7 +1040,7 @@ def write_merchants(payload):
     with (root / 'game/data/merchant-traders.json').open('w', encoding='utf-8', newline='\n') as output:
         output.write(json.dumps({'version': 1, 'count': len(by_ref), 'byRef': by_ref}, ensure_ascii=False, indent=2) + '\n')
     lines = ['# Merchant trader counts', '',
-        '60 authored guild traders: one Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist in each hold.',
+        '60 authored guild traders: one Smith, Carpenter, Tailor, Enchanter, Cook and Alchemist in each hold.',
         'People cannot join. Exact guild relocation remains separate. These are source counts, not release proof.', '',
         '| Hold | Role | Place | Reference | Book hold | Home radius |', '| --- | --- | --- | --- | --- | ---: |']
     # The radius and the return are each row's own (#4468): a trader inside a

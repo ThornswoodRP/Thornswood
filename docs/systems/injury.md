@@ -146,7 +146,7 @@ remedy comes out of your pack only when it helps a wound.
 | Item | Asks for | Bench | Made by |
 | --- | --- | --- | --- |
 | Bandage | 1 Tundra Cotton | Loom | Tailor, Haberdasher, novice |
-| Splint | 1 Firewood, 1 Leather Strips | Kiln | Woodworker, Woodwright, novice |
+| Splint | 1 Firewood, 1 Leather Strips | Kiln | Carpenter, Woodwright, novice |
 | Poultice | 1 Tundra Cotton, 1 Garlic | Alchemy lab | Alchemist, Physicker, novice |
 | Physicker's Remedy | 1 Mudcrab Chitin, 1 Blue Mountain Flower | Alchemy lab | Alchemist, Physicker, advanced |
 

@@ -3,7 +3,7 @@
 //
 // Patrick, 20 September: 'if you choose miner you should start with a pickaxe,
 // unequipped is fine just in the inventory, the woodworker needs to start with
-// an axe', and 'let's make it so to be able to farm you need a hoe so give
+// an axe' (the Woodcutter class since #9572), and 'let's make it so to be able to farm you need a hoe so give
 // farmers a hoe'.
 //
 // SKYRIM HAS NO HOE. Measured on 20 September across the whole load order, the
@@ -101,7 +101,7 @@ const TOOLS = {
     broken: 'A smith can forge you another. There is nowhere else to get one now.',
     use: 'Press E on an ore vein or a salt seam to mine it.'
   },
-  woodworker: {
+  woodcutter: {
     give: '2f2f4:Skyrim.esm',
     accept: ['2f2f4:Skyrim.esm'],
     name: 'woodcutter\'s axe',
@@ -133,9 +133,10 @@ const TOOLS = {
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
     2026: each bench trade needs its own tool, worn out after 50 uses like a
     gathering tool. Keyed by the profession, which is the owner a recipe row
-    names, so benchToolKey reads the key straight off the row. The woodworker
-    already has one, the woodcutter's axe above, and it is the tool of their
-    bench work as well: one tool per trade.
+    names, so benchToolKey reads the key straight off the row. The Carpenter
+    works wood with the same woodcutter's axe the Woodcutter chops with
+    (#9572): Skyrim has no saw or chisel a person could carry, and the
+    Woodworker the Carpenter replaced worked its bench with that axe.
 
     Which item each is, read out of Skyrim's masters on the box with
     scripts\dev\List-ToolRecords.py on 26 October 2026. The smith's hammer and
@@ -152,6 +153,14 @@ const TOOLS = {
     'enchanter') and always has (docs/systems/merchant-geode-work.md: the
     Enchanter's tool rules apply), so it asks for the rune knife from now on.
   */
+  carpenter: {
+    give: '2f2f4:Skyrim.esm',
+    accept: ['2f2f4:Skyrim.esm'],
+    name: 'woodcutter\'s axe',
+    where: 'A smith forges them.',
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
+  },
   smith: {
     give: '5cae1:Skyrim.esm',
     accept: ['5cae1:Skyrim.esm'],
@@ -220,7 +229,7 @@ const NO_TOOL_TRADES = ['mage'];
   thing somebody owns once and becomes stock, which somebody has to make.
 
   FIFTY USES, the plan's number: classes.md "It has 50 uses", and the miner,
-  farmer, woodworker and fisher pages say the same (#1381). The pull request
+  farmer, woodcutter and fisher pages say the same (#1381). The pull request
   that closed #1381 changed only README.md, so the server kept 100 until
   #1588. The pick, the axe, the shovel and the pole all have 50, and so does
   the tool handed at creation, because a tool with nothing written on it is
@@ -1843,23 +1852,8 @@ function mineOre(actorId, refrId, baseDesc) {
   return '';
 }
 
-/**
- * Charcoal kiln: firewood in, graded charcoal out. The Charburner RANK sets
- * the grade.
- *
- * NOT a class verb, and this is the one gate that is a profession's rather
- * than a class's. classes.md gives the five classes loot, fish, gather, mine
- * and farm, and nothing else; the kiln takes firewood somebody already has and
- * turns it into charcoal, which is making rather than producing, and the
- * rulebook puts it under Woodworker: 'Charburner, firewood through to coke'.
- * So the question is canWork('charburner'), not canDo. A Woodwright answers
- * yes at novice, because 'you get the novice work of your sister half for
- * nothing', and gets the plain grade for the same reason: the grade is the
- * rank now, where it used to be the woodcutting manual's tier. 'Each rank
- * opens more of what you are able to make.'
- */
 /*
-  THE CHOPPING BLOCKS. THE WOODWRIGHT'S VERB, AND THE ONLY ONE THEY HAVE.
+  THE CHOPPING BLOCKS. THE WOODCUTTER'S VERB (#9572).
 
   Patrick, 21 September, correcting an earlier attempt of mine that overrode all
   three of these records into crafting benches: "The chopping block shouldn't be
@@ -1896,12 +1890,11 @@ function mineOre(actorId, refrId, baseDesc) {
   All four are here because a person cannot tell one chopping block from
   another, which is the same reason TOOLS.farmer accepts both shovels.
 
-  WHY IT IS THE WOODWRIGHT'S AND NOT THE WOODWORKER'S. The kiln gates on
-  'charburner' and a Woodwright gets its novice grade for nothing, because 'you
-  get the novice work of your sister half for nothing'. This is that rule the
-  other way round: the block is the Woodwright's and a Charburner may chop at
-  novice. Until today the Woodwright had no verb and no bench in the entire load
-  order, so half of the Woodworker was a title with nothing behind it.
+  WHY IT IS THE WOODCUTTER'S. Patrick, 20 Dec 2026 (#9572): "the Woodcutting
+  class is like the wood chopping and kil use and stuff". Chopping was the Woodwright
+  half's verb, with the Charburner allowed the novice yield as the sister
+  half; it is a class verb now, chop, asked with classGate like mine and farm,
+  and the yield climbs on the Woodcutter's own ladder.
 */
 const CHOPPING_BLOCKS = ['7022e:Skyrim.esm', 'a91bf:Skyrim.esm', '10f575:Skyrim.esm',
                          '3828b:Dragonborn.esm'];
@@ -1915,24 +1908,23 @@ function isChoppingBlock(baseDesc) {
 }
 
 /**
- * A chopping block: firewood out, and nothing in. The Woodwright's verb.
+ * A chopping block: firewood out, and nothing in. The Woodcutter's verb.
  *
  * NOT a bench and not a crafting menu. Patrick, 21 September: it is "just for
- * getting the firewood and not usable by non woodworkers". So it is answered
+ * getting the firewood and not usable by non woodworkers", and the Woodcutter
+ * took the woodworker's place at it (#9572). So it is answered
  * here the way the quarry and the kiln are, and the four records in Skyrim.esm
  * and Dragonborn.esm are left exactly as Bethesda wrote them. See CHOPPING_BLOCKS.
  *
  * THE YIELD RISES WITH THE RANK, the same shape mineSalt uses, because the whole
  * of the wood chain hangs off this: firewood is what the kiln burns and what a
- * handle is cut from, so a Master Woodwright supplying a village has to be worth
+ * handle is cut from, so a Master Woodcutter supplying a village has to be worth
  * more per swing than a novice. One to two at novice, up to one to five at
  * Master.
  *
- * THE AXE IS ASKED FOR under the profession rather than the half, which is what
- * the kiln does and for the same reason: both halves of the Woodworker are
- * woodworkers and neither of them chops wood without an axe. It also means the
- * axe wears here, which is the point of a tool that breaks: the trade that uses
- * it hardest is the one that buys the most of them.
+ * THE AXE IS ASKED FOR under the class, as the pickaxe is at a seam. It also
+ * means the axe wears here, which is the point of a tool that breaks: the
+ * trade that uses it hardest is the one that buys the most of them.
  */
 /*
   WHO IS STANDING AT WHICH BLOCK, AND WHEN THEY LAST PRESSED IT.
@@ -2039,7 +2031,7 @@ function chopWood(actorId, refrId, fromSwing) {
     the block went off) ends that session with swingEnd, as before.
   */
   // Before the class and the axe, because this block is not work for anybody
-  // and telling a woodworker they lack a tool at one would be a lie.
+  // and telling a woodcutter they lack a tool at one would be a lie.
   // The reach before anything else (#4795), on a press and on every swing:
   // a /chopped from somebody who has walked away from the block is no split.
   if (!withinResourceReach(actorId, refrId)) {
@@ -2053,12 +2045,10 @@ function chopWood(actorId, refrId, fromSwing) {
     return 'Nobody works this block. There are others in ' + off + '.';
   }
 
-  const half = halfGate(actorId, 'woodwright', 'novice',
-    'A chopping block is a woodworker\'s. Only a woodworker who took Woodwright can ' +
-    'work one, and a charburner gets the novice yield. Ask one.');
-  if (half) { if (fromSwing) { swingEnd(actorId); } return half; }
+  const cls = classGate(actorId, 'chop');
+  if (cls) { if (fromSwing) { swingEnd(actorId); } return cls; }
 
-  const tool = toolGate(actorId, 'woodworker');
+  const tool = toolGate(actorId, 'woodcutter');
   if (tool) { if (fromSwing) { swingEnd(actorId); } return tool; }
 
   /*
@@ -2119,8 +2109,8 @@ function chopWood(actorId, refrId, fromSwing) {
     CHOP_AT[actorId] = { refrId: refrId, at: Date.now(), last: Date.now() };
   }
   economyGathered(actorId, ITEMS.firewood, yielded);
-  const rank = creditWork(actorId, 'woodwright');
-  const worn = wearTool(actorId, 'woodworker');
+  const rank = creditWork(actorId, 'chop');
+  const worn = wearTool(actorId, 'woodcutter');
   // Only when there is something worth interrupting them for, and the press
   // goes on being a press so Skyrim swings the axe.
   const saying = ((rank || '') + (rank && worn ? ' ' : '') + (worn || '')).trim();
@@ -2217,7 +2207,8 @@ holdNeverCopiedOff();
   and opens its menu for them; and on the client, where furniture is not
   blocked, opening the menu twice inside the window burned three firewood
   nobody asked to spend. Nothing here answers a kiln press now. benchGate
-  still refuses it to anybody who is not a woodworker, and the menu's rows go
+  still refuses it to anybody it does not open for (a Woodcutter, a
+  Woodwright, or a Joiner as the sister half), and the menu's rows go
   through mp.onCraft like every other bench: the half and rank on each row,
   the fit-to-make gate, and the work counted. game/tests/test-2337-kiln-menu.js
   holds it.

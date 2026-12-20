@@ -97,7 +97,7 @@ if (P && RECIPES && craftSrc && rowSrc && KEPT) {
   const cook = person("cook", "hearthcook");
   const edge = person("smith", "edgewright");
   const plate = person("smith", "platewright");
-  const wood = person("woodworker", "woodwright");
+  const wood = person("carpenter", "woodwright");
   const none = P.fresh();
   const iron = RECIPES["a30c3:Skyrim.esm"];
   const leather = RECIPES["1033de:Skyrim.esm"];

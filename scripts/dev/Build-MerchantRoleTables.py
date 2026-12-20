@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
           'game/data/items.json', 'game/data/cut-items.json')
-ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
+ROLES = ('Smith', 'Carpenter', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
+# The guild trader who buys and sells a class's bench work (classWork rows).
+CLASS_TRADER = {'woodcutter': 'Carpenter'}
 ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'SLGM', 'WEAP')
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
              ('Petty', 'Lesser', 'Common', 'Greater', 'Grand', 'Black') for suffix in ('', 'Filled')}
@@ -141,7 +143,7 @@ def derive(recipes, harvests, hunts, items, cuts, records, rewards=None):
     wearables = set()
     # Imported recipe ingredients remain tradable, but woodworking collection
     # jobs request only woodworking goods or directly produced resources.
-    woodworking_stock = {row['out'] for row in rows.values() if row['owner'] == 'Woodworker'}
+    woodworking_stock = {row['out'] for row in rows.values() if row['owner'] == 'Carpenter'}
     for key, row in rows.items():
         if row.get('race') == 'riekling' and row['name'] not in cuts['rieklingKept']:
             raise ValueError('Unapproved Riekling company item: ' + row['name'])
@@ -152,8 +154,16 @@ def derive(recipes, harvests, hunts, items, cuts, records, rewards=None):
             if ingredient['item'].lower() == 'f:skyrim.esm':
                 continue  # A crafting fee is not a good the trader buys or supplies.
             add(row['owner'], ingredient['item'], 'recipe:' + key + ':input:' + str(index),
-                supply=(row['owner'] != 'Woodworker' or ingredient['item'] in woodworking_stock or
-                        ingredient.get('producedBy') == 'woodworker'), expected=ingredient.get('type'))
+                supply=(row['owner'] != 'Carpenter' or ingredient['item'] in woodworking_stock or
+                        ingredient.get('producedBy') == 'woodcutter'), expected=ingredient.get('type'))
+    # A class's own bench work (classWork, #4675) has no profession and so no
+    # trader of its own. The Woodcutter's charcoal and ink are sold through the
+    # Carpenter, the trader of wood (#9572), as its firewood already is.
+    for key, row in sorted(recipes.get('classWork', {}).items()):
+        role = CLASS_TRADER.get(str(row.get('cls') or '').lower())
+        if not role or key in cut_references:
+            continue
+        add(role, row['out'], 'classwork:' + key + ':out', supply=True, expected=row['type'])
     for item, source in resources(harvests, hunts, items):
         row = record_of(records, item)
         if row['type'] == 'INGR':

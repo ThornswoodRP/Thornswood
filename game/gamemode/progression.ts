@@ -46,7 +46,11 @@
     fisher:   { name: 'Fisher',   only: 'catch fish' },
     gatherer: { name: 'Gatherer', only: 'harvest flora and materials out of the world' },
     miner:    { name: 'Miner',    only: 'mine ore veins' },
-    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' }
+    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' },
+    // Patrick, 20 Dec 2026 (#9572): "the Woodcutting class is like the wood
+    // chopping and kil use and stuff". The chopping blocks are its verb and the
+    // charcoal kiln's rows are its own work (classWork in recipes.json).
+    woodcutter: { name: 'Woodcutter', only: 'chop firewood and burn it to charcoal' }
   };
 
   /*
@@ -79,7 +83,11 @@
                   perk: { key: 'twinsouls', name: 'Twin Souls' } },
     tailor:     { name: 'Tailor',     halves: { liverywright: 'Liverywright', haberdasher: 'Haberdasher' },
                   perk: { key: 'masterweaver', name: 'Master Weaver' } },
-    woodworker: { name: 'Woodworker', halves: { charburner: 'Charburner', woodwright: 'Woodwright' },
+    // Patrick, 20 Dec 2026 (#9572): the Carpenter "does all of the furniture
+    // and bows and arrows and stuff". It takes the Woodworker's place: the
+    // Woodwright keeps bows, arrows and woodwork, the Joiner makes the
+    // furniture a holder sets down, and the kiln went to the Woodcutter class.
+    carpenter:  { name: 'Carpenter',  halves: { woodwright: 'Woodwright', joiner: 'Joiner' },
                   perk: { key: 'mastercarver', name: 'Master Carver' } }
   };
 
@@ -332,7 +340,8 @@
         fisher:   { vigor: 1 },
         gatherer: { burden: 1 },
         miner:    { might: 1 },
-        farmer:   { endurance: 1 }
+        farmer:   { endurance: 1 },
+        woodcutter: { vitality: 1 }
       },
       professions: {
         warrior:    { vitality: 1, might: 1 },
@@ -342,7 +351,7 @@
         smith:      { might: 1, burden: 1 },
         enchanter:  { capacity: 1, ward: 1 },
         tailor:     { agility: 1, efficiency: 1 },
-        woodworker: { endurance: 1, burden: 1 }
+        carpenter:  { endurance: 1, burden: 1 }
       },
       halves: {
         bulwark: { resilience: 1 },   berserker: { might: 1 },
@@ -351,7 +360,7 @@
         platewright: { resilience: 1 }, edgewright: { precision: 1 },
         bladebinder: { potency: 1 },  wardweaver: { ward: 1 },
         liverywright: { efficiency: 1 }, haberdasher: { agility: 1 },
-        charburner: { toughness: 1 }, woodwright: { precision: 1 }
+        woodwright: { precision: 1 }, joiner: { toughness: 1 }
       },
       schools: {
         destruction: { potency: 1 },  restoration: { clarity: 1 },
@@ -778,7 +787,7 @@
                  none (#3265).
       tree       { vitality: 3, ... }           points spent per sub-skill
       points     4                              unspent tree points
-      work       { miner: 7, charburner: 2 }    yields handed out since the
+      work       { miner: 7, joiner: 2 }        yields handed out since the
                  last rank, under the same keys as ranks: a class where the
                  work is a class verb, a half where it is a profession's.
                  Reset to what is left over when a rank is reached.
@@ -989,7 +998,7 @@
   // ------------------------------------------------------------ the rules --
 
   /**
-    One class, from the five, and it is never changed.
+    One class, from the six. A change is changeChoice (#9573).
 
     The class gets standing at novice the moment it is taken, under its own
     key in ranks, because the class verb is work like any other and rank comes
@@ -1435,7 +1444,8 @@
   }
 
   /** The class that owns a verb, or null when the verb is not a class's. */
-  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer' };
+  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer',
+                chop: 'woodcutter' };
   function classFor(verb) {
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
@@ -1570,7 +1580,7 @@
     sits at the threshold rather than running away, so the moment the Master
     turns up the next piece of work is the one that lands.
 
-    key is a class ('miner'), a half ('charburner') or a school, and it is
+    key is a class ('miner'), a half ('joiner') or a school, and it is
     also allowed to be the class verb ('mine'), which is resolved to its
     class here so a caller at a salt seam does not have to know the word.
 
@@ -2301,7 +2311,7 @@
     return rankIndex(have) >= rankIndex(rank || 'novice');
   }
 
-  /** The class verbs. The only question the five gates ask. */
+  /** The class verbs. The only question every class gate asks. */
   function canDo(state, verb) {
     var s = state || fresh();
     var cls = classFor(verb);
