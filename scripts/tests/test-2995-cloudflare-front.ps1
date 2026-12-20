@@ -101,15 +101,18 @@ try {
     Write-Host ''
     Write-Host 'the Caddyfile'
     Yes 'the client''s address is CF-Connecting-IP, inside the servers block' ($cf -match '(?s)servers \{\s*trusted_proxies static [^\r\n]+\s*client_ip_headers CF-Connecting-IP\s*\}')
-    $proxies = @([regex]::Matches($cf, '(?m)^\s*reverse_proxy (\S+)( \{)?\s*$'))
+    $preview = [regex]::Match($cf, '(?ms)^http://dev-preview\.thornswood\.net:43936 \{.*?^\}')
+    Yes 'preview is a separate loopback-only listener with a distinct fixture target and strips forwarding identity' ($preview.Success -and $preview.Value -match '(?m)^\s*bind 127\.0\.0\.1\r?$' -and $preview.Value -match '(?m)^\s*reverse_proxy 127\.0\.0\.1:43935 \{\r?$' -and $preview.Value -match '(?m)^\s*header_up Host dev-preview\.thornswood\.net\r?$' -and $preview.Value -match '(?m)^\s*header_up -X-Forwarded-For\r?$' -and $preview.Value -match '(?m)^\s*header_up -CF-Connecting-IP\r?$')
+    $primary = if ($preview.Success) { $cf.Remove($preview.Index,$preview.Length) } else { $cf }
+    $proxies = @([regex]::Matches($primary, '(?m)^\s*reverse_proxy (\S+)( \{)?\s*$'))
     Yes ('every route still goes where it went: ' + (($proxies | ForEach-Object { $_.Groups[1].Value }) -join ', ')) (
         (($proxies | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '127.0.0.1:7778,127.0.0.1:7789,127.0.0.1:7790,127.0.0.1:7791,127.0.0.1:3001')
     $bare = @($proxies | Where-Object { -not $_.Groups[2].Success })
-    $sends = @([regex]::Matches($cf, '(?ms)^\s*reverse_proxy \S+ \{\s*header_up X-Forwarded-For \{client_ip\}\s*\}'))
+    $sends = @([regex]::Matches($primary, '(?ms)^\s*reverse_proxy \S+ \{\s*header_up X-Forwarded-For \{client_ip\}\s*\}'))
     Yes 'and every one sends the one address as X-Forwarded-For, {client_ip}' ($bare.Count -eq 0 -and $sends.Count -eq $proxies.Count)
     # A log filter line that deletes a header takes nothing from it, so it is
     # left out of the count (the /box/ log, #3297).
-    $live = (@($cf -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' -and $_ -notmatch '^\s*request>\S+ delete\s*$' }) -join "`n")
+    $live = (@($primary -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' -and $_ -notmatch '^\s*request>\S+ delete\s*$' }) -join "`n")
     Yes 'nothing else in it takes a forwarded address' (@([regex]::Matches($live, '(?i)X-Forwarded-For')).Count -eq $proxies.Count -and $live -notmatch '(?i)trusted_proxies (?!static)')
     # The /box/ log (#3297) keeps no address: the visitor's, as Caddy works it
     # out and as each header carries it, and the token are taken out of each

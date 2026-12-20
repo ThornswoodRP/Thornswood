@@ -77,7 +77,7 @@ yes('there are separate production and preview host blocks', sites.length === 2)
 const site = sites.find(s=>s.head==='thornswood.net, www.thornswood.net') || { head: '', body: [] };
 const preview = sites.find(s=>s.head==='http://dev-preview.thornswood.net:43936');
 yes('the preview listener is bound exclusively to loopback', !!preview&&preview.body.some(l=>l.depth===1&&l.text==='bind 127.0.0.1'));
-yes('the preview host proxies only its dedicated fixture backend', !!preview&&preview.body.filter(l=>/^reverse_proxy\b/.test(l.text)).length===1&&preview.body.some(l=>l.text==='reverse_proxy 127.0.0.1:43935 {')&&preview.body.some(l=>l.text==='header_up Host dev-preview.thornswood.net')&&preview.body.some(l=>l.text==='header_up -Authorization')&&preview.body.some(l=>l.text==='Cache-Control "private, no-store"'));
+yes('the preview host proxies only its dedicated fixture backend', !!preview&&preview.body.filter(l=>/^reverse_proxy\b/.test(l.text)).length===1&&preview.body.some(l=>l.text==='reverse_proxy 127.0.0.1:43935 {')&&preview.body.some(l=>l.text==='header_up Host dev-preview.thornswood.net')&&preview.body.some(l=>l.text==='header_up -Authorization')&&preview.body.some(l=>l.text==='header_up -X-Forwarded-For')&&preview.body.some(l=>l.text==='header_up -CF-Connecting-IP')&&preview.body.some(l=>l.text==='Cache-Control "private, no-store"'));
 yes('  and it is the name and its www', site.head === 'thornswood.net, www.thornswood.net');
 
 const routes = site.body.filter(function (l) { return /^(handle_path|reverse_proxy)\b/.test(l.text); });

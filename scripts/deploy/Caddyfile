@@ -197,5 +197,8 @@ http://dev-preview.thornswood.net:43936 {
 	reverse_proxy 127.0.0.1:43935 {
 		header_up Host dev-preview.thornswood.net
 		header_up -Authorization
+		header_up -X-Forwarded-For
+		header_up -CF-Connecting-IP
+		header_up -X-Real-IP
 	}
 }
