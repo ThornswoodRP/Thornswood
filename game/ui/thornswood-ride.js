@@ -232,7 +232,7 @@
     function tick(){
       var left=Math.max(0,due-Date.now()), sec=Math.ceil(left/1000);
       voyageHud.style.display='';
-      voyageHud.innerHTML=(v.kind==='carriage'?'Leaves for ':'Ferry to ')+esc(v.to)+' · '+Math.floor(sec/60)+'m '+sec%60+'s<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
+      voyageHud.innerHTML=(v.kind==='carriage'?'Leaves for ':'At sea · ')+esc(v.to)+' · '+Math.floor(sec/60)+'m '+sec%60+'s<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
       if (!left) { clearInterval(voyageClock); voyageClock=0; }
     }
     voyageClock=setInterval(tick,1000); tick();

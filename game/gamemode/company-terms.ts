@@ -460,7 +460,7 @@ module.exports = {
 
   function isStaffNow(pid) {
     var f = g['__thornswoodIsStaff'];
-    try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
+    try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'rules','staff'):typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
   }
 
   function nameOfActor(actorId) {

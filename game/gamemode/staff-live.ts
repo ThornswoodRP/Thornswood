@@ -174,7 +174,10 @@
     if (!id) { return null; }
     var r;
     try {
-      if (ask.act === 'look') { r = look(ask); }
+      if (ask.act === 'look') {
+        var policy=g.__thornswoodStaffPermissions;
+        r=policy&&policy.siteActive()&&!policy.siteAllows(String(ask.byId||''),'online','staff')?{ok:false,said:'That one is not yours to run.'}:look(ask);
+      }
       else {
         var staff = g.__thornswoodStaff;
         r = (staff && typeof staff.fromSite === 'function') ? staff.fromSite(ask)
@@ -202,7 +205,9 @@
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }
     var handing = state.answers.slice();
     state.asking = true;
-    ask('/api/live', { at: Date.now(), people: people(Date.now()), done: handing }, function (why, doc) {
+    var policy=g.__thornswoodStaffPermissions;
+    var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -211,6 +216,11 @@
       }
       state.said = '';
       state.answers.splice(0, handing.length);
+      if(copyDone)state.copyDone=null;
+      if(doc&&doc.policyCopy&&policy&&policy.copyFromDev&&policy.realm()==='main'){
+        state.copyDone=policy.copyFromDev(doc.policyCopy);
+        if(state.copyDone.ok&&g.__thornswoodServerMenu&&g.__thornswoodServerMenu.rolesRead)g.__thornswoodServerMenu.rolesRead();
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -224,7 +234,7 @@
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 

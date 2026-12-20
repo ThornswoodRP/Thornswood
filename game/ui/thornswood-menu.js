@@ -46,12 +46,15 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='';
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
+  var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
+  var treeRuleGroup = 'Skills';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -155,6 +158,16 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:18px;align-items:start}',
+    '#' + ID + ' .role-grid{width:100%;font-size:13px;border-collapse:collapse}',
+    '#' + ID + ' .role-grid th{text-align:left;font-size:12px;letter-spacing:.03em}',
+    '#' + ID + ' .role-grid td{text-align:center;font-size:13px}',
+    '#' + ID + ' .role-cell{min-width:42px;font:inherit;color:var(--menu-muted,#b5a48b);border:1px solid var(--menu-edge,#5b4c34);background:transparent;padding:4px 7px;cursor:pointer}',
+    '#' + ID + ' .role-cell.allowed{color:var(--menu-acc,#d9b25f);background:rgba(199,170,109,.10)}',
+    '#' + ID + ' .role-cell.changed{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + ' .role-always{color:#a7ce98;font-size:12px}',
+    '#' + ID + ' .role-ranks td{font-size:13px}',
+    '@media(max-width:850px){#' + ID + ' .role-layout{grid-template-columns:minmax(0,1fr)}}',
     '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
@@ -484,6 +497,7 @@
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
       add('events','Events','People','People','events','');
+      if(character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(events&&events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
@@ -495,6 +509,7 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
@@ -512,12 +527,12 @@
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
-          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+          if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -550,6 +565,89 @@
 
   // ------------------------------------------------------------ settings --
   function fmt(n) { n = Number(n); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; }
+  function rolesView() {
+    var page=view&&view.roles;
+    if(!page)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed.roles||(typed.roles={});
+    if(rolePendingRevision!==null&&page.revision>rolePendingRevision&&view.ok!==false){
+      typed.roles=mine={};rolePendingRevision=roleDraftRevision=null;
+    }else if(view.ok===false||rolePendingAt&&Date.now()-rolePendingAt>15000){rolePendingRevision=null;}
+    var stale=roleDraftRevision!==null&&roleDraftRevision!==page.revision;
+    var row=el('div','row'), count=Object.keys(mine).length;
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo');
+    var reset=el('button','tsbtn','Reset to defaults'), refresh=el('button','tsbtn','Refresh');
+    save.disabled=!count||stale||!!page.error||rolePendingRevision!==null;
+    undo.disabled=!count||rolePendingRevision!==null;
+    reset.disabled=!!page.error||rolePendingRevision!==null;
+    refresh.onclick=function(){rolePendingRevision=null;net('/menustaff view');};
+    function change(role,key,value){
+      if(roleDraftRevision===null)roleDraftRevision=page.revision;
+      var id=JSON.stringify([role,key]);
+      var previous=own(page.overrides[role],key)?page.overrides[role][key]:null;
+      if(previous===value)delete mine[id];else mine[id]=value;
+      if(!Object.keys(mine).length)roleDraftRevision=null;
+    }
+    undo.onclick=function(){typed.roles={};roleDraftRevision=rolePendingRevision=null;draw(true);};
+    reset.onclick=function(){
+      page.roles.filter(function(r){return !r.council;}).forEach(function(r){
+        page.fields.forEach(function(f){change(r.name,f.key,null);});
+      });
+      draw(true);
+    };
+    save.onclick=function(){
+      var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
+      var line='/menustaff roles '+roleDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
+      if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
+      if(net(line)){rolePendingRevision=roleDraftRevision;rolePendingAt=Date.now();draw(true);}
+      else {status='Could not send permissions. Try again.';statusKind='no';drawFoot();}
+    };
+    row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
+    row.appendChild(undo);row.appendChild(refresh);row.appendChild(save);row.appendChild(reset);
+    if(page.canCopy){
+      var waiting=page.copy&&page.copy.state==='waiting';
+      var copy=el('button','tsbtn',waiting?'Check copy':'Copy to Main');
+      copy.disabled=!!count||stale||!!page.error||rolePendingRevision!==null;
+      copy.onclick=function(){
+        if(waiting){net('/menustaff rolecopy status');return;}
+        confirmChoice('Copy to Main','Copy the saved Dev role permissions to Main? This changes Main staff access.',function(){net('/menustaff rolecopy '+page.revision);});
+      };
+      row.appendChild(copy);
+    }
+
+    elBody.appendChild(row);
+    var layout=el('div','role-layout'), box=el('div');box.style.overflowX='auto';
+    var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
+    var header=el('tr');header.appendChild(el('th','','Permission'));
+    page.roles.forEach(function(r){header.appendChild(el('th','',r.name));});table.appendChild(header);
+    page.fields.forEach(function(f){
+      var tr=el('tr');tr.appendChild(el('th','',f.label));
+      page.roles.forEach(function(r){
+        var td=el('td'), id=JSON.stringify([r.name,f.key]);
+        if(r.council){td.appendChild(el('span','role-always','always'));tr.appendChild(td);return;}
+        var stored=own(page.overrides[r.name],f.key)?page.overrides[r.name][f.key]:null;
+        var v=own(mine,id)?mine[id]:stored;
+        var allowed=v===null?page.defaults[r.name][f.key]:v;
+        var button=el('button','role-cell'+(allowed?' allowed':'')+(own(mine,id)?' changed':''),allowed?'yes':'no');
+        button.setAttribute('aria-label',r.name+' — '+f.label);
+        button.setAttribute('aria-pressed',String(allowed));
+        button.title=(v===null?'Default: ':'Override: ')+(allowed?'allowed':'denied');
+        button.disabled=stale||!!page.error||rolePendingRevision!==null;
+        button.onclick=function(){change(r.name,f.key,!allowed);draw(true);};
+        td.appendChild(button);tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    box.appendChild(table);layout.appendChild(box);
+    var ranks=el('div'), ranking=el('table','role-ranks');
+    ranks.appendChild(el('div','name','Discord roles to ranks'));
+    var head=el('tr');head.appendChild(el('th','','Discord role'));head.appendChild(el('th','','Rank'));ranking.appendChild(head);
+    page.roles.forEach(function(role){
+      var line=el('tr');line.appendChild(el('td','',role.name));line.appendChild(el('td','',role.council?'Council':cap(role.tier)));ranking.appendChild(line);
+    });
+    ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
+  }
   function drawSettings(key) {
     var page = view && view.pages && view.pages[key];
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
@@ -564,17 +662,26 @@
     var resetAll = false;
     var boxes = [];
     var table = el('table');
+    var splitTreeRules=key==='treeRules'&&character&&!character.creating;
+    if(splitTreeRules){
+      var chips=el('div','row');chips.setAttribute('role','tablist');chips.setAttribute('aria-label','Skill tree settings');
+      ['Skills','Unlocks','Points and changes'].forEach(function(name){
+        var button=navButton(chips,name,treeRuleGroup===name,'data-tree-rule-page',function(){treeRuleGroup=name;draw(true);});button.classList.add('tsbtn');
+      });elBody.appendChild(chips);
+    }
     var group = null;
     (Array.isArray(page.fields) ? page.fields : []).forEach(function (f) {
       if (f.group !== group) {
         group = f.group;
         var hr = el('tr');
+        if(splitTreeRules&&group!==treeRuleGroup)hr.style.display='none';
         hr.appendChild(el('th', '', String(group || '')));
         hr.appendChild(el('th', '', 'Value'));
         hr.appendChild(el('th', '', 'Its own'));
         table.appendChild(hr);
       }
       var tr = el('tr');
+      if(splitTreeRules&&f.group!==treeRuleGroup)tr.style.display='none';
       tr.setAttribute('data-row-key', f.key);
       var name=el('td','',String(f.label));
       if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
@@ -609,7 +716,11 @@
         var why = (!raw || !isFinite(n)) ? String(f.label) + ' needs a number.'
           : (n < f.min || n > f.max) ? String(f.label) + ' is from ' + f.min + ' to ' + f.max + '.'
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
-        if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
+        if (why) {
+          status = why + ' Nothing was sent.'; statusKind = 'no';
+          if(splitTreeRules&&f.group!==treeRuleGroup){treeRuleGroup=f.group;draw(true);var input=elBody.querySelector('[data-row-key="'+f.key+'"] input');if(input)input.focus();}
+          else {drawFoot(); boxes[i].box.focus();}return;
+        }
         pairs.push(f.key + '=' + fmt(n));
       }
       var command=resetAll?'/menustaff reset '+key+' '+String(view.session)+' '+String(view.revision):'/menustaff save '+key+' '+String(view.session)+' '+String(view.revision)+' '+pairs.join(' ');
@@ -626,8 +737,8 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      resetAll=!!(character&&!character.creating);
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      resetAll=!!(character&&!character.creating&&!splitTreeRules);
+      boxes.forEach(function (b) { if(splitTreeRules&&b.f.group!==treeRuleGroup)return; b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
       updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
       drawFoot();
@@ -1659,6 +1770,7 @@
   if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
 
   function officeDown(wrap, d) {
+    if(d.canProgression!==false){
     var card = el('div', 'card');
     card.appendChild(el('div', 'name', 'Who is down'));
     card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
@@ -1701,6 +1813,8 @@
     countDownClocks();
     wrap.appendChild(card);
 
+    }
+    if(d.canRules===false)return;
     var mc = el('div', 'card');
     if (Number.isFinite(d.seconds)) {
       var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
@@ -1783,6 +1897,7 @@
       [officeButton('Pick somebody else', '/craftstaff pick -')]);
     wrap.appendChild(card);
 
+    if(c.canProgression!==false){
     // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
     var ranks = el('div', 'card');
     ranks.appendChild(el('div', 'name', 'Ranks'));
@@ -1848,8 +1963,9 @@
     }
     wrap.appendChild(rc);
 
+    }
     // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
+    if (them.self||c.canItems===false) return;
     var gb = el('div', 'card');
     gb.appendChild(el('div', 'name', 'Give back'));
     gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
@@ -2140,7 +2256,7 @@
   }
   function embeddedApi(source) {
     var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
-                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+                 help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
   function detachEmbedded() {
@@ -2221,11 +2337,13 @@
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     whenLeave(function () {
       if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
+      var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
       boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
       var selected=tabOf(tab);if(selected&&selected.source==='quests')net('/myquests');
       if(tab==='events'||tab==='staff-events')eventSend(['view']);
+      if(selected&&selected.source==='staff-world'){worldFilter='';worldGroup='';staffWorldData=null;draw(true);net('/staffworld '+selected.sub+' view');}
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2599,6 +2717,37 @@
       net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
     }
   }
+  function staffWorldView(kind){
+    var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null,wrap=el('div','cards');
+    var tools=el('div','row'),refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/staffworld '+kind+' view');};tools.appendChild(refresh);wrap.appendChild(tools);
+    if(!d){wrap.appendChild(el('p','desc','Loading the server view.'));elBody.appendChild(wrap);return;}
+    if(d.said)wrap.appendChild(el('p','desc',d.said));
+    if(!d.allowed){wrap.appendChild(el('p','desc','World access is unavailable.'));elBody.appendChild(wrap);return;}
+    var card=el('div','card');card.appendChild(el('div','name',d.server==='dev'?'Dev server':'Main server'));wrap.appendChild(card);
+    function field(label,value,parent){var row=el('div','row');row.appendChild(el('span','desc',label));row.appendChild(el('span','',value));(parent||card).appendChild(row);}
+    function search(label,render){var input=el('input');input.setAttribute('aria-label',label);input.setAttribute('placeholder',label);input.value=worldFilter;input.oninput=function(){worldFilter=input.value;render();};tools.appendChild(input);}
+    if(kind==='announcements'){
+      var message=el('textarea');message.setAttribute('aria-label','Announcement text');message.maxLength=300;message.value=announcementText;message.oninput=function(){announcementText=message.value;};card.appendChild(message);
+      var send=el('button','tsbtn primary','Send now');send.onclick=function(){var value=announcementText.trim();if(!value)return;confirmChoice('Send to '+d.server,'Send this announcement to everyone currently online on this server?',function(){net('/staffworld announcements send '+value.replace(/[\r\n]/g,' '));});};card.appendChild(send);
+      card.appendChild(el('div','desc','Current game realm only.'));
+      var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
+    }else if(kind==='time'){
+      var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
+      if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
+      var weather=el('div','card');weather.appendChild(el('div','name','Current shared weather'));(t.weather||[]).forEach(function(row){field(row.climate,cap(row.kind)+' · until '+new Date(row.until).toLocaleTimeString(),weather);});if(!(t.weather||[]).length)weather.appendChild(el('div','desc','No current shared weather rolls.'));wrap.appendChild(weather);
+    }else if(kind==='economy'){
+      var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
+      function renderEconomy(){rows.textContent='';var q=worldFilter.toLowerCase();if(worldGroup==='merchants'){
+        rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){field(row.name+' · '+(row.hold||row.cell)+' · '+row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',rows);});
+      }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
+      ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
+    }else if(kind==='spawns'){
+      var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
+      var chips=el('div','row');card.appendChild(chips);function renderSpawns(){rows.textContent='';var q=worldFilter.toLowerCase();if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}(v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){field(r.key+' · '+r.habitat+' · '+r.kind,(r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+r.returnMinutes+' min'+(r.protected?' · '+r.protected+' protected':''),rows);});}
+      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderSpawns();};chips.appendChild(b);});search('Find a habitat',renderSpawns);renderSpawns();
+    }
+    elBody.appendChild(wrap);
+  }
   function eventSend(row){return net('/event-v1 '+JSON.stringify(row));}
   function eventsView(staff){
     var data=events||{},rows=Array.isArray(data.rows)?data.rows:[];
@@ -2764,11 +2913,13 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'roles') rolesView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
     else if (t.source === 'identity') identityView();
     else if(t.source==='events'||t.source==='staff-events')eventsView(t.source==='staff-events');
+    else if(t.source==='staff-world')staffWorldView(t.sub);
     else if (t.source === 'records') personalRecordView();
     else if(t.source==='purse')purseView();
     else if (t.source === 'health') healthView();
@@ -2798,6 +2949,7 @@
       eventSend(['view']);
       if(tab==='staff-record')requestRecord();
       else if(tab==='staff-reports')requestReports();
+      else if(tabOf(tab)&&tabOf(tab).source==='staff-world')net('/staffworld '+tabOf(tab).sub+' view');
       else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -2819,6 +2971,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) {closeDestinationMap();return;}
+    var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
     boardPlacement=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
@@ -2871,6 +3024,7 @@
     },
     firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    revokeDungeonStaff:function(){if(character){character.dungeonStaff=false;sayHas();if(shown)draw(true);}},
     requestClose: function () { requestClose(''); },
     setPortrait: function(profile,live){
       if(Number(profile)!==portraitWanted||!shown||tab!=='identity'||portraitLive===!!live)return;
@@ -2879,6 +3033,7 @@
     },
     setCharacter: function (c) {
       var had = character && !character.creating;
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
@@ -2889,6 +3044,12 @@
     toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown||!!destinationPanel; },
     has: function () { return tabs().length > 0; },
+    setStaffWorld:function(v){
+      if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
+      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';sayHas();if(shown)draw(true);return;}
+      if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'))announcementText='';
+      staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
+    },
     setEvents:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
       events=v; if(!events.staff){eventPerson='';eventItem='';}
@@ -2899,6 +3060,7 @@
       view = (v && typeof v === 'object') ? v : null;
       if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
       if(!view||!Array.isArray(view.tabs)||!view.tabs.some(function(t){return t.key==='staff-reports';}))selectedReport='';
+      if(!view||!view.roles){delete typed.roles;roleDraftRevision=rolePendingRevision=null;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
