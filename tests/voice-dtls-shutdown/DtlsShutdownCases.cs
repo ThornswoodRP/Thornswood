@@ -189,9 +189,26 @@ namespace Thornswood
                     var preparation = Stopwatch.StartNew();
                     Thread.Sleep(1100);
                     Check("setup delay cannot consume the library receive deadline", preparation.ElapsedMilliseconds >= 1000 && !before.Called);
+                    // A second thread wakes every 10 ms while the read runs.
+                    // Its largest gap says whether the whole process stood
+                    // still, apart from anything the read does (#9597).
+                    double gcPause = GC.GetTotalPauseDuration().TotalMilliseconds, gap = 0;
+                    var beat = new Thread(() =>
+                    {
+                        double last = Ms();
+                        while (!before.Stopped.IsSet) { Thread.Sleep(10); double now = Ms(); gap = Math.Max(gap, now - last); last = now; }
+                    }) { IsBackground = true };
+                    beat.Start();
                     before.Released = Ms();
                     before.Release.Set();
                     Check("the parked read returns within its original deadline", before.Stopped.Wait(3000));
+                    before.Stopped.Wait(10000);
+                    beat.Join(1000);
+                    Console.WriteLine("PARKED_READ_PROCESS " + JsonSerializer.Serialize(new
+                    {
+                        largestBeatGap = Math.Round(gap, 1),
+                        gcPause = Math.Round(GC.GetTotalPauseDuration().TotalMilliseconds - gcPause, 1)
+                    }));
                     Check("BouncyCastle can read multiple datagrams inside one receive", barrier.Reads > 1);
                     Check("retired established reader never polls empty reads", barrier.UntimedEmptyReads == 0);
                     Check("retired reader never starts another top-level receive", Volatile.Read(ref before.Calls) == 1);
