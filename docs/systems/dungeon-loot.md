@@ -59,14 +59,17 @@ tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only.
 
-At one of their doors the panel shows every tier the place offers, the
-lowest first. Each tier has its own enemies and chests line, says who is
-inside that tier, and has its own Enter. The lowest tier is the place as
-Skyrim has it, and its Enter goes in through the door. A higher tier is a
-copy of all the place's rooms in Thornswood-Content.esp, with everything
-that stands in them, its enemies at that tier. Its Enter puts you in that
-tier's copy of the room the door opens into, at the spot the door puts
-people in the original. The way out of a copy leads to the place's own door
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. A party at the door
+picks one tier and each says Ready before Enter takes them in together, or
+one goes in alone. A built dungeon over the same rooms offers its own tiers
+instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
