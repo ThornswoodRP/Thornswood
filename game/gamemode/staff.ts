@@ -1247,7 +1247,12 @@
                    'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         var buf = '';
-        resp.on('data', function (d) { buf += d; });
+        resp.on('data', function (d) {
+          buf += d;
+          if (what === 'trade-log' && Buffer.byteLength(buf) > 2 * 1024 * 1024) {
+            req.destroy(); end(false, 'the trade log response was too large');
+          }
+        });
         resp.on('end', function () {
           var j = null;
           try { j = JSON.parse(buf); } catch (e) { j = null; }
@@ -1667,7 +1672,7 @@
 
     if (!staff && word === '/menustaff') {
       var menu=g.__thornswoodServerMenu;
-      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council',cmd);
     }
     if (!staff) {
       tell(pid, REFUSED);
@@ -1747,7 +1752,7 @@
         tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
         return true;
       }
-      return menu.command(words, pid, actorId, me);
+      return menu.command(words, pid, actorId, me, cmd);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -1909,6 +1914,7 @@
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

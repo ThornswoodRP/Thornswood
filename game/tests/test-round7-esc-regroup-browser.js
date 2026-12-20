@@ -276,6 +276,16 @@ const expression = C.readText + ';(' + (function (sources) {
 
   yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
+  var tradeTabs=[{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}];
+  var tradeQuery={q:'',flagged:false,days:1,kind:''};
+  menu.setData({at:12,tabs:tradeTabs});menu.openTab('staff-trade-log');
+  yes('Trade log opens the authenticated server query with filters',lines.includes('/menustaff tradelog '+encodeURIComponent(JSON.stringify(tradeQuery))));
+  menu.setData({at:13,tabs:tradeTabs,tradeLog:{profile:41,query:tradeQuery,rows:[{at:Date.now(),server:'dev',kind:'trade',from:{pid:43,name:'Tester A',account:'12345678901'},to:{pid:44,name:'Tester B'},gold:25,things:[{n:'Iron Ore',c:3}],backGold:10,backThings:[{n:'Wood',c:1}],flagged:true,where:'Market'}],more:false}});
+  yes('Trade log displays actual received row fields',root.textContent.includes('Tester A #43')&&root.textContent.includes('3 Iron Ore')&&root.textContent.includes('25'));
+  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Flagged · Details').click();
+  yes('explicit details display the opposite side and account',root.textContent.includes('1 Wood')&&root.textContent.includes('12345678901'));
+  menu.setData({at:14,tabs:[],tradeLog:null});
+  yes('trade authorization loss clears active page and private entries',!root.querySelector('[data-tab=staff-trade-log]')&&!root.textContent.includes('Tester A'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

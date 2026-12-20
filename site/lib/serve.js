@@ -76,6 +76,7 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
+const { staffAnnouncement } = require('./staff-announcements');
 const { requestCopy, copyTurn } = require('./staff-policy-copy');
 
 const staffLedgerReads = new Map();
@@ -1270,6 +1271,23 @@ async function handle(req, res) {
     const q = String(o.q||'').trim().slice(0,64).replace(/^#(?=\d+$)/,'');
     const found=searchLedger(q,srv,o.flagged===true,now,{days,kind,limit});
     return sendJson(res,200,{ok:true,keepDays:found.keepDays,rows:found.rows.slice(0,limit),more:found.more||found.rows.length>limit});
+  }
+  const gameAnnouncement = /^(\/dev)?\/api\/staff\/game\/announcements$/.exec(route);
+  if (gameAnnouncement && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey))) return sendJson(res,401,{error:'no'});
+    let o;
+    try { o=await bodyObject(req,4096); }
+    catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const srv=gameAnnouncement[1]?'dev':'main';
+    const pid=Number(o.byProfileId),id=accountOf(pid), row=jsonFile(LINKED,{})[id];
+    const realm=srv==='dev'?row?.dev:row;
+    if(!Number.isSafeInteger(pid)||!id||!Array.isArray(realm?.chars)||!realm.chars.some(c=>c&&Number(c.id)===pid&&Number(c.slot)>0)||characterBar(pid,Date.now()))return sendJson(res,403,{error:'No eligible staff character on this realm.'});
+    const w=await standing(id),now=Date.now();
+    if(w.lookupFailed)return sendJson(res,503,{error:'Could not confirm staff role.'});
+    if((srv==='dev'&&!w.devBuild)||!staffPolicy.allowed(srv,w,'world',now))return sendJson(res,403,{error:'World announcement permission required.'});
+    w.council=staffPolicy.currentCouncil(srv,w,now);
+    const result=staffAnnouncement(srv,w,{...o,byProfileId:pid},now);
+    return sendJson(res,result.code,result.body||{error:result.error});
   }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {

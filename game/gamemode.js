@@ -9982,9 +9982,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // everybody else and for a dead cow, so loot() and the fall through stay
     // exactly as they were for those presses.
     /*
-      E ON A GUILD TRADER OPENS THE PANEL. /merchant with the id still works.
+      E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    const rides = globalThis.__thornswoodCarriages;
+    if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
+      notify(casterRefrId, line);
+      say(casterRefrId, line);
+    })) return false;
     const merchants = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMerchantTrade;
     if (merchants && merchants.activate) {
       let opened = null;
@@ -21315,6 +21320,35 @@ log('gamemode loaded:',
       wlog('war-stages.json has a stage left out of the list:', idRefusal(s && s.id));
     }
   });
+  // Realm-local catalogue edits are separate from the append-only war history.
+  var catalogueRevision = 0, catalogueError = '';
+  function cataloguePath() { return require('path').join(require('path').dirname(stagePath()), 'war-stages.json'); }
+  function catalogueRow(row) {
+    if (!row || typeof row.id !== 'string' || !STAGE_ID.test(row.id) ||
+        typeof row.name !== 'string' || !row.name.trim() || row.name.length > 60 ||
+        typeof row.text !== 'string' || !row.text.trim() || row.text.length > 300 ||
+        (row.force !== undefined && (typeof row.force !== 'string' || row.force.length > 80))) return null;
+    return JSON.parse(JSON.stringify(row));
+  }
+  function loadCatalogue() {
+    var fs = require('fs');
+    try {
+      var doc = JSON.parse(fs.readFileSync(cataloguePath(), 'utf8'));
+      if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 1 ||
+          !Array.isArray(doc.stages) || !doc.stages.length || doc.stages.length > 64 ||
+          !STAGES.length || doc.stages[0].id !== STAGES[0].id) throw new Error('invalid stage catalogue');
+      var rows = doc.stages.map(catalogueRow);
+      if (rows.some(function (row) { return !row; }) || new Set(rows.map(function (row) { return row.id; })).size !== rows.length)
+        throw new Error('invalid stage rows');
+      STAGES = rows;
+      catalogueRevision = doc.revision;
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return;
+      catalogueError = 'The saved stage catalogue could not be read. Editing is unavailable.';
+      wlog(catalogueError, e && e.message);
+    }
+  }
+  loadCatalogue();
   function stageList() { return STAGES; }
 
   /** The stage row for an id, or null when the list has no such stage. */
@@ -21393,6 +21427,43 @@ log('gamemode loaded:',
   }
 
   function currentId() { var c = current(); return c ? c.id : startId(); }
+
+  function catalogueChange(verb, revision, id, values) {
+    if (catalogueError) return { ok: false, why: catalogueError };
+    if (revision !== catalogueRevision) return { ok: false, why: 'The stage list changed. Refresh it first.' };
+    if (!STAGE_ID.test(id)) return { ok: false, why: idRefusal(id) };
+    var old = stageOf(id), rows = stageList().slice();
+    if (verb === 'delete') {
+      var roadSettings = g['__thornswoodPatrolSettings'];
+      if ((roadSettings && roadSettings.usesStage && roadSettings.usesStage(id)) ||
+          (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['thalmor-patrols.json'] &&
+           Object.prototype.hasOwnProperty.call(STAFF_DATA['thalmor-patrols.json'].stageMost || {}, id)))
+        return { ok: false, why: 'Remove the stage cap from the road settings first.' };
+      if (!old || id === startId() || id === currentId() || state.unreadable || state.lost ||
+          (state.pending && state.pending.id === id) || state.history.some(function (entry) { return entry.id === id; }))
+        return { ok: false, why: 'Only an unused stage may be removed.' };
+      rows.splice(rows.indexOf(old), 1);
+    } else {
+      if ((verb === 'add' && (old || rows.length >= 64)) || (verb === 'edit' && !old))
+        return { ok: false, why: 'That stage cannot be saved.' };
+      var row = catalogueRow({ id: id, name: values.name, text: values.text, force: values.force });
+      if (!row) return { ok: false, why: 'Enter a stage name, text and optional force within their limits.' };
+      if (old && old.proclamation) row.proclamation = old.proclamation;
+      if (old) rows[rows.indexOf(old)] = row;
+      else rows.push(row);
+    }
+    var fs = require('fs'), file = cataloguePath();
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) {
+      wlog('could not save stage catalogue:', e && e.message);
+      return { ok: false, why: 'The stage list could not be saved.' };
+    }
+    STAGES = rows;
+    catalogueRevision++;
+    return { ok: true };
+  }
 
   /** Where the world is: the stage, its force and when it was reached. Who moved it is in the staff log. */
   function worldStage() {
@@ -21586,7 +21657,9 @@ log('gamemode loaded:',
 
   /* One stage as the card shows it: id, name, force, and the office of its notice when it has one. */
   function stageCard(row) {
-    var out = { id: row.id, name: String(row.name || row.id), force: typeof row.force === 'string' ? row.force : '' };
+    var out = { id: row.id, name: String(row.name || row.id), text: String(row.text || ''), force: typeof row.force === 'string' ? row.force : '',
+      removable: row.id !== startId() && row.id !== currentId() && !state.unreadable && !state.lost &&
+        !(state.pending && state.pending.id === row.id) && !state.history.some(function (entry) { return entry.id === row.id; }) };
     var p = row.proclamation;
     if (p && typeof p === 'object' && typeof p.office === 'string' && p.office) { out.notice = p.office; }
     return out;
@@ -21600,6 +21673,7 @@ log('gamemode loaded:',
     var target = p ? stageOf(p.id) : null;
     var tc = target ? stageCard(target) : null;
     return {
+      catalogueRevision: catalogueRevision, catalogueError: catalogueError,
       stage: { id: st.id, name: st.name || st.id, force: st.force, text: st.text, since: st.since },
       pending: tc ? { id: p.id, name: tc.name, force: tc.force, notice: tc.notice || '', at: p.at, by: proposedBy } : null,
       stages: stageList().filter(function (r) { return r && typeof r.id === 'string'; }).map(stageCard)
@@ -21655,6 +21729,26 @@ log('gamemode loaded:',
     var by = name.slice(0, 60) + ' (profile ' + pid + ')';
     var from = currentId();
     var r;
+
+    if (verb === 'catalogue') {
+      var action = String(parts[2] || ''), revision = Number(parts[3]), id = String(parts[4] || ''), values = {};
+      if (['add', 'edit', 'delete'].indexOf(action) < 0 || !/^\d+$/.test(String(parts[3] || ''))) {
+        toProfile(profileId, 'Invalid stage catalogue action.'); return true;
+      }
+      if (action !== 'delete') {
+        try { values = JSON.parse(decodeURIComponent(String(parts[5] || ''))); }
+        catch (e) { toProfile(profileId, 'Invalid stage catalogue values.'); return true; }
+        if (!values || typeof values !== 'object' || Array.isArray(values)) {
+          toProfile(profileId, 'Invalid stage catalogue values.'); return true;
+        }
+      }
+      r = catalogueChange(action, revision, id, values);
+      if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
+      log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
+      toProfile(profileId, 'Stage catalogue saved.');
+      redrawStaff();
+      return true;
+    }
 
     if (verb === 'propose') {
       var want = String((parts && parts[2]) || '');
@@ -36266,8 +36360,8 @@ module.exports = {
   offers the map, and there is no word that skips the driver.
 
   THE PANEL, NOT A COMMAND (#1635; Patrick, 4 Oct: no chat commands for
-  what people do). E on a driver sends /ride e <id> from the front plugin.
-  The server answers by publishing that driver's stops and fares on
+  what people do). Native E activation opens the server panel; the front
+  plugin can also send /ride e <id> for compatibility. The server answers by publishing that driver's stops and fares on
   PANEL_PROPERTY, which game/ui/thornswood-ride.js draws, and each stop's
   Ride button sends /ride and the stop. Nobody is told to type either line,
   and no help names /ride. A refusal is said in the chat and drawn on the
@@ -36705,9 +36799,9 @@ module.exports = {
   }
 
   /** Where something is: its cell or world and its point, or null. */
-  function placeOf(id) {
-    var cell = null, pos = null;
-    try { cell = mp.get(id, 'worldOrCellDesc'); } catch (e) { return null; }
+  function placeOf(id, knownCell) {
+    var cell = knownCell, pos = null;
+    if (cell === undefined) { try { cell = mp.get(id, 'worldOrCellDesc'); } catch (e) { return null; } }
     try { pos = mp.get(id, 'pos'); } catch (e) { return null; }
     if (typeof cell !== 'string' || !cell || !pos || pos.length !== 3) { return null; }
     var p = [Number(pos[0]), Number(pos[1]), Number(pos[2])];
@@ -36752,9 +36846,11 @@ module.exports = {
     return p ? p.cell + ' ' + p.pos.map(Math.round).join(',') : 'nowhere the server can read';
   }
 
-  function pressDriver(actorId, driverId) {
-    var base = '', why = '';
-    try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+  function pressDriver(actorId, driverId, knownBase) {
+    var base = knownBase === undefined ? '' : String(knownBase || ''), why = '';
+    if (knownBase === undefined) {
+      try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+    }
     var stop = stopByBase(base);
     if (stop && stop.marker && stop.ref) {
       var authored = 0;
@@ -36885,6 +36981,10 @@ module.exports = {
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
+    var pressed = pressedBy[actorId], stop = pressed && stopByKey(pressed.stop);
+    if (payload.open && !payload.mode && stop && stop.name === payload.from) {
+      payload.driverId = pressed.driver;
+    }
     shownAt = Math.max(Date.now(), shownAt + 1);
     payload.at = shownAt;
     try { mp.set(actorId, PANEL_PROPERTY, payload); } catch (e) {
@@ -37035,6 +37135,28 @@ module.exports = {
     /ride                 the panel of the driver you are at
     Nobody is told to type any of them (#1635).
   */
+  // Engine activation and the legacy front command both converge here.
+  // A single press can arrive by both routes, so only publish its view once.
+  var driverOpened = {};
+  function openDriver(actorId, driverId, base, refused, source) {
+    var pressed = pressDriver(actorId, driverId, base);
+    if (!pressed) return false;
+    if (pressed.far) { refused('Walk up to ' + pressed.stop.driver + ' first.'); return true; }
+    var now = Date.now(), before = driverOpened[actorId];
+    if (before && before.driver === driverId && before.source !== source && now - before.at < 2500) {
+      delete driverOpened[actorId];
+      return true;
+    }
+    driverOpened[actorId] = {driver:driverId, at:now, source:source};
+    show(actorId, panelView(pressed.stop, '', actorId));
+    return true;
+  }
+  function activate(actorId, driverId, base, refused, source) {
+    if (!stopByBase(base)) return false;
+    var pid;
+    try { pid = Number(mp.get(actorId, 'profileId')); } catch (e) { return false; }
+    return pid > 0 && openDriver(actorId, driverId, base, refused, source || 'activation');
+  }
   function command(parts, actorId, profileId, toProfile) {
     if (!actorId) {
       toProfile(profileId, 'You are not in the world yet.');
@@ -37043,14 +37165,7 @@ module.exports = {
     var first = String((parts && parts[1]) || '').toLowerCase();
     if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
-      var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
-      // Not a driver: the press was for something else, so nothing to say.
-      if (!pressed) { return true; }
-      if (pressed.far) {
-        toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
-        return true;
-      }
-      show(actorId, panelView(pressed.stop, '', actorId));
+      openDriver(actorId, parseInt(parts[2], 16) >>> 0, undefined, function(line) { toProfile(profileId, line); }, 'command');
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
@@ -37074,8 +37189,11 @@ module.exports = {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
         if (!trip) {
           if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
-          var missing=placeOf(id), line=missing&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===missing.cell.toLowerCase());
-          if(line&&!riderCheck(id,pid).line){
+          // Most connected characters are neither travelling nor in a cabin.
+          // A cell lookup is enough to exclude them before reading position.
+          var cell=mp.get(id,'worldOrCellDesc');
+          var line=typeof cell==='string'&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===cell.toLowerCase());
+          if(line&&placeOf(id,cell)&&!riderCheck(id,pid).line){
             var safe=RIDE_STOPS.find(stop=>stop.line===line&&stop.driver);
             if(safe){moveTo(id,safe);if(g.__thornswoodToProfile)g.__thornswoodToProfile(pid,'Your ferry journey ended. You have returned to a landing.');}
           }
@@ -37133,7 +37251,7 @@ module.exports = {
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
+    stopHere: stopHere, pressDriver: pressDriver, activate: activate, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();
@@ -48259,6 +48377,27 @@ return module.exports;
       try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
       catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
+    // Test both mounted modes on explicitly assigned Dev characters without
+    // mutating their earned points or writing a permanent learned skill.
+    // No live profile is selected by default and Main can never opt in.
+    s.mountPolicy = 0;
+    delete s.mountTest;
+    try {
+      var mountSettings = mp.getServerSettings() || {};
+      if (mountSettings.thornswoodServer === 'dev' && 'supportsMountAuthority' in mp &&
+          typeof mp.supportsMountAuthority === 'function' && mp.supportsMountAuthority() === true &&
+          Array.isArray(mountSettings.thornswoodMountedTestCharacters)) {
+        var mountDesc = mp.getDescFromId(actorId);
+        var mountProfile = Number(mp.get(actorId,'profileId'));
+        var mountTest = mountSettings.thornswoodMountedTestCharacters.find(function(test) {
+          return test && test.desc === mountDesc && test.profileId === mountProfile && mountProfile > 0 && test.ride === true;
+        });
+        if (mountTest) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:mountTest.saddle===true};
+        }
+      }
+    } catch (eMount) { /* Missing capability or an unreadable test identity never enables riding. */ }
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -49903,7 +50042,7 @@ return module.exports;
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,
@@ -57837,6 +57976,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       Refuse send them, so they are in WORDS and not in PLAYER_WORDS.
     */
     if (word === '/merchant') {
+      // The generic NPC press is also a fallback when the client's driver
+      // base table is unavailable or the driver appearance has changed.
+      if (actorId && parts.length === 3 && String(parts[1]).toLowerCase() === 'e' && /^[0-9a-f]+$/i.test(String(parts[2]))) {
+        var target = parseInt(parts[2], 16) >>> 0, driverBase = '';
+        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { log('NPC press target could not be read:', String(e)); }
+        var drivers = globalThis.__thornswoodCarriages;
+        if (drivers && drivers.activate && drivers.activate(actorId, target, driverBase, function(line) { toProfile(profileId, line); }, 'command')) return true;
+      }
       /*
         E on a person is also the first errand's Cook (#3166), whether or not
         trading is running: the first steps block answers the Cook's words
@@ -79907,7 +80054,12 @@ module.exports = {
                    'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         var buf = '';
-        resp.on('data', function (d) { buf += d; });
+        resp.on('data', function (d) {
+          buf += d;
+          if (what === 'trade-log' && Buffer.byteLength(buf) > 2 * 1024 * 1024) {
+            req.destroy(); end(false, 'the trade log response was too large');
+          }
+        });
         resp.on('end', function () {
           var j = null;
           try { j = JSON.parse(buf); } catch (e) { j = null; }
@@ -80327,7 +80479,7 @@ module.exports = {
 
     if (!staff && word === '/menustaff') {
       var menu=g.__thornswoodServerMenu;
-      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council',cmd);
     }
     if (!staff) {
       tell(pid, REFUSED);
@@ -80407,7 +80559,7 @@ module.exports = {
         tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
         return true;
       }
-      return menu.command(words, pid, actorId, me);
+      return menu.command(words, pid, actorId, me, cmd);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -80569,6 +80721,7 @@ module.exports = {
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
@@ -82195,6 +82348,39 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
+// ==== staff Dev restart requests ====
+(function(){
+  'use strict';
+  var g=globalThis;
+  function paths(){var cfg=mp.getServerSettings()||{};return {realm:String(cfg.thornswoodServer||'').toLowerCase(),dir:cfg.privDir||'private'};}
+  function allowed(pid){var policy=g.__thornswoodStaffPermissions;return paths().realm==='dev'&&!!(policy&&policy.council(pid));}
+  function file(name){return require('path').join(paths().dir,'staff-restart-'+name+'.json');}
+  function read(name){try{return JSON.parse(require('fs').readFileSync(file(name),'utf8'));}catch(e){if(e.code==='ENOENT')return null;console.log('Staff restart '+name+' could not be read',String(e));return {unreadable:true};}}
+  function ready(){var cap=read('capability');return !!(cap&&cap.version===1&&Number.isFinite(cap.at)&&Math.abs(Date.now()-cap.at)<120000);}
+  function view(pid){
+    if(!allowed(pid))return null;
+    var request=read('request'), receipt=read('receipt');
+    if((request&&request.unreadable)||(receipt&&receipt.unreadable))return {ready:false,receipt:{state:'error',message:'The box restart record could not be read.',at:Date.now()}};
+    var pending=request&&(!receipt||receipt.id!==request.id)?{id:request.id,state:'queued',message:'Awaiting box receipt.',at:request.at}:receipt;
+    return {ready:ready(),receipt:pending||null};
+  }
+  function queue(pid,actor,cmd,seconds,why){
+    var staff=g.__thornswoodStaff;
+    if(!allowed(pid)||!staff||!staff.record||!staff.unproven||staff.unproven(cmd,pid)||!Number.isInteger(actor)||actor<=0||mp.get(0,'onlinePlayers').indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==pid)return {ok:false,why:'Council restart access unavailable.'};
+    if(!ready())return {ok:false,why:'The box is not ready to accept a restart.'};
+    if(!Number.isInteger(seconds)||seconds<60||seconds>1800||typeof why!=='string'||!why.trim()||why.length>100||/[\x00-\x1f\x7f]/.test(why))return {ok:false,why:'Enter 1 to 30 minutes and a reason up to 100 characters.'};
+    var pending=read('request'),receipt=read('receipt');
+    if(pending||(receipt&&(receipt.unreadable||['countdown','restarting'].indexOf(receipt.state)>=0)))return {ok:false,why:'A restart already has a request or countdown.'};
+    var id=require('crypto').randomBytes(16).toString('hex');
+    try{
+      staff.record('settings',pid,staff.nameOf(actor),0,'','Requested a Dev restart in '+seconds+' seconds: '+why,0,{tab:'restart',id:id});
+      mp.writeFileWhole(file('request'),JSON.stringify({id:id,realm:'dev',at:Date.now(),seconds:seconds,why:why,by:pid}));
+    }catch(e){console.log('Staff restart request could not be saved',String(e));return {ok:false,why:'Could not keep the restart request.'};}
+    return {ok:true,id:id};
+  }
+  g.__thornswoodStaffRestart={view:view,queue:queue};
+})();
+// ==== end staff Dev restart requests ====
 // ==== thornswood server menu ====
 /*
   THE ESC MENU'S SERVER SIDE: WHO SEES WHICH TAB, AND THE XP AND REST
@@ -82799,13 +82985,17 @@ module.exports = {
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
-  function viewFor(pid, said, ok, record, personalRecord, reports) {
+  function viewFor(pid, said, ok, record, personalRecord, reports, tradeLog) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var policy=g.__thornswoodStaffPermissions;
     var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
+    var mayReadTrade=tradeAllowed(pid);
+    if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
+    var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
+    if(restart)tabs=tabs.concat([{key:'staff-restart',label:'Restart',ready:true,via:'restart'}]);
     if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
@@ -82817,16 +83007,20 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record, personalRecord, reports) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports)); } catch (e) {
+  function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports,tradeLog)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={}, copyRequests={};
+  var viewers={}, reportRequests={}, tradeRequests={}, copyRequests={};
+  function tradeAllowed(pid) {
+    var policy=g.__thornswoodStaffPermissions;
+    return policy?policy.allows(pid,'trade','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin;
+  }
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -82870,9 +83064,39 @@ module.exports = {
     From the staff block's command, once it has said this is staff with the
     proven chat and the join pass. words is the line after /menustaff.
   */
-  function command(words, pid, actorId, me) {
+  function command(words, pid, actorId, me, cmd) {
     var verb = String(words[0] || '').toLowerCase();
     var policy=g.__thornswoodStaffPermissions;
+    if(verb==='tradelog') {
+      var staff=g.__thornswoodStaff;
+      if(!tradeAllowed(pid)||!staff||!staff.tradeLogCall) { show(actorId,pid,'Trade log access ended.',false); return true; }
+      var query;
+      try{query=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){query=null;}
+      if(words.length!==2||!query||typeof query.q!=='string'||query.q.length>64||typeof query.flagged!=='boolean'||
+         ![1,7,30,90].includes(query.days)||typeof query.kind!=='string'||!['','trade','sale','take','drop','put','takeback'].includes(query.kind)) {
+        show(actorId,pid,'Invalid trade log filters.',false);return true;
+      }
+      var prior=tradeRequests[pid], now=Date.now();
+      if(prior&&now-prior.at<1000){show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Wait a second before another search.'});return true;}
+      var request={at:now,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actorId):null};
+      tradeRequests[pid]=request;
+      staff.tradeLogCall({byProfileId:pid,q:query.q,flagged:query.flagged,days:query.days,kind:query.kind,limit:40},function(ok,result){
+        if(g.__thornswoodServerMenu!==apiRef||tradeRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!tradeAllowed(pid)||
+           request.life!==null&&mp.getActorRuntimeIdentity(actorId)!==request.life)return;
+        var realm=String((mp.getServerSettings()||{}).thornswoodServer||'').toLowerCase()==='dev'?'dev':'main';
+        if(!ok||!result||!Array.isArray(result.rows)||result.rows.length>40||result.rows.some(r=>!r||r.server!==realm)) {
+          show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Trade log unavailable.'});return;
+        }
+        show(actorId,pid,'',true,null,null,null,{profile:pid,query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
+      });return true;
+    }
+    if(verb==='restartdev') {
+      var api=g.__thornswoodStaffRestart,result;
+      try {result=api?api.queue(pid,actorId,cmd,Number(words[1]),decodeURIComponent(String(words[2]||''))):{ok:false,why:'Restart access unavailable.'};}
+      catch(e){mlog('restart request failed',e);result={ok:false,why:'Invalid restart request.'};}
+      show(actorId,pid,result.ok?'Request queued. Awaiting box receipt.':result.why,result.ok);
+      return true;
+    }
     if(verb==='rolecopy') {
       if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
       var current=copyRequests[pid], status=words[1]==='status';

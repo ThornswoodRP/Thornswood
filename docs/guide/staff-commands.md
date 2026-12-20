@@ -322,7 +322,7 @@ The game server checks each one again: the rank the site read from Discord and t
 
 ## Restarts
 
-Not from the chat: `/restart` and `/shutdown` answer that restarts are not run from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
+The Council can request a Dev restart from Staff, World, Restart when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
 
 ## In Discord
 

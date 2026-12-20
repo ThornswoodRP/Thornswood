@@ -117,6 +117,7 @@ _MOD_DID = {
     'worldpropose': 'proposed moving the world to %s',
     'worldconfirm': 'confirmed moving the world to %s',
     'worlddrop': 'dropped the proposal to move the world to %s',
+    'worldcatalogue': 'changed the world stage catalogue for %s',
     # The subject is the company's terms, and why describes the changes.
     'companypropose': 'proposed changes to %s',
     'companydrop': 'dropped proposed changes to %s',
