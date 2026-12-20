@@ -996,6 +996,10 @@ PLAN = [
         was=(('Testing', 'known-issues'),)),
    dict(kind='forum', name='test-findings', key='RESULTS', mode='pathfind',
         topic='Pass, fail, and what went wrong.',
+        # The five area tags, the names bot_test_filters.TEST_AREAS gives
+        # (test-9530 holds the two the same): Apply-Discord.ps1 sends this
+        # file to the box without the bot's modules, so it cannot import them.
+        tags=('Launcher', 'Installer', 'Discord', 'Website', 'In-Game'),
         was=(('Testing', 'test-findings'),)),
    dict(kind='text',  name='playtest-sessions', mode='pathfind',
         topic='Call a session and say you are coming.'),
@@ -2155,6 +2159,56 @@ def gone_mentions(guild, text):
     return [int(i) for i in re.findall(r'<#(\d+)>', text or '') if int(i) not in have]
 
 
+async def keep_forum_tags(ch, spec, want):
+    """The tags the plan gives a forum, there and open to everyone (#9530).
+
+       #test-findings' tags were set by hand in Discord and nothing in the
+       plan named them, so no run could see a tag list that left a tester
+       nothing to post with, as in Playtest 14. A forum that requires a tag
+       takes a post only with a tag the poster may pick, and a tag marked
+       for moderators is one nobody without Manage Threads can pick. The
+       plan's tags are added when missing and opened when moderated; every
+       other tag, its id and the forum's require setting stay as they are."""
+    names = spec.get('tags') or ()
+    if not names or not isinstance(ch, getattr(discord, 'ForumChannel', ())):
+        return
+    have = list(getattr(ch, 'available_tags', None) or [])
+    by = dict((str(getattr(t, 'name', '')).casefold(), t) for t in have)
+    missing = [n for n in names if n.casefold() not in by]
+    shut = [by[n.casefold()] for n in names
+            if n.casefold() in by and getattr(by[n.casefold()], 'moderated', False)]
+    if not missing and not shut:
+        return
+    what = []
+    if missing:
+        what.append('the tag(s) %s added' % ', '.join(missing))
+    if shut:
+        what.append('the tag(s) %s open to everyone, not moderators only'
+                    % ', '.join(t.name for t in shut))
+    if len(have) + len(missing) > 20:
+        failed.append('#%s has %d tags and needs %s; Discord takes 20, so a '
+                      'person makes room in its settings'
+                      % (want, len(have), ', '.join(missing)))
+        return
+    if CHECK:
+        say('would change', '#%s gets %s' % (want, ' and '.join(what)))
+        return
+    tags = []
+    for t in have:
+        if t in shut:
+            opened = discord.ForumTag(name=t.name, emoji=t.emoji, moderated=False)
+            opened.id = t.id
+            t = opened
+        tags.append(t)
+    tags += [discord.ForumTag(name=n) for n in missing]
+    try:
+        await ch.edit(available_tags=tags, reason='Thornswood setup, the plan\'s tags (#9530)')
+    except discord.HTTPException as e:
+        failed.append('#%s kept its old tags (%s)' % (want, refused(e)))
+        return
+    say('tags', '#%s: %s' % (want, ' and '.join(what)))
+
+
 async def rebuild_as_forum(guild, cat, spec, want, ow, old):
     """The forum the plan wants in place of old, a text channel why_kept
        found nothing in, or old itself when Discord refuses the forum (#4492).
@@ -2285,6 +2339,9 @@ async def ensure_channel(guild, cat, spec, roles, found):
         except Exception:
             say('note', want + ' could not become an announcement channel, '
                 'which needs Community on')
+
+    if spec.get('tags') and existing is not None:
+        await keep_forum_tags(existing, spec, want)
 
     if spec.get('key'):
         found[spec['key']] = existing
