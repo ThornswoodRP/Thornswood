@@ -405,6 +405,11 @@ try {
   yes('  nor is it when both chains write the same tables', kept.run.indexOf(boots) < 0);
   const fewer = A.staleChecks(tmap, [boots, plain], base, head, built, ['scripts/dev'], more);
   yes('  and it is when the change stops writing one the build still has', fewer.run.indexOf(boots) >= 0);
+  const lister = 'game/tests/test-scenario-lister.js';
+  tmap.harnesses[lister] = { seconds: 1, reads: [lister, 'game/data', 'game/data/food.json'], lists: ['game/data'] };
+  const beside = A.staleChecks(tmap, [plain, lister], base, head, built.concat(['game/data/new-cells.json']), ['scripts/dev'], built);
+  yes('  in a folder git holds files in, a read of another file there is not held back by a new one', beside.run.indexOf(plain) < 0);
+  yes('  but a listing of that folder is (' + (beside.why[lister] || 'not held') + ')', beside.run.indexOf(lister) >= 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }

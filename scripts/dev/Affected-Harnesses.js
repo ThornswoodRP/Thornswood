@@ -648,10 +648,16 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const had = named(builtWrites), has = named(writes);
   const moved = builtWrites ? has.filter(w => !among(had, w)).map(w => [w, 'adds'])
     .concat(had.filter(w => !among(has, w)).map(w => [w, 'no longer writes'])) : [];
+  // In a folder that is all build (game/gamemode-tables) a read of any
+  // table is a read of the set; in one git holds files in (game/data) only
+  // the folder's listing, or the file itself, is.
+  const allBuild = (d) => !files.some(f => lower(f).startsWith(lower(d) + '/'));
   const beside = (h) => {
     for (const [w, how] of moved) {
       const d = w.split('/').slice(0, -1).join('/');
-      const r = (h.reads || []).concat(h.lists || []).find(x => under(x, [d]));
+      const r = allBuild(d) ? (h.reads || []).concat(h.lists || []).find(x => under(x, [d]))
+        : (h.lists || []).concat(h.reads || []).find(x => lower(x) === lower(d) && (h.lists || []).indexOf(x) >= 0) ||
+          (h.reads || []).find(x => lower(x) === lower(w));
       if (r) { return 'reads ' + r + ', and this change ' + how + ' ' + w + ' beside it, which the build ' + (how === 'adds' ? 'has not got' : 'still holds'); }
     }
     return '';
