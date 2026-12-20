@@ -1923,14 +1923,34 @@ function lootNotice(actorId, goods) {
   } catch (e) { /* Feedback does not change an already awarded item. */ }
 }
 
+/*
+  A NEW ITEM JOINS ONLY A PLAIN STACK OF IT (#9528).
+
+  What is added here is a fresh item: no name, no condition, no stolen mark.
+  It went onto the first entry of its record that nobody minted, so an axe a
+  staff member gave joined the person's own "Iron War Axe (86%)" and was at
+  86% the moment it arrived (Main, 17 December: the given axe and the old
+  one were one "(86%)" stack a minute later), and gathered ore could join a
+  stolen stack and be stolen. It joins an entry that carries nothing but its
+  record and count, and is a new plain entry when there is none.
+*/
 function addItem(actorId, itemDesc, count) {
+  function plainEntry(entry) {
+    if (!entry) { return false; }
+    for (const k of Object.keys(entry)) {
+      if (k === 'baseId' || k === 'count') { continue; }
+      const v = entry[k];
+      if (v !== undefined && v !== null && v !== false && v !== '') { return false; }
+    }
+    return true;
+  }
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
   const inv = mp.get(actorId, 'inventory') || { entries: [] };
   const entries = inv.entries || [];
   let found = false;
   for (const e of entries) {
-    if (e.baseId === baseId && !mintedEntry(e)) { e.count += count; found = true; break; }
+    if (e.baseId === baseId && plainEntry(e) && !mintedEntry(e)) { e.count += count; found = true; break; }
   }
   if (!found) entries.push({ baseId: baseId, count: count });
   mp.set(actorId, 'inventory', { entries: entries });
