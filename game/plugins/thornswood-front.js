@@ -9669,7 +9669,11 @@
     if(portraitStatus==='unavailable')return;
     let state;
     try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
-    catch(err){try{sp.setCharacterPortraitCamera(null);}catch(ignored){}portraitNative=false;state='unavailable';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
   }));
   sp.on('preLoadGame',guard('portrait before load',stopPortrait));
