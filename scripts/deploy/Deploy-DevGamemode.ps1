@@ -754,9 +754,11 @@ if ($LoadOrder) {
   $thereRaw = @(Remote ("Get-ChildItem -LiteralPath '" + $remotePlugins.Replace('/','\') +
                         "' -File | ForEach-Object { `$_.Name + '|' + `$_.Length }"))
   $thereSize = @{}
+  $thereAll = @{}
   foreach ($row in $thereRaw) {
     $bits = "$row".Trim() -split '\|'
     if ($bits.Count -eq 2 -and $bits[0] -match '\.es[pml]$') { $thereSize[$bits[0]] = [int64]$bits[1] }
+    if ($bits.Count -eq 2 -and $bits[1] -match '^\d+$') { $thereAll[$bits[0]] = [int64]$bits[1] }
   }
   # An unreadable folder and an empty one look the same from here, and the
   # difference is 57 plugins going up over a slow link for no reason, or an scp
@@ -766,6 +768,22 @@ if ($LoadOrder) {
     Write-Host ("  Nothing readable at $remotePlugins on the dev box.") -ForegroundColor Red
     foreach ($row in $thereRaw) { Write-Host ("    " + $row) -ForegroundColor DarkGray }
     throw "could not read the dev server's plugin folder, so there is no way to tell what it already has"
+  }
+
+  # THE GAME'S OWN, FROM THE BOX'S STORE (docs\LOAD-ORDER-MOVE.md). A
+  # Skyrim.ccc plugin records\creation-plugins.json names is a file of Skyrim
+  # itself: no collection store holds it and the box has no Skyrim. It and
+  # the archive of the same name come from the Creation folder of the box's
+  # game archive store (OnBox.ps1), which Send-GameArchives.ps1 fills from
+  # Patrick's PC, each held there to its record (CreationPlugins.ps1) and
+  # sent when the dev server does not hold it at that size. A store without
+  # them, or with other bytes, stops this before anything is sent.
+  $creationSend = [pscustomobject]@{ Names = @(); Send = @(); Changed = @() }
+  if ($FromRecord) {
+    . (Join-Path $Here '..\mods\OnBox.ps1')
+    . (Join-Path $Here '..\mods\CreationPlugins.ps1')
+    try { $creationSend = Get-ThornswoodCreationSend $repoRoot $pluginNames $thereAll (Join-Path $ThornswoodGameArchiveStore $ThornswoodCreationFolder) }
+    catch { throw ($_.Exception.Message + ' Nothing was sent and the dev server was not touched.') }
   }
 
   foreach ($n in $pluginNames) {
@@ -787,6 +805,8 @@ if ($LoadOrder) {
       }
       continue
     }
+    # A Skyrim.ccc plugin comes from the box's store, above, never from -Data.
+    if (@($creationSend.Names) -contains $n) { continue }
     # Combine, not Join-Path: a machine with no game folder (a cloud one, #2903)
     # has no C: drive, and Join-Path refuses a path on a drive that is not
     # there. The path then just is not there, which is the case handled below.
@@ -835,6 +855,9 @@ if ($LoadOrder) {
   # collection's. Only the plugins about to go are read.
   . (Join-Path $Here 'CollectionPlugins.ps1')
   Assert-ThornswoodCollectionPlugins -RecordPath (Join-Path $Here '..\..\records\collection-plugins.json') -Files $sendPlugins -Exempt $ThornswoodRepoPlugins -What 'this deploy'
+  # The game's own, held to their records above, not the collection's.
+  $sendPlugins += @($creationSend.Send)
+  $changed += @($creationSend.Changed)
   Write-Host ''
   Write-Host ('  load order: {0} plugins, paths rewritten to {1}' -f $pluginNames.Count, $remotePlugins) -ForegroundColor DarkGray
   if ($sendPlugins.Count -or $makeLast) {

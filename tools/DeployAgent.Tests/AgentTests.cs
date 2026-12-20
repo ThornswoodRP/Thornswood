@@ -930,6 +930,40 @@ public sealed partial class AgentTests : IDisposable
     }
 
     [Fact]
+    public async Task StaffRestartConsumesOnceAndConfirmsTheSameBuild()
+    {
+        var (_, _, s, server, _) = Make();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json");
+        var receipt = Path.Combine(folder,"staff-restart-receipt.json");
+        string body = JsonSerializer.Serialize(new { id = new string('a',32), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Maintenance" });
+        File.WriteAllText(request, body);
+        await server.StaffRestart(said.Add, CancellationToken.None);
+        Assert.False(File.Exists(request));
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("complete",r.RootElement.GetProperty("state").GetString());
+        var control = (FakeControl)server.Control;
+        Assert.Equal(1,control.Stops); Assert.Equal(1,control.Starts); Assert.True(s.Running);
+        File.WriteAllText(request,body);
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        Assert.Equal(1,control.Stops); Assert.False(File.Exists(request));
+        File.WriteAllText(request,JsonSerializer.Serialize(new { id = new string('b',32), at = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Expired" }));
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("refused",r.RootElement.GetProperty("state").GetString());
+        Assert.Equal(1,control.Stops);
+    }
+
+    [Fact]
+    public async Task StaffRestartNeverProcessesAMainRequest()
+    {
+        var (_, _, s, _) = MakeMain();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json"); File.WriteAllText(request,"{}");
+        await made!.StaffRestart(said.Add,CancellationToken.None);
+        Assert.True(File.Exists(request)); Assert.True(s.Running);
+        Assert.Equal(0,((FakeControl)made.Control).Stops);
+    }
+
+    [Fact]
     public async Task AGamemodeReloadIsNotARestartAndSaysNothing()
     {
         var (a, gh, s, _, cfg) = Make();

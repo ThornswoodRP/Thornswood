@@ -63,7 +63,11 @@ namespace Thornswood.Tests
                     {
                         TheseDrives(w);
                         PlantedDrives(w);
+                        winType.GetMethod("ShowReady", Any).Invoke(w, null);
+                        Settle(w);
                         Links(w);
+                        winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
+                        Settle(w);
                         Installing(w);
                     }
                     finally { w.Close(); }
@@ -92,7 +96,7 @@ namespace Thornswood.Tests
                     string letter = ((string)b.Tag).TrimEnd('\\');
                     AutomationPeer p = Peer(b);
                     string name = p.GetName();
-                    if (!name.StartsWith(letter, StringComparison.Ordinal) || !name.Contains(" free") || name.Contains("Avalonia."))
+                    if (!name.StartsWith(letter, StringComparison.Ordinal) || !(name.Contains(" free") || (!b.IsEnabled && name.Contains("Network drive"))) || name.Contains("Avalonia."))
                         off.Add(letter + " is named \"" + name + "\"");
                     if (p.GetAutomationControlType() != AutomationControlType.RadioButton)
                         off.Add(letter + " is a " + p.GetAutomationControlType());

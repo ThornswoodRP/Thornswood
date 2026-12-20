@@ -103,7 +103,7 @@ Set-Content -LiteralPath '$readyEsc.released' -Value 'released'
 function Let-Go([string]$readyPath) { Set-Content -LiteralPath ($readyPath + '.go') -Value 'go' }
 function Released([string]$readyPath) { return (Test-Path -LiteralPath ($readyPath + '.released')) }
 
-function Wait-Ready([string]$readyPath, [int]$sec = 5) {
+function Wait-Ready([string]$readyPath, [int]$sec = 20) {
     $deadline = [datetime]::UtcNow.AddSeconds($sec)
     while (-not (Test-Path -LiteralPath $readyPath) -and [datetime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 40

@@ -51,8 +51,8 @@ const acr = read('scripts/mods/Add-ContentRecords.py');
     yes('limits.' + k + ' is a number in the catalog', typeof L[k] === 'number' && L[k] > 0);
   });
   yes('limits.buildings is a table of per-building caps', L.buildings && typeof L.buildings === 'object');
-  yes('FURN and CONT are on, STAT is off until the dev check', L.types && L.types.FURN === true &&
-      L.types.CONT === true && L.types.STAT === false);
+  yes('FURN, CONT and staged STAT are on', L.types && L.types.FURN === true &&
+      L.types.CONT === true && L.types.STAT === true);
   const ids = {};
   let inRange = true, unique = true, shaped = true;
   (doc.pieces || []).forEach(function (r) {
@@ -165,6 +165,7 @@ function world() {
     staffRecord: function (id, piece, name) { W.staffLog.push({ by: W.actors[id].pid, owner: piece.owner, name: name }); },
     online: function () { return W.online; },
     count: function (id, desc) { return (W.actors[id].pack[desc] || 0); },
+    originalInfo: function(building,desc){return building==='b1:Skyrim.esm'&&desc==='abc:Skyrim.esm'?{desc:desc,name:'Round Table',base:'2ec1f:Skyrim.esm',pos:[120,100,0]}:null;},
     baseRefusal: function () { return W.refuse; },
     place: function (base) {
       if (W.throwPlace) { throw new Error('no'); }
@@ -270,9 +271,7 @@ const B1 = 'b1:Skyrim.esm';
   yes('the holder\'s panel opens with the building, the cap and the pieces they carry',
       v && v.open && v.n === 'Breezehome' && v.cap === doc.limits.perBuilding && !v.why &&
       v.rows.some(function (r) { return r.key === 'chair' && r.carried === 2; }));
-  yes('the panel lists no static while STAT is off', v.rows.every(function (r) {
-    return doc.pieces.filter(function (p) { return p.key === r.key; })[0].type !== 'STAT';
-  }));
+  yes('the panel includes the available static catalogue', v.rows.some(function (r) { return r.type === 'STAT'; }));
   yes('opening the panel writes the line too', W.lines[0x14] && W.lines[0x14].may === true);
 
   yes('a stranger may not arrange', /held by Holder/.test(F.command(0x15, ['place', 'chair'])) && W.actors[0x15].pack[CHAIR] === 1);
@@ -300,7 +299,7 @@ const B1 = 'b1:Skyrim.esm';
   yes('the deed carrier may arrange', F.command(0x16, ['place', 'chair']) === '');
   yes('the master key carrier may arrange', F.command(0x17, ['place', 'chair']) === '');
   yes('nothing carried, nothing placed', /You carry no Bar Stool/.test(F.command(0x14, ['place', 'stool'])));
-  yes('a static cannot be set down while STAT is off', /cannot be set down|not furniture/.test(F.command(0x14, ['place', 'roundtable'])));
+  yes('a static requires its actual item in the pack', /You carry no Round Table/.test(F.command(0x14, ['place', 'roundtable'])));
   W.refuse = 'respawns';
   yes('a base the server refuses is not set down and the item stays', /cannot be set down/.test(F.command(0x14, ['place', 'chest'])) &&
       W.actors[0x14].pack[CHEST] === 1);
@@ -440,8 +439,8 @@ const B1 = 'b1:Skyrim.esm';
   const said = F.command(0x30, ['place', 'bedroll']);
   const k = Object.keys(F.pieces())[0];
   const p = k ? F.pieces()[k] : null;
-  yes('R3 a bedroll is laid in front of its owner, who is told it stays theirs and goes at the restart (' + said + ')',
-      /stays yours until you pick it up/.test(said) && /restart/.test(said) && !!p && p.road === T && p.owner === 10 &&
+  yes('R3 a bedroll is laid in front of its owner, who is told it stays theirs until its time expires (' + said + ')',
+      /stays yours until you pick it up/.test(said) && /time runs out/.test(said) && !!p && p.road === T && p.owner === 10 &&
       W.actors[0x30].pack[ROLL] === 1 && W.refs[p.ref] && W.refs[p.ref].cell === T &&
       Math.abs(W.refs[p.ref].pos[1] - (50000 + doc.limits.reach)) < 0.01 && W.refs[p.ref].angle === 180);
   yes('R3 the register keeps its owner and its worldspace, and no building', W.book.pieces[k].owner === 10 &&
@@ -486,8 +485,13 @@ const B1 = 'b1:Skyrim.esm';
   const ref3 = F.pieces()[k3].ref;
   const kept = create(W.api).standAll(false);
   yes('R9 a gamemode loaded again into the running server leaves it', kept.gone === 0 && !!W.book.pieces[k3] && !!W.refs[ref3]);
+  const restarted = create(W.api);
+  yes('R9 a restart preserves an unexpired bedroll', restarted.standAll(true).gone === 0 && !!W.book.pieces[k3]);
+  yes('R9 ordinary characters cannot change bedroll lifetime', /somebody else/.test(F.command(0x30, ['hours','4'])));
+  yes('R9 staff can persist a lifetime of four hours', F.command(0x32, ['hours','4'], {proven:true}) === '' && W.book.bedrollHours === 4);
+  W.t = W.book.pieces[k3].expires + 1;
   const gone = create(W.api).standAll(true);
-  yes('R9 a server that starts takes it out of the world and off the register, item and all',
+  yes('R9 an expired bedroll is removed at the next startup',
       gone.gone === 1 && !W.book.pieces[k3] && !W.refs[ref3] && !W.actors[0x30].pack[ROLL]);
   yes('R9 the restart is told apart from a reload by a mark on globalThis',
       block.indexOf('var restart = !g.__thornswoodFurnitureStartedAt;') >= 0 &&
@@ -521,7 +525,7 @@ const B1 = 'b1:Skyrim.esm';
 {
   yes('the panel is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-furniture\.js'/.test(front));
   yes('the keys reach furniturePress and arrangePress before the mold key\'s other uses',
-      /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(e\.code === MOLD_KEY && moldPress\(\)\)/.test(front));
+      /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(lookMatches\('Mold',e\) && moldPress\(\)\)/.test(front));
   yes('the inventory line is the server\'s words on the lock key, Arrange furniture by default',
       front.indexOf("lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture')") >= 0);
   yes('the inventory line shows only when the server gives it words (#8129)',
@@ -532,10 +536,53 @@ const B1 = 'b1:Skyrim.esm';
   yes('a placed piece is found by its server id', /pieceLookedAt[\s\S]{0,700}thornswoodSocialServerId/.test(front));
   yes('focus follows the panel', front.indexOf("what === 'furniture:opened'") >= 0 && front.indexOf("what === 'furniture:closed'") >= 0);
   const page = read('game/ui/thornswood-furniture.js');
-  yes('the page keeps the contract', page.indexOf('window.thornswoodFurniture = {') >= 0 &&
-      page.indexOf("net('/furniture place ' + row.key)") >= 0 && page.indexOf("'furniture:' + what") >= 0);
+  yes('the page keeps the contract', page.includes('window.thornswoodFurniture = {') && /net\('place '\s*\+\s*r.key\)/.test(page) && /'furniture:'\s*\+\s*verb/.test(page));
   yes('nothing on the page tells anybody to type', !/type \/|\/furniture</.test(page));
   yes('the UI README names the panel', read('game/ui/README.md').indexOf('thornswood-furniture.js') >= 0);
+}
+
+// The approved room editor uses the same real receipt and staged placement.
+{
+  const W=world();
+  W.claims[B1]={by:1,name:'Holder',at:1};
+  actor(W,0x14,1,B1,[100,100,0],0,{[CHAIR]:2,'16040:Thornswood-Content.esp':1});
+  actor(W,0x15,2,B1,[110,110,0],0,{[CHAIR]:1});
+  const F=create(W.api), action=(id,verb,...args)=>F.command(id,['edit',verb,'1:1',...args]);
+  F.command(0x14, ['open']);
+  yes('owner can grant nearby characters furniture rights', action(0x14,'grant','2')==='' && F.lineFor(0x15).may);
+  F.command(0x15,['open']);
+  yes('guest cannot grant further edit rights', /Only the holder/.test(action(0x15,'grant','3')));
+  yes('editor rejects out-of-room-radius positions', /valid position/.test(action(0x14,'place','chair','99999','0','0','0')));
+  yes('editor accepts a static from pack and saves its pose', action(0x14,'place','roundtable','150','200','0','45')===''&& !W.actors[0x14].pack['16040:Thornswood-Content.esp']);
+  let p=Object.values(F.pieces()).find(p=>p.key==='roundtable');
+  yes('static native staged reference at exact selected transform',p&&W.refs[p.ref].pos.join(',')==='150,200,0'&&p.angle===45);
+  const id=p.designId;
+  yes('guest moves registered piece in same room',action(0x15,'move',id,'180','230','1','90')===''&&F.pieces()[p.ref.toString(16)].pos.join(',')==='180,230,1');
+  yes('undo restores transform',action(0x14,'undo')===''&&F.pieces()[p.ref.toString(16)].angle===45);
+  yes('redo restores moved transform',action(0x14,'redo')===''&&F.pieces()[p.ref.toString(16)].angle===90);
+  yes('owner saves a real layout',action(0x14,'save','Work room')===''&&W.shows[0x14].layouts.length===1);
+  const layout=W.shows[0x14].layouts[0].id;
+  yes('layout applies only owned real pieces',action(0x14,'move',id,'210','230','0','0')===''&&action(0x14,'load',layout)===''&&F.pieces()[p.ref.toString(16)].angle===90);
+  yes('layout placement first removes and returns an extra chair',action(0x14,'place','chair','150','220','0','45')===''&&action(0x14,'load',layout)===''&&Object.values(F.pieces()).length===1&&W.actors[0x14].pack[CHAIR]===2);
+  yes('layout undo restores furniture from pack',action(0x14,'undo')===''&&Object.values(F.pieces()).length===2&&W.actors[0x14].pack[CHAIR]===1);
+  yes('layout redo returns extra furniture to pack',action(0x14,'redo')===''&&Object.values(F.pieces()).length===1&&W.actors[0x14].pack[CHAIR]===2);
+  yes('pickup uses pack receipt',action(0x14,'pick',id)===''&&W.actors[0x14].pack['16040:Thornswood-Content.esp']===1);
+  yes('undo pickup uses pack receipt and stable identity',action(0x14,'undo')===''&&Object.values(F.pieces()).some(p=>p.designId===id)&&!W.actors[0x14].pack['16040:Thornswood-Content.esp']);
+  yes('layout recreates missing saved pieces only from the actual pack',action(0x14,'pick',id)===''&&action(0x14,'load',layout)===''&&Object.values(F.pieces()).some(p=>p.designId===id)&&!W.actors[0x14].pack['16040:Thornswood-Content.esp']);
+  W.actors[0x14].pack[CHEST]=1;
+  action(0x14,'place','chest','150','240','0','0');
+  const filled=Object.values(F.pieces()).find(p=>p.key==='chest'); W.refs[filled.ref].inv=1;
+  yes('loading a saved layout preserves a filled chest and its inventory',/already matches/.test(action(0x14,'load',layout))&&F.pieces()[filled.ref.toString(16)]&&W.refs[filled.ref].inv===1);
+  W.refs[filled.ref].inv=0;
+  const realRemove=W.api.remove; W.api.remove=function(){throw new Error('temporarily unavailable');};
+  yes('a credited pickup keeps its retirement intent on a failed native delete',action(0x14,'pick',filled.designId)===''&&W.book.retired[filled.ref.toString(16)]&&W.actors[0x14].pack[CHEST]===1);
+  W.api.remove=realRemove; F.settle();
+  yes('retirement recovery deletes the original and does not credit the pack twice',!W.refs[filled.ref]&&!W.book.retired[filled.ref.toString(16)]&&W.actors[0x14].pack[CHEST]===1);
+  yes('decorations cannot target arbitrary objects', /not available/.test(action(0x14,'removeoriginal','fff:Skyrim.esm')));
+  yes('built-in decoration removed in durable room and visible to all visitors',action(0x14,'removeoriginal','abc:Skyrim.esm')===''&&W.book.originals[B1]['abc:Skyrim.esm'].hidden&&W.lines[0x15].originals[0].hidden);
+  yes('restore and undo update durable projection',action(0x14,'restoreoriginal','abc:Skyrim.esm')===''&&!W.book.originals[B1]['abc:Skyrim.esm'].hidden&&action(0x14,'undo')===''&&W.book.originals[B1]['abc:Skyrim.esm'].hidden);
+  W.claims[B1]={by:3,name:'New holder',at:2};
+  yes('claim transfer invalidates grants and stale commands',!F.lineFor(0x15).may&&/held by New holder/.test(action(0x15,'pick',id)));
 }
 
 // --------------------------------------------------------- docs and the wipe
