@@ -41,6 +41,20 @@ try{
   cmd('view');const prior=views.length;life='next';requests.shift()(true,{rows:[sample]});yes('reused actor lifecycle cannot receive stale site list',views.length===prior);
   cmd('view');cmd('view');const recent=views.length;requests.shift()(true,{rows:[sample]});yes('refresh discards obsolete site response',views.length===recent);requests.shift()(false,'site refused');yes('site unavailable is explicit and carries no old list',!views.at(-1).discord.available&&!views.at(-1).discord.rows);
   cmd('view');cmd('close');const closed=views.length;requests.shift()(true,{rows:[sample]});yes('closed menu discards stale site response',views.length===closed);
+  cmd('discord-view','main');yes('target selection explicitly requests the other realm',wire.at(-1).target==='main');
+  requests.shift()(true,{target:'main',targets:['dev','main'],rows:[sample]});yes('other realm displays only confirmed destination response',views.at(-1).discord.target==='main'&&views.at(-1).discord.targets.length===2);
+  cmd('discord-send','dev',sample.id,'0','Wrong target');yes('stale destination cannot issue a mutation',wire.at(-1).act==='list');requests.shift()(true,{target:'main',rows:[sample]});
+  cmd('discord-send','main',sample.id,'0','Approved test');yes('explicit selected target travels with exact request id',wire.at(-1).target==='main'&&wire.at(-1).id===sample.id);
+  requests.shift()(true,{target:'main',id:sample.id,state:'queued'});requests.shift()(true,{target:'main',rows:[sample]});
+  cmd('discord-view','main');requests.shift()(false,'revoked');yes('unavailable other realm falls back to explicit current list',wire.at(-1).target==='dev');requests.shift()(true,{target:'dev',rows:[]});
+  yes('revoked target clears its prior private queue',views.at(-1).discord.target==='dev'&&views.at(-1).discord.rows.length===0);
+  var remote={id:'a'.repeat(32),by:101,name:'Remote staff',text:'Authorized remote fixture',when:at,banner:true};
+  const priorPublications=recipients.length;failedActor=0;
+  api.receiveRemote([remote]);yes('remote event saves before actual current-game publication',recipients.length===priorPublications+2&&api.remoteReceipts([remote.id])[0].state==='sent');
+  api=boot();api.receiveRemote([remote]);yes('restart and repeated remote poll cannot republish confirmed id',recipients.length===priorPublications+2&&api.remoteReceipts([remote.id])[0].targeted===2);
+  yes('remote schedule is not cancellable through the local revision book',!cmd('view').scheduled.rows.some(r=>r.id==='r'+remote.id));
+  requests.length=0;
+  var remoteOld={...remote,id:'b'.repeat(32),when:at-11*60000};api.receiveRemote([remoteOld]);yes('stale remote request records expiration without displaying',recipients.length===priorPublications+2&&api.remoteReceipts([remoteOld.id])[0].state==='expired');
   fs.writeFileSync(file,'bad');api=boot();d=cmd('view').scheduled;yes('malformed durable book cannot be overwritten',!d.editable&&fs.readFileSync(file,'utf8')==='bad');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
 console.log(count+' passed');

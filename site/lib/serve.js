@@ -77,6 +77,7 @@ const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('.
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
 const { staffAnnouncement } = require('./staff-announcements');
+const gameAnnouncements = require('./staff-game-announcements');
 const { requestCopy, copyTurn } = require('./staff-policy-copy');
 
 const staffLedgerReads = new Map();
@@ -1103,7 +1104,8 @@ async function handle(req, res) {
     const policyReady = staffPolicy.receivePolicy(srv, o, now);
     const turn = liveTurn(srv, o, now);
     const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
-    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy });
+    const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
+    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy, announcements });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
@@ -1285,9 +1287,24 @@ async function handle(req, res) {
     const w=await standing(id),now=Date.now();
     if(w.lookupFailed)return sendJson(res,503,{error:'Could not confirm staff role.'});
     if((srv==='dev'&&!w.devBuild)||!staffPolicy.allowed(srv,w,'world',now))return sendJson(res,403,{error:'World announcement permission required.'});
-    w.council=staffPolicy.currentCouncil(srv,w,now);
-    const result=staffAnnouncement(srv,w,{...o,byProfileId:pid},now);
-    return sendJson(res,result.code,result.body||{error:result.error});
+    const target=o.target===undefined?srv:o.target;
+    if(!['main','dev'].includes(target))return sendJson(res,400,{error:'Choose Main or Dev.'});
+    // Cross-realm actions require verified current policy on both realms and an
+    // eligible character on the destination. The game key authenticates the
+    // origin route and its actual acting profile, never the selected target.
+    const targets=[srv];
+    const other=srv==='main'?'dev':'main', otherRealm=other==='dev'?row?.dev:row;
+    if(staffPolicy.currentPolicy(srv,now)&&staffPolicy.currentPolicy(other,now)&&
+       (other!=='dev'||w.devBuild)&&staffPolicy.allowed(other,w,'world',now)&&
+       Array.isArray(otherRealm?.chars)&&otherRealm.chars.some(c=>c&&Number.isSafeInteger(Number(c.id))&&Number(c.id)>0&&Number(c.slot)>0&&!characterBar(Number(c.id),now)))targets.push(other);
+    if(!targets.includes(target))return sendJson(res,403,{error:'World announcement permission required on the destination.'});
+    w.council=staffPolicy.currentCouncil(target,w,now);
+    if(o.medium!==undefined&&!['discord','game'].includes(o.medium))return sendJson(res,400,{error:'Unknown announcement medium.'});
+    const game=o.medium==='game';
+    const gameTargets=targets.filter(t=>gameAnnouncements.current(t,now));
+    const available=game?gameTargets:targets;
+    const result=(game?gameAnnouncements.gameAnnouncement:staffAnnouncement)(target,w,{...o,byProfileId:pid},now);
+    return sendJson(res,result.code,result.body?{...result.body,target,targets:available,gameTargets}:{error:result.error});
   }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {

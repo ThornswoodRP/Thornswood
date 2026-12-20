@@ -49,7 +49,8 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `signouts.json` | site | site | High: a sign out (#4405) | its own: a time per keyed account, never written over while it will not read, and while broken every staff sign in reads as signed out (`site/lib/auth.js`) |
 | `notes.json` | site | site | Medium: concurrent edits (#2188) | none |
 | `for-bot/inbox.json`, `for-bot/trouble.json` | site | site, bot (reports and Report a problem from the inbox, the staff channel's trouble posts) | Medium: concurrent edits (#2188) | none |
-| `for-bot/staff-announcements.json` | site | site and bot | High: authorized text and realm schedule | authenticated same-realm world permission, immutable request id |
+| `for-bot/staff-announcements.json` | site | site and bot | High: authorized text and realm schedule | authenticated origin and destination world permission, immutable request id |
+| `staff-game-announcements.json` | site | site and authenticated destination game | High: authorized text and realm schedule | immutable event identity, target realm status receipts, 30-day retention |
 | `from-bot/staff-announcement-receipts.json` | bot | bot and site | High: confirmed announcement delivery | durable intent marker and exact channel/message receipt |
 | `staff-announcement-intents.json` | bot | bot | High: announcement delivery receipt reconciliation | no duplicate send after unknown outcome |
 | `for-bot/prayers.json` | site | site and bot | Private in-character prayers for the Aetherials | checked on save, removed by the account deletion and retention sweeps |
