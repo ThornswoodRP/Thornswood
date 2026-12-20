@@ -15,8 +15,8 @@
   offers the map, and there is no word that skips the driver.
 
   THE PANEL, NOT A COMMAND (#1635; Patrick, 4 Oct: no chat commands for
-  what people do). E on a driver sends /ride e <id> from the front plugin.
-  The server answers by publishing that driver's stops and fares on
+  what people do). Native E activation opens the server panel; the front
+  plugin can also send /ride e <id> for compatibility. The server answers by publishing that driver's stops and fares on
   PANEL_PROPERTY, which game/ui/thornswood-ride.js draws, and each stop's
   Ride button sends /ride and the stop. Nobody is told to type either line,
   and no help names /ride. A refusal is said in the chat and drawn on the
@@ -501,9 +501,11 @@
     return p ? p.cell + ' ' + p.pos.map(Math.round).join(',') : 'nowhere the server can read';
   }
 
-  function pressDriver(actorId, driverId) {
-    var base = '', why = '';
-    try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+  function pressDriver(actorId, driverId, knownBase) {
+    var base = knownBase === undefined ? '' : String(knownBase || ''), why = '';
+    if (knownBase === undefined) {
+      try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+    }
     var stop = stopByBase(base);
     if (stop && stop.marker && stop.ref) {
       var authored = 0;
@@ -634,6 +636,10 @@
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
+    var pressed = pressedBy[actorId], stop = pressed && stopByKey(pressed.stop);
+    if (payload.open && !payload.mode && stop && stop.name === payload.from) {
+      payload.driverId = pressed.driver;
+    }
     shownAt = Math.max(Date.now(), shownAt + 1);
     payload.at = shownAt;
     try { mp.set(actorId, PANEL_PROPERTY, payload); } catch (e) {
@@ -784,6 +790,28 @@
     /ride                 the panel of the driver you are at
     Nobody is told to type any of them (#1635).
   */
+  // Engine activation and the legacy front command both converge here.
+  // A single press can arrive by both routes, so only publish its view once.
+  var driverOpened = {};
+  function openDriver(actorId, driverId, base, refused, source) {
+    var pressed = pressDriver(actorId, driverId, base);
+    if (!pressed) return false;
+    if (pressed.far) { refused('Walk up to ' + pressed.stop.driver + ' first.'); return true; }
+    var now = Date.now(), before = driverOpened[actorId];
+    if (before && before.driver === driverId && before.source !== source && now - before.at < 2500) {
+      delete driverOpened[actorId];
+      return true;
+    }
+    driverOpened[actorId] = {driver:driverId, at:now, source:source};
+    show(actorId, panelView(pressed.stop, '', actorId));
+    return true;
+  }
+  function activate(actorId, driverId, base, refused, source) {
+    if (!stopByBase(base)) return false;
+    var pid;
+    try { pid = Number(mp.get(actorId, 'profileId')); } catch (e) { return false; }
+    return pid > 0 && openDriver(actorId, driverId, base, refused, source || 'activation');
+  }
   function command(parts, actorId, profileId, toProfile) {
     if (!actorId) {
       toProfile(profileId, 'You are not in the world yet.');
@@ -792,14 +820,7 @@
     var first = String((parts && parts[1]) || '').toLowerCase();
     if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
-      var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
-      // Not a driver: the press was for something else, so nothing to say.
-      if (!pressed) { return true; }
-      if (pressed.far) {
-        toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
-        return true;
-      }
-      show(actorId, panelView(pressed.stop, '', actorId));
+      openDriver(actorId, parseInt(parts[2], 16) >>> 0, undefined, function(line) { toProfile(profileId, line); }, 'command');
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
@@ -882,7 +903,7 @@
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
+    stopHere: stopHere, pressDriver: pressDriver, activate: activate, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();

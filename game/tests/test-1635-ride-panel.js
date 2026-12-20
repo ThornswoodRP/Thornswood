@@ -408,7 +408,8 @@ function pageRig() {
   yes('the server\'s open false closes it and says so', !api.isOpen() && P.told.indexOf('thornswood-front ride:closed') >= 0);
   api.open();
   yes('and the front cannot open a panel the server closed', !api.isOpen());
-  api.setData(Object.assign({}, view, { at: 4 }));
+  api.setData(Object.assign({}, view, { at: 4, driverId:0x250332f6 }));
+  yes('server-confirmed driver is sent to the front as a remote ID',P.told.includes('thornswood-front ride:wants-driver '+0x250332f6));
   api.open();
   P.keys[0]({ key: 'Escape' });
   yes('Escape closes it', !api.isOpen());
@@ -425,7 +426,7 @@ function pageRig() {
     /ride: 'thornswoodRide'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   const press = slice(front, '  function driverPress(e) {', '\n  }\n') || '';
   yes('E on a driver keeps which driver it was, then asks the server',
-    /rideDriver = localId;\n\s*tellServer\('\/ride e ' \+ hex\);/.test(press));
+    /rideDriver = localId;\n\s*rideDriverServerId = parseInt\(hex,16\) >>> 0;\n\s*tellServer\('\/ride e ' \+ hex\);/.test(press));
   yes('and the plugin tells nobody to type a line', !/[Ss]ay \/ride|[Tt]ype \/ride/.test(front));
 
   // The panel's state, run.
@@ -435,7 +436,7 @@ function pageRig() {
   const hooksA = front.indexOf("  sp.on('menuOpen', guard('ride panel waits'");
   const hooksB = front.indexOf('\n  }));\n', front.indexOf("guard('ride distance'"));
   const hooks = hooksA >= 0 && hooksB > hooksA ? front.slice(hooksA, hooksB + 6) : null;
-  const msgA = front.indexOf("    if (what === 'ride:wants')");
+  const msgA = front.indexOf("    if (what === 'ride:wants' ||");
   const msgB = front.indexOf('\n', front.indexOf("    if (what === 'ride:ready')"));
   const msgs = msgA >= 0 && msgB > msgA ? front.slice(msgA, msgB) : null;
   yes('the panel\'s state, its two hooks and its four messages are where this expects them', !!state && !!hooks && !!msgs);
@@ -451,8 +452,11 @@ function pageRig() {
         for (let i = 0; i < g.menus.length; i++) { if (g.menus[i] !== except) { return g.menus[i]; } }
         return '';
       },
+      thornswoodSocialServerId: id=>id===0xff000ead?0x250332f6:id,
+      thornswoodSocialClientId: id=>id===0x1250332f6?0xff000ead:id,
       T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (w, on) { g.claims[w] = !!on; } },
       sp: {
+        TESModPlatform: {closeMenu:function(name){g.menus=g.menus.filter(x=>x!==name);g.dialogueClosed=(g.dialogueClosed||0)+1;}},
         on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
         Game: {
           getPlayer: function () {
@@ -460,14 +464,16 @@ function pageRig() {
             return { getPositionX: function () { return g.me[0]; }, getPositionY: function () { return g.me[1]; },
                      getPositionZ: function () { return g.me[2]; } };
           },
+          getCurrentCrosshairRef: function() {return null;},
+          getDialogueTarget: function(){return g.talkingTo ? {getFormID:()=>g.talkingTo}:null;},
           getFormEx: function (id) {
             if (!g.inUpdate) { throw new Error("'Game.getFormEx' can't be called in this context"); }
-            return id === 0x1234 && g.loaded ? { id: id } : null;
+            return (id === 0x1234 || id===0xff000ead) && g.loaded ? { id: id } : null;
           }
         },
         ObjectReference: {
           from: function (f) {
-            return f ? { getPositionX: function () { return g.him[0]; }, getPositionY: function () { return g.him[1]; },
+            return f ? { getFormID:()=>f.id, getPositionX: function () { return g.him[0]; }, getPositionY: function () { return g.him[1]; },
                          getPositionZ: function () { return g.him[2]; } } : null;
           }
         }
@@ -563,6 +569,20 @@ function pageRig() {
     yes('nor one for a driver this game no longer has', opens() === 3 && R.state === '');
     yes('  and the log says he is not loaded (' + g.said[g.said.length - 1] + ')',
       g.said[g.said.length - 1] === 'the ride panel is not opened: driver 1234 is out of reach (he is not loaded)');
+    g.loaded = true; g.menus=['Dialogue Menu']; R.driver=0; g.talkingTo=0xff000ead;
+    R.msg('ride:wants-driver '+0x250332f6);
+    yes('server response opens without a previous local key press',R.state==='waiting'&&opens()===3);
+    fire('update');
+    yes('confirmed driver closes vanilla dialogue first',g.dialogueClosed===1&&opens()===3);
+    fire('update');
+    yes('confirmed driver resolves to its local actor and opens on next frame',opens()===4);
+    R.msg('ride:opened'); R.msg('ride:closed');
+    g.menus=['Dialogue Menu'];g.talkingTo=0;R.msg('ride:wants-driver '+0x250332f6);fire('update');
+    yes('an unidentified conversation stays open',opens()===4&&g.dialogueClosed===1);
+    g.menus=['Dialogue Menu'];g.talkingTo=0x1234;R.msg('ride:wants-driver '+0x250332f6);fire('update');
+    yes('a conversation with another NPC stays open',opens()===4&&g.dialogueClosed===1);
+    g.menus=['InventoryMenu']; R.msg('ride:wants-driver '+0x250332f6); fire('update');
+    yes('a genuine other menu is still respected',opens()===4&&g.dialogueClosed===1&&R.state==='waiting');
     yes('no game call was ever made outside the update frame', !g.said.some(function (t) { return /in this context/.test(t); }));
   }
 }
