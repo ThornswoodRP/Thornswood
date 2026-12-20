@@ -80284,7 +80284,7 @@ module.exports = {
 
     if (!staff && word === '/menustaff') {
       var menu=g.__thornswoodServerMenu;
-      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council',cmd);
     }
     if (!staff) {
       tell(pid, REFUSED);
@@ -80364,7 +80364,7 @@ module.exports = {
         tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
         return true;
       }
-      return menu.command(words, pid, actorId, me);
+      return menu.command(words, pid, actorId, me, cmd);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -82152,6 +82152,39 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
+// ==== staff Dev restart requests ====
+(function(){
+  'use strict';
+  var g=globalThis;
+  function paths(){var cfg=mp.getServerSettings()||{};return {realm:String(cfg.thornswoodServer||'').toLowerCase(),dir:cfg.privDir||'private'};}
+  function allowed(pid){var policy=g.__thornswoodStaffPermissions;return paths().realm==='dev'&&!!(policy&&policy.council(pid));}
+  function file(name){return require('path').join(paths().dir,'staff-restart-'+name+'.json');}
+  function read(name){try{return JSON.parse(require('fs').readFileSync(file(name),'utf8'));}catch(e){if(e.code==='ENOENT')return null;console.log('Staff restart '+name+' could not be read',String(e));return {unreadable:true};}}
+  function ready(){var cap=read('capability');return !!(cap&&cap.version===1&&Number.isFinite(cap.at)&&Math.abs(Date.now()-cap.at)<120000);}
+  function view(pid){
+    if(!allowed(pid))return null;
+    var request=read('request'), receipt=read('receipt');
+    if((request&&request.unreadable)||(receipt&&receipt.unreadable))return {ready:false,receipt:{state:'error',message:'The box restart record could not be read.',at:Date.now()}};
+    var pending=request&&(!receipt||receipt.id!==request.id)?{id:request.id,state:'queued',message:'Awaiting box receipt.',at:request.at}:receipt;
+    return {ready:ready(),receipt:pending||null};
+  }
+  function queue(pid,actor,cmd,seconds,why){
+    var staff=g.__thornswoodStaff;
+    if(!allowed(pid)||!staff||!staff.record||!staff.unproven||staff.unproven(cmd,pid)||!Number.isInteger(actor)||actor<=0||mp.get(0,'onlinePlayers').indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==pid)return {ok:false,why:'Council restart access unavailable.'};
+    if(!ready())return {ok:false,why:'The box is not ready to accept a restart.'};
+    if(!Number.isInteger(seconds)||seconds<60||seconds>1800||typeof why!=='string'||!why.trim()||why.length>100||/[\x00-\x1f\x7f]/.test(why))return {ok:false,why:'Enter 1 to 30 minutes and a reason up to 100 characters.'};
+    var pending=read('request'),receipt=read('receipt');
+    if(pending||(receipt&&(receipt.unreadable||['countdown','restarting'].indexOf(receipt.state)>=0)))return {ok:false,why:'A restart already has a request or countdown.'};
+    var id=require('crypto').randomBytes(16).toString('hex');
+    try{
+      staff.record('settings',pid,staff.nameOf(actor),0,'','Requested a Dev restart in '+seconds+' seconds: '+why,0,{tab:'restart',id:id});
+      mp.writeFileWhole(file('request'),JSON.stringify({id:id,realm:'dev',at:Date.now(),seconds:seconds,why:why,by:pid}));
+    }catch(e){console.log('Staff restart request could not be saved',String(e));return {ok:false,why:'Could not keep the restart request.'};}
+    return {ok:true,id:id};
+  }
+  g.__thornswoodStaffRestart={view:view,queue:queue};
+})();
+// ==== end staff Dev restart requests ====
 // ==== thornswood server menu ====
 /*
   THE ESC MENU'S SERVER SIDE: WHO SEES WHICH TAB, AND THE XP AND REST
@@ -82763,6 +82796,8 @@ module.exports = {
     var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
+    var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
+    if(restart)tabs=tabs.concat([{key:'staff-restart',label:'Restart',ready:true,via:'restart'}]);
     if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
@@ -82774,7 +82809,7 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports) {
@@ -82827,9 +82862,16 @@ module.exports = {
     From the staff block's command, once it has said this is staff with the
     proven chat and the join pass. words is the line after /menustaff.
   */
-  function command(words, pid, actorId, me) {
+  function command(words, pid, actorId, me, cmd) {
     var verb = String(words[0] || '').toLowerCase();
     var policy=g.__thornswoodStaffPermissions;
+    if(verb==='restartdev') {
+      var api=g.__thornswoodStaffRestart,result;
+      try {result=api?api.queue(pid,actorId,cmd,Number(words[1]),decodeURIComponent(String(words[2]||''))):{ok:false,why:'Restart access unavailable.'};}
+      catch(e){mlog('restart request failed',e);result={ok:false,why:'Invalid restart request.'};}
+      show(actorId,pid,result.ok?'Request queued. Awaiting box receipt.':result.why,result.ok);
+      return true;
+    }
     if(verb==='rolecopy') {
       if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
       var current=copyRequests[pid], status=words[1]==='status';
