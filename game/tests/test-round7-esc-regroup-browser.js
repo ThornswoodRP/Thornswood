@@ -22,8 +22,20 @@ const expression = C.readText + ';(' + (function (sources) {
     b.click();
   }
   var root = document.getElementById('ts-menu');
+  yes('opening Character requests its own local portrait',messages.some(function(m){return m[1]==='menu:portrait open 41';}));
+  menu.setPortrait(42,true);yes('stale other character camera response cannot change the page',!root.classList.contains('portrait-live'));
+  menu.setPortrait(41,true);yes('verified camera opens a transparent drag portrait beside its facts',root.classList.contains('portrait-live')&&root.querySelector('.identity-picture').tabIndex===0);
+  var picture=root.querySelector('.identity-picture');picture.setPointerCapture=function(){};
+  picture.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  picture.dispatchEvent(new PointerEvent('pointerdown',{pointerId:77,button:0,clientX:20}));
+  picture.dispatchEvent(new PointerEvent('pointermove',{pointerId:77,clientX:70}));
+  picture.dispatchEvent(new PointerEvent('pointerup',{pointerId:77}));
+  yes('portrait turns use accessible keys and drag without a visible turn button',messages.filter(m=>String(m[1]).startsWith('menu:portrait turn 41 ')).length>=2&&!picture.querySelector('button'));
+  menu.openTab('records');yes('leaving Character closes the camera and restores opaque menus',messages.some(m=>m[1]==='menu:portrait close')&&!root.classList.contains('portrait-live'));
+  menu.openTab('identity');menu.setPortrait(41,false);yes('unavailable old client still shows actual facts with no fake portrait',!root.classList.contains('portrait-live')&&root.textContent.includes('Ada'));
+
   yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
-  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','Days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
+  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
   menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Caught from the water')&&root.textContent.includes('17')&&root.textContent.includes('Last in The Rift')&&root.textContent.includes('2.0 hours'));menu.openTab('identity');
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
   click('[data-section=Skills]');
@@ -64,7 +76,21 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
   window.thornswoodJournal.setData({group:{show:true,books:[],canBusiness:true},boards:{list:[{hold:'rift',where:'Riften'}]}});
   yes('books expose Office only when the authenticated social view grants it',!!root.querySelector('[data-group=Office]'));
-  click('[data-tab=boards]');
+  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[]}});
+  yes('owned quests never hide the distinct Notice Boards tab',!!root.querySelector('[data-tab=quests]')&&!!root.querySelector('[data-tab=boards]'));
+  var destination={title:'Hidden supply',cell:'800:Dragonborn.esm',position:[-70,40,8],map:{world:'800:Dragonborn.esm',name:'Solstheim',pos:[-70,40,8],landmarks:[{name:'Harbour',pos:[30,0]}]}};
+  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[Object.assign({source:'Guild'},destination)]}});
+  click('[data-tab=quests]');
+  Array.from(root.querySelectorAll('button')).find(function(b){return b.textContent==='Map';}).click();
+  var command=messages.find(function(m){return m[1].indexOf('menu:quest-marker {')===0;});
+  var sent=command&&JSON.parse(command[1].slice('menu:quest-marker '.length));
+  yes('quest sends exact remote frame and source coordinates',sent&&sent.cell===destination.cell&&sent.pos.join(',')===destination.position.join(',')&&sent.map.name==='Solstheim');
+  menu.showDestinationMap(sent);
+  var diagram=document.querySelector('.destination-map');
+  yes('real destination diagram draws recorded landmark and target',diagram&&diagram.textContent.includes('Solstheim')&&diagram.textContent.includes('Harbour')&&diagram.textContent.includes('Hidden supply'));
+  var closeMap=Array.from(diagram.querySelectorAll('button')).find(function(b){return b.textContent==='Close';});closeMap.click();
+  yes('closing remote destination releases its focus',!document.querySelector('.destination-map')&&messages.some(function(m){return m[1]==='menu:map closed';}));
+  menu.openTab('boards');
   yes('boards have their own existing navigation surface',!!root.querySelector('#ts-journal [data-board=rift]') && !root.querySelector('#ts-journal [data-new]'));
   click('[data-group=Office]');
   yes('books and ledgers move out of personal journals',!!root.querySelector('#ts-journal [data-found=business]') && !root.querySelector('#ts-journal [data-board]'));

@@ -521,6 +521,12 @@ const previewKey = crypto.randomBytes(32).toString('hex');
     yes('role catalogue is not public', r.status === 401);
     r = await ask('GET', '/api/allowed', serverKey);
     const roles = r.json.staffRoleNames;
+    const catalogAt = siteFiles.source().indexOf('function staffRoleCatalog(access) {');
+    const catalogEnd = siteFiles.source().indexOf('function holdsStaffRole', catalogAt);
+    const catalogFn = new Function(siteFiles.source().slice(catalogAt,catalogEnd) + '\nreturn staffRoleCatalog;')();
+    const futureRoles = catalogFn({play:['Lead Community','Co Owner','Owner assistant','Member']});
+    yes('every configured Lead and exact Co Owner belong to Council without promoting near-match names',
+      futureRoles.some(r=>r.name==='Lead Community'&&r.council) && futureRoles.some(r=>r.name==='Co Owner'&&r.council) && !futureRoles.some(r=>r.name==='Owner assistant'));
     yes('role catalogue contains configured staff but omits ordinary playtester and patrons', r.status === 200 &&
       roles.some(x=>x.name === 'Owner' && x.tier === 'admin' && x.council) &&
       roles.some(x=>x.name === 'Loremaster' && x.tier === 'staff' && !x.council) &&

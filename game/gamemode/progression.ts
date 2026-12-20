@@ -681,8 +681,12 @@
     dual: {name:'Dual wield',cost:1,available:true},
     saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
     swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
-    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The complete inventory limit is not available yet.'}
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'}
   };
+
+  function unlockAvailable(state,id) {
+    return id==='bow' ? state.bowPolicy === 1 : UNLOCKS[id].available;
+  }
 
   function pointOrigins(state) {
     var s=state||fresh(), total=Number(s.points)||0;
@@ -704,13 +708,14 @@
     var s=state||fresh();
     return Object.keys(UNLOCKS).map(function(id){
       var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
-      return {id:id,name:u.name,cost:u.cost,owned:owned,available:u.available,needs:u.needs||'',
-        reason:u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+      var available=unlockAvailable(s,id);
+      return {id:id,name:u.name,cost:u.cost,owned:owned,available:available,needs:u.needs||'',
+        reason:available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
     });
   }
   function buyUnlock(state,id) {
     var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
-    if (!u||!u.available) return no(u?u.reason:'no such unlock');
+    if (!u||!unlockAvailable(s,id)) return no(u?u.reason:'no such unlock');
     if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
     if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
     if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');

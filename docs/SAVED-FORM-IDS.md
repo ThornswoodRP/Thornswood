@@ -55,6 +55,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
 | `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
 | `thornswoodCommittedActivity` | native inventory transactions | no form id | state |
+| `thornswoodBowReservation` | merchant-trading-bundle.ts | no form id (private native inventory receipt sequence) | state |
 | `thornswoodPersonalRecord` | character.ts | no form id, activity counts and hold identifiers | state |
 | `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
