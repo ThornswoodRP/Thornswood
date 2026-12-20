@@ -672,6 +672,36 @@
     });
     ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
   }
+  var combatDraftRevision = null;
+  function combatRulesView() {
+    var page=view&&view.combatRules;
+    if(!page)return;
+    var subnav=ruleSubnav('combat-rules');if(subnav)elBody.appendChild(subnav);
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed['combat-rules']||(typed['combat-rules']={});
+    var stale=combatDraftRevision!==null&&combatDraftRevision!==page.revision;
+    var table=el('table'), head=el('tr');['Whole server','Percent','Default'].forEach(function(t){head.appendChild(el('th','',t));});table.appendChild(head);
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');
+    var dirty=el('span','dim','');
+    function changed(){var count=Object.keys(mine).length;dirty.textContent=stale?'Settings changed. Undo to reload.':count?count+' unsaved':'Saved';save.disabled=!count||stale||!!page.error;}
+    page.fields.forEach(function(f){
+      var row=el('tr');row.appendChild(el('td','',f.label));var cell=el('td'),input=el('input');
+      input.type='number';input.min='0';input.max='1000';input.step='0.1';input.value=own(mine,f.key)?mine[f.key]:String(f.value);
+      input.setAttribute('aria-label',f.label+', percent');input.disabled=stale||!!page.error;
+      input.oninput=function(){if(combatDraftRevision===null)combatDraftRevision=page.revision;if(input.value===String(f.value))delete mine[f.key];else mine[f.key]=input.value;if(!Object.keys(mine).length)combatDraftRevision=null;changed();};
+      cell.appendChild(input);row.appendChild(cell);row.appendChild(el('td','dim',String(f.def)));table.appendChild(row);
+    });
+    elBody.appendChild(table);
+    undo.onclick=function(){typed['combat-rules']={};combatDraftRevision=null;draw(true);};
+    reset.disabled=stale||!!page.error;
+    reset.onclick=function(){combatDraftRevision=page.revision;page.fields.forEach(function(f){if(f.value!==f.def)mine[f.key]=String(f.def);else delete mine[f.key];});draw(true);};
+    save.onclick=function(){
+      var edits={};for(var k of Object.keys(mine)){var n=Number(mine[k]);if(!String(mine[k]).trim()||!Number.isFinite(n)||n<0||n>1000){status='Enter a percentage between 0 and 1000.';drawFoot();return;}edits[k]=n;}
+      if(net('/menustaff combatrules '+combatDraftRevision+' '+encodeURIComponent(JSON.stringify(edits)))){typed['combat-rules']={};combatDraftRevision=null;draw(true);}
+    };
+    var row=el('div','row');[dirty,undo,reset,save].forEach(function(b){row.appendChild(b);});elBody.appendChild(row);changed();
+  }
   function feeRulesView(){
     var data=view&&view.feeRules;if(!data)return;
     if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
@@ -712,13 +742,13 @@
   }
   function ruleFamily(key) {
     if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
-    if (['equipment', 'spellDamage'].indexOf(key) >= 0) return 'Combat';
+    if (['equipment', 'spellDamage', 'combat-rules'].indexOf(key) >= 0) return 'Combat';
     return '';
   }
   function ruleSubnav(key) {
     var family = ruleFamily(key);
     if (!family || !character || character.creating) return null;
-    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells']];
+    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells'],['combat-rules','Whole server']];
     if (family === 'Crafting' && tabOf('craftwork')) {
       var fields = view && view.pages && view.pages.craftwork && view.pages.craftwork.fields || [];
       ['Mining','Hunting','Farming','Woodcutting','Cooking'].forEach(function (kind) {
@@ -2532,7 +2562,7 @@
     var leaving = tab;
     discard.onclick = function () {
       if (tab !== leaving) { cancelLeave(); return; }
-      typed[leaving] = {}; warDraft = null; cancelLeave(); run();
+      typed[leaving] = {}; if(leaving==='combat-rules')combatDraftRevision=null; warDraft = null; cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); keep.focus();
@@ -3277,6 +3307,7 @@
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.via === 'roles') rolesView();
+    else if (t.via === 'combatRules') combatRulesView();
     else if (t.via === 'fees') feeRulesView();
     else if (t.via === 'restart') restartView();
     else if (t.via === 'health') serverHealthView();
