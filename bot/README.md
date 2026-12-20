@@ -703,11 +703,12 @@ makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
 account: the one the Jarl named there, or the one its holder chooses on the
-Office tab of the Esc menu.
+Office page of K.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
+panel: Add and Remove beside the Court, the Steward and the Guard. An attached
+roster lists actual Discord role holders and refreshes when office membership
+or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
 who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is

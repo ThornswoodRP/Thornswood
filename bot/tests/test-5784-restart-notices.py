@@ -240,6 +240,36 @@ yes('  and nothing goes to #staff-news, the dev release channel', STAFF_NEWS not
 yes('  the bot reads #staff-updates from staff-channel.txt unless WATCH_CHANNEL_ID says otherwise',
     os.environ.get('WATCH_CHANNEL_ID') or real_watch == STAFF_UPDATES)
 
+# Explicit staff announcements reuse the durable receipt and exact channels.
+# The local harness stands in for the send protocol; no Discord requests.
+posted = []
+receipts = {}
+async def fake_reconcile(*args):
+    return False
+async def fake_copy(intent, state, source, keys, text, client, channel_getter):
+    ch = channel_getter()
+    posted.append((ch.id, text))
+    state.setdefault(source, {})[keys[0]] = {'channel': ch.id, 'message': 123456789}
+    return True
+old_reconcile, old_send, old_client, old_chan = bot.reconcile_copies, bot.send_copy, bot.client, bot.channel_for
+bot.reconcile_copies, bot.send_copy = fake_reconcile, fake_copy
+bot.client = Client()
+bot.channel_for = lambda realm: bot.client.get_channel(1 if realm == 'main' else 2) if realm in ('main', 'dev') else None
+rows = [dict(id='announce-main-01', realm='main', text='fixture', when=NOW, state='queued'),
+        dict(id='announce-dev-001', realm='dev', text='fixture', when=NOW, state='queued'),
+        dict(id='announce-future1', realm='main', text='future', when=NOW+10000, state='queued'),
+        dict(id='announce-cancel1', realm='main', text='cancelled', when=NOW, state='cancelled')]
+try:
+    state = {}
+    async def run_pass():
+        await bot.announcement_pass(state, rows, NOW, lambda s: None, lambda s: receipts.update(s), reread=lambda: rows)
+    asyncio.run(run_pass())
+    yes('explicit game announcements use their own realm channels, skip future and cancelled', [v[0] for v in posted] == [1,2])
+    asyncio.run(run_pass())
+    yes('a repeated pass cannot redeliver already acknowledged requests',len(posted)==2)
+    yes('confirmed receipt exposes the exact sent state',receipts.get('main:announce-main-01',{}).get('state')=='sent')
+finally:
+    bot.reconcile_copies, bot.send_copy, bot.client, bot.channel_for = old_reconcile, old_send, old_client, old_chan
 print()
 print('%d failed' % len(FAIL) if FAIL else 'all passed')
 sys.exit(1 if FAIL else 0)
