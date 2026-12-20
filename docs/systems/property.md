@@ -469,14 +469,19 @@ woodworking bench, and anybody can sell or buy one in an ordinary
 
 Inside a building you hold, or whose deed or master key you carry, the
 inventory shows Arrange furniture on the lock key, X unless you changed
-it. It opens the furniture panel, which lists the pieces you carry.
-Place sets one down in front of you, facing you. Look at a piece set
-down there and the line under it offers Move on the key mold's key, U
-unless you changed it, and Pick up on the lock key. Move puts it in
-your hands for a minute: U sets it down in front of you, X turns it.
+it. The editor shows the actual room, furniture from your pack, and the
+selected piece. Choose a piece and aim at a surface to preview it. Adjust
+its coordinates or rotation, then Place. F7 changes the workspace to the
+camera view. U moves the selected piece and X picks it up. The ordinary
+crosshair controls still work outside the editor.
 Pick up puts the item back in your pack; a chest has to be empty
 first. There is nothing to type. A plain key lets you in and does not
-let you move the furniture.
+let you move the furniture. The owner can grant a nearby character permission
+from Who may place. Those grants end when the deed changes hands. The editor
+keeps undo and redo, named layouts and a cap warning. A saved layout moves
+matching furniture, returns unused empty pieces to your pack, and draws
+missing pieces from the pack if available. Filled containers stay in the room. Only the catalogued, unlinked built-in tables and shelves can be removed
+and restored by the editor.
 
 Furniture belongs to the building, not to whoever set it down. It is
 still there after a restart. When a claim lapses, the holder is
@@ -490,8 +495,8 @@ How many pieces a building takes, how far in front of you a piece is
 set, how near you have to be to move one, how long it stays in your
 hands and how far one press turns it are staff numbers in
 `game/data/furniture.json`, with the catalog. Tables, shelves and other
-statics are in the catalog and switched off until a dev check shows
-the server keeps one that was set down.
+statics use the same staged placement as chairs and chests. Their recipes
+are available from the Woodwright.
 
 ### A bedroll on the road
 
@@ -575,7 +580,8 @@ Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
 `landUpkeep` and `upkeepTick` in the property block (#4564). The register
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
-names no person (the furniture block in `game/gamemode.js`). Eviction and the rent are
+keeps building furniture, receipt-backed changes, claim-scoped editor grants
+and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent are
 the Office tab of the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the

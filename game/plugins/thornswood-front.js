@@ -7986,6 +7986,100 @@
     each time the inventory opens, so a building you just claimed shows the
     line on the next open.
   */
+  // The browser owns its controls. Native camera/scene calls run only in
+  // the update context; a stale page cannot renew or replace the lease.
+  let designer = null;
+  let designerEnd = '';
+  let designerPreview = null;
+  let designerPreviewInFlight = false;
+  function designerPage(method, args) {
+    T.js('if(window.thornswoodFurniture){window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}');
+  }
+  function stopDesigner(token) {
+    if (!designer || (token && token !== designer.token)) return;
+    designerEnd = designer.token;
+    designer = null;
+    designerPreview = null;
+  }
+  function designerMessage(what) {
+    const m = /^furniture:(cameraStart|cameraEnd|cameraInput|preview) (.+)$/.exec(what);
+    if (!m) return false;
+    let d;
+    try { d = JSON.parse(m[2]); } catch(e) { return true; }
+    if (!d || typeof d.token!=='string' || !/^room-[0-9]+$/.test(d.token)) return true;
+    if (m[1]==='cameraStart') {
+      if (!claims.furniture || designer) return true;
+      designer={token:d.token, cell:cellNow(), yaw:(Number(d.facing)||0)*Math.PI/180,pitch:.2,offset:[0,0,100],keys:[],live:false,last:Date.now(),markerAt:0};
+      return true;
+    }
+    if (!designer || designer.token!==d.token) return true;
+    if (m[1]==='cameraEnd') stopDesigner(d.token);
+    else if (m[1]==='cameraInput') {
+      designer.yaw=(designer.yaw+(Math.max(-300,Math.min(300,Number(d.dx)||0))*.004)+Math.PI*2)%(Math.PI*2);
+      designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
+      designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
+      designer.last=Date.now();
+      // A living, focused room editor may take longer than the stuck-focus cap.
+      if(claims.furniture && designer.live) claimedAt.furniture=designer.last;
+    } else if (m[1]==='preview') {
+      if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
+    }
+    return true;
+  }
+  function designerBase(desc) {
+    const m=/^([0-9a-f]+):([^:]+)$/i.exec(desc);
+    if(!m)return 0;
+    const form=sp.Game.getFormFromFile(parseInt(m[1],16),m[2]);
+    return form ? form.getFormID()>>>0 : 0;
+  }
+  sp.on('update', guard('furniture designer camera', () => {
+    if (designerEnd) {
+      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) { log('designer camera close:', e); }
+      designerEnd='';
+    }
+    const d=designer;
+    if(!d)return;
+    if(!claims.furniture||cellNow()!==d.cell||Date.now()-d.last>1500||!T.ready) { stopDesigner(); designerPage('close',[]); return; }
+    if (typeof sp.setExperimentalRoomCamera!=='function' || typeof sp.updateRoomPreview!=='function') {
+      designerPage('preview',[{token:d.token,status:'unavailable'}]); stopDesigner();return;
+    }
+    const forward=(d.keys.includes('w')?1:0)-(d.keys.includes('s')?1:0), side=(d.keys.includes('d')?1:0)-(d.keys.includes('a')?1:0);
+    d.offset[0]+=Math.sin(d.yaw)*forward*6+Math.cos(d.yaw)*side*6;
+    d.offset[1]+=Math.cos(d.yaw)*forward*6-Math.sin(d.yaw)*side*6;
+    const length=Math.hypot(...d.offset);if(length>3900)d.offset=d.offset.map(n=>n*3900/length);
+    const result=sp.setExperimentalRoomCamera(d.token,d.live?'frame':'begin',...d.offset,d.yaw,d.pitch);
+    if (result!=='live') { designerPage('preview',[{token:d.token,status:'unavailable'}]);stopDesigner();return; }
+    d.live=true;
+    if (designerPreview && !designerPreviewInFlight) {
+      const req=designerPreview; designerPreview=null;
+      let base=0;
+      try { base=designerBase(req.base); } catch(e) { base=0; }
+      if(req.action!=='clear'&&!(req.action==='ray'&&!req.base)&&!base) {designerPage('preview',[{token:d.token,status:'model-unavailable'}]);return;}
+      designerPreviewInFlight=true;
+      const finish=value=>{ if(designer===d) { if(value.target) value.desc=mapDesc(value.target); designerPage('preview',[Object.assign({token:d.token,revision:req.revision},value)]); }designerPreviewInFlight=false;};
+      try {
+        sp.updateRoomPreview(d.token,req.action,base,req.screen[0],req.screen[1],req.pos,req.angle).then(value=>{
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid))value.position=value.position.map((n,i)=>i===2?n:Math.round(n/req.grid)*req.grid);
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid)&&!designerPreview){
+            designerPreview=Object.assign({},req,{action:'preview',pos:value.position});
+            designerPreviewInFlight=false;return;
+          }
+          finish(value);
+        },()=>finish({status:'unavailable'}));
+      } catch(e) {finish({status:'unavailable'});}
+    }
+    if(Date.now()-d.markerAt>=200) {
+      d.markerAt=Date.now();
+      const view=globalThis.thornswoodFurnitureView;
+      const pieces=view&&Array.isArray(view.placed)?view.placed.filter(p=>Array.isArray(p.pos)):[];
+      if(pieces.length) {
+        try {
+          const points=sp.worldPointToScreenPoint(...pieces.map(p=>[p.pos[0],p.pos[1],p.pos[2]+30]));
+          designerPage('markers',[d.token,points.map((p,i)=>({id:pieces[i].id,x:p[0],y:1-p[1],z:p[2]})).filter(p=>p.z>0&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)]);
+        }catch(e){ designerPage('markers',[d.token,[]]); }
+      } else designerPage('markers',[d.token,[]]);
+    }
+  }));
   const FURNITURE_CSS = REPAIR_CSS.replace('bottom:12%', 'bottom:22%');
   const PIECE_CSS = LOCK_CSS.replace('top:67%', 'top:72%');
   const FURNITURE_ASK_MS = 1500;
@@ -7996,6 +8090,28 @@
   let pieceAt = 0;
   let pieceSentFor = '';
   let pieceSentAt = 0;
+  let projectedRoom = -1;
+  let projectedOriginals = new Map();
+  function applyFurnitureOriginals(cell, view) {
+    if(cell!==projectedRoom) { projectedRoom=cell;projectedOriginals.clear(); }
+    if(!view||!Array.isArray(view.originals))return;
+    // The owner's replicated line contains only same-room approved static
+    // overrides. Check the local room and base again before any visual change.
+    const pc=sp.Game.getPlayer(), parent=pc&&pc.getParentCell();
+    if(!parent||mapDesc(parent.getFormID()).toLowerCase()!==String(view.b).toLowerCase())return;
+    view.originals.forEach(o=>{
+      if(!o||typeof o.desc!=='string'||typeof o.base!=='string')return;
+      const m=/^([0-9a-f]+):([^:]+)$/i.exec(o.desc); if(!m)return;
+      const ref=sp.ObjectReference.from(sp.Game.getFormFromFile(parseInt(m[1],16),m[2]));
+      if(!ref||!ref.getParentCell()||ref.getParentCell().getFormID()!==cell)return;
+      const base=ref.getBaseObject();if(!base||mapDesc(base.getFormID()).toLowerCase()!==o.base.toLowerCase())return;
+      const disabled=ref.isDisabled();
+      if(disabled===!!o.hidden){projectedOriginals.set(o.desc,!!o.hidden);return;}
+      if(projectedOriginals.get(o.desc)==='pending')return;
+      projectedOriginals.set(o.desc,'pending');
+      Promise.resolve(o.hidden?ref.disable(false):ref.enable(false)).then(()=>projectedOriginals.set(o.desc,!!o.hidden),()=>projectedOriginals.delete(o.desc));
+    });
+  }
 
   function furnitureLine() {
     let v = null;
@@ -8140,6 +8256,7 @@
     if (!T.ready) { pieceShown = ''; arrangeShown = false; return; }
     const cell = cellNow();
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
+    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) { log('designer original projection:',e); }
     if (inventoryOpen()) {
       const v = furnitureLine();
       drawArrangeLine(!!(v && v.a));
@@ -11924,7 +12041,8 @@
     if (what === 'preserve:closed') { T.claimFocus('preserve', false); return; }
     if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
-    if (what === 'furniture:closed') { T.claimFocus('furniture', false); return; }
+    if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
+    if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
     if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }
