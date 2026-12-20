@@ -399,7 +399,17 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
         $ref = [string](Get-EnginePinValue (Get-EnginePinValue $p 'head') 'ref')
         if ($ref -eq $EnginePinBranch) { $ours = $p; continue }
         $files = @(& $Get ("repos/{0}/pulls/{1}/files?per_page=100" -f $EnginePinThornswood, $p.number) | ForEach-Object { $_ })
-        if (@($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }).Count) {
+        # A pull request moves the pin only when its head pins another commit
+        # than main does. The files list is against the pull request's merge
+        # base, so one that took a pin since merged to main by merging the pin
+        # branch still lists engine/skymp while it pins what main pins: on
+        # 20 Dec 2026 a draft of that kind held the pin aside for hours with
+        # nothing to wait for (#9567). Its patch names the commit it pins.
+        $moves = @($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' } | Where-Object {
+                $to = [regex]::Match([string]$_.patch, '(?m)^\+Subproject commit ([0-9a-f]{40})')
+                -not $to.Success -or $to.Groups[1].Value.ToLowerInvariant() -ne $Pin.ToLowerInvariant()
+            })
+        if ($moves.Count) {
             $r.Pr = [int]$p.number
             return (Done 'aside' ("pull request #{0} ({1}) moves engine/skymp, so it goes first and this waits until it is merged or closed" -f $p.number, $p.html_url))
         }

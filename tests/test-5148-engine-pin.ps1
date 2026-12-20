@@ -206,6 +206,12 @@ $s = Step $w
 Yes 'aside: another open pull request moves engine/skymp, and it is named' ($s.Step -eq 'aside' -and $s.Pr -eq 41)
 $w.files[41] = @([pscustomobject]@{ filename = 'README.md' })
 Yes '  a pull request that does not move it is no reason to wait' ((Step $w).Step -ne 'aside')
+# #9567: a pull request that took a pin main has since merged lists
+# engine/skymp against its merge base, but pins what main pins.
+$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp'; patch = "@@ -1 +1 @@`n-Subproject commit 3333333333333333333333333333333333333333`n+Subproject commit $P" })
+Yes '  nor is one whose pin is the pin main has now (#9567)' ((Step $w).Step -ne 'aside')
+$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp'; patch = "@@ -1 +1 @@`n-Subproject commit $P`n+Subproject commit 3333333333333333333333333333333333333333" })
+Yes '  but one whose pin is another commit is' ((Step $w).Step -eq 'aside')
 
 $w = New-World
 $w.branchPin = $H
