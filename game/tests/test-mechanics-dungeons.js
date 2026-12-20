@@ -393,6 +393,25 @@ if (r && r.D) {
     now = done.cooldownEndsAt + 3000;
   }
 
+  // The Staff World place list uses the same director and saved encounter.
+  {
+    const rr=rig(Object.assign({},r.files));const director=rr.D;const at=Date.now();director.tick(at);
+    Object.keys(ACTOR).forEach(pid=>rr.at(Number(pid),OUTSIDE,[0,0,0]));
+    const current=()=>director.staffPopulationRows().find(d=>d.id===id);
+    const edit=(pid,action,values)=>{var d=current();return director.staffPopulationChange(pid,id,d.revision,d.runId,d.runRevision,action,values);};
+    yes('staff population exposes actual cap and hunt targets',current().cap===rr.def(id).maxAlive&&current().required===2&&current().fill);
+    let denied=false;try{edit(STAFF,'fill');}catch(e){denied=/admin/.test(e.message);}yes('ordinary staff cannot fill a dungeon',denied&&!rr.run(id));
+    rr.at(OTHER,CAVE,[0,0,0]);denied=false;try{edit(ADMIN,'fill');}catch(e){denied=/leave/.test(e.message);}yes('occupied dungeon refuses fill',denied&&!rr.run(id));rr.at(OTHER,OUTSIDE,[0,0,0]);
+    edit(ADMIN,'fill');yes('empty verified dungeon queues normal fill after saving',rr.run(id).staffFillUntil>at&&rr.placed.length===0);
+    director.tick(at+1000);yes('fill uses normal director budget and cap',rr.placed.length===2&&current().alive===2&&rr.run(id).grants.length===0);
+    const run=rr.run(id),live=Object.values(run.slots).find(s=>s.status==='alive');rr.props[live.actorId+':percentages']={health:0.5,stamina:1,magicka:1};
+    rr.at(OTHER,CAVE,[0,0,0]);denied=false;try{edit(ADMIN,'clear');}catch(e){denied=/leave/.test(e.message);}yes('occupied dungeon refuses clear',denied&&current().alive===2);rr.at(OTHER,OUTSIDE,[0,0,0]);
+    const before=run.id;edit(ADMIN,'clear');yes('clear preserves current run, hunt targets, health and reward state',run.id===before&&current().alive===0&&current().defeated===0&&run.grants.length===0&&Object.values(run.slots).some(s=>s.healthRatio===0.5));
+    director.tick(at+2000);yes('clear cancels queued fill and empty run stays empty',current().alive===0&&!current().filling);
+    edit(ADMIN,'save',[1,90,120]);yes('population edit saves next-run cap and cooldown, preserving active snapshot',rr.def(id).maxAlive===1&&rr.def(id).cooldownMinSeconds===90&&run.definition.maxAlive!==1);
+    director.shutdown();
+  }
+
   // ------------------------------------------------------------ suspension, and P: a restart
   {
     r.at(OTHER, CAVE, [0, 0, 0]);

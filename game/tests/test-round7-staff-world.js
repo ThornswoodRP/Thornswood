@@ -57,4 +57,9 @@ call('spawns','query','["towns","missing",0]');yes('no match yields an empty vie
 allowed=false;call('npcs','view');yes('Rules-only delegation retains its own NPC view',view().allowed&&view().npcs.revision===5);
 rulesAllowed=false;watch();yes('Rules permission revocation clears NPC data',!view().allowed&&view().npcs===undefined);
 allowed=true;call('spawns','view');allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
+allowed=true;admin=true;const actions=[];
+box.__thornswoodDungeons={staffPopulationRows:()=>[{id:'barrow',name:'Bleak Falls Barrow',kind:'nordic_ruin',cap:8,required:4,alive:2,backMax:3600}],staffPopulationChange:(...args)=>{actions.push(args);return 'Population operation saved.';}};
+call('spawns','query','["dungeons","Bleak Falls",0]');yes('actual dungeon director rows join the searchable spawn place catalogue',view().spawns.total===1&&view().spawns.rows[0].dungeon.id==='barrow');
+admin=false;call('spawns','dungeon','["barrow",3,"run-one",5,"fill",null]');yes('delegated viewer cannot alter the director',actions.length===0);
+admin=true;call('spawns','dungeon','["barrow",3,"run-one",5,"fill",null]');yes('authorized world operation sends exact revision and audits real result',actions.length===1&&actions[0][0]===101&&actions[0][4]===5&&records.at(-1)[0]==='dungeonpopulation');
 console.log(count+' passed');
