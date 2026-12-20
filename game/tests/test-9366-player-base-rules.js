@@ -19,6 +19,8 @@ function rig(files = {}, options = {}) {
     writeFileWhole(file,contents){if(options.diskFail)throw Error('disk full');files[file]=contents;writes++;}
   }};
   if(options.oldEngine) delete box.mp.setPlayerBaseOverrides;
+  if(options.movementNative) box.mp.supportsPlayerBaseMovement=()=>true;
+  if(options.movementClient) box.__thornswoodCharacter.supportsPlayerBaseMovement=true;
   vm.createContext(box);vm.runInContext(source,box);
   return { rules:box.__thornswoodPlayerBaseRules,files,refreshes,audits,options,stats:()=>({overrides,writes}),revoke(){authorized=false;} };
 }
@@ -53,4 +55,10 @@ assert.equal(restarted.rules.save(1,'staff',2,[['*','health',200]]).ok,false);
 const old=rig({}, {oldEngine:true});assert.equal(old.rules.view(1),null);assert.equal(old.rules.save(1,'staff',0,[['*','health',200]]).ok,false);
 const broken=rig({[path.join('dev-private','player-base-rules.json')]:'corrupt'});
 assert.match(broken.rules.view(1).error,/disabled/);assert.equal(broken.rules.save(1,'staff',0,[['*','health',200]]).ok,false);
+const movement=rig({}, {movementNative:true,movementClient:true});
+assert.equal(movement.rules.save(1,'staff',0,[['*','carryWeight',300],['*','speedMult',105]]).ok,true);
+assert.equal(movement.rules.view(1).global.carryWeight,300);
+const mixed=rig({}, {movementNative:true});
+assert.equal(mixed.rules.save(1,'staff',0,[['*','carryWeight',300]]).ok,false);
+assert.equal(mixed.rules.view(1).fields.length,6);
 console.log('PASS Player base role checks, native values, revision, bounds, persistence, inherited defaults, atomic failure rollback and version fence');

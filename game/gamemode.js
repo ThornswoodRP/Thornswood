@@ -81982,6 +81982,9 @@ module.exports = {
     ['magicka', 'Magicka', 1, 10000], ['healRate', 'Health regeneration', 0, 100],
     ['staminaRate', 'Stamina regeneration', 0, 100], ['magickaRate', 'Magicka regeneration', 0, 100]
   ];
+  var movementFields=[['carryWeight','Carry weight',0,10000],['speedMult','Move speed',1,1000]];
+  function movementReady(){var c=g.__thornswoodCharacter;return !!(c&&c.supportsPlayerBaseMovement===true&&typeof mp.supportsPlayerBaseMovement==='function'&&mp.supportsPlayerBaseMovement());}
+  function activeFields(){return movementReady()?fields.concat(movementFields):fields;}
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
   var error = '', initialized = false;
@@ -82007,7 +82010,7 @@ module.exports = {
           (row.desc !== '*' && !known.has(row.desc)) || seen.has(row.desc) || !object(row.value) || !Object.keys(row.value).length) return false;
       seen.add(row.desc);
       return Object.keys(row.value).every(function (key) {
-        var field = fields.find(f => f[0] === key), value = row.value[key];
+        var field = activeFields().find(f => f[0] === key), value = row.value[key];
         return !!field && typeof value === 'number' && Number.isFinite(value) && value >= field[2] && value <= field[3];
       });
     });
@@ -82043,7 +82046,7 @@ module.exports = {
     var data;
     try { data = catalog(); }
     catch (e) { log('Could not read native catalogue', e); return null; }
-    return { revision:state.revision, error:error, fields:fields.map(f => ({key:f[0],label:f[1],min:f[2],max:f[3]})),
+    return { revision:state.revision, error:error, fields:activeFields().map(f => ({key:f[0],label:f[1],min:f[2],max:f[3]})),
       global: data.global, races: data.races.map(r => ({desc:r.desc, name:r.editorId || r.desc, original:r.original,value:r.value,overrides:r.overrides})) };
   }
   function save(pid, me, revision, edits) {
@@ -82056,7 +82059,7 @@ module.exports = {
     var next = copy(state), rows = new Map(next.rows.map(r => [r.desc,r.value])), seen = new Set(), changes = [];
     for (var edit of edits) {
       if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid player base change.'};
-      var [desc,key,value] = edit, field = fields.find(f => f[0] === key), id = JSON.stringify([desc,key]);
+      var [desc,key,value] = edit, field = activeFields().find(f => f[0] === key), id = JSON.stringify([desc,key]);
       if ((desc !== '*' && !known.has(desc)) || !field || seen.has(id) ||
           (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < field[2] || value > field[3]))) {
         return {ok:false, why:'Invalid race or base value.'};

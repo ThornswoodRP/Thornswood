@@ -620,18 +620,18 @@
       var row=el('tr'), id=JSON.stringify([baseScope,field.key]);
       var raw=own(mine,id)?mine[id]:(own(stored,field.key)?stored[field.key]:null);
       row.appendChild(el('td','',field.label));
-      row.appendChild(el('td','dim',baseScope==='*'?(own(page.global,field.key)?fmt(page.global[field.key]):'Race default'):fmt(selected.value[field.key])));
+      row.appendChild(el('td','dim',baseScope==='*'?(own(page.global,field.key)?fmt(page.global[field.key]):'Race default'):(selected.value[field.key]===null?'Game default':fmt(selected.value[field.key]))));
       var cell=el('td'), input=el('input');input.type='number';input.step='any';input.min=String(field.min);input.max=String(field.max);
       input.setAttribute('aria-label',field.label);input.placeholder='Default';input.value=raw===null?'':String(raw);
       input.disabled=stale||!!page.error||basePendingRevision!==null;
       input.oninput=function(){change(field.key,input.validity&&input.validity.badInput?'invalid':input.value===''?null:Number(input.value));};
       cell.appendChild(input);row.appendChild(cell);table.appendChild(row);
     });
-    [['Carry weight','Game default'],['Move speed','Game default']].forEach(function(r){var row=el('tr');row.appendChild(el('td','',r[0]));row.appendChild(el('td','dim',r[1]));row.appendChild(el('td','dim','Engine work'));table.appendChild(row);});
+    [['carryWeight','Carry weight'],['speedMult','Move speed']].filter(r=>!page.fields.some(f=>f.key===r[0])).forEach(function(r){var row=el('tr');row.appendChild(el('td','',r[1]));row.appendChild(el('td','dim','Game default'));row.appendChild(el('td','dim','Engine work'));table.appendChild(row);});
     editor.appendChild(table);update();layout.appendChild(editor);
     if(selected&&baseScope!=='*'){
       var original=el('table'), h=el('tr');h.appendChild(el('th','','Race defaults'));h.appendChild(el('th','','Value'));original.appendChild(h);
-      page.fields.forEach(function(f){var row=el('tr');row.appendChild(el('td','',f.label));row.appendChild(el('td','',fmt(selected.original[f.key])));original.appendChild(row);});summary.appendChild(original);
+      page.fields.forEach(function(f){var row=el('tr');row.appendChild(el('td','',f.label));row.appendChild(el('td','',(selected.original[f.key]===null?'Game default':fmt(selected.original[f.key]))));original.appendChild(row);});summary.appendChild(original);
     }
     layout.appendChild(summary);elBody.appendChild(layout);
   }
