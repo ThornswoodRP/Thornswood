@@ -15620,7 +15620,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy};
+  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -81289,7 +81289,7 @@ module.exports = {
     var handing = state.answers.slice();
     state.asking = true;
     var policy=g.__thornswoodStaffPermissions;
-    var copyDone=state.copyDone||null;
+    var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
     ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
