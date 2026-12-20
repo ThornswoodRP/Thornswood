@@ -490,6 +490,51 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
         r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
     }
 
+    // Private diagnostic receipt: the actual route, signed ticket, public
+    // response boundaries, credential scrubbing, retry and both limits.
+    const support = '/api/support/launcher';
+    const supportBody = (subject, details, consent = true) => JSON.stringify({subject, details, consent});
+    const supportId = '777777777777777777';
+    const hdr = {'content-type':'application/json', 'x-forwarded-for':'203.0.113.77', authorization:'Ticket ' + ticket(supportId, 'Support tester')};
+    const text = 'Could not open the installer\nAuthorization: Ticket hiddenvalue\nPassword=hiddensecret\n' +
+                 'C:\\Users\\tester\\Documents\\log.txt\n' + ticket(MEMBER_ID,'Ataxayk');
+    let ticketReply = await ask('POST', support, {'content-type':'application/json'}, supportBody('Installer problem', text));
+    yes('unsigned launcher support is refused', ticketReply.status === 401);
+    ticketReply = await ask('POST', support, hdr, supportBody('Installer problem', text, false));
+    yes('private support requires explicit consent', ticketReply.status === 400);
+    ticketReply = await ask('POST', support + '?ticket=' + encodeURIComponent(ticket(MEMBER_ID,'Ataxayk')), {'content-type':'application/json'}, supportBody('Installer problem', text));
+    yes('new support route does not accept a ticket in the URL', ticketReply.status === 400);
+    ticketReply = await ask('POST', support, hdr, supportBody('Installer problem', text));
+    const receipt = ticketReply.json && ticketReply.json.id;
+    const inbox = () => readJson(path.join('for-bot','inbox.json')) || [];
+    const row = inbox().find(r => r.id === receipt);
+    yes('private support returns an actually persisted ticket receipt', ticketReply.status === 200 && !!receipt &&
+        row && row.kind === 'ticket' && row.ticket === 'launcher-support' && row.discordId === supportId);
+    yes('saved diagnostic is readable with credentials and local user folder removed', row && row.detail.includes('Could not open') &&
+        !row.detail.includes('hiddenvalue') && !row.detail.includes('hiddensecret') && !row.detail.includes('tester') &&
+        !row.detail.includes('tk1.'));
+    const retry = await ask('POST', support, hdr, supportBody('Installer problem', text));
+    yes('lost receipt can be requested again without a duplicate ticket', retry.status === 200 && retry.json.id === receipt &&
+       inbox().filter(r=>r.id === receipt).length === 1);
+    let adminReply = await ask('GET', '/api/all', {cookie:adminCookie()});
+    let playReply = await ask('GET', '/api/all', {cookie:playCookie()});
+    const publicReply = await ask('GET', '/api/public');
+    yes('only the admin inbox returns diagnostics and the receipt', adminReply.json && adminReply.json.inbox.some(r=>r.id === receipt) &&
+        !playReply.body.includes(receipt) && !publicReply.body.includes(receipt));
+    const denied = await ask('POST', support, {'content-type':'application/json',authorization:'Ticket '+ticket(BANNED_ID,'Banned')}, supportBody('Installer problem','details'));
+    yes('a banned account cannot submit support through the authenticated route', denied.status === 403);
+    for(let i=0;i<4;i++) {
+      ticketReply = await ask('POST',support,hdr,supportBody('Support ' + i,'details'));
+      yes('support quota accepts entry ' + (i+2), ticketReply.status === 200);
+    }
+    ticketReply = await ask('POST',support,hdr,supportBody('Sixth support','details'));
+    yes('support route enforces the existing five-per-hour quota', ticketReply.status === 429 && Number(ticketReply.headers['retry-after']) > 0);
+    const lastRetry = await ask('POST', support, hdr, supportBody('Support 3', 'details'));
+    yes('the last stored receipt is recoverable even when the quota is now full', lastRetry.status === 200 && !!lastRetry.json.id);
+    const browser = await ask('POST', support, {'content-type':'application/json', cookie:adminCookie(), 'x-forwarded-for':'203.0.113.78'}, supportBody('Web support','reviewed details'));
+    yes('a signed Discord web member can open a private ticket too', browser.status === 200 && inbox().some(r => r.id === browser.json.id && r.discordId === ADMIN_ID));
+
+
   } catch (e) {
     fail++;
     console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));

@@ -412,8 +412,10 @@ try { (function () {
 
     const pct = function (ms) { return (ms / secs / 10).toFixed(1) + '%'; };
     let lag = 'loop not measured';
+    let frame = null;
     if (loop) {
       const q = function (p) { return (loop.percentile(p) / 1e6).toFixed(1); };
+      frame = {p50:Number(q(50)),p99:Number(q(99)),worst:Math.round(loop.max/1e6)};
       lag = 'loop late p50 ' + q(50) + 'ms p99 ' + q(99) + 'ms worst ' +
             (loop.max / 1e6).toFixed(0) + 'ms';
       loop.reset();
@@ -421,6 +423,8 @@ try { (function () {
     let rss = 0;
     try { rss = Math.round(process.memoryUsage().rss / 1048576); } catch (e) { rss = 0; }
 
+    g.__thornswoodHealthSample = {at:now,seconds:Math.round(secs),online:on,rssMB:rss,
+      cpu:Number(pct((cpu.user+cpu.system)/1000).replace('%','')),busy:busy,gameMode:Number(pct(gm).replace('%','')),loop:frame};
     log('server: ' + Math.round(secs) + 's, ' + on + ' on, process ' +
         pct((cpu.user + cpu.system) / 1000) + ' of one core, busy ' + busy + ', gamemode ' + pct(gm) +
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +

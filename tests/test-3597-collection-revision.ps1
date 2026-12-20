@@ -105,7 +105,7 @@ $ship = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $Repo 'scripts')
 $sAsks = [regex]::Matches($ship, 'Get-ShipCollectionRevisionProblem -RepoDir \$RepoDir -Built \$revBuilt')
 # Where Ship starts building from the root. It read the launcher's number
 # there until #4825, when Ship stopped building a launcher.
-$bump = $ship.IndexOf("Head 'Animation and body files'")
+$bump = $ship.IndexOf("Head 'Animation, body and outfit files'")
 $root = $ship.IndexOf("Head 'The ship root'")
 Yes 'it asks on both paths' ($sAsks.Count -eq 2)
 Yes '  after the ship root is staged and before anything is built from it' ($root -gt 0 -and $bump -gt 0 -and $sAsks.Count -eq 2 -and $sAsks[0].Index -gt $root -and $sAsks[1].Index -lt $bump)

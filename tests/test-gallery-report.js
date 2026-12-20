@@ -96,13 +96,14 @@ for (const [needle, name] of staffDoors) {
   const door = at < 0 ? '' : SERVER.slice(at, at + 400);
   yes(name + ' is there and goes through galleryStaff, the one staff gate',
       at > 0 &&
-      /const gs = await galleryStaff\(url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
+      /const gs = await galleryStaff\(req, url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
 }
-const gate = body(SERVER, 'async function galleryStaff(url, w)');
+const gate = body(SERVER, 'async function galleryStaff(req, url, w)');
 yes('the gate is there', gate.length > 0);
 yes('it takes the hub cookie who(req) reads', /if \(w\.dev\) return \{ ok: true/.test(gate));
-yes('and a launcher ticket out of the query, the way the report door reads one',
-    /readTicket\(url\.searchParams\.get\('ticket'\)\)/.test(gate));
+yes('and a launcher ticket through ticketFrom, the way the report door reads one (#7023)',
+    /const t = ticketFrom\(req, url\);/.test(gate) &&
+    /function ticketFrom\(req, url\) \{\s*\n\s*const h = ticketHeader\(req\);\s*\n\s*return readTicket\(h !== null \? h : url\.searchParams\.get\('ticket'\)\);/.test(SERVER));
 yes('a ticket has to be staff: st.dev, not the st.play the report door asks',
     /if \(!st\.dev\) return \{ ok: false, code: 403/.test(gate) && !/st\.play/.test(gate));
 yes('it re-asks Discord rather than trusting the ticket on its own, inside Play\'s deadline',
@@ -130,10 +131,10 @@ yes('Report posts to /api/gallery/report with ticket',
     /"\/api\/gallery\/report\?ticket="/.test(report) &&
     /Uri\.EscapeDataString\(Discord\.Ticket\)/.test(report));
 
-const submit = body(GALLERY, 'public static string Submit(string path, string by, string note, string alt, out string copies)');
+const submit = body(GALLERY, 'public static string Submit(');
 yes('Gallery.Submit is there', submit.length > 0);
 yes('Submit posts to /api/gallery/submit with ticket',
-    /"\/api\/gallery\/submit\?ticket="/.test(submit));
+    /"\/api\/gallery\/submit\?credit=1&ticket="/.test(submit));
 yes('Submit uses Discord.PostBytes (body is the file)',
     /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, out reply\)/.test(submit));
 yes('Submit allowlist matches the site images and recordings',
@@ -147,7 +148,10 @@ yes('Gallery.Reject DELETEs /api/gallery/approved for pending',
 yes('Gallery.TakeDown DELETEs /api/gallery/approved',
     /Staff\("DELETE", "\/api\/gallery\/approved"/.test(GALLERY));
 yes('Gallery.Queue GETs /api/gallery/pending',
-    /Ask\("GET", "\/api\/gallery\/pending"/.test(GALLERY));
+    /ReadQueue\("\/api\/gallery\/pending"/.test(GALLERY));
+yes('own waiting queue and withdrawal use their own authenticated doors',
+    /ReadQueue\("\/api\/gallery\/mine"/.test(GALLERY) &&
+    /Staff\("POST", "\/api\/gallery\/withdraw"/.test(GALLERY));
 
 const trouble = body(GALLERY, 'static string Trouble(int code, string reply, string what)');
 yes('old-site 403 without why is named as an old site',
@@ -189,12 +193,15 @@ for (const name of ['BtnGalleryChoose', 'BtnGallerySend', 'BtnGalleryRefresh',
 // The drop zone's lead line is fixed text in the window; Shell keeps no copy
 // of a control it never changes (#4632).
 yes('MainWindow.axaml has TxtGalleryDropLead', XAML.indexOf('x:Name="TxtGalleryDropLead"') > 0);
-yes('no separate waiting section in XAML',
-    XAML.indexOf('GalleryStaffBlock') < 0 &&
-    XAML.indexOf('GalleryPendingList') < 0 &&
-    XAML.indexOf('Waiting for Accept') < 0);
-yes('Play keeps From the world header',
-    /Text="From the world"/.test(XAML));
+yes('own waiting and staff waiting have separate sections in XAML',
+    XAML.includes('x:Name="GalleryMineSection"') &&
+    XAML.includes('x:Name="GalleryWaitingSection"'));
+yes('credit and report reasons are selection fields',
+    /ComboBox x:Name="BoxGalleryBy"/.test(XAML) &&
+    /ComboBox x:Name="BoxGalleryReason"/.test(XAML) &&
+    /boxGalleryBy\.SelectedItem is string by/.test(SHELL));
+yes('Play gallery uses the full backdrop without a separate gallery slab',
+    !/Text="From the world"/.test(XAML) && /x:Name="GalleryImageNext"/.test(XAML));
 yes('Play byline has no from the world suffix',
     SHELL.indexOf(', from the world') < 0 &&
     /galleryBy\.Text = \(shot\.By != null && shot\.By\.Length > 0\)/.test(SHELL));
@@ -204,17 +211,17 @@ yes('Gallery.FetchPending loads waiting thumbs with ticket',
 yes('Shell wires the drop zone', /WireGalleryDrop\(\)/.test(SHELL));
 yes('approved list is a WrapPanel of image cards',
     /WrapPanel x:Name="GalleryApprovedList"/.test(XAML));
-yes('pending cards share GalleryApprovedList with Accept in Shell',
-    /WrapPanel x:Name="GalleryApprovedList"/.test(XAML) &&
+yes('pending cards have a separate staff waiting list with Accept in Shell',
+    /WrapPanel x:Name="GalleryWaitingList"/.test(XAML) &&
     /FillGalleryGrid\(/.test(SHELL) &&
     /accept\.Content = "Accept"/.test(SHELL) &&
     /GalleryDeletePending\(/.test(SHELL));
 yes('Reject button is gone from Shell UI',
     SHELL.indexOf('Content = "Reject"') < 0 &&
     SHELL.indexOf('GalleryReject(') < 0);
-yes('staff Accept is not gated on who.Answered',
-    /bool staff = GalleryStaff\(\);/.test(SHELL) &&
-    !/bool staff = doors && GalleryStaff\(\);/.test(SHELL));
+yes('staff queue and Accept require the authenticated site reply',
+    /bool staff = who\.Signed && who\.Staff/.test(SHELL) &&
+    /bool staff = doors && galleryWho\.Staff;/.test(SHELL));
 
 {
   // Last in all three arrays, whatever its number: the Controls page left

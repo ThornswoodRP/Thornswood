@@ -62,6 +62,13 @@
 //      to 585 harnesses unrun on one runner), and the map built from that
 //      file is the map built from every trace in one; a harness traced in
 //      two shares, or a share that traced none, writes nothing and says why.
+//  12. the merge queue's map (#5961) is its own traces joined to its base
+//      map: a harness traced here takes its new entry, one the change from
+//      the base's tree cannot reach keeps its base entry, and one reached and
+//      not traced here always runs, saying why. A change that reaches the
+//      whole gate, untraced harnesses with no Windows base, or traces that
+//      are not Windows ones that saw the enumerations make no map; with every
+//      harness traced no base is needed.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -117,32 +124,21 @@ for (const [what, c] of [
   ['the harness runner', { status: 'M', path: 'scripts/dev/Nightly-Harnesses.ps1' }],
   ['the gate list', { status: 'M', path: 'tests/gate-excluded.txt' }],
   ['a test helper', { status: 'M', path: 'tests/Windows.ps1' }],
-  ['the records the gate step reads', { status: 'M', path: 'records/build-runners.json' }],
-  ['another runner record, whose offBox list sets the share on One (#4293)', { status: 'M', path: 'records/pr-build-runners.json' }],
-  ['a new runner record', { status: 'A', path: 'records/sign-runners.json' }],
   ['a type change', { status: 'T', path: 'docs/a.md' }],
 ]) {
   r = pick([c]);
   yes(what + ' runs the whole gate', r.full && r.run.length === gate.length);
 }
-// What Run-Gate.ps1 reads for its share is what forces (#4293): its own
-// filter for the runner records, and any record it names (none since the
-// box's build record went, #7528).
+// The runner records forced while Run-Gate.ps1 counted One's offBox runners
+// in them for its share of the cores (#4293). The count went with One's
+// runners (#9098, #9159): a runner record runs the harnesses that read it.
 {
-  const fs0 = require('fs');
-  const rg = fs0.readFileSync(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'), 'utf8');
-  const fn = rg.slice(rg.indexOf('function Get-MachineBuilds'), rg.indexOf('\n}\n', rg.indexOf('function Get-MachineBuilds')));
-  const filters = [...fn.matchAll(/-Filter '([^']+)'/g)].map(m => m[1]);
-  const named = [...fn.matchAll(/Join-Path \$records '([^']+)'/g)].map(m => m[1]);
-  yes('Get-MachineBuilds reads the runner records by a filter (' + filters.concat(named).join(', ') + ')',
-    filters.length >= 1);
   const forced = (p) => A.FORCE.some(f => f[0].test(p));
-  for (const f of filters) {
-    const sample = 'records/' + f.replace('*', 'any');
-    yes('a record its filter ' + f + ' reads, such as ' + sample + ', runs the whole gate', forced(sample));
+  for (const p of ['records/build-runners.json', 'records/pr-build-runners.json', 'records/sign-runners.json']) {
+    yes(p + ' no longer runs the whole gate', !forced(p));
   }
-  for (const n of named) yes('records/' + n + ', which it reads by name, runs the whole gate', forced('records/' + n));
-  yes('a record that is not a runner record does not', !forced('records/github-repo-settings.json'));
+  const rg = require('fs').readFileSync(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'), 'utf8');
+  yes('  for Run-Gate.ps1 reads no runner record', !/runners\.json|Get-MachineBuilds/.test(rg));
 }
 r = pick([{ status: 'M', path: '.github/workflows/board-status.yml' }, { status: 'M', path: 'tests/README.md' }]);
 yes('another workflow, or the tests README, is a file like any other', !r.full);
@@ -364,7 +360,7 @@ try {
 // 8. the content checks over a build of other inputs (#6893)
 {
   const tables = 'game/tests/test-5191-gamemode-tables.js';
-  const other = 'tests/test-1374-letters.js'; // names game/data, and no file the build below writes
+  const other = 'game/tests/test-1374-letters.js'; // names game/data, and no file the build below writes
   const cmap = { format: 1, commit: BASE, harnesses: {} };
   cmap.harnesses[tables] = { always: 'asks git about the tree' };
   cmap.harnesses[other] = { always: 'asks git about the tree' };
@@ -520,6 +516,55 @@ try {
     const bad = cp11.spawnSync(process.execPath, [script, 'join', path.join(d11, 'cli-bad.jsonl.gz'), one, two, twice], { encoding: 'utf8' });
     yes('  and ends 1 with the reason when it cannot (exit ' + bad.status + ')', bad.status === 1 && /no joined traces: test-a\.ps1 is traced in both/.test(bad.stderr) && !fs11.existsSync(path.join(d11, 'cli-bad.jsonl.gz')));
   } finally { fs11.rmSync(d11, { recursive: true, force: true }); }
+}
+
+// 12. the merge queue's map (#5961)
+{
+  const fs12 = require('fs'), os12 = require('os'), zlib12 = require('zlib');
+  const d12 = fs12.mkdtempSync(path.join(os12.tmpdir(), 'affected-compose-'));
+  try {
+    const line = (o) => JSON.stringify(Object.assign({ platform: 'windows', listings: 'enumerated', exit: 0, seconds: 1, skipped: false, execs: ['pwsh.exe'], paths: {} }, o));
+    const put = (name, lines) => { const f = path.join(d12, name); fs12.writeFileSync(f, zlib12.gzipSync(lines.map(l => l + '\n').join(''))); return f; };
+    const was = 'b'.repeat(40), now = 'c'.repeat(40);
+    const base = A.build(put('base.jsonl.gz', [
+      line({ harness: 'test-a.ps1', seconds: 7, paths: { 'tests/test-a.ps1': 'read', 'scripts/vps/Vps.ps1': 'read' } }),
+      line({ harness: 'test-b.js', paths: { 'tests/test-b.js': 'read', 'docs/b.md': 'read' } }),
+      line({ harness: 'test-c.ps1', seconds: 3, paths: { 'tests/test-c.ps1': 'read', 'docs/c.md': 'read' } }),
+      line({ harness: 'test-d.js', exit: 1, paths: { 'tests/test-d.js': 'read' } }),
+    ]), REPO, was);
+    const files = ['tests/test-a.ps1', 'tests/test-b.js', 'tests/test-c.ps1', 'tests/test-d.js', 'scripts/vps/Vps.ps1', 'docs/b.md', 'docs/c.md', '.gitattributes'];
+    const tree = (over) => new Map(files.map(f => [f, '100644 ' + (over[f] || 'o-' + f)]));
+    const baseTree = { tree: tree({}), shape: 's'.repeat(64) };
+    const headTree = tree({ 'docs/b.md': 'o-new' });
+    headTree.set('tests/test-e.js', '100644 o-e');
+    const gate5 = ['test-a.ps1', 'test-b.js', 'test-c.ps1', 'test-d.js', 'test-e.js'];
+    const here = (names) => A.build(put('here-' + names.length + '.jsonl.gz', names.map(n => line({ harness: n, seconds: 2, paths: { ['tests/' + n]: 'read', 'docs/b.md': 'read' } }))), REPO, now);
+    const opts = (o) => Object.assign({ base: base, baseTree: baseTree, gate: gate5, commit: now, headTree: headTree, headShape: 's'.repeat(64) }, o);
+    const r = A.compose(opts({ traced: here(['test-b.js', 'test-d.js', 'test-e.js']) }));
+    const h = r.map.harnesses;
+    yes('the queue\'s map takes the traced harnesses\' new entries (' + JSON.stringify(r.counts) + ')',
+        r.counts.traced === 3 && r.counts.carried === 2 && r.counts.always === 0 && h['test-b.js'].reads.indexOf('docs/b.md') >= 0 && h['test-e.js'].seconds === 2 && !h['test-d.js'].always);
+    yes('  and keeps the base entry, reads and seconds, of each one the change cannot reach',
+        JSON.stringify(h['test-a.ps1']) === JSON.stringify(base.harnesses['test-a.ps1']) && JSON.stringify(h['test-c.ps1']) === JSON.stringify(base.harnesses['test-c.ps1']));
+    yes('  named for this commit, from the base\'s, as a Windows map that saw the enumerations',
+        r.map.commit === now && r.map.from === was && r.map.platform === 'windows' && r.map.listings === 'enumerated' && r.map.format === 1 && Object.keys(h).length === 5);
+    const lost = A.compose(opts({ traced: here(['test-d.js', 'test-e.js']) }));
+    yes('  one the change reaches and this run did not trace always runs, saying why (' + (lost.map.harnesses['test-b.js'].always || '') + ')',
+        lost.counts.always === 1 && /not traced on cccccccc, and the change from the map of bbbbbbbb reaches it \(reads docs\/b\.md\)/.test(lost.map.harnesses['test-b.js'].always || '') && lost.map.harnesses['test-b.js'].seconds === 1);
+    let threw = '';
+    const forced = tree({ 'docs/b.md': 'o-new', '.gitattributes': 'o-new' });
+    try { A.compose(opts({ traced: here(['test-b.js']), headTree: forced })); } catch (e) { threw = e.message; }
+    yes('  a change that reaches the whole gate makes no map', /reaches the whole gate \(\.gitattributes/.test(threw));
+    threw = '';
+    try { A.compose(opts({ traced: here(['test-b.js']), base: null, baseTree: null })); } catch (e) { threw = e.message; }
+    yes('  nor do untraced harnesses with no base to carry from', /4 gate harnesses were not traced, and there is no Windows base map/.test(threw));
+    const all = A.compose(opts({ traced: here(gate5), base: null, baseTree: null }));
+    yes('  with every harness traced, no base is needed', all.counts.traced === 5 && !all.map.from && all.map.commit === now);
+    const linux = Object.assign({}, here(gate5)); delete linux.listings;
+    threw = '';
+    try { A.compose(opts({ traced: linux })); } catch (e) { threw = e.message; }
+    yes('  and traces that are not a Windows trace that saw the enumerations make none', /not a Windows trace that saw the enumerations/.test(threw));
+  } finally { fs12.rmSync(d12, { recursive: true, force: true }); }
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

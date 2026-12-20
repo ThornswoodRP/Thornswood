@@ -120,7 +120,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
     'static class T {\n' + words.join('\n') + '\n' +
     ' static void Say(string name, Check c) {\n' +
     '  var blocking = new List<Check>(); if (c.Blocks) blocking.Add(c);\n' +
-    '  Console.WriteLine(name + "=" + (c.Ok ? "ok" : "fail") + "|" + c.Detail + "|" + ReadyTitle(blocking));\n' +
+    '  Console.WriteLine(name + "=" + (c.Ok ? "ok" : "fail") + "|" + c.Detail + "|" + (c.Blocks ? ProblemWords(c) : ReadyTitle(blocking)));\n' +
     ' }\n' +
     ' static void Main() {\n' +
     '  Updater.ServerCollectionRevision = 12;\n' +

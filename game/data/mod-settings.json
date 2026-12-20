@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "about": [
+    "Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.",
+    "Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).",
+    "values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.",
+    "A setting not named here is the mod's own default.",
+    "After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."
+  ],
+  "values": {}
+}

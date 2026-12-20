@@ -17,7 +17,12 @@
        order they were asked, each ending 0;
     3. a caller that goes away while it waits has nothing run for it, and
        gate.log says so;
-    4. once the line is through, a ping says nothing runs.
+    4. once the line is through, a ping says nothing runs;
+    5. the read lane takes its callers in turn too: while a read holds it,
+       a ping and a verb that changes the box (every line comes to the read
+       lane first) each say they wait their turn, and for what, and both
+       are answered once the read ends, instead of being refused after
+       Gate.ps1's 20 seconds (13 Dec 2026).
 
   Windows only: the broker's pipes carry an access list of Windows
   accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
@@ -123,6 +128,7 @@ try {
         verbs = [ordered]@{
             Hold = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Note = [ordered]@{ script = 'scripts/t/Note.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
+            Peek = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); onlyReads = $true; params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
         }
     }
     New-Item -ItemType Directory -Path (Join-Path $work 'scripts\vps\gate'), (Join-Path $work 'scripts\t') -Force | Out-Null
@@ -165,10 +171,12 @@ try {
 
     # ---- 2. two verbs asked while it runs ------------------------------------
     [void](Start-Caller 'b' 'Note -Name b')
-    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn' } 40
+    # Every line comes to the read lane first, and it takes its callers in
+    # turn too, so a caller can say it waits there before it waits here.
+    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn: the gate runs' } 40
     Must 'the next caller is in line' $bWaits
     [void](Start-Caller 'c' 'Note -Name c')
-    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn' } 40
+    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn: the gate runs' } 40
     Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
     Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
     Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
@@ -177,7 +185,7 @@ try {
 
     # ---- 3. a caller that goes away while it waits ---------------------------
     [void](Start-Caller 'd' 'Note -Name d')
-    $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 40
+    $dWaits = Wait-Until { (Out-Of 'd') -match 'waits its turn: the gate runs [^\n]*, and 2 more wait before this one' } 40
     Must 'a third waits behind two' $dWaits
     Stop-MarkedProcess (Read-Text (Join-Path $scratch 'd.mark'))
     [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
@@ -190,10 +198,30 @@ try {
     foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
     Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
     Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
+    Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping
     Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
+
+    # ---- 5. a read holds the read lane ---------------------------------------
+    [void](Start-Caller 'r' 'Peek -Name r')
+    Must 'a read that holds the read lane runs' (Wait-Until { (Order) -contains 'r started' } 60)
+    [void](Start-Caller 'p' 'ping')
+    $pWaits = Wait-Until { (Out-Of 'p') -match 'waits its turn: the read lane runs' } 40
+    Yes 'a ping asked while it runs says it waits its turn, and for what' ($pWaits -and (Out-Of 'p') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
+    [void](Start-Caller 'e' 'Note -Name e')
+    $eWaits = Wait-Until { (Out-Of 'e') -match 'waits its turn: the read lane runs' } 40
+    Yes '  and so does a verb that changes the box, one more waiting before it' ($eWaits -and (Out-Of 'e') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [^)]+\), and 1 more wait before this one$')
+    # Past Gate.ps1's 20 seconds to connect: before 13 Dec both were refused here.
+    Start-Sleep -Seconds 22
+    Yes '  and neither is refused while it waits' ($null -eq (Code-Of 'p') -and $null -eq (Code-Of 'e') -and (Out-Of 'p') -notmatch '@REFUSED' -and (Out-Of 'e') -notmatch '@REFUSED')
+    [IO.File]::WriteAllText((Join-Path $seen 'r.go'), 'go')
+    $readThrough = Wait-Until { $null -ne (Code-Of 'r') -and $null -ne (Code-Of 'p') -and $null -ne (Code-Of 'e') } 90
+    Yes 'once the read ends, the ping and the verb are answered in turn' $readThrough
+    Yes '  the read ends 0' ((Code-Of 'r') -eq 0 -and (Out-Of 'r') -match '(?m)^\| ran r$')
+    Yes '  the ping says the gate is ready, after its turn came' ((Code-Of 'p') -eq 0 -and (Out-Of 'p') -match '(?s)\| its turn has come.*\| GATE READY')
+    Yes '  and the verb runs on the other lane and ends 0' ((Code-Of 'e') -eq 0 -and (Out-Of 'e') -match '(?m)^\| ran e$' -and ((@(Order) -join ',') -match 'r started,e started$'))
 }
 catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
@@ -204,7 +232,7 @@ finally {
     # Each caller's exit code with what it printed. One that printed no @END
     # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
     # Gate.ps1 always says how it ended unless its process is ended.
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

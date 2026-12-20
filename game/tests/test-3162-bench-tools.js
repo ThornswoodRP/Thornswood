@@ -120,8 +120,14 @@ function person(prof, half, rank) {
       }));
   const owners = {};
   Object.keys(RECIPES).forEach(function (k) { if (RECIPES[k].owner) { owners[RECIPES[k].owner.toLowerCase()] = true; } });
-  yes('T2 every trade that owns a recipe row has a tool (' + Object.keys(owners).sort().join(', ') + ')',
-      Object.keys(owners).length > 0 && Object.keys(owners).every(function (o) { return !!TOOLS[o]; }));
+  // Patrick, 15 Dec 2026: the Mage needs no tool. NO_TOOL_TRADES names it in
+  // the gamemode, and no other trade may join it here unasked.
+  const noToolSrc = slice(gm, 'const NO_TOOL_TRADES = ', ';');
+  const NO_TOOL = noToolSrc ? new Function('return ' + noToolSrc.replace(/^const NO_TOOL_TRADES = /, '').replace(/;$/, ''))() : null;
+  yes('T2 the trades that need no tool are the Mage alone (Patrick, 15 Dec 2026)', JSON.stringify(NO_TOOL) === '["mage"]');
+  yes('T2 every other trade that owns a recipe row has a tool (' + Object.keys(owners).sort().join(', ') + ')',
+      !!NO_TOOL && Object.keys(owners).length > 0 && Object.keys(owners).every(function (o) { return !!TOOLS[o] || NO_TOOL.indexOf(o) !== -1; }));
+  yes('T2 and TOOLS has no entry for the Mage, so benchToolKey asks none of its rows for one', !TOOLS.mage);
   yes('T3 the hammer and the ladle are Skyrim\'s own, BlacksmithHammer01 and WoodenLadle01',
       TOOLS.smith.give === '5cae1:Skyrim.esm' && TOOLS.cook.give === '319e5:Skyrim.esm');
   // Thornswood-Content.esp's own: the form id Add-ContentRecords.py gives a

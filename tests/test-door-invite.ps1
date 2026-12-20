@@ -47,14 +47,14 @@ function Done {
 $doorSrc = [IO.File]::ReadAllText($DoorPath)
 
 # ---- Explain asks the question and opens the invite on Yes -------------------
-$at = $doorSrc.IndexOf('public static void Explain(')
+$at = $doorSrc.IndexOf('public static async void Explain(')
 Yes 'Door.cs has Explain' ($at -ge 0)
 if ($at -lt 0) { Done }
 $explain = $doorSrc.Substring($at, $doorSrc.IndexOf('public static string InviteQuestion(') - $at)
 Yes 'Explain asks InviteQuestion whether it can offer the Discord' ($explain -match 'string ask = InviteQuestion\(st\);\s*if \(ask != null\)')
 Yes 'the question goes on the end of the site''s message' ($explain.Contains('body += "\n\n" + ask;'))
-Yes 'as a Yes and No box' ($explain -match '(?s)if \(ask != null\).{0,200}if \(Ask\.YesNo\(body, ')
-Yes 'and Yes opens the invite the site sent' ($explain -match '(?s)if \(Ask\.YesNo\(body, [^\n]*\)\)\s*\{.{0,300}ProcessStartInfo\(st\.Invite\).{0,200}Process\.Start\(psi\)')
+Yes 'as a Yes and No box' ($explain -match '(?s)if \(ask != null\).{0,200}if \(await Ask\.YesNoAsync\(body, ')
+Yes 'and Yes opens the invite the site sent' ($explain -match '(?s)if \(await Ask\.YesNoAsync\(body, [^\n]*\)\)\s*\{.{0,300}ProcessStartInfo\(st\.Invite\).{0,200}Process\.Start\(psi\)')
 Yes 'Explain no longer offers the invite for guild alone' (-not $explain.Contains('st.Why == "guild" && st.Invite'))
 
 # ---- the site sends the invite with 'role' -----------------------------------

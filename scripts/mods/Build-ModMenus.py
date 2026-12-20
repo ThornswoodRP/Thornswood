@@ -59,8 +59,11 @@ do nothing on Thornswood and two are worse than nothing: a character lives on
 the server, not in a save, so Quick Save and Save write a file nothing reads
 and Load leaves the world for a save the server never heard of; Help is
 Skyrim's own help, which the help panel (F7) replaced (#1633); Creations and
-Installed Content are the Creation Club, and Thornswood is Special Edition
-only. Settings, Mod Configuration, Controls and Quit stay. The page finds each
+Installed Content are the Creation Club's store, and Thornswood is Special
+Edition plus the four free Creation Club plugins every copy has. Mod
+Configuration went on 16 Dec 2026 (#9209): Patrick decided that nobody, staff
+included, opens or changes a mod's settings, and that the server sets them.
+Settings, Controls and Quit stay. The page finds each
 entry by its text (UpdateIndices), so an entry that is never put in has no
 index, and no press can reach its action. The game itself still asks for
 those entries: each time the journal opens, UpdateSystemButtons hands it
@@ -82,7 +85,7 @@ WHAT EACH EDIT IS
   AHZHudInfo.swf  "showValueToWeight = showValueToWeightValue >= 1" reads false
                   in place of the setting, so it is always false. Same length.
   quest_journal   onLoad jumps over the three pushes of Quick Save, Save and
-                  Load, and over the push of Help, where each block's first
+                  Load, and over the pushes of Mod Configuration and Help, where each block's first
                   push was; SetShowMod stores false in place of what the game
                   says, so Creations is never put in; startPage jumps over the
                   block that puts in Installed Content. Same length, and every
@@ -344,7 +347,7 @@ def jump(n):
     return bytes.fromhex('990200') + struct.pack('<h', n)
 
 
-QUICKSAVE, SAVE, LOAD, HELP = '0841', '0844', '0845', '0849'
+QUICKSAVE, SAVE, LOAD, MOD_CONFIG, HELP = '0841', '0844', '0845', '0847', '0849'
 # Quick Save, Save and Load are three blocks in a row; the fourth push after
 # them is Settings ("$SETTINGS", constant 0x46).
 SAVES_BEFORE = bytes.fromhex(ENTRY % QUICKSAVE + ENTRY % SAVE + ENTRY % LOAD + '9602000840' '9602000846')
@@ -352,6 +355,11 @@ SAVES_AFTER = jump(3 * 51 - 5) + SAVES_BEFORE[5:]
 # Help, then Quit ("$QUIT", constant 0x4a).
 HELP_BEFORE = bytes.fromhex(ENTRY % HELP + '9602000840' '960200084a')
 HELP_AFTER = jump(51 - 5) + HELP_BEFORE[5:]
+# Mod Configuration ("$MOD CONFIGURATION", constant 0x47), then Controls
+# ("$CONTROLS", constant 0x48). Patrick, 16 Dec 2026: nobody, staff included,
+# opens or changes a mod's settings; the server sets them.
+MODCFG_BEFORE = bytes.fromhex(ENTRY % MOD_CONFIG + '9602000840' '9602000848')
+MODCFG_AFTER = jump(51 - 5) + MODCFG_BEFORE[5:]
 
 # SetShowMod(bshow): Push register1, "_ShowModMenu", register2 (bshow);
 # SetMember. register2 becomes false, so _ShowModMenu is false whatever the
@@ -389,25 +397,30 @@ def slot(index):
 
 
 OWN_OBJECT = bytes.fromhex('960500070000000043' '960500070000000017')
-IDX_QUICKSAVE, IDX_SAVE, IDX_LOAD, IDX_HELP, IDX_QUIT = 0x104, 0x105, 0x106, 0x10c, 0x10d
+IDX_QUICKSAVE, IDX_SAVE, IDX_LOAD, IDX_SETTINGS, IDX_MOD_CONFIG, IDX_CONTROLS, IDX_HELP, IDX_QUIT = 0x104, 0x105, 0x106, 0x109, 0x10a, 0x10b, 0x10c, 0x10d
 # [Quick Save, Save, Load]: their three slots, then Push 3; InitArray.
 GIVE_SAVES_BEFORE = slot(IDX_LOAD) + slot(IDX_SAVE) + slot(IDX_QUICKSAVE) + bytes.fromhex('9605000703000000' '42')
 GIVE_SAVES_AFTER = OWN_OBJECT * 3 + GIVE_SAVES_BEFORE[54:]
 # The push of the rest: Quit's slot, then Help's, which is the one that goes.
 GIVE_HELP_BEFORE = slot(IDX_QUIT) + slot(IDX_HELP)
 GIVE_HELP_AFTER = GIVE_HELP_BEFORE[:18] + OWN_OBJECT
+# Then Controls' slot, Mod Configuration's, which goes, and Settings'.
+GIVE_MODCFG_BEFORE = slot(IDX_CONTROLS) + slot(IDX_MOD_CONFIG) + slot(IDX_SETTINGS)
+GIVE_MODCFG_AFTER = GIVE_MODCFG_BEFORE[:18] + OWN_OBJECT + GIVE_MODCFG_BEFORE[36:]
 
 
 def edit_journal(plain):
     edits = []
     for before, after, what in ((SAVES_BEFORE, SAVES_AFTER, 'Quick Save, Save and Load'),
                                 (HELP_BEFORE, HELP_AFTER, 'Help'),
+                                (MODCFG_BEFORE, MODCFG_AFTER, 'Mod Configuration'),
                                 (MOD_BEFORE, MOD_AFTER, 'Creations'),
                                 (CONTENT_BEFORE, CONTENT_AFTER, 'Installed Content'),
                                 (GIVE_SAVES_BEFORE, GIVE_SAVES_AFTER, 'what SetSaveDisabled gets for Quick Save, Save and Load'),
-                                (GIVE_HELP_BEFORE, GIVE_HELP_AFTER, 'what SetSaveDisabled gets for Help')):
+                                (GIVE_HELP_BEFORE, GIVE_HELP_AFTER, 'what SetSaveDisabled gets for Help'),
+                                (GIVE_MODCFG_BEFORE, GIVE_MODCFG_AFTER, 'what SetSaveDisabled gets for Mod Configuration')):
         edits += edit_once(plain, before, after, 'SkyUI\'s journal, ' + what)
-    return edits, 'Quick Save, Save, Load, Help, Creations and Installed Content never put on the System page'
+    return edits, 'Quick Save, Save, Load, Mod Configuration, Help, Creations and Installed Content never put on the System page'
 
 
 # ------------------------------------------------------------------ RaceMenu
