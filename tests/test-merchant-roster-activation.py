@@ -22,14 +22,22 @@ class RosterActivationTests(unittest.TestCase):
         self.assertEqual(result, population.activate_guild(result))
         selected = [row for row in result['npcs'] if row['role'] == 'trader' and row['keep']]
         self.assertEqual(len(selected), 60)
-        self.assertEqual(len(result['merchantHistory']), 249)
+        roster = json.loads((ROOT / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
+        self.assertEqual(result['merchantHistory'], roster['history'])
+        # A townsperson the roster names for a trade (#9569) becomes a trader.
+        townspeople = {m['reference'] for m in roster['merchants']
+                       if next(r for r in before['npcs'] if r['ref'] == m['reference'])['role'] != 'trader'}
         self.assertEqual({(row['hold'], row['guildRole']) for row in selected},
                          {(hold, role) for hold in population.BOOK_HOLDS.values() for role in population.ROLES})
         for old, new in zip(before['npcs'], result['npcs']):
-            if old['role'] != 'trader':
+            if old['role'] != 'trader' and old['ref'] not in townspeople:
                 self.assertEqual(old, new)
-            for key in ('ref', 'base', 'pos', 'cell', 'world', 'leash', 'returnMinutes'):
+            for key in ('ref', 'base', 'pos', 'cell', 'world', 'leash'):
                 self.assertEqual(old[key], new[key])
+            if new['role'] == 'trader':
+                self.assertEqual(new['returnMinutes'], population.TRADER_RETURN_MINUTES)
+            else:
+                self.assertEqual(old['returnMinutes'], new['returnMinutes'])
         self.assertEqual(result['summary']['retainedByRole']['trader'], 60)
         self.assertEqual(sum(row['count'] for row in result['locations']), result['summary']['retained'])
 

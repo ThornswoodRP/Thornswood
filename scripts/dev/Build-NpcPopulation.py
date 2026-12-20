@@ -68,6 +68,9 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('giant-camp', 'LocTypeGiantCamp'), ('farm', 'LocTypeFarm'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
+# How long a trader's identity takes to return, whether the catalogue made
+# it a trader or the guild roster made a townsperson one (#9569).
+TRADER_RETURN_MINUTES = 360
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
          3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
 # (Location, room, placement). Bleak Falls Sanctum has a regular draugr
@@ -770,7 +773,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
         if r['role'] == 'trader':
-            minutes = 360
+            minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
             minutes = 240
         elif r['habitat'] == 'bandit-camp':
@@ -813,6 +816,11 @@ def activate_guild(payload):
     result = copy.deepcopy(payload)
     policy = json.loads((HERE.parent.parent / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
     result['merchantHistory'] = apply_roster(result['npcs'], policy)
+    # A townsperson the roster names for a trade was catalogued as a cut
+    # person, so it returns as a trader does once it is one.
+    for row in result['npcs']:
+        if row['role'] == 'trader':
+            row['returnMinutes'] = TRADER_RETURN_MINUTES
     result['merchantRoster'] = {'version': 1, 'worldMode': 'alpha'}
     kept = [row for row in result['npcs'] if row['keep']]
     counts = collections.Counter(row['role'] for row in kept)

@@ -15,15 +15,26 @@ def policy():
     return json.loads((ROOT / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
 
 
+# Skyrim's own named people of Morthal, Dawnstar, Winterhold and Falkreath
+# the roster names for a trade since the world additions left the collection
+# (#9569). The population cuts them as specially named; only the roster
+# makes them merchants.
+TOWNSPEOPLE = {'1aa65:Skyrim.esm', '1aa60:Skyrim.esm', '1aa6b:Skyrim.esm', '1a6bd:Skyrim.esm',
+               '1a6c8:Skyrim.esm', '1c190:Skyrim.esm', '19819:Skyrim.esm', '19820:Skyrim.esm'}
+
+
 def fixture():
     doc = policy()
     active = {row['reference']: row for row in doc['merchants']}
     rows = []
     for reference, base in doc['history']:
         assignment = active.get(reference)
-        rows.append({'ref': reference, 'base': base, 'role': 'trader', 'keep': True,
+        townsperson = reference in TOWNSPEOPLE
+        rows.append({'ref': reference, 'base': base, 'role': 'cut' if townsperson else 'trader',
+                     'keep': not townsperson,
                      'hold': assignment['hold'] if assignment else 'Whiterun',
-                     'name': 'Old personal name', 'reason': 'Vendor', 'pos': [1, 2, 3],
+                     'name': 'Old personal name',
+                     'reason': roster.TOWNSPERSON_REASON if townsperson else 'Vendor', 'pos': [1, 2, 3],
                      'leash': 512, 'returnMinutes': 360, 'cell': '100:Skyrim.esm', 'world': None})
     rows.append({'ref': '200:Skyrim.esm', 'base': '300:Skyrim.esm', 'role': 'animal',
                  'keep': True, 'name': 'Goat', 'pos': [4, 5, 6], 'returnMinutes': 20})
@@ -37,7 +48,7 @@ class MerchantRosterTests(unittest.TestCase):
         history = roster.apply_roster(rows, doc)
         self.assertEqual(history, doc['history'])
         self.assertEqual(sum(row['keep'] and row['role'] == 'trader' for row in rows), 60)
-        self.assertEqual(sum(not row['keep'] for row in rows), 189)
+        self.assertEqual(sum(not row['keep'] for row in rows), len(doc['history']) - 60)
         self.assertEqual(rows[-1], original[-1])
         self.assertEqual({(row['bookHold'], row['role']) for row in doc['merchants']},
                          {(hold, role) for hold in roster.BOOK_HOLDS for role in roster.ROLES})
@@ -83,6 +94,35 @@ class MerchantRosterTests(unittest.TestCase):
                 selected['keep'] = False
             else:
                 selected['role'] = 'animal'
+            before = copy.deepcopy(rows)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                roster.apply_roster(rows, doc)
+            self.assertEqual(rows, before)
+
+    def test_a_townsperson_holds_a_trade_only_as_a_named_person_of_its_hold(self):
+        rows, doc = fixture()
+        townspeople = [m for m in doc['merchants'] if m['reference'] in TOWNSPEOPLE]
+        self.assertEqual(len(townspeople), len(TOWNSPEOPLE),
+                         'the roster names townspeople where a town has too few vendors (#9569)')
+        roster.apply_roster(rows, doc)
+        for merchant in townspeople:
+            row = next(r for r in rows if r['ref'] == merchant['reference'])
+            self.assertTrue(row['keep'])
+            self.assertEqual(row['role'], 'trader')
+            self.assertEqual(row['guildRole'], merchant['role'])
+        # A cut person the roster names for no trade is no merchant, and one
+        # deleted, switched off or a corpse can never be one.
+        for change in ('switched off', 'a corpse', 'in the history but named for no trade'):
+            rows, doc = fixture()
+            merchant = next(m for m in doc['merchants'] if m['reference'] in TOWNSPEOPLE)
+            row = next(r for r in rows if r['ref'] == merchant['reference'])
+            if change == 'switched off':
+                row['reason'] = 'Deleted or initially switched off'
+            elif change == 'a corpse':
+                row['reason'] = 'Placed dead'
+            else:
+                rows.append(dict(row, ref='abc:Skyrim.esm'))
+                doc['history'].append(['abc:Skyrim.esm', row['base']])
             before = copy.deepcopy(rows)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 roster.apply_roster(rows, doc)
