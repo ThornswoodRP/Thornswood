@@ -8095,6 +8095,7 @@
                      text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
                      letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain),
                      position:boards[hold]&&boards[hold].pos,cell:boards[hold]&&boards[hold].cell,
+                     map:g.__thornswoodMapLocation&&boards[hold]?g.__thornswoodMapLocation(boards[hold].cell,boards[hold].pos):null,
                      active:active,waitUntil:active?0:waitUntil });
         }
       }

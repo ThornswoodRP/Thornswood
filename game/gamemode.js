@@ -32482,6 +32482,7 @@ module.exports = {
                      text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
                      letter: !!n.letter, haul: !!n.haul, parcel: !!n.parcel, wanted: !!(n.wanted && plain),
                      position:boards[hold]&&boards[hold].pos,cell:boards[hold]&&boards[hold].cell,
+                     map:g.__thornswoodMapLocation&&boards[hold]?g.__thornswoodMapLocation(boards[hold].cell,boards[hold].pos):null,
                      active:active,waitUntil:active?0:waitUntil });
         }
       }
@@ -53670,6 +53671,46 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     try { return String(mp.getDescFromId(Number(id) || 0) || ''); } catch (e) { return ''; }
   }
 
+  // A destination diagram reads only actual server-record coordinates. A
+  // verified exterior entrance is used for an indoor pin. Worlds measured
+  // by the wake-table builder to share Tamriel's coordinates use its map;
+  // other worlds keep their own frame. No arbitrary nearest capital.
+  var mapEntrances;
+  function mapLocation(cell,pos) {
+    if(typeof DATA==='undefined'||typeof WORLDSPACES==='undefined'||typeof cell!=='string'||
+      !Array.isArray(pos)||pos.length!==3||!pos.every(Number.isFinite))return null;
+    var point=pos.slice(),entrance='';
+    if(!WORLDSPACES.has(cell)) {
+      if(!mapEntrances){
+        mapEntrances={};
+        if(typeof BUILDING_BY_DOOR!=='undefined'&&typeof WAY_OUT!=='undefined')Object.keys(BUILDING_BY_DOOR).forEach(function(ref){
+          if(!WAY_OUT[ref]){var key=BUILDING_BY_DOOR[ref];(mapEntrances[key]||(mapEntrances[key]=[])).push(ref);}
+        });
+      }
+      var choices=(mapEntrances[cell]||[]).map(function(ref){
+        try{
+          var id=idOfDesc(ref),at=mp.get(id,'locationalData');
+          if(!id||descOf(id)!==ref||mp.get(id,'isDisabled')!==false||!at||!WORLDSPACES.has(at.cellOrWorldDesc)||
+             !Array.isArray(at.pos)||at.pos.length!==3||!at.pos.every(Number.isFinite))return null;
+          return {cell:at.cellOrWorldDesc,pos:at.pos};
+        }catch(error){return null; /* an unloaded reference is not a verified entrance */}
+      }).filter(Boolean);
+      if(!choices.length)return {world:cell,pos:point,name:typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[cell]||cell,landmarks:[],interior:true};
+      entrance=typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[cell]||'Exterior entrance';
+      cell=choices[0].cell;point=choices[0].pos.slice();
+    }
+    var separate=typeof ownWorldOf==='function'?ownWorldOf(cell):null,world=separate?cell:'3c:Skyrim.esm';
+    var marks=[];
+    if(separate)separate.forEach(function(row){
+      if(Array.isArray(row.door)&&row.door.length===2&&row.door.every(Number.isFinite))marks.push({name:String(typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[row.desc]||row.cell||row.kind||'Entrance'),pos:row.door.slice()});
+    });
+    else Object.keys(DATA.capitals||{}).forEach(function(key){var row=DATA.capitals[key];if(Array.isArray(row.pos)&&row.pos.length===2&&row.pos.every(Number.isFinite))marks.push({name:String(row.town||key),pos:row.pos.slice()});});
+    var name=world==='3c:Skyrim.esm'?'Skyrim':world.toLowerCase()==='800:dragonborn.esm'?'Solstheim':world;
+    return {world:world,pos:point,name:name,entrance:entrance,landmarks:marks.slice(0,80),interior:false};
+  }
+  g.__thornswoodMapLocation=mapLocation;
+
+
   // ------------------------------------------------------- the records --
   function fieldOf(rec, type) {
     var fields = (rec && rec.fields) || [];
@@ -74455,6 +74496,12 @@ module.exports = {
     rather than papered over: a page a friend shared last week is theirs to
     show you again when they are here.
   */
+  function shownJournalPin(pin){
+    if(!pin||typeof pin.cell!=='string'||!Array.isArray(pin.pos)||pin.pos.length!==3||!pin.pos.every(Number.isFinite))return null;
+    var value={cell:pin.cell,pos:pin.pos.slice()};
+    if(g.__thornswoodMapLocation)value.map=g.__thornswoodMapLocation(pin.cell,pin.pos);
+    return value;
+  }
   function sharedWithMe(actorId) {
     var mine = profileOf(actorId);
     var out = [], offices=journalOffices(mine);
@@ -74474,7 +74521,7 @@ module.exports = {
           if(access) {
             var row={id:page.id,title:access==='write'?'Write an entry':page.title};
             if(access!=='write')row.at=page.at;
-            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=page.pin;}
+            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=shownJournalPin(page.pin);}
             if(access!=='read')row.access=access;
             pages.push(row);
           }
@@ -74552,7 +74599,7 @@ module.exports = {
     var s = stateOf(actorId);
     var save = journalSaveState(actorId, false);
     return {
-      journals: s.journals,
+      journals: s.journals.map(function(book){return Object.assign({},book,{pages:book.pages.map(function(page){return page.pin?Object.assign({},page,{pin:shownJournalPin(page.pin)}):page;})});}),
       myLocation:whereIs(actorId),
       offices: journalOffices(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
@@ -90936,7 +90983,12 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           return distance(a)-distance(b)||0;
         });
       }
-      return targets[0]||null;
+      var nearest=targets[0]||null;
+      if(nearest&&deps.mapLocation){
+        var display=deps.mapLocation(nearest.cell,nearest.position);
+        if(display)nearest=Object.assign({},nearest,{map:display});
+      }
+      return nearest;
     }
     function activeView(actor){
       var held=questsOf(actor),others=othersOf(actor);
@@ -90956,7 +91008,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
-          position:marker&&marker.position,cell:marker&&marker.cell,
+          position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
           canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
       });
     }
@@ -91274,7 +91326,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         return candidates;
       }
       globalThis.__thornswoodQuests = createCustomQuests({
-        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,
+        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,mapLocation:(cell,pos)=>typeof globalThis.__thornswoodMapLocation==='function'?globalThis.__thornswoodMapLocation(cell,pos):null,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
           bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&
