@@ -47,7 +47,9 @@ function topFn(name) {
 // --------------------------------------------- every handler asks the check --
 const ASKS = /withinResourceReach\(actorId, ?refrId\)/;
 const HANDLERS = ['mineSalt', 'mineOre', 'chopWood', 'bless', 'farmActivate', 'fish', 'game',
-  'collectEgg', 'churn', 'hive', 'harvest', 'worldProduce', 'milk', 'loot'];
+  'collectEgg', 'churn', 'hive', 'harvest', 'worldProduce', 'milk', 'huntGate'];
+// huntGate is loot()'s checks since #9215, asked again by the carcass panel
+// when a step starts and when it ends.
 for (const name of HANDLERS) {
   const body = topFn(name);
   yes(name + '() asks withinResourceReach', !!body && ASKS.test(body));
