@@ -97,10 +97,14 @@ try {
     Put (Join-Path $repo 'scripts/mods/content-tables.json') ((@{ steps = $steps } | ConvertTo-Json -Depth 5) + "`n")
     Put (Join-Path $repo 'scripts/mods/Rows.js') @'
 const fs = require('fs');
-if (process.env.TEST_9629_FAIL) { console.error('Rows.js: the source has no rows'); process.exit(3); }
-const src = JSON.parse(fs.readFileSync('game/rows-source.json', 'utf8'));
-fs.mkdirSync('game/tables', { recursive: true });
-fs.writeFileSync('game/tables/ROWS.json', JSON.stringify(src.rows) + '\n');
+if (process.env.TEST_9629_FAIL) {
+  console.error('Rows.js: the source has no rows');
+  process.exitCode = 3;
+} else {
+  const src = JSON.parse(fs.readFileSync('game/rows-source.json', 'utf8'));
+  fs.mkdirSync('game/tables', { recursive: true });
+  fs.writeFileSync('game/tables/ROWS.json', JSON.stringify(src.rows) + '\n');
+}
 '@
     Put (Join-Path $repo 'scripts/mods/Fed.js') "require('fs').writeFileSync('ran-fed', 'yes');`n"
     Put (Join-Path $repo 'scripts/mods/Game.py') "raise SystemExit('the game step ran')`n"
