@@ -72,9 +72,19 @@
   function hex(id) { return (Number(id) >>> 0).toString(16); }
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 
-  function staffFile(name) {
-    if (typeof STAFF_DATA !== 'undefined' && own(STAFF_DATA, name)) { return JSON.parse(JSON.stringify(STAFF_DATA[name])); }
-    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^\uFEFF/, ''));
+  // Each staff file from STAFF_DATA, which the server's copy of the gamemode
+  // carries, and from game/data only for a harness that runs this block on
+  // its own (#2873). Written out per file, the shape test-2873 holds every
+  // staff file's reader to.
+  function petsFile() {
+    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['pets.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['pets.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pets.json'), 'utf8').replace(/^\uFEFF/, ''));
+  }
+  function tiersFile() {
+    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   }
 
   var DESC = /^[0-9a-f]{1,8}:[^:]+\.(esm|esp|esl)$/i;
@@ -132,7 +142,7 @@
 
   var table = null;
   try {
-    table = petTable(staffFile('pets.json'), staffFile('dungeon-tiers.json'));
+    table = petTable(petsFile(), tiersFile());
     table.refused.forEach(function (r) { plog('den', r.key, r.why + ', so it is not stood up'); });
   } catch (e) {
     plog('the pet table cannot be used (' + (e && e.message) + '), so no den is stood up and no pet comes out');
@@ -142,14 +152,26 @@
   function population() { return g.__thornswoodNpcPopulation || null; }
   function runtime() { return g.__thornswoodNpcRuntime || null; }
 
-  /* What the owner tamed, or null. */
+  /*
+    What the owner tamed, or null. Only this block writes the record, so it
+    is read from the character once and then kept here, for as long as the
+    character is in the world (the tick forgets it when they leave): a tick
+    every 2 s that asked the engine for every person's record and profile id
+    was 20 reads a second with 20 people, all of them for an answer that had
+    not changed.
+  */
+  var records = {};
+  var inWorld = {};
   function recordOf(actorId) {
+    if (own(records, actorId)) { return records[actorId]; }
     var r = null;
     try { r = mp.get(actorId, RECORD); } catch (e) { r = null; }
-    return r && typeof r === 'object' && table && own(table.kinds, r.kind) ? r : null;
+    r = r && typeof r === 'object' && table && own(table.kinds, r.kind) ? r : null;
+    records[actorId] = r;
+    return r;
   }
   function writeRecord(actorId, r) {
-    try { mp.set(actorId, RECORD, r); return true; } catch (e) {
+    try { mp.set(actorId, RECORD, r); records[actorId] = r; return true; } catch (e) {
       plog('could not write the pet of', hex(actorId) + ':', String(e && e.message || e));
       return false;
     }
@@ -310,12 +332,21 @@
     var here = {};
     for (var i = 0; i < online.length; i++) {
       var actorId = online[i] >>> 0;
-      var pid = 0;
-      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      if (pid <= 0) { continue; }
+      // A character is in the world once it has a profile, and keeps it.
+      if (!inWorld[actorId]) {
+        var pid = 0;
+        try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+        if (pid <= 0) { continue; }
+        inWorld[actorId] = true;
+      }
       here[actorId] = true;
       try { keepPet(actorId, now); } catch (e) { plog('keeping the pet of', hex(actorId), 'threw:', String(e && e.message || e)); }
     }
+    Object.keys(inWorld).forEach(function (actorId) {
+      if (here[actorId]) { return; }
+      delete inWorld[actorId];
+      delete records[actorId];
+    });
     Object.keys(state.pets).forEach(function (owner) {
       if (here[owner]) { return; }
       // Left the world, switched character, or was taken out: the pet goes with them.
