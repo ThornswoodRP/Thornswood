@@ -8,7 +8,7 @@ const folder = process.argv[2];
 assert.ok(folder, 'give the compiler fixture folder');
 const read = name => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
 const catalogue = read('doors.json');
-const tables = Object.fromEntries(['BUILDING_BY_DOOR', 'BUILDING_NAME', 'WAY_OUT']
+const tables = Object.fromEntries(['BUILDING_BY_DOOR', 'BUILDING_NAME', 'WAY_OUT', 'BUILDING_CODE']
   .map(name => [name, read(path.join('tables', name + '.json'))]));
 const candidates = Object.entries(catalogue.sites).filter(([, site]) => site.passageOnly);
 assert.ok(candidates.length > 0, 'the compiler must admit new sites');
@@ -54,6 +54,7 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false,
   };
   const box = vm.createContext({ console: { log() {} }, mp, idOf,
     BUILDING_BY_DOOR: sourceTables.BUILDING_BY_DOOR, BUILDING_NAME: sourceTables.BUILDING_NAME, WAY_OUT: sourceTables.WAY_OUT,
+    BUILDING_CODE: sourceTables.BUILDING_CODE,
     table: name => sourceTables[name] || {}, require: name => name === 'fs' ? fakeFs : require(name),
     notify() {}, say() {}, log() {}, guard: (name, fn) => fn,
     setInterval: () => 1, clearInterval() {}, BENCH_BY_BASE: {},
@@ -72,9 +73,16 @@ for (const [site] of candidates) {
   const { property, command, look, refs, idOf, a, b } = world(doors);
   look(a);
   assert.equal(refs.get(a).thornswoodDoorLine?.x, 'claim', site + ' offers a claim');
+  // #8931: the prompt says the place in words, and only the key's, mold's
+  // and deed's labels carry the code that keeps them apart.
+  const code = tables.BUILDING_CODE[site];
+  assert.ok(code, site + ' has a code of its own');
+  assert.equal(refs.get(a).thornswoodDoorLine?.n, tables.BUILDING_NAME[site], site + ' is offered by its name');
+  assert.ok(!refs.get(a).thornswoodDoorLine.n.includes(code), site + ' is offered without its code');
   command(a, '/claim');
   assert.equal(property.holderOf(site)?.by, 501, site + ' records the actual holder'); claims++;
-  assert.ok(refs.get(a).inventory.entries.some(e => String(e.name).startsWith('Deed to ')), 'hands over a deed');
+  assert.ok(refs.get(a).inventory.entries.some(e => String(e.name).startsWith('Deed to ' + tables.BUILDING_NAME[site] + ', site ' + code)),
+    'hands over a deed that carries the code');
   look(b); command(b, '/claim');
   assert.equal(property.holderOf(site)?.by, 501, site + ' refuses a second claimant'); refusals++;
   // Every leaf is a way through (WAY_OUT), so the site has no lock to turn

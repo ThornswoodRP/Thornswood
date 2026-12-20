@@ -98,7 +98,8 @@
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
+                    'thornswood-dungeons.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -202,15 +203,15 @@
     the entry on the list says plainly that nothing should be optimised before
     that answer is known.
 
-    What both servers share is this plugin. Nineteen handlers run on
-    sp.on('update'), which in skymp5-client is EVERY FRAME, and three of them
+    What both servers share is this plugin. Every handler it puts on
+    sp.on('update') runs EVERY FRAME in skymp5-client, and three of them
     used to do real work every frame before they were given a heartbeat: the
     swing, the skills panel and the door locks, the last of those only on
     23 September.
 
     So the frame is measured rather than guessed at. Every handler already
     goes through guard(), so this is the one place that can time all of them
-    without touching nineteen bodies. Two Date.now() calls per handler per
+    without touching each handler's body. Two Date.now() calls per handler per
     frame is a rounding error against what the handlers themselves do, and the
     report is one line every thirty seconds naming the five that cost the most.
 
@@ -516,9 +517,32 @@
     };
   }
 
+  /*
+    A whole number out of Thornswood.ini, read the one way every reader of the
+    file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+    thornswood-emotes.js and thornswood-mark.js carry this function word for
+    word, IniNumber in launcher\app\Keys.cs is the same rule, and
+    tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+    The line is the first one outside a ; or # comment whose name is key, A to
+    Z in any case, which is the line the Settings panel rewrites (iniWith in
+    the front). Its value is a whole number, a minus sign and up to nine
+    digits, with or without a ; or # comment after it. A line that does not
+    read that way, or no line, gives the fallback. 0 and -1 are kept as
+    written: no key has either code, so a key set to one is not bound.
+  */
   function iniNumber(text, key, fallback) {
-    const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? (Number(m[1]) || fallback) : fallback;
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+    const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+    const name = low(String(key));
+    for (let n = 0; n < lines.length; n++) {
+      const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+      if (t[0] === ';' || t[0] === '#') { continue; }
+      const at = t.indexOf('=');
+      if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+      const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+      return m ? Number(m[1]) : fallback;
+    }
+    return fallback;
   }
 
   let ini = readText(INI);
@@ -539,13 +563,12 @@
     are drawn, from the Settings panel in the game (ChatFade and NeedsBars in
     Thornswood.ini, #3126). Both go to the page in window.THORNSWOOD, which is
     where the chat and the bars live, at load and again whenever the panel
-    changes one (chatSettingsToPage). Not iniNumber, because 0 is a real
-    answer here: it is the chat staying up for good, and iniNumber turns 0
-    into its fallback. Anything that is not one of the panel's choices is ten.
+    changes one (chatSettingsToPage). 0 is a real answer here: it is the
+    chat staying up for good, and iniNumber keeps it. Anything that is not
+    one of the panel's choices is ten.
   */
   function chatFadeOf(text) {
-    const m = text.match(/^\s*ChatFade\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 10;
+    const v = iniNumber(text, 'ChatFade', 10);
     return CHAT_FADE_CHOICES.indexOf(v) >= 0 ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
@@ -562,8 +585,7 @@
   */
   const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
   function textSizeOf(text) {
-    const m = text.match(/^\s*TextSize\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 100;
+    const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
   }
   let TEXT_SIZE = textSizeOf(ini);
@@ -1258,6 +1280,9 @@
     // First, so nothing that throws further down can leave it held.
     T.claimFocus('select', choiceUp());
 
+    if (globalThis.__thornswoodPreviewDeferredPick && !globalThis.__thornswoodSelectionBusy) {
+      const id = globalThis.__thornswoodPreviewDeferredPick; globalThis.__thornswoodPreviewDeferredPick = 0; menuChose(id);
+    }
     // The game refused to build the save for the pick (#1994): the choice comes back.
     if (loadRefused()) { return; }
 
@@ -1265,6 +1290,7 @@
     // client's wait open. Both are needed for as long as the choice is up and
     // neither can be left to the page alone: see menuWatch.
     if (choiceUp()) { menuWatch(now); }
+    if (choiceUp()) lineCapacityTick(now);
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
@@ -1431,6 +1457,7 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
+    if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -1619,6 +1646,24 @@
   let lineTokenAt = 0;
   let lineToldLauncher = false;
   let lineAskedAt = 0;
+  let lineCapacityAt = 0;
+  let lineCapacityBusy = false;
+  function lineCapacityTick(now) {
+    if (lineCapacityBusy && now - lineCapacityAt < 15000) return;
+    if (now - lineCapacityAt < 5000 || !lineClient()) return;
+    lineCapacityAt = now;
+    const askedAt = now;
+    lineCapacityBusy = true;
+    try {
+      lineHttp.get('/online.json', undefined, guard('line capacity', (res) => {
+        if (askedAt !== lineCapacityAt) return;
+        lineCapacityBusy = false;
+        let info = null;
+        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) { log('menu: invalid seat capacity response'); }
+        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){console.warn("seat capacity could not be displayed");}');
+      }));
+    } catch (e) { lineCapacityBusy = false; }
+  }
   /* How often the line asks the launcher for this character's token again
      while it has none. The launcher's fetch is a request over the network,
      and one that fails writes nothing, so the ask is repeated rather than
@@ -1672,7 +1717,7 @@
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
     catch (e) { log('menu: could not write the choice for the launcher:', e); }
-    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify({ id: id }) + ');}catch(e){}');
+    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify(Object.assign({ id: id }, o || {})) + ');}catch(e){}');
     if (o) {
       log('menu: the world is full (' + (Number(o.now) || 0) + ' in it, ' + (Number(o.max) || 0) +
           ' seats, ' + (Number(o.line) || 0) + ' waiting), so profile', id, 'waits at the menu for a place in line');
@@ -1823,6 +1868,9 @@
   let afkSaidAt = 0;
   let afkSince = false;       // input since the last "/afk active"
   let afkHere = false;        // in the world at the last sample
+  let afkBadgeAt = null;       // last timestamp handed to the browser
+  let afkBadgeSent = 0;
+  let afkBadgePageAt = 0;
   let afkGone = false;        // taken out, until the world is up again
   let afkOutAsked = '';       // afkOut wanted from outside update (the relay), done on the next one
   let sessionEndAsked = '';   // sessionEnded wanted from the relay (#1157), with the server's sentence
@@ -1877,12 +1925,30 @@
     T.claimFocus('afk', false);
   }
 
+  // The front owns the idle clock. The browser renders its timestamp locally,
+  // so a still character needs no per-frame bridge messages.
+  function afkBadge(since) {
+    const now = Date.now();
+    if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
+    if (!T.js('try{window.THORNSWOOD_AFK_IDLE=' + since + ';' +
+         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){console.warn("[thornswood AFK] Idle badge update failed", e);}')) { return; }
+    // A browser reload can lose both the page and its last timestamp. The
+    // idempotent injector checks for the script before adding it.
+    if (since > 0 && (!(afkBadgeAt > 0) || now - afkBadgePageAt >= 5000)) {
+      inject('thornswood-afk.js');
+      afkBadgePageAt = now;
+    }
+    afkBadgeAt = since;
+    afkBadgeSent = now;
+  }
+
   /* "I am still here" was pressed. */
   function afkStillHere() {
     if (!afkAskAt) { return; }
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
+    afkBadge(afkLastInput);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -1892,6 +1958,7 @@
   function afkOut(why) {
     if (afkGone) { return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     const name = myName();
     log('idle: ' + why + ', so out of the world to the character choice as profile', me, '(' + (name || 'no name') + ')');
@@ -1912,9 +1979,13 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    maneuverRows = [];
+    maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
-    T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
+    T.js('try{if(window.thornswoodShip){window.thornswoodShip.setJourney(null);}' +
+         'window.thornswoodCartJourney=null;if(window.thornswoodRide){window.thornswoodRide.setData({open:false,voyageEnded:true});}' +
+         'var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
          'var ids=["ts-select","ts-select-css","ts-thornswood-select-js"];' +
          'for(var i=0;i<ids.length;i++){var n=document.getElementById(ids[i]);if(n&&n.parentNode){n.parentNode.removeChild(n);}}' +
          'window.thornswoodSelect=undefined;window.THORNSWOOD_SELECT=undefined;}catch(e){}');
@@ -2016,6 +2087,7 @@
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up) { log('session: the server ended a session this game had already closed'); return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     log('session: the server ended it ("' + sentence + '"), so the connection is closed and the game goes ' +
         'to the character choice as profile', me + '; nothing connects again until a character is picked');
@@ -2056,6 +2128,7 @@
     const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('session: could not close the connection to the game server:', e); }
@@ -2099,6 +2172,7 @@
     }
     afkHere = here;
     if (!here || afkGone) {
+      afkBadge(0);
       if (afkAskAt) { afkClose(); }
       return;
     }
@@ -2115,6 +2189,7 @@
       afkLastInput = now;
       afkSince = true;
     }
+    afkBadge(afkLastInput);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -2206,6 +2281,7 @@
     log('change character: ' + SWITCH_WAIT_MS / 1000 + 's in place and out of combat, so out of the world ' +
         'to the character choice as profile', me, '(' + (name || 'no name') + ')');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('change character: could not close the connection to the game server:', e); }
@@ -2756,7 +2832,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
   };
 
   T.claimFocus = function (who, on) {
@@ -4080,86 +4156,6 @@
     say('could not hold combat during lockpicking: ' + e);
   }
   // End lockpicking combat guard.
-
-  // Skyrim's own skill experience (#8773).
-  /*
-    On every login, a few seconds after arriving, Skyrim showed a quest as
-    completed and then raised every one of its own skills by one level, one
-    notice after another for about a minute ("Light Armor increased to 21").
-    Thornswood has no use for those skills or their levels.
-
-    The client builds its save from the engine's template (assets/template.ess)
-    and swaps in the character's own player record: factions, name, race, face
-    and gender, and nothing else (LoadGame::ModifyPlayerFormNPC). Every skill
-    starts again from the race's value, 15 or 20, while the experience the
-    template's player had stored for each skill stays. The likely cause is
-    that this experience is past the threshold for the reset level, so the
-    game levels each skill up once. That is not measured yet: the lines below
-    measure it.
-
-    So once the save is loaded, each skill's stored experience goes to 0.
-    skymp5-client already turns off every way of gaining more (its
-    DisableSkillAdvanceService), so 0 is where it stays. What each skill held
-    is logged first, and the levels are logged again 10, 30 and 60 seconds
-    later. Those lines tell whether the game had already levelled a skill
-    before this ran.
-  */
-  const VANILLA_SKILLS = ['OneHanded', 'TwoHanded', 'Marksman', 'Block', 'Smithing', 'HeavyArmor',
-    'LightArmor', 'Pickpocket', 'Lockpicking', 'Sneak', 'Alchemy', 'Speechcraft', 'Alteration',
-    'Conjuration', 'Destruction', 'Illusion', 'Restoration', 'Enchanting'];
-  const VANILLA_SKILL_FIRST_ID = 6;   // OneHanded; the eighteen run on to 23
-  const VANILLA_SKILL_LOOKS = [10000, 30000, 60000];
-  let vanillaSkillLooks = [];
-  function vanillaSkillInfo(i) {
-    try { return sp.ActorValueInfo.getActorValueInfoByID(VANILLA_SKILL_FIRST_ID + i); } catch (e) { return null; }
-  }
-  // A value the game would not give is written as the error, in the line.
-  function vanillaSkillRead(fn) {
-    try { return fn(); } catch (e) { return '(' + e + ')'; }
-  }
-  function vanillaSkillLine(pc, withExperience) {
-    const parts = [];
-    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
-      const avi = vanillaSkillInfo(i);
-      if (!avi) { parts.push(VANILLA_SKILLS[i] + ' ?'); continue; }
-      const level = vanillaSkillRead(() => Math.round(Number(avi.getBaseValue(pc))));
-      if (!withExperience) { parts.push(VANILLA_SKILLS[i] + ' ' + level); continue; }
-      const xp = vanillaSkillRead(() => Number(avi.getSkillExperience()).toFixed(1));
-      const next = vanillaSkillRead(() => Number(avi.getExperienceForLevel(Number(level))).toFixed(1));
-      parts.push(VANILLA_SKILLS[i] + ' ' + level + ' (' + xp + ' of ' + next + ')');
-    }
-    return parts.join(', ');
-  }
-  sp.on('loadGame', guard('skill experience cleared', () => {
-    const pc = sp.Game.getPlayer();
-    if (!pc) { return; }
-    say('skills: at load, level (experience of what the next level takes): ' + vanillaSkillLine(pc, true));
-    let cleared = 0, failed = 0;
-    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
-      const avi = vanillaSkillInfo(i);
-      if (!avi) { failed++; continue; }
-      try {
-        if (Number(avi.getSkillExperience()) !== 0) { avi.setSkillExperience(0); cleared++; }
-      } catch (e) { failed++; }
-    }
-    say('skills: stored experience set to 0 on ' + cleared + ' of ' + VANILLA_SKILLS.length +
-      ' skills' + (failed ? ', ' + failed + ' could not be read or set' : ''));
-    const now = Date.now();
-    vanillaSkillLooks = VANILLA_SKILL_LOOKS.map((ms) => ({ at: now + ms, seconds: ms / 1000 }));
-  }));
-  sp.on('skillIncrease', guard('skill increase seen', (e) => {
-    const id = Number(e && e.actorValue);
-    const name = VANILLA_SKILLS[id - VANILLA_SKILL_FIRST_ID] || ('actor value ' + id);
-    say('skills: the game raised ' + name);
-  }));
-  sp.on('update', guard('skill levels after load', () => {
-    if (!vanillaSkillLooks.length || Date.now() < vanillaSkillLooks[0].at) { return; }
-    const look = vanillaSkillLooks.shift();
-    const pc = sp.Game.getPlayer();
-    if (!pc) { return; }
-    say('skills: ' + look.seconds + ' s after load: ' + vanillaSkillLine(pc, false));
-  }));
-  // End Skyrim's own skill experience.
 
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
@@ -6235,6 +6231,46 @@
   let lookingCamera = -1;  // the camera mode last recorded for that person
   let lookingSig = '';     // what the prompt says, so it is not redrawn per poll
 
+  // Each context action is independent of the panel and inventory keys.
+  const LOOK_ACTIONS = {
+    Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+  };
+  let lookActionsIni = null, lookActionsCache = null;
+  function lookActionState() {
+    if (lookActionsCache && lookActionsIni === ini) return lookActionsCache;
+    const defaults = Object.assign({}, LOOK_ACTIONS);
+    const legacy = {Trade:'TradeWithKey', Invite:'PartyKey', Friend:'FriendKey', Mute:'MuteThemKey',
+      Treat:'LockKey', Apprentice:'SkillsKey', Hair:'SkillsKey', Contract:'SkillsKey', Mold:'MoldKey', Sleep:'MoldKey'};
+    Object.keys(legacy).forEach(function(id){
+      const modifier = defaults[id] - defaults[id] % 1024;
+      defaults[id] = iniNumber(ini,legacy[id],defaults[id] % 1024) + modifier;
+    });
+    const keys = {}, visible = {};
+    Object.keys(LOOK_ACTIONS).forEach(function (id) {
+      keys[id] = iniNumber(ini, 'LookAction' + id, defaults[id]);
+      visible[id] = iniNumber(ini, 'LookShow' + id, 1) !== 0;
+    });
+    lookActionsIni = ini;
+    lookActionsCache = {keys:keys,visible:visible,defaults:defaults};
+    return lookActionsCache;
+  }
+  function actionChord(e) {
+    const held = function(code) {
+      try { return !!sp.Input.isKeyPressed(code); } catch (err) { return false; }
+    };
+    return e.code + (held(42)||held(54)?1024:0) + (held(29)||held(157)?2048:0) + (held(56)||held(184)?4096:0);
+  }
+  function lookMatches(id,e) {
+    return !!e && !e.isHeld && !e.isRepeating && lookActionState().keys[id] === actionChord(e);
+  }
+  function lookActionShown(id) { return lookActionState().visible[id]; }
+  function lookKey(id) {
+    const code = lookActionState().keys[id], base = code % 1024;
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') +
+      (base === 258 ? 'Middle mouse' : keyName(base));
+  }
+
   function nearList() {
     try {
       const w = globalThis.thornswoodNear;
@@ -6246,7 +6282,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.ct || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6258,7 +6294,9 @@
       is never asked to have a function for it, so an overlay from before this
       existed still draws it.
     */
-    const keyRow = function (key, what, on) {
+    const keyRow = function (id, what, on) {
+      if (!lookActionShown(id)) return '';
+      const key = escapeHtml(lookKey(id));
       return '<div style="margin-top:7px;white-space:nowrap">' +
              '<span style="display:inline-block;min-width:34px;text-align:center;' +
              'border:2px solid rgba(217,171,82,.75);border-radius:6px;padding:2px 7px;' +
@@ -6276,34 +6314,17 @@
       */
       (row.c ? '<div style="font-size:16px;font-style:italic;color:#c9b99a;margin-bottom:4px;' +
                'max-width:420px;white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
-      keyRow(FRIEND_NAME, row.f ? 'Remove friend' : 'Add friend', !!row.f) +
-      keyRow(TRADE_NAME, 'Trade', false) +
-      keyRow(MUTE_NAME, row.m ? 'Unmute' : 'Mute', !!row.m) +
-      keyRow(PARTY_NAME, row.y ? 'Party menu' : 'Ask to party', !!row.y) +
-      // Only for a holder looking at somebody inside a building they hold:
-      // the server's near list says so (#1603). See sleepPress.
-      (row.s ? keyRow(SLEEP_NAME, row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here',
-                      row.s === 2) : '') +
-      // Only while you carry a letter for them: the near list's d (#1595).
-      // See deliverPress.
-      (row.d ? keyRow(deliverName(), 'Hand over the letter', false) : '') +
-      // Only while you sneak within reach and E is not the letter's: rb, which
-      // the crosshair poll adds from the game (#8599). See robPress.
-      (row.rb && !row.d ? keyRow(deliverName(), 'Rob', false) : '') +
-      // Only for a Master looking at somebody they could take on: the
-      // server's near list says so, with the halves (#1634). See
-      // apprenticePress.
-      (Array.isArray(row.a) && row.a.length ? keyRow(APPRENTICE_NAME, 'Take on as apprentice', false) : '') +
-      // Only while you carry a hair dye, and the key is not Take on's: the
-      // near list's hd (#2675). See hairDyePress.
-      (row.hd && !(Array.isArray(row.a) && row.a.length) ? keyRow(HAIR_DYE_NAME, 'Dye their hair', false) : '') +
-      // K on anybody else writes a contract with them, or reads the one
-      // they wrote you: the near list's ct (#4561). See contractPress.
-      (!(Array.isArray(row.a) && row.a.length) && !row.hd
-        ? keyRow(CONTRACT_NAME, row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) : '') +
-      // Only while they have a wound somebody could tend: the near list's t
-      // (#1383). See treatPress.
-      (row.t ? keyRow(TREAT_NAME, 'Tend their wounds', false) : '');
+      keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
+      keyRow('Trade', 'Trade', false) +
+      keyRow('Mute', row.m ? 'Unmute' : 'Mute', !!row.m) +
+      keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
+      (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
+      (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
+      (row.rb ? keyRow('Rob', 'Rob', false) : '') +
+      (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
+      (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
+      keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
+      (row.t ? keyRow('Treat', 'Tend their wounds', false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6597,6 +6618,7 @@
   let lookingRob = false;
   // The person a Rob press asked for, activated in the next update.
   let robAsked = '';
+  globalThis.__thornswoodRobKeys = true;
 
   /*
     ROB (#8599). Patrick: robbery is called Rob, it is on this panel when you
@@ -6611,6 +6633,8 @@
   */
   const ROB_REACH = 256;
   function robReach(ref) {
+    const unlocks=globalThis.thornswoodPaidUnlocks;
+    if (unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
@@ -6630,7 +6654,7 @@
      the game here: the activation goes out in the next update. */
   function robPress(e) {
     if (!e || !lookingAt || !lookingRob) { return false; }
-    if (e.userEventName !== 'Activate') { return false; }
+    if (!lookMatches('Rob',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     robAsked = lookingAt;
@@ -6651,7 +6675,13 @@
     } catch (e) { hex = ''; }
     if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
-      ref.activate(sp.Game.getPlayer(), false);
+      const request = globalThis.__thornswoodRequestRobbery;
+      if (typeof request === 'function') {
+        if (!request(ref.getFormID() >>> 0)) return;
+      } else {
+        // An older engine can still perform the explicit action by activation.
+        ref.activate(sp.Game.getPlayer(), false);
+      }
       say('rob on ' + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
@@ -6717,7 +6747,7 @@
   */
   function deliverPress(e) {
     if (!e || !lookingAt) { return false; }
-    if (DELIVER_KEY ? e.code !== DELIVER_KEY : e.userEventName !== 'Activate') { return false; }
+    if (!lookMatches('Letter',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
@@ -6800,7 +6830,7 @@
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    if (!row || (Array.isArray(row.a) && row.a.length) || row.hd) { return false; }
+    if (!row) { return false; }
     const who = { id: lookingAt, name: String(row.n || '') };
     T.js('try{if(window.thornswoodSkills&&window.thornswoodSkills.contractWith){' +
          'window.thornswoodSkills.contractWith(' + JSON.stringify(who) + ');}}catch(e){}');
@@ -7016,6 +7046,7 @@
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
+    on = !!on && lookActionShown('Mold');
     if (on === moldShown) { return; }
     if (!on) {
       if (T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){}')) {
@@ -7026,7 +7057,7 @@
     const html =
       '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
       'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -7924,6 +7955,100 @@
     each time the inventory opens, so a building you just claimed shows the
     line on the next open.
   */
+  // The browser owns its controls. Native camera/scene calls run only in
+  // the update context; a stale page cannot renew or replace the lease.
+  let designer = null;
+  let designerEnd = '';
+  let designerPreview = null;
+  let designerPreviewInFlight = false;
+  function designerPage(method, args) {
+    T.js('if(window.thornswoodFurniture){window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}');
+  }
+  function stopDesigner(token) {
+    if (!designer || (token && token !== designer.token)) return;
+    designerEnd = designer.token;
+    designer = null;
+    designerPreview = null;
+  }
+  function designerMessage(what) {
+    const m = /^furniture:(cameraStart|cameraEnd|cameraInput|preview) (.+)$/.exec(what);
+    if (!m) return false;
+    let d;
+    try { d = JSON.parse(m[2]); } catch(e) { return true; }
+    if (!d || typeof d.token!=='string' || !/^room-[0-9]+$/.test(d.token)) return true;
+    if (m[1]==='cameraStart') {
+      if (!claims.furniture || designer) return true;
+      designer={token:d.token, cell:cellNow(), yaw:(Number(d.facing)||0)*Math.PI/180,pitch:.2,offset:[0,0,100],keys:[],live:false,last:Date.now(),markerAt:0};
+      return true;
+    }
+    if (!designer || designer.token!==d.token) return true;
+    if (m[1]==='cameraEnd') stopDesigner(d.token);
+    else if (m[1]==='cameraInput') {
+      designer.yaw=(designer.yaw+(Math.max(-300,Math.min(300,Number(d.dx)||0))*.004)+Math.PI*2)%(Math.PI*2);
+      designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
+      designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
+      designer.last=Date.now();
+      // A living, focused room editor may take longer than the stuck-focus cap.
+      if(claims.furniture && designer.live) claimedAt.furniture=designer.last;
+    } else if (m[1]==='preview') {
+      if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
+    }
+    return true;
+  }
+  function designerBase(desc) {
+    const m=/^([0-9a-f]+):([^:]+)$/i.exec(desc);
+    if(!m)return 0;
+    const form=sp.Game.getFormFromFile(parseInt(m[1],16),m[2]);
+    return form ? form.getFormID()>>>0 : 0;
+  }
+  sp.on('update', guard('furniture designer camera', () => {
+    if (designerEnd) {
+      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) { log('designer camera close:', e); }
+      designerEnd='';
+    }
+    const d=designer;
+    if(!d)return;
+    if(!claims.furniture||cellNow()!==d.cell||Date.now()-d.last>1500||!T.ready) { stopDesigner(); designerPage('close',[]); return; }
+    if (typeof sp.setExperimentalRoomCamera!=='function' || typeof sp.updateRoomPreview!=='function') {
+      designerPage('preview',[{token:d.token,status:'unavailable'}]); stopDesigner();return;
+    }
+    const forward=(d.keys.includes('w')?1:0)-(d.keys.includes('s')?1:0), side=(d.keys.includes('d')?1:0)-(d.keys.includes('a')?1:0);
+    d.offset[0]+=Math.sin(d.yaw)*forward*6+Math.cos(d.yaw)*side*6;
+    d.offset[1]+=Math.cos(d.yaw)*forward*6-Math.sin(d.yaw)*side*6;
+    const length=Math.hypot(...d.offset);if(length>3900)d.offset=d.offset.map(n=>n*3900/length);
+    const result=sp.setExperimentalRoomCamera(d.token,d.live?'frame':'begin',...d.offset,d.yaw,d.pitch);
+    if (result!=='live') { designerPage('preview',[{token:d.token,status:'unavailable'}]);stopDesigner();return; }
+    d.live=true;
+    if (designerPreview && !designerPreviewInFlight) {
+      const req=designerPreview; designerPreview=null;
+      let base=0;
+      try { base=designerBase(req.base); } catch(e) { base=0; }
+      if(req.action!=='clear'&&!(req.action==='ray'&&!req.base)&&!base) {designerPage('preview',[{token:d.token,status:'model-unavailable'}]);return;}
+      designerPreviewInFlight=true;
+      const finish=value=>{ if(designer===d) { if(value.target) value.desc=mapDesc(value.target); designerPage('preview',[Object.assign({token:d.token,revision:req.revision},value)]); }designerPreviewInFlight=false;};
+      try {
+        sp.updateRoomPreview(d.token,req.action,base,req.screen[0],req.screen[1],req.pos,req.angle).then(value=>{
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid))value.position=value.position.map((n,i)=>i===2?n:Math.round(n/req.grid)*req.grid);
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid)&&!designerPreview){
+            designerPreview=Object.assign({},req,{action:'preview',pos:value.position});
+            designerPreviewInFlight=false;return;
+          }
+          finish(value);
+        },()=>finish({status:'unavailable'}));
+      } catch(e) {finish({status:'unavailable'});}
+    }
+    if(Date.now()-d.markerAt>=200) {
+      d.markerAt=Date.now();
+      const view=globalThis.thornswoodFurnitureView;
+      const pieces=view&&Array.isArray(view.placed)?view.placed.filter(p=>Array.isArray(p.pos)):[];
+      if(pieces.length) {
+        try {
+          const points=sp.worldPointToScreenPoint(...pieces.map(p=>[p.pos[0],p.pos[1],p.pos[2]+30]));
+          designerPage('markers',[d.token,points.map((p,i)=>({id:pieces[i].id,x:p[0],y:1-p[1],z:p[2]})).filter(p=>p.z>0&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)]);
+        }catch(e){ designerPage('markers',[d.token,[]]); }
+      } else designerPage('markers',[d.token,[]]);
+    }
+  }));
   const FURNITURE_CSS = REPAIR_CSS.replace('bottom:12%', 'bottom:22%');
   const PIECE_CSS = LOCK_CSS.replace('top:67%', 'top:72%');
   const FURNITURE_ASK_MS = 1500;
@@ -7934,6 +8059,28 @@
   let pieceAt = 0;
   let pieceSentFor = '';
   let pieceSentAt = 0;
+  let projectedRoom = -1;
+  let projectedOriginals = new Map();
+  function applyFurnitureOriginals(cell, view) {
+    if(cell!==projectedRoom) { projectedRoom=cell;projectedOriginals.clear(); }
+    if(!view||!Array.isArray(view.originals))return;
+    // The owner's replicated line contains only same-room approved static
+    // overrides. Check the local room and base again before any visual change.
+    const pc=sp.Game.getPlayer(), parent=pc&&pc.getParentCell();
+    if(!parent||mapDesc(parent.getFormID()).toLowerCase()!==String(view.b).toLowerCase())return;
+    view.originals.forEach(o=>{
+      if(!o||typeof o.desc!=='string'||typeof o.base!=='string')return;
+      const m=/^([0-9a-f]+):([^:]+)$/i.exec(o.desc); if(!m)return;
+      const ref=sp.ObjectReference.from(sp.Game.getFormFromFile(parseInt(m[1],16),m[2]));
+      if(!ref||!ref.getParentCell()||ref.getParentCell().getFormID()!==cell)return;
+      const base=ref.getBaseObject();if(!base||mapDesc(base.getFormID()).toLowerCase()!==o.base.toLowerCase())return;
+      const disabled=ref.isDisabled();
+      if(disabled===!!o.hidden){projectedOriginals.set(o.desc,!!o.hidden);return;}
+      if(projectedOriginals.get(o.desc)==='pending')return;
+      projectedOriginals.set(o.desc,'pending');
+      Promise.resolve(o.hidden?ref.disable(false):ref.enable(false)).then(()=>projectedOriginals.set(o.desc,!!o.hidden),()=>projectedOriginals.delete(o.desc));
+    });
+  }
 
   function furnitureLine() {
     let v = null;
@@ -8078,6 +8225,7 @@
     if (!T.ready) { pieceShown = ''; arrangeShown = false; return; }
     const cell = cellNow();
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
+    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) { log('designer original projection:',e); }
     if (inventoryOpen()) {
       const v = furnitureLine();
       drawArrangeLine(!!(v && v.a));
@@ -8398,6 +8546,140 @@
       if (gone && typeof gone.then === 'function') { gone.then(function () { }, function () { }); }
     } catch (e) { }
   }
+
+  /* Navigation lifecycle lifted out by game/tests/test-9285-destination.js */
+  // >>> quest destination: begin >>>
+  // Quest navigation lasts for the selected character; only its temporary
+  // local reference is removed on crossing a cell. Browser messages queue
+  // intent because the native map and Papyrus calls require the update tick.
+  let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  let questPending=null, questMapPending=null, questOwner=0, questPlaced=false, questFailed=false;
+  function removeQuestReference(){
+    if(questMarker){
+      try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    }
+    questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+  }
+  function clearQuestMarker(){
+    questBearing=null;questMapPending=null;removeQuestReference();
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+  }
+  function questWorld(){
+    const pc=sp.Game.getPlayer();
+    const w=pc&&pc.getWorldSpace();
+    const c=pc&&pc.getParentCell();
+    return mapDesc(w?w.getFormID():c?c.getFormID():0);
+  }
+  function questCoordinates(pos,count){
+    return Array.isArray(pos)&&pos.length===count&&pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7);
+  }
+  function questDesc(desc){return typeof desc==='string'&&/^[a-f0-9]{1,6}:[^:\r\n]{1,128}$/i.test(desc);}
+  function placeQuestMarker(raw){
+    if(raw==='clear'){questPending={owner:PROFILE,clear:true};return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){log('Could not read quest marker',e);return;}
+    if(!row||!questDesc(row.cell)||!questCoordinates(row.pos,3)||!(PROFILE>0))return;
+    let map=row.map;
+    if(!map||!questDesc(map.world)||!questCoordinates(map.pos,3))map=null;
+    if(map){
+      map={world:map.world,pos:map.pos,name:String(map.name||map.world).slice(0,100),
+        entrance:String(map.entrance||'').slice(0,100),interior:!!map.interior,
+        landmarks:(Array.isArray(map.landmarks)?map.landmarks:[]).filter(m=>m&&questCoordinates(m.pos,2)).slice(0,80)
+          .map(m=>({name:String(m.name||'Entrance').slice(0,100),pos:m.pos}))};
+    }
+    questPending={owner:PROFILE,cell:row.cell,pos:row.pos,title:String(row.title||'Quest').slice(0,80),
+      compass:!!row.compass,openMap:!!row.openMap,map:map};
+  }
+  function destinationDiagram(row){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.showDestinationMap('+JSON.stringify(row)+')');
+  }
+  function tickQuestMap(now){
+    const work=questMapPending;if(!work)return;
+    if(work.owner!==PROFILE){questMapPending=null;return;}
+    if(anyClaim()||sp.browser.isFocused()){
+      if(now>work.until+5000){questMapPending=null;note('Open the destination map again when the other menu is closed.');}
+      return;
+    }
+    const target=work.row.map;
+    if(work.fallback){
+      if(sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Close the map and reopen the destination.');}return;}
+      if(busyMenuOpenNow()){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      questMapPending=null;destinationDiagram(work.row);return;
+    }
+    if(!target||target.interior||typeof sp.centerWorldMap!=='function'||questWorld().toLowerCase()!==target.world.toLowerCase()){
+      work.fallback=true;work.until=now+2500;return;
+    }
+    if(!work.tapped){
+      if(busyMenuOpenNow()&&!sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      const split=target.world.indexOf(':'), form=sp.Game.getFormFromFile(parseInt(target.world.slice(0,split),16),target.world.slice(split+1));
+      const key=Number(sp.Input.getMappedKey('Map',0));
+      if(!form||!Number.isFinite(key)||key<0||key>=256){work.fallback=true;work.until=now+2500;return;}
+      work.worldId=form.getFormID();work.tapped=true;work.until=now+2500;
+      if(!sp.Ui.isMenuOpen('MapMenu'))sp.Input.tapKey(key);
+    }
+    const result=sp.centerWorldMap(work.worldId,target.pos[0],target.pos[1]);
+    if(result==='centered'){questMapPending=null;return;}
+    if(result!=='pending'||now>work.until){
+      work.fallback=true;work.until=now+2500;
+      if(sp.Ui.isMenuOpen('MapMenu'))sp.TESModPlatform.closeMenu('MapMenu');
+    }
+  }
+  function tickQuestMarker(){
+    const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
+    if(questOwner!==PROFILE){questOwner=PROFILE;clearQuestMarker();}
+    if(questPending){
+      const next=questPending;questPending=null;
+      if(next.owner===PROFILE){
+        clearQuestMarker();
+        if(!next.clear){questBearing=next;
+          if(next.openMap)questMapPending={owner:PROFILE,row:next,until:now+2500,tapped:false};
+          else note(next.compass?'Quest bearing set.':'Quest marker set.');
+        }
+      }
+    }
+    if(!questBearing)return;
+    const world=questWorld();
+    if(!world)return;
+    if(questMarker&&world!==questMarkerCell)removeQuestReference();
+    if(!questBearing.compass&&world===questBearing.cell&&!questMarker){
+      try{
+        const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+        if(pc&&base){
+          questMarker=pc.placeAtMe(base,1,false,false);
+          if(questMarker){
+            questMarkerCell=world;questMarker.setDisplayName(questBearing.title,true);
+            const placed=questMarker;
+            Promise.resolve(placed.setPosition(...questBearing.pos)).then(function(){
+              if(questMarker===placed&&questMarkerCell===world)questPlaced=true;
+            }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)questFailed=true;});
+          }
+        }
+      }catch(e){log('Could not create quest marker',e);removeQuestReference();}
+    }
+    if(questFailed)removeQuestReference();
+    if(questPlaced&&questMarker){questPlaced=false;try{questMarker.addToMap(false);}catch(e){log('Could not show quest marker',e);removeQuestReference();}}
+    tickQuestMap(now);
+    let label='';
+    if(!busyMenuOpen()&&!sp.browser.isFocused()){
+      if(world!==questBearing.cell){label=questBearing.title+' · '+(questBearing.map?questBearing.map.name:questBearing.cell);}
+      else{
+        const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+        const dz=questBearing.pos[2]-pc.getPositionZ();
+        const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+        const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+        label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+questBearing.title+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      }
+    }
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }
+  sp.on('loadGame',guard('quest marker load',()=>{
+    questBearing=null;questPending=null;questMapPending=null;questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
+  }));
+  sp.on('update',guard('quest marker release',tickQuestMarker));
+  // <<< quest destination: end <<<
 
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
@@ -9026,6 +9308,10 @@
     out of sp.storage once a frame in update. Each name refused is said once
     a down, and so is each other event the graph took while down, so the
     session logs say what a downed body did.
+
+    The block between the markers is lifted out by
+    game/tests/test-7705-down-way-out.js, which drives it against a fake
+    skyrimPlatform. Moving the markers moves the test.
   */
   const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
   let heldDown = false;
@@ -9463,6 +9749,162 @@
     */
   }));
 
+  // ------------------------------------------------------- the Esc menu --
+  /*
+    ESCAPE OPENS THE ESC MENU (the Server Mechanics package's admin panels;
+    Patrick, 14 Dec 2026: "A new Esc menu, as in the package", replacing the
+    K panel's Office page). thornswood-menu.js is the menu; this is how
+    Escape reaches it.
+
+    ONLY FOR SOMEBODY IT HAS A TAB FOR. The page says 'menu:has 1' when it
+    holds a tab (an office of a hold, or staff's) and 'menu:has 0' when not.
+    Everybody else's Escape is Skyrim's, untouched.
+
+    THE GAME NEVER SEES THAT ESCAPE. Escape goes down as the game's 'Pause',
+    which its menu opener turns into the Journal Menu's System page before
+    any plugin hears the key. So while the menu has a tab, Escape as 'Pause'
+    is on the client's list of keys the menu opener does not see
+    (setMenuOpenKeyBlocked, the fork's MenuOpenKeyBlocks, #1016), the same
+    list J is on, and never while one of the game's own menus is up
+    (KEYBOARD_MENUS): there Escape closes that menu as always.
+
+    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it,
+    and so does its Skyrim's menu button; either says so ('menu:escape',
+    'menu:skyrim'), and for ESC_PASS_MS after it the key is let go, so the
+    next Escape opens the System page (settings, quit) the game's own way.
+    The press that uses the pass ends it.
+
+    Not while a panel of ours holds the keyboard (it has Escape itself), the
+    cursor was handed over with F6, or the page has focus.
+
+    This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
+    which runs it against a pretend game. Moving the markers moves the test.
+  */
+  /* The portrait bridge is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> character portrait: begin >>>
+  // The browser asks only for its own authenticated Character tab. Native
+  // work happens in update, where game calls are available, and keeps a
+  // reversible camera lease. No network movement or actor rotation is sent.
+  let portraitProfile = 0;
+  let portraitAngle = Math.PI;
+  let portraitNative = false;
+  let portraitStatus = '';
+  function portraitPanel(profile, live) {
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
+  }
+  function stopPortrait() {
+    if (portraitProfile) portraitPanel(portraitProfile,false);
+    portraitProfile=0; portraitStatus='';
+  }
+  function portraitMessage(what) {
+    if (what==='menu:portrait close' || what==='menu:closed' || what==='bridge is up') {
+      stopPortrait(); return;
+    }
+    const bits=what.split(' ');
+    if(bits[0]!=='menu:portrait')return;
+    const profile=Number(bits[2]);
+    if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
+    if(bits[1]==='open' && bits.length===3) {
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;}
+    } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
+      const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    }
+  }
+  sp.on('browserMessage',guard('portrait message',(event)=>{
+    const args=event&&event.arguments;
+    if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
+  }));
+  sp.on('update',guard('portrait camera',()=>{
+    if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
+      !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
+      // menu:opened and the initial portrait open are delivered in one page turn;
+      // focus has a frame of latency. Wait until it is acquired before starting.
+      if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
+      else return;
+    }
+    if(typeof sp.setCharacterPortraitCamera!=='function'){
+      if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
+      return;
+    }
+    if(!portraitProfile){
+      if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
+      return;
+    }
+    if(portraitStatus==='unavailable')return;
+    let state;
+    try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
+    if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+  }));
+  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  sp.on('loadGame',guard('portrait after load',stopPortrait));
+  sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
+  // <<< character portrait: end <<<
+
+  /* The Esc menu block is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> esc menu: begin >>>
+  const ESC_PASS_MS = 5000;
+  let escMenuIn = false;     // the menu page said ready
+  let escMenuHas = false;    // and that it has a tab for this person
+  let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escKeyKept = null;
+  let escKeySaid = false;
+
+  function keepEscKey(on) {
+    if (escKeyKept === on) { return; }
+    escKeyKept = on;
+    try { sp.setMenuOpenKeyBlocked('Pause', ESC, on, KEYBOARD_MENUS); }
+    catch (err) {
+      if (!escKeySaid) { escKeySaid = true; say('Esc menu: the client could not keep Escape from the game: ' + err); }
+    }
+  }
+
+  sp.on('update', guard('esc menu key kept', () => {
+    keepEscKey(escMenuIn && escMenuHas && !!T.ready && Date.now() >= escPassUntil);
+  }));
+
+  sp.on('browserMessage', guard('esc menu', (event) => {
+    const a = event && event.arguments;
+    if (!a || a[0] !== 'thornswood-front') { return; }
+    const what = String(a[1] || '');
+    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
+    if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
+    if (what === 'menu:has 1' || what === 'menu:has 0') {
+      escMenuIn = true;
+      escMenuHas = what === 'menu:has 1';
+      log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
+      return;
+    }
+    if (what.indexOf('menu:tabs ') === 0) {
+      menuAvailableTabs = what.slice('menu:tabs '.length).split(',').filter(function (key) {
+        return MENU_TAB_KEYS.indexOf(key) >= 0;
+      });
+      return;
+    }
+    if (what === 'menu:settings') { settingsToPage(''); return; }
+    if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+  }));
+
+  // From the key handler, for Escape: true when it opened the menu.
+  function escMenuPress(e) {
+    if (!escMenuIn || !escMenuHas) { return false; }
+    if (e.userEventName && e.userEventName !== 'Pause') { return false; }
+    if (escPassUntil && Date.now() < escPassUntil) { escPassUntil = 0; return false; }
+    escPassUntil = 0;
+    if (anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    try { if (sp.browser.isFocused()) { return false; } } catch (err) { return false; }
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
+    return true;
+  }
+  // <<< esc menu: end <<<
+
   // ------------------------------------------------ J is our journal alone --
   /*
     J OPENS OUR JOURNAL AND NOTHING ELSE.
@@ -9720,181 +10162,6 @@
       journalShutAt = 0;
     } catch (err) { journalShutAt = 0; }
   }));
-
-  // ---------------------------------------------- mod settings menus (#488)
-  /*
-    WHAT A MOD SETTINGS MENU CHANGED, SENT TO THE SERVER TO KEEP.
-
-    A classic SkyUI menu keeps its choices in the save, and there is no save
-    here, so Apocalypse, AHZmoreHUD, atlas map markers, Skyrim Unbound and
-    chfshVariousActions started from their defaults every session (Atlas
-    leaves the collection with revision 6, #3649, and its menu is no longer
-    kept). What a menu writes into a GLOB record can be read from here and put
-    back, and those are the 78 below, out of scripts\mods\Audit-ModMenus.js -v: plugin,
-    editor id, and the id inside the plugin, which does not move when the load
-    order does. The gamemode keeps the same table (test-mod-settings.js checks
-    the two agree) and refuses any name that is not in it.
-
-    READ WHEN THE JOURNAL OPENS AND CLOSES, where the menus live, and once a
-    minute for the few a hotkey flips (AHZmoreHUD's widget toggle). Never per
-    frame: a read is 78 native calls. Only what moved since the last read is
-    sent, as /modset Name=value lines over the chat socket like /place, packed
-    under the 400 characters the voice service keeps of a line.
-
-    PUTTING THEM BACK IS THE SERVER'S: an updateOwner script on the
-    thornswoodModSettings property sets each global when the character comes
-    in. When that lands after the first read here, the next read sees the
-    restored values as moved and sends them back, which changes nothing.
-
-    Runtime ids are kept, never forms: a form does not outlive its frame (see
-    fireIdList).
-  */
-  const MOD_GLOBALS = {
-    'Apocalypse - Magic of Skyrim.esp': {
-      WB_Alteration_ThrummingStone_Global_Delay: 0xa6ec1,
-      WB_Alteration_TranasasReversal_Global_XP: 0x98ff9,
-      WB_Alteration_Undermine_Global_Mult: 0x98ffc, WB_Alteration_Undermine_Global_XP: 0x98ffb,
-      WB_Conjuration_AtronachMark_Global_XP: 0x3ba29,
-      WB_Conjuration_ConjureAvengingWraith_Global_Mult: 0x17aaf,
-      WB_Conjuration_ConjureDremoraAssassin_Global_Health: 0x1a60d,
-      WB_Conjuration_ConjureLich_Global_Cost: 0x1b649,
-      WB_Conjuration_ConjureLich_Global_Cost_DualCast: 0x1b64a,
-      WB_Destruction_ShockScythe_Global_Threshold: 0x24e48,
-      WB_Destruction_Shockbloom_Global_Percentage: 0x2283f,
-      WB_Destruction_Shockbloom_Global_XP: 0x3996f, WB_General_Global_XP: 0x43cef,
-      WB_Illusion_Counterspell_Global_Percentage: 0x207bd,
-      WB_Illusion_EmpathicAgony_Global_XP: 0x321bd, WB_Illusion_Global_AllowNNPC: 0x40bef,
-      WB_Illusion_HarrowingDirge_Global_Percentage: 0x20d36,
-      WB_Illusion_HarrowingDirge_Global_XP: 0x30c19, WB_Illusion_Lobotomize_Global_Mult2: 0x73b52,
-      WB_Illusion_Lobotomize_Global_XP: 0x71ad2, WB_Illusion_MagickaVoid_Global_XP: 0x71ad5,
-      WB_Illusion_MimicsCloak_Global_XP: 0x30c1f, WB_Illusion_PaleMoon_Global_Drain: 0x32c8f,
-      WB_Illusion_ScreamOfPain_Global_XP: 0x321b9,
-      WB_Restoration_Bloodseeker_Global_Mult: 0x71ad7,
-      WB_Restoration_Bloodseeker_Global_XP: 0x71ad6,
-      WB_Restoration_CullingRune_Global_Threshold: 0x3527a,
-      WB_Restoration_CullingRune_Global_XP: 0x35279,
-      WB_Restoration_FingerOfDeath_Global_Percentage: 0x1e196,
-      WB_Restoration_KingsHeart_Global_EnableCraftingSkills: 0xba90a,
-      WB_Restoration_WellingBlood_Global_Threshold: 0x1fcd4
-    },
-    'AHZmoreHUD.esp': {
-      AHZActivationMode: 0x145b4, AHZBottomWidgetRightAligned: 0x10513,
-      AHZBottomWidgetScale: 0x1b15b, AHZBottomWidgetXPercent: 0xdf5e,
-      AHZBottomWidgetYPercent: 0xdf5f, AHZDisplayDelay: 0x227b9, AHZEffectsWidgetStyle: 0x10fd9,
-      AHZEnemyLevelMax: 0x1e72a, AHZEnemyLevelMin: 0x1e72b, AHZHotKey: 0x145b3,
-      AHZHotkeyToggles: 0x16604, AHZIconSize: 0x25d94, AHZIngredientsWidgetStyle: 0x10fda,
-      AHZInventoryWidgetRightAligned: 0x10514, AHZInventoryWidgetScale: 0x1b15d,
-      AHZInventoryWidgetXPercent: 0xffaf, AHZInventoryWidgetYPercent: 0xffb0,
-      AHZShowBookSkill: 0x1507a, AHZShowBooksRead: 0x11aa1, AHZShowBottomWidget: 0x9963,
-      AHZShowBottomWidgetAlways: 0x242a2, AHZShowEffectsWidget: 0x10fdb,
-      AHZShowEnchantmentKnown: 0x1ec8d, AHZShowEnemyHealthStats: 0x24d6c,
-      AHZShowEnemyLevel: 0x1d1a5, AHZShowEnemyMagickaMeter: 0x24d68,
-      AHZShowEnemyMagickaStats: 0x24d6b, AHZShowEnemySoulLevel: 0x24805,
-      AHZShowEnemyStaminaMeter: 0x24d69, AHZShowEnemyStaminaStats: 0x24d6a,
-      AHZShowIngredientWidget: 0x22ed, AHZShowInventoryCount: 0xffae,
-      AHZShowInventoryCountWithZero: 0x25831, AHZShowTargetWeight: 0x155dd, AHZShowVW: 0x19112,
-      AHZShowWeightClass: 0x11aa2, AHZSideWidgetScale: 0x1b15c, AHZSideWidgetXPercent: 0xdf61,
-      AHZSideWidgetYPercent: 0xdf60, AHZToggleState: 0x14b17
-    },
-    'Skyrim Unbound.esp': {
-      DelayDragonLevel1: 0x1209c, DelayDragonLevel2: 0x1209d, DelayDragonMax: 0xfae4,
-      DelayDragonMin: 0xfae3, UnlockShouts: 0x1209b, WhiterunThanePrerequisite: 0xb8eb5e
-    },
-    'chfshVariousActions.esp': {
-      chfshVAMenuHotkey: 0x539c
-    }
-  };
-  const MOD_LINE = 380;          // the voice service keeps 400 characters of a line
-  const MOD_LINES_AT_ONCE = 8;   // tellServer holds 20 lines, so leave room
-  const MOD_AGAIN_MS = 5000;     // what did not fit goes this much later
-  const MOD_BEAT_MS = 60000;
-  let modIds = null;     // [name, runtime id], resolved once
-  let modSeen = null;    // name -> the value last read or sent
-  let modAgainAt = 0;
-  let modBeatAt = 0;
-
-  function modIdList() {
-    if (modIds) { return modIds; }
-    const out = [];
-    let total = 0;
-    for (const file in MOD_GLOBALS) {
-      if (!Object.prototype.hasOwnProperty.call(MOD_GLOBALS, file)) { continue; }
-      const rows = MOD_GLOBALS[file];
-      for (const name in rows) {
-        if (!Object.prototype.hasOwnProperty.call(rows, name)) { continue; }
-        total++;
-        try {
-          const form = sp.Form.from(sp.Game.getFormFromFile(rows[name], file));
-          const id = form ? form.getFormID() : 0;
-          if (id) { out.push([name, id]); }
-        } catch (e) { }
-      }
-    }
-    // Nothing at all means the data is not loaded yet: ask again next time.
-    if (!out.length) { return []; }
-    modIds = out;
-    log('mod settings: ' + out.length + ' of ' + total + ' globals found');
-    return modIds;
-  }
-
-  function modRead() {
-    const ids = modIdList();
-    if (!ids.length) { return null; }
-    const now = {};
-    for (let i = 0; i < ids.length; i++) {
-      try {
-        const gv = sp.GlobalVariable.from(sp.Game.getFormEx(ids[i][1]));
-        const v = gv ? gv.getValue() : NaN;
-        if (typeof v === 'number' && isFinite(v)) { now[ids[i][0]] = v; }
-      } catch (e) { }
-    }
-    return now;
-  }
-
-  function modCheck() {
-    const now = modRead();
-    if (!now) { return; }
-    // The first read is where things stand, not a change.
-    if (!modSeen) { modSeen = now; return; }
-    const moved = [];
-    for (const name in now) {
-      if (Object.prototype.hasOwnProperty.call(now, name) && modSeen[name] !== now[name]) { moved.push(name); }
-    }
-    if (!moved.length) { return; }
-    const lines = [];
-    let line = '/modset';
-    let took = 0;
-    for (let i = 0; i < moved.length; i++) {
-      const pair = moved[i] + '=' + String(now[moved[i]]);
-      if (line.length + 1 + pair.length > MOD_LINE) {
-        lines.push(line);
-        line = '/modset';
-        if (lines.length >= MOD_LINES_AT_ONCE) { break; }
-      }
-      line += ' ' + pair;
-      modSeen[moved[i]] = now[moved[i]];
-      took++;
-    }
-    if (line !== '/modset') { lines.push(line); }
-    for (let i = 0; i < lines.length; i++) { tellServer(lines[i]); }
-    if (took < moved.length) { modAgainAt = Date.now() + MOD_AGAIN_MS; }
-    log('mod settings: sent ' + took + ' of ' + moved.length + ' changed value(s) in ' + lines.length + ' line(s)');
-  }
-
-  sp.on('menuOpen', guard('mod settings open', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('menuClose', guard('mod settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('update', guard('mod settings beat', () => {
-    const t = Date.now();
-    if (modAgainAt && t >= modAgainAt) { modAgainAt = 0; modBeatAt = t; modCheck(); return; }
-    if (t - modBeatAt < MOD_BEAT_MS) { return; }
-    modBeatAt = t;
-    modCheck();
-  }));
-  // ---------------------------------------------- end mod settings menus
 
   // ---------------------------------------------- QuickLoot's own file (#4511)
   /*
@@ -10195,13 +10462,22 @@
     ['CFTO.esp', 0xaa09], ['CFTO.esp', 0xfb28], ['CFTO.esp', 0xfb24],
     ['CFTO.esp', 0x14c52], ['CFTO.esp', 0x2e1e6], ['CFTO.esp', 0x332f5],
     ['CFTO.esp', 0x332ed], ['CFTO.esp', 0x14c6e], ['CFTO.esp', 0x14c78],
-    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b]
+    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b],
+    ['Skyrim.esm', 0x13666], ['Skyrim.esm', 0x1403f], ['Skyrim.esm', 0x1367a],
+    ['Skyrim.esm', 0x13b69], ['Skyrim.esm', 0x13b77], ['Skyrim.esm', 0x1996c],
+    ['Skyrim.esm', 0x19a28], ['Skyrim.esm', 0x133af], ['Skyrim.esm', 0x350a7],
+    ['Skyrim.esm', 0x13475], ['Skyrim.esm', 0x136bb], ['Skyrim.esm', 0x136c3],
+    ['Skyrim.esm', 0x19c00], ['Skyrim.esm', 0x13627], ['Skyrim.esm', 0x14136],
+    ['Skyrim.esm', 0x13609], ['Dragonborn.esm', 0x18f15], ['Skyrim.esm', 0x1367c],
+    ['Skyrim.esm', 0x1364e]
   ];
   let rideDriverIds = null;
   let rideDriverNoneSaid = false;
 
   /*
-    THE RIDE PANEL WAITS FOR THE MOD'S CONVERSATION (#1635). The same E opens
+    THE RIDE PANEL REPLACES THE MOD'S CONVERSATION. Legacy views still wait;
+    a server-confirmed driver view closes that driver's vanilla Dialogue Menu.
+    The same E can open
     the carriage mod's own talk, the Dialogue Menu, and a panel that took the
     keyboard while that is up would leave the talk with no keys. So the
     panel is up only while no menu is. When the page says the server's view
@@ -10229,14 +10505,42 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideDriverServerId = 0;
+  let rideServerDriver = 0;
+  let rideResponseAt = 0;
+  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
+  // A kept placed NPC may be represented by a dynamic local actor. Use
+  // the verified press identity or the engine's extended remote reference.
+  function rideRef() {
+    if (!rideServerDriver) return sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+    const toServer = globalThis.thornswoodSocialServerId;
+    const toClient = globalThis.thornswoodSocialClientId;
+    const read = (id) => id ? sp.ObjectReference.from(sp.Game.getFormEx(id >>> 0)) : null;
+    const matches = (ref) => ref && typeof toServer === 'function' &&
+      (Number(toServer(ref.getFormID() >>> 0)) >>> 0) === rideServerDriver;
+    if (rideDriver && rideDriverServerId === rideServerDriver) {
+      const pressed = read(rideDriver);
+      if (matches(pressed)) return pressed;
+    }
+    const aim = sp.Game.getCurrentCrosshairRef();
+    if (matches(aim)) return aim;
+    if (typeof toClient === 'function' && rideServerDriver < 0xff000000) {
+      const adopted = read(toClient(rideServerDriver + 0x100000000));
+      if (matches(adopted)) return adopted;
+    }
+    const mapped = typeof toClient === 'function' ? read(toClient(rideServerDriver)) : null;
+    return matches(mapped) ? mapped : null;
+  }
+
   function rideInReach() {
-    if (!rideDriver) { return false; }
+    if (rideControl) return true;
+    if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc || !ref) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
       const dy = pc.getPositionY() - ref.getPositionY();
@@ -10253,11 +10557,28 @@
   function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
+      // The server's actor mapping can reach the client a frame after the view.
+      if (rideServerDriver && Date.now() - rideResponseAt < 1000) {
+        try { if (!rideRef()) return; } catch (err) { return; }
+      }
       rideState = '';
-      say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
+      say('the ride panel is not opened: driver ' + (rideServerDriver || rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
     const busy = busyMenuOpenNow('');
+    if (busy === 'Dialogue Menu' && rideServerDriver) {
+      // A server-confirmed ride replaces only that NPC's obsolete dialogue.
+      let target = null;
+      try { target = sp.Game.getDialogueTarget(); } catch (err) { return; }
+      if (!target) return;
+      const mapped = rideRef();
+      if (!mapped || target.getFormID() !== mapped.getFormID()) return;
+      if (rideWaitSaid !== busy) {
+        rideWaitSaid = busy;
+        try { sp.TESModPlatform.closeMenu(busy); } catch (err) { rideWaitSaid = ''; }
+      }
+      return;
+    }
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -10268,10 +10589,10 @@
 
   // How far the driver pressed is, for the line above: a distance, or why none.
   function rideApart() {
-    if (!rideDriver) { return 'no driver kept'; }
+    if (!rideDriver && !rideServerDriver) { return 'no driver kept'; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc) { return 'no character'; }
       if (!ref) { return 'he is not loaded'; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -10322,9 +10643,10 @@
 
   function driverPress(e) {
     if (!e || e.userEventName !== 'Activate') { return false; }
-    if (claims.chat || busyMenuOpen()) { return false; }
+    if (claims.chat || busyMenuOpenNow('Dialogue Menu')) { return false; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (err) { ref = null; }
+    if (!ref) { try { ref = sp.Game.getDialogueTarget(); } catch (err) { ref = null; } }
     if (!ref || !isRideDriverRef(ref)) { return false; }
     let hex = '';
     let localId = 0;
@@ -10335,7 +10657,10 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
+    rideControl = false;
+    rideServerDriver = 0;
     rideDriver = localId;
+    rideDriverServerId = parseInt(hex,16) >>> 0;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
     return true;
@@ -10453,13 +10778,36 @@
          'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
   }));
 
+  function lookActionPress(e) {
+    if (anyClaim() || !lookingAt) return false;
+    const near = nearList(), row = near && near[lookingAt];
+    if (!row) return false;
+    const opened = lookMatches('Invite',e) ? magicOnP.openedBy(e) : '';
+    if (busyMenuOpenNow(opened)) return false;
+    if (lookMatches('Letter',e) && deliverPress(e)) return true;
+    if (lookMatches('Rob',e) && robPress(e)) return true;
+    if (lookMatches('Trade',e)) return lookVerb('trade');
+    if (lookMatches('Friend',e)) return lookVerb('friend');
+    if (lookMatches('Mute',e)) return lookVerb('mute');
+    if (lookMatches('Invite',e)) {
+      if (!partyPress()) T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){console.error("Party action failed",e);}');
+      magicOnP.shutFor(e);
+      return true;
+    }
+    if (lookMatches('Sleep',e) && sleepPress()) return true;
+    if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Apprentice',e) && apprenticePress()) return true;
+    if (lookMatches('Hair',e) && hairDyePress()) return true;
+    return lookMatches('Contract',e) && contractPress();
+  }
+
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
     if (!e.isDown || e.isUp) return;
 
     // Skyrim's browser sends only left, right and middle mouse clicks.
-    if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
-      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
+    if ((e.code === 259 || e.code === 260) && (T.hasFocus('settings') || T.hasFocus('menu'))) {
+      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ',' + actionChord(e) + ');');
       return;
     }
 
@@ -10484,16 +10832,16 @@
 
     if (returnFromHallWalk(e)) return;
 
-    // E on somebody you carry a letter for hands it over (#1595), before the
-    // trader's E below takes any press on a person.
-    if (deliverPress(e)) return;
-    // E on a person while sneaking within reach robs them (#8599).
-    if (robPress(e)) return;
+    // Independent look actions take priority only when they apply to this target.
+    if (lookActionPress(e)) return;
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
+    // Escape in the world opens the Esc menu for somebody it has a tab for (escMenuPress).
+    if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
+    if (typeof menuTabKeyPress === 'function' && menuTabKeyPress(e)) return;
 
     /*
       The skills panel. Not while the chat has the keyboard, because the key
@@ -10515,16 +10863,12 @@
     // furniture. See furniturePress and arrangePress.
     if ((e.code === MOLD_KEY || e.code === LOCK_KEY) && furniturePress(e.code)) { return; }
     if (e.code === LOCK_KEY && arrangePress()) { return; }
-    if (e.code === MOLD_KEY && moldPress()) { return; }
-    // The same key on a person inside a building you hold. See SLEEP_KEY.
-    if (e.code === SLEEP_KEY && sleepPress()) { return; }
+    if (lookMatches('Mold',e) && moldPress()) { return; }
     // The same key in the inventory, with a repair kit in the pack (#1384).
     if (e.code === MOLD_KEY && repairPress()) { return; }
     // The same key at a forge with a stamped mold: the master key (#2254).
     if (e.code === MOLD_KEY && masterPress()) { return; }
     if (e.code === LOCK_KEY && lockPress()) { return; }
-    // The same key on a hurt person under the crosshair (#1383). See TREAT_KEY.
-    if (e.code === TREAT_KEY && treatPress()) { return; }
     // The trade key in the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
     if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }
     // The friend key in the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
@@ -10562,16 +10906,9 @@
         }
       }
     }
-    if (e.code === FRIEND_KEY) { lookVerb('friend'); return; }
-    if (e.code === TRADE_KEY) { lookVerb('trade'); return; }
-    if (e.code === MUTE_KEY) { lookVerb('mute'); return; }
     if (e.code === PARTY_KEY) {
-      // On somebody not in your party it asks them (#1629); otherwise it is
-      // the panel. While the panel holds the keyboard no buttonEvent comes,
-      // and the page closes itself on P (#1919).
-      if (T.hasFocus('party') || !partyPress()) {
-        T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
-      }
+      // Open the party panel when the separate invitation action did not consume the press.
+      T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
       // The game took this same press as its Quick Magic: shut that menu,
       // whichever of the two P did.
       magicOnP.shutFor(e);
@@ -10588,12 +10925,6 @@
     if (e.code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
     if (e.code === HELP_KEY) { helpKeyPressed(); return; }
 
-    // K on a person a Master could take on opens K on them (#1634).
-    if (e.code === APPRENTICE_KEY && apprenticePress()) { return; }
-    // K on a person while you carry a hair dye opens K's Hair dye on them (#2675).
-    if (e.code === HAIR_DYE_KEY && hairDyePress()) { return; }
-    // K on anybody else opens K's Contracts on them (#4561).
-    if (e.code === CONTRACT_KEY && contractPress()) { return; }
     if (e.code === SKILLS_KEY) {
       if (claims.chat) { return; }
       const busyNow = busyMenuOpen();
@@ -10704,10 +11035,10 @@
   sp.on('loadGame', guard('world load', () => {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    if (!here) { loadedOutOfWorld = Date.now(); }
+    if (!here && !globalThis.__thornswoodSelectionStage) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!relogAt) { return false; }
+    if (!relogAt || globalThis.__thornswoodSelectionStage) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) { return false; }
@@ -10735,6 +11066,7 @@
     // rebuilding it around every load screen. Loading a page into that is how
     // you get a wheel painted over the loading screen.
     if (phase === 0) {
+      if (globalThis.__thornswoodSelectionStage) return;
       let pc = null;
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       if (gameMenuOpen() || !pc) return;
@@ -11430,9 +11762,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -11443,12 +11774,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*
@@ -11593,6 +11925,8 @@
     }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
+    if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
+    if (what.indexOf('journal:map-pin ')===0) { placeQuestMarker(what.slice(16)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }
     if (what === 'board:opened') { T.claimFocus('board', true); return; }
@@ -11614,6 +11948,12 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
+    // opens the panel from the server's view; its buttons go to the server.
+    // The zone title on the same page never takes the keyboard.
+    if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
+    if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
+    if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -11632,6 +11972,7 @@
     if (what === 'maneuvers:opened') { T.claimFocus('maneuvers', true); return; }
     if (what === 'maneuvers:closed') { T.claimFocus('maneuvers', false); return; }
     if (what === 'maneuvers:ready') { log('the maneuver panel is in'); maneuversToPage(); return; }
+    if (what === 'maneuvers:refresh') { treeForwardInstall(); tellServer('/pick refresh'); return; }
     if (what === 'help:opened') { T.claimFocus('help', true); return; }
     if (what === 'help:closed') { T.claimFocus('help', false); return; }
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
@@ -11669,7 +12010,8 @@
     if (what === 'preserve:closed') { T.claimFocus('preserve', false); return; }
     if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
-    if (what === 'furniture:closed') { T.claimFocus('furniture', false); return; }
+    if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
+    if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
     if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }
@@ -11681,14 +12023,18 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants') {
-      say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
+    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
+    if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
+      rideControl = false;
+      rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
+      rideResponseAt = Date.now();
+      say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {
       T.claimFocus('ride', false);
-      if (rideState === 'up') { rideState = ''; }
+      if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
@@ -12145,7 +12491,7 @@
     back.
 
     The block between the markers is lifted out by
-    <scratchpad>\treeapplytest.js, which drives it against a fake
+    game/tests/test-1642-effects-restart.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
   // >>> tree apply: begin >>>
@@ -12159,6 +12505,70 @@
   /* lower case name -> { name, add, total }: what was added and what the base
      was left reading. See WHAT NATURAL IS above. */
   let treeMine = {};
+  // Server absolute bases are separate from the skill-tree / needs additions.
+  // A rule reset still carries the original record so it can remove a prior
+  // override, including zero regeneration, without undoing a filled node.
+  const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  const PLAYER_BASE_MOVEMENT = ['carryWeight', 'speedMult'];
+  let treeMovementDefaults = {};
+  let treeMovementRestore = {};
+  let treeBase = null;
+  let treeBaseSeen = null;
+  let treeBaseSig = '';
+  T.resetPlayerBase = function () {
+    treeBase = null;
+    treeBaseSeen = null;
+    treeBaseSig = '';
+    treeWant = null;
+    // The owner bootstrap replaces only the pools and their recovery. If
+    // the same native reference is still carrying our old movement value,
+    // remove it on the first safe update before applying the new rules.
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      const key = name.toLowerCase();
+      if (treeMine[key]) treeMovementRestore[key] = {
+        name, total: treeMine[key].total,
+        natural: typeof treeMovementDefaults[key] === 'number' ? treeMovementDefaults[key] : treeMine[key].natural
+      };
+    }
+    treeMovementDefaults = {};
+    treeMine = {};
+    treeSig = '';
+    treeDirty = Object.keys(treeMovementRestore).length > 0;
+  };
+  T.playerBaseBootstrapped = function () {
+    // CreateActor's native bases are applied after the owner property may
+    // already have been received. Use them as the new natural baseline.
+    for (const name of PLAYER_BASE_NAMES.concat(['healRateMult','magickaRateMult','staminaRateMult'])) {
+      delete treeMine[name.toLowerCase()];
+    }
+    treeDirty = true;
+  };
+  T.playerBase = function (values) {
+    if (values === treeBaseSeen || !values || !values.original || !values.value || !values.overrides) return;
+    treeBaseSeen = values;
+    const wanted = {};
+    for (const name of PLAYER_BASE_NAMES) {
+      const value = values.value[name];
+      const original = values.original[name];
+      if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
+      wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      // Older engines have no movement fields, so keep their existing tree
+      // behavior. A supported engine's null default means use the actual
+      // owner actor's unmodified game value instead of guessing a number.
+      if (!Object.prototype.hasOwnProperty.call(values.original, name)) continue;
+      const active = Object.prototype.hasOwnProperty.call(values.overrides, name);
+      const value = values.value[name];
+      if (active && (typeof value !== 'number' || !isFinite(value))) return;
+      wanted[name.toLowerCase()] = {name, value, original: values.original[name], active, localDefault: true};
+    }
+    const sig = JSON.stringify(wanted);
+    if (treeBaseSig === sig) return;
+    treeBase = wanted;
+    treeBaseSig = sig;
+    treeDirty = true;
+  };
 
   /*
     The wrapper the page runs. Idempotent: the flag it leaves means a second
@@ -12237,6 +12647,16 @@
 
   function treeApplyNow(pc) {
     const next = treeWant || {};
+    // A save/character may already have replaced the actor value. Only
+    // undo our exact old readback, and never touch a different local value.
+    for (const key in treeMovementRestore) {
+      const old = treeMovementRestore[key];
+      try {
+        const base = pc.getBaseActorValue(old.name);
+        if (Math.fround(base) === Math.fround(old.total)) pc.setActorValue(old.name, old.natural);
+      } catch (e) { log('tree: could not restore movement base', old.name, e); }
+    }
+    treeMovementRestore = {};
     const mine = {};
     const said = [];
     /* Every value this block last touched, so it can be taken back, and every
@@ -12244,10 +12664,15 @@
     const todo = {};
     for (const key in treeMine) { todo[key] = treeMine[key].name; }
     for (const k in next) { todo[k.toLowerCase()] = k; }
+    for (const key in treeBase || {}) {
+      if (treeBase[key].active || (treeMine[key] && treeMine[key].absolute)) todo[key] = treeBase[key].name;
+    }
 
     for (const key in todo) {
       const name = todo[key];
-      const add = Number(next[name] || 0) || 0;
+      const additionKey = Object.keys(next).find(k => k.toLowerCase() === key);
+      const add = Number(next[additionKey] || 0) || 0;
+      const absolute = treeBase && treeBase[key];
       const rec = treeMine[key];
       try {
         const base = Number(pc.getBaseActorValue(name));
@@ -12264,11 +12689,37 @@
            it is the float our total became, and the natural value is the one
            this record kept, not the readback less what we added. */
         const ours = rec && Math.fround(base) === Math.fround(rec.total);
-        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        const hasAbsolute = !!(absolute && absolute.active);
+        const hadAbsolute = !!(rec && rec.absolute);
+        if (absolute && absolute.localDefault) {
+          if (!ours || typeof treeMovementDefaults[key] !== 'number') {
+            treeMovementDefaults[key] = natural;
+          }
+          natural = hasAbsolute ? absolute.value : treeMovementDefaults[key];
+        } else if (hasAbsolute) natural = absolute.value;
+        else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
-        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
-        if (add) {
-          mine[key] = { name: name, add: add, total: want, natural: natural };
+        if (Math.fround(want) !== Math.fround(base)) {
+          const vital = key === 'health' || key === 'stamina' || key === 'magicka';
+          const ruleChanged = (hasAbsolute || hadAbsolute) && (!rec || natural !== rec.natural || hasAbsolute !== hadAbsolute);
+          const before = vital && ruleChanged ? pc.getActorValuePercentage(name) : NaN;
+          pc.setActorValue(name, want);
+          // Keep the fraction already left, including zero, when a staff rule
+          // changes the maximum. Gear and temporary modifiers remain intact.
+          if (isFinite(before) && before >= 0 && before <= 1 && !(key === 'health' && pc.isDead())) {
+            const after = pc.getActorValuePercentage(name);
+            const current = pc.getActorValue(name);
+            const maximum = after > 0 ? current / after : Math.max(want, 1);
+            const difference = (before - after) * maximum;
+            if (isFinite(difference) && Math.abs(difference) > 0.001) {
+              if (difference > 0) pc.restoreActorValue(name, difference);
+              else pc.damageActorValue(name, -difference);
+            }
+          }
+        }
+        if (add || hasAbsolute) {
+          mine[key] = { name: name, add: add, total: want, natural: natural, absolute: hasAbsolute };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -12582,9 +13033,12 @@
   */
   let maneuverRows = [];
 
+  let maneuverSeenAt = 0;
   function maneuversToPage() {
+    const elapsed = Math.max(0, Date.now() - maneuverSeenAt);
+    const rows = maneuverRows.map(r => Object.assign({}, r, { waitMs: Math.max(0, r.waitMs - elapsed), activeMs: Math.max(0, r.activeMs - elapsed) }));
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.setRows(' +
-         JSON.stringify(maneuverRows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
+         JSON.stringify(rows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
   }
 
   /* The whole panel view, as treeFromView takes it. Only v.panel.maneuvers
@@ -12600,12 +13054,15 @@
       const r = list[i];
       if (!r || typeof r.key !== 'string' || !/^[a-z]+$/.test(r.key)) { continue; }
       rows.push({ key: r.key, name: String(r.name || r.key), stamina: Number(r.stamina) || 0,
-                  cooldown: Number(r.cooldown) || 0, ready: !!r.ready });
-      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.seconds) || 0); }
+                  cooldown: Number(r.cooldown) || 0, seconds: Number(r.seconds) || 0, ready: !!r.ready,
+                  waitMs: Math.max(0, Number(r.waitMs) || 0), activeMs: Math.max(0, Number(r.activeMs) || 0),
+                  choices: Array.isArray(r.choices) ? r.choices : [] });
+      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.activeMs) / 1000 || Number(r.seconds) || 0); }
     }
     if (!list.some(function (r) { return r && r.key === 'plant'; })) { plantSeen(false, 0); }
     const was = JSON.stringify(maneuverRows);
     maneuverRows = rows;
+    maneuverSeenAt = Date.now();
     if (JSON.stringify(rows) !== was) { maneuversToPage(); }
   }
 
@@ -12678,6 +13135,8 @@
       note('You have no maneuvers. They are a warrior\'s, on the half you picked.');
       return;
     }
+    treeForwardInstall();
+    tellServer('/pick refresh');
     maneuversToPage();
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.open();}catch(e){}');
   }
@@ -12701,7 +13160,7 @@
     return {
       help: HELP_NAME, chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
       skills: keyName(SKILLS_KEY), party: PARTY_NAME, journal: keyName(JOURNAL_KEY),
-      friend: FRIEND_NAME, trade: TRADE_NAME, mute: MUTE_NAME, mold: MOLD_NAME,
+      friend: lookKey('Friend'), trade: lookKey('Trade'), mute: lookKey('Mute'), mold: lookKey('Mold'),
       lock: LOCK_NAME, maneuver: MANEUVER_NAME, talk: keyName(TALK_KEY),
       voiceMode: keyName(VOICE_MODE_KEY), wheel: keyName(WHEEL_KEY), activate: deliverName(),
       stop: keyName(STOP_KEY), voiceLock: keyName(VOICE_LOCK_KEY)
@@ -12869,12 +13328,52 @@
       const v = raw === null ? NaN : Math.round(Number(raw));
       out[row[0]] = isFinite(v) ? v : row[3];
     }
-    // SKSE Menu Framework names its key ("F4") rather than numbering it.
-    const menu = readText('Data/SKSE/Plugins/SKSEMenuFramework.ini');
-    if (menu) { out.menu = String(iniValue(menu, 'ToggleKey') || 'F4'); }
     return out;
   }
 
+  const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
+    'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
+    'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
+    'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
+  let menuAvailableTabs = [];
+  let menuBindingsCache = null, menuBindingsIni = null;
+  function menuLookSettings() {
+    return {
+      theme: iniNumber(ini,'MenuTheme',0), text: iniNumber(ini,'MenuTextSize',13),
+      opacity: iniNumber(ini,'MenuOpacity',100), corners: iniNumber(ini,'MenuCorners',8),
+      width: iniNumber(ini,'MenuWidth',1180)
+    };
+  }
+  function menuTabSetting(name) {
+    const hit = /^MenuTab_(.+)_([12])$/.exec(String(name || ''));
+    return hit && MENU_TAB_KEYS.indexOf(hit[1].replace(/_/g, '-')) >= 0 ? hit[1].replace(/_/g, '-') : '';
+  }
+  function menuTabIni(key, slot) { return 'MenuTab_' + key.replace(/-/g, '_') + '_' + slot; }
+  function menuTabBindings() {
+    if (menuBindingsCache && menuBindingsIni === ini) return menuBindingsCache;
+    const out = {};
+    MENU_TAB_KEYS.forEach(function (key) {
+      out[key] = [iniNumber(ini, menuTabIni(key, 1), 0), iniNumber(ini, menuTabIni(key, 2), 0)];
+    });
+    menuBindingsIni = ini; menuBindingsCache = out;
+    return out;
+  }
+  function menuTabKeyPress(e) {
+    if (!escMenuIn || !escMenuHas || !menuAvailableTabs.length || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        e.isHeld || e.isRepeating || !(e.code > 0)) return false;
+    const bindings = menuTabBindings();
+    const held = function (code) {
+      try { return !!(sp.Input.isKeyPressed && sp.Input.isKeyPressed(code)); }
+      catch (e) { return false; }
+    };
+    const chord = e.code + (held(42) || held(54) ? 1024 : 0) + (held(29) || held(157) ? 2048 : 0) +
+      (held(56) || held(184) ? 4096 : 0);
+    const tab = menuAvailableTabs.find(function (key) { return bindings[key] && bindings[key].indexOf(chord) >= 0; });
+    if (!tab) return false;
+    T.js('if(window.thornswoodMenu)window.thornswoodMenu.openTab(' + JSON.stringify(tab) + ');');
+    return true;
+  }
   function settingsState(said) {
     const keys = {};
     for (const k in SETTINGS_KEYS) { keys[k] = iniNumber(ini, k, SETTINGS_KEYS[k]); }
@@ -12882,12 +13381,13 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, mods: modKeys(), said: said || ''
+      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
     };
   }
 
   function settingsToPage(said) {
-    T.js('try{window.thornswoodSettings&&window.thornswoodSettings.setState(' +
+    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.setLook&&window.thornswoodMenu.setLook(' +
+         JSON.stringify(menuLookSettings()) + ');window.thornswoodSettings&&window.thornswoodSettings.setState(' +
          JSON.stringify(settingsState(said)) + ');}catch(e){}');
   }
 
@@ -12971,6 +13471,54 @@
       const shown = String(raw) !== '0';
       value = shown ? null : '0';
       said = shown ? 'The needs bars are shown.' : 'The needs bars are hidden. The Body page on ' + keyName(SKILLS_KEY) + ' shows them.';
+    } else if (['MenuTheme','MenuTextSize','MenuOpacity','MenuCorners','MenuWidth'].indexOf(name) >= 0) {
+      const number = Number(raw);
+      const bounds = {MenuTheme:[0,3,0],MenuTextSize:[11,22,13],MenuOpacity:[70,100,100],
+        MenuCorners:[0,16,8],MenuWidth:[900,1600,1180]};
+      const range = bounds[name];
+      if (!Number.isInteger(number) || number < range[0] || number > range[1]) {
+        settingsToPage('That value is outside the available range.'); return;
+      }
+      value = number === range[2] ? null : String(number);
+      said = 'Menu appearance saved.';
+    } else if (/^Look(?:Action|Show)/.test(name)) {
+      const id = name.replace(/^Look(?:Action|Show)/,'');
+      if (!Object.prototype.hasOwnProperty.call(LOOK_ACTIONS,id)) return;
+      const state = lookActionState(), code = Number(raw), base = code % 1024;
+      if (name.indexOf('LookShow') === 0) {
+        if (code !== 0 && code !== 1) return;
+        value = code ? null : '0';
+        said = code ? 'Prompt shown.' : 'Prompt hidden. Its action key still works.';
+      } else {
+        if (!Number.isInteger(code) || code <= 0 || code >= 8192 ||
+            ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0)) {
+          settingsToPage('That key cannot be used here.'); return;
+        }
+        value = String(code);
+        const clashes = Object.keys(state.keys).filter(function(other){return other !== id && state.keys[other] === code;});
+        said = clashes.length ? 'Action key saved. Shared with ' + clashes.join(', ') + '.' : 'Action key saved.';
+      }
+    } else if (/^MenuTab_/.test(name) && menuTabSetting(name)) {
+      const code = Number(raw);
+      const base = code % 1024;
+      if (!Number.isInteger(code) || code < 0 || code >= 8192 || (code !== 0 &&
+          ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0))) {
+        settingsToPage('That key cannot be used here.'); return;
+      }
+      const warning = code ? Object.keys(SETTINGS_KEYS).filter(function (k) {
+        return iniNumber(ini, k, SETTINGS_KEYS[k]) === base;
+      }).map(function (k) { return SETTINGS_LABELS[k]; }) : [];
+      if (code && CLIENT_KEYS[base]) warning.push(CLIENT_KEYS[base]);
+      const control = base ? gameControlOn(base) : '';
+      if (control) warning.push('Skyrim ' + control);
+      const all = menuTabBindings();
+      Object.keys(all).forEach(function (key) {
+        if (key !== menuTabSetting(name) && code && all[key].indexOf(code) >= 0) warning.push(key);
+      });
+      value = code ? String(code) : null;
+      const key = (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + keyName(base);
+      said = code ? 'Tab key set to ' + key + '.' : 'Tab key cleared.';
+      if (warning.length) said += ' Also used for ' + warning.join(', ') + '.';
     } else if (Object.prototype.hasOwnProperty.call(SETTINGS_KEYS, name)) {
       const code = Math.round(Number(raw));
       if (code === iniNumber(ini, name, SETTINGS_KEYS[name])) { settingsToPage('It is ' + keyName(code) + ' already.'); return; }
@@ -13005,6 +13553,12 @@
     const journalWas = JOURNAL_KEY;
     const commandWas = COMMAND_KEY;
     readKeys(text);
+    // Both prompt caches must be cleared even if the looked-at reference remains the same.
+    if (typeof lookingSig !== 'undefined') lookingSig = '';
+    if (typeof moldShown !== 'undefined' && moldShown) {
+      T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){console.error("Mold prompt refresh failed",e);}');
+      moldShown = false;
+    }
     // The game's menu opener ignores our key while it is blocked, so the old
     // key is let go and the new one held on the next frame.
     if (journalWas !== JOURNAL_KEY && journalKeyKept) {
@@ -13248,6 +13802,39 @@
     if (e && e.name === FAV_MENU) { favSave(); }
   }));
   // ---------------------------------------------- end SkyUI's favourite groups
+
+  // ---------------------------------------------- found map markers (#9059)
+  /*
+    THE MAP MARKERS THE CHARACTER FOUND ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which markers were found on the save, and there is no save
+    here, so the map forgot them at every login. When the game finds one it
+    raises locationDiscovery, and the engine names the marker reference it
+    found as markerRefId (fork, Thornswood #9059): the nearest map marker
+    would not do, because a party member's marker (above) can be nearer.
+    Its desc goes to the server as /mapfound, which keeps it only when the
+    character stands near it (the map markers block of the gamemode), and
+    which puts every kept one back on the map at arrival.
+  */
+  // A form as the server's desc, "<id inside its plugin, hex>:<plugin>", or ''.
+  function mapDesc(id) {
+    id = id >>> 0;
+    const hi = id >>> 24;
+    if (!id || hi === 0xff) { return ''; }
+    const file = hi === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(hi);
+    const local = hi === 0xfe ? (id & 0xfff) : (id & 0xffffff);
+    return file ? local.toString(16) + ':' + file : '';
+  }
+
+  sp.on('locationDiscovery', guard('map marker found', (e) => {
+    const desc = mapDesc(Number(e && e.markerRefId) || 0);
+    if (!desc) {
+      log('map markers: found ' + String(e && e.name) + ' but the game named no marker from a plugin');
+      return;
+    }
+    tellServer('/mapfound ' + desc);
+  }));
+  // ---------------------------------------------- end found map markers
 
   /*
     Write the game's real load order to disk, once, on the first update.

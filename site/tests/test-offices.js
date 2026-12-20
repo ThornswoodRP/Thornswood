@@ -55,7 +55,7 @@ const READERS = ['rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesOf
                  'isStewardOf', 'stewardHoldsOf', 'isSteward'];
 const readerSrc = READERS.map(fnSrc);
 const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var HOLD_TOWN = {', '};') || '');
-const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd) {', '\n  }\n');
+const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
 const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
@@ -251,7 +251,7 @@ if (evictBlock !== null) {
       /word === '\/office'/.test(code) && /word === '\/evict'/.test(code));
   yes('the roles are read from outside, and the register keeps only which character holds an office: no stewards register, no guards or seats',
       /g\[onRecord \? '__thornswoodOfficesOnRecord' : '__thornswoodOffices'\]/.test(code) && !/claims: claims, stewards: stewards/.test(code) &&
-      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
+      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held,cellTimes:law\.cellTimes\|\|\{\} \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
   yes('__thornswoodOffices is defined on the door loader (not only read), and the Jarl answer that came before it is gone',
       /__thornswoodOffices = function\s*\(/.test(code) && !/__thornswoodIsJarl/.test(code));
   yes('no office is on the character any more: nothing writes or reads s.office',

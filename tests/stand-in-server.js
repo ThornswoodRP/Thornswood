@@ -124,7 +124,12 @@ const ENGINE_METHODS = [
   'setInventoriesTogether',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
-  'getPrometheusMetrics'
+  'getPrometheusMetrics',
+  // ThornswoodRP/skymp, the Server Mechanics package's natives (cpp/addon/MechanicsApi.cpp,
+  // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
+  'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
+  'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
+  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
 ];
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
@@ -1074,6 +1079,13 @@ function world(opts) {
     },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
+    // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
+    getSpellDamageCatalog: function () { return []; },
+    setSpellDamageOverrides: function () { return undefined; },
+    getEquipmentBaseCatalog: function () { return []; },
+    setEquipmentBaseOverrides: function () { return undefined; },
+    getCraftingEditorCatalog: function () { return JSON.stringify({ rows: [], choices: [] }); },
+    setCraftingEditorOverrides: function () { return undefined; },
     findFormsByPropertyValue: function (k, v) {
       const out = [];
       for (const [id, row] of store) { if (JSON.stringify(row[k]) === JSON.stringify(v)) { out.push(id); } }
@@ -1470,7 +1482,7 @@ function world(opts) {
   w.relayCommand = function (command) { waiting.push(copy(command)); w.run(2000); };
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
-    return w.said.filter(function (s) { return s.profileId === pid; }).map(function (s) { return s.text; });
+    return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
   };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 

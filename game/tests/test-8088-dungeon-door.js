@@ -153,8 +153,8 @@ if (block) {
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
       v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
-  yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
-      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
+  yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
+      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now.');
   // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
   // in a few runs in a hundred, so it is left out, and an id is looked for as
   // a whole number, never inside a longer one.
@@ -218,7 +218,7 @@ if (block) {
   W.actors[STRANGER].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   const last = W.views(ME)[W.views(ME).length - 1].v;
-  yes('A24 with only the party inside it says so', last.inside === '1 other person is inside now, from your party.');
+  yes('A24 with one person inside it shows the count', last.inside === '1 other person is inside now.');
   W.actors[FRIEND].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A25 and with nobody inside it says that', W.views(ME)[W.views(ME).length - 1].v.inside === 'Nobody else is inside now.');
@@ -226,6 +226,23 @@ if (block) {
   const reads = W.reads;
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
+
+  W.actors[FRIEND].pos = [140, 0, 0];
+  W.actors[ME].pos = [130, 0, 0];
+  W.actors[ME].cell = WORLD;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  api.command(['/dungeon','ready'], ME, 100, function () {});
+  const beforeReady = W.calls.length;
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('party cannot enter until both nearby members ready', W.calls.length === beforeReady);
+  api.command(['/dungeon','ready'], FRIEND, 101, function () {});
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('a ready member walking away blocks group entry until back in reach', W.calls.length === beforeReady);
+  W.actors[FRIEND].pos = [140, 0, 0];
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('every ready member enters by their own previously authorized door', W.calls.length === beforeReady + 2);
 
   yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));

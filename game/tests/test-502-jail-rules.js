@@ -66,6 +66,7 @@ if (!propBlock || !spoilsBlock || !stuckBlock) { done(); } else {
 // ------------------------------------------------------------ the tables
 const BUILDING_BY_DOOR = table('const', 'BUILDING_BY_DOOR');
 const BUILDING_NAME = table('const', 'BUILDING_NAME');
+const BUILDING_CODE = table('const', 'BUILDING_CODE');
 const WAY_OUT = table('const', 'WAY_OUT');
 const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
@@ -212,7 +213,7 @@ const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
   require: require, mp: mp, Date: FakeDate,
   BUILDING_BY_DOOR: Object.assign({}, BUILDING_BY_DOOR, { [HOUSE_DOOR]: HOUSE }),
-  BUILDING_NAME: Object.assign({}, BUILDING_NAME, { [HOUSE]: 'Breezehome' }), WAY_OUT: WAY_OUT,
+  BUILDING_NAME: Object.assign({}, BUILDING_NAME, { [HOUSE]: 'Breezehome' }), BUILDING_CODE: BUILDING_CODE, WAY_OUT: WAY_OUT,
   BENCH_BY_BASE: {}, idOf: idOf,
   notify: function () { }, say: function (a, m) { said.push([a, m]); },
   guard: function (n, f) { return f; },
