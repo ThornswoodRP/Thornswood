@@ -1026,6 +1026,15 @@ jobs:
           & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the script call reader
+        shell: pwsh
+        run: |
+          # Issue #9022: scripts/dev/List-ScriptCalls.py, which names the
+          # engine functions a game script reaches, read against small .pex
+          # files it writes.
+          & python tests/test-9022-script-calls.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run the voice service's /health harness
         shell: pwsh
         run: |

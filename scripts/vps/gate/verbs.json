@@ -1158,6 +1158,7 @@
       "reads": [
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/ServiceAccount.ps1",
+        "scripts/dev/Audit-PapyrusEvents.py",
         "scripts/dev/Build-DoorTable.py",
         "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
@@ -1166,6 +1167,7 @@
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ModelNodes.py",
         "scripts/dev/List-Records.js",
+        "scripts/dev/List-ScriptCalls.py",
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/Measure-DwemerWreckage.js",
         "scripts/dev/Measure-NewSeams.js",
@@ -1200,10 +1202,11 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|NewSeams|Records|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|NewSeams|Records|ScriptCalls|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Edids": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
+        "Scripts": "^[A-Za-z0-9_]{1,64}(,[A-Za-z0-9_]{1,64}){0,39}$",
         "Server": "^(dev|main)$"
       }
     },
