@@ -75339,10 +75339,10 @@ module.exports = {
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
           var staffTools=g.__thornswoodStaffTools;
           var nearSpectate=g.__thornswoodObservation&&g.__thornswoodObservation.ready()&&
-            mp.get(actorId,'worldOrCellDesc')===mp.get(id,'worldOrCellDesc')&&!(staffTools&&staffTools.isInvisible(id));
+            (g.__thornswoodObservation.detachedReady()||mp.get(actorId,'worldOrCellDesc')===mp.get(id,'worldOrCellDesc'))&&!(staffTools&&staffTools.isInvisible(id));
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
-            spectate:!!nearSpectate,
+            spectate:!!nearSpectate,spectateDetached:!!nearSpectate&&g.__thornswoodObservation.detachedReady(),spectateDetached:!!nearSpectate&&g.__thornswoodObservation.detachedReady(),
             down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
         }).filter(function (row) {return row.p>0;});
         staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
@@ -91033,8 +91033,6 @@ function questItemBlocked(baseId) {
     var staff=g.__thornswoodStaff;
     var denial=staff&&staff.authorizeTool&&staff.authorizeTool(cmd,pid,actor,'staff');
     if(!staff||!staff.authorizeTool||denial)return denial||'Your staff authority could not be checked.';
-    // The engine admits only already streamed targets. A detached scene
-    // renderer is a separate capability and is never claimed here.
     if(!ready())return 'Observation rendering is not available on this build.';
     if(!Number.isSafeInteger(targetPid)||targetPid<=0||targetPid===pid)return 'Choose another exact character number.';
     if(active[actor])return 'End the current observation first.';
@@ -91044,12 +91042,13 @@ function questItemBlocked(baseId) {
       var targets=Array.from(new Set(mp.get(0,'onlinePlayers').filter(function(id){return Number(mp.get(id,'profileId'))===targetPid;})));
       if(targets.length!==1)return 'That exact character is not uniquely online.';
       var target=targets[0],tools=g.__thornswoodStaffTools;
-      if(mp.get(actor,'worldOrCellDesc')!==mp.get(target,'worldOrCellDesc'))return 'Spectate currently requires a character in your loaded scene.';
+      var detached=detachedReady();
+      if(!detached&&mp.get(actor,'worldOrCellDesc')!==mp.get(target,'worldOrCellDesc'))return 'Spectate currently requires a character in your loaded scene.';
       if(mp.get(target,'isDead')!==false||(tools&&tools.isInvisible&&tools.isInvisible(target)))return 'That character is unavailable for observation.';
       var row={pid:pid,name:staff.nameOf(actor),targetPid:targetPid,targetName:staff.nameOf(target),target:target,
         life:mp.getActorRuntimeIdentity(actor),targetLife:mp.getActorRuntimeIdentity(target)};
       if(!row.life||!row.targetLife)return 'The current character identities are unavailable.';
-      if(mp.beginObservation(actor,target)!==true)return 'That character must be in your loaded scene before you can spectate.';
+      if(mp.beginObservation(actor,target,detached)!==true)return 'That character is unavailable for observation.';
       active[actor]=row;
       try{audit(row,'spectate-start','Read-only observation of exact character.');}
       catch(e){end(actor,'Start audit failed.');return 'Observation could not be audited.';}
@@ -91070,6 +91069,7 @@ function questItemBlocked(baseId) {
       }catch(e){log('Staff observation lease failed: '+e);end(actor,'Authority could not be verified.');}
     });
   }
+  function detachedReady(){return ready()&&typeof mp.supportsDetachedObservation==='function'&&mp.supportsDetachedObservation()===true&&typeof mp.isObservationActive==='function';}
   function ready(){return typeof mp.beginObservation==='function'&&typeof mp.renewObservation==='function'&&typeof mp.endObservation==='function';}
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff;
@@ -91081,10 +91081,10 @@ function questItemBlocked(baseId) {
   function shutdown(){Object.keys(active).forEach(function(id){end(Number(id),'The gamemode reloaded.');});}
   if(g.__thornswoodObservation){g.__thornswoodObservation.shutdown();}
   if(g.__thornswoodObservationTimer)clearInterval(g.__thornswoodObservationTimer);
-  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,active:function(actor){return !!active[actor];}};
+  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,detachedReady:detachedReady,active:function(actor){return !!active[actor]||(detachedReady()&&mp.isObservationActive(actor));}};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
-    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch a character in your loaded scene. Close the staff menu to end observation.'}]
+    help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch an online character. Close the staff menu to end observation.'}]
   });
   g.__thornswoodObservationTimer=setInterval(guard('staff observation lease',tick),1000);
 })();

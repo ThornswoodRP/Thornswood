@@ -3880,6 +3880,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -5900,6 +5901,7 @@
   sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
 
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.

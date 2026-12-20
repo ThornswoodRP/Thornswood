@@ -3524,12 +3524,12 @@
     if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
   });
 
-  window.addEventListener('thornswoodObservationWatching',function(){
+  window.addEventListener('thornswoodObservationWatching',function(event){
     if(!shown||!root)return;
     var panel=root.querySelector('.panel');if(!panel)return;
     if(!panel.querySelector('.observation-strip')){
       var strip=document.createElement('div');strip.className='observation-strip';
-      var note=document.createElement('span');note.textContent='Spectating nearby character · read only';strip.appendChild(note);
+      var note=document.createElement('span');note.textContent=event.detail&&event.detail.detached?'Spectating character · read only':'Spectating nearby character · read only';strip.appendChild(note);
       var stop=document.createElement('button');stop.className='tsbtn';stop.textContent='Stop spectating';
       stop.onclick=function(){close('');};strip.appendChild(stop);panel.appendChild(strip);
     }

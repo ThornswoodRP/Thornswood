@@ -445,7 +445,7 @@
           [r.frozen?'unfreeze':'freeze',r.frozen?'Release':'Freeze','movement'],
           [r.silenced?'unsilence':'silence',r.silenced?'Unsilence':'Silence','reports'],
           ['warn','Warn','reports'],['ban','Ban','ban']];
-        if(r.spectate)actions.push(['spectate','Spectate nearby','visibility']);
+        if(r.spectate)actions.push(['spectate',r.spectateDetached?'Spectate':'Spectate nearby','visibility']);
         if(r.down)actions.push(['stand','Stand up','progression']);
         actions.push(['heal','Heal','progressionAdmin'],['repair','Repair gear','progressionAdmin'],
           ['pk','PK','banAdmin'],['resettree','Reset tree','progressionAdmin'],
