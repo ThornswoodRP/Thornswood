@@ -489,11 +489,10 @@ namespace Thornswood
         /// first start in it has not run Fix yet (#5937). Everything the
         /// install leaves to do waits on the folder: Thornswood-Last.esp and
         /// the other files made from the game, the plugin list in the
-        /// server's order, and the animation and body files. All of it is
-        /// Fix's. The make's finish runs that Fix in the same run, so the
+        /// server's order. All of it is Fix's. The make's finish runs that Fix in the same run, so the
         /// setup restarts once, at the end. The note is for a launcher that
         /// closes before that Fix has finished: an update going in, or the
-        /// launcher shut by hand while Pandora or BodySlide is building. A
+        /// launcher shut by hand. A
         /// restart of the launcher's own (Shell.RestartLauncher) is not
         /// Velopack's, so Velo.Restarted does not say it happened; this file
         /// does, and the next start the person makes runs Fix for it.
@@ -2590,6 +2589,17 @@ namespace Thornswood
             }
             if (missing.Count == 0) return 0;
 
+            // The free Creation Club plugins the list names are Skyrim's own
+            // files, never Vortex's: they come from the Steam copy, or Steam
+            // has to put them back (PlaceFreeCreations, 15 Dec 2026).
+            int free = 0;
+            if (Active)
+            {
+                free = PlaceFreeCreations(missing, say);
+                missing.RemoveAll(delegate(string p) { return LoadOrder.IsFreeCreation(p); });
+                if (missing.Count == 0) return free;
+            }
+
             // Own folder: Refresh brings every missing plugin from Vortex and
             // keeps files.txt honest. If Refresh is a no-op (same deployment
             // stamp) or scoped past a missing file, fall through to the
@@ -2621,7 +2631,7 @@ namespace Thornswood
                             try { if (File.Exists(Path.Combine(data, p))) got++; }
                             catch (Exception ex) { Swallow.Note("OwnGame.RestoreMissingPlugins, checking " + p + " after refresh", ex); }
                         }
-                        if (got == missing.Count) return got;
+                        if (got == missing.Count) return got + free;
                     }
                     catch (Exception ex)
                     {
@@ -2640,7 +2650,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(src))
             {
                 say("Fix could not find Vortex's deploy folder, so the missing plugins were not put back. In Vortex, Mods, Open, Open Game Folder shows which folder it uses.");
-                return got;
+                return got + free;
             }
 
             string game = GameFor(src);
@@ -2725,7 +2735,107 @@ namespace Thornswood
                 }
             }
             if (n > 0 && old != null) WriteUpdatedFiles(old);
-            return got + n;
+            return got + n + free;
+        }
+
+        /// <summary>
+        /// Where the Steam copy holds each free Creation Club plugin
+        /// (LoadOrder.FreeCreation) of <paramref name="plugins"/> as Skyrim
+        /// 1.6.1170's own file (records\skyrim-files.json): its size, and its
+        /// SHA-1 when the list has one. Null for one it does not hold so,
+        /// which only Steam can put back. Any other plugin is not in the
+        /// answer.
+        ///
+        /// Patrick, 14 and 15 Dec 2026 (docs\DECIDED.md): Thornswood is Skyrim
+        /// Special Edition plus its four free Creation Club plugins, and the
+        /// launcher places the ones the release's plugin list names, which is
+        /// Fish.esm. They are Steam's files and never ours to ship, so they
+        /// come from the person's own Steam copy, which Steam says they own.
+        /// </summary>
+        public static Dictionary<string, string> FreeCreationSources(IEnumerable<string> plugins)
+        {
+            var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (plugins == null) return found;
+            string steam = Paths.SteamCopy ?? "";
+            foreach (string raw in plugins)
+            {
+                if (!LoadOrder.IsFreeCreation(raw)) continue;
+                string p = raw.Trim();
+                string rel = "Data\\" + p;
+                string from = null;
+                try
+                {
+                    if (steam.Length > 0 && !SameFolder(steam, Folder))
+                    {
+                        string at = Path.Combine(steam, rel);
+                        bool good = SkyrimOwn(rel) ? OneFilePinned(steam, rel) : File.Exists(at);
+                        if (good) from = at;
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("OwnGame.FreeCreationSources, looking for " + p + " in the Steam copy", ex); }
+                found[p] = from;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// The sentence for a free Creation Club plugin the Steam copy cannot
+        /// give: only Steam can put it back.
+        /// </summary>
+        public const string VerifyInSteam =
+            "Verify the game files in Steam: in your Library, right click Skyrim Special Edition, then Properties, Installed Files, " +
+            "Verify integrity of game files. Then press Scan.";
+
+        /// <summary>
+        /// Copies each free Creation Club plugin of <paramref name="missing"/>
+        /// (LoadOrder.FreeCreation) from the Steam copy into Thornswood's own
+        /// folder, and records it as one of Skyrim's own files there (O), so a
+        /// refresh keeps it (UnwantedCreation keeps a free one the reference
+        /// list names). A copy, never a link: the Steam copy is the person's,
+        /// and Steam may rewrite it in place. One the Steam copy does not hold
+        /// as 1.6.1170's own bytes is said plainly, with what to do. Returns
+        /// how many were placed.
+        /// </summary>
+        public static int PlaceFreeCreations(IEnumerable<string> missing, Action<string> say)
+        {
+            if (say == null) say = delegate(string m) { };
+            if (!Active || missing == null) return 0;
+            string data = Path.Combine(Folder, "Data");
+            Dictionary<string, Rec> old = null;
+            int n = 0;
+            foreach (KeyValuePair<string, string> kv in FreeCreationSources(missing))
+            {
+                string p = kv.Key;
+                string dest = Path.Combine(data, p);
+                try { if (File.Exists(dest)) continue; }
+                catch (Exception ex) { Swallow.Note("OwnGame.PlaceFreeCreations, asking whether " + p + " is in Data", ex); }
+                if (kv.Value == null)
+                {
+                    say(p + " is one of Skyrim's own free Creation Club files, and your Steam copy of Skyrim does not have it as Skyrim 1.6.1170's own file, " +
+                        "so it was not put in. " + VerifyInSteam);
+                    continue;
+                }
+                try
+                {
+                    bool linked;
+                    Place(kv.Value, dest, true, out linked);
+                    // The folder's record, read once. One that does not read
+                    // (ReadFiles gives none) is not written over with this
+                    // line alone: the file stays, and the next refresh sorts it.
+                    if (old == null) old = ReadFiles();
+                    var fi = new FileInfo(dest);
+                    if (old.Count > 0) old["Data\\" + p] = new Rec { Kind = 'C', Origin = 'O', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    say(p + " was copied into Thornswood's game folder from your Steam copy of Skyrim.");
+                    n++;
+                }
+                catch (Exception ex)
+                {
+                    say(p + " could not be copied from your Steam copy of Skyrim (" + Failure.Why("OwnGame.PlaceFreeCreations, placing " + p, ex, p) +
+                        "). Close Skyrim and press Fix again.");
+                }
+            }
+            if (n > 0 && old != null && old.Count > 0) WriteUpdatedFiles(old);
+            return n;
         }
 
         /// <summary>
@@ -2839,6 +2949,15 @@ namespace Thornswood
         /// </summary>
         public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say)
         {
+            return RestoreStaged(cfg, rels, say, "client runtime dependency file");
+        }
+
+        /// <summary>
+        /// The same, naming what came back as <paramref name="what"/> (one of
+        /// them) in the line it says.
+        /// </summary>
+        public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say, string what)
+        {
             if (say == null) say = delegate(string m) { };
             if (Paths.OwnFirst || rels == null || rels.Count == 0) return 0;
             string src = "";
@@ -2876,9 +2995,32 @@ namespace Thornswood
             if (n > 0)
             {
                 if (old != null) WriteUpdatedFiles(old);
-                say(n + " client runtime dependency file" + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
+                say(n + " " + what + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
             }
             return n;
+        }
+
+        /// <summary>
+        /// Whether the file at a path Vortex deployed is still Vortex's own
+        /// copy (#8252). Thornswood writes its own build over a few of those
+        /// paths (its TrueHUD.dll, Ship-Rules.ps1), so a release that stops
+        /// shipping one finds Thornswood's bytes at a path that is Vortex's
+        /// again. False only when Vortex's copy is in its mods folder and the
+        /// file in the game is not those bytes; true when it is, and when there
+        /// is no copy of Vortex's to tell it by, so nothing is taken away that
+        /// could not be put back. <paramref name="src"/> is the folder Vortex
+        /// deploys into, as Updater.DeployedNow reads it.
+        /// </summary>
+        public static bool VortexsOwn(string src, string rel, string full)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(src)) return true;
+                string from;
+                if (!Staged(src).From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) return true;
+                return SameBytes(full, from);
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.VortexsOwn", ex); return true; }
         }
 
         /// <summary>
@@ -3408,10 +3550,18 @@ namespace Thornswood
         /// against the server's 60 while the scan said everything checks out. The archives stay, because nothing loads
         /// an archive without its plugin. Packs never carry any of these either:
         /// Publish-Update.ps1 counts cc*.es? as vanilla.
+        ///
+        /// Since 14 Dec 2026 (Patrick, docs\DECIDED.md) Thornswood is Special
+        /// Edition plus its four free Creation Club plugins (LoadOrder.FreeCreation),
+        /// so one of those four stays when the reference list names it, and
+        /// PlaceFreeCreations brings it from the Steam copy. A paid one is left
+        /// out whatever the list says.
         /// </summary>
         static bool UnwantedCreation(string rel)
         {
             if (!Regex.IsMatch(rel, @"^Data\\cc[^\\]*\.(esm|esl|esp)$", RegexOptions.IgnoreCase)) return false;
+            string name = rel.Substring("Data\\".Length);
+            if (LoadOrder.IsCreation(name) && !LoadOrder.IsFreeCreation(name)) return true;
             return !wantedPlugins.Contains(rel.Substring("Data\\".Length));
         }
 

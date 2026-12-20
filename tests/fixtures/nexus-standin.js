@@ -30,7 +30,9 @@
 // 403 Nexus gives a free account, and addRevision adds a revision with the
 // local collection archive its download serves. noLinks, noName,
 // revisionLink and noRevisionLinks give the odd answers Install-NexusRevision.ps1
-// stops at (#4861).
+// stops at (#4861). At /github/<path> it answers for GitHub's release
+// downloads, Mod Organizer 2's for -Modlist: github maps a release path to a
+// local file it sends, or to a status it answers with (#8542).
 //
 // For NexusPublished.ps1 (#4068) it answers the collection's newest
 // published revision without the key, as Nexus does, and says another
@@ -66,6 +68,7 @@ const control = {
   noName: [],             // file ids the CDN sends with no Content-Disposition, as it did on 20 Oct (#4861)
   revisionLink: '',       // when set, the downloadLink GraphQL gives a revision instead of its own; null gives none (#4861)
   noRevisionLinks: false, // a revision's download_link answers no links (#4861)
+  github: {},             // release path -> { path } to send, or { status } to answer (#8542)
 };
 
 const requests = [];
@@ -429,6 +432,19 @@ function cdn(req, res, url) {
   return res.end(bytes);
 }
 
+// GitHub's release downloads, as -Modlist fetches Mod Organizer 2 (#8542).
+// They carry no key: one that did is a violation, as at the CDN.
+function github(req, res, url) {
+  const p = url.pathname.slice('/github'.length);
+  if (req.headers.apikey !== undefined) { violations.push('the key went to GitHub: ' + req.method + ' ' + p); return problem(res, 400, 'apikey sent to GitHub'); }
+  const item = req.method === 'GET' ? control.github[p] : null;
+  if (!item) return problem(res, 404, 'Nothing at ' + p);
+  if (item.status) return problem(res, item.status, 'GitHub answered ' + item.status);
+  const bytes = fs.readFileSync(item.path);
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length });
+  return res.end(bytes);
+}
+
 const server = http.createServer((req, res) => {
   const chunks = [];
   req.on('data', c => chunks.push(c));
@@ -481,6 +497,7 @@ const server = http.createServer((req, res) => {
     }
     if (url.pathname.startsWith('/s3/')) return storage(req, res, url, body);
     if (url.pathname.startsWith('/cdn/')) return cdn(req, res, url);
+    if (url.pathname.startsWith('/github/')) return github(req, res, url);
     return problem(res, 404, 'nothing here');
   });
 });

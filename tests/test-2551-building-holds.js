@@ -454,7 +454,7 @@ yes('L4 the staff test is the chat block\'s isStaff, the one the staff commands 
 yes('L5 the line a press arrives on reaches evict and rentCmd: handle, the character block, the property block',
     !!chatBlock && chatBlock.indexOf('charCmd.command(word, parts, actorId, profileId, toProfile, cmd)') !== -1 &&
     !!charBlock && charBlock.indexOf('prop.command(word, parts, actorId, profileId, toProfile, cmd)') !== -1 &&
-    !!prop && prop.indexOf("if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }") !== -1 &&
+    !!prop && prop.indexOf("if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd, parts); }") !== -1 &&
     prop.indexOf("if (word === '/rent') { return rentCmd(parts, actorId, profileId, toProfile, cmd); }") !== -1);
 const bot = require('./bot-files').source().split(CR).join('');
 yes('L6 the bot has a sentence for each, so the staff channel says it (bot/tests/test-moderation.py, M14)',
