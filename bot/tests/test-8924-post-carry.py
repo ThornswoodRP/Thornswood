@@ -400,7 +400,7 @@ yes('the message is carried, the refused file is said once, and keeping stops be
     and any('could not be kept on the box' in x for x in staff)
     and read()['posts'][str(play.id)]['kept_to'] == POST + 7 * step)
 yes('a message carried onto a new issue keeps its files under that issue',
-    os.listdir(os.path.join(scratch, 'post-files', str(new[0])))
+    kp == [str(play.id)] and os.listdir(os.path.join(scratch, 'post-files', str(new[0])))
     == [bot.file_name(bot.carry_mark(POST + 7 * step), 1, 'shot 0.png')])
 got = carry([findings], '2026-12-13T21:55:00Z')
 kp = keep([findings])
