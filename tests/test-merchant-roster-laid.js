@@ -35,28 +35,32 @@ const ROOT = path.join(__dirname, '..');
 const POPULATION = path.join(ROOT, 'game', 'data', 'npc-population.json');
 const CHECKS = path.join(__dirname, 'merchant-roster-laid.py');
 
-if (!fs.existsSync(POPULATION)) {
-  console.log('FAIL  the content build is not laid: no game/data/npc-population.json (scripts/release/Get-ContentBuild.ps1 lays it)');
-  process.exit(1);
+// Ends by setting process.exitCode, never by node's exit call (#6036).
+function main() {
+  if (!fs.existsSync(POPULATION)) {
+    console.log('FAIL  the content build is not laid: no game/data/npc-population.json (scripts/release/Get-ContentBuild.ps1 lays it)');
+    return 1;
+  }
+  const laid = fs.readFileSync(POPULATION, 'utf8');
+  let run = null;
+  for (const exe of ['python', 'py', 'python3']) {
+    const p = spawnSync(exe, [CHECKS], { input: laid, encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (!p.error) { run = p; break; }
+  }
+  if (!run) {
+    console.log('FAIL  no python on this machine to run tests/merchant-roster-laid.py');
+    return 1;
+  }
+  process.stdout.write(run.stdout);
+  if (run.stderr) { process.stdout.write(run.stderr); }
+  const lines = run.stdout.split(/\r?\n/);
+  const fails = lines.filter((l) => l.startsWith('FAIL')).length;
+  const passes = lines.filter((l) => l.startsWith('PASS')).length;
+  if (run.status !== 0 || fails || passes !== 3) {
+    if (!fails) { console.log('FAIL  tests/merchant-roster-laid.py ended with ' + run.status + ' after ' + passes + ' of 3 checks'); }
+    return 1;
+  }
+  console.log('All 3 checks passed.');
+  return 0;
 }
-const laid = fs.readFileSync(POPULATION, 'utf8');
-
-let run = null;
-for (const exe of ['python', 'py', 'python3']) {
-  const p = spawnSync(exe, [CHECKS], { input: laid, encoding: 'utf8', maxBuffer: 1 << 26 });
-  if (!p.error) { run = p; break; }
-}
-if (!run) {
-  console.log('FAIL  no python on this machine to run tests/merchant-roster-laid.py');
-  process.exit(1);
-}
-process.stdout.write(run.stdout);
-if (run.stderr) { process.stdout.write(run.stderr); }
-const lines = run.stdout.split(/\r?\n/);
-const fails = lines.filter((l) => l.startsWith('FAIL')).length;
-const passes = lines.filter((l) => l.startsWith('PASS')).length;
-if (run.status !== 0 || fails || passes !== 3) {
-  if (!fails) { console.log('FAIL  tests/merchant-roster-laid.py ended with ' + run.status + ' after ' + passes + ' of 3 checks'); }
-  process.exit(1);
-}
-console.log('All 3 checks passed.');
+process.exitCode = main();
