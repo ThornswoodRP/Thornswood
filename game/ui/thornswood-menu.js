@@ -489,8 +489,8 @@
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
         add('journal','Journal','People','People','journal','journal');
-        if (character.activeQuests) add('boards','Quests','People','People','quests','');
-        else if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (character.activeQuests) add('quests','Quests','People','People','quests','');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
         if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
       }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
@@ -2381,12 +2381,55 @@
     }
     questCompass.style.display='block';questCompass.textContent=String(label);
   }
+  var destinationPanel=null;
+  function closeDestinationMap(){
+    if(!destinationPanel)return;
+    destinationPanel.remove();destinationPanel=null;tell('map closed');
+  }
+  function showDestinationMap(row){
+    closeDestinationMap();
+    if(!row||!Array.isArray(row.pos))return;
+    var target=row.map||{world:row.cell,name:row.cell,pos:row.pos,landmarks:[],interior:true};
+    var layer=el('div','destination-map');destinationPanel=layer;
+    layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.60);font:16px Georgia,serif;color:#f2e4c5;';
+    var panel=el('section');panel.style.cssText='width:min(720px,88vw);padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Destination map');
+    var heading=el('h2','',row.title||'Destination');heading.style.cssText='font-size:24px;margin:0 0 6px;';panel.appendChild(heading);
+    var location=el('div','',String(target.name||target.world));location.style.cssText='color:#c6aa6d;margin-bottom:8px;';panel.appendChild(location);
+    panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':'Location map · recorded landmarks'));
+    var grid=el('div');grid.style.cssText='position:relative;height:min(380px,46vh);margin:16px 0;overflow:hidden;border:1px solid #8d7955;background:repeating-linear-gradient(0deg,transparent 0 39px,#87765344 40px),repeating-linear-gradient(90deg,#16140e 0 39px,#87765344 40px);';
+    panel.appendChild(grid);
+    var marks=(target.landmarks||[]).filter(function(m){return m&&Array.isArray(m.pos)&&m.pos.length===2&&m.pos.every(Number.isFinite);});
+    var radius=marks.reduce(function(max,m){return Math.max(max,Math.abs(m.pos[0]-target.pos[0]),Math.abs(m.pos[1]-target.pos[1]));},2800)*1.18;
+    var scale=1;
+    function addPoint(name,x,y,chosen){
+      if(x<5||x>95||y<5||y>95)return;
+      var d=el('div','',chosen?'◆ '+name:'• '+name);d.style.cssText='position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);white-space:nowrap;font-size:14px;color:'+(chosen?'#f4cf83':'#c1b9a3')+';text-shadow:0 1px 4px #000;';grid.appendChild(d);
+    }
+    function drawMap(){
+      grid.textContent='';
+      var north=el('div','','↑ N');north.style.cssText='position:absolute;top:8px;right:10px;color:#c6aa6d;';grid.appendChild(north);
+      var width=grid.clientWidth||640,height=grid.clientHeight||380,ratio=height/width;
+      function project(pos){return [50+(pos[0]-target.pos[0])*42*ratio*scale/radius,50-(pos[1]-target.pos[1])*42*scale/radius];}
+      marks.forEach(function(m){var pt=project(m.pos);addPoint(m.name,pt[0],pt[1],false);});
+      var pt=project(target.pos);addPoint(target.entrance||row.title||'Destination',pt[0],pt[1],true);
+    }
+    function action(label,run){var button=el('button','',label);button.style.cssText='margin:4px 8px 0 0;padding:8px 14px;background:#33291b;color:#f3e4c1;border:1px solid #b49b66;font:16px Georgia,serif;cursor:pointer;';button.onclick=run;panel.appendChild(button);return button;}
+    action('−',function(){scale=Math.max(.5,scale/1.5);drawMap();});
+    action('+',function(){scale=Math.min(8,scale*1.5);drawMap();});
+    action('Center',function(){scale=1;drawMap();});
+    action('Clear marker',function(){tell('quest-marker clear');closeDestinationMap();});
+    var closeButton=action('Close',closeDestinationMap);
+    layer.appendChild(panel);document.body.appendChild(layer);drawMap();
+    if(closeButton.focus)closeButton.focus();
+    tell('map opened');
+  }
   function questsView(){
     var data=character.activeQuests||{}, wrap=el('div','cards'), chips=el('div','row');
     ['All','Board','Guild'].forEach(function(kind){var b=el('button','tsbtn '+(kind===questFilter?'primary':''),kind);b.onclick=function(){questFilter=kind;draw(true);};chips.appendChild(b);});
     var clear=el('button','tsbtn','Clear marker');clear.onclick=function(){tell('quest-marker clear');};chips.appendChild(clear);
     wrap.appendChild(chips);
-    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell};});
+    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell,map:r.map};});
     var rows=board.concat(data.guild||[]).filter(function(r){return questFilter==='All'||r.source===questFilter;});
     var clocks=[];
     rows.forEach(function(r){
@@ -2406,7 +2449,7 @@
         var button=el('button','tsbtn',label);
         button.disabled=!Array.isArray(r.position)||!r.cell;
         if(button.disabled)button.title='This work has no verified marker location.';
-        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,compass:label==='Compass',openMap:label==='Map'}));});};
+        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,map:r.map,compass:label==='Compass',openMap:label==='Map'}));});};
         card.appendChild(button);
       });
       wrap.appendChild(card);
@@ -2812,7 +2855,7 @@
   function close(how) {
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
-    if (!shown) return;
+    if (!shown) {closeDestinationMap();return;}
     var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
     boardPlacement=null;shown = false;syncPortrait();
@@ -2827,6 +2870,7 @@
   function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
+    if(destinationPanel&&ev.key==='Escape'){ev.preventDefault();closeDestinationMap();return;}
     if (!shown || ev.defaultPrevented || ev.repeat) return;
     if(boardPlacement&&!leaveChoice&&(!ev.target||!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName))){
       var key=String(ev.key||'').toLowerCase();
@@ -2858,6 +2902,8 @@
       return true;
     },
     setQuestBearing:setQuestBearing,
+    showDestinationMap:showDestinationMap,
+    closeDestinationMap:closeDestinationMap,
     firstStepsState: function () {
       return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
     },
@@ -2880,7 +2926,7 @@
     },
     close: function () { close(''); },
     toggle: function () { if (shown) requestClose(''); else open(); },
-    isOpen: function () { return shown; },
+    isOpen: function () { return shown||!!destinationPanel; },
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;

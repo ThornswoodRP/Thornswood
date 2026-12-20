@@ -1005,7 +1005,12 @@
           return distance(a)-distance(b)||0;
         });
       }
-      return targets[0]||null;
+      var nearest=targets[0]||null;
+      if(nearest&&deps.mapLocation){
+        var display=deps.mapLocation(nearest.cell,nearest.position);
+        if(display)nearest=Object.assign({},nearest,{map:display});
+      }
+      return nearest;
     }
     function activeView(actor){
       var held=questsOf(actor),others=othersOf(actor);
@@ -1025,7 +1030,7 @@
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
-          position:marker&&marker.position,cell:marker&&marker.cell,
+          position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
           canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
       });
     }
@@ -1343,7 +1348,7 @@
         return candidates;
       }
       globalThis.__thornswoodQuests = createCustomQuests({
-        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,
+        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,mapLocation:(cell,pos)=>typeof globalThis.__thornswoodMapLocation==='function'?globalThis.__thornswoodMapLocation(cell,pos):null,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
           bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&

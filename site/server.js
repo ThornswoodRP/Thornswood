@@ -81,6 +81,7 @@ const { retentionSweep } = require('./lib/retention');
 const { rereadTrouble } = require('./lib/trouble');
 require('./lib/serverlogs');
 require('./lib/members');
+require('./lib/staff-policy');
 require('./lib/passes');
 require('./lib/characters');
 require('./lib/your-settings');
