@@ -21,6 +21,17 @@ Heavy pieces can be equipped again on shore. Wading and dry interiors do not
 require training. The trained character may keep heavy armour worn in deep
 water and the skill stays with their character.
 
+## Mounted travel testing
+
+The paid riding and saddle skills stay unavailable until mounted travel has
+been checked in the game. Dev servers can temporarily test the underlying
+native behavior with `thornswoodMountedTestCharacters` in their server
+settings. The default is empty. Each row requires an exact character
+`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
+Those permissions are specific to the named Dev character, are rechecked as
+character state is refreshed, and spend no points or grant a permanent skill.
+Main ignores this setting. Removing the row ends the test permission.
+
 ## What one point is worth
 
 | Sub-skill | One point | Filled, the perk |

@@ -181,6 +181,7 @@ class Guild(object):
     def __init__(self):
         self.roles = []
         self.members = []
+        self.chunked = True
         perms = discord.Permissions(manage_roles=True)
         self.me = type('Me', (), {'guild_permissions': perms, 'top_role': None})()
 
@@ -253,6 +254,40 @@ async def press(guild, who, office, add):
 
 async def main():
     g, roles, p = world()
+    rows = dict(bot.office_roster(g))
+    yes('R239 the public roster covers all holds with verified empty or unavailable offices',
+        set(rows) == set(bot.OFFICE_TOWNS) and 'Steward: Nobody' in rows['Whiterun']
+        and 'Steward: Unavailable' in rows['Raven Rock'])
+    current_roster = bot.office_roster_embed(bot.office_roster(g))
+    row = type('Row', (), {'children': [type('Button', (), {'custom_id': ident})() for ident in ids]})()
+    message = type('Message', (), {'components': [row], 'content': bot.OFFICE_PANEL,
+                                   'embeds': [current_roster]})()
+    yes('R239 an unchanged posted roster is retained', bot.office_panel_is_current(message, current_roster))
+    p['pro'].roles.append(roles['Steward of Whiterun'])
+    p['botty'].roles.append(roles['Steward of Whiterun'])
+    rows = dict(bot.office_roster(g))
+    yes('R239 the roster names actual current holders and excludes bots',
+        'Steward: Proventus' in rows['Whiterun'] and 'Some Bot' not in rows['Whiterun'])
+    yes('R239 a changed holder roster requires updating the existing panel',
+        not bot.office_panel_is_current(message, bot.office_roster_embed(bot.office_roster(g))))
+    p['pro'].display_name = '@everyone **New name**'
+    changed = dict(bot.office_roster(g))
+    yes('R239 a changed display name updates the roster with escaped mentions and formatting',
+        changed != rows and '@everyone' not in changed['Whiterun']
+        and '**New name**' not in changed['Whiterun'])
+    p['pro'].display_name = 'Proventus'
+    p['pro'].roles.remove(roles['Steward of Whiterun'])
+    p['botty'].roles.remove(roles['Steward of Whiterun'])
+    g.chunked = False
+    yes('R239 an incomplete Discord member cache never claims that an office is vacant',
+        all('Nobody' not in value for value in dict(bot.office_roster(g)).values()))
+    g.chunked = True
+    for i in range(25):
+        g.member('Very-long-test-holder-name-' + str(i) * 30, [roles['Guard of Riften']])
+    roster = bot.office_roster_embed(bot.office_roster(g))
+    yes('R239 the roster is bounded and explicitly counts extra holders',
+        len(roster.fields) == len(bot.OFFICE_TOWNS) and len(roster) < 6000
+        and 'more' in next(field.value for field in roster.fields if field.name == 'Riften'))
 
     i = await press(g, p['nobody'], 'guard', True)
     yes('O1 somebody with no Jarl role is refused, and only they see it',
