@@ -36851,6 +36851,18 @@ module.exports = {
   }
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
+  var FERRY_CABINS = {coast:'29000:Thornswood-Content.esp',honrich:'29001:Thornswood-Content.esp',
+    ilinalta:'29002:Thornswood-Content.esp',solstheim:'29003:Thornswood-Content.esp',maiden:'29004:Thornswood-Content.esp'};
+  function cabinFor(from) {
+    var desc=FERRY_CABINS[from.line];
+    if(!desc)return null;
+    try {
+      if(!('lookupEspmRecordById' in mp))return null;
+      var id=mp.getIdFromDesc(desc), found=id&&mp.lookupEspmRecordById(id);
+      return found&&found.record&&found.record.type==='CELL'?{world:desc,pos:[0,0,6],rot:0}:null;
+    }catch(e){plog('ferry cabin could not be checked:',e);return null;}
+  }
+  function inCabin(where, cabin) {return !!(where&&cabin&&String(where.cell).toLowerCase()===cabin.world.toLowerCase());}
   function ride(actorId, profileId, wanted) {
     var property = g.__thornswoodProperty;
     if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
@@ -36879,9 +36891,10 @@ module.exports = {
     // A ferry starts on durable fare settlement. The server owns its
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
-      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
+      if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -36966,7 +36979,15 @@ module.exports = {
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
-        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        if (!trip) {
+          if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
+          var missing=placeOf(id), line=missing&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===missing.cell.toLowerCase());
+          if(line&&!riderCheck(id,pid).line){
+            var safe=RIDE_STOPS.find(stop=>stop.line===line&&stop.driver);
+            if(safe){moveTo(id,safe);if(g.__thornswoodToProfile)g.__thornswoodToProfile(pid,'Your ferry journey ended. You have returned to a landing.');}
+          }
+          return;
+        }
         var state=mp.getNpcAIState(id);
         if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
           prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
@@ -36975,16 +36996,25 @@ module.exports = {
         if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
         current[id]=trip.at;
         var where=placeOf(id);
+        var cabin=trip.kind==='ferry'&&trip.cabin===FERRY_CABINS[from.line]?cabinFor(from):null;
+        var aboard=inCabin(where,cabin);
         var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
-        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
-          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
-          return;
-        }
+        var atDeparture=where && where.cell===(trip.board ? trip.board.cell : from.world) &&
+          apart(where.pos,trip.board ? trip.board.pos : from.pos)<=RIDE_REACH*2;
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
           if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
           return;
+        }
+        if(!aboard&&!atDestination&&!atDeparture){
+          if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        if(cabin&&atDeparture&&!atDestination&&due>0){
+          moveTo(id,cabin);
+        }else if(aboard&&due>0&&(Math.abs(where.pos[0])>252||Math.abs(where.pos[1])>380||where.pos[2]<-80||where.pos[2]>300)){
+          moveTo(id,cabin);
         }
         if (due<=0) {
           var p=placeOf(id);
