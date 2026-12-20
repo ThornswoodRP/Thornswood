@@ -32,13 +32,15 @@
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
 
-const CELL = '3c:Skyrim.esm';
+// A room (the Bannered Mare): the people here say indoors, which the server
+// takes only from a room's cell since #7805.
+const CELL = '1605e:Skyrim.esm';
 const FLAME = [10000, 10000, 0], HALF = [20000, 10000, 0], FORGE = [30000, 10000, 0];
 const w = standIn.world({
   name: '4722-typed-fire', settings: { thornswoodServer: 'main' },
   tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { [CELL]: [
     FLAME.concat([1, 0]), HALF.concat([0.5, 0]), FORGE.concat([1, 1])
-  ] } } }
+  ] }, cookingPots:{[CELL]:[FLAME,[0,0,0]]} } }
 });
 // A room is 58, less bare skin's 10: nobody here wears anything (#6479).
 const ROOM = 48;
@@ -69,6 +71,8 @@ if (w.loaded()) {
   yes('1b and the target is the room\'s, with no fire\'s warmth', view('mara').tempTarget === ROOM);
   yes('1c and no fire is near for a boil or a dye', N.fireNear(ids.mara) === false);
 
+  yes('1d a cold cooking pot is recognized but confers no smoking heat', N.preservingHeat(ids.mara).pot && !N.preservingHeat(ids.mara).fire);
+  yes('1e hot cooking pot and forge report distinct server-measured sources', N.preservingHeat(ids.eda).pot && N.preservingHeat(ids.eda).fire && !N.preservingHeat(ids.fen).pot && N.preservingHeat(ids.fen).fire);
   // 2
   w.say(ids.mara, '/burn 1'); w.run(2100);
   w.say(ids.mara, '/burn 1'); w.run(3000);

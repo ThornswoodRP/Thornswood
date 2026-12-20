@@ -154,9 +154,17 @@ many did not, and the settings below.
 `THORNSWOOD_CAPTION_TAIL_MS` (2000), `THORNSWOOD_CAPTION_BURST` (3),
 `THORNSWOOD_CAPTION_REFILL_MS` (1000) and `THORNSWOOD_CAPTION_REACH` (unset: the
 voice reach; a number of units caps it, never past the voice reach) tune it
-without a release. Nothing sends one yet (#4605 has the launcher and game
-halves), so every service is left without it until they land.
+without a release. The game draws them over heads and says P's two
+switches on its chat connection (#7845), and the gamemode sends the voice
+mutes; the launcher making words (#4605) is what is left, so every service is
+left without it until that lands.
 `voice\tests\test-2475-voice-captions.js` covers it.
+Every connection of a person is told their choices as `{ t: 'captions',
+share, see, on }`, with `on` whether `THORNSWOOD_CAPTIONS` is on here, when
+one of them joins and whenever the choices change (#7843). The switches come
+on the game's connection, and the launcher's voice connection, which holds
+the microphone, reads them from this to know whether to make words at all
+(#4605). `voice\tests\test-7843-caption-choices.js` covers it.
 `THORNSWOOD_VOICE_FORWARD` (off when unset) is the audio coming through
 here (#4665, option V3). With it `on`, the roster says `forward: true`, and
 a launcher sends each 20 ms Opus packet on its socket as one binary frame,
@@ -194,9 +202,13 @@ service started, which it refuses (#1867).
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `THORNSWOOD_CHAT_DIR` | chat beside the service | Folder for the daily chat files, named `yyyy-MM-dd.jsonl` on the box's local date. |
-| `THORNSWOOD_CHAT_DAYS` | 365 days | Keeping time for daily chat files. It must be a whole number of 365 or more; invalid values use 365 and are logged. |
 | `THORNSWOOD_VOICE_PING_MS` | 25000 ms | Interval between WebSocket pings, including quiet connections. |
 | `THORNSWOOD_VOICE_SILENT_MS` | 75000 ms | How long a connection may answer nothing before it is closed. When unset, this is three ping intervals, so changing the ping interval changes this default too. |
+
+Chat is kept for 365 days, the time the privacy page gives, and no setting
+changes it: the number is `CHAT_DAYS` in `voice-server.js`, and changing it
+means changing the privacy page in the same pull request
+(`voice\tests\test-4410-chat-days.js` holds the two together).
 
 Day files older than the keeping time are deleted at start and by the
 hourly sweep. The service's local `/health` gives the days in use in
@@ -235,7 +247,8 @@ on 7778, task `Thornswood Voice`, and the dev one in `C:\Thornswood-Voice-Dev`
 on 7789, task `Thornswood Dev Voice`. Caddy carries
 https://thornswood.net/voice/ and /voice-dev/ to them. What it carries comes
 from loopback as the gamemode does, so the gamemode's routes (`/positions`,
-`/commands`, `/silenced`, `/textmute`, `/say`) also refuse any request with a
+`/commands`, `/silenced`, `/textmute`, `/say`) and the site's `/speakers`
+(who is speaking now, for the hub's Live page, #9079) also refuse any request with a
 forwarding header on it, which Caddy always sets (#1797). Its clients are the
 launcher's hidden voice page (`launcher`), the in-game overlays
 (`game\ui`) and the two gamemodes. The bot pass before every dev

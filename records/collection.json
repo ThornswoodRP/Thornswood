@@ -4,7 +4,7 @@
   "what": "The Thornswood collection on Nexus as it should be: each Nexus file it installs and the plugins that file puts in Data, every plugin in the collection's order with the rule that holds it there and what its header says, and the plugins the servers load that a change takes out. A mod change is a pull request to this file (docs\\COLLECTION-CHANGES.md): Check-CollectionRecord.ps1 holds it to the load order, the pages' permissions and the servers' order, and the merge drafts the revision it describes, lays it out, holds it to this record and publishes it (Publish-CollectionRecord.ps1). revision is the newest published revision the record has followed.",
   "collection": "7essxf",
   "game": "skyrimspecialedition",
-  "revision": 14,
+  "revision": 15,
   "dev": { "collection": "tyfwjk", "offset": 12 },
   "mods": [
     { "modId": 198, "fileId": 489053, "name": "Caliente's Beautiful Bodies Enhancer CBBE - v2.0.3", "plugins": ["CBBE.esp", "RaceMenuMorphsCBBE.esp"] },
@@ -125,7 +125,8 @@
     { "modId": 182534, "fileId": 809224, "name": "Cheddar's Mashups - Cheddars Mashups ESL", "plugins": ["cheddars_mashups.esl"] },
     { "modId": 182534, "fileId": 809278, "name": "Cheddar's Mashups V1.8.8", "plugins": [] },
     { "modId": 192001, "fileId": 829844, "name": "Thornswood Content", "plugins": ["Thornswood-Content.esp"] },
-    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] }
+    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] },
+    { "modId": 198155, "fileId": 854374, "name": "Crash Fix Compendium", "plugins": [] }
   ],
   "plugins": [
     { "name": "Water for ENB.esm", "master": true, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": [] },

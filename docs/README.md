@@ -13,6 +13,7 @@ and the long form of each, are in the Developer Guide's pages under
 | [ICONS.md](ICONS.md) | Which icon file is which: Main launcher badge, Dev launcher monogram, site favicon. |
 | [PATREON.md](PATREON.md) | Every word pasted into Thornswood's Patreon page: the blurb, the tiers, and connecting the tiers to their Discord roles. |
 | [GAMEMODE.md](GAMEMODE.md) | How game/gamemode.js is laid out, where its data lives, how it is deployed and which tests cover it. |
+| [LOAD-ORDER-MOVE.md](LOAD-ORDER-MOVE.md) | Loading a Skyrim.ccc plugin, ccBGSSSE001-Fish.esm first, straight after the masters while the live world and its saves are kept: what follows its plugin, the world check, the rehearsal, the box steps and the way back. |
 | [SAVED-FORM-IDS.md](SAVED-FORM-IDS.md) | Every property the gamemode saves and what it keeps of a form id: a descriptor by plugin, never a raw id that moves with the load order. |
 | [GAMEMODE-SOURCE.md](GAMEMODE-SOURCE.md) | How gamemode.js becomes sources, data and a bundled artifact (#2181, Patrick decision D): measurements, loader limits, stages, and Build-Gamemode. |
 | [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md) | Which test drives each gamemode event handler, plugin, money function and chat word, and the gaps that were filled. |
@@ -38,7 +39,7 @@ and the long form of each, are in the Developer Guide's pages under
 | [COLLECTION-METHOD.md](COLLECTION-METHOD.md) | Why the mods come from a Nexus collection (half of the 15 September plan was reversed; it says which). |
 | [VIRUSTOTAL-FALSE-POSITIVE.md](VIRUSTOTAL-FALSE-POSITIVE.md) | Historical notes on scanner flags and vendor reports. Publish no longer uploads to VirusTotal; signing (#390) is the trust path. |
 | [JKS-SKYRIM.md](JKS-SKYRIM.md), [GOURMET-FISHING-PATCH.md](GOURMET-FISHING-PATCH.md) | Records of two mod decisions and the patch made for one. |
-| [LIGHT-ORDER-DRIFT.md](LIGHT-ORDER-DRIFT.md) | Every light plugin form id the live and the dev world stored, which plugin each was for, which have drifted with the light order, and the one-time move (#1715). |
+| [LIGHT-ORDER-DRIFT.md](LIGHT-ORDER-DRIFT.md) | Every light plugin form id the live and the dev world stored before saves kept them by plugin, which plugin each was for, which drifted with the light order, and the beard that ended up named McmRecorder.esp (#1715, #7318). |
 | [NPC-POPULATION.md](NPC-POPULATION.md) | NPC population catalogue from the winning records in the load order. |
 | [NPC-SERVER-ACTIVITY.md](NPC-SERVER-ACTIVITY.md) | Shared NPC activity on dev and main: who owns placed identities, movement, combat and return. |
 | [NPC-WORLD-PLAN.md](NPC-WORLD-PLAN.md) | NPC world work: town cut, habitat rules, rates and merchant quests. |

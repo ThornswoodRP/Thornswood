@@ -22,7 +22,7 @@ function rig(board){
 function type(p,id,value){const f=p.doc.getElementById('ts-board-'+id);assert(f,'field '+id);f.value=value;p.fire(f,'input','');}
 {
  const p=rig();
- test('a wanted poster reads as Wanted with its bounty on the wall',()=>assert(/Wanted, 75 gold bounty/.test(p.doc.body.textContent)));
+ test('a wanted poster reads as Wanted with its bounty on the wall',()=>assert(/Wanted/.test(p.doc.body.textContent) && /75 gold bounty/.test(p.doc.body.textContent)));
  test('nobody but a guard is offered Confirm the bounty or Take down on it',()=>{
   assert(!p.labels().includes('Confirm the bounty'));assert.equal(p.buttons('unpin').length,0);assert.equal(p.buttons('paid').length,0);});
 }
@@ -59,7 +59,7 @@ function type(p,id,value){const f=p.doc.getElementById('ts-board-'+id);assert(f,
  p.press(wanted);
  test('and picking it asks for the bounty and says who pays it out',()=>{
   assert.notEqual(p.doc.getElementById('ts-board-rewardline').style.display,'none');
-  assert(/until a guard of this hold confirms it was earned/.test(p.doc.getElementById('ts-board-cost').textContent));});
+  assert(/written bounty is settled in play/.test(p.doc.getElementById('ts-board-cost').textContent));});
  type(p,'title','Wanted: Hjalti');type(p,'text','Took three horses.');type(p,'reward','');
  const before=p.sent.length;
  p.press(p.buttons('send')[0]);

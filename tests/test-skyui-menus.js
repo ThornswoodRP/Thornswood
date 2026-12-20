@@ -319,7 +319,7 @@ yes('  it reads the paths every pack deletes as gone', /--gone \(@\(Get-ShipDele
 yes('  it refuses on exit 2, dev and main alike',
   /if \(\$skyuiExit -eq 2\) \{\s*Die /.test(step) && !/\$Dev/.test(step) && !/\bUnbump\b/.test(step));
 yes('  and it reads the exit code off the global one', /\$global:LASTEXITCODE = 0/.test(step));
-const bodies = ship.indexOf("Head 'Animation and body files'");
+const bodies = ship.indexOf("Head 'Animation, body and outfit files'");
 const pub = ship.indexOf('Publish-Update.ps1', at + 1);
 yes('  it comes after the load order copies and before anything is published',
   at > ship.indexOf("Head 'The load order copies'") && at > bodies && (pub < 0 || pub > at));
@@ -327,7 +327,7 @@ yes('  it comes after the load order copies and before anything is published',
 // ------------------------------------------------------------------ this machine
 
 const whereDev = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File',
-  path.join(REPO, 'scripts', 'release', 'Where.ps1'), 'InstallDev'], { encoding: 'utf8' });
+  path.join(REPO, 'scripts', 'release', 'Where.ps1'), 'Install'], { encoding: 'utf8' });
 yes('Where.ps1 names the dev install', whereDev.status === 0 && !!whereDev.stdout.trim());
 if (whereDev.status !== 0 || !whereDev.stdout.trim()) {
   console.log('      ' + (whereDev.error ? whereDev.error.message : whereDev.stderr));

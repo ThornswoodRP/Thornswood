@@ -41,6 +41,7 @@ namespace Thornswood
         public Action<string, string> OnEvent = delegate { };
 
         readonly VoiceMix mix;
+        internal VoiceMix Mixer => mix;
         // The last half second, each ear on its own: left, right, left, ...
         readonly float[] heard = new float[VoiceMix.Rate];
         int at;

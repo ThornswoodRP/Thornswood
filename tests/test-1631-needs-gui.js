@@ -218,10 +218,13 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): the tundra and the road are out
+  // of doors, and the inn is a room.
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS,
+                 new Set(['tundra:X.esm', 'road:X.esm']));
   // Who is together is the social block's (#5046, tests/test-5046-together-nearby.js
   // runs the real one). Here everybody is indoors, where together is the same cell.
   g.__thornswoodSocial = {
@@ -251,6 +254,10 @@ function needsRig() {
   yes('B1 the flute emote with only a lute is not', plays('IdleFluteStart', [LUTE]) === false);
   yes('B1 the flute and the drum with their own instruments are',
       plays('IdleFluteStart', [FLUTE]) === true && plays('IdleDrumStart', [DRUM]) === true);
+  yes('B1 either carried horn counts and an empty pack does not',
+      plays('IdleBlowHornStormcloak', ['200b6:Skyrim.esm']) &&
+      plays('IdleBlowHornStormcloak', ['200ba:Skyrim.esm']) &&
+      !plays('IdleBlowHornStormcloak', []));
   yes('B1 Sing needs nothing in the pack', plays('IdleDialogueHappyStart', []) === true);
   yes('B1 Sit, standing up, another emote, and having moved are not',
       plays('IdleSitCrossLeggedEnter', [LUTE]) === false && plays('IdleForceDefaultState', [LUTE]) === false &&
@@ -510,12 +517,13 @@ function needsRig() {
     const f = I && I[k] && I[k].forms;
     return f && f.length === 1 ? f[0][0].toString(16) + ':' + f[0][1] : '';
   }
-  yes('E3 the server\'s bard is the wheel\'s Lute, Flute, Drum and Sing, by their events',
+  yes('E3 the server\'s bard is the wheel\'s Lute, Flute, Drum, Horn and Sing, by their events',
       !!P && Object.keys(P).sort().join(',') ===
-        [by.Lute, by.Flute, by.Drum, by.Sing].map(function (e) { return String(e).toLowerCase(); }).sort().join(','));
+        [by.Lute, by.Flute, by.Drum, by.Horn, by.Sing].map(function (e) { return String(e).toLowerCase(); }).sort().join(','));
   yes('E3 and each instrument is the one the wheel asks for',
       !!P && P[by.Lute.toLowerCase()] === descOf('lute') && P[by.Flute.toLowerCase()] === descOf('flute') &&
-      P[by.Drum.toLowerCase()] === descOf('drum') && P[by.Sing.toLowerCase()] === '');
+      P[by.Drum.toLowerCase()] === descOf('drum') && P[by.Sing.toLowerCase()] === '' &&
+      P[by.Horn.toLowerCase()].join() === I.horn.forms.map(function (f) { return f[0].toString(16) + ':' + f[1]; }).join());
   const sit = /var GROUND_SIT = '([^']+)';/.exec(propBlock);
   yes('E4 the server\'s ground seat is the wheel\'s Sit', !!sit && !!by.Sit && sit[1] === by.Sit.toLowerCase());
 }

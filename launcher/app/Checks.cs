@@ -418,6 +418,25 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods, read from its state.v2
+        /// (VortexProfileState.Nexus, #8936): Unknown when there is no state
+        /// to read or it did not read. open and version as there.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open, out string version)
+        {
+            open = false; version = "";
+            try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
+            // What the reader throws: a file it could not open or read, or
+            // bytes that are not the LevelDB it expects.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false; version = "";
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
+        }
+
+        /// <summary>
         /// The command Windows runs for an nxm link, from the classes the
         /// signed-in account sees (HKEY_CLASSES_ROOT, which is the account's
         /// own over the machine's). Empty when nothing handles them.
@@ -771,7 +790,10 @@ namespace Thornswood
                 {
                     string n = raw.Trim();
                     if (n.Length == 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (wanted.Contains(n) || l.Contains(n)) continue;
+                    // A paid one is stray even when a list names it: only the
+                    // four free ones are allowed (LoadOrder.FreeCreation).
+                    bool paid = LoadOrder.IsCreation(n) && !LoadOrder.IsFreeCreation(n);
+                    if ((wanted.Contains(n) && !paid) || l.Contains(n)) continue;
                     if (!File.Exists(Path.Combine(data, n))) continue;
                     if (TakesNoPlace(n) && (!lightCounts || theirs.Contains(n))) continue;
                     l.Add(n);
@@ -1255,10 +1277,114 @@ namespace Thornswood
             return inPlay.Any();
         }
 
-        static bool stillAskRefused;
+        // Browser helpers can outlive Skyrim itself. Reuse the same build
+        // detection, but only the game can keep the voice room open.
+        public static bool SkyrimStillRunning()
+        {
+            return skyrimForVoice.Any();
+        }
 
-        static readonly Watched<Process> inPlay = new Watched<Process>(
-            GameProcesses,
+        // Voice needs the actual Skyrim process from this installation. The
+        // broader file-lock checks also recognize games that can block Play.
+        public static Process FindVoiceGame()
+        {
+            if (string.IsNullOrEmpty(Paths.Game)) return null;
+            var expected = Path.GetFullPath(Path.Combine(Paths.Game, "SkyrimSE.exe"));
+            Process owned = null;
+            Process[] candidates = Process.GetProcessesByName("SkyrimSE");
+            try
+            {
+                foreach (Process candidate in candidates)
+                {
+                    try
+                    {
+                        if (candidate.HasExited || !string.Equals(candidate.MainModule?.FileName,
+                            expected, StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+                    {
+                        continue; // No verified path for this process.
+                    }
+                    if (owned != null) { owned = null; return null; }
+                    owned = candidate;
+                }
+                return owned;
+            }
+            finally
+            {
+                foreach (Process candidate in candidates)
+                    if (candidate != owned) candidate.Dispose();
+            }
+        }
+
+        static bool stillAskRefused;
+        static Process watchedSkyrim;
+        static string skyrimExceptionExit = "";
+
+        static readonly Watched<Process> inPlay = WatchProcesses(WatchGameProcesses, RememberSkyrimExit);
+        static readonly Watched<Process> skyrimForVoice = WatchProcesses(() => GameProcesses(true));
+
+        public static string TakeSkyrimExceptionExit()
+        {
+            string result = skyrimExceptionExit;
+            skyrimExceptionExit = "";
+            return result;
+        }
+
+        static List<Process> WatchGameProcesses()
+        {
+            var processes = GameProcesses();
+            foreach (var process in processes)
+            {
+                try
+                {
+                    // A process with an unreadable path can keep files in use,
+                    // but it cannot establish a crash of this installation.
+                    if (string.Equals(process.ProcessName, "SkyrimSE", StringComparison.OrdinalIgnoreCase) && Where(process) == true)
+                    {
+                        watchedSkyrim = process;
+                        break;
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("Checks.WatchGameProcesses, identify Skyrim", ex); }
+            }
+            return processes;
+        }
+
+        static string SkyrimExceptionExit(int status)
+        {
+            uint code = unchecked((uint)status);
+            switch (code)
+            {
+                case 0xC0000005: // STATUS_ACCESS_VIOLATION
+                case 0xC000001D: // STATUS_ILLEGAL_INSTRUCTION
+                case 0xC0000094: // STATUS_INTEGER_DIVIDE_BY_ZERO
+                case 0xC00000FD: // STATUS_STACK_OVERFLOW
+                case 0xC0000374: // STATUS_HEAP_CORRUPTION
+                case 0xC0000409: // STATUS_STACK_BUFFER_OVERRUN (also used for fast fail)
+                    return "Skyrim ended with Windows exception 0x" + code.ToString("X8") + ".";
+                default:
+                    return "";
+            }
+        }
+
+        static void RememberSkyrimExit(Process process)
+        {
+            if (!ReferenceEquals(process, watchedSkyrim)) return;
+            watchedSkyrim = null;
+            try
+            {
+                if (!process.HasExited) return;
+                string status = SkyrimExceptionExit(process.ExitCode);
+                if (status.Length > 0) skyrimExceptionExit = status;
+            }
+            catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, exit status", ex); }
+        }
+
+        static Watched<Process> WatchProcesses(Func<List<Process>> find, Action<Process> rememberExit = null)
+        {
+            return new Watched<Process>(
+            find,
             delegate (Process p)
             {
                 // A process that cannot be asked (access refused) is not
@@ -1274,8 +1400,10 @@ namespace Thornswood
             },
             delegate (Process p)
             {
+                if (rememberExit != null) rememberExit(p);
                 try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, dispose", ex); }
             });
+        }
 
         /// <summary>
         /// The in game browser's helpers. Each one is started by Skyrim and
@@ -1301,11 +1429,20 @@ namespace Thornswood
         /// </summary>
         public static List<Process> GameProcesses()
         {
+            return GameProcesses(false);
+        }
+
+        static List<Process> GameProcesses(bool skyrimOnly)
+        {
             var l = new List<Process>();
             int mine = Process.GetCurrentProcess().Id;
 
-            var names = new List<string> { "SkyrimSE", "skse64_loader" };
-            names.AddRange(Helpers);
+            var names = new List<string> { "SkyrimSE" };
+            if (!skyrimOnly)
+            {
+                names.Add("skse64_loader");
+                names.AddRange(Helpers);
+            }
 
             // One list of the machine's processes, not one per name. Each
             // GetProcessesByName lists them all and keeps the matches, so

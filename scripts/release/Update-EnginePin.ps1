@@ -20,7 +20,9 @@
     7. the changed paths are staged (exact paths, nothing else), and the pull
        request's title and body are written to -TitleFile and -BodyFile: the
        fork pull requests the move brings in, the Thornswood issues they name
-       as Refs lines, and their Test tasks and authored known issues (EnginePin.ps1,
+       as Refs lines, what each says of them (a test task, "No test task for
+       #N" or "More to come on #N", #8339), and their Test tasks and authored
+       known issues (EnginePin.ps1,
        Get-EnginePinNotes, says the shapes).
 
   It commits nothing and sends nothing: GitHub is only read, through gh.
@@ -40,6 +42,11 @@ param(
     [Parameter(Mandatory = $true)][long]$Run,
     [string]$TitleFile,
     [string]$BodyFile,
+    # The engine of the Release Main runs (EnginePin.ps1, Get-EngineMainRuns),
+    # which engine-pin.yml's look reads, so the pin writes the page's Main
+    # line from Main and not from the page (#6464). Without it the page's own
+    # line is kept, as by hand.
+    [string]$MainCommit,
     [string]$Gh = 'gh'
 )
 $ErrorActionPreference = 'Stop'
@@ -92,7 +99,8 @@ if (Test-Path -LiteralPath (Join-Path $repo 'engine/skymp/.git')) {
 # 3 to 6.
 Invoke-Step 'the records engine.yml handed back' { & pwsh -NoProfile -File (Join-Path $here 'Get-EngineRecords.ps1') -Run $Run -Gh $Gh -NoPause }
 Invoke-Step 'the front at this commit' { & pwsh -NoProfile -File (Join-Path $here 'Build-Front.ps1') -Record -Commit $Commit }
-Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') }
+$textArgs = @(); if ($MainCommit) { $textArgs = @('-MainCommit', $MainCommit.Trim().ToLowerInvariant()) }
+Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') @textArgs }
 Invoke-Step 'Check-Records.ps1' { & pwsh -NoProfile -File (Join-Path $here 'Check-Records.ps1') }
 Invoke-Step 'tests/test-one-engine.js' { & node (Join-Path $repo 'tests/test-one-engine.js') }
 Invoke-Step 'tests/test-third-party.js' { & node (Join-Path $repo 'tests/test-third-party.js') }
@@ -144,6 +152,16 @@ $body.Add('Whose work: mine')
 $body.Add('')
 $body.Add('## For the Thornswood team'); $body.Add('')
 foreach ($i in $notes.Issues) { $body.Add("Refs #$i") }
+# What the fork pull requests say of each issue (#8339): the merge writes the
+# Fixed by line for a "No test task" line, and a "More to come" line leaves the
+# issue as it is. Before the blocks, so no block reads them as its steps.
+if ($notes.NoTestTask.Count -or $notes.MoreToCome.Count) { $body.Add('') }
+foreach ($l in $notes.NoTestTask) { $body.Add($l) }
+foreach ($l in $notes.MoreToCome) { $body.Add($l) }
+if ($notes.NotOpen.Count) {
+    $body.Add('')
+    $body.Add(('Not carried: what the fork pull requests say of issue(s) {0}, none of them an open issue here, so the merge would write nothing on them.' -f ((@($notes.NotOpen | ForEach-Object { [string]$_ })) -join ', ')))
+}
 foreach ($t in $notes.TestTasks) { $body.Add(''); $body.Add($t) }
 foreach ($k in $notes.KnownIssues) { $body.Add(''); $body.Add($k) }
 $body.Add('')
@@ -158,5 +176,5 @@ if ($TitleFile) { [IO.File]::WriteAllText($TitleFile, $title, (New-Object Text.U
 if ($BodyFile) { [IO.File]::WriteAllText($BodyFile, (($body -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false))) }
 Say ''
 Say $title
-Say ("staged: the pin, the records, the front and the two pages; {0} fork pull request(s), {1} issue(s), {2} Test task(s)" -f $notes.Count, $notes.Issues.Count, $notes.TestTasks.Count)
+Say ("staged: the pin, the records, the front and the two pages; {0} fork pull request(s), {1} issue(s), {2} Test task(s), {3} with no test task, {4} with more to come" -f $notes.Count, $notes.Issues.Count, $notes.TestTasks.Count, $notes.NoTestTask.Count, $notes.MoreToCome.Count)
 exit 0

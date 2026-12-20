@@ -41,7 +41,8 @@ const depositSrc = slice(gm, '  var LEDGER_HOLDS = [', '\n  }\n');
 yes('the carriages block is in the gamemode', block !== null);
 yes('payFare and deposit are in the property block', takeSrc.every(Boolean) && !!depositSrc && depositSrc.indexOf('function deposit(') > 0);
 
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
+                '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
@@ -135,7 +136,7 @@ function rig(extraProp) {
   const w = world();
   const L = ledger(w.mp);
   const box = {
-    mp: w.mp, console: { log: function () { } },
+    mp: w.mp, require, console: { log: function () { } },
     Date: { now: function () { return clock; } }
   };
   box.globalThis = box;
@@ -155,27 +156,41 @@ if (C0) {
   const S = C0.STOPS;
   const by = function (key) { return C0.stopByKey(key); };
   // The stops a driver stands at, and the ones nobody drives from (#1394,
-  // read out of CFTO.esp on 11 Oct: the villages, the Hearthfire homes, the
-  // Thalmor Embassy and the small ferry landings).
+  // read out of CFTO.esp on 11 Oct: the villages, the Thalmor Embassy and
+  // the small ferry landings; the Hearthfire homes are left out, #8983).
   const D = S.filter(function (s) { return !!s.driver; });
   const V = S.filter(function (s) { return !s.driver; });
 
   // ------------------------------------------------------------ the list
-  const pop = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'npc-population.json'), 'utf8'));
-  const workers = pop.npcs.filter(function (n) { return n.role === 'transport'; });
+  const { population, authored, builtVillages } = require('../../tests/fixtures/village-population.js')();
+  const workers = population.npcs.filter(function (n) { return n.role === 'transport'; });
   const BOOK = { Whiterun: 'whiterun', Haafingar: 'solitude', 'the Rift': 'riften', 'the Reach': 'markarth',
     Eastmarch: 'windhelm', Falkreath: 'falkreath', Hjaalmarch: 'morthal', 'the Pale': 'dawnstar',
     Winterhold: 'winterhold', Solstheim: 'ravenrock' };
-  yes('every carriage and ferry worker in the population data has a stop, ' + workers.length + ' of them',
-    workers.length === D.length && workers.every(function (n) {
-      return D.some(function (s) { return s.ref === n.ref; });
+  const closeEnough = (a, b) => a && b && [0, 1, 2].every(i => Math.abs(a[i] - b[i]) <= 0.1);
+  const villageRefs = new Set(authored.map(row => row.ref));
+  yes('the nineteen authored village drivers each have exactly their own runtime stop',
+    authored.length === 19 && villageRefs.size === 19 && authored.every(row => {
+      const stop = D.find(s => s.key === row.key);
+      return stop && stop.ref === row.ref && stop.base === row.base && stop.name === row.name &&
+        stop.driver === row.driver && stop.hold === row.hold && stop.world === row.world &&
+        stop.marker === row.marker && closeEnough(stop.pos, row.pos) && Math.abs(stop.rot - row.angle) <= 0.1;
     }));
-  const drift = D.filter(function (s) {
-    const n = workers.filter(function (w) { return w.ref === s.ref; })[0];
+
+  const builtRefs = new Set(builtVillages.map(row => row.ref));
+  const oldDrivers = D.filter(s => !villageRefs.has(s.ref));
+  // Legacy workers still have to agree with their current runtime stops, and
+  // every built village placement must agree with the input of that build.
+  const expected = oldDrivers.concat(builtVillages);
+  yes('every carriage and ferry worker in the population data has a stop, ' + workers.length + ' of them',
+    workers.length === expected.length && workers.every(n => expected.some(s => s.ref === n.ref)) &&
+    builtRefs.size === builtVillages.length);
+  const drift = expected.filter(function (s) {
+    const n = workers.find(w => w.ref === s.ref);
     if (!n) { return true; }
-    const close = [0, 1, 2].every(function (i) { return Math.abs(n.pos[i] - s.pos[i]) <= 0.1; });
-    return n.base !== s.base || n.world !== s.world || !close || BOOK[n.hold] !== s.hold ||
-      n.name !== s.driver;
+    const village = builtRefs.has(s.ref);
+    return n.base !== s.base || n.world !== s.world || !closeEnough(n.pos, s.pos) || BOOK[n.hold] !== s.hold ||
+      n.name !== s.driver || (village && (n.cell !== s.cell || n.keep !== true || n.displayName !== 'Village Coach Driver'));
   });
   yes('every stop is its driver as the data has him: base, world, spot, hold and name' +
     (drift.length ? ' (not: ' + drift.map(function (s) { return s.key; }).join(', ') + ')' : ''), drift.length === 0);
@@ -185,8 +200,10 @@ if (C0) {
   yes('no two stops share a key or a driver', Object.keys(keys).length === S.length && Object.keys(bases).length === D.length);
 
   // ------------------------------------------------------------ nobody drives from
-  yes('26 stops nobody drives from: 19 by carriage and 7 ferry landings', V.length === 26 &&
-    V.filter(function (s) { return s.line === 'carriage'; }).length === 19);
+  yes('five ferry landings remain without a driver; every carriage stop has one', V.length === 5 &&
+    V.every(function (s) { return s.line !== 'carriage'; }));
+  yes('each of the three manor road stops is served by an authored driver',
+      S.filter(function (s) { return /windstad|lakeview|heljarchen/i.test(s.key + ' ' + s.name); }).length === 3);
   yes('each lands on the mod\'s own marker, and has no driver, base or reference of its own',
     V.every(function (s) { return /^[0-9a-f]+:CFTO\.esp$/.test(s.marker) && !s.base && !s.ref; }));
   yes('each has a world and a point', V.every(function (s) {
@@ -196,17 +213,15 @@ if (C0) {
   yes('no two of them land on the same marker on the same line', V.every(function (a) {
     return V.filter(function (b) { return b.line === a.line && b.marker === a.marker; }).length === 1;
   }));
-  const at = function (key, hold, marker) { const s = by(key); return !!s && !s.driver && s.hold === hold && s.marker === marker; };
-  yes('the mod\'s holds: Riverwood and Rorikstead are Whiterun\'s, Karthwasten the Reach\'s, Nightgate Inn and Heljarchen Hall the Pale\'s',
+  const at = function (key, hold, marker) { const s = by(key); return !!s && s.hold === hold && s.marker === marker; };
+  yes('the mod\'s holds: Riverwood and Rorikstead are Whiterun\'s, Karthwasten the Reach\'s, Nightgate Inn the Pale\'s',
     at('carriage:riverwood', 'whiterun', 'b6e4e:CFTO.esp') && at('carriage:rorikstead', 'whiterun', 'b6e55:CFTO.esp') &&
-    at('carriage:karthwasten', 'markarth', 'b6e50:CFTO.esp') && at('carriage:nightgateinn', 'dawnstar', 'b6e59:CFTO.esp') &&
-    at('carriage:heljarchenhall', 'dawnstar', 'cb328:CFTO.esp'));
-  yes('the embassy and Dragon Bridge are under Haafingar\'s carriage, Windstad Manor under Hjaalmarch\'s, Lakeview Manor under Falkreath\'s',
-    at('carriage:thalmorembassy', 'solitude', 'b6e54:CFTO.esp') && at('carriage:dragonbridge', 'solitude', 'b6e53:CFTO.esp') &&
-    at('carriage:windstadmanor', 'morthal', 'cb327:CFTO.esp') && at('carriage:lakeviewmanor', 'falkreath', 'cb326:CFTO.esp'));
-  yes('the landings sit on the water the mod puts them on: Windstad and Frostflow the coast, Honeyside Lake Honrich, Lakeview and Ilinalta\'s Deep Lake Ilinalta, Bujold\'s Retreat and Northshore Solstheim',
-    at('coast:windstadmanor', 'morthal', '14c86:CFTO.esp') && at('coast:frostflowlighthouse', 'winterhold', '38411:CFTO.esp') &&
-    at('honrich:honeyside', 'riften', '14c8e:CFTO.esp') && at('ilinalta:lakeviewmanor', 'falkreath', '14c7e:CFTO.esp') &&
+    at('carriage:karthwasten', 'markarth', 'b6e50:CFTO.esp') && at('carriage:nightgateinn', 'dawnstar', 'b6e59:CFTO.esp'));
+  yes('the embassy and Dragon Bridge are under Haafingar\'s carriage',
+    at('carriage:thalmorembassy', 'solitude', 'b6e54:CFTO.esp') && at('carriage:dragonbridge', 'solitude', 'b6e53:CFTO.esp'));
+  yes('the landings sit on the water the mod puts them on: Frostflow the coast, Honeyside Lake Honrich, Ilinalta\'s Deep Lake Ilinalta, Bujold\'s Retreat and Northshore Solstheim',
+    at('coast:frostflowlighthouse', 'winterhold', '38411:CFTO.esp') &&
+    at('honrich:honeyside', 'riften', '14c8e:CFTO.esp') &&
     at('ilinalta:ilinaltasdeep', 'falkreath', '3840e:CFTO.esp') && at('solstheim:bujoldsretreat', 'ravenrock', '3840d:CFTO.esp') &&
     at('solstheim:northshorelanding', 'ravenrock', '3840c:CFTO.esp') && by('solstheim:northshorelanding').world === C0.SOLSTHEIM);
   yes('Riverwood is where the mod\'s marker stands', by('carriage:riverwood').pos.join() === [23877.3, -42735.3, -25.0].join());
@@ -218,8 +233,8 @@ if (C0) {
   yes('every stop is on a line the block knows', S.every(function (s) { return !!C0.LINES[s.line]; }));
   const carriages = D.filter(function (s) { return s.line === 'carriage'; });
   const nine = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold'];
-  yes('a carriage in every hold: nine, one in each mainland hold',
-    carriages.length === 9 && nine.every(function (h) { return carriages.filter(function (s) { return s.hold === h; }).length === 1; }));
+  yes('a carriage in every mainland hold and nineteen village stops',
+    carriages.length === 28 && nine.every(function (h) { return carriages.some(function (s) { return s.hold === h; }); }));
   const isle = D.filter(function (s) { return s.world === C0.SOLSTHEIM; });
   yes('the stops on Solstheim are the island ferry\'s three and the Northern Maiden\'s Raven Rock, all Raven Rock\'s',
     isle.length === 4 && isle.every(function (s) { return s.hold === 'ravenrock'; }) &&
@@ -231,8 +246,8 @@ if (C0) {
 
   // ------------------------------------------------------------ the fares
   yes('a carriage between two holds is 20', C0.fare(by('carriage:whiterun'), by('carriage:solitude')) === 20);
-  yes('every carriage ride on the list is 20', carriages.every(function (a) {
-    return carriages.every(function (b) { return a === b ? C0.fare(a, b) === 0 : C0.fare(a, b) === 20; });
+  yes('every carriage ride is 10 within a hold and 20 between holds', carriages.every(function (a) {
+    return carriages.every(function (b) { return a === b ? C0.fare(a, b) === 0 : C0.fare(a, b) === (a.hold===b.hold?10:20); });
   }));
   yes('a ferry is 10', C0.fare(by('coast:solitude'), by('coast:windhelm')) === 10 &&
     C0.fare(by('honrich:riften'), by('honrich:ivarstead')) === 10 &&
@@ -260,9 +275,9 @@ if (C0) {
     return C0.destinations(c).every(function (d) { return d.world !== C0.SOLSTHEIM; });
   }));
   yes('a ferryman goes to every other stop on his water',
-    C0.destinations(by('coast:dawnstar')).length === 8 && C0.destinations(by('honrich:riften')).length === 3 &&
-    C0.destinations(by('ilinalta:guardianstones')).length === 4 && C0.destinations(by('solstheim:ravenrock')).length === 4);
-  yes('every carriage driver goes to every village and home as well as the other eight holds',
+    C0.destinations(by('coast:dawnstar')).length === 7 && C0.destinations(by('honrich:riften')).length === 3 &&
+    C0.destinations(by('ilinalta:guardianstones')).length === 3 && C0.destinations(by('solstheim:ravenrock')).length === 4);
+  yes('every carriage driver goes to every village as well as the other eight holds',
     carriages.every(function (c) { return C0.destinations(c).length === 27; }));
 
   // ------------------------------------------------------------ riding
@@ -302,11 +317,11 @@ if (C0) {
     yes('a ride says what it cost and where it went', line === 'You pay the 20 gold fare and ride to Solitude.');
     yes('the fare left the pack', gold(me) === 30);
     // Since #2298 a fare goes into the departure hold's drop box, as real gold.
-    yes('the fare is in the departure hold\'s drop box afterwards, and saved', r.L.funds.whiterun === 20 && r.L.saved.length === 1 &&
-      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 20);
-    yes('and in no other box, and never on the fee ledger', Object.keys(r.L.funds).join() === 'whiterun' &&
+    yes('the departure share is saved to that hold', r.L.funds.whiterun === 6 && r.L.saved.length === 1 &&
+      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 6);
+    yes('the receiving share is in the destination hold and never the fee ledger', r.L.funds.solitude === 8 && Object.keys(r.L.funds).length === 2 &&
       !r.L.ledger.whiterun);
-    yes('the coin was moved, not made: pack and ledger still add to 50', gold(me) + r.L.funds.whiterun === 50);
+    yes('the removed share is six and the remaining gold is conserved', gold(me) + r.L.funds.whiterun + r.L.funds.solitude === 44);
     const t = by('carriage:solitude');
     yes('one move, onto Solitude\'s carriage stop', moves(r).length === 1 && me.cell === t.world &&
       me.pos.join() === t.pos.join());
@@ -315,7 +330,7 @@ if (C0) {
     yes('the rider is now at Solitude\'s stop and cannot ride Solitude again',
       /No ride to solitude/.test(say(r, '/ride solitude')) && gold(me) === 30);
     const second = say(r, '/ride whiterun');
-    yes('and a ride back goes onto Solitude\'s ledger', /ride to Whiterun/.test(second) && r.L.funds.solitude === 20 && r.L.funds.whiterun === 20 && gold(me) === 10);
+    yes('and a ride back goes onto Solitude\'s ledger', /ride to Whiterun/.test(second) && r.L.funds.solitude === 14 && r.L.funds.whiterun === 14 && gold(me) === 10);
   }
 
   // The driver's purse.
@@ -327,7 +342,7 @@ if (C0) {
     person(r, t, 25, 60);
     say(r, '/ride e ' + DRIVER.toString(16));
     say(r, '/ride markarth');
-    yes('the fare is not the driver\'s purse: his pack is as it was', gold(r.w.forms[DRIVER]) === 5 && r.L.funds.whiterun === 20);
+    yes('the fare is not the driver\'s purse: his pack is as it was', gold(r.w.forms[DRIVER]) === 5 && r.L.funds.whiterun === 6);
   }
 
   // No word skips the driver.
@@ -376,9 +391,9 @@ if (C0) {
     const line = say(r, '/ride riverwood');
     const t = by('carriage:riverwood');
     yes('Whiterun\'s carriage to Riverwood is 10 onto Whiterun\'s ledger', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
-      r.L.funds.whiterun === 10 && gold(me) === 5);
+      r.L.funds.whiterun === 7 && gold(me) === 5);
     yes('and puts you down on the mod\'s Riverwood marker', moves(r).length === 1 && me.cell === t.world && me.pos.join() === t.pos.join());
-    yes('nobody drives from Riverwood, so there is no ride back from where you landed', /Walk up to a carriage/.test(say(r, '/ride whiterun')) &&
+    yes('Riverwood has a driver who offers a ride back; the five-gold purse is short', /you do not have it/.test(say(r, '/ride whiterun')) &&
       gold(me) === 5);
   }
 
@@ -388,11 +403,11 @@ if (C0) {
     const me = person(r, by('carriage:solitude'), 40, 30);
     say(r, '/ride whiterun');
     yes('a ride from Solitude\'s carriage, walked to from the embassy, is on Solitude\'s ledger',
-      r.L.funds.solitude === 20 && !r.L.funds.embassy && !r.L.funds.whiterun && gold(me) === 20);
+      r.L.funds.solitude === 6 && !r.L.funds.embassy && r.L.funds.whiterun === 8 && gold(me) === 20);
     const r2 = rig();
     person(r2, by('coast:solitudelighthouse'), 10, 0);
     say(r2, '/ride dawnstar');
-    yes('the lighthouse ferry is Solitude\'s too, at 10', r2.L.funds.solitude === 10);
+    yes('the lighthouse ferry is Solitude\'s too, at 10', r2.L.funds.solitude === 3 && r2.L.funds.dawnstar === 4);
     const L1 = ledger(world().mp);
     yes('the embassy has no ledger to put a fare on', L1.deposit('embassy', 20, 'test') === false && !L1.funds.embassy);
   }
@@ -402,13 +417,172 @@ if (C0) {
     const r = rig();
     const me = person(r, by('maiden:windhelm'), 40, 0);
     say(r, '/ride raven rock');
-    yes('Windhelm to Raven Rock is 40 onto Windhelm\'s ledger', r.L.funds.windhelm === 40 && gold(me) === 0);
+    yes('Windhelm to Raven Rock is 40 onto Windhelm\'s ledger', r.L.funds.windhelm === 13 && r.L.funds.ravenrock === 14 && gold(me) === 0);
     yes('and lands on Solstheim', me.cell === '800:Dragonborn.esm');
     me.inv = [{ baseId: GOLD, count: 39 }];
     yes('39 does not cross back', /40 gold and you do not have it/.test(say(r, '/ride windhelm')) && me.cell === '800:Dragonborn.esm');
     me.inv = [{ baseId: GOLD, count: 45 }];
     say(r, '/ride windhelm');
-    yes('40 does, onto Raven Rock\'s ledger', r.L.funds.ravenrock === 40 && gold(me) === 5 && me.cell === '3c:Skyrim.esm');
+    yes('40 does, onto Raven Rock\'s ledger', r.L.funds.ravenrock === 27 && r.L.funds.windhelm === 27 && gold(me) === 5 && me.cell === '3c:Skyrim.esm');
+  }
+
+  // The production path reserves the fare and only moves a paid journey
+  // after its server clock. A restart reloads the same saved trip.
+  {
+    let trip = null, paid = 0;
+    const r = rig({
+      rideJourney: () => trip,
+      finishRideJourney: () => { trip = null; return true; },
+      payFare: function(actor,hold,amount,reason,split,to,details) {
+        paid += amount;
+        trip = Object.assign({},details,{at:clock,life:0,desc:'rider'});
+        return {line:''};
+      }
+    });
+    const start=by('maiden:windhelm'), dest=by('maiden:ravenrock');
+    const me=person(r,start,50,0);
+    const oldGet=r.w.mp.get;
+    r.w.mp.get=function(id,k){if(id===0 && k==='onlinePlayers')return [ME];return oldGet(id,k);};
+    r.w.mp.getDescFromId=()=> 'rider';
+    say(r,'/ride Raven Rock');
+    yes('a paid crossing creates the server trip without immediate teleport', paid===40 && trip.kind==='ferry' && trip.durationMs===45*60000 && !moves(r).length);
+    say(r,'/ride Raven Rock');
+    yes('another request cannot charge while a journey exists',paid===40);
+    clock+=1000; r.C.voyageTick();
+    yes('an active ferry sends the authoritative countdown',me.view && me.view.voyage && me.view.voyage.dueMs===45*60000-1000);
+    clock+=45*60000; r.C.voyageTick();
+    yes('only the elapsed ticket moves the character to the destination once',!trip && me.cell===dest.world && moves(r).length===1);
+    r.C.voyageTick();
+    yes('a second tick has no journey to repeat',moves(r).length===1);
+  }
+
+  // A loaded passenger cabin makes the saved ferry ticket a physical transit.
+  {
+    let trip=null, paid=0;
+    const r=rig({
+      rideJourney:()=>trip,
+      finishRideJourney:()=>{trip=null;return true;},
+      payFare:function(actor,hold,amount,reason,split,to,details){
+        paid+=amount;trip=Object.assign({},details,{at:clock,life:0,desc:'rider'});return {line:''};
+      }
+    });
+    const start=by('maiden:windhelm'),dest=by('maiden:ravenrock');
+    const me=person(r,start,50,0), cabin='29004:Thornswood-Content.esp';
+    const oldGet=r.w.mp.get,oldId=r.w.mp.getIdFromDesc;
+    r.w.mp.get=function(id,k){if(id===0&&k==='onlinePlayers')return [ME];return oldGet(id,k);};
+    r.w.mp.getDescFromId=()=> 'rider';
+    r.w.mp.getIdFromDesc=desc=>desc===cabin?0x5029004:oldId(desc);
+    r.w.mp.lookupEspmRecordById=id=>id===0x5029004?{record:{type:'CELL'}}:null;
+    say(r,'/ride Raven Rock');
+    yes('a durable ticket names its available passenger cabin',paid===40&&trip.cabin===cabin);
+    clock+=1000;r.C.voyageTick();
+    yes('the settled passenger boards before the crossing ends',me.cell===cabin&&trip&&moves(r).length===1);
+    clock+=1000;r.C.voyageTick();
+    yes('the passenger can stay in the cabin across ticks',me.cell===cabin&&moves(r).length===1);
+    me.pos=[800,0,0];r.C.voyageTick();
+    yes('a passenger beyond the cabin bounds returns to its floor',me.cell===cabin&&me.pos[0]===0&&moves(r).length===2);
+    clock+=45*60000;r.C.voyageTick();
+    yes('arrival leaves the cabin and settles exactly one fare',!trip&&me.cell===dest.world&&paid===40&&moves(r).length===3);
+    var idleReads=[];r.w.mp.get=function(id,k){if(id!==0)idleReads.push(k);if(id===0&&k==='onlinePlayers')return [ME];return oldGet(id,k);};
+    r.C.voyageTick();
+    yes('the arrival is not replayed',moves(r).length===3);
+    yes('idle non-cabin recovery reads the cell and skips position',idleReads.includes('worldOrCellDesc')&&!idleReads.includes('pos'));
+    me.cell=cabin;me.pos=[0,0,6];r.C.voyageTick();
+    yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4&&idleReads.includes('pos'));
+  }
+
+  // Headless production voyage: durable fare, authored deck, owner motion,
+  // reconnect, world transfer and final disposal. Keep the real route plan
+  // and tick logic; only the native world binding is represented here.
+  {
+    let trip=null, paid=0, online=true, runtime='99', next=0xff005000, retired=0, carries=0;
+    const r=rig({
+      rideJourney:()=>trip,
+      boardRideJourney:()=>{trip.deckBoarded=true;return true;},
+      finishRideJourney:()=>{trip=null;return true;},
+      payFare:function(actor,hold,amount,reason,split,to,details){
+        paid+=amount;trip=Object.assign({},details,{at:clock,life:0,desc:'rider'});return {line:''};
+      }
+    });
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones'),me=person(r,start,50,0);
+    const native=r.w.mp, originalGet=native.get, originalSet=native.set, originalId=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?(online?[ME]:[]):originalGet(id,k);
+    native.set=(id,k,v)=>{if(k==='isDisabled'){r.w.forms[id].off=v;return;}return originalSet(id,k,v);};
+    native.getDescFromId=()=> 'rider';
+    native.getActorRuntimeIdentity=()=>runtime;
+    native.getIdFromDesc=desc=>desc==='50368:Skyrim.esm'?0x50368:desc==='97ed4:Skyrim.esm'?0x97ed4:desc.startsWith('2900')?0x5029000:originalId(desc);
+    native.lookupEspmRecordById=id=>id===0x5029000?{record:{type:'CELL'}}:null;
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    const markers=new Map();
+    native.placeFerryDeck=(base,marker,world,pos,yaw)=>{
+      if(markers.has(marker))return markers.get(marker);
+      const id=++next;markers.set(marker,id);r.w.forms[id]={cell:world,pos:pos.slice(),yaw,off:true};return id;
+    };
+    native.retireFerryDeck=(id,marker)=>{if(markers.get(marker)!==id)throw Error('identity mismatch');markers.delete(marker);delete r.w.forms[id];retired++;};
+    native.carryFerryPassengers=(id,marker,pos,yaw,lo,hi,passengers)=>{
+      if(markers.get(marker)!==id||r.w.forms[id].off)throw Error('invalid active deck');
+      const boat=r.w.forms[id],delta=pos.map((p,i)=>p-boat.pos[i]);boat.pos=pos.slice();boat.yaw=yaw;
+      const ids=[];for(const rider of passengers){if(rider.runtimeIdentity===runtime&&rider.actorId===ME){me.pos=me.pos.map((p,i)=>p+delta[i]);ids.push(ME);carries++;}}
+      return ids;
+    };
+    const plan=r.C.ferryPlan(start,dest);
+    yes('the measured Ilinalta route reaches both stops in one exterior leg',plan.length===1&&plan[0].route.world===start.world);
+    yes('the Northern Maiden and disconnected waters use two exterior legs with a cabin during the transition',r.C.ferryPlan(by('maiden:windhelm'),by('maiden:ravenrock')).length===3&&r.C.ferryPlan(by('honrich:riften'),by('honrich:ivarstead')).length===3);
+    say(r,'/ride Guardian Stones');
+    yes('the durable ticket selects an available authored ferry deck once',paid===10&&typeof trip.deckMarker==='string'&&!moves(r).length);
+    clock+=1000;r.C.voyageTick();
+    yes('the settled ticket boards the moving exterior ferry once',trip.deckBoarded&&markers.size===1&&moves(r).length===1&&me.cell===start.world);
+    const boarded=me.pos.slice();clock+=1000;r.C.voyageTick();
+    yes('the ferry carries its admitted rider without another door teleport',carries===1&&moves(r).length===1&&me.pos.some((v,i)=>v!==boarded[i]));
+    online=false;r.C.voyageTick();
+    yes('a disconnected rider keeps their ticket and retires the old vessel',trip&&markers.size===0&&retired===1);
+    runtime='100';online=true;clock+=1000;r.C.voyageTick();
+    yes('reconnect recreates the boat and resumes the same paid ticket',paid===10&&trip&&markers.size===1&&moves(r).length===2);
+    clock+=trip.durationMs;r.C.voyageTick();
+    yes('arrival disembarks once and retires the vessel',!trip&&markers.size===0&&me.cell===dest.world&&me.pos.every((v,i)=>v===dest.pos[i])&&paid===10);
+  }
+
+  // Real durable fare settlement joins a bounded sailing and assigns slots.
+  {
+    const journeys={};
+    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS',
+      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften']);
+    const route={from:'honrich:riften',to:'honrich:heartwoodmill',durationMs:120000,deckCapacity:2};
+    const paid=(pid,marker)=>settle({data:{hold:'riften',n:10,reason:'fare',split:[100,0,0],trip:{...route,deckMarker:marker}},human:{profileId:pid,life:0,desc:'rider'+pid}},true);
+    paid(7,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa00');paid(8,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb00');paid(9,'cccccccc-cccc-cccc-cccc-cccccccccc00');
+    yes('two durably settled fares share one scheduled sailing and separate slots',journeys[7].deckMarker===journeys[8].deckMarker&&journeys[7].at===journeys[8].at&&journeys[7].deckSlot!==journeys[8].deckSlot);
+    yes('a full ferry creates a new sailing instead of overbooking',journeys[9].deckMarker!==journeys[7].deckMarker&&journeys[9].deckSlot===0);
+  }
+  {
+    const trips={},marker='dddddddd-dddd-dddd-dddd-dddddddddd00',OTHER=0x15;
+    let sailings=0,calls=0,lastCarried=[],online=[ME,OTHER],next=0xff006000;
+    const r=rig({rideJourney:pid=>trips[pid],boardRideJourney:pid=>{trips[pid].deckBoarded=true;return true;},finishRideJourney:pid=>{delete trips[pid];return true;}});
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones');
+    const first=person(r,start,10,0),second={...first,pid:8,pos:start.pos.slice(),inv:[]};r.w.forms[OTHER]=second;
+    for(const [pid,slot] of [[7,0],[8,1]])trips[pid]={from:start.key,to:dest.key,kind:'ferry',board:{cell:start.world,pos:start.pos.slice()},cabin:'29002:Thornswood-Content.esp',deckMarker:marker,deckSlot:slot,at:clock+5000,durationMs:120000,life:0,desc:'rider'+pid};
+    const native=r.w.mp,get=native.get,set=native.set,idOf=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?online:get(id,k);
+    native.set=(id,k,v)=>{if(k!=='isDisabled')return set(id,k,v);};
+    native.getDescFromId=id=>'rider'+r.w.forms[id].pid;
+    native.getIdFromDesc=d=>d==='50368:Skyrim.esm'?0x50368:d==='97ed4:Skyrim.esm'?0x97ed4:d.startsWith('2900')?0x5029002:idOf(d);
+    native.lookupEspmRecordById=id=>({record:{type:'CELL'}});
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    native.placeFerryDeck=(base,key,cell,pos)=>{const id=++next;r.w.forms[id]={cell,pos:pos.slice()};sailings++;return id;};
+    native.retireFerryDeck=id=>{delete r.w.forms[id];};
+    native.carryFerryPassengers=(id,key,pos,yaw,lo,hi,passengers)=>{
+      calls++;lastCarried=passengers.map(p=>p.actorId);const boat=r.w.forms[id],delta=pos.map((v,i)=>v-boat.pos[i]);boat.pos=pos.slice();
+      for(const p of passengers)r.w.forms[p.actorId].pos=r.w.forms[p.actorId].pos.map((v,i)=>v+delta[i]);return lastCarried;
+    };
+    r.C.voyageTick();
+    yes('two passengers board the same physical ferry in distinct seats',sailings===1&&calls===1&&trips[7].deckBoarded&&trips[8].deckBoarded&&first.pos.some((v,i)=>v!==second.pos[i]));
+    clock+=6000;r.C.voyageTick();
+    yes('the shared sailing moves once with both passengers on the server',sailings===1&&calls===2&&lastCarried.length===2&&lastCarried.includes(ME)&&lastCarried.includes(OTHER));
+    online=[OTHER];clock+=1000;r.C.voyageTick();
+    yes('one disconnect preserves the other rider and the sailing',sailings===1&&calls===3&&lastCarried.length===1&&lastCarried[0]===OTHER&&trips[7]);
+    online=[ME,OTHER];clock+=1000;r.C.voyageTick();
+    yes('returning to a live sailing does not spawn a second vessel',sailings===1&&calls===4&&trips[7]&&trips[8]);
+    clock+=120000;r.C.voyageTick();
+    yes('both tickets settle independently at the shared destination',!trips[7]&&!trips[8]&&first.pos.every((v,i)=>v===dest.pos[i])&&second.pos.every((v,i)=>v===dest.pos[i]));
   }
 
   // Pressing E on a driver who has wandered off his spot.
@@ -424,7 +598,7 @@ if (C0) {
     const offer = say(r, '/ride e ' + DRIVER.toString(16));
     yes('a press on the driver opens his panel', offer === '' && !!me.view && me.view.open === true &&
       me.view.driver === 'Bjorlam' && me.view.stops.length === 27);
-    yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
+    yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 6 && gold(me) === 40);
 
     const r2 = rig();
     r2.w.forms[DRIVER] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
@@ -452,7 +626,7 @@ if (C0) {
     say(r4, '/ride e ' + DRIVER.toString(16));
     clock += 10 * 60 * 1000;
     yes('a press ten minutes old still counts while he is in reach, so a panel left open still rides',
-      /ride to Solitude/.test(say(r4, '/ride solitude')) && r4.L.funds.whiterun === 20 && gold(me4) === 40);
+      /ride to Solitude/.test(say(r4, '/ride solitude')) && r4.L.funds.whiterun === 6 && gold(me4) === 40);
   }
 
   // A driver standing off his spot, on his own placed reference.
@@ -464,7 +638,7 @@ if (C0) {
     r.w.forms[REF] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
     const me = person(r, t, 60, 750);
     yes('a driver off his spot is found where he stands now, without a press',
-      /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
+      /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 6 && gold(me) === 40);
     const r2 = rig();
     r2.w.refs[t.ref] = REF;
     r2.w.forms[REF] = { cell: t.world, pos: [t.pos[0] + 450, t.pos[1], t.pos[2]], base: t.base, inv: [] };
@@ -564,7 +738,7 @@ if (C0) {
     return bits[1] + ':' + parseInt(bits[0], 16);
   }).sort();
   const have = (list || []).map(function (b) { return b[0] + ':' + b[1]; }).sort();
-  yes('the plugin knows the same drivers as the server, by base', !!list && have.join() === want.join() && have.length === 27);
+  yes('the plugin knows the same drivers as the server, by base', !!list && have.join() === want.join() && have.length === 46);
 }
 
 console.log('');

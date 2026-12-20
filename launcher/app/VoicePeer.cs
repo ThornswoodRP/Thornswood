@@ -111,8 +111,10 @@ namespace Thornswood
         public Action<string> OnCandidate = delegate { };
         public Action<string> OnState = delegate { };
         public Action OnAudio = delegate { };
+        public Action OnSecured = delegate { };
         public Action<string> Debug = delegate { };
 
+        public bool HasSessionKeys { get { return srtp != null; } }
         public string LocalUfrag { get { return ice.LocalUfrag; } }
         public string RemoteUfrag { get { return ice.RemoteUfrag; } }
 
@@ -318,6 +320,7 @@ namespace Thornswood
             }
             dtls = tr;
             srtp = got;
+            OnSecured();
             Debug("dtls: peer " + Id + " secured as " + (server ? "server" : "client"));
 
             // Kept reading after the handshake: if this side's last flight

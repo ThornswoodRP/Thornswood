@@ -185,7 +185,7 @@ try {
   w.say(ACT.staff, '/ship staff', PROVEN);
   w.say(ACT.staff, '/ship draft unport solitude', PROVEN);
   const sv = w.view(ACT.staff);
-  w.say(ACT.staff, '/ship confirm ' + sv.base, PROVEN);
+  w.say(ACT.staff, '/ship confirm ' + sv.base + ' Test reason', PROVEN);
   yes('W1 a confirm removing a port with a ship at it and one bound for it is refused (' + sv.strands.length + ' stranded)',
       sv.strands.length === 2 && !sv.canConfirm && w.disk().routes.ports.length === 3);
 
@@ -208,7 +208,7 @@ try {
 
   w.say(ACT.staff, '/ship draft unport solitude', PROVEN);
   const sv2 = w.view(ACT.staff);
-  w.say(ACT.staff, '/ship confirm ' + sv2.base, PROVEN);
+  w.say(ACT.staff, '/ship confirm ' + sv2.base + ' Test reason', PROVEN);
   yes('W7 now the port is removed, with both ships kept (' + sv2.strands.join(' ') + ')',
       sv2.strands.length === 0 && w.disk().routes.ports.map(function (p) { return p.key; }).join() === 'windhelm,dawnstar' &&
       w.disk().cargo.holds['ship-1'].port === 'windhelm' && w.disk().cargo.holds['ship-2'].sailing.to === 'dawnstar');

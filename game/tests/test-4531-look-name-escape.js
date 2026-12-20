@@ -20,7 +20,7 @@ if(prompt&&escape){
   const draw=new Function('T',
     "let lookingSig='';const LOOK_CSS='position:fixed';"+
     "const FRIEND_NAME='Y',TRADE_NAME='H',MUTE_NAME='L',PARTY_NAME='P',SLEEP_NAME='U',APPRENTICE_NAME='K',HAIR_DYE_NAME='K',CONTRACT_NAME='K',TREAT_NAME='X';"+
-    "function deliverName(){return 'E';}"+escape[0]+prompt[0]+'return drawPrompt;')(T);
+    "function lookActionShown(){return true;} function lookKey(id){return id;} function deliverName(){return 'E';}"+escape[0]+prompt[0]+'return drawPrompt;')(T);
   function nameHtml(){return /^<div[^>]*>([\s\S]*?)<\/div>/.exec(elements['ts-look'].innerHTML)[1];}
   function decodeTextOnce(text){return text.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');}
   const names=[

@@ -144,12 +144,23 @@ function Stop-ThornswoodBotStrays([string]$Root) {
 # once after a stop, 0 in 15 once its process had exited). Until 20 Oct the
 # program was tried ten times a second apart instead. Both opened before the
 # stop, so the wait is on them; throws what Stop-Service throws.
+#
+# Its python is a process whose parent id is the service's and that started
+# after the service did. Windows keeps a process's parent id after that parent
+# exits and gives the id to new processes, so the id alone also names
+# whatever was started by an earlier holder of it: on 7 Dec 2026 a Windows
+# gate run took csrss and wininit, whose first parent exited at boot, for the
+# bot's own and tried to end them (#8384).
 function Stop-ThornswoodBotService([string]$Name) {
   $ids = @()
   $w = Get-CimInstance Win32_Service -Filter ("Name = '" + $Name + "'") -EA SilentlyContinue
   if ($w -and $w.ProcessId) {
     $ids += [int]$w.ProcessId
-    $ids += @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue | ForEach-Object { [int]$_.ProcessId })
+    $svcProc = Get-CimInstance Win32_Process -Filter ("ProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue
+    if ($svcProc) {
+      $ids += @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue |
+                Where-Object { $_.CreationDate -ge $svcProc.CreationDate } | ForEach-Object { [int]$_.ProcessId })
+    }
   }
   $held = @(Get-ThornswoodProcessHeld $ids)
   $ThornswoodNotHeld
