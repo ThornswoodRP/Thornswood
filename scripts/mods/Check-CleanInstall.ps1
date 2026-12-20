@@ -28,9 +28,10 @@
       flag in its header). Light plugins take no position, so they are not
       counted, wherever they sit. Skyrim.ccc is not read: this checks the list
       Vortex wrote. Nor are official Creation Club plugins (#479): the server
-      needs only Special Edition, and Thornswood's own game folder leaves any
-      Creation Club plugin out (OwnGame.UnwantedCreation), so somebody who owns
-      the Anniversary upgrade and has its plugins switched on still passes.
+      needs only Special Edition and its four free Creation Club plugins, and
+      Thornswood's own game folder leaves every Creation Club plugin out but a
+      free one its plugin list names (OwnGame.UnwantedCreation), so somebody who
+      owns the Anniversary upgrade and has its plugins switched on still passes.
     - the files: size, then crc32, of every plugin the server names that is in
       Data, apart from the ten storefront files the launcher does not compare.
 

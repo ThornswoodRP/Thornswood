@@ -111,7 +111,8 @@ four station records: their bounds are the stations' outlines. It does not
 read Thornswood-Last.esp into its measurements. It confirms the plugin changes only in-place door access,
 the floor items it switches off and the hold-only plants and ores it switches off outside their
 hold (#3150), where they stand. It reads the benches' spots out of
-game\\data\\woodworking-benches.json and the boards' out of game\\gamemode.js.
+game\\data\\woodworking-benches.json and the boards' out of the gamemode's source,
+game\\gamemode, as the server runs it (scripts\\dev\\gamemode_source.py, #5348).
 
 WHAT IT WRITES. game\\data\\station-sites.json: every site's anchor, the spot,
 its angle, the ground under it, the nearest solid thing, the cell and
@@ -141,6 +142,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
 
 
@@ -295,9 +297,12 @@ SITES = {
                       'townReach': 20000.0},
     'kiln-riften': {'kind': 'kiln', 'where': 'Riften', 'point': '53481:Skyrim.esm', 'ref': 0x15504},
     'kiln-falkreath': {'kind': 'kiln', 'where': 'Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': 0x15505},
-    'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506},
-    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507},
-    'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508},
+    'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506,
+                      'anchors': ['cadf6:Skyrim.esm'], 'widen': {'reach': 3000}},
+    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507,
+                     'widen': {'reach': 3000}},
+    'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508,
+                       'widen': {'reach': 3000}},
     # Salt quarries: the boat nearest the town on the Sea of Ghosts.
     'salt-solitude': {'kind': 'salt', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x15510},
     'salt-windhelm': {'kind': 'salt', 'where': 'Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x15511},
@@ -331,7 +336,7 @@ SITES = {
     'hive-lemkil': {'kind': 'hive', 'where': 'Lemkil\'s Farm, Rorikstead', 'farm': '1f884:Skyrim.esm',
                     'point': '177cd:Skyrim.esm', 'ref': 0x1552C},
     'hive-salvius': {'kind': 'hive', 'where': 'Salvius Farm', 'farm': '18e40:Skyrim.esm',
-                     'point': '20521:Skyrim.esm', 'ref': 0x1552D},
+                     'point': '20521:Skyrim.esm', 'ref': 0x1552D, 'widen': {'reach': 3200}},
     'hive-sarethi': {'kind': 'hive', 'where': 'Sarethi Farm', 'farm': '18e41:Skyrim.esm',
                      'point': '16377:Skyrim.esm', 'ref': 0x1552E},
     'hive-snowshod': {'kind': 'hive', 'where': 'Snow-Shod Farm', 'farm': '18e43:Skyrim.esm',
@@ -390,7 +395,8 @@ SITES = {
     'well-05': {'kind': 'well', 'where': 'ImpWell01 in BloatedMansRuins', 'anchors': ['95342:Skyrim.esm'], 'ref': 0x18104},
     'well-06': {'kind': 'well', 'where': 'FarmWell01 in DLC1RedwaterDen01', 'anchors': ['8c34:Dawnguard.esm'], 'ref': 0x18105},
     'well-07': {'kind': 'well', 'where': 'FarmBWellEnt01 in DLC2HrodulfsHouse', 'anchors': ['21093:Dragonborn.esm'], 'ref': 0x18106},
-    'well-08': {'kind': 'well', 'where': 'RedoranWell01 in DLC2RavenRock02', 'anchors': ['1caff:Dragonborn.esm'], 'ref': 0x18107},
+    'well-08': {'kind': 'well', 'where': 'RedoranWell01 in DLC2RavenRock02', 'anchors': ['1caff:Dragonborn.esm'], 'ref': 0x18107,
+                'widen': {'roads': True}},
     'well-09': {'kind': 'well', 'where': 'GenericWell01 in DushnikhYalExterior02', 'anchors': ['5a646:Skyrim.esm'], 'ref': 0x18108},
     'well-10': {'kind': 'well', 'where': 'FarmBWellEnt01 in FalkreathBarracksJail', 'anchors': ['ef416:Skyrim.esm'], 'ref': 0x18109},
     'well-11': {'kind': 'well', 'where': 'FarmBWell01 in FalkreathBarracksJail', 'anchors': ['ef43d:Skyrim.esm'], 'ref': 0x1810A},
@@ -407,7 +413,8 @@ SITES = {
     'well-22': {'kind': 'well', 'where': 'ImpWell01 in POIPineForest08', 'anchors': ['2107b:North Keep.esp'], 'ref': 0x18115},
     'well-23': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5448:OarsRest.esp'], 'ref': 0x18116},
     'well-24': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5449:OarsRest.esp'], 'ref': 0x18117},
-    'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118},
+    'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118,
+                'widen': {'roads': True}},
     'well-26': {'kind': 'well', 'where': 'GenericWell01 in SSewersSolitude02', 'anchors': ['27172:SkyrimSewers.esp'], 'ref': 0x18119},
     'well-27': {'kind': 'well', 'where': 'FarmBWell01 in SSewersWRBurrow', 'anchors': ['3907d:SkyrimSewers.esp'], 'ref': 0x1811A},
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
@@ -746,7 +753,7 @@ class Spot(object):
                 z, path = self.ground.under(x + dx, y + dy, self.zref)
                 if z is None:
                     return None, 'off the navmesh'
-                if path and self.outdoors:
+                if path and self.outdoors and not self.k.get('roads'):
                     return None, 'on a road or street (a preferred path of the navmesh)'
                 if self.water is not None and z < self.water + DRY:
                     return None, 'in the water'
@@ -914,7 +921,9 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
-    floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+    # Elysium Estate's displays are switched off too since #8759.
+    floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+                 + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
@@ -997,7 +1006,7 @@ def main():
     CROPS.update(key_of(c) for c in harvests['crops'])
     benches = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'woodworking-benches.json'),
                                 encoding='utf-8'))['benches']
-    boards = boards_from(io.open(os.path.join(ROOT, 'game', 'gamemode.js'), encoding='utf-8').read())
+    boards = boards_from(gamemode_source.built(gamemode_source.SOURCE))
 
     # Every chopping block, boat and crop plot out of doors, which the rules
     # choose anchors among, and the explicit anchors and points.
@@ -1055,7 +1064,9 @@ def main():
     buckets = []   # (space, x, y, site) of each well bucket already chosen
     for site in sorted(candidates):
         s = SITES[site]
-        kind = KINDS[s['kind']]
+        # A site may widen its kind's search for itself (widen), as the six the
+        # no-road rule (#9007) left with no spot do.
+        kind = dict(KINDS[s['kind']], **s.get('widen', {}))
         say = '  %-18s ' % site
         passed = []
         found = None
@@ -1123,7 +1134,7 @@ def main():
             'fromAnchor': round(math.hypot(dx, dy)),
             'nearest': {'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None,
         }
-        for f in ('point', 'farm', 'plotsWithin2400', 'townReach'):
+        for f in ('point', 'farm', 'plotsWithin2400', 'townReach', 'widen'):
             if s.get(f) is not None:
                 row[f] = s[f]
         if space[0] == 'world':
@@ -1331,6 +1342,15 @@ def anchors_for(site, s, world, first, benches):
     if kind == 'kiln':
         if not [v for v in benches.values() if v['forge'] == s['point']]:
             return 'no woodworking bench stands at the forge %s' % s['point']
+        # A kiln whose town has no chopping block with room may name its own
+        # anchors (Dawnstar: its forge, since the street spot #8980 moved it off).
+        if s.get('anchors'):
+            for a in s['anchors']:
+                r = first.refs.get(key_of(a))
+                if not r or not usable(r) or r['space'] != ('world', TAMRIEL):
+                    return 'the anchor %s is not placed in the open world, or is switched off or has an enable parent' % a
+                rows.append((0, a, key_of(a), r))
+            return [(k, x) for d, n, k, x in rows]
         for k, x in first.pool.items():
             xb = world.bases.get(x['base'])
             if not xb or xb[0] != 'FURN' or not xb[1].startswith(BLOCK) or not usable(x):

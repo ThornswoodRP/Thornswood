@@ -258,6 +258,7 @@ async function allowed(table, over) {
     sameSecret: function (a, b) { return a === b; },
     standingCached: standingFrom(over),
     standingsForDoor: forDoor(standingFrom(over)),
+    staffRoleCatalog: function () { return []; },
     jsonFile: function (f, fallback) { return f === 'linked.json' ? clone(table) : fallback; },
     LINKED: 'linked.json',
     // Staff bans kept on the site (#412); none here. test-staff-bans.js runs them.

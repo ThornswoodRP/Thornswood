@@ -21,7 +21,10 @@ let ledger={version:2,entries:{'1:Skyrim.esm':null}};
 const storage={load:()=>JSON.parse(JSON.stringify(ledger)),save:next=>{ledger=JSON.parse(JSON.stringify(next));}};
 function make(){return ctx.createNpcMerchantPurses(api,data,storage);}
 let service=make();
+assert.equal(service.staffLedgerView('1:Skyrim.esm').purse,null,'inspection cannot initialize a purse');
 const initial=service.prepare(1);
+assert.equal(service.staffLedgerView('1:Skyrim.esm').purse,250);
+assert.equal(service.staffLedgerView('2:Skyrim.esm'),null,'inspection cannot expose an enemy or retired reference');
 assert.equal(initial.purse,250);assert.equal(initial.stock.length,0);
 assert.equal(writes.length,1);
 assert.equal(service.prepare(1).purse,250);assert.equal(writes.length,1,'repeated admission does not hand out another purse');
@@ -29,6 +32,7 @@ ledger.entries['1:Skyrim.esm'].purse=0;
 saved.get('1:thornswoodMerchant').purse=0;
 const retiredService=service;service=make();
 assert.throws(()=>retiredService.prepare(1),/unavailable/,'a replaced controller is revoked');
+assert.equal(service.staffLedgerView('1:Skyrim.esm').purse,0,'depleted ledger remains authoritative when read');
 assert.equal(service.prepare(1).purse,0,'a new service retains a depleted saved purse');
 assert.equal(writes.length,1,'restart does not top up the purse');
 saved.set('1:thornswoodMerchant',null);

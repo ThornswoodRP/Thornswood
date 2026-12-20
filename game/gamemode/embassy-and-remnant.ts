@@ -353,7 +353,7 @@
     var verb = String((parts && parts[1]) || '').toLowerCase();
     var rest = (parts || []).slice(2);
     var adm = g.__thornswoodIsAdmin;
-    if (!(typeof adm === 'function' && adm(profileId))) {
+    if (!(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(profileId,'world','admin'):typeof adm === 'function' && adm(profileId))) {
       toProfile(profileId, NOT_ADMIN[roll]);
       return true;
     }

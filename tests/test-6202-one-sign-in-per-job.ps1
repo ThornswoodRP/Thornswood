@@ -175,6 +175,14 @@ try {
     Yes '   signs in through Open-RunnerSignIn and keeps az''s sign in in the job''s folder' ($rs -match 'Open-RunnerSignIn -Dir \$dir' -and $rs -match '\$env:AZURE_CONFIG_DIR = Join-Path \$dir')
     Yes '   and hands Sign-Artifact.ps1 the job''s signing.json' ($rs -match "Sign-Artifact\.ps1'\) -Path \`$p -Required -ConfigPath \`$cfg")
     Yes '   it writes nothing into the checkout''s records\signing' ($rs -notmatch "records\\signing\\signing\.json'")
+    # 10. A call inside the workflow's own step leaves the step its client and
+    # tenant: the move program is signed in vpk's step before vpk calls this
+    # again (16 Dec 2026, run 49714448430). Between taking them away and giving
+    # them back, nothing leaves the script.
+    $gone = $rs.IndexOf('Remove-Item Env:\AZURE_CLIENT_ID')
+    $back = $rs.IndexOf('$env:AZURE_CLIENT_ID = $signClient')
+    Yes '10. Sign-OnRunner.ps1 gives the caller its AZURE_CLIENT_ID and AZURE_TENANT_ID back' ($gone -gt 0 -and $back -gt $gone -and $rs -match '\$signClient = \$env:AZURE_CLIENT_ID' -and $rs -match '\$signTenant = \$env:AZURE_TENANT_ID' -and $rs -match '\$env:AZURE_TENANT_ID = \$signTenant')
+    Yes '    and nothing exits before it does' ($gone -gt 0 -and $back -gt $gone -and $rs.Substring($gone, $back - $gone) -notmatch '\bexit\b')
     Yes '   Sign-Artifact.ps1 asks GitHub for nothing' ($as -notmatch 'ACTIONS_ID_TOKEN_REQUEST' -and $as -notmatch 'Invoke-RestMethod')
 }
 finally {
