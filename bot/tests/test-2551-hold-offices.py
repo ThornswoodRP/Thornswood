@@ -181,6 +181,7 @@ class Guild(object):
     def __init__(self):
         self.roles = []
         self.members = []
+        self.chunked = True
         perms = discord.Permissions(manage_roles=True)
         self.me = type('Me', (), {'guild_permissions': perms, 'top_role': None})()
 
@@ -253,11 +254,45 @@ async def press(guild, who, office, add):
 
 async def main():
     g, roles, p = world()
+    rows = dict(bot.office_roster(g))
+    yes('R239 the public roster covers all holds with verified empty or unavailable offices',
+        set(rows) == set(bot.OFFICE_TOWNS) and 'Steward: Nobody' in rows['Whiterun']
+        and 'Steward: Unavailable' in rows['Raven Rock'])
+    current_roster = bot.office_roster_embed(bot.office_roster(g))
+    row = type('Row', (), {'children': [type('Button', (), {'custom_id': ident})() for ident in ids]})()
+    message = type('Message', (), {'components': [row], 'content': bot.OFFICE_PANEL,
+                                   'embeds': [current_roster]})()
+    yes('R239 an unchanged posted roster is retained', bot.office_panel_is_current(message, current_roster))
+    p['pro'].roles.append(roles['Steward of Whiterun'])
+    p['botty'].roles.append(roles['Steward of Whiterun'])
+    rows = dict(bot.office_roster(g))
+    yes('R239 the roster names actual current holders and excludes bots',
+        'Steward: Proventus' in rows['Whiterun'] and 'Some Bot' not in rows['Whiterun'])
+    yes('R239 a changed holder roster requires updating the existing panel',
+        not bot.office_panel_is_current(message, bot.office_roster_embed(bot.office_roster(g))))
+    p['pro'].display_name = '@everyone **New name**'
+    changed = dict(bot.office_roster(g))
+    yes('R239 a changed display name updates the roster with escaped mentions and formatting',
+        changed != rows and '@everyone' not in changed['Whiterun']
+        and '**New name**' not in changed['Whiterun'])
+    p['pro'].display_name = 'Proventus'
+    p['pro'].roles.remove(roles['Steward of Whiterun'])
+    p['botty'].roles.remove(roles['Steward of Whiterun'])
+    g.chunked = False
+    yes('R239 an incomplete Discord member cache never claims that an office is vacant',
+        all('Nobody' not in value for value in dict(bot.office_roster(g)).values()))
+    g.chunked = True
+    for i in range(25):
+        g.member('Very-long-test-holder-name-' + str(i) * 30, [roles['Guard of Riften']])
+    roster = bot.office_roster_embed(bot.office_roster(g))
+    yes('R239 the roster is bounded and explicitly counts extra holders',
+        len(roster.fields) == len(bot.OFFICE_TOWNS) and len(roster) < 6000
+        and 'more' in next(field.value for field in roster.fields if field.name == 'Riften'))
 
     i = await press(g, p['nobody'], 'guard', True)
     yes('O1 somebody with no Jarl role is refused, and only they see it',
         len(i.response.said) == 1 and i.response.said[0][1] is True
-        and 'Only the Jarl of a hold' in i.response.said[0][0] and not i.response.views)
+        and 'Only staff or the Jarl of a hold' in i.response.said[0][0] and not i.response.views)
 
     i = await press(g, p['jarl'], 'steward', True)
     view = i.response.views[0] if i.response.views else None
@@ -271,7 +306,7 @@ async def main():
     yes('O2 the pick gives Proventus the role, with the reason in Discord\'s audit log',
         roles['Steward of Whiterun'] in p['pro'].roles
         and p['pro'].changes[-1] == ('add', 'Steward of Whiterun',
-                                     'Given by Balgruuf, Jarl of Whiterun, on the office panel'))
+                                     'Given by Balgruuf (Jarl of Whiterun) on the office panel'))
     yes('O2 says it to the Jarl, and to staff with who changed what',
         'Proventus holds the Steward of Whiterun role now.' in pick.response.said[0][0]
         and len(STAFF_SAID) == 1 and 'Balgruuf, Jarl of Whiterun, gave Proventus the Steward of Whiterun role' in STAFF_SAID[0]
@@ -295,7 +330,7 @@ async def main():
     yes('O3 and the pick takes it back, with the reason, and staff are told',
         roles['Steward of Whiterun'] not in p['pro'].roles
         and p['pro'].changes[-1] == ('remove', 'Steward of Whiterun',
-                                     'Taken by Balgruuf, Jarl of Whiterun, on the office panel')
+                                     'Taken by Balgruuf (Jarl of Whiterun) on the office panel')
         and 'took the Steward of Whiterun role from Proventus' in STAFF_SAID[-1])
     none = await press(g, p['jarl'], 'court', False)
     yes('O3 and with nobody holding it, it says so', 'Nobody holds the Whiterun Court role.' == none.response.said[0][0])
@@ -303,8 +338,14 @@ async def main():
     other = Interaction(g, p['jarl'])
     await bot.office_change(other, 'guard', 'Riften', p['pro'], True)
     yes('O4 the Jarl of Whiterun changes nothing of Riften\'s',
-        other.response.said[0][0] == 'Only the Jarl of Riften gives its offices.'
+        other.response.said[0][0] == 'Only staff or the Jarl of Riften gives its offices.'
         and roles['Guard of Riften'] not in p['pro'].roles)
+
+    staff = g.member('Moderator', [g.role('Moderator')])
+    staff_pick = await press(g, staff, 'guard', True)
+    yes('staff choose any hold', len(staff_pick.response.views[0].children[0].options) == len(bot.OFFICE_TOWNS))
+    await bot.office_change(Interaction(g, staff), 'guard', 'Riften', p['pro'], True)
+    yes('staff may give an office in another hold', roles['Guard of Riften'] in p['pro'].roles)
 
     p['pro'].roles.append(roles['Jarl of Whiterun'])
     twice = await press(g, p['jarl'], 'guard', True)

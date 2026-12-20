@@ -228,6 +228,7 @@
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
+    var lastSeats = '';
 
     globalThis.__thornswoodOnlineWriter = setInterval(function () {
       var n = 0;
@@ -285,17 +286,22 @@
       // And how many wait at the menu, and whether somebody picking now would
       // wait too, from the seats block (#481): the menu reads full to decide
       // between joining and taking a place in line, the site to say so.
-      var line = 0, full = false;
+      var line = 0, full = false, publicCap = 0, staffNow = 0, staffCap = 0;
       try {
         var seatsNow = globalThis.__thornswoodSeats ? globalThis.__thornswoodSeats.status() : null;
         line = seatsNow ? Number(seatsNow.line) || 0 : 0;
         full = !!(seatsNow && seatsNow.full);
+        publicCap = seatsNow ? Number(seatsNow.publicCap) || 0 : 0;
+        staffNow = seatsNow ? Number(seatsNow.staffNow) || 0 : 0;
+        staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
+      var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
       if (n === lastWritten && max === lastMax &&
-          line === lastLine && full === lastFull) return;
+          line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), max: max, line: line, full: full
+          now: n, at: Date.now(), max: max, line: line, full: full,
+          publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
         onlineFailed = sayWriteFailed(onlineFile, e, onlineFailed);
@@ -306,6 +312,7 @@
       lastMax = max;
       lastLine = line;
       lastFull = full;
+      lastSeats = seatKey;
     }, 2000);
 
     console.log('[thornswood] online count published at ' + onlineFile);

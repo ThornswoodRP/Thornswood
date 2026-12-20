@@ -243,8 +243,10 @@ const GIVEUP_MS = 300000;
   menu never opened, is the lost request and still gets the asks.
 
   FACE_CAP_MS is for a race menu that is up and wedged: after half an hour of
-  it being reported, the give up goes on anyway, because the panel and a home
-  are then the only way out of the hall the server has.
+  it being reported, the give up stops waiting on the menu. With a face on
+  file it goes on to the choices. With none it still has nothing to go on
+  with (#1573: publishing nobody is not the rescue), so it says once that the
+  menu has been up that long and the character stays unpublished (#8955).
 */
 const FACE_SEEN_MS = 150000;
 const FACE_CAP_MS = 1800000;
@@ -331,6 +333,17 @@ const SHIFT = CHARGEN.shift;
  * the shift. See dressForRace, beside giveShift. */
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
+function startingProvisions() {
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+}
+
+// The same plain outfit and provisions granted by beginAppearance and giveShift.
+function startingBasics(actorId) {
+  const race = typeof raceOf === 'function' ? raceOf(actorId) : '';
+  const clothes = race.includes('riekling') && RIEKLING_SHIFT.length ? RIEKLING_SHIFT : SHIFT;
+  return clothes.map(([item, count]) => ({ item, count })).concat(startingProvisions());
+}
+
 /* Nine towns, each with the inn a new arrival wakes up in. The one table left
  * of the sixteen trades and their kits. The class, the profession and the
  * half are the character block's (progression, further down), and nothing is
@@ -413,6 +426,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+
+  The first doors (#8016) took the walk away and pushed the panel open on
+  Review with the door's hold in it, so the move waited on a Confirm. The
+  13 Dec Main playtest read that as the hold menu coming back after Choose at
+  a door, at every door pressed, and as "went to the Choose Whiterun door and
+  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
+  PM and the panel they were put back in sent Dawnstar six seconds later.
+
+  So the press keeps the walk and only redraws: the view carries the door's
+  hold and a new choice number while walking stays true, so the client's
+  script does not open the panel, and the page sends what Review would have
+  sent, the marked picks and then that hold (applyHallDoorView in
+  thornswood-skills.js). arriveAt is still the one way out of the hall, by
+  the same pick a Confirm sends, so the checks on it are the same. K or
+  Escape still returns to the panel, which is what the walk's line says.
+*/
 function activateHallDoor(refrId, actorId, baseDesc) {
   const door = hallDoorForms().doors.get(refrId);
   if (!door) return false;
@@ -423,10 +454,10 @@ function activateHallDoor(refrId, actorId, baseDesc) {
     const b = mp.get(refrId, 'pos');
     if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
       const state = chargenOf(actorId);
-      delete state.doorWalkSession;
       state.doorTown = door.town;
       state.doorChoice = (state.doorChoice || 0) + 1;
       setChargen(actorId, state);
+      // A redraw while walking: the page is handed the choice, not opened.
       openCreation(actorId);
     }
   }
@@ -905,6 +936,7 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
   activateHallDoor: activateHallDoor,
@@ -963,6 +995,7 @@ globalThis.__thornswoodChargen = {
     delete st.faceOpenAt;
     delete st.faceSeenAt;
     delete st.faceHeld;
+    delete st.faceCapSaid;
     delete st.faceScale;
     delete st.faceHeightSession;
     st.faceWentDown = true;
@@ -1286,7 +1319,7 @@ function beginAppearance(actorId) {
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
   try {
-    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    const provisions = startingProvisions();
     if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
   } catch (err) {
     log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
@@ -1327,6 +1360,9 @@ function chargenTick() {
   const character = globalThis.__thornswoodCharacter;
   if (character && character.skirmishTick) {
     try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
+  }
+  if (character && character.playedTick) {
+    try { character.playedTick(here, now); } catch(e) { log('character play time:',e); }
   }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {
@@ -1649,6 +1685,7 @@ function chargenTick() {
         delete state.faceOpenAt;
         delete state.faceSeenAt;
         delete state.faceHeld;
+        delete state.faceCapSaid;
         // So did its close (#6724). A session ended with the race menu up
         // (refused at the door, Change character, the idle check) closes it
         // on the way to the main menu, and the plugin says /face done. Kept,
@@ -1913,9 +1950,18 @@ function chargenTick() {
           continue;
         }
         if (menuUp) {
-          log('chargen', actorId.toString(16), 'the race menu has been up for',
-              Math.round(menuFor / 60000),
-              'minutes, still no appearance stored, staying unpublished');
+          // Past the cap the give up still has nothing to go on with, so this
+          // branch is reached on every tick until a face or a close comes.
+          // It says so once for each opening of the menu (#8955: on Main on
+          // 13 Dec this line was written 1912 times for one character, twice
+          // a second). A new opening has a new faceOpenAt and says it again.
+          if (state.faceCapSaid !== state.faceOpenAt) {
+            state.faceCapSaid = state.faceOpenAt;
+            setChargen(actorId, state);
+            log('chargen', actorId.toString(16), 'the race menu has been up for',
+                Math.round(menuFor / 60000),
+                'minutes, still no appearance stored, staying unpublished');
+          }
           continue;
         }
         log('chargen', actorId.toString(16),

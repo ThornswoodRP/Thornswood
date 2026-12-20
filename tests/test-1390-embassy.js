@@ -288,7 +288,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const env = load({});
     const E = env.E;
     const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = here(actorId);', '\n  }\n');
-    const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd) {', '\n  }\n');
+    const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
     // A door press is touched(): openedDoor() (the deed and the renewal), then doorLine() (#1637).
     // openedDoor writes the door through noteDoor since #6980, so the two go together.
     const touchedSrc = slice(gm, '  function noteDoor(actorId, doorDesc) {', '\n  }\n') +
