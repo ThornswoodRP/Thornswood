@@ -10385,7 +10385,9 @@
   let rideDriverNoneSaid = false;
 
   /*
-    THE RIDE PANEL WAITS FOR THE MOD'S CONVERSATION (#1635). The same E opens
+    THE RIDE PANEL REPLACES THE MOD'S CONVERSATION. Legacy views still wait;
+    a server-confirmed driver view closes that driver's vanilla Dialogue Menu.
+    The same E can open
     the carriage mod's own talk, the Dialogue Menu, and a panel that took the
     keyboard while that is up would leave the talk with no keys. So the
     panel is up only while no menu is. When the page says the server's view
@@ -10413,16 +10415,42 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideDriverServerId = 0;
+  let rideServerDriver = 0;
+  let rideResponseAt = 0;
   let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
+  // A kept placed NPC may be represented by a dynamic local actor. Use
+  // the verified press identity or the engine's extended remote reference.
+  function rideRef() {
+    if (!rideServerDriver) return sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+    const toServer = globalThis.thornswoodSocialServerId;
+    const toClient = globalThis.thornswoodSocialClientId;
+    const read = (id) => id ? sp.ObjectReference.from(sp.Game.getFormEx(id >>> 0)) : null;
+    const matches = (ref) => ref && typeof toServer === 'function' &&
+      (Number(toServer(ref.getFormID() >>> 0)) >>> 0) === rideServerDriver;
+    if (rideDriver && rideDriverServerId === rideServerDriver) {
+      const pressed = read(rideDriver);
+      if (matches(pressed)) return pressed;
+    }
+    const aim = sp.Game.getCurrentCrosshairRef();
+    if (matches(aim)) return aim;
+    if (typeof toClient === 'function' && rideServerDriver < 0xff000000) {
+      const adopted = read(toClient(rideServerDriver + 0x100000000));
+      if (matches(adopted)) return adopted;
+    }
+    const mapped = typeof toClient === 'function' ? read(toClient(rideServerDriver)) : null;
+    return matches(mapped) ? mapped : null;
+  }
+
   function rideInReach() {
     if (rideControl) return true;
-    if (!rideDriver) { return false; }
+    if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc || !ref) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
       const dy = pc.getPositionY() - ref.getPositionY();
@@ -10439,11 +10467,28 @@
   function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
+      // The server's actor mapping can reach the client a frame after the view.
+      if (rideServerDriver && Date.now() - rideResponseAt < 1000) {
+        try { if (!rideRef()) return; } catch (err) { return; }
+      }
       rideState = '';
-      say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
+      say('the ride panel is not opened: driver ' + (rideServerDriver || rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
     const busy = busyMenuOpenNow('');
+    if (busy === 'Dialogue Menu' && rideServerDriver) {
+      // A server-confirmed ride replaces only that NPC's obsolete dialogue.
+      let target = null;
+      try { target = sp.Game.getDialogueTarget(); } catch (err) { return; }
+      if (!target) return;
+      const mapped = rideRef();
+      if (!mapped || target.getFormID() !== mapped.getFormID()) return;
+      if (rideWaitSaid !== busy) {
+        rideWaitSaid = busy;
+        try { sp.TESModPlatform.closeMenu(busy); } catch (err) { rideWaitSaid = ''; }
+      }
+      return;
+    }
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -10454,10 +10499,10 @@
 
   // How far the driver pressed is, for the line above: a distance, or why none.
   function rideApart() {
-    if (!rideDriver) { return 'no driver kept'; }
+    if (!rideDriver && !rideServerDriver) { return 'no driver kept'; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc) { return 'no character'; }
       if (!ref) { return 'he is not loaded'; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -10508,9 +10553,10 @@
 
   function driverPress(e) {
     if (!e || e.userEventName !== 'Activate') { return false; }
-    if (claims.chat || busyMenuOpen()) { return false; }
+    if (claims.chat || busyMenuOpenNow('Dialogue Menu')) { return false; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (err) { ref = null; }
+    if (!ref) { try { ref = sp.Game.getDialogueTarget(); } catch (err) { ref = null; } }
     if (!ref || !isRideDriverRef(ref)) { return false; }
     let hex = '';
     let localId = 0;
@@ -10522,7 +10568,9 @@
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
     rideControl = false;
+    rideServerDriver = 0;
     rideDriver = localId;
+    rideDriverServerId = parseInt(hex,16) >>> 0;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
     return true;
@@ -11883,16 +11931,18 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants-control') { rideControl = true; rideState = 'waiting'; return; }
-    if (what === 'ride:wants') {
+    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
+    if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
       rideControl = false;
-      say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
+      rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
+      rideResponseAt = Date.now();
+      say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {
       T.claimFocus('ride', false);
-      if (rideState === 'up') { rideState = ''; }
+      if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
@@ -12367,6 +12417,9 @@
   // A rule reset still carries the original record so it can remove a prior
   // override, including zero regeneration, without undoing a filled node.
   const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  const PLAYER_BASE_MOVEMENT = ['carryWeight', 'speedMult'];
+  let treeMovementDefaults = {};
+  let treeMovementRestore = {};
   let treeBase = null;
   let treeBaseSeen = null;
   let treeBaseSig = '';
@@ -12375,14 +12428,27 @@
     treeBaseSeen = null;
     treeBaseSig = '';
     treeWant = null;
+    // The owner bootstrap replaces only the pools and their recovery. If
+    // the same native reference is still carrying our old movement value,
+    // remove it on the first safe update before applying the new rules.
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      const key = name.toLowerCase();
+      if (treeMine[key]) treeMovementRestore[key] = {
+        name, total: treeMine[key].total,
+        natural: typeof treeMovementDefaults[key] === 'number' ? treeMovementDefaults[key] : treeMine[key].natural
+      };
+    }
+    treeMovementDefaults = {};
     treeMine = {};
     treeSig = '';
-    treeDirty = false;
+    treeDirty = Object.keys(treeMovementRestore).length > 0;
   };
   T.playerBaseBootstrapped = function () {
     // CreateActor's native bases are applied after the owner property may
     // already have been received. Use them as the new natural baseline.
-    treeMine = {};
+    for (const name of PLAYER_BASE_NAMES.concat(['healRateMult','magickaRateMult','staminaRateMult'])) {
+      delete treeMine[name.toLowerCase()];
+    }
     treeDirty = true;
   };
   T.playerBase = function (values) {
@@ -12394,6 +12460,16 @@
       const original = values.original[name];
       if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
       wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      // Older engines have no movement fields, so keep their existing tree
+      // behavior. A supported engine's null default means use the actual
+      // owner actor's unmodified game value instead of guessing a number.
+      if (!Object.prototype.hasOwnProperty.call(values.original, name)) continue;
+      const active = Object.prototype.hasOwnProperty.call(values.overrides, name);
+      const value = values.value[name];
+      if (active && (typeof value !== 'number' || !isFinite(value))) return;
+      wanted[name.toLowerCase()] = {name, value, original: values.original[name], active, localDefault: true};
     }
     const sig = JSON.stringify(wanted);
     if (treeBaseSig === sig) return;
@@ -12479,6 +12555,16 @@
 
   function treeApplyNow(pc) {
     const next = treeWant || {};
+    // A save/character may already have replaced the actor value. Only
+    // undo our exact old readback, and never touch a different local value.
+    for (const key in treeMovementRestore) {
+      const old = treeMovementRestore[key];
+      try {
+        const base = pc.getBaseActorValue(old.name);
+        if (Math.fround(base) === Math.fround(old.total)) pc.setActorValue(old.name, old.natural);
+      } catch (e) { log('tree: could not restore movement base', old.name, e); }
+    }
+    treeMovementRestore = {};
     const mine = {};
     const said = [];
     /* Every value this block last touched, so it can be taken back, and every
@@ -12514,7 +12600,12 @@
         let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
         const hasAbsolute = !!(absolute && absolute.active);
         const hadAbsolute = !!(rec && rec.absolute);
-        if (hasAbsolute) natural = absolute.value;
+        if (absolute && absolute.localDefault) {
+          if (!ours || typeof treeMovementDefaults[key] !== 'number') {
+            treeMovementDefaults[key] = natural;
+          }
+          natural = hasAbsolute ? absolute.value : treeMovementDefaults[key];
+        } else if (hasAbsolute) natural = absolute.value;
         else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
         if (Math.fround(want) !== Math.fround(base)) {
@@ -13151,7 +13242,7 @@
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
     'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;

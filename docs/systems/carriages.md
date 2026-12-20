@@ -74,7 +74,10 @@ The server keeps the route list for 46 drivers: 19 standing village
 coach drivers, nine seated drivers in the hold capitals, the North Coast, Lake Honrich, Lake
 Ilinalta and Solstheim ferries, and the Northern Maiden between
 Windhelm and Raven Rock. Pressing E on a driver opens the panel of
-that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635).
+that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635). The
+normal server activation and the compatibility NPC press resolve the same
+server driver. Its confirmed reference is mapped to the current local actor
+so the fare panel replaces only that driver's vanilla dialogue.
 Ride takes the fare into the departure hold's drop box, as real gold
 (#2298), and moves you,
 once. A short pack is refused and keeps its gold, and the panel stays

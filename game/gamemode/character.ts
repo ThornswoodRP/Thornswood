@@ -1274,6 +1274,27 @@
       try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
       catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
+    // Test both mounted modes on explicitly assigned Dev characters without
+    // mutating their earned points or writing a permanent learned skill.
+    // No live profile is selected by default and Main can never opt in.
+    s.mountPolicy = 0;
+    delete s.mountTest;
+    try {
+      var mountSettings = mp.getServerSettings() || {};
+      if (mountSettings.thornswoodServer === 'dev' && 'supportsMountAuthority' in mp &&
+          typeof mp.supportsMountAuthority === 'function' && mp.supportsMountAuthority() === true &&
+          Array.isArray(mountSettings.thornswoodMountedTestCharacters)) {
+        var mountDesc = mp.getDescFromId(actorId);
+        var mountProfile = Number(mp.get(actorId,'profileId'));
+        var mountTest = mountSettings.thornswoodMountedTestCharacters.find(function(test) {
+          return test && test.desc === mountDesc && test.profileId === mountProfile && mountProfile > 0 && test.ride === true;
+        });
+        if (mountTest) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:mountTest.saddle===true};
+        }
+      }
+    } catch (eMount) { /* Missing capability or an unreadable test identity never enables riding. */ }
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1308,6 +1329,8 @@
         actor and the profile; it never asks stateOf, which from inside
         writeState would ask for itself. See officeView.
       */
+      var dungeonRoles=g.__thornswoodCommandRoles;
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
       var W = g.__thornswoodProperty;
@@ -2915,7 +2938,7 @@
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,
