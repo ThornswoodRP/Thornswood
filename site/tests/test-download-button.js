@@ -76,7 +76,7 @@ yes('the only Hub link starts hidden and has no gold highlight',
     /<a id="navHub" href="\/hub" hidden>Hub<\/a>/.test(bar));
 const homeJs = fs.readFileSync(path.join(REPO_DIR, 'site', 'public', 'home.js'), 'utf8');
 yes('the public header only reveals Hub after a staff identity is confirmed',
-    /fetch\('\/api\/hello'/.test(homeJs) && /hub\.hidden = !\(me\.admin \|\| me\.dev\)/.test(homeJs));
+    /fetch\('\/api\/hello'/.test(homeJs) && /hub\.hidden = !\(me\.admin \|\| me\.dev \|\| me\.sharedLive\)/.test(homeJs));
 yes('nothing in the bar says Admin login',
     inBar.filter(function (l) { return /admin login/i.test(l.text); }).length === 0);
 yes('the bar still has its other links (Rules, Professions, Roadmap, News, Patreon, Discord)',

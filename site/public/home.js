@@ -79,7 +79,7 @@ var AGE_PAGES = { '/downloads': 1, '/join': 1 };
     if (!me.name) return;
     link.textContent = me.name;
     var hub = document.getElementById('navHub');
-    if (hub) hub.hidden = !(me.admin || me.dev);
+    if (hub) hub.hidden = !(me.admin || me.dev || me.sharedLive);
     link.removeAttribute('href');
     var out = document.createElement('button');
     out.className = 'nav-sign-out';

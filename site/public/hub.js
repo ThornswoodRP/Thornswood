@@ -77,12 +77,13 @@ function label(k) {
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {
   if (k === 'home') return true;
+  if (k === 'live' && S.me.sharedLive) return true;
   if (S.level[k] === 'admin') return !!S.me.admin;
   if (S.level[k] === 'staff') return !!(S.me.dev || S.me.admin);
   return true;
 }
 /* Staff of any kind: who the hub opens for at all. */
-function inHub() { return !!(S.me.admin || S.me.dev); }
+function inHub() { return !!(S.me.admin || S.me.dev || S.me.sharedLive); }
 /* The word the server put on this page, shown beside its name so a tab says
    whether it is an admin page or a staff one rather than always saying admin. */
 function levelTag(k, cls) {
@@ -2090,7 +2091,7 @@ function liveTick() {
     liveParts();
   }).catch(function (e) {
     if (srv !== LIVE.srv) return;
-    LIVE.failed = String((e && e.message) || e);
+    LIVE.failed = String((e && e.message) || e); LIVE.data = null; LIVE.log = []; LIVE.logNext = -1; LIVE.lookId = '';
     liveParts();
   }).then(liveSchedule, liveSchedule);
 }
@@ -2116,7 +2117,7 @@ function drawLive() {
     '<div class="bar bar-mb-16">' +
       '<span id="livewho" class="said">Nobody picked.</span>' +
       '<select id="liveact" aria-label="What to do">' +
-        LIVE_ACTS.filter(function (o) { return o[0] !== 'heal' || S.me.admin; }).map(function (o) {
+        LIVE_ACTS.filter(function (o) { return LIVE.data && Array.isArray(LIVE.data.actions) ? LIVE.data.actions.indexOf(o[0]) >= 0 : o[0] !== 'heal' || S.me.admin; }).map(function (o) {
           return '<option value="' + o[0] + '"' + (LIVE.act === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
         }).join('') +
       '</select>' +
@@ -2256,6 +2257,21 @@ function liveWhat(a) {
 function liveParts() {
   if (S.at !== 'live') return;
   var d = LIVE.data;
+  var actions = d && Array.isArray(d.actions) ? d.actions : [];
+  var available = LIVE_ACTS.filter(function (o) { return actions.indexOf(o[0]) >= 0; });
+  var picker = el('liveact');
+  if (picker) {
+    var chosen = picker.value;
+    picker.innerHTML = available.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+    picker.value = available.some(function (o) { return o[0] === chosen; }) ? chosen : (available[0] || [''])[0];
+    LIVE.act = picker.value;
+    picker.disabled = !available.length;
+    liveFields();
+  }
+  if (el('livego')) el('livego').disabled = !available.length;
+  if (el('liveann')) el('liveann').hidden = actions.indexOf('announce') < 0;
+  if (el('liveanngo')) el('liveanngo').hidden = actions.indexOf('announce') < 0;
+  if (!d || !d.log) { LIVE.log = []; LIVE.logNext = -1; }
   var fresh = el('livefresh');
   if (fresh) {
     fresh.textContent = LIVE.failed ? 'The site did not answer: ' + LIVE.failed + '.'
@@ -2284,8 +2300,8 @@ function liveParts() {
             '<td data-label="Session"><div class="cell">' + (p.sessionMinutes == null ? '' : esc(String(p.sessionMinutes)) + ' min') + '</div></td>' +
             '<td data-label="State"><div class="cell">' + esc(marks.join(', ')) + '</div></td>' +
             '<td data-label=""><div class="cell">' +
-              '<button class="btn" data-liveact="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Act</button> ' +
-              '<button class="btn" data-livelook="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Pack and profile</button>' +
+              (available.length ? '<button class="btn" data-liveact="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Act</button> ' : '') +
+              (actions.indexOf('look') >= 0 ? '<button class="btn" data-livelook="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Pack and profile</button>' : '') +
             '</div></td></tr>';
         }).join('') + '</tbody></table></div>';
       each(people, '[data-liveact]', function (b) {

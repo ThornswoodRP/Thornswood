@@ -292,10 +292,12 @@ async function roleNames() {
     return roleCache.byId;
   }
   const got = await discordGet('/guilds/' + cfg.discord.guildId + '/roles');
-  if (!got.ok || !Array.isArray(got.body)) return roleCache.byId;
+  if (!got.ok || !Array.isArray(got.body)) return Object.assign({}, roleCache.byId);
   const byId = {};
   got.body.forEach((r) => { byId[r.id] = r.name; });
-  roleCache = { at: Date.now(), byId };
+  const checkedAt = Date.now();
+  Object.defineProperty(byId, 'checkedAt', { value: checkedAt });
+  roleCache = { at: checkedAt, byId };
   return byId;
 }
 

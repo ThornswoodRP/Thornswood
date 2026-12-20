@@ -647,9 +647,9 @@ async function adminRoleOnly() {
         noteReads === 2 && /function staffRecords[\s\S]*?jsonFile\(NOTES/.test(siteSrc) &&
         /function putNote[\s\S]*?jsonFile\(NOTES/.test(siteSrc));
     const recUses = siteSrc.split('staffRecords(Date.now())').length - 1;
-    yes('and hands the records only behind the admin role',
-        recUses === 2 && /records: w\.admin \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
-        /if \(!w\.admin\) return sendJson\(res, 403, \{ error: 'admins only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
+    yes('and hands the records only behind the admin role and record permission',
+        recUses === 2 && /records: w\.admin && staffPolicy\.allowed\('main', w, 'record', Date\.now\(\), 'admin'\) \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
+        /if \(!w\.admin\) return sendJson\(res, 403, \{ error: 'admins only' \}\);\s*if \(!staffPolicy\.allowed\('main',w,'record',Date\.now\(\),'admin'\)\) return sendJson\(res, 403, \{ error: 'staff record permission required' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
     yes('the game server has no word that reads a note back',
         !/notes\.json/.test(STAFF_SRC || '') && !/'\/notes'/.test(STAFF_SRC || ''));
 

@@ -287,7 +287,7 @@ function ask(method, where, headers, bodyText) {
     r = await ask('POST', '/api/takeback', key, JSON.stringify({ done: [] }));
     yes('with it, the main server gets its own ask and not dev\'s',
         r.status === 200 && r.json.waiting.length === 1 && r.json.waiting[0].id === id && r.json.waiting[0].count === 5000 &&
-        r.json.waiting[0].record === 'f:Skyrim.esm');
+        r.json.waiting[0].record === 'f:Skyrim.esm' && r.json.waiting[0].byId === OWNER_ID);
     r = await ask('POST', '/dev/api/takeback', key, JSON.stringify({ done: [{ id: id, ok: true, took: 5000 }] }));
     yes('the dev server cannot close main\'s ask, and gets its own', r.status === 200 &&
         r.json.waiting.length === 1 && r.json.waiting[0].id === devId);
