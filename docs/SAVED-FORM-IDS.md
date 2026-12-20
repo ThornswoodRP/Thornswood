@@ -53,6 +53,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodPlayerBase` | character.ts | no form id; owner-only derived original and effective base values | state |
 | `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
 | `thornswoodCommittedActivity` | native inventory transactions | no form id | state |
 | `thornswoodBowReservation` | merchant-trading-bundle.ts | no form id (private native inventory receipt sequence) | state |

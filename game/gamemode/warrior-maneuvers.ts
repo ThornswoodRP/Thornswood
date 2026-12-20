@@ -318,6 +318,12 @@
   function engineMost(actorId, which) {
     var at = Object.prototype.hasOwnProperty.call(ENGINE_MOST, which) ? ENGINE_MOST[which] : null;
     if (!at) { return 0; }
+    if (typeof mp.getPlayerBaseValues === 'function') {
+      try {
+        var resolved = mp.getPlayerBaseValues(actorId);
+        if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
+      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+    }
     var raceId = 0, baseId = 0;
     try {
       var r = mp.callPapyrusFunction('method', 'Actor', 'GetRace', selfOf(actorId), []);
