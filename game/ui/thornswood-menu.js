@@ -54,11 +54,8 @@
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
   var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
-<<<<<<< HEAD
   var craftingKind = 'Mining';
-=======
   var treeRuleGroup = 'Skills';
->>>>>>> upstream/main
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -721,22 +718,16 @@
       if (f.group !== group) {
         group = f.group;
         var hr = el('tr');
-<<<<<<< HEAD
         if (subnav && key === 'craftwork' && group !== craftingKind) hr.style.display = 'none';
-=======
         if(splitTreeRules&&group!==treeRuleGroup)hr.style.display='none';
->>>>>>> upstream/main
         hr.appendChild(el('th', '', String(group || '')));
         hr.appendChild(el('th', '', 'Value'));
         hr.appendChild(el('th', '', 'Its own'));
         table.appendChild(hr);
       }
       var tr = el('tr');
-<<<<<<< HEAD
       if (subnav && key === 'craftwork' && f.group !== craftingKind) tr.style.display = 'none';
-=======
       if(splitTreeRules&&f.group!==treeRuleGroup)tr.style.display='none';
->>>>>>> upstream/main
       tr.setAttribute('data-row-key', f.key);
       var name=el('td','',String(f.label));
       if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
@@ -773,18 +764,18 @@
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
         if (why) {
           status = why + ' Nothing was sent.'; statusKind = 'no';
-<<<<<<< HEAD
           if (key === 'craftwork' && subnav && f.group !== craftingKind) {
             craftingKind = f.group;
             draw(true);
             var invalidRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
             if (invalidRow) invalidRow.focus();
+          } else if (splitTreeRules && f.group !== treeRuleGroup) {
+            treeRuleGroup = f.group;
+            draw(true);
+            var treeRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
+            if (treeRow) treeRow.focus();
           } else { drawFoot(); boxes[i].box.focus(); }
           return;
-=======
-          if(splitTreeRules&&f.group!==treeRuleGroup){treeRuleGroup=f.group;draw(true);var input=elBody.querySelector('[data-row-key="'+f.key+'"] input');if(input)input.focus();}
-          else {drawFoot(); boxes[i].box.focus();}return;
->>>>>>> upstream/main
         }
         pairs.push(f.key + '=' + fmt(n));
       }
@@ -802,20 +793,15 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-<<<<<<< HEAD
       var singleGroup = !!(subnav && key === 'craftwork');
-      resetAll=!!(character&&!character.creating&&!singleGroup);
+      resetAll=!!(character&&!character.creating&&!singleGroup&&!splitTreeRules);
       boxes.forEach(function (b) {
-        if (singleGroup && b.f.group !== craftingKind) return;
+        if ((singleGroup && b.f.group !== craftingKind) || (splitTreeRules && b.f.group !== treeRuleGroup)) return;
         b.box.value = fmt(b.f.def);
         if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key];
       });
-=======
-      resetAll=!!(character&&!character.creating&&!splitTreeRules);
-      boxes.forEach(function (b) { if(splitTreeRules&&b.f.group!==treeRuleGroup)return; b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
->>>>>>> upstream/main
       updateDirty();
-      status = singleGroup ? craftingKind + ' defaults are ready to save.' : 'Defaults are ready to save.'; statusKind = '';
+      status = singleGroup ? craftingKind + ' defaults are ready to save.' : splitTreeRules ? treeRuleGroup + ' defaults are ready to save.' : 'Defaults are ready to save.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
