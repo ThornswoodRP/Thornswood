@@ -64,7 +64,7 @@ class FakeSocket extends EventEmitter {
       const src = fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
       if (!/'welcome'/.test(src)) continue;
       seen++;
-      if (/setTimeout\([^\n]*new Error\('no (welcome|handshake)/.test(src)) timed.push(path.join(dir, f));
+      if (/setTimeout\([^\n]*new Error\('no (welcome|handshake|answer to the handshake)/.test(src)) timed.push(path.join(dir, f));
     }
   }
   yes('the harnesses that wait for a welcome are found (' + seen + ')', seen >= 20);
