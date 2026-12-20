@@ -2707,6 +2707,17 @@
       var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
     }else if(kind==='time'){
       var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
+      if(t.clock){
+        var c=t.clock,gameDate=new Date(c.gameMs),clockCard=el('div','card');wrap.appendChild(clockCard);clockCard.appendChild(el('div','name','Game clock'));
+        field('Current date and time',gameDate.toLocaleString(undefined,{timeZone:'UTC'}),clockCard);field('Game minutes per real minute',String(c.rate),clockCard);
+        if(d.admin&&c.editable){
+          var rate=el('input');rate.type='number';rate.min='1';rate.max='60';rate.step='1';rate.value=c.rate;rate.setAttribute('aria-label','Game minutes per real minute');clockCard.appendChild(rate);
+          var saveRate=el('button','tsbtn','Save rate');saveRate.onclick=function(){var n=Number(rate.value);if(!Number.isInteger(n)||n<1||n>60)return;confirmChoice('Set game clock rate','Advance the realm calendar at '+n+' times real time?',function(){net('/staffworld time clock '+c.revision+' rate '+n);});};clockCard.appendChild(saveRate);
+          var hour=el('input');hour.type='time';hour.value=gameDate.toISOString().slice(11,16);hour.setAttribute('aria-label','Set game hour');clockCard.appendChild(hour);
+          var saveHour=el('button','tsbtn','Set time');saveHour.onclick=function(){if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour.value))return;confirmChoice('Set game time','Change the realm clock to '+hour.value+'?',function(){net('/staffworld time clock '+c.revision+' hour '+hour.value);});};clockCard.appendChild(saveHour);
+          var reset=el('button','tsbtn','Reset to real calendar');reset.onclick=function(){confirmChoice('Reset game clock','Restore the default UTC hour and one-to-one calendar?',function(){net('/staffworld time clock '+c.revision+' reset');});};clockCard.appendChild(reset);
+        }
+      }
       if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
       if(t.weatherRules){
         var overrides=el('div','card');overrides.appendChild(el('div','name','Hold weather'));wrap.appendChild(overrides);

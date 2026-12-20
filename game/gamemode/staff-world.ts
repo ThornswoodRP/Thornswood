@@ -2,6 +2,46 @@
 (function(){
   'use strict';
   var g=globalThis,VIEW='thornswoodStaffWorld',stamp=Date.now(),viewers=Object.create(null),announced=Object.create(null);
+  // Game calendar settings are separate from the realm's real-time systems.
+  // Load once per gamemode evaluation and write before native publication.
+  var clockState={version:1,revision:0,realMs:0,gameMs:0,rate:1},clockUsable=false,clockPath=null;
+  function validClock(doc){return doc&&doc.version===1&&Number.isSafeInteger(doc.revision)&&doc.revision>=0&&
+    Number.isSafeInteger(doc.realMs)&&doc.realMs>=0&&doc.realMs<=100000000000000&&Number.isSafeInteger(doc.gameMs)&&doc.gameMs>=0&&doc.gameMs<=100000000000000&&Number.isInteger(doc.rate)&&doc.rate>=1&&doc.rate<=60&&
+    (doc.realMs!==0||(doc.gameMs===0&&doc.rate===1));}
+  function clockApi(){return typeof mp.getRealmClock==='function'&&typeof mp.setRealmClock==='function';}
+  function writeClock(doc){try{var fs=require('fs'),path=require('path');fs.mkdirSync(path.dirname(clockPath),{recursive:true});mp.writeFileWhole(clockPath,JSON.stringify(doc));return true;}
+    catch(error){log('Realm game clock settings could not be saved: '+error);return false;}}
+  function publishClock(doc){mp.setRealmClock(doc.realMs,doc.gameMs,doc.rate);}
+  function loadClock(){
+    if(!clockApi()||typeof mp.writeFileWhole!=='function'||typeof require!=='function')return;
+    try{
+      clockPath=require('path').join((mp.getServerSettings()||{}).privDir||'private','realm-game-clock.json');
+      var fs=require('fs');try{var doc=JSON.parse(fs.readFileSync(clockPath,'utf8'));if(!validClock(doc))throw Error('Invalid realm game clock');clockState=doc;}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      publishClock(clockState);clockUsable=true;
+    }catch(error){log('Realm game clock settings unavailable: '+error);}
+  }
+  function clockView(){if(!clockApi())return null;try{var clock=mp.getRealmClock();if(!clock||!Number.isSafeInteger(clock.realMs)||!Number.isSafeInteger(clock.gameMs)||!Number.isInteger(clock.rate))return null;
+      return {gameMs:clock.gameMs,realMs:clock.realMs,rate:clock.rate,revision:clockState.revision,editable:clockUsable};}catch(error){return null;}}
+  function setClock(revision,action,arg){
+    if(!clockUsable||revision!==clockState.revision||revision>=Number.MAX_SAFE_INTEGER)return false;
+    var current=clockView();if(!current)return false;
+    var next={version:1,revision:revision+1,realMs:current.realMs,gameMs:current.gameMs,rate:current.rate};
+    if(action==='rate')next.rate=Number(arg);
+    else if(action==='hour'){
+      if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(arg))return false;
+      var time=arg.split(':');next.gameMs=Math.floor(current.gameMs/86400000)*86400000+(Number(time[0])*60+Number(time[1]))*60000;
+    }else if(action==='reset'){next.realMs=0;next.gameMs=0;next.rate=1;}else return false;
+    if(!validClock(next)||!writeClock(next))return false;
+    try{publishClock(next);clockState=next;return true;}
+    catch(error){
+      // Keep the prior durable and native setting when a publication fails.
+      if(!writeClock(clockState))clockUsable=false;
+      try{publishClock(clockState);}catch(other){clockUsable=false;log('Realm game clock rollback failed: '+other);}
+      log('Realm game clock publication failed: '+error);return false;
+    }
+  }
+  loadClock();
   function permit(pid,tier){
     var policy=g.__thornswoodStaffPermissions,roles=g.__thornswoodCommandRoles;
     return policy?policy.allows(pid,'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
@@ -37,7 +77,7 @@
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
     if(!r.allowed)return r;
     if(tab==='announcements')r.history=announceHistory();
-    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null};
+    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null,clock:clockView()};
     if(tab==='economy'){
       var economy=g.__thornswoodEconomy;
       var raw=economy&&economy.snapshot?economy.snapshot():null;
@@ -78,6 +118,13 @@
           if(!season||!season.epoch||!season.setEpoch||old!==season.epoch()||index<0)said='Season settings changed or were unavailable. Refresh first.';
           else if(season.setEpoch(Date.now()-index*season.WEEK)!==true)said='The season setting could not be saved.';
           else{staff.record('season',pid,name(actor),0,'',target,0,{from:'game',realm:realm()});said='Season saved as '+target+'.';}
+        }
+      }else if(tab==='time'&&action==='clock'){
+        if(!permit(pid,'admin'))said='Only an authorized admin may set game time.';
+        else{
+          var change=String(parts[4]||''),value=String(parts[5]||'');
+          if(!setClock(Number(parts[3]),change,value))said='The game clock could not be saved. Refresh first.';
+          else{staff.record('gameclock',pid,name(actor),0,'',change+' '+value,0,{from:'game',realm:realm()});said='Game clock saved.';}
         }
       }else if(tab==='time'&&action==='weather'){
         if(!permit(pid,'admin'))said='Only an authorized admin may set the weather.';

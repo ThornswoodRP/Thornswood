@@ -66,6 +66,7 @@ _MOD_DID = {
     'announce': 'announced to everybody in the world',
     'season': 'changed the seasonal calendar',
     'weather': 'changed the hold weather',
+    'gameclock': 'changed the realm game clock',
     'worldnpcrules': 'changed a World NPC rule',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
