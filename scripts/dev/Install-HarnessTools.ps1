@@ -20,6 +20,10 @@
       asks that Python first, so the harnesses that run bot.py
       (tests\test-staff-commands.js and the others that use bot-python.js)
       find the bot's libraries.
+    - every NuGet package the harnesses' .NET builds use, in NuGet's folder,
+      by scripts\dev\Restore-HarnessPackages.ps1 (#9014), so no harness
+      downloads one inside its 300 s clock. Run with the .NET SDK on PATH
+      (setup-dotnet), after NUGET_PACKAGES is set where a job sets it.
 
   WHY. Putting every harness on the gate (#7100) showed both failing on every
   runner: nothing installed eslint for the gate, only harnesses.yml and the
@@ -27,7 +31,7 @@
 
   Run before the harnesses, with pwsh and a Python 3.12 on PATH (setup-python),
   by .github\actions\harness-tools and nothing else.
-  Fails, saying which, when either install does not work.
+  Fails, saying which, when any of the three does not work.
 #>
 [CmdletBinding()]
 param()
@@ -54,3 +58,6 @@ if (-not (Test-Path -LiteralPath $py)) { Write-Host "::error::the venv has no py
 if ($LASTEXITCODE -ne 0) { Write-Host '::error::could not install the bot''s libraries from bot/requirements.txt'; exit 1 }
 if ($env:GITHUB_ENV) { "THORNSWOOD_BOT_PYTHON=$py" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 Write-Host ('the bot''s libraries are in ' + $venv + ' (THORNSWOOD_BOT_PYTHON)')
+
+& (Join-Path $PSScriptRoot 'Restore-HarnessPackages.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
