@@ -13911,6 +13911,22 @@ log('gamemode loaded:',
     // Still dirty when the write was refused: the file is behind the book.
     if (dirty) { dirty = !write(); }
   }
+  /*
+    A deleted character's row goes from the book at once (#9567): the
+    release block's releaseNow, as server-log.js takes it out of
+    characters.json at a start; write() sends the site the book without it.
+    True once the file no longer has the row.
+  */
+  globalThis.__thornswoodRosterForget = function (pid) {
+    var key = String(Number(pid) || 0);
+    var had = Object.prototype.hasOwnProperty.call(book, key);
+    // Not in the book, and the file is not behind it: nothing to write.
+    if (!had && !dirty) { return true; }
+    delete book[key];
+    // write() sends the book to the site as well.
+    dirty = !write();
+    return !dirty;
+  };
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;
@@ -22191,8 +22207,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     }
   }
 
+  // Every block's release, by part, as it asked: what a delete from the
+  // character choice runs at once (releaseNow, below).
+  var releasers = {};
   g.__thornswoodRelease = function (part, release) {
     if (PARTS.indexOf(part) < 0 || typeof release !== 'function') { return; }
+    releasers[part] = release;
     if (!read() || has(st.done, part)) { return; }
     var r = null;
     try { r = release(st.who); }
@@ -22207,6 +22227,137 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
     rlog(part + ': ' + (out.length ? out.join(', ') : 'nothing of theirs'));
     mark();
+  };
+
+  /*
+    A DELETE FROM THE CHARACTER CHOICE TAKES EFFECT AT ONCE (#9567).
+
+    Patrick, 20 Dec 2026: "Chacrther dletion should change all the stuff does
+    immedtly after the delte and not after a restart". The delete box at the
+    character choice (#9348) put the character on the site's queue for its
+    server, and the server took the queue only as it started: server-log.js
+    deleted the change forms before the engine ran, and each block let go of
+    its register as it loaded. So a deleted character's claims, offices,
+    stalls, friends and the rest stayed until somebody restarted the server.
+
+    Now the site hands the queue to this server on its live turn (the staff
+    live block, every few seconds), and this lets go of them in the running
+    world: every part's release, the same function each block runs at a
+    start, then the roster's row and the take counts, then the character
+    itself, its saved record marked deleted (ObjectReference.Delete, which
+    the engine skips when it loads the world) and taken out of the world
+    (destroyActor). A profile whose every part is done comes back in the
+    answer, and the live turn tells the site, which takes it off the queue.
+
+    A character somebody is in the world as is not let go while they are in
+    it: it is let go on the first turn after they leave. A part whose block
+    is not running, or whose write did not take, leaves the profile on the
+    queue, said once, and only the parts not yet done run on a later turn.
+    Starting purses: a character that had one is marked in
+    deleted-purse-marks.json before it goes, as server-log.js did, so its
+    account is not paid again (the spoils block).
+
+    The log says counts and nothing else: never a name, a profile or a form
+    id.
+  */
+  var liveDone = {};   // profile -> { part: true } done by releaseNow so far
+  var liveSaid = {};   // profile -> what was said last about it, so it is said once
+  function sayOnce(pid, line) {
+    if (liveSaid[pid] === line) { return; }
+    liveSaid[pid] = line;
+    rlog(line);
+  }
+  function onlineNow() {
+    var on = {};
+    try { (mp.get(0, 'onlinePlayers') || []).forEach(function (a) { on[Number(a) >>> 0] = true; }); }
+    catch (e) { return null; }
+    return on;
+  }
+  // The profiles that had a starting purse, added to deleted-purse-marks.json.
+  function markPurses(paid) {
+    if (!paid.length) { return true; }
+    var spoils = g.__thornswoodSpoils;
+    if (!spoils || typeof spoils.purseGone !== 'function') { return false; }
+    return spoils.purseGone(paid);
+  }
+  g.__thornswoodReleaseNow = function (profiles) {
+    var finished = [];
+    if (!fs || !path || !Array.isArray(profiles) || typeof mp === 'undefined' || !mp ||
+        typeof mp.getActorsByProfileId !== 'function') { return finished; }
+    var on = onlineNow();
+    if (!on) { rlog('who is in the world could not be read, so no delete was let go this turn'); return finished; }
+    var spoils = g.__thornswoodSpoils;
+    var purseProperty = spoils && spoils.PURSE_PROPERTY;
+    var seen = {};
+    profiles.forEach(function (raw) {
+      var pid = Number(raw);
+      if (!Number.isSafeInteger(pid) || pid <= 0 || seen[pid]) { return; }
+      seen[pid] = true;
+      var actors;
+      try { actors = mp.getActorsByProfileId(pid) || []; }
+      catch (e) { sayOnce(pid, 'a deleted character could not be looked up, so it waits'); return; }
+      actors = actors.map(function (a) { return Number(a) >>> 0; });
+      if (actors.some(function (a) { return on[a]; })) {
+        sayOnce(pid, 'a deleted character is in the world, so it is let go once they leave');
+        return;
+      }
+      var A = {};
+      actors.forEach(function (a) { A[a] = true; });
+      var who = {
+        profile: function (n) { return Number(n) === pid; },
+        actor: function (n) { return has(A, Number(n) >>> 0); },
+        freezeWipeIds: function () { return []; }
+      };
+      var done = liveDone[pid] || (liveDone[pid] = {});
+      var waiting = [];
+      PARTS.forEach(function (part) {
+        if (part === 'saves' || done[part]) { return; }
+        var release = releasers[part];
+        if (!release) { waiting.push(part + ' (not running)'); return; }
+        var r = null;
+        try { r = release(who); }
+        catch (e) { waiting.push(part + ' (' + String((e && e.message) || e).replace(/\d{3,}/g, '#') + ')'); return; }
+        if (!r || !r.saved) { waiting.push(part + ' (its write did not take)'); return; }
+        done[part] = true;
+        var out = [];
+        for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
+        if (out.length) { rlog('a deleted character, ' + part + ': ' + out.join(', ')); }
+      });
+      if (!done.roster) {
+        var roster = g.__thornswoodRosterForget;
+        if (typeof roster === 'function' && roster(pid)) { done.roster = true; }
+        else { waiting.push('the roster'); }
+      }
+      if (!done.takes) {
+        var takes = g.__thornswoodTakeLimit;
+        if (takes && typeof takes.forget === 'function' && takes.forget(pid)) { done.takes = true; }
+        else { waiting.push('the take counts'); }
+      }
+      if (waiting.length) { sayOnce(pid, 'a deleted character waits on ' + waiting.join(', ')); return; }
+      // Its purse mark, then the character itself, last: every part above
+      // reads the world as it is, the character still in it.
+      var paid = false;
+      if (purseProperty) {
+        actors.forEach(function (a) { try { if (mp.get(a, purseProperty)) { paid = true; } } catch (e) { /* no mark */ } });
+      }
+      if (!markPurses(paid ? [pid] : [])) { sayOnce(pid, 'a deleted character waits on its starting purse mark'); return; }
+      var gone = 0;
+      for (var i = 0; i < actors.length; i++) {
+        try {
+          mp.callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: mp.getDescFromId(actors[i]) }, []);
+          mp.destroyActor(actors[i]);
+          gone++;
+        } catch (e) {
+          sayOnce(pid, 'a deleted character could not be taken out of the world, so it waits');
+          return;
+        }
+      }
+      rlog('a deleted character is let go: ' + gone + ' character form(s) taken out of the world');
+      delete liveDone[pid];
+      delete liveSaid[pid];
+      finished.push(pid);
+    });
+    return finished;
   };
 
   // Which parts are still waiting once every block has loaded: a block that
@@ -37807,6 +37958,36 @@ module.exports = {
     }
     return removedPurses;
   }
+  /*
+    A character deleted from the character choice while this server runs
+    (#9567, the release block's releaseNow) had a purse: its profile goes
+    into the marks before the character goes, so the account is not paid
+    again for that slot. True once the marks on disk hold every one.
+  */
+  function purseGone(pids) {
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = [];
+      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
+      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
+        slog('the deleted purse marks are not a list of profiles, so no mark was added');
+        return false;
+      }
+      var all = new Set(marks);
+      pids.forEach(function (n) { all.add(n); });
+      var text = JSON.stringify(Array.from(all));
+      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
+      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
+      removedPurses = all;
+      return true;
+    } catch (e) {
+      slog('a deleted purse mark could not be written:', e);
+      return false;
+    }
+  }
 
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
@@ -37914,7 +38095,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
@@ -61732,7 +61913,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -61882,8 +62065,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();
@@ -82390,7 +82586,8 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     var world=g.__thornswoodStaffWorld,announcementCap=!!(world&&world.announcementCapability&&world.announcementCapability());
     var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
+    var deletedHanding = (state.deleted || []).slice();
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing, deletedCharacters: deletedHanding },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -82407,6 +82604,22 @@ module.exports = {
       if(announcementCap&&doc&&policy&&doc.server===policy.realm()&&g.__thornswoodStaffWorld===world&&Array.isArray(doc.announcements)){
         state.announcementIds=doc.announcements.map(r=>r.id);world.receiveRemote(doc.announcements);
       }
+      /*
+        CHARACTERS DELETED AT THE CHARACTER CHOICE (#9567). The site hands
+        the profiles on this server's delete queue; the release block lets
+        go of each in the running world, and the ones it finished go back
+        on the next turn, which takes them off the queue. A finished one is
+        handed back until the site's answer no longer names it.
+      */
+      var deletions = (doc && Array.isArray(doc.deletions)) ? doc.deletions : [];
+      state.deleted = (state.deleted || []).filter(function (n) { return deletions.indexOf(n) !== -1; });
+      var releaseNow = g.__thornswoodReleaseNow;
+      var fresh = deletions.filter(function (n) { return state.deleted.indexOf(n) === -1; });
+      var letGo = [];
+      if (fresh.length && typeof releaseNow === 'function') {
+        try { letGo = releaseNow(fresh); state.deleted = state.deleted.concat(letGo); }
+        catch (e) { llog('a delete could not be let go:', String((e && e.message) || e).replace(/\d{3,}/g, '#')); }
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -82420,7 +82633,7 @@ module.exports = {
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone||letGo.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 

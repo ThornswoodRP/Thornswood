@@ -523,6 +523,22 @@
     // Still dirty when the write was refused: the file is behind the book.
     if (dirty) { dirty = !write(); }
   }
+  /*
+    A deleted character's row goes from the book at once (#9567): the
+    release block's releaseNow, as server-log.js takes it out of
+    characters.json at a start; write() sends the site the book without it.
+    True once the file no longer has the row.
+  */
+  globalThis.__thornswoodRosterForget = function (pid) {
+    var key = String(Number(pid) || 0);
+    var had = Object.prototype.hasOwnProperty.call(book, key);
+    // Not in the book, and the file is not behind it: nothing to write.
+    if (!had && !dirty) { return true; }
+    delete book[key];
+    // write() sends the book to the site as well.
+    dirty = !write();
+    return !dirty;
+  };
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;

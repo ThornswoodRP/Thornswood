@@ -263,6 +263,10 @@ link, and the old line goes.
 
 ## The box
 
+- **A character deleted at the character choice is let go of at once**, in
+  the running world: its save, claims, offices, stalls, friends and every
+  other register, within seconds of the delete and with no restart. 20 Dec
+  2026, [#9567](https://github.com/ThornswoodRP/Thornswood/issues/9567).
 - **The site's contact is Discord only.** It names no street address,
   business email or company, and nothing is invented to fill one. 27 Sep 2026,
   [#718](https://github.com/EvilPatrick06/Thornswood/issues/718).

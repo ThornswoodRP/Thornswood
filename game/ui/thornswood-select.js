@@ -734,7 +734,7 @@
           var strip = el('div', 'confirm');
           strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
           var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now. The server clears its saves, claims and everything else it held within seconds while it is up.'));
           var entry = el('input', 'forgetname');
           entry.type = 'text';
           entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
