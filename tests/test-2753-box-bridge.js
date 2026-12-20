@@ -295,6 +295,28 @@ function runClient(env, input, waitMs) {
       const env = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN });
       delete env.HTTPS_PROXY; delete env.https_proxy;
       env.HTTPS_PROXY = proxyUrl;
+      // Pause the carrier after forwarding its first input. The final packet
+      // remains unread when the wrapper is killed, even on an idle runner.
+      const stall = path.join(tmp, 'pause-carrier.cjs');
+      fs.writeFileSync(stall, `
+        if (process.argv.includes('--carrier')) {
+          const stdin = process.stdin;
+          const add = stdin.on;
+          stdin.on = function (event, listener) {
+            if (event !== 'data') return add.call(this, event, listener);
+            let first = true;
+            return add.call(this, event, function (chunk) {
+              listener.call(this, chunk);
+              if (first) {
+                first = false;
+                stdin.pause();
+                setTimeout(() => stdin.resume(), 750);
+              }
+            });
+          };
+        }
+      `);
+      env.NODE_OPTIONS = [env.NODE_OPTIONS, '--require "' + stall.split(path.sep).join('/') + '"'].filter(Boolean).join(' ');
       const ended = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env });
       const last = Buffer.from('ssh\'s last packet, still in the pipe when ssh ends this');
       let back = Buffer.alloc(0);
