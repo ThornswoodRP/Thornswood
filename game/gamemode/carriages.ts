@@ -379,7 +379,7 @@
   }
   function farePanel(actorId,profileId,mode,hold,note) {
     var prop = g.__thornswoodProperty;
-    var staff = typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
+    var staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(profileId,'world','staff'):typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
     if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
     if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
     return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',

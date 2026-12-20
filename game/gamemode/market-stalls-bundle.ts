@@ -676,6 +676,8 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
   function hook(name, pid) {
+      if(name==='__thornswoodIsStaff'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'claims','staff');
+      if(name==='__thornswoodIsAdmin'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'trade','admin');
     var f = g[name];
     try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
   }
@@ -1379,7 +1381,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
     var as = officer(profileId, st);
-    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=typeof staffCheck==='function'&&staffCheck(profileId)?'staff':null;}
+    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=hook('__thornswoodIsStaff',profileId)?'staff':null;}
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -1516,7 +1518,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     },
     claimsView: function(pid) {
       var check=g.__thornswoodIsStaff;
-      if(typeof check!=='function'||!check(pid))return [];
+      if(!hook('__thornswoodIsStaff',pid))return [];
       return Object.keys(stalls).map(function(id){
         var k=BOOK.keeperOf(state,id),st=stalls[id];
         return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;

@@ -111,7 +111,7 @@ attempt('the wiring', function () {
   yes('R5 still no timer and still no stage named in the code', !/setInterval|setTimeout/.test(code) &&
       (stagesFile.stages || []).every(function (st) { return code.indexOf("'" + st.id + "'") < 0; }));
   yes('R6 the Office page carries the card only through staffView, for staff',
-      /view\.world = \(staff && worldStageApi && worldStageApi\.staffView\) \? worldStageApi\.staffView\(pid\) : null;/.test(propBlock));
+      /view\.world = \(permitted\('world'\) && worldStageApi && worldStageApi\.staffView\) \? worldStageApi\.staffView\(pid\) : null;/.test(propBlock));
 });
 
 /* ------------------------------------------------------ the server, running */
