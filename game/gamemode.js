@@ -3609,6 +3609,7 @@ function swinging(actorId) { return !!SWING_IN_AIR[actorId]; }
 */
 const MINE_SESSION = {};   // actorId -> the stamp of the spell they are on
 const MINE_TOOL = {};      // actorId -> the pickaxe that went into their hands
+const MINE_NEXT = {};      // actorId -> when their last strike's swing ends (#9512)
 const MINE_GAP_MS = 350;   // between the end of one swing and the next
 const MINE_MOST = 60;      // a hard stop, never reached by a real seam
 
@@ -3927,6 +3928,19 @@ function mineOre(actorId, refrId, baseDesc) {
     return 'You put the pick down.';
   }
   if (swinging(actorId)) { return ''; }
+  /*
+    A NEW SPELL WAITS FOR THE LAST SWING TO END (#9512). A tester took 11
+    iron ore in 6 seconds, one a swing by the rule but four swings a
+    second. Putting the pick down ends the hold at once (swingEnd clears
+    the swing in the air), while the strike already on its way still lands
+    and pays, as a swing in the air always has. So pressing again to stop
+    and again to start began a new strike, with its own ore, a moment
+    after the last one, and a quick finger outran the pick. One ore a
+    swing means a swing is SWING_MS long, so a press before the last strike
+    of this person's has had its swing starts nothing, the same as a press
+    in the middle of one.
+  */
+  if (Date.now() < (MINE_NEXT[actorId] || 0)) { return ''; }
 
   const backMs = depositBackMs(seam.name);
   const took = takeFromDeposit(refrId, backMs);
@@ -4002,6 +4016,7 @@ function mineOre(actorId, refrId, baseDesc) {
   };
 
   const strike = function (took) {
+  MINE_NEXT[actorId] = Date.now() + SWING_MS;
   const lands = function () {
     // One a swing, not the whole pile. The rank still decides WHICH seams are
     // workable at all, which is what seam.yield's pair of zeroes says.

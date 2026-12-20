@@ -170,6 +170,10 @@ seams have. A cave of any size has at least 3 where its rock has room for them.
 
 ## Where this is
 
+Putting the pick down and pressing the seam again does not swing any
+faster: a new spell starts only once the last strike's swing is over, so
+quick presses give no more ore than working the seam (#9512).
+
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
 the chance of one more is the rank table above, out of the same 20.
 The common seams come back on the clock above. Heart stone is master.
