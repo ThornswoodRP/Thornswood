@@ -113,6 +113,22 @@ function rig(files, journalSettings, fishingSettings) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
+{
+  const r=rig(), P=r.P, M=r.M;
+  const before=P.creationPoints(P.fresh());
+  yes('Skill tree rules visible only to authorized admin',M.viewFor(ADMIN).tabs.some(t=>t.key==='treeRules')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='treeRules'));
+  M.command(['save','treeRules',M.state.session,'0','treeCreationPoints=8','treePointsPerRank=2','treePointsAtMaster=3','unlock.locks.cost=4','unlock.ride.enabled=1','treeFirstPaidChange=9','skillCap=6','effect.vitality.health=12'],ADMIN,ACTOR[ADMIN],'Admin');
+  const fresh=P.creationPoints(P.fresh());
+  yes('creation grant and unlock cost affect real future purchases without rewriting historical grants',fresh.points===8&&P.pointOrigins(before).creation===5&&P.pointOrigins(fresh).creation===8&&P.buyUnlock(fresh,'locks').state.points===4);
+  yes('staff cannot activate unsupported mount capability',!P.buyUnlock(fresh,'ride').ok);
+  yes('point effects, cap and paid change costs update actual gameplay tables',P.treeApplies({tree:{vitality:2}}).health===24&&P.TABLE.limits.skillCap===6&&P.changeCost({choiceChanges:{class:1}},'class')===9);
+  M.command(['save','treeRules',M.state.session,'1','unlock.locks.enabled=0'],ADMIN,ACTOR[ADMIN],'Admin');
+  yes('pausing purchases refuses new unlocks',!P.buyUnlock(fresh,'locks').ok);
+  const reload=rig(r.files);
+  yes('skill tuning survives reload and retains previous revision',reload.P.TUNING.treeCreationPoints===8&&reload.P.UNLOCKS.locks.staffDisabled&&reload.M.state.revision===2);
+  reload.M.command(['reset','treeRules',reload.M.state.session,'2'],ADMIN,ACTOR[ADMIN],'Admin');
+  yes('tree reset restores defaults without deleting held grants',reload.P.TUNING.treeCreationPoints===5&&reload.P.UNLOCKS.locks.cost===2&&P.pointOrigins(fresh).creation===8);
+}
 const fishingRig=rig({},false,true), fishMenu=fishingRig.M;
 yes('staff Fishing tab exposes the actual live resource tuning',fishMenu.tabsFor(STAFF).some(t=>t.key==='fishing'&&t.ready)&&
   fishMenu.viewFor(STAFF).pages.fishing.fields.length===12&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
@@ -196,8 +212,8 @@ if (r0 && r0.M) {
     yes('R5 nobody else gets any tab', M.tabsFor(NOBODY).length === 0 && M.tabsFor(UNPROVEN).length === 0);
     const staffTabs = M.tabsFor(STAFF).map((t) => t.key).join(',');
     const adminTabs = M.tabsFor(ADMIN).map((t) => t.key).join(',');
-    yes('R6 staff see XP, Rest and Fishing, admins all six (' + staffTabs + ' / ' + adminTabs + ')',
-      staffTabs === 'gameplay,exhaustion,fishing' && adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage');
+    yes('R6 staff see XP, Rest and Fishing, admins also the Skill tree (' + staffTabs + ' / ' + adminTabs + ')',
+      staffTabs === 'gameplay,exhaustion,fishing' && adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules');
     const later = M.TABS.filter((t) => !t.ready).map((t) => t.key).join(',');
     yes('R7 fishing, recipes, weapon damage and spell damage are shown as not ready, saying why',
       later === 'fishing,crafting,equipment,spellDamage' &&
@@ -416,7 +432,7 @@ if (r0) {
   p.api.open();
   p.tab('crafting');
   yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
-    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage' &&
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules' &&
     /engine update/.test(p.doc.querySelector('.body').textContent));
 }
 

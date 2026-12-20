@@ -385,9 +385,39 @@
     }
     return rows;
   }
+  function treeRuleFields() {
+    var P=prog(); if(!P||!P.TABLE||!P.TUNING)return [];
+    var rows=[], tuning=P.TUNING;
+    function field(key,label,group,unit,value,min,max,step,set) {
+      if(!Number.isFinite(value))return;
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set});
+    }
+    Object.keys(P.TABLE.tree||{}).forEach(function(branch){
+      var group=P.TABLE.tree[branch];
+      Object.keys(group.skills).forEach(function(skill){
+        var effects=tuning.perPoint[skill]||{};
+        Object.keys(effects).forEach(function(key){
+          var original=effects[key],max=key==='attackDamageMult'?1:100;
+          field('effect.'+skill+'.'+key,group.skills[skill].name+' · '+key.replace(/([a-z])([A-Z])/g,'$1 $2'),'Skills','per point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;});
+        });
+      });
+    });
+    Object.keys(P.UNLOCKS||{}).forEach(function(id){
+      var unlock=P.UNLOCKS[id];
+      field('unlock.'+id+'.cost',unlock.name+' cost','Unlocks','points',unlock.cost,1,100,1,v=>{unlock.cost=v;});
+      field('unlock.'+id+'.enabled',unlock.name+' purchases','Unlocks','0/1',unlock.staffDisabled?0:1,0,1,1,v=>{unlock.staffDisabled=!v;});
+    });
+    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20],['treeFreeProfessionChanges','Free profession changes',0,20],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
+      field(f[0],f[1],'Points and changes','points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
+    });
+    var limits=P.TABLE.limits;
+    field('skillCap','Maximum points per skill','Points and changes','points',limits.skillCap,1,15,1,v=>{limits.skillCap=v;});
+    return rows;
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields(), treeRules:treeRuleFields() };
   if(FIELDS.craftwork.length&&typeof g.__thornswoodFishingRules!=='undefined'){PERMISSIONS['panel.craftwork']=ROLE_HIERARCHY.gamemaster;TABS.push({key:'craftwork',label:'Gathering and cooking',permission:'panel.craftwork',ready:true});}
+  if(FIELDS.treeRules.length){PERMISSIONS['panel.treeRules']=ROLE_HIERARCHY.admin;TABS.push({key:'treeRules',label:'Skill tree',permission:'panel.treeRules',ready:true});}
   if(FIELDS.fishing.length){var fishing=TABS.find(t=>t.key==='fishing');fishing.ready=true;fishing.needs='';}
   if (FIELDS.journals.length) {
     TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
@@ -435,7 +465,7 @@
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{}, treeRules:{} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -459,7 +489,7 @@
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork', 'treeRules'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -486,7 +516,7 @@
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'];
+      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork', 'treeRules'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -498,7 +528,7 @@
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{}, treeRules:doc.treeRules||{} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -506,9 +536,9 @@
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork, treeRules:state.values.treeRules };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork, treeRules:next.treeRules,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -534,6 +564,10 @@
     if(scope==='exhaustion') {
       var n=needs();
       if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
+    }
+    if(scope==='treeRules') {
+      var n=needs();
+      if(n&&n.refreshEffects)online().forEach(function(actor){try{n.refreshEffects(actor,true);}catch(e){mlog('could not refresh skill effects:',e);}});
     }
     return { ok: true };
   }
@@ -577,6 +611,7 @@
     var rolesPage=policy&&policy.view(pid);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
+    if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -596,7 +631,7 @@
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={};
+  var viewers={}, reportRequests={}, copyRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -649,6 +684,21 @@
       catch(e){result={ok:false,why:'Invalid combat settings.'};}
       show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
       if(result.ok)showStaff(actorId);
+      return true;
+    }
+    if(verb==='rolecopy') {
+      if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
+      var current=copyRequests[pid], status=words[1]==='status';
+      if(status&&(!current||!current.id)){show(actorId,pid,'No copy requested.',false);return true;}
+      if(!status&&Number(words[1])!==policy.view(pid).revision){show(actorId,pid,'Dev permissions changed. Refresh first.',false);return true;}
+      if(!status&&current&&current.state==='waiting'){show(actorId,pid,'A copy is already waiting for Main.',false);return true;}
+      var request=status?{id:current.id}:{revision:Number(words[1])};
+      policy.requestCopy(pid,request,function(why,doc){
+        if(g.__thornswoodServerMenu!==apiRef||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!policy.council(pid))return;
+        if(why||!doc||!doc.ok){show(actorId,pid,why||String(doc&&doc.error||'The copy was refused.'),false);return;}
+        copyRequests[pid]={id:doc.id,state:doc.state,mainRevision:doc.mainRevision,why:doc.why||''};
+        show(actorId,pid,doc.state==='waiting'?'Waiting for Main to apply the saved permissions.':doc.state==='done'?'Main permissions copied.':String(doc.why||'The copy did not complete.'),doc.state==='waiting'||doc.state==='done');
+      });
       return true;
     }
     if(verb==='roles') {

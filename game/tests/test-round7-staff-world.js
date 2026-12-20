@@ -1,0 +1,32 @@
+'use strict';
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
+const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
+const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
+let epoch=1000,admin=true,allowed=true,proof=true,save=true;
+const delivered=[],records=[],views=[],logs=[];let watch;
+const row=(key,kind,habitat)=>[key,'base','cell',[0,0,0],100,30,kind,habitat,1,4,'bucket'+key,0,'Species','Guild '+key];
+const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clearInterval:()=>{},log:s=>logs.push(s),
+  mp:{getServerSettings:()=>({thornswoodServer:'dev'}),get:(id,key)=>id===0?[11,12,12]:id===11?101:102,getActorRuntimeIdentity:id=>String(id),makeProperty:()=>{},set:(...a)=>views.push(a)},
+  __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&allowed&&(t!=='admin'||admin)},
+  __thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell:(...a)=>delivered.push(a),nameOf:()=> 'Staff',record:(...a)=>records.push(a),recentRecord:()=>({rows:[{did:'announce',at:'2026-12-01',by:'Staff',why:'Existing note'},{did:'ban',why:'Private action'}]})},
+  __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,setEpoch:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,outdoorShift:()=>-6,skyView:()=>[{climate:'RiftHoldLocation',kind:'rain',until:5000}]},
+  __thornswoodEconomy:{snapshot:()=>({days:{'2026-12-01':{rift:{bought:{x:2}}},'2026-12-02':{rift:{bought:{x:3}}}},names:{x:'Bread'}})},
+  __thornswoodNpcMerchants:{ledgerStates:()=>[{reference:'one',state:{purse:45,stock:[],commissions:{private:123}}}]},__thornswoodNpcPopulation:{staffSpawnCounts:()=>[{key:'bucketone',alive:1}],spawned:()=>[]},__thornswoodNpcRuntime:{getStatus:()=>({loaded:1,controlled:1})},
+  NPC_POPULATION_DATA:{keep:[row('one','trader','city'),row('two','enemy','dungeon')]},holdAt:()=> 'RiftHoldLocation'};
+vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodStaffWorld;
+function call(...args){api.command({proven:true},'/staffworld',['/staffworld',...args],101,11);}
+function view(){return views[views.length-1][2];}
+let count=0;function yes(label,ok){assert.ok(ok,label);count++;console.log('PASS '+label);}
+proof=false;call('announcements','view');yes('unproved command cannot obtain announcement history',views.length===0);proof=true;
+allowed=false;call('economy','view');yes('world permission denied without private view',views.length===0);allowed=true;
+call('announcements','view');yes('only announcement history is shown',view().server==='dev'&&view().history.length===1&&view().history[0].text==='Existing note');
+call('announcements','send','Hello');yes('announcement sent once per current realm profile and audited',delivered.filter(a=>a[1]==='Announcement from staff: Hello').length===2&&records[0][0]==='announce'&&records[0][1]===101);
+call('time','view');yes('actual season and weather state',view().time.epoch===1000&&view().time.weather[0].kind==='rain');
+admin=false;call('time','season','1000','winter');yes('ordinary staff cannot change the season',epoch===1000);admin=true;
+call('time','season','999','winter');yes('stale season edit is refused',epoch===1000);
+save=false;call('time','season','1000','winter');yes('failed durable season write does not audit success',epoch===1000&&records.length===1);save=true;
+call('time','season','1000','winter');yes('season edit uses durable epoch and exact audit',epoch>1000&&records.length===2&&records[1][0]==='season');
+call('economy','view');yes('economy reads real ledger purse, strips private fields and counts measured activity',view().merchants[0].purse===45&&view().merchants[0].commissions===undefined&&view().economy[0].activity[0].items[0].count===5);
+call('spawns','view');yes('spawns use authored caps and only known live count, preserve protected merchants',view().spawns.rows[0].cap===4&&view().spawns.rows[0].loadedAlive===1&&view().spawns.rows[0].protected===1&&view().spawns.rows[1].loadedAlive===null);
+allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
+console.log(count+' passed');

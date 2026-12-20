@@ -64,6 +64,7 @@ _MOD_DID = {
     # from there are the rows above, marked from the site.
     'message': 'sent a message to %s',
     'announce': 'announced to everybody in the world',
+    'season': 'changed the seasonal calendar',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.

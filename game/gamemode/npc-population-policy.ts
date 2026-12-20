@@ -322,7 +322,18 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     closed=true;
     return {key:options && options.key,configured,counts,patrolSlots};
   }
-  return {configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
+  function staffSpawnCounts(){
+    const byBucket=new Map();
+    for(const [id,entry] of configured){
+      if(!entry||entry.rule.commanded||entry.rule.patrol)continue;
+      const bucket=entry.rule.bucket;
+      // Read only configured native references; never resolve a new form.
+      try{const state=api.getNpcAIState(id);if(state&&state.isDead===false&&state.isDisabled===false)byBucket.set(bucket,(byBucket.get(bucket)||0)+1);}
+      catch(error){continue;}
+    }
+    return Array.from(byBucket,([key,alive])=>({key,alive}));
+  }
+  return {staffSpawnCounts,configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
     const live=new Set(ids);
     for(const id of configured.keys()) if(id>=0xff000000 && !live.has(id)) release(id);
   },admit:(id,state,owner)=>whileCurrent(owner,false,(call,current)=>{

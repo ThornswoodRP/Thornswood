@@ -480,6 +480,55 @@ delete srv.ctx.__thornswoodChargen;
     near(base.restorationmod, 12.7));
 }
 
+// ------------------------- H. absolute base rules and relative effects --
+{
+  const base = {health: 100, stamina: 100, magicka: 100, healrate: 0.7, staminarate: 5, magickarate: 3};
+  const current = {health: 45, stamina: 20, magicka: 0};
+  // A worn effect is independent of the base being edited.
+  const worn = {health: 20, stamina: 0, magicka: 0};
+  function max(k) { return base[k] + (worn[k] || 0); }
+  const pc = {
+    getBaseActorValue: name => base[name.toLowerCase()] || 0,
+    getActorValue: name => current[name.toLowerCase()],
+    getActorValuePercentage(name) { const k = name.toLowerCase(); return current[k] / max(k); },
+    setActorValue: (name, value) => { base[name.toLowerCase()] = Math.fround(value); },
+    restoreActorValue(name, value) { current[name.toLowerCase()] += value; },
+    damageActorValue(name, value) { current[name.toLowerCase()] -= value; },
+    isDead: () => false
+  };
+  let update;
+  const hand = {T:{js(){}}, log(){}, guard: (_n, f) => f,
+    sp:{on: (_e,f) => {update=f;},Game:{getPlayer:() => pc}}};
+  hand.globalThis = hand; hand.__thornswoodInWorld=true;
+  vm.createContext(hand); vm.runInContext(TREE, hand);
+  const original={health:100,stamina:100,magicka:100,healRate:0.7,staminaRate:5,magickaRate:3};
+  const rules = overrides => hand.T.playerBase({original, value:{...original,...overrides}, overrides});
+  const effect = map => hand.treeFromMap(JSON.stringify(map));
+  const near = (a,b) => Math.abs(a-b)<0.001;
+  rules({health:180,stamina:160,magicka:120,healRate:0});
+  effect({health:10,Stamina:5,healRateMult:20});
+  update();
+  yes('H1 the absolute rules and relative tree add exactly once, including zero regen', base.health===190 && base.stamina===165 && base.magicka===120 && base.healrate===0 && base.healratemult===20);
+  yes('H2 the override preserves current fractions, zero mana and equipment', near(current.health/210,45/120) && near(current.stamina/165,0.2) && current.magicka===0 && worn.health===20);
+  rules({health:180,stamina:160,magicka:120,healRate:0}); update();
+  yes('H3 an unchanged rule does not repeat the relative addition', base.health===190);
+  rules({health:160}); update();
+  yes('H4 removing some rule fields resets them to original but retains tree', base.stamina===105 && base.magicka===100 && near(base.healrate,0.7) && base.health===170);
+  rules({}); update();
+  yes('H5 reset removes the remaining override while keeping the filled node and fraction', base.health===110 && near(current.health/130,45/120));
+  effect({}); update();
+  yes('H6 removing the tree does not leave an override behind', base.health===100 && base.stamina===100);
+  // New owner bootstrap has restored the server's own rate and pool base.
+  rules({health:180}); effect({health:10}); update();
+  hand.T.resetPlayerBase();
+  base.health=140;
+  const second={...original,health:140};
+  hand.T.playerBase({original:second,value:second,overrides:{}}); effect({health:5}); update();
+  yes('H7 a new owner never inherits the previous actor rule or tree', base.health===145);
+  base.health=140; hand.T.playerBaseBootstrapped(); update();
+  yes('H8 late native owner bootstrap reapplies the current tree exactly once', base.health===145);
+}
+
 // ------------------------------------------------------------ the wiring --
 {
   const at = FIRST_SIGHT.indexOf('c.arrival(actorId)');
