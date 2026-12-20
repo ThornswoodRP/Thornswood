@@ -2595,7 +2595,7 @@ function createNativeMerchantTransfer(mp) {
     }
   };
   if(mp && typeof mp.compareAndSetInventoryAndProperty==='function' && typeof mp.getActorRuntimeIdentity==='function') {
-    if (typeof mp.validateInventoryAdmission === 'function') {
+    if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
       transfer.admit = function(id, next) {
         try { return mp.validateInventoryAdmission(id, next) === true; }
         catch (error) { throw SETTLEMENT.refusal(String(error.message || error)); }
@@ -3493,7 +3493,7 @@ function installMerchantTrading(env) {
   var fs = require('fs');
   var path = require('path');
   var root = typeof __dirname === 'string' ? __dirname : path.dirname(__filename);
-  if (typeof mp.validateInventoryAdmission === 'function') {
+  if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
     try { mp.makeProperty('thornswoodBowReservation', { isVisibleByOwner:false, isVisibleByNeighbors:false, updateOwner:'', updateNeighbor:'' }); }
     catch (error) { /* This hidden property may have been registered by an earlier gamemode load. */ }
   }
