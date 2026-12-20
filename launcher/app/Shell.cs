@@ -731,8 +731,8 @@ namespace Thornswood
             StartStallWatch();
             win.Show();
             if (!askedToUninstall) CheckTerms();
-            // The install window or the start window stayed up until now,
-            // saying what the launcher was doing (#7152, #8483).
+            // The install or start window stayed up until now, saying what
+            // the launcher was doing (#7152, #8483).
             OwnWindowUp();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
