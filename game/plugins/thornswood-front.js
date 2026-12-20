@@ -7989,7 +7989,7 @@
   let designerPreview = null;
   let designerPreviewInFlight = false;
   function designerPage(method, args) {
-    T.js('try{window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}catch(e){}');
+    T.js('if(window.thornswoodFurniture){window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}');
   }
   function stopDesigner(token) {
     if (!designer || (token && token !== designer.token)) return;
@@ -8030,7 +8030,7 @@
   }
   sp.on('update', guard('furniture designer camera', () => {
     if (designerEnd) {
-      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) {}
+      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) { log('designer camera close:', e); }
       designerEnd='';
     }
     const d=designer;
@@ -8049,7 +8049,7 @@
     if (designerPreview && !designerPreviewInFlight) {
       const req=designerPreview; designerPreview=null;
       let base=0;
-      try { base=designerBase(req.base); } catch(e) {}
+      try { base=designerBase(req.base); } catch(e) { base=0; }
       if(req.action!=='clear'&&!(req.action==='ray'&&!req.base)&&!base) {designerPage('preview',[{token:d.token,status:'model-unavailable'}]);return;}
       designerPreviewInFlight=true;
       const finish=value=>{ if(designer===d) { if(value.target) value.desc=mapDesc(value.target); designerPage('preview',[Object.assign({token:d.token,revision:req.revision},value)]); }designerPreviewInFlight=false;};
@@ -8072,7 +8072,7 @@
         try {
           const points=sp.worldPointToScreenPoint(...pieces.map(p=>[p.pos[0],p.pos[1],p.pos[2]+30]));
           designerPage('markers',[d.token,points.map((p,i)=>({id:pieces[i].id,x:p[0],y:1-p[1],z:p[2]})).filter(p=>p.z>0&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)]);
-        }catch(e){}
+        }catch(e){ designerPage('markers',[d.token,[]]); }
       } else designerPage('markers',[d.token,[]]);
     }
   }));
@@ -8252,7 +8252,7 @@
     if (!T.ready) { pieceShown = ''; arrangeShown = false; return; }
     const cell = cellNow();
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
-    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) {}
+    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) { log('designer original projection:',e); }
     if (inventoryOpen()) {
       const v = furnitureLine();
       drawArrangeLine(!!(v && v.a));
