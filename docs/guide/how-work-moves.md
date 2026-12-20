@@ -204,6 +204,13 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.
+    A pull request usually lands through the merge queue after its
+    session has ended, so on One the morning clone report
+    (`scripts\dev\Report-Clone.ps1`) does this too: it removes each
+    worktree and local branch whose pull request merged or was closed and
+    whose branch GitHub deleted, once nothing in it is uncommitted and it
+    has been quiet three days (#8915). It keeps and names a worktree with
+    changes; those are still yours to finish or drop.
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.
