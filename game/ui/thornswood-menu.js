@@ -496,7 +496,7 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');}
       if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
@@ -2638,6 +2638,35 @@
         rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){field(row.name+' · '+(row.hold||row.cell)+' · '+row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',rows);});
       }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
       ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
+    }else if(kind==='npcs'){
+      var npc=d.npcs,rows=el('div','card');wrap.appendChild(rows);
+      var drafts=typed['staff-npcs']||(typed['staff-npcs']={});
+      var chips=el('div','row');card.appendChild(chips);
+      function renderNpcs(){
+        rows.textContent='';var q=worldFilter.toLowerCase();
+        if(!npc){rows.appendChild(el('p','desc','World NPC rules unavailable.'));return;}
+        if(worldGroup==='protected'){
+          rows.appendChild(el('div','name','Protected service NPCs'));
+          (npc.protected||[]).filter(function(r){return !q||String(r.role+' '+r.reference+' '+r.base+' '+r.cell).toLowerCase().includes(q);}).forEach(function(r){field(r.role+' · '+r.reference+' · '+r.cell,'Invincible',rows);});return;
+        }
+        if(!npc.editable)rows.appendChild(el('p','desc','Rules are read-only.'));
+        (npc.kinds||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||r.role===worldGroup)&&(!q||String(r.species+' '+r.role).toLowerCase().includes(q));}).forEach(function(r){
+          var item=el('div','card');rows.appendChild(item);item.appendChild(el('div','name',cap(r.species)+' · '+cap(r.role)));field('Authored placements',String(r.placed),item);field('Additional admitted',String(r.extra),item);
+          var inputs={},canEdit=d.admin&&npc.editable,values=r.value||{},draft=drafts[r.kind]||{};
+          function edit(key,input){var change=drafts[r.kind]||(drafts[r.kind]={});if(input.value===(values[key]===null?'':String(values[key])))delete change[key];else change[key]=input.value;if(!Object.keys(change).length)delete drafts[r.kind];}
+          function numberInput(key,label,min,max,step,defaultLabel){
+            var line=el('label','row');line.appendChild(el('span','desc',label));var input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=Object.prototype.hasOwnProperty.call(draft,key)?draft[key]:values[key]===null?'':values[key];input.oninput=function(){edit(key,input);};input.placeholder=defaultLabel;input.disabled=!canEdit;input.setAttribute('aria-label',label+' for '+r.species);line.appendChild(input);item.appendChild(line);inputs[key]=input;
+          }
+          numberInput('tier','Tier',0,5,1,'Authored: '+r.tiers.join(', '));
+          numberInput('healthMultiplier','Health multiplier',0.1,100,0.1,'1');
+          numberInput('damageMultiplier','Damage multiplier',0.1,100,0.1,'1');
+          var line=el('label','row');line.appendChild(el('span','desc','Aggression'));var select=el('select');select.disabled=!canEdit;select.setAttribute('aria-label','Aggression for '+r.species);[['','Authored'],['0','Unaggressive'],['1','Aggressive'],['2','Very aggressive'],['3','Frenzied']].forEach(function(v){var option=el('option','',v[1]);option.value=v[0];select.appendChild(option);});select.value=Object.prototype.hasOwnProperty.call(draft,'aggression')?draft.aggression:values.aggression===null?'':String(values.aggression);select.onchange=function(){edit('aggression',select);};line.appendChild(select);item.appendChild(line);inputs.aggression=select;
+          numberInput('returnMinutes','Respawn (minutes)',1,1440,1,'Authored: '+r.returns.join(', '));
+          numberInput('extraCap','Additional creature cap',0,1000,1,'Authored habitat caps');
+          if(canEdit){var actions=el('div','row');var save=el('button','tsbtn primary','Save'),undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');save.onclick=function(){var next={};Object.keys(inputs).forEach(function(key){next[key]=inputs[key].value===''?null:Number(inputs[key].value);});if(Object.values(next).some(v=>v!==null&&!Number.isFinite(v)))return;confirmChoice('Save '+r.species+' rules','Apply these rules to the natural outdoor cast?',function(){net('/staffworld npcs save '+npc.revision+' '+r.kind+' '+JSON.stringify(next));});};undo.onclick=function(){delete drafts[r.kind];renderNpcs();};reset.onclick=function(){confirmChoice('Reset '+r.species+' rules','Restore authored values and habitat caps?',function(){net('/staffworld npcs reset '+npc.revision+' '+r.kind);});};actions.appendChild(save);actions.appendChild(undo);actions.appendChild(reset);item.appendChild(actions);}
+        });
+      }
+      [['all','All'],['enemy','Enemies'],['animal','Animals'],['protected','Protected']].forEach(function(group){var b=el('button','tsbtn',group[1]);b.onclick=function(){worldGroup=group[0];renderNpcs();};chips.appendChild(b);});search('Find NPC type or service',renderNpcs);renderNpcs();
     }else if(kind==='spawns'){
       var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
       var chips=el('div','row');card.appendChild(chips);function renderSpawns(){rows.textContent='';var q=worldFilter.toLowerCase();if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}(v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){field(r.key+' · '+r.habitat+' · '+r.kind,(r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+r.returnMinutes+' min'+(r.protected?' · '+r.protected+' protected':''),rows);});}
@@ -2928,7 +2957,7 @@
     },
     setCharacter: function (c) {
       var had = character && !character.creating;
-      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';}
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';typed['staff-npcs']={};}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
@@ -2941,8 +2970,9 @@
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
-      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';sayHas();if(shown)draw(true);return;}
+      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';typed['staff-npcs']={};sayHas();if(shown)draw(true);return;}
       if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'))announcementText='';
+      if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
       staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
     },
     setEvents:function(v){
