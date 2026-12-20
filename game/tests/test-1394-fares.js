@@ -541,6 +541,48 @@ if (C0) {
     yes('arrival disembarks once and retires the vessel',!trip&&markers.size===0&&me.cell===dest.world&&me.pos.every((v,i)=>v===dest.pos[i])&&paid===10);
   }
 
+  // Real durable fare settlement joins a bounded sailing and assigns slots.
+  {
+    const journeys={};
+    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS',
+      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften']);
+    const route={from:'honrich:riften',to:'honrich:heartwoodmill',durationMs:120000,deckCapacity:2};
+    const paid=(pid,marker)=>settle({data:{hold:'riften',n:10,reason:'fare',split:[100,0,0],trip:{...route,deckMarker:marker}},human:{profileId:pid,life:0,desc:'rider'+pid}},true);
+    paid(7,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa00');paid(8,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb00');paid(9,'cccccccc-cccc-cccc-cccc-cccccccccc00');
+    yes('two durably settled fares share one scheduled sailing and separate slots',journeys[7].deckMarker===journeys[8].deckMarker&&journeys[7].at===journeys[8].at&&journeys[7].deckSlot!==journeys[8].deckSlot);
+    yes('a full ferry creates a new sailing instead of overbooking',journeys[9].deckMarker!==journeys[7].deckMarker&&journeys[9].deckSlot===0);
+  }
+  {
+    const trips={},marker='dddddddd-dddd-dddd-dddd-dddddddddd00',OTHER=0x15;
+    let sailings=0,calls=0,lastCarried=[],online=[ME,OTHER],next=0xff006000;
+    const r=rig({rideJourney:pid=>trips[pid],boardRideJourney:pid=>{trips[pid].deckBoarded=true;return true;},finishRideJourney:pid=>{delete trips[pid];return true;}});
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones');
+    const first=person(r,start,10,0),second={...first,pid:8,pos:start.pos.slice(),inv:[]};r.w.forms[OTHER]=second;
+    for(const [pid,slot] of [[7,0],[8,1]])trips[pid]={from:start.key,to:dest.key,kind:'ferry',board:{cell:start.world,pos:start.pos.slice()},cabin:'29002:Thornswood-Content.esp',deckMarker:marker,deckSlot:slot,at:clock+5000,durationMs:120000,life:0,desc:'rider'+pid};
+    const native=r.w.mp,get=native.get,set=native.set,idOf=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?online:get(id,k);
+    native.set=(id,k,v)=>{if(k!=='isDisabled')return set(id,k,v);};
+    native.getDescFromId=id=>'rider'+r.w.forms[id].pid;
+    native.getIdFromDesc=d=>d.startsWith('2901')?0x5029010:d.startsWith('2900')?0x5029002:idOf(d);
+    native.lookupEspmRecordById=id=>({record:{type:id===0x5029010?'STAT':'CELL'}});
+    native.placeFerryDeck=(base,key,cell,pos)=>{const id=++next;r.w.forms[id]={cell,pos:pos.slice()};sailings++;return id;};
+    native.retireFerryDeck=id=>{delete r.w.forms[id];};
+    native.carryFerryPassengers=(id,key,pos,yaw,lo,hi,passengers)=>{
+      calls++;lastCarried=passengers.map(p=>p.actorId);const boat=r.w.forms[id],delta=pos.map((v,i)=>v-boat.pos[i]);boat.pos=pos.slice();
+      for(const p of passengers)r.w.forms[p.actorId].pos=r.w.forms[p.actorId].pos.map((v,i)=>v+delta[i]);return lastCarried;
+    };
+    r.C.voyageTick();
+    yes('two passengers board the same physical ferry in distinct seats',sailings===1&&calls===1&&trips[7].deckBoarded&&trips[8].deckBoarded&&first.pos.some((v,i)=>v!==second.pos[i]));
+    clock+=6000;r.C.voyageTick();
+    yes('the shared sailing moves once with both passengers on the server',sailings===1&&calls===2&&lastCarried.length===2&&lastCarried.includes(ME)&&lastCarried.includes(OTHER));
+    online=[OTHER];clock+=1000;r.C.voyageTick();
+    yes('one disconnect preserves the other rider and the sailing',sailings===1&&calls===3&&lastCarried.length===1&&lastCarried[0]===OTHER&&trips[7]);
+    online=[ME,OTHER];clock+=1000;r.C.voyageTick();
+    yes('returning to a live sailing does not spawn a second vessel',sailings===1&&calls===4&&trips[7]&&trips[8]);
+    clock+=120000;r.C.voyageTick();
+    yes('both tickets settle independently at the shared destination',!trips[7]&&!trips[8]&&first.pos.every((v,i)=>v===dest.pos[i])&&second.pos.every((v,i)=>v===dest.pos[i]));
+  }
+
   // Pressing E on a driver who has wandered off his spot.
   {
     const r = rig();

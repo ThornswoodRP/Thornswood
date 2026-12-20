@@ -29360,7 +29360,23 @@ module.exports = {
       plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
       return '';
     }
-    if (row.data.trip) rideJourneys[String(row.human.profileId)] = Object.assign({}, row.data.trip, { at: Date.now(), life: row.human.life, desc: row.human.desc });
+    if (row.data.trip) {
+      var request=row.data.trip, now=Date.now(), at=now, marker=request.deckMarker, slot=0;
+      // Independently paid fares join the same upcoming route departure.
+      // This happens at durable settlement, so a retry cannot add a rider
+      // twice or give an occupied seat to somebody else.
+      if(marker&&Number.isInteger(request.deckCapacity)&&request.deckCapacity>0){
+        var reserve=Object.values(rideJourneys).filter(t=>t.from===request.from&&t.to===request.to&&
+          t.deckMarker&&t.at>now&&t.durationMs===request.durationMs);
+        var group=reserve.find(t=>reserve.filter(r=>r.deckMarker===t.deckMarker).length<request.deckCapacity);
+        if(group){
+          at=group.at;marker=group.deckMarker;
+          var occupied=reserve.filter(t=>t.deckMarker===marker).map(t=>t.deckSlot);
+          while(occupied.indexOf(slot)>=0)slot++;
+        }else at=now+5000;
+      }
+      rideJourneys[String(row.human.profileId)]=Object.assign({},request,{at:at,deckMarker:marker,deckSlot:slot,life:row.human.life,desc:row.human.desc});
+    }
     var split = row.data.split;
     if (split) {
       var deleted=Math.floor(n*split[0]/100), leaving=Math.floor(n*split[1]/100);
@@ -29724,7 +29740,7 @@ module.exports = {
       delete held.rent;
       save();
       if (asStaff) {
-        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' â€” '+reason:''));
+        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' — '+reason:''));
       } else {
         plog('a steward waived the rent on', nameOf(building));
       }
@@ -29754,7 +29770,7 @@ module.exports = {
     }
     save();
     if (asStaff) {
-      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' â€” '+reason:''));
+      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' — '+reason:''));
     } else {
       plog('a steward set the rent on', nameOf(building), 'to', amount);
     }
@@ -37170,8 +37186,8 @@ module.exports = {
     "solstheim:northshorelanding>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[21056,91968,241],[21056,95936,241]]}
   };
   var FERRY_DECKS = {
-    small:{base:'29010:Thornswood-Content.esp',min:[-72,-260,8],max:[72,260,180],board:[0,0,56]},
-    large:{base:'29011:Thornswood-Content.esp',min:[-245,-780,135],max:[245,780,400],board:[40,100,164]}
+    small:{base:'29010:Thornswood-Content.esp',capacity:4,min:[-72,-260,8],max:[72,260,180],board:[[-35,-120,56],[35,-40,56],[-35,40,56],[35,120,56]]},
+    large:{base:'29011:Thornswood-Content.esp',capacity:12,min:[-245,-780,135],max:[245,780,400],board:[[-100,-300,164],[100,-300,164],[-100,-200,164],[100,-200,164],[-100,-100,164],[100,-100,164],[-100,100,164],[100,100,164],[-100,200,164],[100,200,164],[-100,300,164],[100,300,164]]}
   };
 
   function routeLeg(from, to) {
@@ -37219,8 +37235,8 @@ module.exports = {
     }
     return best;
   }
-  function ferrySeat(pose,deck) {
-    var r=pose.yaw*Math.PI/180,local=deck.board;
+  function ferrySeat(pose,deck,slot) {
+    var r=pose.yaw*Math.PI/180,local=deck.board[slot%deck.capacity];
     return [pose.pos[0]+local[0]*Math.cos(r)+local[1]*Math.sin(r),pose.pos[1]-local[0]*Math.sin(r)+local[1]*Math.cos(r),pose.pos[2]+local[2]];
   }
   function exteriorReady(plan) {
@@ -37237,94 +37253,86 @@ module.exports = {
     return marker.slice(0,-2)+('0'+index.toString(16)).slice(-2);
   }
   var liveDecks = g.__thornswoodLiveFerryDecks || (g.__thornswoodLiveFerryDecks = new Map());
-  var knownFerryTickets = g.__thornswoodKnownFerryTickets || (g.__thornswoodKnownFerryTickets = new Set());
-  function retireDeck(trip,index,deckId) {
-    if(!deckId)return;
-    mp.retireFerryDeck(deckId,deckMarker(trip,index));
-  }
-  function retireVoyage(pid) {
-    var active=liveDecks.get(pid);
+  function retireVoyage(marker) {
+    var active=liveDecks.get(marker);
     if(!active)return;
-    retireDeck(active.trip,active.index,active.deckId);
-    liveDecks.delete(pid);
+    mp.retireFerryDeck(active.deckId,deckMarker(active.trip,active.index));
+    liveDecks.delete(marker);
   }
-  function ensureDeck(trip,leg,index,pose,pid) {
-    var active=liveDecks.get(pid);
-    if(active&&(active.index!==index||active.trip.deckMarker!==trip.deckMarker)){retireVoyage(pid,active.trip);active=null;}
+  function ensureDeck(trip,leg,index,pose) {
+    var marker=trip.deckMarker,active=liveDecks.get(marker);
+    if(active&&active.index!==index){retireVoyage(marker);active=null;}
+    if(active){var old=placeOf(active.deckId);if(!old||apart(old.pos,pose.pos)>1024){retireVoyage(marker);active=null;}}
     if(active)return active;
-    var route=leg.route,deck=FERRY_DECKS[route.deck],id=mp.placeFerryDeck(mp.getIdFromDesc(deck.base),deckMarker(trip,index),route.world,pose.pos,pose.yaw);
-    if(!id)throw Error('ferry deck placement failed');
-    // A returned marker can be from a restart. Retire a stale active deck
-    // if its pose is too far away to recover on the same bounded stream.
-    var old=placeOf(id);
-    if(!old||old.cell!==route.world||apart(old.pos,pose.pos)>1024){
-      retireDeck(trip,index,id);
-      id=mp.placeFerryDeck(mp.getIdFromDesc(deck.base),deckMarker(trip,index),route.world,pose.pos,pose.yaw);
-      if(!id)throw Error('ferry deck recovery failed');
-    }
-    mp.set(id,'isDisabled',false);
-    active={trip:trip,index:index,deckId:id,runtime:null};liveDecks.set(pid,active);return active;
-  }
-  function voyageExterior(id,pid,trip,from,to,cabin,where,atDeparture,atDestination,due) {
-    var plan=ferryPlan(from,to),fraction=Math.max(0,Math.min(1,(Date.now()-trip.at)/trip.durationMs));
-    if(typeof trip.deckMarker!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trip.deckMarker))return false;
-    if(!knownFerryTickets.has(trip.deckMarker)&&typeof mp.cleanupFerryDecks==='function'){
-      // A server restart can leave persisted references with no live ticket
-      // controller. Recreate the current leg without leaving ghost boats.
-      mp.cleanupFerryDecks(trip.deckMarker.slice(0,-2));knownFerryTickets.add(trip.deckMarker);
-    }
-    if(!exteriorReady(plan)){retireVoyage(pid,trip);if(cabin&&!inCabin(where,cabin)&&due>0)moveTo(id,cabin);else if(due<=0){moveTo(id,to);g.__thornswoodProperty.finishRideJourney(pid,trip);show(id,{open:false,voyageEnded:true});}return true;}
-    if(due<=0){
-      if(!trip.deckBoarded&&!atDeparture&&!atDestination){retireVoyage(pid,trip);if(g.__thornswoodProperty.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the ferry departure.'});return true;}
-      if(!atDestination)moveTo(id,to);
-      retireVoyage(pid,trip);
-      if(g.__thornswoodProperty.finishRideJourney(pid,trip)){
-        try{mp.set(id,'thornswoodLastRide',from.key);}catch(e){plog('could not remember last ferry:',e);}
-        show(id,{open:false,voyageEnded:true});knownFerryTickets.delete(trip.deckMarker);
-      }
-      return true;
-    }
-    var index=plan.findIndex(leg=>fraction<=leg.share),leg=plan[index],previous=index?plan[index-1].share:0;
-    var runtime=mp.getActorRuntimeIdentity(id),active=liveDecks.get(pid);
-    if(active&&(active.index!==index||active.trip.deckMarker!==trip.deckMarker)){retireVoyage(pid,active.trip);active=null;}
-    if(!leg.route){
-      if(!trip.deckBoarded&&!atDeparture){if(g.__thornswoodProperty.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the ferry departure.'});return true;}
-      if(!trip.deckBoarded&&typeof g.__thornswoodProperty.boardRideJourney==='function'&&!g.__thornswoodProperty.boardRideJourney(pid,trip))return true;
-      if(!inCabin(where,cabin)){if(!cabin)throw Error('ferry cabin unavailable');moveTo(id,cabin);}
-      return true;
-    }
+    // Restart recovery discards any stale persisted deck in this same
+    // ticket family before recreating a vessel at its authoritative pose.
+    if(typeof mp.cleanupFerryDecks==='function')mp.cleanupFerryDecks(marker.slice(0,-2));
     var route=leg.route,deck=FERRY_DECKS[route.deck];
-    var pose=ferryPose(route,(fraction-previous)/(leg.share-previous));
-    if(!pose)return true;
-    if(!active&&(where&&!atDeparture&&!inCabin(where,cabin)&&!atDestination)){
-      if(!trip.deckBoarded){if(g.__thornswoodProperty.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the ferry departure.'});return true;}
-      // The durable deck marker is reattached after reconnect/restart.
-      // If the ticket was saved but boarding never began, permit only the
-      // original boarding point or a previously saved same-world deck pose.
-      var oldDistance=Math.min.apply(null,plan.filter(l=>l.route&&l.route.world===where.cell).map(l=>routeDistance(l.route,where.pos)));
-      if(oldDistance>4096){if(g.__thornswoodProperty.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the ferry departure.'});return true;}
+    var id=mp.placeFerryDeck(mp.getIdFromDesc(deck.base),deckMarker(trip,index),route.world,pose.pos,pose.yaw);
+    if(!id)throw Error('ferry deck placement failed');
+    mp.set(id,'isDisabled',false);
+    active={trip:trip,index:index,deckId:id,riders:new Map()};liveDecks.set(marker,active);return active;
+  }
+  function finishExterior(person,note) {
+    if(g.__thornswoodProperty.finishRideJourney(person.pid,person.trip)){
+      if(!note){try{mp.set(person.id,'thornswoodLastRide',person.from.key);}catch(e){plog('could not remember last ferry:',e);}}
+      show(person.id,{open:false,voyageEnded:true,note:note||''});
     }
-    active=ensureDeck(trip,leg,index,pose,pid);
-    var old=placeOf(active.deckId);
-    if(!old||apart(old.pos,pose.pos)>1024){retireVoyage(pid,trip);active=ensureDeck(trip,leg,index,pose,pid);old=placeOf(active.deckId);}
-    if(active.runtime!==runtime){
-      if(!trip.deckBoarded&&typeof g.__thornswoodProperty.boardRideJourney==='function'&&!g.__thornswoodProperty.boardRideJourney(pid,trip))return true;
-      // Board once per live actor session. An interrupted trip resumes at
-      // the authoritative position, using the same durable ticket and fare.
-      mp.carryFerryPassengers(active.deckId,deckMarker(trip,index),pose.pos,pose.yaw,deck.min,deck.max,[]);
-      moveTo(id,{world:route.world,pos:ferrySeat(pose,deck),rot:pose.yaw});
-      active.runtime=runtime;
-      return true;
-    }
-    var moved=mp.carryFerryPassengers(active.deckId,deckMarker(trip,index),pose.pos,pose.yaw,deck.min,deck.max,[{actorId:id,runtimeIdentity:runtime}]);
-    if(moved.indexOf(id)<0){
-      // Walking off the bounds cancels the paid trip instead of dragging a
-      // swimmer through the world. A brief delayed sample directly after
-      // boarding is covered by the server's numbered correction fence.
-      retireVoyage(pid,trip);
-      if(g.__thornswoodProperty.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the ferry.'});
-    }
-    return true;
+  }
+  function tickExteriorGroups(groups) {
+    var keep=new Set();
+    groups.forEach(function(people,marker){
+      try {
+        var first=people[0],trip=first.trip,from=first.from,to=first.to,plan=ferryPlan(from,to),now=Date.now();
+        if(!exteriorReady(plan)){
+          people.forEach(function(p){if(!p.trip.deckBoarded&&!p.atDeparture&&!p.atDestination){finishExterior(p,'You left the ferry departure.');return;}if(p.due<=0){if(!p.atDestination)moveTo(p.id,to);finishExterior(p);}else if(p.cabin&&!inCabin(p.where,p.cabin))moveTo(p.id,p.cabin);});
+          return;
+        }
+        var fraction=Math.max(0,Math.min(1,(now-trip.at)/trip.durationMs));
+        if(fraction>=1){
+          people.forEach(function(p){
+            if(!p.trip.deckBoarded&&!p.atDeparture&&!p.atDestination){finishExterior(p,'You left the ferry departure.');return;}
+            if(!p.atDestination)moveTo(p.id,to);finishExterior(p);
+          });return;
+        }
+        var index=plan.findIndex(leg=>fraction<=leg.share),leg=plan[index],previous=index?plan[index-1].share:0;
+        var ready=people.filter(function(p){
+          if(p.trip.deckBoarded||p.atDeparture)return true;
+          finishExterior(p,'You left the ferry departure.');return false;
+        });
+        if(!ready.length)return;
+        if(!leg.route){
+          ready.forEach(function(p){if(!p.cabin)throw Error('ferry cabin unavailable');if(!inCabin(p.where,p.cabin))moveTo(p.id,p.cabin);});return;
+        }
+        var deck=FERRY_DECKS[leg.route.deck],pose=ferryPose(leg.route,(fraction-previous)/(leg.share-previous));
+        if(!pose)return;
+        var active=ensureDeck(trip,leg,index,pose),carried=[],board=[];
+        keep.add(marker);
+        ready.forEach(function(p){
+          var runtime=mp.getActorRuntimeIdentity(p.id),known=active.riders.get(p.pid);
+          if(known===runtime){carried.push({actorId:p.id,runtimeIdentity:runtime});return;}
+          if(p.trip.deckBoarded&&!p.atDeparture&&!inCabin(p.where,p.cabin)){
+            var oldDistance=p.where?Math.min.apply(null,plan.filter(l=>l.route&&l.route.world===p.where.cell).map(l=>routeDistance(l.route,p.where.pos))):Infinity;
+            if(oldDistance>4096){finishExterior(p,'You left the ferry.');return;}
+          }
+          if(!p.trip.deckBoarded&&typeof g.__thornswoodProperty.boardRideJourney==='function'&&!g.__thornswoodProperty.boardRideJourney(p.pid,p.trip))return;
+          board.push({person:p,runtime:runtime});
+        });
+        // Exactly one boat movement per sailing, all ticketed riders already
+        // aboard passed to the native carrier together.
+        var moved=mp.carryFerryPassengers(active.deckId,deckMarker(trip,index),pose.pos,pose.yaw,deck.min,deck.max,carried);
+        ready.forEach(function(p){
+          if(active.riders.has(p.pid)&&carried.some(c=>c.actorId===p.id)&&moved.indexOf(p.id)<0){active.riders.delete(p.pid);finishExterior(p,'You left the ferry.');}
+        });
+        board.forEach(function(entry){
+          var p=entry.person,slot=Number.isInteger(p.trip.deckSlot)?p.trip.deckSlot:0;
+          moveTo(p.id,{world:leg.route.world,pos:ferrySeat(pose,deck,slot),rot:pose.yaw});active.riders.set(p.pid,entry.runtime);
+        });
+        active.riders.forEach(function(_,pid){if(!ready.some(p=>p.pid===pid))active.riders.delete(pid);});
+        if(!active.riders.size&&!board.length)keep.delete(marker);
+      }catch(e){plog('ferry sailing could not advance:',e);}
+    });
+    liveDecks.forEach(function(_,marker){if(!keep.has(marker)){try{retireVoyage(marker);}catch(e){plog('ferry deck cleanup:',e);}}});
   }
   try{mp.makeProperty('thornswoodFerryDeckMarker',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});}
   catch(e){plog('ferry deck identity property:',e);}
@@ -37371,10 +37379,12 @@ module.exports = {
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
       var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
-      var deckMarker=ferry&&exteriorReady(ferryPlan(from,to))?require('crypto').randomUUID().slice(0,-2)+'00':null;
+      var plan=ferry?ferryPlan(from,to):null;
+      var deckMarker=ferry&&exteriorReady(plan)?require('crypto').randomUUID().slice(0,-2)+'00':null;
+      var deckCapacity=deckMarker?Math.min.apply(null,plan.filter(l=>l.route).map(l=>FERRY_DECKS[l.route.deck].capacity)):null;
       if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,deckMarker:deckMarker,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,deckMarker:deckMarker,deckCapacity:deckCapacity,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -37470,13 +37480,11 @@ module.exports = {
   function voyageTick() {
     var prop=g.__thornswoodProperty;
     if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
-    var online=mp.get(0,ONLINE_LIST) || [], current = {}, onlineProfiles=new Set();
+    var online=mp.get(0,ONLINE_LIST) || [], current = {}, groups=new Map();
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
-        onlineProfiles.add(pid);
         if (!trip) {
-          var oldDeck=liveDecks.get(pid);if(oldDeck)retireVoyage(pid,oldDeck.trip);
           if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
           // Most connected characters are neither travelling nor in a cabin.
           // A cell lookup is enough to exclude them before reading position.
@@ -37490,7 +37498,7 @@ module.exports = {
         }
         var state=mp.getNpcAIState(id);
         if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
-          retireVoyage(pid,trip);prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
+          prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
         }
         var from=stopByKey(trip.from),to=stopByKey(trip.to);
         if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
@@ -37504,10 +37512,13 @@ module.exports = {
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
-          if (state.isDead) {retireVoyage(pid);if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true});}
+          if (state.isDead) {if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true});}
           return;
         }
-        if(trip.kind==='ferry'&&voyageExterior(id,pid,trip,from,to,cabin,where,atDeparture,atDestination,due)){
+        if(trip.kind==='ferry'&&typeof trip.deckMarker==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trip.deckMarker)){
+          var group=groups.get(trip.deckMarker)||[];
+          if(group.length&&(group[0].trip.at!==trip.at||group[0].from.key!==from.key||group[0].to.key!==to.key))throw Error('ferry ticket marker reused on another sailing');
+          group.push({id:id,pid:pid,trip:trip,from:from,to:to,cabin:cabin,where:where,atDeparture:atDeparture,atDestination:atDestination,due:due});groups.set(trip.deckMarker,group);
           if(due>0&&voyageShown[id]!==trip.at)show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
           return;
         }
@@ -37532,13 +37543,7 @@ module.exports = {
         if (voyageShown[id]!==trip.at) show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
       } catch(e) { plog('ferry crossing could not advance:',e); }
     });
-    liveDecks.forEach(function(active,pid){
-      if(!onlineProfiles.has(pid)){
-        // Ticket remains durable. No abandoned dynamic boat stays on the
-        // sea; reconnect recreates its exact voyage leg from the clock.
-        try{retireVoyage(pid,active.trip);}catch(e){plog('offline ferry cleanup:',e);}
-      }
-    });
+    tickExteriorGroups(groups);
     voyageShown=current;
   }
   if (typeof setInterval==='function') {
