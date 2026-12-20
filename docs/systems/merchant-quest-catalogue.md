@@ -323,7 +323,14 @@ Skyrim's own Charcoal (#6726), and are offered again under new IDs. The
 Solitude Enchanter's and the Riften Smith's Advanced parcels asked for
 burial armour, which #4676 took out of crafting; at the wipe of 29 November
 2026 they came off both lists and the same specialists offer steel in their
-place under new IDs (#7488).
+place under new IDs (#7488). The 210 generated parcels outside Whiterun read
+as a count before each good's record name, with variants in brackets; they
+were rewritten in plain English ("two pairs of Fur Boots", "three white Fur
+Cloaks") and republished under IDs ending in `-pack`, and their `-parcel`
+IDs were retired (#4163). Work a character holds under a retired ID stays
+listed at the trader that holds it as Retired work: it can be left without
+payment, which frees its place among their three open jobs, and is never
+turned in or paid.
 
 ## Commission persistence and admission
 

@@ -84,6 +84,19 @@ jobs:
       base: ${{ steps.pick.outputs.base }}
       launcher: ${{ steps.reach.outputs.launcher }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -170,6 +183,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -216,6 +242,19 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.pick.outputs.shares) }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       # Every commit and tree, no old file contents (about a second more than
       # a shallow one, measured 1 Nov 2026): the harnesses run the release
       # scripts on this checkout, and they work out the launcher's number
@@ -239,54 +278,29 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      # The harnesses compile and run launcher code with the .NET 10 SDK
-      # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
-      # .NET AND NUGET ON THE WORK DRIVE, THE SDK FROM MAIN'S CACHE (12 Nov
-      # 2026). On GitHub's Windows runner, writing to C: is slow and D:, where
-      # the checkout and RUNNER_TEMP are, is not. setup-dotnet put the SDK in
-      # C:\Program Files\dotnet and NuGet its packages under the profile on
-      # C:, and one run timed both drives side by side on the same image:
-      # the SDK's 300 MB zip took 21.3 s to unpack on C: and 8.3 s on D:,
-      # and the launcher's restore 17.4 s and 4.7 s. So both go under
-      # RUNNER_TEMP. The SDK as unpacked there comes from the cache
-      # dotnet-cache.yml saves on main (244 MB): 5 s to restore, after which
-      # setup-dotnet finds that version installed and downloads nothing.
-      # Only main saves it; a pull request's cache could be read by that pull
-      # request alone, and a cache this job saved could hold what a pull
-      # request put there. When the cache holds an older SDK than the newest
-      # 10.0, or none, setup-dotnet downloads the newest as before.
-      # NuGet's packages are not cached: 803 MB took 11 s to restore and saved
-      # 3.6 s of restore on D:.
-      - name: Put .NET and NuGet's packages on the work drive
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+
+      # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
+      # the pick says trace=true and this share runs under the trace, as
+      # gate-map.yml's shares do, for the job "map". The trace takes 0.95 of
+      # a share's time untraced (gate-map.yml, job "trace"). Every trace step
+      # continues on error: a trace that fails costs this commit its map,
+      # never the share its verdict, which is its harnesses' alone.
+      - name: Start the trace for this commit's map
+        id: trace
+        if: ${{ needs.pick.outputs.trace == 'true' }}
+        continue-on-error: true
         shell: pwsh
         run: |
-          "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
-          "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
-      - name: Take the .NET SDK from main's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}\dotnet
-          key: dotnet-${{ runner.os }}-sdk
-          restore-keys: dotnet-${{ runner.os }}-sdk
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
-      # eslint for the lint harness and the bot's libraries in a venv of
-      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
-      - name: Install what some harnesses need
-        shell: pwsh
-        run: |
-          ./scripts/dev/Install-HarnessTools.ps1
-          exit $LASTEXITCODE
+          # A probe whose file work is known runs under a trace of its own;
+          # every open must come back, or no map from this runner is kept.
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode selftest
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace''s self-test failed on this runner, so this commit keeps no gate map'; exit 1 }
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace did not start, so this commit keeps no gate map'; exit 1 }
 
       # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
       # the pick says trace=true and this share runs under the trace, as
@@ -309,6 +323,14 @@ jobs:
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
@@ -445,6 +467,19 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.pick.outputs.linux_shares) }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       # A full history for the same reason as the Windows shares.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -464,30 +499,21 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      # The harnesses compile and run launcher code with the .NET 10 SDK
-      # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
-      # eslint for the lint harness and the bot's libraries in a venv of
-      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
-      - name: Install what some harnesses need
-        shell: pwsh
-        run: |
-          ./scripts/dev/Install-HarnessTools.ps1
-          exit $LASTEXITCODE
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
@@ -545,6 +571,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       # The traced tree, which the map is named by and measured from.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -633,6 +672,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the merge script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -679,6 +731,19 @@ jobs:
       contents: read
     timeout-minutes: 15
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -892,6 +957,14 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the armour material keywords Thornswood-Last.esp gives
+        shell: pwsh
+        run: |
+          # Issue #4650: scripts/mods/Build-LastPlugin.py's keyword steps read
+          # against small plugins it builds, and the committed policy.
+          & python tests/test-4650-armour-keywords.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the cell flag reader
@@ -1124,6 +1197,19 @@ jobs:
     # for something seriously wrong.
     timeout-minutes: 20
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Say why there is nothing to build
         if: env.REACHES == 'false'
         run: |
@@ -1153,8 +1239,8 @@ jobs:
         if: env.REACHES != 'false'
         with:
           python-version: '3.12'
-      # On the work drive, the SDK from main's cache, as in the gate's
-      # Windows shares (the job "gate" says why).
+      # On the work drive, the SDK from main's cache, as for the harnesses
+      # (.github/actions/harness-tools says why).
       - name: Put .NET and NuGet's packages on the work drive
         if: env.REACHES != 'false'
         shell: pwsh
@@ -1300,6 +1386,19 @@ jobs:
       pull-requests: read
       issues: read
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the queue hold
         if: ${{ github.event_name == 'merge_group' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

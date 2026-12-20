@@ -34,17 +34,9 @@
   header, with its measured time beside it ("NIGHTLY CLOCK: 600 seconds"),
   and gets that clock instead, never more than 600 (#1273).
 
-  A LONGER CLOCK OFF THE BOX (#4981). A few heavy harnesses take several
-  times as long on One's runners as on the box, and are named in
-  $OFF_BOX_CLOCK below with the clock they get there, never more than 600.
-  test-2914-nexus-scripts.ps1 starts about 390 processes: 37.5 s on the box,
-  122 to 162 s on One's idle runner, and killed at 300 s there on 30 Oct 2026
-  with a build beside it, Defender scanning each process start. A runner is
-  off the box when its name is thornswood-pr-*, the way Run-Gate.ps1 tells
-  them apart: Install-Runner.ps1 -OffBox names One's runners that way, and
-  the box's are thornswood-vps-n. On the box, on GitHub's runner and off a
-  runner every harness keeps its clock as before. The line a harness ends
-  with and the summary say when it had the longer clock, and why.
+  The longer clock off the box (#4981), which a few heavy harnesses had on
+  One's runners, went with those runners (#9098, #9159): every machine that
+  runs the harnesses now gives each one the clock above.
 
   What a harness leaves running when it ends is killed too, and named.
 
@@ -58,6 +50,11 @@
   the summary is always printed. The cure for that line is another share in
   nightly.yml, not a longer budget.
 
+  WHAT WAS RUNNING (#8485). A harness's output is printed when it ends, so
+  each one also says when it starts: "started <name>, on a <n> s clock". A
+  step that is stopped part way then still names, in what it printed, every
+  harness that started and never reached its "---" line.
+
   SIDE BY SIDE WHEN ASKED (#3114). -Throttle N runs up to N harnesses at
   once, each still a process of its own with its output in files of its own
   and printed the moment it ends, so no pipe is shared and nothing one leaves
@@ -70,6 +67,16 @@
   that writes where another reads says so in its header, with why
   ("RUNS ALONE: it builds the launcher into the checkout's out folder"), and
   runs after the rest with nothing of this run beside it.
+
+  THE GATE'S SIDE BY SIDE, THE REST ALONE (#6088). The nightly runs every
+  harness, and ran them one at a time until 30 Nov 2026, so its two shares
+  held what one at a time fits in 2400 s and no more: on 29 Nov 2026 (run
+  46288488976) the 1140 that ran took 4251 s of the shares' clocks, the 4
+  cores 35.5% busy, and 481 of the 1621 were not run, out of time. The
+  gate harnesses among them run side by side on every pull request, so the
+  nightly runs them side by side too. A harness tests\gate-excluded.txt
+  names has never been shown to run beside another, so it runs as one whose
+  header says RUNS ALONE does: after the rest, with nothing beside it.
 
   On Windows each harness is in a job object of its own, so the summary also
   says how much processor time the harnesses and all their children used and
@@ -249,12 +256,6 @@ if (-not $Title) { $Title = $(if ($Only.Trim()) { 'Harnesses' } else { 'Harnesse
 
 $PER_HARNESS = 300
 $MAX_CLOCK = 600
-# The heavy harnesses and their clock on a runner off the box (#4981), at
-# most $MAX_CLOCK. A harness here keeps its usual clock on the box.
-$OFF_BOX_CLOCK = @{
-    'test-2914-nexus-scripts.ps1' = 600
-}
-$offBox = [string]$env:RUNNER_NAME -like 'thornswood-pr-*'
 function Head-Of($path) {
     $head = [IO.File]::ReadAllText($path)
     if ($head.Length -gt 8000) { $head = $head.Substring(0, 8000) }
@@ -265,6 +266,20 @@ function Clock-Of($head) {
     if ($m.Success) { [Math]::Min([int]$m.Groups[1].Value, $MAX_CLOCK) } else { $PER_HARNESS }
 }
 function Alone-Of($head) { [regex]::IsMatch($head, '(?im)^[\s#/*<]*RUNS ALONE:\s*\S') }
+# The harnesses the gate leaves out (#6088): tests\gate-excluded.txt, "name
+# reason" a line, as scripts\dev\Gate-Harnesses.ps1 reads it. Only the gate's
+# have run beside others, so these run alone.
+function Read-OffGate([string]$root) {
+    $off = @{}
+    $file = Join-Path $root 'tests/gate-excluded.txt'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $off }
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#')) { continue }
+        $off[($t -split '\s+', 2)[0]] = $true
+    }
+    $off
+}
 # -StartLog: one line of JSON a start or an end, added as it happens.
 function Write-StartLog($fields) {
     if (-not $StartLog) { return }
@@ -437,12 +452,18 @@ function Undo-GitSetting($was) {
 # Start-Process joins -ArgumentList with spaces and quotes nothing, so a path
 # is quoted here. $p.Handle is read at once because without it ExitCode comes
 # back empty once the process is gone.
+# Off Windows, Start-Process -RedirectStandardInput does not hand the harness
+# the file: it starts it on a pipe and then writes the file into that pipe,
+# a newline even for an empty file, so a harness that has already ended
+# makes the write, and Start-Process, fail with "Broken pipe" (#8275). There
+# sh opens the three files as the harness's input, output and errors and
+# execs the harness in its own place, so the process started is the harness.
 function Start-One($t) {
     $file = $t.Name -replace '[\\/]', '_'
     $o = Join-Path $OutDir ($file + '.out'); $e = Join-Path $OutDir ($file + '.err')
     $mark = [Guid]::NewGuid().ToString('N')
-    if ($t.File.Extension -eq '.js') { $exe = 'node'; $argList = @('"' + $t.File.FullName + '"') }
-    else { $exe = 'pwsh'; $argList = @('-NoProfile', '-File', ('"' + $t.File.FullName + '"')) }
+    if ($t.File.Extension -eq '.js') { $exe = 'node'; $plain = @($t.File.FullName) }
+    else { $exe = 'pwsh'; $plain = @('-NoProfile', '-File', $t.File.FullName) }
     if (-not $onWindows) { $env:THORNSWOOD_NIGHTLY_RUN = $mark }
     # Git's auto maintenance off for the harness and all it starts (#3835).
     # A commit, fetch, merge or pull starts `git maintenance run --auto`
@@ -456,8 +477,17 @@ function Start-One($t) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = [DateTime]::UtcNow
     try {
-        $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
-               -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        if ($onWindows) {
+            $argList = @($plain | ForEach-Object { if ($_ -eq $t.File.FullName) { '"' + $_ + '"' } else { $_ } })
+            $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
+                   -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        } else {
+            $psi = [Diagnostics.ProcessStartInfo]::new('/bin/sh')
+            foreach ($a in @('-c', 'i=$1; o=$2; e=$3; shift 3; exec "$@" <"$i" >"$o" 2>"$e"', 'sh', $nothing, $o, $e, $exe) + $plain) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.WorkingDirectory = $Root
+            $p = [Diagnostics.Process]::Start($psi)
+        }
     } finally {
         Remove-Item Env:\THORNSWOOD_NIGHTLY_RUN -ErrorAction SilentlyContinue
         Undo-GitSetting $gitWas
@@ -485,6 +515,7 @@ function Start-One($t) {
     $began = $before
     if ($onWindows) { $began = $p.StartTime.ToUniversalTime() }
     Write-StartLog ([ordered]@{ name = $t.Name; pid = $p.Id; start = $began.ToString('o') })
+    Write-Host ("started {0}, on a {1} s clock" -f $t.Name, $t.Clock)
     [pscustomobject]@{ T = $t; P = $p; Job = $job; Mark = $mark; Sw = $sw; Out = $o; Err = $e; Ended = $p.WaitForExitAsync() }
 }
 
@@ -522,8 +553,7 @@ function Finish-One($r, [bool]$timedOut) {
     $code = if ($timedOut) { -1 } else { $p.ExitCode }
     $secs = [Math]::Round($r.Sw.Elapsed.TotalSeconds, 1)
     $said = @()
-    if ($t.OffBox) { $said += 'on a ' + $t.Clock + ' s clock off the box' }
-    elseif ($t.Clock -ne $PER_HARNESS) { $said += 'on a ' + $t.Clock + ' s clock it names' }
+    if ($t.Clock -ne $PER_HARNESS) { $said += 'on a ' + $t.Clock + ' s clock it names' }
     if ($null -ne $cpu) { $said += ('{0}s of processor in {1} process(es)' -f $cpu, $procs) }
     Write-Host ("--- {0}  ({1}s{2})" -f $t.Name, $secs, $(if ($said.Count) { ', ' + ($said -join ', ') } else { '' }))
     $skipped = $false
@@ -639,15 +669,13 @@ if ($Only.Trim()) {
 
 # The order they start in: those that share nothing first, in name order
 # (with -Only, in the order asked), as many at once as -Throttle; then each
-# one whose header says RUNS ALONE, with nothing else of this run beside it.
+# one whose header says RUNS ALONE, or that the gate leaves out (#6088), with
+# nothing else of this run beside it.
+$offGate = Read-OffGate $Root
 $order = @(foreach ($t in $mine) {
     $head = Head-Of $t.File.FullName
-    $clock = Clock-Of $head; $longer = $false
-    if ($offBox -and $OFF_BOX_CLOCK.ContainsKey($t.Name)) {
-        $heavy = [Math]::Min([int]$OFF_BOX_CLOCK[$t.Name], $MAX_CLOCK)
-        if ($heavy -gt $clock) { $clock = $heavy; $longer = $true }
-    }
-    [pscustomobject]@{ Name = $t.Name; File = $t.File; Clock = $clock; OffBox = $longer; Alone = (Alone-Of $head) }
+    $clock = Clock-Of $head
+    [pscustomobject]@{ Name = $t.Name; File = $t.File; Clock = $clock; Alone = ((Alone-Of $head) -or $offGate.ContainsKey($t.Name)) }
 })
 $order = @(@($order | Where-Object { -not $_.Alone }) + @($order | Where-Object { $_.Alone }))
 if ($Throttle -gt 1) {
@@ -727,11 +755,6 @@ Write-Host ('the machine''s {0} cores while they ran: {1}% busy on average, {2}%
 if ($Throttle -gt 1) {
     $avg = if ($clockAll.Elapsed.TotalSeconds -gt 0) { [Math]::Round($runningTime / $clockAll.Elapsed.TotalSeconds, 1) } else { 0 }
     Write-Host ('at once: {0} on average, {1} at most; {2} always, up to {3} into free cores' -f $avg, $mostAtOnce, $Share, $Throttle)
-}
-$longClock = @($order | Where-Object { $_.OffBox })
-if ($longClock.Count) {
-    Write-Host ('longer clock off the box: {0}; {1} is an off-box runner, where these heavy harnesses run slower than on the box (#4981)' -f
-        ((@($longClock | ForEach-Object { '{0} {1} s' -f $_.Name, $_.Clock })) -join ', '), $env:RUNNER_NAME)
 }
 if ($notRun.Count) {
     Write-Host ''

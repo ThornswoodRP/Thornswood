@@ -264,8 +264,9 @@ $samples = @('.github/workflows/build.yml', '.github/workflows/build-pr.yml', '.
     'tests/Harness.psm1', 'tests/helper.ps1', 'tests/helper.js', 'tests/helper.cjs', 'tests/helper.mjs', 'tests/helper.py', 'tests/helper.c',
     'tests/test-4009-gate-map.ps1', 'tests/test-3182-tested-tree.js', 'tests/test-x.py', 'tests/fixtures/a.ps1', 'tests/notes.md',
     'records/build-runners.json', 'records/github-repo-settings.json', '.gitattributes', '.gitmodules', 'game/gamemode.js',
-    # #5600: the list script, a product's own test helpers and every runner
-    # record force too, and a product's harnesses and fixtures folders do not.
+    # #5600: the list script and a product's own test helpers force too, and
+    # a product's harnesses and fixtures folders, and since #9159 the runner
+    # records, do not.
     'scripts/dev/Harness-Files.ps1', 'records/pr-build-runners.json', 'records/check-runners.json', 'records/runners.json',
     'bot/tests/helper.py', 'site/tests/helper.js', 'launcher/tests/Helper.psm1', 'site/tests/test-4406-signin-failure-line.js',
     'launcher/tests/fixtures/a.ps1', 'site/tests/notes.md', 'site/public/hub.js')
@@ -364,7 +365,15 @@ Yes '  joins the shares'' traces and composes them with the map the pick read, k
     $mapJobB.IndexOf('Affected-Harnesses.js join') -gt 0 -and $mapJobB.IndexOf('Affected-Harnesses.js join') -lt $mapJobB.IndexOf('Affected-Harnesses.js compose') -and
     $mapJobB -match "(?ms)if: \$\{\{ steps\.compose\.outputs\.kept == 'true' \}\}\n.*?name: gate-map\n")
 $prw = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $repo '.github') 'workflows') 'build-pr.yml')).Replace("`r`n", "`n")
-Yes '  and build-pr.yml has the same job' ($prw.Contains($mapJobB))
+# build-pr.yml's map job is build.yml's with one step first: a queue build
+# whose group the queue let go stops there (#8906). The job still continues
+# on error, so that step's stop never fails the run.
+$mapJobP = [regex]::Match($prw, '(?ms)^  map:\n.*?(?=^  \S)').Value
+$queueStep = [regex]::Match($mapJobP, '(?ms)^      # A group the queue let go stops its build \(#8906, Build-PrWorkflow\.js\)\.\n.*?(?=^      # The traced tree)').Value
+Yes '  and build-pr.yml has the same job, with the step that stops a group the queue let go first' (
+    $queueStep.Contains('- name: The merge queue still holds this group') -and
+    $mapJobP.Replace($queueStep, '') -eq $mapJobB -and
+    $mapJobP -match '(?m)^    continue-on-error: true$')
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

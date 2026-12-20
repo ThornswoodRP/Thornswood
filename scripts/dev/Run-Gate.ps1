@@ -16,10 +16,8 @@
 
   THE GATE. Every harness scripts\dev\Gate-Harnesses.ps1 lists, run through
   scripts\dev\Nightly-Harnesses.ps1 -Throttle at once with this build's
-  share of the cores: the machine's cores over the builds it runs at once.
-  On One those are the off-box runners the runner records name for it
-  (#3860), and anywhere else one: no build has gone to the box since 31 Oct
-  2026 (#5119, #7528).
+  share of the cores: all of the machine's, up to six, since every build
+  runs alone on its machine (#9159).
 
   ON A PULL REQUEST (#4009, #5183). It takes main's newest map, which the
   merge queue's build keeps for each tree it lands (#5961) and
@@ -174,32 +172,16 @@ function Set-StepOutput([string]$name, [string]$value) {
 if ($Pick -lt 0 -or $Of -lt 1 -or $Shard -lt 1 -or $Shard -gt $Of) { Write-Host "::error::-Shard $Shard -Of $Of names no share of the gate"; exit 2 }
 $gate = @(& (Join-Path $Here 'Gate-Harnesses.ps1'))
 if ($LASTEXITCODE -ne 0) { exit 1 }
-# This build's share of the cores: the machine's cores over the builds this
-# machine runs at once. On One, the off-box runners the runner records name
-# for this machine: until 27 Oct 2026 One's builds took the box's count too,
-# so each of its five took six of its 22 cores, thirty at once; run
-# 40455516666 on thornswood-pr-one-5 had the cores 91% busy throughout and
-# seven harnesses killed at their 300 s clock (#3860). Anywhere else, one:
-# GitHub's hosted runner runs one job, and no build has gone to the box since
-# every workflow moved to GitHub's runners (#5119), so the box's build cap
-# and its record went (#7528).
-function Get-MachineBuilds {
-    if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') { return 1 }
-    $records = Join-Path $Repo 'records'
-    if ([string]$env:RUNNER_NAME -like 'thornswood-pr-*') {
-        $machine = $(if ($env:COMPUTERNAME) { [string]$env:COMPUTERNAME } else { [Environment]::MachineName })
-        $mine = '^' + [regex]::Escape('thornswood-pr-' + $machine.ToLower()) + '(-\d+)?$'
-        $named = @(Get-ChildItem -LiteralPath $records -Filter '*-runners.json' | ForEach-Object {
-            $rec = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
-            if ($rec.PSObject.Properties['offBox']) { @($rec.offBox) }
-        } | ForEach-Object { [string]$_ } | Where-Object { $_ -match $mine } | Sort-Object -Unique)
-        return [Math]::Max(1, $named.Count)
-    }
-    return 1
-}
-$builds = Get-MachineBuilds
-$share = [Math]::Min(6, [Math]::Max(1, [Math]::Floor([Environment]::ProcessorCount / [Math]::Max(1, $builds))))
-Say ('{0} build(s) at once on this machine, so {1} of its {2} cores are this one''s.' -f $builds, $share, [Environment]::ProcessorCount)
+# This build's share of the cores: all of the machine's, up to six, for every
+# build runs alone on its machine. GitHub's hosted runner runs one job, and no
+# build has gone to the box since every workflow moved to GitHub's runners
+# (#5119), so the box's build cap and its record went (#7528). One's pull
+# request runners, which shared its cores by the count the runner records'
+# offBox lists gave (#3860: run 40455516666 had seven harnesses killed when
+# One's five builds each took six of its 22 cores), went with One's runner
+# drive (#9098), and their count with them (#9159).
+$share = [Math]::Min(6, [Math]::Max(1, [Environment]::ProcessorCount))
+Say ('1 build at once on this machine, so {0} of its {1} cores are this one''s.' -f $share, [Environment]::ProcessorCount)
 
 # The folder holding main's nightly map, fetched (gate-map.yml, #5183).
 # '' when there is none, with $script:MapWhy saying why.

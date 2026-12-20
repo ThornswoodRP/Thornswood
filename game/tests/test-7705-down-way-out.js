@@ -319,6 +319,7 @@ if (HURT_SRC && DYING_SRC) {
     const pc = { cell: 1, interior: false, ws: 60,
                  getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
                  getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
+                 getActorValue: function () { return 100; }, isDead: function () { return false; },
                  isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { },
                  getAnimationVariableBool: function (k) { return !!anim[k]; },
                  setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); } };

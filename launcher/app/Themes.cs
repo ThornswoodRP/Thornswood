@@ -92,7 +92,7 @@ namespace Thornswood
                 "Bg","#0E1216", "Panel","#141A20", "Card","#182028",
                 "CardHover","#1E2830", "Deep","#090C0F", "Line","#232E36",
                 "Edge","#2F3D47", "Ink","#E4EAEE", "Muted","#97A3AB",
-                "Faint","#82919C", "Accent","#6A8FA8", "AccentSoft","#3C6A8FA8",
+                "Faint","#82919C", "Accent","#7093AB", "AccentSoft","#3C7093AB",
                 "AccentInk","#061018", "Ok","#5C9C66", "Warn","#B9903F",
                 "Bad","#CF766C" }),
 
@@ -108,7 +108,7 @@ namespace Thornswood
                 "Bg","#12100F", "Panel","#1A1614", "Card","#201B18",
                 "CardHover","#29221E", "Deep","#0C0A09", "Line","#2E2724",
                 "Edge","#3D342F", "Ink","#EDE7E3", "Muted","#A89B95",
-                "Faint","#998980", "Accent","#E04528", "AccentSoft","#3CE04528",
+                "Faint","#998980", "Accent","#E56249", "AccentSoft","#3CE56249",
                 "AccentInk","#1A0702", "Ok","#6F9658", "Warn","#C99A46",
                 "Bad","#E0765E" }),
 
@@ -132,7 +132,7 @@ namespace Thornswood
                 "Bg","#100D15", "Panel","#16121E", "Card","#1C1726",
                 "CardHover","#241D30", "Deep","#0A0810", "Line","#2A2237",
                 "Edge","#372D48", "Ink","#E8E2F0", "Muted","#A096B3",
-                "Faint","#8F83A7", "Accent","#9A6FD0", "AccentSoft","#3C9A6FD0",
+                "Faint","#8F83A7", "Accent","#9F76D2", "AccentSoft","#3C9F76D2",
                 "AccentInk","#100522", "Ok","#5C9C66", "Warn","#B9903F",
                 "Bad","#CB6C7E" }),
 
@@ -148,7 +148,7 @@ namespace Thornswood
                 "Bg","#EEF1F4", "Panel","#F8FAFC", "Card","#FFFFFF",
                 "CardHover","#EFF3F7", "Deep","#E2E7EC", "Line","#D3DAE1",
                 "Edge","#FFFFFF", "Ink","#1A1F24", "Muted","#4E5862",
-                "Faint","#5B6773", "Accent","#2F6FA8", "AccentSoft","#282F6FA8",
+                "Faint","#5B6773", "Accent","#2D699F", "AccentSoft","#282D699F",
                 "AccentInk","#F2F8FC", "Ok","#377247", "Warn","#7F621E",
                 "Bad","#A33A2E" }, "#FFFFFF"),
 
@@ -187,7 +187,7 @@ namespace Thornswood
                 "Bg","#120E14", "Panel","#1A141E", "Card","#211925",
                 "CardHover","#2A2030", "Deep","#0B080E", "Line","#32283A",
                 "Edge","#413348", "Ink","#F0E6F4", "Muted","#A999AD",
-                "Faint","#9C849E", "Accent","#C56B9A", "AccentSoft","#3CC56B9A",
+                "Faint","#9C849E", "Accent","#C7709E", "AccentSoft","#3CC7709E",
                 "AccentInk","#1A0612", "Ok","#6E9A66", "Warn","#C79A3E",
                 "Bad","#CF735F"
             };
@@ -269,6 +269,16 @@ namespace Thornswood
             for (int i = 0; i < sixteen.Length; i += 2) t.Colors[sixteen[i]] = sixteen[i + 1];
             t.Swatch = hi;
 
+            // Round seven's colours (LookRecipes), each one of the person's
+            // own and none mixed: a mixed colour is not one of theirs.
+            string[] look = new string[] {
+                "Gold", text, "GoldHi", text, "Hair", text, "Glass", win, "GlassHi", win, "Shade", win, "RailGlass", win,
+                "Vellum", win, "VellumDeep", win, "VellumInk", text, "VellumMuted", text,
+                "Leather", win, "LeatherHi", win, "Gilt", text, "GiltMuted", text,
+                "Seal", hi, "SealInk", hiText
+            };
+            for (int i = 0; i < look.Length; i += 2) t.Colors[look[i]] = look[i + 1];
+
             // Buttons: the person's button colours at rest, Highlight under
             // the pointer and pressed, GrayText when off.
             foreach (string s in new string[] { "", "PointerOver", "Pressed", "Disabled" })
@@ -333,8 +343,10 @@ namespace Thornswood
         public const double MinContrast = 4.5;
 
         // The colours text is drawn in, and the surfaces it is drawn on.
+        // Accent is text too: link rows on hover and focus, the keys, the
+        // news dates and the install window's links are drawn in it (#4709).
         // AccentInk is measured on its own, against the accent it sits on.
-        static readonly string[] TextNames = new string[] { "Ink", "Muted", "Faint", "Ok", "Warn", "Bad" };
+        static readonly string[] TextNames = new string[] { "Ink", "Muted", "Faint", "Accent", "Ok", "Warn", "Bad" };
         static readonly string[] SurfaceNames = new string[] { "Bg", "Panel", "Card", "CardHover", "Deep" };
 
         // One line for each text colour under MinContrast in this theme,
@@ -402,9 +414,88 @@ namespace Thornswood
             return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
         }
 
+        // ---------------------------------------------- round seven's look
+        //
+        // The look Patrick approved on 18 Dec 2026 (the launcher over its
+        // picture, the install window as a leather spine and a vellum page)
+        // has colours the sixteen do not name: gold for the display type,
+        // a hairline over the picture, glass cards, the vellum page, the
+        // leather and the wax seal. Each is made from the sixteen of the
+        // theme on screen, never written out, so every theme recolours the
+        // new look as well, a DIY theme included, and none can fall behind.
+        //
+        // One recipe a row: the name, the colour it starts from, the colour
+        // it is mixed toward, how far (0 to 1), and its opacity (0 to 255).
+        // launcher\tests\test-2771-text-contrast.js reads this table and
+        // measures what it makes.
+        //
+        //   Gold, GoldHi     display type and the lit rail item, over the picture
+        //   Hair             hairlines over the picture
+        //   Glass, GlassHi   a card, and a box, over the picture
+        //   Shade            the veil that keeps text on the picture readable
+        //   Vellum, VellumDeep, VellumInk, VellumMuted   the install window's page
+        //   Leather, LeatherHi, Gilt, GiltMuted          its spine
+        //   Seal, SealInk    its wax seals and the step that is on
+        static readonly string[] LookRecipes = new string[] {
+            "Gold",        "Accent", "Ink",    "0.62", "255",
+            "GoldHi",      "Accent", "Ink",    "0.88", "255",
+            "Hair",        "Ink",    "Ink",    "0",    "48",
+            "Glass",       "Panel",  "Panel",  "0",    "196",
+            "GlassHi",     "Panel",  "Panel",  "0",    "240",
+            "Shade",       "Deep",   "Deep",   "0",    "235",
+            "RailGlass",   "Deep",   "Deep",   "0",    "182",
+            "Vellum",      "Ink",    "Accent", "0.12", "255",
+            "VellumDeep",  "Ink",    "Accent", "0.26", "255",
+            "VellumInk",   "Bg",     "Accent", "0.10", "255",
+            "VellumMuted", "Bg",     "Accent", "0.40", "255",
+            "Leather",     "Panel",  "Accent", "0.14", "255",
+            "LeatherHi",   "Panel",  "Accent", "0.24", "255",
+            "Gilt",        "Accent", "Ink",    "0.62", "255",
+            "GiltMuted",   "Accent", "Ink",    "0.30", "255",
+            "Seal",        "Bad",    "Bg",     "0.42", "255",
+            "SealInk",     "Ink",    "Accent", "0.06", "255",
+        };
+
+        /// <summary>The colour names round seven's look adds, in the order of LookRecipes.</summary>
+        public static readonly string[] LookNames = LookNamesOf();
+
+        static string[] LookNamesOf()
+        {
+            var n = new string[LookRecipes.Length / 5];
+            for (int i = 0; i < n.Length; i++) n[i] = LookRecipes[i * 5];
+            return n;
+        }
+
+        /// <summary>
+        /// Round seven's colours for a theme, made from its sixteen by
+        /// LookRecipes, as #AARRGGBB. A theme that names one itself (the
+        /// contrast theme names all of them) keeps its own.
+        /// </summary>
+        public static Dictionary<string, string> Look(Theme t)
+        {
+            var o = new Dictionary<string, string>();
+            for (int i = 0; i + 4 < LookRecipes.Length; i += 5)
+            {
+                string name = LookRecipes[i];
+                if (t.Colors.ContainsKey(name)) { o[name] = t.Colors[name]; continue; }
+                Color a = Color.Parse(t.Colors[LookRecipes[i + 1]]);
+                Color b = Color.Parse(t.Colors[LookRecipes[i + 2]]);
+                double f = double.Parse(LookRecipes[i + 3], System.Globalization.CultureInfo.InvariantCulture);
+                byte alpha = byte.Parse(LookRecipes[i + 4], System.Globalization.CultureInfo.InvariantCulture);
+                Color m = Color.FromArgb(alpha,
+                    (byte)Math.Round(a.R + (b.R - a.R) * f),
+                    (byte)Math.Round(a.G + (b.G - a.G) * f),
+                    (byte)Math.Round(a.B + (b.B - a.B) * f));
+                o[name] = "#" + m.A.ToString("X2") + m.R.ToString("X2") + m.G.ToString("X2") + m.B.ToString("X2");
+            }
+            return o;
+        }
+
         public static void Apply(Window w, Theme t)
         {
             foreach (KeyValuePair<string, string> kv in t.Colors)
+                w.Resources[kv.Key] = new SolidColorBrush(Color.Parse(kv.Value));
+            foreach (KeyValuePair<string, string> kv in Look(t))
                 w.Resources[kv.Key] = new SolidColorBrush(Color.Parse(kv.Value));
         }
 

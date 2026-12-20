@@ -20,8 +20,8 @@
 //      ten minutes at most;
 //   3. the records' rules and the plan for one record, the cases #2994's
 //      test held Set-BuildRunners.ps1 to: a listed runner without the label
-//      gets it, a VPS runner or an off-box runner the record does not list
-//      loses it, a right one is left alone, a listed runner GitHub does not
+//      gets it, a VPS runner the record does not list or a runner the box
+//      does not number (One's, #9159) loses it, a right one is left alone, a listed runner GitHub does not
 //      have is named, and a record whose runners GitHub has none of, one
 //      that names a label every runner carries, lists no runners, or names a
 //      label another record names, stops; and a label of our own that no
@@ -214,19 +214,15 @@ const p = admin.planLabels(rec4, mixed);
 const did = (name) => (p.changes.find(c => c.name === name) || {}).do;
 yes('a listed runner without the label gets it', did('thornswood-vps-2') === 'put on');
 yes('a VPS runner the record does not list loses it', did('thornswood-vps-5') === 'take off');
-yes('  and so does an off-box runner, which never takes box jobs', did('thornswood-pr-one') === 'take off');
+yes('  and so does a runner the box does not number, which never takes box jobs', did('thornswood-pr-one') === 'take off');
 yes('a runner that is right is left alone', !did('thornswood-vps') && !did('thornswood-vps-3') && p.changes.length === 3);
 yes('a listed runner GitHub does not have is named', p.lines.some(l => /runner 4 is in records\/build-runners\.json but not registered/.test(l)));
 yes('  and nothing is refused', p.refuse === '');
-// Build runners on One (26 Oct 2026): named in offBox, an off-box runner keeps it,
-// but never one that carries thornswood-vps too.
-const recOne = Object.assign({}, rec4, { offBox: ['thornswood-pr-one', 'thornswood-pr-one-2'] });
-const withVps = mixed.concat([runner(41, 'thornswood-pr-one-2', ['self-hosted', 'Windows', 'thornswood-pr', 'thornswood-vps', 'thornswood-build'])]);
-const pOne = admin.planLabels(recOne, withVps);
-const didOne = (name) => (pOne.changes.find(c => c.name === name) || {}).do;
-yes('an off-box runner the record names by name keeps the label', !didOne('thornswood-pr-one'));
-yes('  but not one that also carries thornswood-vps', didOne('thornswood-pr-one-2') === 'take off');
-yes('an off-box name with no runner under it is named', admin.planLabels(Object.assign({}, rec4, { offBox: ['thornswood-pr-one-5'] }), mixed).lines.some(l => /off-box runner thornswood-pr-one-5 is in/.test(l)));
+// One's runners and the offBox list that named them went with One's runner
+// drive (#9098, #9159): a record that still says offBox keeps no label on one.
+const pOne = admin.planLabels(Object.assign({}, rec4, { offBox: ['thornswood-pr-one'] }), mixed);
+yes('a runner the box does not number loses the label, whatever a record still says of it',
+  (pOne.changes.find(c => c.name === 'thornswood-pr-one') || {}).do === 'take off' && !pOne.lines.some(l => /thornswood-pr-one/.test(l)));
 yes('a record whose runners GitHub has none of is refused', /never comes/.test(admin.planLabels({ file: 'r', label: 'thornswood-build', runners: [9] }, mixed).refuse));
 yes('runner numbers: thornswood-vps is 1, thornswood-vps-<n> is n, anything else none',
   admin.runnerNumber('thornswood-vps') === 1 && admin.runnerNumber('thornswood-vps-7') === 7 && admin.runnerNumber('thornswood-pr-one') === 0 && admin.runnerNumber('thornswood-vps-x') === 0);
@@ -238,8 +234,6 @@ yes('  and one naming self-hosted', /every runner carries/.test(stops([{ file: '
 yes('a record listing no runners stops', /lists no runners/.test(stops([{ file: 'r', label: 'thornswood-x', runners: [] }])));
 yes('two records naming one label stop', /both name/.test(stops([rec4, Object.assign({}, light3, { label: 'thornswood-build' })])));
 yes('a label that is not one lower case word stops', /one lower case word/.test(stops([{ file: 'r', label: 'a b', runners: [1] }])));
-yes('an off-box name that is not thornswood-pr-* stops', /not thornswood-pr-/.test(stops([Object.assign({}, rec4, { offBox: ['thornswood-vps-9'] })])));
-yes('an off-box name listed twice stops', /off-box runner twice/.test(stops([Object.assign({}, rec4, { offBox: ['thornswood-pr-one', 'thornswood-pr-one'] })])));
 yes('a runner number below 1 stops', /number from 1/.test(stops([{ file: 'r', label: 'thornswood-x', runners: [0] }])));
 // #4033: a label no record names comes off, whoever carries it.
 const left = admin.planLeftovers([rec4], [
@@ -510,6 +504,8 @@ function standInNow(req, res) {
       const repos = JSON.stringify((body && body.repositories) || []);
       if (repos === '["Thornswood-Ops"]') return perms === '{"administration":"write"}' ? send(201, { token: gh.instToken }) : send(422, { message: 'not a runner token' });
       if (repos === '["Thornswood"]' && perms === '{"issues":"write"}') return gh.botGranted ? send(201, { token: gh.botToken, expires_at: '2026-11-01T05:00:00Z' }) : send(422, { message: 'The permissions requested are not granted to this installation.' });
+      // The site's token (#8474): contents and deployments read.
+      if (repos === '["Thornswood"]' && perms === '{"contents":"read","deployments":"read"}') return send(201, { token: gh.readToken });
       if (repos === '["Thornswood"]') return perms === '{"contents":"read"}' ? send(201, { token: gh.readToken }) : perms === '{"administration":"write","contents":"read"}' ? send(201, { token: gh.aboutToken }) :
         /^\{"administration":"read","contents":"read"/.test(perms) && Object.values(body.permissions).every(v => v === 'read') ? send(201, { token: gh.settingsToken }) : send(422, { message: 'no such permissions' });
       // repo-settings' fork token (#3683): administration write on skymp alone,
@@ -1362,12 +1358,13 @@ function start(stateDir, ghPort, more) {
     }
 
     // #5608, Patrick's B of 9 Nov 2026: the site's GitHub token, Contents read
-    // on Thornswood alone, into the folder only the site's own task may read.
+    // on Thornswood alone, into the folder only the site's own task may read;
+    // and Deployments read (#8474), for which Release each server runs.
     console.log('the site\'s token');
     const forSite = path.join(botRoot, 'for-site');
     yes('with no for-site folder no contents token is asked for, and the log says why',
       /site token: no .*for-site, which Install-AdminService\.ps1 makes/.test(botSvc.log()) &&
-      !gh.calls.some(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read"}'));
+      !gh.calls.some(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read","deployments":"read"}'));
     fs.mkdirSync(forSite);
     gh.calls = [];
     const siteSvc = await start(botState, ghPort, { THORNSWOOD_ADMIN_BOT_EVERY: '1' });
@@ -1375,13 +1372,13 @@ function start(stateDir, ghPort, more) {
       const file = path.join(forSite, 'github-token.json');
       yes('the token is made and written into for-site', await waitFor(() => fs.existsSync(file), 5000));
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-      yes('  contents read on Thornswood alone', doc.token === gh.readToken && doc.repository === 'ThornswoodRP/Thornswood' &&
-        JSON.stringify(doc.permissions) === '{"contents":"read"}');
-      const asked = gh.calls.filter(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read"}');
-      yes('  asked of GitHub with only that', asked.length > 0 && asked.every(c => JSON.stringify(c.body) === '{"repositories":["Thornswood"],"permissions":{"contents":"read"}}'));
+      yes('  contents read and deployments read on Thornswood alone', doc.token === gh.readToken && doc.repository === 'ThornswoodRP/Thornswood' &&
+        JSON.stringify(doc.permissions) === '{"contents":"read","deployments":"read"}');
+      const asked = gh.calls.filter(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read","deployments":"read"}');
+      yes('  asked of GitHub with only that', asked.length > 0 && asked.every(c => JSON.stringify(c.body) === '{"repositories":["Thornswood"],"permissions":{"contents":"read","deployments":"read"}}'));
       yes('  beside the bot\'s, which is still made', await waitFor(() => /bot token: made for/.test(siteSvc.log()), 5000));
       yes('  and the log says it once and never holds the token',
-        (siteSvc.log().match(/site token: made for ThornswoodRP\/Thornswood contents/g) || []).length === 1 && !siteSvc.log().includes(gh.readToken));
+        (siteSvc.log().match(/site token: made for ThornswoodRP\/Thornswood contents and deployments/g) || []).length === 1 && !siteSvc.log().includes(gh.readToken));
     } finally {
       siteSvc.kill();
     }

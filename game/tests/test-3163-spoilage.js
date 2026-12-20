@@ -99,7 +99,7 @@ if (typeof create !== 'function') {
 
 // ------------------------------------------------------------- the world --
 const VENISON = 0x65c99, SALMON = 0x106e1b, APPLE = 0x64b2f, ALE = 0x34c5e, HONEY = 0x0;
-const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, BEEF_STEW = 0x1000001, MILK = 0x6003534;
+const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, COOKED_SOUP = 0x501d000, BEEF_STEW = 0x1000001, MILK = 0x6003534;
 const SALT = 0x34cdf, WOOD = 0x6f993, SWORD = 0x12eb7, POTION = 0x3eae3, CHEESE = 0x64b33;
 const SPOILED = 0x5019100;
 const DESC = {};
@@ -119,6 +119,7 @@ descFor(APPLE, firstOf('ingredient'));
 descFor(ALE, Object.keys(GROUPS.items).filter(function (d) { return GROUPS.items[d] === 'ale'; })[0]);
 descFor(SOUP, '3cd5b:Dragonborn.esm');
 descFor(FINE_SOUP, GROUPS.quality.fine['3cd5b:Dragonborn.esm']);
+descFor(COOKED_SOUP, require('../data/cooked-dishes.json')['3cd5b:Dragonborn.esm'].toString(16)+':Thornswood-Content.esp');
 descFor(BEEF_STEW, firstOf('cooked'));
 descFor(MILK, '3534:HearthFires.esm');
 descFor(CHEESE, '64b33:Skyrim.esm');
@@ -144,6 +145,7 @@ function world() {
     descOf: function (id) { return DESC[id] || ''; },
     idOf: function (desc) { return ID[desc] || 0; },
     groupOfDesc: function (desc) { return own(GROUPS.items, desc) ? GROUPS.items[desc] : ''; },
+    plainOfCooked: function (desc) { return desc === DESC[COOKED_SOUP] ? DESC[SOUP] : ''; },
     plainOfFine: function (desc) { return own(FINE_TO_PLAIN, desc) ? FINE_TO_PLAIN[desc] : ''; },
     inventory: function (id) { return w.inv[id] ? JSON.parse(JSON.stringify(w.inv[id])) : null; },
     setInventory: function (id, entries) {
@@ -162,6 +164,7 @@ function world() {
     stateOf: function (id) { return { id: id }; },
     canWork: function (state, half) { return !!(w.cooks[state.id] && w.cooks[state.id] === half); },
     fireNear: function () { return w.fire; },
+    preservingHeat: function () { return {fire:w.fire, pot:!!w.pot}; },
     setLine: function (id, on) { w.lines[id] = on; },
     show: function (id, v) { w.shown.push({ id: id, v: v }); },
     say: function (id, line) { w.said.push({ id: id, line: line }); },
@@ -180,7 +183,8 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('C1 raw meat keeps 7 days', w.rot.lifeOf(VENISON) === 7);
   yes('C1 fruit and vegetables keep 7 days', w.rot.lifeOf(APPLE) === 7);
   yes('C1 a cooked dish keeps 14 days', w.rot.lifeOf(BEEF_STEW) === 14 && w.rot.lifeOf(SOUP) === 14);
-  yes('C1 a fine dish keeps as its plain dish does', w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP));
+  yes('C1 fine and ordinary Cook dishes keep as the original dish does',
+    w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP) && w.rot.lifeOf(COOKED_SOUP) === w.rot.lifeOf(SOUP));
   yes('C1 milk, outside the groups that spoil, keeps 7 days', w.rot.lifeOf(MILK) === 7);
   yes('C1 cheese, a keep, never spoils', w.rot.lifeOf(CHEESE) === 0);
   yes('C1 ale, a potion, salt and a sword never spoil',
@@ -364,7 +368,9 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
 (function () {
   const w = world();
   yes('G1 a dish comes off the pot at its full life', w.rot.outputName(BEEF_STEW) === S.names[DESC[BEEF_STEW]] + ' (14 days left)');
-  yes('G1 and a fine dish too', w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)');
+  yes('G1 Cook-made and fine food names retain identity and shelf life',
+    w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)' &&
+    w.rot.outputName(COOKED_SOUP) === 'Cook-made ' + S.names[DESC[SOUP]] + ' (14 days left)');
   yes('G1 an output that never spoils is not named', w.rot.outputName(ALE) === '' && w.rot.outputName(SWORD) === '');
   yes('G2 plain inputs and food with its days on it may go into a craft',
       w.rot.inputRefusal([{ baseId: VENISON, count: 1 }, { baseId: VENISON, count: 1, name: 'Venison (2 days left)' },
@@ -412,14 +418,22 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H5 smoking away from a fire is refused, and nothing is used',
       !w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 2, name: 'Venison' }).ok &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; })[0].count === 1);
+  w.pot = true;
+  yes('H5 a cold pot cannot start smoking', w.rot.view(COOK).pot && !w.rot.view(COOK).fire && !w.rot.preserve(COOK,'smoke',{baseId:VENISON,left:4,name:'Venison'}).ok);
   w.fire = true;
+  yes('H6 the hot pot view permits smoke', w.rot.view(COOK).pot && w.rot.view(COOK).fire);
   w.inv[COOK].push(e(VENISON, 7, 'Venison (4 days left)'));
   const k = w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 4, name: 'Venison' });
-  yes('H6 one Firewood smokes 5 pieces at a lit fire',
-      k.ok && w.inv[COOK].filter(function (x) { return x.name === 'Venison (smoked)'; })[0].count === 5 &&
+  const pendingSmoke = w.inv[COOK].find(function (x) { return /Venison \(smoking until \d+\)$/.test(x.name || ''); });
+  const deadline = pendingSmoke ? Number(/(\d+)\)$/.exec(pendingSmoke.name)[1]) : 0;
+  yes('H6 one Firewood starts smoking 5 pieces at a lit fire',
+      k.ok && pendingSmoke && pendingSmoke.count === 5 && deadline > Date.now() &&
       w.inv[COOK].filter(function (x) { return x.name === 'Venison (4 days left)'; })[0].count === 2 &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; }).length === 0 &&
-      k.line === '5 of your Venison are smoked and will not spoil. You used a Firewood.');
+      /smoking for 90 seconds/.test(k.line));
+  yes('H6 the server view exposes the pending smoking stack', w.rot.view(COOK).smoking.some(function (row) { return row.count === 5; }));
+  yes('H6 before the deadline the stack is still smoking', w.rot.aged([pendingSmoke],0,deadline-1).entries[0].name===pendingSmoke.name);
+  yes('H6 after the deadline the same stack is preserved without spending more wood', w.rot.aged([pendingSmoke],0,deadline).entries[0].name==='Venison (smoked)');
   yes('H7 a cooked dish is not preserved', !w.rot.preserve(COOK, 'salt', { baseId: BEEF_STEW, left: 9, name: S.names[DESC[BEEF_STEW]] }).ok);
   yes('H7 nor food that is not in the pack any more', w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 6, name: 'Venison' }).line ===
       'That food is not in your pack any more.');
@@ -442,11 +456,39 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H10 a cook carrying raw food has the inventory line', w.lines[COOK] === true);
   w.inv[COOK] = [e(VENISON, 1, 'Venison (smoked)')];
   w.rot.pass(COOK, 2e12 + 1000);
-  yes('H10 and loses it once all of it is preserved', w.lines[COOK] === false);
+  yes('H10 preserved food keeps the inventory line to open the Preserved view', w.lines[COOK] === true && w.rot.view(COOK).kept.length === 1);
   delete w.cooks[STRANGER];
   w.inv[STRANGER] = [e(VENISON, 1, 'Venison (5 days left)')];
   w.rot.pass(STRANGER, 2e12);
   yes('H10 somebody who is not a cook never has it', w.lines[STRANGER] === false);
+})();
+
+// A countdown refresh commits the pack before revealing completion or
+// accepting a stale raw row. It uses the same idempotent spoilage clock.
+(function () {
+  const w = world();
+  const now = Date.now();
+  w.cooks[COOK] = 'hearthcook';
+  w.inv[COOK] = [e(VENISON, 2, 'Venison (smoking until ' + (now - 1000) + ')'), e(SALT, 3)];
+  yes('H11 an expired smoke remains pending in a read-only view until the pack commits',
+      w.rot.view(COOK).smoking.length === 1 && w.rot.view(COOK).kept.length === 0);
+  w.failWrite = true;
+  w.rot.panel(COOK, []);
+  yes('H11 a refused pack update cannot announce completed smoke',
+      w.shown.at(-1).v.smoking.length === 1 && w.shown.at(-1).v.kept.length === 0 && !!w.shown.at(-1).v.note);
+  w.failWrite = false;
+  w.rot.panel(COOK, []);
+  yes('H11 the next refresh commits the smoked food before reporting it',
+      w.inv[COOK].some(x=>x.name === 'Venison (smoked)') && w.shown.at(-1).v.kept.length === 1);
+  const writes=w.writes;
+  w.rot.panel(COOK, []);
+  yes('H11 repeated refresh cannot replace the food or consume another resource', w.writes === writes && w.inv[COOK].find(x=>x.baseId===SALT).count===3);
+  w.inv[COOK] = [e(VENISON, 1, 'Venison (1 day left)'), e(SALT, 1)];
+  w.packClock[COOK]={at:Date.now()-1000,ms:DAY-500};
+  const answer=w.rot.panel(COOK,['salt',encodeURIComponent(DESC[VENISON]),'1','Venison']);
+  yes('H11 a stale action cannot salt food which has reached the spoil date',
+      /not in your pack/.test(answer) && w.inv[COOK].find(x=>x.baseId===SALT).count===1 &&
+      w.shown.at(-1).v.spoiled.length===1);
 })();
 
 // ------------------------------------------------- I. the wiring --
@@ -507,13 +549,13 @@ yes('I7 the key is the friend key, read again with it from the settings (#3126),
     /\n  let PRESERVE_KEY = FRIEND_KEY;/.test(front) &&
     /function readKeys\(text\) \{[\s\S]*\n    PRESERVE_KEY = FRIEND_KEY;[\s\S]*\n    PRESERVE_NAME = keyName\(PRESERVE_KEY\);[\s\S]*?\n  \}/.test(front) &&
     front.indexOf('e.code === PRESERVE_KEY && preservePress()') >= 0 &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') < front.indexOf('if (e.code === FRIEND_KEY) { lookVerb(\'friend\'); return; }'));
+    front.indexOf("if (lookMatches('Friend',e)) return lookVerb('friend');") >= 0 && /busyMenuOpenNow\(opened\)/.test(front));
 yes('I7 the key only works in the inventory with something to preserve, and asks for the panel',
     /function preservePress\(\) \{[\s\S]{0,600}isMenuOpen\(INVENTORY_MENU\)[\s\S]{0,300}preserveCan\(\)[\s\S]{0,400}tellServer\('\/preserve'\)/.test(front));
 yes('I7 the inventory line reads "Salt or smoke your food" above the furniture line',
     front.indexOf('\'Salt or smoke your food\'') >= 0 && /PRESERVE_CSS = REPAIR_CSS\.replace\('bottom:12%', 'bottom:27%'\)/.test(front));
 yes('I8 the panel\'s buttons send /preserve salt and /preserve smoke with the row, and nothing tells anyone to type them',
-    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' ' \+ row\.name\)/.test(ui) &&
+    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' @' \+ count \+ ' ' \+ row\.name\)/.test(ui) &&
     !/type \/preserve/i.test(ui) && !/type \/preserve/i.test(front));
 yes('I9 the server\'s view reaches the page through its property', /window\.thornswoodPreserve\.setData\(d\)/.test(block));
 

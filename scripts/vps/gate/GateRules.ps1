@@ -185,6 +185,21 @@ function Join-ThornswoodGateArgs([string[]]$Words) {
     return ($out -join ' ')
 }
 
+# A child the broker ran, as its gate.log STEP line names it (#8859): the
+# program without its folder or .exe, then its words, leaving out git's -C
+# and the folder after it, and with every path cut to its last part, so the
+# line says which step it was without the box's folders.
+function Get-ThornswoodGateStepName([string]$File, [string[]]$Words) {
+    $leaf = { param([string]$w) if ($w -match '^(?:[A-Za-z]:[\\/]|file:|/)') { return (($w.TrimEnd('\', '/') -split '[\\/]')[-1]) } else { return $w } }
+    $name = [IO.Path]::GetFileNameWithoutExtension((& $leaf $File))
+    $out = @($name)
+    for ($i = 0; $i -lt $Words.Count; $i++) {
+        if ($Words[$i] -ceq '-C') { $i++; continue }
+        $out += (& $leaf $Words[$i])
+    }
+    return ($out -join ' ')
+}
+
 # The gate's own three files in one line, "Gate.ps1=<sha256> GateBroker.ps1=
 # <sha256> GateRules.ps1=<sha256>", each hashed with its carriage returns
 # taken out, so a checkout that writes CRLF and one that writes LF give the

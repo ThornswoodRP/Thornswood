@@ -64,6 +64,7 @@
   g.__thornswoodDungeonEntryState = state;
   // The one press Enter makes, let through by onActivate below.
   var entering = null;
+  var ASK_MS = 120000;
 
   function dlog() {
     var a = ['[dungeon door]'];
@@ -183,22 +184,61 @@
 
   function insideLine(who) {
     if (!who.people) return 'Nobody else is inside now.';
-    var line = who.people === 1 ? '1 other person is inside now' : who.people + ' other people are inside now';
-    if (who.party === who.people) line += who.people === 1 ? ', from your party.' : ', all from your party.';
-    else if (who.party) line += ', ' + who.party + ' of them from your party.';
-    else line += '.';
-    return line;
+    return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
+  }
+
+  function engineState(cell) {
+    var system = g.__thornswoodDungeons;
+    return system && system.entryState ? system.entryState(cell) : null;
+  }
+
+  function partyAtDoor(actorId, ask) {
+    var soc = g.__thornswoodSocial, pid = profileOf(actorId);
+    var party = soc && soc.partyOf && soc.partyOf(pid);
+    if (!party || party.members.length < 2 || !ask) return [];
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+    var insidePlace = placeOf(lower(ask.building));
+    return online.filter(function (other) {
+      return party.members.indexOf(profileOf(other)) >= 0 && !insidePlace[cellOfActor(other)];
+    });
+  }
+
+  function isReady(actorId, ask) {
+    var value = state.asked[actorId];
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
+  }
+
+  function refreshParty(actorId, ask) {
+    var others = partyAtDoor(actorId, ask);
+    others.forEach(function (id) {
+      var value = state.asked[id];
+      if (value && value.door === ask.door && near(id, ask.door)) show(id, view(value.building, id, ''));
+    });
+    return others;
   }
 
   /* What the panel shows for this door. */
   function view(building, actorId, note) {
     var cell = lower(building);
-    var tier = tierOfCell(cell);
+    var engine = engineState(cell);
+    var ask=state.asked[actorId];
+    var choices=engine && engine.offered || [engine && engine.tier || tierOfCell(cell)];
+    var tier=ask && choices.indexOf(ask.tier)>=0?ask.tier:engine && engine.tier || tierOfCell(cell);
+    if(ask && choices.indexOf(ask.tier)<0){ask.tier=tier;ask.ready=false;}
     var who = inside(placeOf(cell), actorId);
+    // Tier 1: how many of the character's runs are left (#8103).
+    var l = loot();
+    var runs = tier === 1 && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, cell) : '';
+    var members = partyAtDoor(actorId, ask);
+    var readyCount = members.filter(function (id) { return isReady(id, ask); }).length;
+    var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: placeName(building), tier: tier, tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: placeName(building), tier: tier, offered:choices.map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, note: note || ''
+      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      partyCount: members.length, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (members.length < 2 || readyCount === members.length)
     };
   }
 
@@ -252,8 +292,11 @@
     var p = prop();
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
-    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now() };
+    var dungeonState = engineState(cell);
+    if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
+    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier:dungeonState&&dungeonState.tier||tierOfCell(cell) };
     show(actorId, view(building, actorId, ''));
+    if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
@@ -273,7 +316,7 @@
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
-    if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -296,15 +339,56 @@
   function command(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
-    if (what === 'enter') {
-      var done = enter(actorId);
-      if (done.line) toProfile(profileId, done.line);
-      show(actorId, { open: false });
+    var ask = state.asked[actorId];
+    if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+      var stateAtDoor=engineState(lower(ask.building)), choice=Number(parts[2]);
+      if(stateAtDoor && stateAtDoor.offered && stateAtDoor.offered.indexOf(choice)>=0){
+        ask.tier=choice;ask.ready=false;
+        refreshParty(actorId,ask);show(actorId,view(ask.building,actorId,''));
+      }
+      return true;
+    }
+    if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
+      ask.ready = !ask.ready;
+      refreshParty(actorId, ask);
+      return true;
+    }
+    if (what === 'refresh' && ask && near(actorId, ask.door) && Date.now() - ask.at < ASK_MS) {
+      show(actorId, view(ask.building, actorId, ''));
+      return true;
+    }
+    if (what === 'enter' || what === 'solo') {
+      var group = what === 'enter' && ask ? partyAtDoor(actorId, ask) : [];
+      if (group.length > 1 && !group.every(function (id) { return isReady(id, ask); })) {
+        toProfile(profileId, 'Everyone outside must be at the door and ready. You may go in alone.');
+        show(actorId, view(ask.building, actorId, 'Waiting for the party.'));
+        return true;
+      }
+      if (group.length < 2) group = [actorId];
+      if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+        var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
+        if(current && director && director.selectEntryTier) {
+          var tier=ask.tier||current.tier;
+          if(tier===1 && l && l.canEnterManaged && group.some(id=>!l.canEnterManaged(id,cell,current.runId))){
+            show(actorId,view(ask.building,actorId,'Tier 1 is locked for a member of the party.'));return true;
+          }
+          var run=director.selectEntryTier(cell,tier);
+          if(!run || tier===1 && l && l.reserveManaged && !l.reserveManaged(group,cell,run.id)){
+            show(actorId,view(ask.building,actorId,'The selected run could not be reserved. Choose again.'));return true;
+          }
+        }
+      }
+      group.forEach(function (id) {
+        var done = enter(id);
+        if (done.line) toProfile(profileOf(id), done.line);
+        show(id, { open: false });
+      });
       return true;
     }
     if (what === 'back') {
       delete state.asked[actorId];
       show(actorId, { open: false });
+      if (ask && partyAtDoor(actorId, ask).length > 1) refreshParty(actorId, ask);
       return true;
     }
     return true;
