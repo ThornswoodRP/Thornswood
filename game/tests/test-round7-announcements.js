@@ -2,13 +2,13 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),assert=require('node:assert/strict');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'scheduled-announcements-')),file=path.join(dir,'scheduled-announcements.json');
-let at=1797680000000,allowed=true,admin=true,proof=true,failWrite=false,failedActor=0,online=[11,12],staffProfile=101;const recipients=[],views=[],records=[],logs=[],properties={};let tick;
+let at=1797680000000,allowed=true,admin=true,proof=true,failWrite=false,failedActor=0,online=[11,12],staffProfile=101,life='first';const wire=[],requests=[];const recipients=[],views=[],records=[],logs=[],properties={};let tick;
 class TestDate extends Date{static now(){return at;}}
 function boot(){const box={Date:TestDate,Map,Set,require,guard:(_n,f)=>f,setInterval:f=>{tick=f;return 1;},clearInterval(){},log:s=>logs.push(s),
-  mp:{getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?online.slice():id===11?101:102,getActorRuntimeIdentity:id=>String(id),makeProperty:(k,v)=>properties[k]=v,
+  mp:{getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?online.slice():id===11?101:102,getActorRuntimeIdentity:id=>String(id)+life,makeProperty:(k,v)=>properties[k]=v,
    set:(id,key,data)=>{if(key==='thornswoodAnnouncement'){if(id===failedActor)throw Error('publication refused');recipients.push({id,data});}else views.push(data);},
    writeFileWhole:(name,text)=>{if(failWrite)throw Error('write refused');fs.writeFileSync(name+'.tmp',text);fs.renameSync(name+'.tmp',name);}},
-  __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&allowed&&(t!=='admin'||admin)},__thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell(){},nameOf:()=> 'Staff',record:(...a)=>records.push(a),recentRecord:()=>({rows:[]})},__thornswoodCommandTools:{register(){}}};vm.createContext(box);vm.runInContext(block,box);return box.__thornswoodStaffWorld;}
+  __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&allowed&&(t!=='admin'||admin)},__thornswoodStaff:{announcementCall:(row,done)=>{wire.push(row);requests.push(done);},authorizeTool:()=>proof?'':'proof missing',tell(){},nameOf:()=> 'Staff',record:(...a)=>records.push(a),recentRecord:()=>({rows:[]})},__thornswoodCommandTools:{register(){}}};vm.createContext(box);vm.runInContext(block,box);return box.__thornswoodStaffWorld;}
 let api=boot(),count=0;
 function cmd(...args){api.command({proven:true},'/staffworld',['/staffworld','announcements',...args],staffProfile,staffProfile===101?11:12);return views.at(-1);}
 function yes(label,b){assert.ok(b,label);count++;console.log('PASS '+label);}
@@ -28,6 +28,19 @@ try{
   d=schedule(d.revision,at+60000,'Cancel me','notice').scheduled;d=cmd('cancel',String(d.revision),d.rows[0].id).scheduled;at+=60000;tick();yes('cancellation prevents a previously authorized queued event from dispatching',d.rows[0].status==='cancelled'&&recipients.length===2);
   d=schedule(d.revision,at+1000,'Offline shortly','notice').scheduled;online=[11,12];failedActor=12;at+=1000;tick();at+=31000;tick();d=cmd('view').scheduled;yes('receipt distinguishes incomplete publication after its retry window',d.rows[0].status==='partial'&&d.rows[0].dispatched===1&&d.rows[0].targeted===2);
   d=schedule(d.revision,at+1000,'Too old after restart').scheduled;at+=11*60000;tick();d=cmd('view').scheduled;yes('stale outage-era schedules expire without being broadcast late',d.rows[0].status==='expired');
+  requests.length=0;wire.length=0;
+  cmd('view');yes('Discord list goes through authenticated site route and exact current profile',wire.at(-1).act==='list'&&wire.at(-1).byProfileId===101);
+  const sample={id:'d012345678',name:'Staff',text:'Approved test',when:at+60000,state:'queued',canCancel:true};
+  requests.shift()(true,{rows:[sample]});yes('actual site list appears with explicit state and owner cancellation',views.at(-1).discord.available&&views.at(-1).discord.rows[0].id===sample.id&&views.at(-1).discord.rows[0].canCancel);
+  cmd('discord-send',sample.id,'0','Approved test');yes('Discord send now submits stable id, exact text and zero time',wire.at(-1).act==='queue'&&wire.at(-1).when===0&&wire.at(-1).text==='Approved test'&&wire.at(-1).id===sample.id);
+  requests.shift()(true,{id:sample.id,state:'queued'});requests.shift()(true,{rows:[sample]});yes('site acceptance displays queued receipt without claiming delivery',views.at(-1).said==='Discord announcement accepted.'&&views.at(-1).discord.rows[0].state==='queued');
+  cmd('discord-cancel',sample.id);yes('cancel forwards exact id and actor profile',wire.at(-1).act==='cancel'&&wire.at(-1).id===sample.id&&wire.at(-1).byProfileId===101);
+  requests.shift()(false,'site unavailable');requests.shift()(true,{rows:[sample]});yes('site refusal is not success and queue remains visible',views.at(-1).said.includes('not confirmed')&&views.at(-1).discord.rows[0].state==='queued');
+  cmd('discord-send','d987654321','0','Next test');requests.shift()(false,'rate limit',{error:'Too many requests'},429);requests.shift()(true,{rows:[sample]});yes('definitive site rejection reports refusal and can be corrected',views.at(-1).said==='Discord request refused. Too many requests');
+  cmd('view');const before=views.length;allowed=false;requests.shift()(true,{rows:[sample]});yes('revoked permission rejects late Discord list',views.length===before);allowed=true;
+  cmd('view');const prior=views.length;life='next';requests.shift()(true,{rows:[sample]});yes('reused actor lifecycle cannot receive stale site list',views.length===prior);
+  cmd('view');cmd('view');const recent=views.length;requests.shift()(true,{rows:[sample]});yes('refresh discards obsolete site response',views.length===recent);requests.shift()(false,'site refused');yes('site unavailable is explicit and carries no old list',!views.at(-1).discord.available&&!views.at(-1).discord.rows);
+  cmd('view');cmd('close');const closed=views.length;requests.shift()(true,{rows:[sample]});yes('closed menu discards stale site response',views.length===closed);
   fs.writeFileSync(file,'bad');api=boot();d=cmd('view').scheduled;yes('malformed durable book cannot be overwritten',!d.editable&&fs.readFileSync(file,'utf8')==='bad');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
 console.log(count+' passed');
