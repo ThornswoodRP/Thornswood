@@ -64,6 +64,7 @@ if (!propBlock) { done(); } else {
 // ------------------------------------------------------------ the tables
 const BUILDING_BY_DOOR = table('const', 'BUILDING_BY_DOOR');
 const BUILDING_NAME = table('const', 'BUILDING_NAME');
+const BUILDING_CODE = table('const', 'BUILDING_CODE');
 const WAY_OUT = table('const', 'WAY_OUT');
 const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
@@ -184,7 +185,7 @@ function boot() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, BUILDING_CODE: BUILDING_CODE, WAY_OUT: WAY_OUT,
     BENCH_BY_BASE: {}, idOf: idOf,
     notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
@@ -330,7 +331,12 @@ yes('S1 after a restart the cell is still locked and the guards are still guards
 const saved = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
 yes('S2 the register on disk is the one cell a guard turned and who holds the offices, and the old guards and seat are gone (#2551)',
     saved.cells[CELL] === true && Object.keys(saved.cells).length === 1 && !saved.guards && !saved.jarls &&
-    Object.keys(saved).join() === 'cells,held' && saved.held['guard:whiterun']['p:101'].pid === 101);
+    Object.keys(saved).join() === 'cells,held,cellTimes' && saved.cellTimes[CELL]===clock.t && saved.held['guard:whiterun']['p:101'].pid === 101);
+S.refs[idOf(CELL)]={worldOrCellDesc:DUNGEON,pos:[100,100,0]};
+let officeLock=word(GUARD_W,'/jailoffice',['unlock',hex(CELL)]);
+yes('office lock control allows a nearby own-hold guard without opening the door first',officeLock.handled===true&&!W.cellLocked(CELL));
+S.refs[GUARD_W.a].pos=[10000,10000,0];
+yes('the same menu refuses a far guard',/Too far/.test(word(GUARD_W,'/jailoffice',['lock',hex(CELL)]).mine)&&!W.cellLocked(CELL));
 yes('S3 property.json was not touched by any of it', !JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).guards);
 
 done();

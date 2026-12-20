@@ -300,8 +300,9 @@ async function inWorld(port, pids) {
   b.sock.write(frame(FIN | 0x0, c3));
   why = await a.until(() => a.msgs.some((m) => m.t === 'chat' && m.text === words), 'the line, to Alva');
   yes('the line reaches the room whole', !why, why);
+  why = await b.until(() => b.frames.some((f) => f.op === 0xa), 'pong, to Brand');
   const pong = b.frames.find((f) => f.op === 0xa);
-  yes('the ping between its pieces is answered with its own bytes', !!pong && pong.body.toString() === 'between');
+  yes('the ping between its pieces is answered with its own bytes', !why && !!pong && pong.body.toString() === 'between', why);
   yes('and Brand is still connected', !b.closed);
 
   /* Each refused frame: sent on its own socket, after a whole join. */

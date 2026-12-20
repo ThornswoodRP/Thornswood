@@ -90,7 +90,7 @@ Yes 'Shell.Run is found, up to Config.Load' $run.Success
 $body = $run.Groups[1].Value
 $init = $body.IndexOf('Paths.Init(root);')
 $tidy = $body.IndexOf('LocalKeep.Tidy(DateTime.Now);')
-$terms = $body.IndexOf('Acceptance.')
+$terms = $body.IndexOf('termsAccepted = false;')
 Yes 'Run tidies the log and the reports straight after Paths.Init, before the terms check' ($init -ge 0 -and $tidy -gt $init -and $terms -gt $tidy)
 Yes 'nothing else in the launcher calls Tidy' (@(Get-ChildItem (Join-Path $App '*.cs') -File | Where-Object { $_.Name -ne 'LocalKeep.cs' -and ([IO.File]::ReadAllText($_.FullName) -match 'LocalKeep\.Tidy\(') }).Count -eq 1)
 

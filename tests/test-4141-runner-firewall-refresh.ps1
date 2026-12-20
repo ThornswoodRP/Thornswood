@@ -68,23 +68,31 @@ $group = 'Thornswood PR runner *S-1-5-7'
 # GitHub's lists: the stand-ins Install-Runner.ps1's dry run uses, served as
 # api.github.com/meta would serve them.
 $meta = @{ web = @('140.82.112.0/20', '2a0a:a440::/29'); api = @('192.30.252.0/22'); git = @('140.82.112.0/20'); actions = @('4.148.0.0/16'); hooks = @('192.30.252.0/22') } | ConvertTo-Json -Compress
-function Get-FreePort { $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); $p }
-$port = Get-FreePort
-$http = [Net.HttpListener]::new()
-$http.Prefixes.Add("http://127.0.0.1:$port/")
-$http.Start()
-$server = Start-ThreadJob -ArgumentList $http, $meta -ScriptBlock {
-    param($http, $body)
-    while ($http.IsListening) {
-        try { $c = $http.GetContext() } catch { return }
-        $b = [Text.Encoding]::UTF8.GetBytes($body)
-        $c.Response.ContentType = 'application/json'
-        $c.Response.OutputStream.Write($b, 0, $b.Length)
-        $c.Response.Close()
+# Served from a port the system picks and this harness keeps until it ends,
+# so nothing else can take it between the pick and the use (#1703, #9106).
+# Every request gets the lists, as api.github.com/meta answers any GET.
+$listen = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listen.Start()
+$port = $listen.LocalEndpoint.Port
+$server = Start-ThreadJob -ArgumentList $listen, $meta -ScriptBlock {
+    param($l, $body)
+    $b = [Text.Encoding]::UTF8.GetBytes($body)
+    while ($true) {
+        try { $c = $l.AcceptTcpClient() } catch { return }
+        try {
+            $s = $c.GetStream()
+            $r = [IO.StreamReader]::new($s, [Text.Encoding]::ASCII, $false, 1024, $true)
+            while ($r.ReadLine()) { }
+            $head = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nContent-Length: $($b.Length)`r`nConnection: close`r`n`r`n")
+            $s.Write($head, 0, $head.Length)
+            $s.Write($b, 0, $b.Length)
+            $s.Flush()
+        } catch { } finally { $c.Close() }
     }
 }
 $goodUri = "http://127.0.0.1:$port/meta"
-$deadUri = 'http://127.0.0.1:' + (Get-FreePort) + '/meta'
+# Port 0: nothing can listen there, so the fetch fails every time.
+$deadUri = 'http://127.0.0.1:0/meta'
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('tw-4141-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 [void][IO.Directory]::CreateDirectory($work)
@@ -178,7 +186,7 @@ try {
     Yes '-Install makes a weekly task as SYSTEM that runs the box script, and runs it once to its end' (
         $src -match '/sc weekly /d \$Day /st \$At /ru SYSTEM /rl HIGHEST' -and $src -match '-File \$boxScript"' -and $src.Contains("& pwsh -NoProfile -ExecutionPolicy Bypass -File '`$boxScript'"))
 } finally {
-    $http.Stop(); $http.Close()
+    $listen.Stop()
     Remove-Job -Job $server -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
