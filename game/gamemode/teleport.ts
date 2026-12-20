@@ -1441,6 +1441,21 @@
     }
 
     /*
+      The carcass panel (#9215). Sent by its step buttons as /carcass dress,
+      skin, harvest or butcher, and by Close as /carcass close; nobody types
+      it. The carcass block (carcass.ts) answers it.
+    */
+    if (word === '/carcass') {
+      var carcassWork = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCarcass;
+      if (!carcassWork) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { carcassWork.command(parts, actorId, profileId, toProfile); } catch (eCarcass) {
+        log('/carcass threw:', eCarcass);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
       Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
       /dungeons alone opens the dungeon panel; its buttons send the rest.
       The dungeons block answers it, after the start poses block.

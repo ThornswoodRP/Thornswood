@@ -119,7 +119,7 @@ person and is not themselves. A fall or a fire, where the killer is
 yourself, is not a fight. No other profession is credited for a kill.
 Killing is not a way to become a tailor.
 
-An animal a hunter can work lies for 5 minutes, so the carcass can be
+An animal a hunter can work lies for 15 minutes, so the carcass can be
 worked. A bandit, a guard, a draugr and a dragon stand back up after
 25 seconds, which is the engine's own delay. No hunter has a verb for
 them, and a wake is not written onto them. A temple spawn is for a
@@ -145,4 +145,4 @@ The wounds and the diseases you had come through the wake with you,
 on the record the injury page describes. The bleed stops at the death.
 Going down is in the server, on the injury page. A person
 killing a person already counts for nothing toward a rank. An animal
-in the hunt table already lies for 5 minutes.
+in the hunt table already lies for 15 minutes.

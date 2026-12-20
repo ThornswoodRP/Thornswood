@@ -2141,11 +2141,13 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   SO THE BODY IS GIVEN A LENGTH, an invented first number for the dev server.
 
   bodySeconds, how long a carcass lies there before the animal stands back up.
-  Five minutes. It is written onto the dying actor in mp.onDeath, which runs
-  before the engine starts the respawn timer (GameModeEvent::Fire runs every
-  listener first and only then calls OnFireSuccess), so the number this file sets
-  is the one that death uses. Five minutes is long enough to finish the fight,
-  sheathe and walk back to what fell in it, and short enough that the woods are
+  Fifteen minutes since #9215, five before it. It is written onto the dying
+  actor in mp.onDeath, which runs before the engine starts the respawn timer
+  (GameModeEvent::Fire runs every listener first and only then calls
+  OnFireSuccess), so the number this file sets is the one that death uses.
+  Patrick's answer on the Hunterborn time card (20 Dec 2026, q-9215-hb-time,
+  A): a body is worked in four timed steps on the carcass panel now, so it
+  lies 15 minutes instead of 5 for the steps to fit, and the woods are still
   not a field of carcasses for an hour. It is set on animals in the hunt table
   and on nothing else, so bandits, guards and dragons keep the engine's twenty
   five seconds and no other part of the server changes pace.
@@ -2159,7 +2161,7 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   outlives a reload and is re-set on every death anyway.
 */
 const HUNT_TUNING = {
-  bodySeconds: 300
+  bodySeconds: 900
 };
 
 /** True when this base is one of the animals in the generated table above.
@@ -2207,16 +2209,17 @@ function saidInOrder(parts) {
  *   back up: DeathEvent::OnFireSuccess calls MpActor::RespawnWithDelay for every
  *   death and the delay is the actor's own spawnDelay, twenty five seconds
  *   unless something sets it. mp.onDeath sets it to HUNT_TUNING.bodySeconds for
- *   the animals in the table, so the window this function answers in is five
- *   minutes on an animal and the engine's twenty five seconds on everything
+ *   the animals in the table, so the window this function answers in is
+ *   fifteen minutes on an animal and the engine's twenty five seconds on everything
  *   else. Press an animal after that and it is alive again, the isDead test
  *   below falls through, and the press is the client's business: pressing a live
  *   animal is riding it, talking to it or nothing at all, which is why that is
  *   silence rather than a refusal.
  *
  * THE ORDER OF THE CHECKS, AND THE ONE THAT IS NOT WHERE IT LOOKS LIKE IT
- * BELONGS. Type, then dead, then the table, then the class, then the rank, then
- * the body taken once a life on the shared stock. The class gate sits BELOW the
+ * BELONGS. Type, then dead, then the table, then the class, then the rank (all
+ * in huntGate below), then the carcass panel, whose steps are each taken once a
+ * life on the shared stock. The class gate sits BELOW the
  * table lookup, which is the opposite
  * of where a gate usually goes and is the same order mineOre and harvest()
  * already use. It matters here more than it does there. This function is
@@ -2240,6 +2243,25 @@ function loot(actorId, refrId, baseDesc) {
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
+  const check = huntGate(actorId, refrId, baseDesc);
+  if (check === null) return null;
+  if (check.refusal) return check.refusal;
+  // The body is worked in steps on the carcass panel (#9215, carcass.ts).
+  const work = globalThis.__thornswoodCarcass;
+  if (!work) return 'This carcass is unavailable for now.';
+  return work.open(actorId, refrId, baseDesc);
+}
+
+/**
+ * Whether this press, or a step of the carcass panel, may work this body now.
+ * null: it is not a body of the hunt table, or no longer a body at all, and
+ * the press is not this file's. { refusal }: a sentence that says why not.
+ * { body, pair }: the hunt table's row and how many of each thing this
+ * Hunter's rank takes off it. The panel asks again when a step starts and when
+ * it ends, so a Hunter who walked off or a body that stood back up is caught
+ * then.
+ */
+function huntGate(actorId, refrId, baseDesc) {
   // Every read wrapped, and the type first. A throw here is a reference the
   // world does not have any more, or one this binding cannot answer for, and
   // the answer to both is the same: this is not ours, leave it alone. Never
@@ -2264,12 +2286,11 @@ function loot(actorId, refrId, baseDesc) {
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this carcass.';
-  const stock=globalThis.__thornswoodResourceStock;
-  if(!stock) return 'This carcass is unavailable for now.';
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
+  if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
-  if (refusal) return refusal;
+  if (refusal) return { refusal: refusal };
 
   /*
     The rank, refused by name. The pair of zeroes is what decides it, not a
@@ -2282,51 +2303,13 @@ function loot(actorId, refrId, baseDesc) {
   const step = rankStep(actorId, 'hunter');
   const pair = (body.yield && body.yield[step]) || [0, 0];
   if (pair[0] <= 0 && pair[1] <= 0) {
-    return 'This ' + body.name + ' takes ' + rankWord(body.rank) +
-           ' Hunter. Work the bodies you can until you are one.';
+    return { refusal: 'This ' + body.name + ' takes ' + rankWord(body.rank) +
+           ' Hunter. Work the bodies you can until you are one.' };
   }
-
-  // The pair is how many of EACH thing the body gives, rolled once for each,
-  // so a deer hands over its meat and its hide in the same press and a master
-  // takes more of both than a novice does.
-  const took = [];
-  const gives = body.gives || [];
-  const goods=[];
-  let unloadable = false;
-  for (let i = 0; i < gives.length; i++) {
-    const g = gives[i];
-    const n = randInt(pair[0], pair[1]);
-    if (n <= 0) continue;
-    // addItem answers false in one case only, which is idOf returning 0 because
-    // the plugin that owns that item is not in the load order. The rest of the
-    // body still comes off; what could not be given is said at the end.
-    if (!idOf(g.item)) { unloadable = true; continue; }
-    goods.push({item:g.item,count:n});
-    took.push(n + ' ' + g.name);
-  }
-
-  if (took.length === 0) {
-    if (unloadable) {
-      return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Tell staff with /helpme.';
-    }
-    // A row whose gives list is empty. The pass leaves a body out of the table
-    // altogether when its death item holds nothing certain, so this is a row
-    // that arrived built wrong rather than a body that has nothing on it. It is
-    // not a refusal and it is not the person's fault: say so and start no wait.
-    return 'There is nothing on this ' + body.name + ' you know how to take yet.';
-  }
-
-  if(unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
-  const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
-  if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
-  for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
-  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
-  const rank = creditWork(actorId, 'loot');
-  const short = unloadable
-    ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
-  return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
-         (rank ? ' ' + rank : '');
+  // The pair is how many of EACH thing the body gives, rolled once for each
+  // when the step that takes it is finished, so a master takes more of every
+  // part than a novice does.
+  return { body: body, pair: pair };
 }
 
 /**

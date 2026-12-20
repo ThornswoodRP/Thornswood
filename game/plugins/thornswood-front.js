@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-menu.js', 'thornswood-carcass.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -2832,7 +2832,8 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    carcass: 'thornswoodCarcass'
   };
 
   T.claimFocus = function (who, on) {
@@ -11985,6 +11986,11 @@
     if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
     if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
     if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
+    // The carcass panel (#9215): the server's view, sent when a Hunter's E on
+    // an animal body was held back; its step buttons go to the server.
+    if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
+    if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
+    if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
