@@ -459,17 +459,24 @@ async function on() {
         !!lineOf(a) && lineOf(a).kind === 'ooc' && lineOf(a).head === '(( fine ))');
     yes('ON and /o is not queued', (await queued(svc)).length === 0);
 
+    // Every line below is placed afresh, as the blocks above are: positions
+    // older than the service's STALE_MS (3 s) count for nobody, and five
+    // lines and three requests after one place() can pass that on a busy
+    // gate share, when a line reaches only its speaker (#9163).
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc', ['Aela']);
     yes('ON /ooc on its own goes to nobody else', heardBy(heard, ['Aela']));
     yes('ON and says how it is used',
         !!noteOf(a) && noteOf(a).text === 'Say /ooc and then whatever you meant to say.');
     yes('ON and is not queued', (await queued(svc)).length === 0);
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc ' + 'a'.repeat(400), ['Aela', 'Brand', 'Dagny']);
     const cutLine = lineOf(b);
     yes('ON an /ooc over 300 characters is cut to 300',
         heardBy(heard, ['Aela', 'Brand', 'Dagny']) && !!cutLine && cutLine.text === 'a'.repeat(300));
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, c, '/ooc anyone?', ['Cass']);
     yes('ON an /ooc nobody is near enough for goes back to the sender alone', heardBy(heard, ['Cass']));
     yes('ON and they are told nobody heard it',
@@ -482,14 +489,17 @@ async function on() {
       body: JSON.stringify({ profiles: { 101: Date.now() + 4.5 * 60000 } })
     });
     yes('ON (staff silence Aela)', hushed.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
     yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
     yes('ON and she is told how long is left',
         toldLike(a, /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
-    await ask(svc.base + '/silenced', {
+    const lifted = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
     });
+    yes('ON (staff lift it)', lifted.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
     yes('ON and once it is lifted she is heard again', heardBy(heard, ['Aela', 'Brand', 'Dagny']));
 
