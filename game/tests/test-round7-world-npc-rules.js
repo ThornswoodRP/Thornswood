@@ -38,6 +38,8 @@ const rev=hv.revision;
 yes('refuses stale, mixed, unknown and below-authored cap edits',!habitat.staffHabitatSave(rev-1,'b1',{cap:2,returnMinutes:8})&&!habitat.staffHabitatSave(rev,'b3',{cap:4,returnMinutes:8})&&!habitat.staffHabitatSave(rev,'unknown',{cap:4,returnMinutes:8})&&!habitat.staffHabitatSave(rev,'b1',{cap:1,returnMinutes:8}));
 yes('refuses noninteger or out of range values',!habitat.staffHabitatSave(rev,'b1',{cap:3.2,returnMinutes:8})&&!habitat.staffHabitatSave(rev,'b1',{cap:3,returnMinutes:1441}));
 habitat.admit(1,state());habitat.admit(2,state());
+api.getNpcAIState=id=>id===1||id===2?{isDead:true,isDisabled:false}:null;
+yes('loaded dead habitat reports known zero and unloaded groups remain unknown',habitat.staffSpawnCounts().some(r=>r.key==='b1'&&r.alive===0)&&!habitat.staffSpawnCounts().some(r=>r.key==='b3'));
 fail=true;yes('failed persistence leaves cap and return unchanged',!habitat.staffHabitatSave(rev,'b1',{cap:2,returnMinutes:8})&&habitat.returnMinutes(1)===45);fail=false;
 yes('authoritative cap and return change saved once',habitat.staffHabitatSave(rev,'b1',{cap:2,returnMinutes:8})&&saved.habitats.b1.cap===2&&habitat.returnMinutes(1)===8);
 yes('authored actors remain admitted and dynamic admission obeys habitat cap',!!habitat.configure(1,state())&&!!habitat.configure(2,state())&&!habitat.configure(0xff000006,state()));

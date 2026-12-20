@@ -454,7 +454,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(!entry||entry.rule.commanded||entry.rule.patrol)continue;
       const bucket=entry.rule.bucket;
       // Read only configured native references; never resolve a new form.
-      try{const state=api.getNpcAIState(id);if(state&&state.isDead===false&&state.isDisabled===false)byBucket.set(bucket,(byBucket.get(bucket)||0)+1);}
+      try{const state=api.getNpcAIState(id);if(state&&typeof state.isDead==='boolean'&&typeof state.isDisabled==='boolean'){
+        const alive=state.isDead===false&&state.isDisabled===false;byBucket.set(bucket,(byBucket.get(bucket)||0)+(alive?1:0));}}
       catch(error){continue;}
     }
     return Array.from(byBucket,([key,alive])=>({key,alive}));
