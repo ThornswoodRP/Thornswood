@@ -375,6 +375,7 @@
         '; longest frame ' + longestFrame + 'ms, ' + hitches + ' over ' + HITCH_MS + 'ms, ' +
         pauses + ' pause(s) of a second or more; ' +
         (menuAsks / Math.max(1, frames)).toFixed(2) + ' menu asks a frame; the client draws ' + drawnByClient());
+    log(readingsLine(now));
 
     for (const k in spent) {
       if (Object.prototype.hasOwnProperty.call(spent, k)) {
@@ -386,6 +387,80 @@
     longestFrame = 0;
     hitches = 0;
     pauses = 0;
+  }
+
+  /*
+    PING AND PAGE SPEED, IN THE SESSION LOG (#9081).
+
+    A lag report said "it lags" and nothing else: no ping was shown anywhere
+    and the page's own speed was never measured. Now this log, which the
+    launcher sends with the session, carries one line every thirty seconds
+    beside the frame line:
+
+      ping      this person's round trip to the game server as the server's
+                transport measured it, handed over by the gamemode every 5 s
+                (thornswoodPing): the newest, the transport's average of its
+                last five, the lowest since joining, and the packets lost
+                since joining
+      page      the panels' page, measured inside it by thornswood-bridge.js
+                and sent here every 30 s: the long tasks (stretches of 50 ms
+                or more when the page could do nothing else, so nothing on
+                it moved or answered a click) in the last 30 s, the longest,
+                how long the page took to load, and its script memory
+
+    READ IT AS: ping high everywhere is the person's link; a page line with
+    long tasks is the panels being slow, not the game or the server. The
+    Settings panel's Connection tab shows the same numbers to the person.
+  */
+  let pingNow = null;          // { last, average, lowest, loss, at } or null
+  let pageSpeed = null;        // the page's last report, or null
+  let settingsShown = false;   // the Settings panel is up, so a new ping goes to it
+
+  globalThis.thornswoodPing = function (v) {
+    if (!v || typeof v !== 'object') { return; }
+    const num = function (x) { const n = Number(x); return isFinite(n) && n >= 0 ? n : null; };
+    const last = num(v.last);
+    if (last === null) { return; }
+    pingNow = { last: last, average: num(v.average), lowest: num(v.lowest), loss: num(v.loss), at: Date.now() };
+    if (settingsShown) { pingToPage(); }
+  };
+
+  function pingToPage() {
+    T.js('window.thornswoodSettings&&window.thornswoodSettings.setPing&&window.thornswoodSettings.setPing(' +
+         JSON.stringify(pingNow) + ');');
+  }
+
+  /* The page's report, as the bridge sends it: 'page:speed {json}'. */
+  function heardPageSpeed(text) {
+    let v = null;
+    try {
+      v = JSON.parse(text);
+    } catch (e) {
+      log('page speed: the page sent what could not be read (' + e + '):', String(text).slice(0, 200));
+      return;
+    }
+    if (!v || typeof v !== 'object') { log('page speed: the page sent what could not be read:', String(text).slice(0, 200)); return; }
+    pageSpeed = v;
+  }
+
+  function readingsLine(now) {
+    const n = function (x) { return typeof x === 'number' && isFinite(x) ? x : null; };
+    let ping = 'ping not measured yet';
+    if (pingNow) {
+      ping = 'ping ' + pingNow.last + 'ms (average ' + pingNow.average + ', lowest ' + pingNow.lowest +
+             ', loss ' + (n(pingNow.loss) === null ? '?' : pingNow.loss.toFixed(1)) + '%, ' +
+             Math.round((now - pingNow.at) / 1000) + 's old)';
+    }
+    let page = 'page speed not reported yet';
+    const p = pageSpeed;
+    if (p) {
+      page = 'page: ' + (p.longTasks === null ? 'long tasks not measured by this browser'
+        : n(p.longTasks) + ' long task(s) in ' + n(p.seconds) + 's, longest ' + n(p.longestMs) + 'ms, ' +
+          n(p.blockedMs) + 'ms in all') +
+        ', loaded in ' + (n(p.loadMs) === null ? '?' : p.loadMs) + 'ms' +
+        (n(p.heapMb) === null ? '' : ', script memory ' + p.heapMb + ' MB');
+    }
+    return 'readings: ' + ping + '; ' + page;
   }
 
   T.log = log;
@@ -12024,8 +12099,10 @@
     }
     // The Settings panel (#3126): opened from Settings on the help, K, P and
     // J panels; every change it asks for is checked and written here.
-    if (what === 'settings:opened') { T.claimFocus('settings', true); settingsToPage(''); return; }
-    if (what === 'settings:closed') { T.claimFocus('settings', false); return; }
+    if (what === 'settings:opened') { settingsShown = true; T.claimFocus('settings', true); settingsToPage(''); return; }
+    if (what === 'settings:closed') { settingsShown = false; T.claimFocus('settings', false); return; }
+    // How fast the page is (#9081), from thornswood-bridge.js every 30 s.
+    if (what.indexOf('page:speed ') === 0) { heardPageSpeed(what.slice('page:speed '.length)); return; }
     if (what === 'settings:ready') { log('the settings panel is in'); settingsToPage(''); return; }
     if (what.indexOf('settings:set ') === 0) {
       const bits = what.slice('settings:set '.length).trim().split(/\s+/);
@@ -13412,7 +13489,8 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
+      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || '',
+      ping: pingNow
     };
   }
 
