@@ -11755,7 +11755,7 @@
       const startedWalking = walking && !skillsHallWalking;
       skillsHallWalking = walking;
       if (startedWalking) {
-        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+        sp.Debug.notification('Open the door of the hold you want to start in. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
       }
     } catch (e) { }
   }

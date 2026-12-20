@@ -1,7 +1,7 @@
 # Emotes
 
 The wheel of animations. G opens it and G closes it. It does not open
-in the creation hall. You are picking a face, not waving.
+in the creation cellar. You are picking a face, not waving.
 
 The wheel has sixteen quick slots on two rings. Click a slot to play it,
 or press a number 1 to 8 for the inner ring, Shift and that number for

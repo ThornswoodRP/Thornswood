@@ -936,7 +936,6 @@ def main():
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
         other_live = set(lo_doc.get('questSatchels', []))
-        other_live.update(row['ref'] for row in lo_doc.get('hallDoors', []))
         other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
                           if lo_doc.get(key))
         seen_live = set()

@@ -1118,35 +1118,25 @@ $s | Add-Member -NotePropertyName damageMultFormulaSettings -NotePropertyValue (
 
 Write-Host ("  damage: an NPC hitting a person x{0}, a person hitting an NPC x{1}" -f $HitsOnPeople, $HitsOnNpcs) -ForegroundColor DarkGray
 # Where a brand new character first appears, which is also where the gamemode
-# runs character creation. Skyrim Unbound's own creation room is the right
-# answer on this setup: a new game already puts everybody there, so the client
-# and the server agree from the first frame instead of arguing about it. The
-# Whiterun gate this used to point at was the published SkyMP spawn, and it is
-# still the fallback, but it is outdoors and half a world away from where the
-# client actually starts.
+# runs character creation: the creation cellar Thornswood-Content.esp holds
+# (Patrick, 20 Dec 2026, when Skyrim Unbound left the collection), on the
+# spot game\data\chargen.json names, so the client and the server agree from
+# the first frame. Get-ThornswoodCreationStart (ServerOrder.ps1) is that spot.
 #
 # The form id is computed rather than written down. SkyMP resolves
 # fileIdx * 0x01000000 + shortFormId, so a literal would rot the moment the
 # load order moved. fileIdx is the plugin's place among the full plugins of
 # this array: every plugin in it, until an engine that loads light plugins
 # lists them too, and they take no full index (#1715).
-$hallPlugin = 'Skyrim Unbound.esp'
-$hallLocal  = 0x19BAD4                      # SkyrimUnboundRoom01
+$hallPlugin = 'Thornswood-Content.esp'
 $lightName = $null
 if ($loadsLight) { $lightName = { param($n) [bool]($info[$n] -and $info[$n].Light) } }
 $hallIdx = Get-ThornswoodFullIndex ([string[]]$paths) $lightName $hallPlugin
-if ($hallIdx -ge 0) {
-    $hallId = ($hallIdx * 0x01000000) + $hallLocal
-    $start = [pscustomobject]@{
-        pos = @(3755.7, -495.7, -207.7); worldOrCell = ('0x{0:X8}' -f $hallId); angleZ = 180
-    }
-    $startNote = "the Unbound creation room, $hallPlugin at index $hallIdx, form 0x{0:X8}" -f $hallId
-} else {
-    $start = [pscustomobject]@{
-        pos = @(22659, -8697, -3594); worldOrCell = '0x1a26f'; angleZ = 268
-    }
-    $startNote = "Whiterun's main gate; $hallPlugin is not in the load order"
+if ($hallIdx -lt 0) {
+    throw "$hallPlugin is not a full plugin of this load order, so a new character has no creation cellar to start in. Nothing was written."
 }
+$start = Get-ThornswoodCreationStart $hallIdx
+$startNote = "the creation cellar, $hallPlugin at index $hallIdx, form $($start.worldOrCell)"
 $s | Add-Member -NotePropertyName startPoints -NotePropertyValue @($start) -Force
 
 # Set-Content -Encoding UTF8 writes a byte order mark under Windows PowerShell
