@@ -311,9 +311,8 @@ function log() {
  *
  * So with the wheel up only the page hears a key, and the page closes it on
  * this letter, on CLOSE_KEY's letter and on Escape by sending __close
- * (#1852). The front's two-minute cap asks the same way: CAP_CLOSES names
- * thornswoodEmotes, and close() sends __close so this plugin's open follows
- * (#1918). The branches of the keys handler below that shut an open wheel on
+ * (#1852); the page's close() sends __close the same way, so this plugin's
+ * open follows (#1918). The branches of the keys handler below that shut an open wheel on
  * OPEN_KEY or CLOSE_KEY are reached only while the wheel is drawn without
  * the keyboard. This comment used to say the opposite, that buttonEvent
  * keeps arriving the whole time the wheel is up (#1675).
@@ -530,8 +529,10 @@ function setOpen(v) {
   log(v ? 'opening the wheel' : 'closing the wheel');
   if (v) {
     if (T.setTyping) { T.setTyping(false); }
+    // The keyboard goes to the wheel once the page says it is drawn
+    // (__shown), so a page with no wheel leaves the keyboard with the game,
+    // where the wheel key still reaches this plugin (#9529).
     pushWheel();
-    if (T.claimFocus) { T.claimFocus('wheel', true); }
   } else {
     js('window.thornswoodHideWheel && window.thornswoodHideWheel()');
     if (T.claimFocus) { T.claimFocus('wheel', false); }
@@ -777,6 +778,7 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
   if (typeof what !== 'string') { return; }
 
   if (what === '__ready') { log('overlay is up'); return; }
+  if (what === '__shown') { if (open && T.claimFocus) { T.claimFocus('wheel', true); } return; }
   if (what === '__close') { log('the page asked to close'); setOpen(false); return; }
   if (what === '__back') { setOpen(false); return; }
   if (!open) { return; }

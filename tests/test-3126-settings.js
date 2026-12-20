@@ -543,9 +543,8 @@ attempt('C', function () {
     yes('C6 a failed restore retries through the existing camera hook and only applies once',
         reset === false && retried.join() === '90,65');
   }
-  yes('C7 the page is one of the overlays, and the cap can close it',
-      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&
-      /settings: 'thornswoodSettings'/.test(between(front, 'const CAP_CLOSES = {', '};') || ''));
+  yes('C7 the page is one of the overlays',
+      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front));
   yes('C7 its opened and closed move the settings claim, ready and opened hand it the state, and set goes to setSetting',
       /if \(what === 'settings:opened'\) \{ T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&

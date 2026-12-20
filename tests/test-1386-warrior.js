@@ -1217,7 +1217,6 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front fetches the maneuver panel with the other overlays',
     !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-maneuvers.js') !== -1);
-  yes('the cap closes it like every other panel', /maneuvers: 'thornswoodManeuvers'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   yes('the key is heard in the world, and the panel\'s open and close move the claim',
     /if \(e\.code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:opened'\) \{ T\.claimFocus\('maneuvers', true\); return; \}/.test(front) &&
