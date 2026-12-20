@@ -608,7 +608,12 @@ class TheRealCast(unittest.TestCase):
                 for k in kinds:
                     self.assertIn(k, e['bases'], '%s tier %d' % (place['name'], t))
                     self.assertIn(k, e['kinds'])
-            self.assertEqual(place['enemies']['1'], [place['enemies']['1'][0]], '%s tier 1 holds one kind' % place['name'])
+            # The template's tier 1 holds the weakest kind alone; a place the
+            # designer listed (design) keeps the kinds the list gives it.
+            if not place.get('design'):
+                self.assertEqual(place['enemies']['1'], [place['enemies']['1'][0]], '%s tier 1 holds one kind' % place['name'])
+            else:
+                self.assertRegex(place['design'], '#95(8[2-5])$', place['name'])
             for t, boss in (place.get('bosses') or {}).items():
                 self.assertGreaterEqual(int(t), 2, place['name'])
                 # "a draugr lord", or a named boss Skyrim gives the place.

@@ -120,6 +120,7 @@ REF_FIELDS = {
     b'XLRM': (4, (0,)),      # linked room
     b'XMBR': (4, (0,)),      # multibound
     b'XLTW': (4, (0,)),      # lit water
+    b'XPWR': (4, (0,)),      # water it reflects or refracts
 }
 # Subrecords that are copied as they are, after the check that they name
 # nothing of the place. Their sizes are the ones measured.
@@ -127,7 +128,7 @@ PLAIN = {
     b'EDID', b'NAME', b'DATA', b'XSCL', b'XRGD', b'XRGB', b'XLCM', b'XLCN', b'XLRT', b'XAPD',
     b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
     b'LNAM', b'INAM', b'PDTO', b'XPPA', b'XPRD', b'ONAM', b'XACT', b'XALP', b'XCNT', b'XIS2',
-    b'XTNM', b'XTRI',
+    b'XTNM', b'XTRI', b'XWCN', b'XWCU',
 }
 
 
