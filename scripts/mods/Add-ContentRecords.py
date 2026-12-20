@@ -473,7 +473,8 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
     # The salt quarry and the Dwemer wreckage (#8415) are both seams a Miner
-    # works, and one row, because the description has 512 bytes.
+    # works, and one row, because the description has 512 bytes; for the
+    # same reason the tools row below says tools, which takes in the handles.
     (r'FURN ThornswoodFurnitureSaltMine$|ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     # The well bucket and the water bucket are both buckets, and the town
@@ -495,7 +496,7 @@ CONTENTS = (
     (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools and handles'),
+     'own', 'tools'),
     (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
     (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
