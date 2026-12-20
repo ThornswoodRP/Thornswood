@@ -126,8 +126,9 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
-The drop pool includes novice and master tomes. Apprentice, adept and
-expert tomes come from other sources.
+The drop pool includes novice and master tomes, Odin's as well as the
+base game's (issue 9612). Apprentice, adept and expert tomes come from
+other sources.
 
 A person who is not a mage can learn from a tome only after a master
 has apprenticed them, and then only a novice spell, and only two, in

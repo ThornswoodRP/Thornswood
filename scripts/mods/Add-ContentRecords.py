@@ -1780,6 +1780,46 @@ def writing_desk_records():
     return out
 
 
+# THE TOMES OF A MOD'S SPELLS (#9612). Patrick, 20 December 2026, on his page:
+# Odin's own spells are in the College book at their tome's level, and their
+# tomes are written at the writing desk and found in the dungeon pile like the
+# base game's. This plugin keeps its five masters, so it cannot name Odin's
+# tomes: each recipe here is a shell that makes nothing (no inputs, no bench,
+# the condition that is never true), and Thornswood-Last.esp, which can name
+# any plugin of the load order, gives it the tome, a Roll of Paper, an Inkwell
+# and the soul gem of its rank at the writing desk (Build-LastPlugin.py,
+# mod_tome_pairs). The seasoned dishes' shells are the same (#4610).
+# game\data\mod-tomes.json is the list; the form ids follow paper and ink.
+MOD_TOMES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                          'game', 'data', 'mod-tomes.json'))
+MOD_TOME_RANGE = (0x5024052, 0x50240FF)
+
+
+def mod_tome_rows(path=MOD_TOMES):
+    """The list's rows, each checked: its shell a form id of this plugin in
+    the range kept for them, named ThornswoodRecipeTome..., once each."""
+    rows, seen, edids = [], set(), set()
+    for row in json.load(open(path, encoding='utf-8'))['tomes']:
+        obj, _, owner = row['recipe'].partition(':')
+        fid = 0x5000000 | int(obj, 16)
+        edid = row['editorId']
+        if (owner != PLUGIN or not MOD_TOME_RANGE[0] <= fid <= MOD_TOME_RANGE[1] or fid in seen or
+                not re.fullmatch(r'ThornswoodRecipeTome\w+', edid) or edid in edids or
+                row['rank'] not in TOME_SOUL_GEM):
+            raise SystemExit('STOP. game\\data\\mod-tomes.json row %s: its recipe is not one of this plugin\'s '
+                             '0x%07X-0x%07X, is taken twice, or its editor id or rank is not a tome\'s. '
+                             'Nothing was written.' % (edid, MOD_TOME_RANGE[0], MOD_TOME_RANGE[1]))
+        seen.add(fid)
+        edids.add(edid)
+        rows.append((fid, edid))
+    return rows
+
+
+def mod_tome_shells():
+    """The shells Thornswood-Last.esp fills (THE TOMES OF A MOD'S SPELLS above)."""
+    return [cobj(fid, edid, [], 0, 0, conditions=(NEVER_TRUE,)) for fid, edid in mod_tome_rows()]
+
+
 def paper_and_ink_records():
     """The paper and ink a tome is written with (#8423, PAPER AND INK above)."""
     return [
@@ -2413,6 +2453,8 @@ def thornswood_records(clam, scrap):
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
     out += paper_and_ink_records()
+    # And the shells of a mod's tomes, which Last fills (#9612).
+    out += mod_tome_shells()
     return out
 
 
