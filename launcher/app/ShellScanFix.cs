@@ -376,8 +376,8 @@ namespace Thornswood
             }
 
             fixing = true;
-            if (win != null) win.VerifyRows.IsEnabled = false;
             makeFixRunning = afterMake;
+            if (win != null) win.VerifyRows.IsEnabled = false;
             btnFix.IsEnabled = false;
             btnScan.IsEnabled = false;
             triedByFix.Clear();
