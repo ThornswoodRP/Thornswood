@@ -415,6 +415,7 @@ function createSettlement(deps) {
   }
   function valid(pending, state) {
     return state && pending && ([3,4,5,6].indexOf(pending.version)>=0) && (!recordsSale(pending) || pending.kind==='sell') && pending.terms!==undefined && pending.world === world &&
+      (pending.reserveBow===undefined || pending.reserveBow===true && pending.kind==='buy') &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
       (['buy','sell','supply'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
@@ -512,7 +513,10 @@ function createSettlement(deps) {
         if (!active) return false;
         var currentHumanId=identity(pending);
         if (!active || currentHumanId!==humanId) return false;
-        var changed = transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
+        if (pending.reserveBow && typeof transfer.casBowReservation !== 'function') return false;
+        var changed = pending.reserveBow ? transfer.casBowReservation(humanId,pending.expected,pending.expectedReceipt,
+          pending.debit,pending.sequence,pending.human,true) :
+          transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
         if (!active) return false;
         live = transfer.receipt(humanId); saved = transfer.saved(humanId);
         if (changed === false && live === pending.expectedReceipt)
@@ -550,7 +554,12 @@ function createSettlement(deps) {
       if(typeof transfer.casSale!=='function')return false;
       transfer.casSale(humanId,pending.creditAttempt.expected,pending.debitReceipt,
         pending.creditAttempt.replacement,pending.sequence+1,pending.human,pending.terms);
-    } else transfer.cas(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+    } else if (pending.reserveBow) {
+      if (typeof transfer.casBowReservation !== 'function') return false;
+      transfer.casBowReservation(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,false);
+    }
+    else transfer.cas(humanId,pending.creditAttempt.expected,pending.debitReceipt,
       pending.creditAttempt.replacement,pending.sequence+1,pending.human.profileId);
     // A notification may throw after CAS changed inventory. The saved intent
     // and final receipt, rather than this return value, determine completion.
@@ -594,6 +603,11 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
+      if (offer.kind==='buy' && typeof transfer.admit==='function' && typeof transfer.casBowReservation==='function') {
+        if (!transfer.admit(offer.humanId,addEntries(pending.debit,pending.credit)))
+          return {accepted:false,done:false,reason:'Your pack changed. Choose the trade again.'};
+        pending.reserveBow=true;
+      }
       pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
