@@ -52,6 +52,7 @@
   var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
+  var roleDraftRevision = null, rolePendingRevision = null;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -496,12 +497,12 @@
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
-          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+          if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -534,6 +535,71 @@
 
   // ------------------------------------------------------------ settings --
   function fmt(n) { n = Number(n); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; }
+  function rolesView() {
+    var page=view&&view.roles;
+    if(!page)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed.roles||(typed.roles={});
+    if(rolePendingRevision!==null&&page.revision>rolePendingRevision&&view.ok!==false){
+      typed.roles=mine={};rolePendingRevision=roleDraftRevision=null;
+    }else if(view.ok===false){rolePendingRevision=null;}
+    var stale=roleDraftRevision!==null&&roleDraftRevision!==page.revision;
+    var row=el('div','row'), count=Object.keys(mine).length;
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo');
+    var reset=el('button','tsbtn','Reset to defaults');
+    save.disabled=!count||stale||!!page.error||rolePendingRevision!==null;
+    undo.disabled=!count||rolePendingRevision!==null;
+    reset.disabled=!!page.error||rolePendingRevision!==null;
+    function change(role,key,value){
+      if(roleDraftRevision===null)roleDraftRevision=page.revision;
+      var id=JSON.stringify([role,key]);
+      var previous=own(page.overrides[role],key)?page.overrides[role][key]:null;
+      if(previous===value)delete mine[id];else mine[id]=value;
+      if(!Object.keys(mine).length)roleDraftRevision=null;
+    }
+    undo.onclick=function(){typed.roles={};roleDraftRevision=rolePendingRevision=null;draw(true);};
+    reset.onclick=function(){
+      page.roles.filter(function(r){return !r.council;}).forEach(function(r){
+        page.fields.forEach(function(f){change(r.name,f.key,null);});
+      });
+      draw(true);
+    };
+    save.onclick=function(){
+      var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
+      var line='/menustaff roles '+roleDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
+      if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
+      if(net(line)){rolePendingRevision=roleDraftRevision;draw(true);}
+      else {status='Could not send permissions. Try again.';statusKind='no';drawFoot();}
+    };
+    row.appendChild(save);row.appendChild(undo);row.appendChild(reset);
+    row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
+    elBody.appendChild(row);
+    var box=el('div','card');box.style.overflowX='auto';
+    var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
+    var header=el('tr');header.appendChild(el('th','','Permission'));
+    page.roles.forEach(function(r){header.appendChild(el('th','',r.name));});table.appendChild(header);
+    page.fields.forEach(function(f){
+      var tr=el('tr');tr.appendChild(el('th','',f.label));
+      page.roles.forEach(function(r){
+        var td=el('td'), id=JSON.stringify([r.name,f.key]);
+        if(r.council){td.appendChild(el('span','tag','Allowed'));tr.appendChild(td);return;}
+        var stored=own(page.overrides[r.name],f.key)?page.overrides[r.name][f.key]:null;
+        var v=own(mine,id)?mine[id]:stored;
+        var select=el('select');
+        select.setAttribute('aria-label',r.name+' — '+f.label);
+        [['default',page.defaults[r.name][f.key]?'Default · Allow':'Default · Deny'],['true','Allow'],['false','Deny']].forEach(function(opt){
+          var option=el('option','',opt[1]);option.value=opt[0];select.appendChild(option);
+        });
+        select.value=v===null?'default':String(v);
+        select.disabled=stale||!!page.error||rolePendingRevision!==null;
+        select.onchange=function(){change(r.name,f.key,select.value==='default'?null:select.value==='true');draw(true);};
+        td.appendChild(select);tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    box.appendChild(table);elBody.appendChild(box);
+  }
   function drawSettings(key) {
     var page = view && view.pages && view.pages[key];
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
@@ -1643,6 +1709,7 @@
   if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
 
   function officeDown(wrap, d) {
+    if(d.canProgression!==false){
     var card = el('div', 'card');
     card.appendChild(el('div', 'name', 'Who is down'));
     card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
@@ -1685,6 +1752,8 @@
     countDownClocks();
     wrap.appendChild(card);
 
+    }
+    if(d.canRules===false)return;
     var mc = el('div', 'card');
     if (Number.isFinite(d.seconds)) {
       var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
@@ -1767,6 +1836,7 @@
       [officeButton('Pick somebody else', '/craftstaff pick -')]);
     wrap.appendChild(card);
 
+    if(c.canProgression!==false){
     // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
     var ranks = el('div', 'card');
     ranks.appendChild(el('div', 'name', 'Ranks'));
@@ -1832,8 +1902,9 @@
     }
     wrap.appendChild(rc);
 
+    }
     // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
+    if (them.self||c.canItems===false) return;
     var gb = el('div', 'card');
     gb.appendChild(el('div', 'name', 'Give back'));
     gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
@@ -2673,6 +2744,7 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'roles') rolesView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
@@ -2800,6 +2872,7 @@
       view = (v && typeof v === 'object') ? v : null;
       if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
       if(!view||!Array.isArray(view.tabs)||!view.tabs.some(function(t){return t.key==='staff-reports';}))selectedReport='';
+      if(!view||!view.roles){delete typed.roles;roleDraftRevision=rolePendingRevision=null;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);

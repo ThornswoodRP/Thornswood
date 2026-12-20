@@ -1676,10 +1676,12 @@
         me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
-    var staffOnline = null, staffAdmin = false;
+    var staffOnline = null, staffAdmin = false, staffPermissions=null;
+    var policy=g.__thornswoodStaffPermissions;
     try {
-      if (roles && roles.staff && roles.staff(mine)) {
+      if (policy?policy.allows(mine,'online','staff'):roles&&roles.staff&&roles.staff(mine)) {
         staffAdmin = !!(roles.admin && roles.admin(mine));
+        if(policy)staffPermissions=Object.fromEntries([['movement','staff'],['kick','staff'],['ban','staff'],['reports','staff'],['progression','staff'],['progressionAdmin','admin'],['banAdmin','admin'],['visibility','staff']].map(function(pair){return [pair[0],policy.allows(mine,pair[0].replace(/Admin$/,''),pair[1])];}));
         staffOnline = all.map(function (id) {
           var pid = profileOf(id);
           var info = g.__thornswoodStaffRoleFacts && g.__thornswoodStaffRoleFacts(mine,pid);
@@ -1817,7 +1819,7 @@
       near: near,
       online: world,
       staffOnline: staffOnline,
-      staffAdmin: staffAdmin,
+      staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),

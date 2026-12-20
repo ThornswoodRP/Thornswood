@@ -141,7 +141,8 @@
   /* The addendum's hasStaffCommandPermission: an unknown permission is refused, whoever asks. */
   function allows(pid, permission) {
     if (!own(PERMISSIONS, permission)) { return false; }
-    return roleLevel(pid) <= PERMISSIONS[permission];
+    var policy=g.__thornswoodStaffPermissions;
+    return policy?policy.allows(pid,'rules',PERMISSIONS[permission]===ROLE_HIERARCHY.admin?'admin':'staff'):roleLevel(pid) <= PERMISSIONS[permission];
   }
   function tabsFor(pid) {
     return TABS.filter(function (t) { return allows(pid, t.permission); });
@@ -472,10 +473,10 @@
   }
   var shownAt = 0;
   function isCouncil(pid) {
-    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+    try {return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.council(pid):!!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
   }
   function healthView(pid) {
-    if(!isCouncil(pid))return null;
+    if(!isCouncil(pid)&&!(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.allows(pid,'health','council')))return null;
     var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
     list.forEach(function(actor){
       try{
@@ -492,9 +493,13 @@
   function viewFor(pid, said, ok, record, personalRecord, reports) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
-    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    var policy=g.__thornswoodStaffPermissions;
+    var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
+    var rolesPage=policy&&policy.view(pid);
+    if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
-    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
+    if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -502,7 +507,7 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadRecord?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports) {
@@ -517,11 +522,39 @@
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid)||(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.canStaff(pid)))) { viewers[pid]=true;show(all[i],pid,'',true); }
       else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
+  var permissionSignatures={};
+  function permissionSignature(pid) {
+    var policy=g.__thornswoodStaffPermissions;
+    if(!policy)return '';
+    return ['online','movement','visibility','kick','ban','items','claims','progression','reports','record','trade','rules','world','quests','health'].map(function(key){return Number(policy.allows(pid,key,'staff'))+''+Number(policy.allows(pid,key,'admin'));}).join('')+Number(policy.council(pid));
+  }
+  function refreshPermissions(exceptActor) {
+    showStaff(exceptActor||0);
+    var c=g.__thornswoodCharacter, social=g.__thornswoodSocial, events=g.__thornswoodEvents;
+    online().forEach(function(actor){
+      try {var pid=profileOf(actor);permissionSignatures[pid]=permissionSignature(pid);if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);if(social&&social.push)social.push(actor,true);}
+      catch(e){mlog('could not refresh staff authorization',e);}
+    });
+    if(events&&events.refresh)events.refresh();
+  }
+  if(typeof setInterval==='function')setInterval(function(){
+    if(g.__thornswoodServerMenu!==apiRef)return;
+    var c=g.__thornswoodCharacter,social=g.__thornswoodSocial,next={};
+    online().forEach(function(actor){
+      var pid=profileOf(actor);if(!pid)return;
+      var signature=permissionSignature(pid);next[pid]=signature;
+      if(permissionSignatures[pid]===undefined||permissionSignatures[pid]===signature)return;
+      show(actor,pid,'',true);
+      try{if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);if(social&&social.push)social.push(actor,true);}catch(e){mlog('permission refresh failed',e);}
+      if(g.__thornswoodEvents&&g.__thornswoodEvents.refresh)g.__thornswoodEvents.refresh();
+    });
+    permissionSignatures=next;
+  },10000);
   // ------------------------------------------------------------ the lines --
   /*
     From the staff block's command, once it has said this is staff with the
@@ -529,8 +562,18 @@
   */
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
+    var policy=g.__thornswoodStaffPermissions;
+    if(verb==='roles') {
+      if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
+      var result;
+      try {if(words.length<3)throw Error('Invalid edit');result=policy.save(pid,Number(words[1]),JSON.parse(decodeURIComponent(words.slice(2).join(' '))));}
+      catch(e){result={ok:false,why:'Invalid permission changes.'};}
+      show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
+      if(result.ok)refreshPermissions(actorId);
+      return true;
+    }
     if (verb === 'view') {
-      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+      if (!tabsFor(pid).length&&!isCouncil(pid)&&!(policy&&policy.canStaff(pid))) {
         delete viewers[pid];show(actorId,pid,'',true);
         tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
       }
@@ -540,7 +583,7 @@
     }
     if(verb==='characterrecord') {
       var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
-      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      if((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
       var want=String(words[1]||'');
       if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
       var found=st.find(want);
@@ -551,7 +594,7 @@
     }
     if(verb==='reports') {
       var staff=g.__thornswoodStaff;
-      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!staff||!staff.reportCall)return true;
+      if((policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!staff||!staff.reportCall)return true;
       var action=String(words[1]||'view'),id=String(words[2]||''),revision=Number(words[3])||0;
       if(['view','detail','claim','close','reply'].indexOf(action)<0||((action!=='view')&&!/^i[a-z0-9]{3,40}$/i.test(id)))return true;
       var request=(reportRequests[pid]||0)+1;reportRequests[pid]=request;
@@ -559,13 +602,13 @@
         // A successfully persisted reply still belongs to its reporting character,
         // even if this staff member refreshed the page before the response arrived.
         if(ok&&result.reply&&Number(result.reply.profile)>0){tell(result.reply.profile,'Staff replied to your report: '+String(result.reply.text||''));}
-        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||roleLevel(pid)>ROLE_HIERARCHY.gamemaster)return;
+        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||(policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster))return;
         if(!ok){show(actorId,pid,'',false,null,null,{error:String(result||'Could not read reports').slice(0,200)});return;}
         show(actorId,pid,'',true,null,null,{rows:result.rows});
       });return true;
     }
     if (verb === 'record') {
-      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+      if ((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster) || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
         show(actorId,pid,'',false);
         tell(pid,'You cannot read the staff record.');return true;
       }
@@ -663,7 +706,7 @@
   var apiRef = g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
-    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    command: command, rolesRead:refreshPermissions, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
