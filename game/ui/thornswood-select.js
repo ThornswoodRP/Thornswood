@@ -651,7 +651,7 @@
   function previewClose() {
     previewProfile = 0;
     root.classList.remove('preview-live');
-    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { }
+    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { console.warn('Character preview close failed', e); }
   }
   function previewSelection() {
     var e = slots()[at];
@@ -659,7 +659,7 @@
     if (id === previewProfile) return;
     if (!id) { if (previewProfile) previewClose(); return; }
     previewProfile = id; root.classList.remove('preview-live');
-    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { }
+    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { console.warn('Character preview request failed', e); }
   }
   function previewResult(id, state) {
     if (Number(id) !== previewProfile || sent || waiting) return;
