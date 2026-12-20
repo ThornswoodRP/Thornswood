@@ -119,6 +119,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `data.json` | by hand |
 | `items.json` | by hand |
 | `chargen.json` | by hand |
+| `creation-cellar.json` | by hand |
 | `cooked-dishes.json` | by hand |
 | `food-groups.json` | by hand |
 | `furniture.json` | by hand |

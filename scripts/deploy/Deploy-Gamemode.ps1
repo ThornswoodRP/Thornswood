@@ -1133,7 +1133,7 @@ $lightName = $null
 if ($loadsLight) { $lightName = { param($n) [bool]($info[$n] -and $info[$n].Light) } }
 $hallIdx = Get-ThornswoodFullIndex ([string[]]$paths) $lightName $hallPlugin
 if ($hallIdx -lt 0) {
-    throw "$hallPlugin is not a full plugin of this load order, so a new character has no creation cellar to start in. Nothing was written."
+    throw "$hallPlugin is not a full plugin of this load order, so a new character has no creation cellar to start in. The server settings were not written."
 }
 $start = Get-ThornswoodCreationStart $hallIdx
 $startNote = "the creation cellar, $hallPlugin at index $hallIdx, form $($start.worldOrCell)"
