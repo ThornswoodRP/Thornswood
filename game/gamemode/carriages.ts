@@ -362,6 +362,17 @@
     try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
     catch (e) { plog('could not save ride rules:', e); return false; }
   }
+  function fareRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function fareRuleRows(pid){
+    if(!fareRuleAllowed(pid)||rulesBroken||!rideRules)return null;
+    return Object.keys(DEFAULT_FARES).map(function(key){return {key:key,amount:rideRules.fares[key],shares:(rideRules.shares[key]||[33,33,34]).slice()};});
+  }
+  function setFareRule(pid,key,expected,amount,shares){
+    var rows=fareRuleRows(pid), row=rows&&rows.find(r=>r.key===key);
+    if(!row||!Array.isArray(expected)||JSON.stringify([row.amount].concat(row.shares))!==JSON.stringify(expected)||!Array.isArray(shares))return false;
+    var next=JSON.parse(JSON.stringify(rideRules));next.fares[key]=amount;next.shares[key]=shares.slice();
+    return saveRules(next);
+  }
   function fareKind(from,to) {
     if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
     if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
@@ -848,6 +859,7 @@
   }
 
   g.__thornswoodCarriages = {
+    fareRuleRows:fareRuleRows,setFareRule:setFareRule,
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,

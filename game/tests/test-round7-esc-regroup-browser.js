@@ -215,6 +215,18 @@ const expression = C.readText + ';(' + (function (sources) {
 
   yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
+  var fareTabs=[{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}];
+  var feeRules={fares:[{key:'ferry',amount:10,shares:[33,33,34]}],boards:[{hold:'windhelm',name:'Windhelm',rows:[{kind:'notice',amount:20,deleted:50}]}]};
+  menu.setData({at:12,tabs:fareTabs,feeRules:feeRules});menu.openTab('fee-rules');
+  var price=root.querySelector('input[aria-label="ferry gold"]');price.value='15';price.dispatchEvent(new Event('input'));
+  Array.from(root.querySelectorAll('button')).filter(b=>b.textContent==='Save')[0].click();
+  yes('fee panel saves expected fare and three actual shares',lines.includes('/menustaff fees '+encodeURIComponent(JSON.stringify(['fare','ferry',[10,33,33,34],15,[33,33,34]]))));
+  menu.setData({at:13,tabs:fareTabs,feeRules:Object.assign({},feeRules,{fares:[{key:'ferry',amount:15,shares:[33,33,34]}]}),ok:true,said:'Saved.'});
+  var share=root.querySelector('input[aria-label="notice deleted share"]');share.value='25';share.dispatchEvent(new Event('input'));
+  Array.from(root.querySelectorAll('button')).filter(b=>b.textContent==='Save')[1].click();
+  yes('board fee sends exact hold, category and compared values',lines.includes('/menustaff fees '+encodeURIComponent(JSON.stringify(['board','windhelm','notice',20,50,20,25]))));
+  menu.setData({at:14,tabs:[],feeRules:null});
+  yes('fee permission loss removes the editor',!root.querySelector('[data-tab=fee-rules]')&&!root.querySelector('[aria-label="Board hold"]'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

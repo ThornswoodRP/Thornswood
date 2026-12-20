@@ -24939,7 +24939,7 @@ module.exports = {
   function save(durable) {
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
         owing: owing, storage: storage, rideJourneys: rideJourneys };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
@@ -28390,6 +28390,42 @@ module.exports = {
   var NOTICE_FEE = 20;
   var JOB_FEE = 30;
   var boardFees = loadPart('boardFees', {});
+  var boardFeeShares = loadPart('boardFeeShares', {});
+  var BOARD_FEE_KINDS=['notice','job','letter','parcel','haul'];
+  function boardDeletedShare(hold,kind){var v=boardFeeShares[hold]&&boardFeeShares[hold][kind];return Number.isInteger(v)&&v>=0&&v<=100?v:50;}
+  function boardFeeDeleted(hold,kind,fee){return Math.floor(fee*boardDeletedShare(hold,kind)/100);}
+  function settledBoardCost(row,fee){
+    var deleted=row.data.deletedFee;
+    // Old durable debits carried the whole fee to the court.
+    if(!Number.isSafeInteger(deleted)||deleted<0||deleted>fee)return row.data.cost;
+    var court=fee-deleted,hold=row.data.hold;
+    if(court>0){
+      var d=dropboxOf(hold), item=d.items.find(r=>r.kind==='board-fee');
+      if(!item){item={n:d.next++,by:0,name:'Notice board fees',kind:'board-fee',baseId:GOLD_ID,count:0,what:'Gold',at:Date.now()};d.items.push(item);}
+      item.count+=court;
+      boxLog(hold,{act:'in',n:item.n,who:0,whoName:'Notice board',by:0,byName:'Notice board fees',what:'Gold',count:court,note:'Court fee share'});
+    }
+    return row.data.cost-fee;
+  }
+  function boardRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function boardRuleRows(pid){
+    if(!boardRuleAllowed(pid))return null;
+    return LEDGER_HOLDS.filter(h=>Object.prototype.hasOwnProperty.call(boards,h)).map(function(hold){
+      return {hold:hold,name:boards[hold].where||hold,rows:BOARD_FEE_KINDS.map(function(kind){
+        var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
+        return {kind:kind,amount:boardFee(hold,kind,def),deleted:boardDeletedShare(hold,kind)};
+      })};
+    });
+  }
+  function setBoardRule(pid,hold,kind,expectedAmount,expectedDeleted,amount,deleted){
+    var rows=boardRuleRows(pid), group=rows&&rows.find(r=>r.hold===hold), row=group&&group.rows.find(r=>r.kind===kind);
+    if(!row||row.amount!==expectedAmount||row.deleted!==expectedDeleted||!Number.isSafeInteger(amount)||amount<0||amount>1000000||!Number.isInteger(deleted)||deleted<0||deleted>100)return false;
+    var oldFees=boardFees,oldShares=boardFeeShares;
+    boardFees=Object.assign({},oldFees,{[hold]:Object.assign({},oldFees[hold],{[kind]:amount})});
+    boardFeeShares=Object.assign({},oldShares,{[hold]:Object.assign({},oldShares[hold],{[kind]:deleted})});
+    if(save(true))return true;
+    boardFees=oldFees;boardFeeShares=oldShares;return false;
+  }
   function boardFee(hold, type, fallback) {
     var value = boardFees[hold] && boardFees[hold][type];
     return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
@@ -28546,8 +28582,9 @@ module.exports = {
         Company's drop offs, left for somebody who was not there to take
         them, which a steward hands out. Carriage and ferry fares go in by
         themselves, as real gold, each time a fare is paid.
-      - Notice and job fees never go in. They leave the world and stay a
-        record (funds, above), so the Court never has money it does not.
+      - Notice-board fees are split at posting: the court share enters this
+        box, the deleted share leaves the world, and only held reward remains
+        on the ledger. Older pending posts keep their original settlement.
       - Anybody may take back what they put in, rent included: then the rent
         simply is not paid any more. That hold's officers may take anything.
       - Every deposit and every take is recorded with the character's name,
@@ -28739,6 +28776,7 @@ module.exports = {
     if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
     if (own || boxRecipient(it, actorId, profileId)) { return true; }
     if (isStewardOf(profileId, hold)) { return true; }
+    if (it.kind === 'board-fee') return isCourtOf(profileId,hold);
     var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
     return rent && isCourtOf(profileId, hold);
   }
@@ -28757,7 +28795,7 @@ module.exports = {
       if (mine) { mineGold += gold; }
       if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
       var countVisible = Number(it.count) || 0;
-      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
         countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       }
       if (gold) allGold += countVisible;
@@ -29012,7 +29050,7 @@ module.exports = {
     var have = Number(it.count) || 0;
     var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
-    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
+    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
       var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       if (count === undefined || count === null || count === '') n = rentAvailable;
       if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
@@ -32258,7 +32296,7 @@ module.exports = {
     if (wanted) { made.wanted = true; }
     // On the board only once the pack's take is saved (#4901): landPost.
     var r = packs.begin(actorId, goldCut(cost, short),
-      'post', { hold: hold, made: made, cost: cost, fee: fee, reward: reward });
+      'post', { hold: hold, made: made, cost: cost, fee: fee, reward: reward, deletedFee:boardFeeDeleted(hold,isJob?'job':'notice',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your ' + (wanted ? 'wanted poster' : (isJob ? 'job' : 'notice')) + ' goes on the board in ' + hold +
        ' once your pack is saved, in a moment.'));
@@ -32278,7 +32316,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,fee);
     plog(made.name, 'posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
     if (made.wanted) {
       return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold for the board. Settle its written bounty in play.';
@@ -33038,7 +33076,7 @@ module.exports = {
     var postingCut = boardSubmissionCut(actorId, profileId, written,
                                         goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.'));
     var r = packs.begin(actorId, postingCut,
-                        'letter', { hold: hold, made: made, cost: cost });
+                        'letter', { hold: hold, made: made, cost: cost, deletedFee:boardFeeDeleted(hold,'letter',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your letter for ' + to + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33055,7 +33093,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,cost-LETTER_PAY);
     plog(made.name, 'posted a letter for', made.to, 'in', hold, 'for', cost, 'gold');
     return 'Your letter for ' + made.to + ' is on the board in ' + hold + '. That cost ' + cost +
            ' gold: ' + (cost - LETTER_PAY) + ' for the board, and ' + LETTER_PAY +
@@ -33143,7 +33181,7 @@ module.exports = {
       var paid = payFor(entries);
       if (typeof paid === 'string') { return paid; }
       return { entries: paid.entries, taken: [paid.taken[0], kept] };
-    }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay });
+    }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay, deletedFee:boardFeeDeleted(hold,'parcel',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your parcel for ' + addressee.name + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33165,7 +33203,7 @@ module.exports = {
     made.parcel = { entry: kept, count: count, what: what };
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,cost-pay);
     plog(made.name, 'posted a parcel for', made.to, 'in', hold, 'for', cost, 'gold, holding', count, what);
     return 'Your parcel for ' + made.to + ' is on the board in ' + hold + ', with ' +
            (count > 1 ? count + ' ' : '') + what + ' in it. That cost ' + cost + ' gold: ' + (cost - pay) +
@@ -33579,7 +33617,7 @@ module.exports = {
     var postingCut = goldCut(cost, short);
     if (submission) postingCut = boardSubmissionCut(actorId, profileId, submission, postingCut);
     var r = packs.begin(actorId, postingCut, 'haul',
-                        { hold: hold, made: made, cost: cost, fee: fee, pay: pay, dest: dest });
+                        { hold: hold, made: made, cost: cost, fee: fee, pay: pay, dest: dest, deletedFee:boardFeeDeleted(hold,'haul',fee) });
     toProfile(profileId, r.why || r.line ||
       ('Your haul to ' + dest + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
@@ -33602,7 +33640,7 @@ module.exports = {
     made.at = Date.now();
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
-    funds[hold] = (Number(funds[hold]) || 0) + cost;
+    funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,fee);
     plog(cost, 'gold onto', hold + '\'s ledger:', 'a haul to ' + dest + ': the ' + fee + ' fee, and ' + pay + ' pay held');
     plog(made.name, 'posted a haul in', hold, 'to', dest, 'for', pay, 'gold and the', fee, 'fee');
     return 'Your haul to ' + dest + ' is on the board in ' + hold + ', number ' +
@@ -35631,6 +35669,7 @@ module.exports = {
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
+    boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
     jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
@@ -36511,6 +36550,17 @@ module.exports = {
     try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
     catch (e) { plog('could not save ride rules:', e); return false; }
   }
+  function fareRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function fareRuleRows(pid){
+    if(!fareRuleAllowed(pid)||rulesBroken||!rideRules)return null;
+    return Object.keys(DEFAULT_FARES).map(function(key){return {key:key,amount:rideRules.fares[key],shares:(rideRules.shares[key]||[33,33,34]).slice()};});
+  }
+  function setFareRule(pid,key,expected,amount,shares){
+    var rows=fareRuleRows(pid), row=rows&&rows.find(r=>r.key===key);
+    if(!row||!Array.isArray(expected)||JSON.stringify([row.amount].concat(row.shares))!==JSON.stringify(expected)||!Array.isArray(shares))return false;
+    var next=JSON.parse(JSON.stringify(rideRules));next.fares[key]=amount;next.shares[key]=shares.slice();
+    return saveRules(next);
+  }
   function fareKind(from,to) {
     if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
     if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
@@ -36997,6 +37047,7 @@ module.exports = {
   }
 
   g.__thornswoodCarriages = {
+    fareRuleRows:fareRuleRows,setFareRule:setFareRule,
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
@@ -82465,6 +82516,13 @@ module.exports = {
     try{server=String((mp.getServerSettings()||{}).thornswoodServer||'');}catch(e){/* unavailable */}
     return {server:server,uptime:uptime,rssMB:rss,online:list.length,sample:sample,connections:rows};
   }
+  function feeRulesView(pid){
+    var policy=g.__thornswoodStaffPermissions;
+    if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+  }
   function viewFor(pid, said, ok, record, personalRecord, reports) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
@@ -82472,6 +82530,8 @@ module.exports = {
     var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
+    var feeRules=feeRulesView(pid);
+    if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -82482,7 +82542,7 @@ module.exports = {
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, feeRules:feeRules, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports) {
@@ -82538,6 +82598,21 @@ module.exports = {
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     var policy=g.__thornswoodStaffPermissions;
+    if(verb==='fees') {
+      var allowed=feeRulesView(pid), change, result=false;
+      if(!allowed){show(actorId,pid,'Fee rules access ended.',false);return true;}
+      try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
+      if(words.length===2&&Array.isArray(change)){
+        if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
+      }
+      if(result){
+        var staff=g.__thornswoodStaff;
+        try{if(staff&&staff.record)staff.record('settings',pid,me,0,'','Fare and fee rule: '+JSON.stringify(change),0,{tab:'fee-rules'});}catch(e){mlog('could not audit fee rule:',e);}
+        show(actorId,pid,'Saved.',true);showStaff(actorId);
+      }else show(actorId,pid,'Fee or shares invalid, or settings changed. Review and try again.',false);
+      return true;
+    }
     if(verb==='roles') {
       if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
       var result;
