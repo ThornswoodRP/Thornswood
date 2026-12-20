@@ -58,7 +58,8 @@
 // nothing hands out shows up with no sources at all, under noSource.
 //
 // Read only apart from game/data/item-sources.json. It reads the checked-in
-// tables and game/gamemode.js as text and runs none of the gamemode.
+// tables and the gamemode as text, built from its source in game/gamemode
+// (scripts/dev/gamemode-source.js, #5348), and runs none of it.
 //
 // Usage:
 //   node scripts/dev/Build-ItemSources.js           writes the table
@@ -99,7 +100,7 @@ const INPUTS = [
   'game/gamemode-tables/ITEM_NAMES.json',
   'game/gamemode-tables/ADMIN_ITEMS.json',
   'game/gamemode-tables/ADMIN_ACTORS.json',
-  'game/gamemode.js'
+  'game/gamemode'
 ];
 const KINDS = ['crafted', 'race', 'company', 'faction', 'quest', 'gathered', 'found', 'start'];
 const GOLD = 'f:skyrim.esm';
@@ -113,15 +114,18 @@ function main() {
 
   // ------------------------------------------------------------ the gamemode
   // The dungeon pile, the starting tools, the farmer's first seeds and the rare
-  // seams are written into game/gamemode.js as plain literals. Each is read
+  // seams are written into the gamemode as plain literals. Each is read
   // between the brackets that follow its declaration and evaluated on its own,
   // with nothing else of the file in scope, so only a literal can be read
   // (or a literal naming another literal read the same way, given as scope).
-  const GM = read('game/gamemode.js').split('\r').join('');
+  // The text is what the parts in game/gamemode build, the file the server
+  // runs, made in memory: no game/gamemode.js on disk is needed (#5348).
+  const SOURCE = require(path.join(ROOT, 'scripts', 'dev', 'gamemode-source.js'));
+  const GM = SOURCE.build(path.join(ROOT, 'game', 'gamemode')).split('\r').join('');
 
   function literalAfter(marker, from, scope) {
     const at = GM.indexOf(marker, from || 0);
-    if (at < 0) { die('game/gamemode.js no longer declares ' + marker.trim()); }
+    if (at < 0) { die('the gamemode no longer declares ' + marker.trim()); }
     let i = at + marker.length;
     while (i < GM.length && GM[i] !== '{' && GM[i] !== '[') { i++; }
     const open = i;
@@ -143,12 +147,12 @@ function main() {
         if (depth === 0) { return vm.runInNewContext('(' + GM.slice(open, i + 1) + ')', Object.assign(Object.create(null), scope || {})); }
       }
     }
-    return die('the literal after ' + marker.trim() + ' in game/gamemode.js does not close');
+    return die('the literal after ' + marker.trim() + ' in the gamemode does not close');
   }
 
   const DUNGEON = GM.indexOf('// ==== thornswood dungeon loot ====');
   const QUESTS = GM.indexOf('// ==== thornswood custom quests ====');
-  if (DUNGEON < 0 || QUESTS < 0) { die('game/gamemode.js lost its dungeon loot or custom quests block'); }
+  if (DUNGEON < 0 || QUESTS < 0) { die('the gamemode lost its dungeon loot or custom quests block'); }
   const dungeonGoods = literalAfter('var GOODS = ', DUNGEON);
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
@@ -161,12 +165,12 @@ function main() {
     scarceWork[row.id] = { by: row.gate.classKey || row.gate.profession, rank: row.gate.rank || '' };
   });
   function worker(quest) {
-    if (!scarceWork[quest]) { die('the scarce work ' + quest + ' is not in SCARCE in game/gamemode.js'); }
+    if (!scarceWork[quest]) { die('the scarce work ' + quest + ' is not in SCARCE in the gamemode'); }
     return scarceWork[quest];
   }
   const seeds = (function () {
     const m = /startingSeeds:\s*(\d+),\s*startingCrops:\s*(\[[^\]]*\])/.exec(GM);
-    if (!m) { die('game/gamemode.js no longer says startingSeeds and startingCrops together'); }
+    if (!m) { die('the gamemode no longer says startingSeeds and startingCrops together'); }
     return { count: Number(m[1]), crops: vm.runInNewContext('(' + m[2] + ')', Object.create(null)) };
   })();
 
@@ -359,7 +363,7 @@ function main() {
     const o = ores.ores[ref];
     note(o.ore, o.name);
     if (Object.prototype.hasOwnProperty.call(rareSeams, o.name)) {
-      add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of game/gamemode.js custom quests', records: 1 });
+      add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of the gamemode\'s custom quests', records: 1 });
     } else {
       add(o.ore, { kind: 'gathered', by: 'miner', rank: o.rank || '', table: 'ores.json', records: 1 });
     }
@@ -381,9 +385,9 @@ function main() {
   // bucket's is River Water, which a boil turns into the well's (#4790).
   const water = literalAfter('waterItems: ');
   asked(water.empty, '', '', 'NEEDS.waterItems');
-  add(water.full, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode.js NEEDS.waterItems, an empty bottle filled at a well, or River Water boiled at a cook fire' });
-  if (!water.river) { die('game/gamemode.js NEEDS.waterItems names no river water'); }
-  add(water.river, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode.js NEEDS.waterItems, an empty bottle filled at the water bucket' });
+  add(water.full, { kind: 'gathered', by: 'anybody', rank: '', table: 'the gamemode\'s NEEDS.waterItems, an empty bottle filled at a well, or River Water boiled at a cook fire' });
+  if (!water.river) { die('the gamemode\'s NEEDS.waterItems names no river water'); }
+  add(water.river, { kind: 'gathered', by: 'anybody', rank: '', table: 'the gamemode\'s NEEDS.waterItems, an empty bottle filled at the water bucket' });
 
   // Quests. The scarce work draws (each file names its item), the longfin
   // markers, the mammoth ground (the hunting table's mammoth, dd641, which
@@ -433,17 +437,17 @@ function main() {
   });
 
   // A new character: the first clothes (chargen.json), a starting class's tool
-  // (TOOLS in game/gamemode.js) and a farmer's first seeds.
+  // (TOOLS in the gamemode) and a farmer's first seeds.
   (chargen.shift || []).forEach(function (s) { add(s[0], { kind: 'start', table: 'chargen.json shift' }); });
   (chargen.rieklingShift || []).forEach(function (s) { add(s[0], { kind: 'start', table: 'chargen.json rieklingShift' }); });
   Object.keys(tools).sort().forEach(function (cls) {
     low(tools[cls].give, tools[cls].name);
-    add(tools[cls].give, { kind: 'start', table: 'game/gamemode.js TOOLS', by: cls });
+    add(tools[cls].give, { kind: 'start', table: 'the gamemode\'s TOOLS', by: cls });
   });
   seeds.crops.forEach(function (ref) {
     const crop = (harvests.crops || {})[ref];
     if (!crop) { die('a starting crop, ' + ref + ', is not in harvests.json crops'); }
-    add(crop.produce, { kind: 'start', table: 'game/gamemode.js startingCrops', by: 'farmer', count: seeds.count });
+    add(crop.produce, { kind: 'start', table: 'the gamemode\'s startingCrops', by: 'farmer', count: seeds.count });
   });
 
   // ------------------------------------------------------------ what is wrong
@@ -491,9 +495,9 @@ function main() {
   });
 
   // What it read, by name and not by hash: the table itself is what --check
-  // compares, so a change to game/gamemode.js that moves no source leaves it
+  // compares, so a change to the gamemode that moves no source leaves it
   // current rather than stale.
-  const readFrom = INPUTS.concat(['scripts/dev/MerchantScarceLongfinSources.js', 'scripts/dev/GamemodeTables.js']);
+  const readFrom = INPUTS.concat(['scripts/dev/MerchantScarceLongfinSources.js', 'scripts/dev/GamemodeTables.js', 'scripts/dev/gamemode-source.js']);
 
   const head = {
     builtBy: 'scripts/dev/Build-ItemSources.js',

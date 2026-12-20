@@ -550,9 +550,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // attack and attack radius counts too unless a is their friend, whatever
   // a's aggression: the game's own rule for the aggro radius, read from its
   // code (#6493). An Aggressive skeever has no Enemy faction toward people,
-  // so without the radius it never attacked them.
+  // so without the radius it never attacked them. held: a already fights
+  // or flees b, which hostility started (#8641). The radius and SIGHT are
+  // for starting one, so only friendship ends it here.
   const SIGHT=1200;
-  function hostile(a,b,d) {
+  function hostile(a,b,d,held) {
     let enemy=false,friend=false;
     for(const f of a.factions) for(const g of b.factions) {
       // Friendship and common membership suppress conflicting enemy entries.
@@ -561,6 +563,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       enemy ||= r===1;
     }
     if(friend) return false;
+    if(held) return true;
     const radius=b.isHuman ? Math.max(a.aggroRadius[1],a.aggroRadius[2]) : 0;
     if(radius>0 && d<=radius) return true;
     if(a.aggression===0 || d>SIGHT) return false;
@@ -708,6 +711,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         if(seat) {
           nativeCall('updateNpcMovement',id,seat.pos.slice(),seat.rot.slice(),0);
           seated.add(id);
+          continue;
+        }
+        if(policies.get(id)?.stand) {
+          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
           continue;
         }
         const saved=nativeCall('get',id,property);
@@ -878,6 +886,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
+    if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
+    if(s.isStaggered) return;
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -917,10 +927,33 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
-    let target=0,targetState=null,retaliation=false;
+    /*
+      HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
+      #8783). hostile() is the game's rule for starting combat: a person
+      inside the aggro radius, or an enemy within sight. Until 13 Dec 2026
+      every step asked it again, so a flight the radius started ended the
+      step the actor crossed the radius, its wander turned it back inside,
+      and the radius sent it off again. A cowardly fox with an attack
+      radius of 500 and a person standing 400 away flipped between flight
+      and wandering 115 times in two minutes, pacing a strip 80 units deep
+      on the edge of the radius, the "rather interesting motion" testers
+      saw. The game keeps a combat target until it is lost, so an actor
+      keeps the one hostility gave it (a.engaged, engaged here) until it
+      falls, leaves, goes further than 4096, stands outside the actor's
+      home, becomes its friend, or (in a fight) has no route, all checked
+      below.
+      Anything that clears a.target (a pause, a displacement) ends it. A
+      retaliation keeps its own end: the engine forgets the blow after 30
+      seconds (MpActor::RecordServerCombatTarget), and that is not held here.
+    */
+    let target=0,targetState=null,retaliation=false,engaged=false;
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
+      target=a.target;
+      engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else {
       let best=Infinity;
@@ -950,7 +983,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos))) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -963,11 +996,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         a.node : locate(a.bank,targetState.pos,s);
       const destination=tn && [targetState.pos[0],targetState.pos[1],npcSurface(tn,targetState.pos)+a.lift];
       const attackDistance=Math.max(0,Math.min(300,s.meleeReach+targetState.meleeAllowance)-2);
-      const reachable=s.confidence===0 || s.meleeReach>0 && destination &&
+      // A flight runs from the threat over the actor's own neighbours and
+      // needs no way to it (#8641). Until 13 Dec 2026 it needed one, and
+      // pathTo looks at no more than 128 triangles: on navmesh 50 units
+      // across, a fox with an attack radius of 500 never fled a person 400
+      // away, and wandered around them instead.
+      const flee=s.confidence===0;
+      const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination);
       if(route) {
-        const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -1003,6 +1041,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } else {target=0;targetState=null;}
     }
+    a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game

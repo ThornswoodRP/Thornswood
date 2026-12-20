@@ -19,7 +19,11 @@
        their own.
     M  stand-in machines (scratch Program Files, Program Files (x86), per-user
        folder, data folder and PATH): Nexus.ps1 and LoadOrder.ps1, each
-       loaded on its own, find the same 7-Zip, the one the rule names.
+       loaded on its own, find the same 7-Zip, the one the rule names. The
+       rule's first 7-Zip, whatever its version, is Get-SevenZipPlace;
+       Find-SevenZip goes down the same list and passes over any that says
+       it is older than 25.01 (#4479, test-4479-sevenzip-version.ps1), so
+       these stand-ins need not run.
     G  Get-SevenZip.ps1 -Check prints the place the finder looks for 7-Zip's
        own Linux build, on any machine that is not Windows.
 
@@ -74,7 +78,7 @@ try {
     $env:ProgramFiles = $PF; ${env:ProgramFiles(x86)} = $PF86; $env:LOCALAPPDATA = $Local
     $env:XDG_DATA_HOME = $Data; $env:PATH = $Bin
     . $Lib
-    $got = if (Get-Command Find-SevenZip -ErrorAction SilentlyContinue) { Find-SevenZip } elseif (Get-Command Get-SevenZipPath -ErrorAction SilentlyContinue) { Get-SevenZipPath } else { 'NO FINDER' }
+    $got = if (Get-Command Get-SevenZipPlace -ErrorAction SilentlyContinue) { Get-SevenZipPlace } elseif (Get-Command Find-SevenZip -ErrorAction SilentlyContinue) { Find-SevenZip } elseif (Get-Command Get-SevenZipPath -ErrorAction SilentlyContinue) { Get-SevenZipPath } else { 'NO FINDER' }
     Write-Output ('GOT=' + [string]$got)
 } catch { Write-Output ('THREW=' + $_.Exception.Message) }
 '@)

@@ -82,6 +82,7 @@ function game() {
     PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
@@ -131,7 +132,12 @@ yes('the numbers: 15 minutes, a 60 second window, "/afk active" at most every tw
     /const AFK_ACTIVE_EVERY_MS = 120000;/.test(check));
 G.update();
 G.pass(14 * MIN + 50000);
-yes('14 minutes and 50 seconds with nothing: no window yet', !G.windowUp() && G.injected.length === 0);
+yes('14 minutes and 50 seconds with nothing: no question yet', !G.windowUp() &&
+    !G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s); }));
+yes('the live idle badge uses the front clock and its initial injection',
+    G.injected.indexOf('thornswood-afk.js') >= 0 && G.js.some(function (s) {
+      return /THORNSWOOD_AFK_IDLE=1000000/.test(s);
+    }));
 G.pass(15000);
 yes('at 15 minutes the window goes up', G.windowUp() && G.injected.indexOf('thornswood-afk.js') >= 0 &&
     G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s) && /THORNSWOOD_AFK_ASK=60/.test(s); }));
@@ -247,6 +253,7 @@ function windowPage(preset) {
     const n = { tag: tag, className: '', textContent: '', innerHTML: '', id: '', kids: {}, listeners: {} };
     n.querySelector = function (sel) { if (!n.kids[sel]) { n.kids[sel] = node('x'); n.kids[sel].parentNode = n; } return n.kids[sel]; };
     n.addEventListener = function (ev, fn) { n.listeners[ev] = fn; };
+    n.setAttribute = function (k, v) { n[k] = String(v); };
     n.appendChild = function (c) { c.parentNode = n; return c; };
     n.focus = function () { box.document.activeElement = n; };
     n.contains = function (other) { while (other) { if (other === n) { return true; } other = other.parentNode; } return false; };

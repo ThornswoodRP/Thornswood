@@ -121,6 +121,10 @@ server. A dungeon chest can put a novice or a master tome in the pack.
 Reading it still has to pass the three gates. Picking a master spell
 on K spends the tome. See [Dungeon loot](dungeon-loot.md).
 
+A mage writes the tomes of their own schools at a writing desk, up to
+their rank in each, and nobody else writes one. See
+[Mage](professions/mage.md#writing-tomes).
+
 Somebody a master has taught learns a spell only by reading its tome.
 The spell book on K is a mage's, and the server refuses its pick for
 anybody else with a line naming the tome to read.

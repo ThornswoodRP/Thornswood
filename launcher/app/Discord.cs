@@ -784,6 +784,55 @@ namespace Thornswood
             return "";
         }
 
+        /// <summary>
+        /// One of the locked files (#4571, LockedFiles.cs): the bytes of the
+        /// file with this sha256 into <paramref name="dest"/>, from
+        /// thornswood.net, which sends them only to a launcher it would give
+        /// a join pass to (POST /api/play/locked). False with why, the site's
+        /// own sentence when it said no. The caller checks the bytes.
+        /// </summary>
+        public static bool LockedFile(string sha, string dest, out string why)
+        {
+            why = "";
+            if (!Linked)
+            {
+                why = NotLinked();
+                return false;
+            }
+            string body = "{\"ticket\":\"" + Escape(Ticket) + "\"" +
+                          ",\"sha256\":\"" + Escape(sha) + "\"" +
+                          ",\"channel\":\"" + Escape(string.IsNullOrEmpty(Channel) ? "main" : Channel) + "\"" +
+                          ",\"version\":\"" + Escape(Updater.Version) + "\"}";
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Post, Site + "/api/play/locked"))
+                {
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Thornswood");
+                    req.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                    req.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json");
+                    using (HttpResponseMessage res = Http.Send(req, 15000))
+                    {
+                        int code = (int)res.StatusCode;
+                        if (code != 200)
+                        {
+                            string reply = ReadReply(res, "Discord.LockedFile, reading refusal body");
+                            why = Field(reply, "message");
+                            if (why.Length == 0) why = "thornswood.net answered " + code + " and sent none of Thornswood's animation, body and outfit files.";
+                            return false;
+                        }
+                        using (var to = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
+                            Http.CopyBody(res, to, 60000, null);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is TimeoutException || ex is IOException)
+            {
+                why = "Could not fetch Thornswood's animation, body and outfit files from thornswood.net (" + FailureKind(ex) + ").";
+                return false;
+            }
+        }
+
         // -------------------------------------------------------- sessions --
         //
         // Both ends of a play session, so there is a record of who tested what
@@ -997,6 +1046,14 @@ namespace Thornswood
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
                     new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id)) },
+                    // The game's outfit checks, every step of each, and what
+                    // a check that failed was waiting for (#7628). Their lines
+                    // are in skyrim-platform.log and the front's log too, but
+                    // those go by their tail, and in a session of half an
+                    // hour the login is gone from both (#6723). A few
+                    // kilobytes, so it goes third, ahead of every log a set
+                    // too big for the site would leave out first.
+                    new string[] { "thornswood-outfit.log",      Path.Combine(plat, "thornswood-outfit.log") },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
@@ -1355,7 +1412,7 @@ namespace Thornswood
         /// The values are read here and not kept, so a test can hand
         /// ScrubFor its own.
         /// </summary>
-        static string Scrub(string text)
+        internal static string Scrub(string text)
         {
             return ScrubFor(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                             Environment.UserName, Environment.MachineName);
