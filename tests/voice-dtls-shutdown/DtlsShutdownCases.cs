@@ -111,12 +111,17 @@ namespace Thornswood
 
         [ThreadStatic]
         static bool waitedOnOpenInput;
+        static readonly ConcurrentQueue<object> takes = new ConcurrentQueue<object>();
+        static double finishCloseAt = -1, disposedAt = -1;
 
         public static bool TakeDatagram(BlockingCollection<byte[]> input, out byte[] packet, int wait)
         {
             // Call the actual queue operation with the unmodified timeout.
             waitedOnOpenInput = wait > 0 && !input.IsAddingCompleted;
-            return input.TryTake(out packet, wait);
+            double at = Ms();
+            bool got = input.TryTake(out packet, wait);
+            takes.Enqueue(new { at, wait, took = Math.Round(Ms() - at, 1), got, completedAfter = input.IsAddingCompleted });
+            return got;
         }
 
         // Count untimed empty results, which would make the library busy-loop.
@@ -176,7 +181,7 @@ namespace Thornswood
                 var barrier = new ReadBarrier((DatagramTransport)Get(layer, "m_transport"));
                 Set(layer, "m_transport", barrier);
                 Exception closeError = null;
-                var closing = new Thread(() => { try { pair.A.Dispose(); } catch (Exception e) { closeError = e; } });
+                var closing = new Thread(() => { try { pair.A.Dispose(); } catch (Exception e) { closeError = e; } finally { disposedAt = Ms(); } });
                 try
                 {
 
@@ -217,7 +222,7 @@ namespace Thornswood
                 }
                 finally
                 {
-                    before.Release.Set(); barrier.FinishClose.Set();
+                    before.Release.Set(); finishCloseAt = Ms(); barrier.FinishClose.Set();
                     if (closing.ThreadState != System.Threading.ThreadState.Unstarted)
                         Check("actual local Dispose completes without a new failure", closing.Join(3000) && closeError == null);
                     // Printed after the close is let go, so a read that ran
@@ -228,7 +233,7 @@ namespace Thornswood
                         deadline = 1000, released = before.Released, resumed = before.Resumed, returned = before.Returned,
                         stopped = before.StoppedAt, result = before.Result, threw = before.Threw,
                         wallTook = before.WallReturned < 0 ? -1 : before.WallReturned - before.WallResumed,
-                        reads = barrier.Log.ToArray()
+                        reads = barrier.Log.ToArray(), takes = takes.ToArray(), finishCloseAt, disposedAt
                     }));
                     beforeReceive = null;
                 }
