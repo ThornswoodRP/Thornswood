@@ -132,7 +132,7 @@ Staff end any of them from anywhere with `/unclaim` (see
 says what they hold, and `property`, `farm`, `storage` or `all` after the
 name ends that part, the same way as giving it up. They are told when they
 are in the world, and each claim ended is a line in the staff log. Evict on
-the Office page still ends a building's claim at its door.
+the Office tab still ends a building's claim at its door.
 
 ## Storage
 
@@ -193,7 +193,7 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 #3893). The building keeps the rent its steward set, at the same amount
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
-stays theirs: the steward sees it at the door on the Office page, the
+stays theirs: the steward sees it at the door on the Office tab, the
 old holder sees it on their property page of K and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
@@ -273,7 +273,7 @@ next number, never used twice.
 A steward is whoever holds a hold's "Steward of <Hold>" Discord role,
 which that hold's Jarl gives, and the Jarl of a hold keeps it as its
 steward too (#2551, [Offices](offices.md)). Only a steward can evict, and only at the
-door: open it, then press Evict on the Office page of the K panel
+door: open it, then press Evict on the Office tab of the Esc menu
 within a minute. A steward evicts and sets rent only in their own
 hold (Patrick, 16 Oct, #2551): Riften's steward settles Riften's
 buildings and no other's. A building's hold is the hold its doors
@@ -285,7 +285,7 @@ steward settles those.
 Staff end claims and set rent at any building, those with no hold
 included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
-No rent on the Office page of K, which staff get at every door, saying
+No rent on the Office tab of the Esc menu, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
 site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
@@ -297,7 +297,7 @@ hold settle it as its steward, like anybody who keeps it.
 
 A steward grants a building at its door, in their own hold, and staff
 grant at any door (#6894). At the door of a building nobody holds, the
-Office page of K lists who is in the world, with Grant beside each name
+Office tab of the Esc menu lists who is in the world, with Grant beside each name
 but the steward's own. Pressing it twice gives the building to that
 person as their own claim would: a new deed number, the deed and the
 master key in their pack, the ground outside the door, and the same 14
@@ -314,11 +314,11 @@ A claim ending never ends a debt (Patrick, 27 Oct, #3893 and #3950).
 When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
-steward sees it at that door on the Office page, the person sees it on
+steward sees it at that door on the Office tab, the person sees it on
 their property page of K, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
-Rent is optional. A steward opens the door, then on the Office page
+Rent is optional. A steward opens the door, then on the Office tab
 sets 50 and the place owes 50 gold every 7 real days, or presses No
 rent and it owes nothing. Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
@@ -332,7 +332,7 @@ place they no longer hold before the rest. Taking it back out makes
 that rent owed again, by them.
 
 Rent handed to a steward in person is counted with Rent paid (Patrick,
-27 Oct, #3895). On the Office page, beside each person who owes at
+27 Oct, #3895). On the Office tab, beside each person who owes at
 that door, the steward types how much they were handed, or leaves it
 empty for all of it, and presses Rent paid. What that person owes goes
 down by it, never below nothing. It is one line in the hold's drop box
@@ -355,7 +355,7 @@ sees what, and who may take what out are on
 [Notice boards](noticeboards.md), under The drop box.
 
 There is no other box. A steward used to be able to mark any container
-as their hold's box from the Office page of the K panel. Patrick
+as their hold's box from the Office tab of the Esc menu. Patrick
 decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
@@ -511,8 +511,7 @@ move it or pick it up, the same keys as furniture indoors. Anybody may
 lie on it. It rests as a bedroll where nobody holds a roof over it, 22
 an hour and 38 with a fire in reach (see
 [Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
-that is a staff press in the staff log. The next server restart takes
-every bedroll laid on the road out of the world, and the item with it.
+that is a staff press in the staff log. The lifetime of a bedroll follows its own expiry clock across server restarts. Staff can set its lifetime for future placements; the default is eight hours. The owner sees the countdown and can pick it up before expiry.
 
 ## A shop
 
@@ -577,7 +576,7 @@ Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 names no person (the furniture block in `game/gamemode.js`). Eviction and the rent are
-the Office page of the K panel, for a steward (the Steward or the Jarl
+the Office tab of the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
 door, and on the property page of K for the holder.

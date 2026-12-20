@@ -29,6 +29,17 @@
   fetches and holds to the records, #3047), so the dev Ship that first carries
   a new engine pin runs without an engine build here too.
 
+  THE LOCKED FILES (#4571). The files the ship root builds (Ship-Rules.ps1
+  Test-ShipLocked) are not at the open /feed[-dev]/assets/: Publish-Update.ps1
+  sent them to /feed[-dev]/locked/ on the box, which the site serves only to a
+  launcher it lets in. -Locked Box (the default, Ship -FromFeed) takes each
+  from there over ssh (Feed-Store.ps1 Get-FeedStoreLocked), or from -SiteDir's
+  locked folder, held to its sha256 the same way. -Locked Skip (the merge
+  release, Build-GameFiles.ps1, which has no way onto the box) fetches none
+  and takes any copy out of Game. Either way <Root>\record\locked.json lists
+  every one the record names, path, size and sha256, so Build-GameFiles can
+  name them in game-files.json without their bytes.
+
   It also writes <Root>\config.json from the feed's own server, voice and site
   fields, so the publish writes them back as they are: only a Ship from One
   moves a server.
@@ -64,17 +75,44 @@ param(
     [string]$ClientRecord,
     # A client folder standing in for CI's engine build of the pin
     # (Where.ps1 EngineArtifact's build\dist\client). Tests only.
-    [string]$EngineDist
+    [string]$EngineDist,
+    # Where the locked files come from (THE LOCKED FILES above): Box, over
+    # ssh or from -SiteDir; Skip, nowhere, listed only.
+    [ValidateSet('Box', 'Skip')][string]$Locked = 'Box'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'Read-JsonFile.ps1')
 . (Join-Path $PSScriptRoot 'Feed-Store.ps1')
 . (Join-Path $PSScriptRoot 'Release-Baseline.ps1')
+# Test-ShipLocked (#4571). Ship-Rules.ps1 sets a $clientRecord of its own,
+# which is this script's -ClientRecord, so the parameter is kept across it.
+$clientRecordGiven = $ClientRecord
+. (Join-Path $PSScriptRoot 'Ship-Rules.ps1')
+$ClientRecord = $clientRecordGiven
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 if (-not $Root) { $Root = Get-FeedRootDir $Channel }
 $game = Join-Path $Root 'Game'
 $sd = Get-FeedStoreSiteDir $SiteDir
+
+# A locked file (THE LOCKED FILES): from the channel's locked folder on the
+# box over ssh, or from -SiteDir's, to dest, held to its sha256.
+function Get-LockedFile([string]$Sha, [string]$Dest) {
+    $dir = Split-Path -Parent $Dest
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $part = $Dest + '.part'
+    Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+    try { Get-FeedStoreLocked $Channel $Sha $part -SiteDir $sd }
+    catch { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue; throw ("/$(Get-FeedStorePrefix $Channel)/locked/$Sha could not be fetched from the box: " + $_.Exception.Message) }
+    if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "The box has no /$(Get-FeedStorePrefix $Channel)/locked/$Sha." }
+    $got = Get-BaselineFileSha $part
+    if ($got -ne $Sha) {
+        Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+        throw "/$(Get-FeedStorePrefix $Channel)/locked/$Sha on the box is not the bytes its name says (they hash to $got)."
+    }
+    Move-Item -LiteralPath $part -Destination $Dest -Force
+    return $Dest
+}
 
 # ---- the record the feed's last release names
 $feed = Read-SiteFeed $Channel $SiteDir $SiteUrl
@@ -118,7 +156,7 @@ if (Test-Path -LiteralPath $clientFile -PathType Leaf) {
 # ---- nothing in Game the record does not name
 if (-not (Test-Path -LiteralPath $game)) { New-Item -ItemType Directory -Force -Path $game | Out-Null }
 $named = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-foreach ($k in $files) { [void]$named.Add($k) }
+foreach ($k in $files) { if (-not ($Locked -eq 'Skip' -and (Test-ShipLocked $k))) { [void]$named.Add($k) } }
 foreach ($k in $client.Keys) { [void]$named.Add($k) }
 $listed = (Get-Item -LiteralPath $game).FullName
 $sep = [string][IO.Path]::DirectorySeparatorChar
@@ -134,21 +172,33 @@ if ($dropped) { Say "  $dropped file(s) in the folder that this release does not
 # ---- each file by its sha256
 $fetched = 0; $kept = 0; $bytes = [int64]0
 $ordinal = 0
+$lockedList = New-Object System.Collections.Generic.List[object]
 foreach ($k in $files) {
     $ordinal++
     if ($client.ContainsKey($k)) { continue }
     $m = [regex]::Match([string]$map[$k], '^(\d+):([0-9a-fA-F]{64})$')
     if (-not $m.Success) { throw "The record names $k as '$([string]$map[$k])', not a size and a sha256, so it cannot be fetched." }
     $sha = $m.Groups[2].Value.ToLowerInvariant()
+    $isLocked = Test-ShipLocked $k
+    if ($isLocked) { $lockedList.Add([ordered]@{ path = $k.Replace('\', '/'); size = [int64]$m.Groups[1].Value; sha256 = $sha }) }
+    if ($isLocked -and $Locked -eq 'Skip') { continue }
     $dest = Join-Path $game $k
     if ((Test-Path -LiteralPath $dest -PathType Leaf) -and (Get-BaselineEntry $dest) -eq ($m.Groups[1].Value + ':' + $sha)) { $kept++; continue }
     Say ("  fetching {0} of {1}: {2} ({3} bytes)" -f $ordinal, $files.Count, ($k -replace '[\x00-\x1f\x7f]', '?'), $m.Groups[1].Value) 'DarkGray'
-    try { [void](Get-FeedAssetFile (Get-RecordFileUrl ([string]$ptr.url) $sha) $sha $dest $sd $SiteUrl) }
+    try {
+        if ($isLocked) { [void](Get-LockedFile $sha $dest) }
+        else { [void](Get-FeedAssetFile (Get-RecordFileUrl ([string]$ptr.url) $sha) $sha $dest $sd $SiteUrl) }
+    }
     catch { throw ("$k could not be staged: " + $_.Exception.Message) }
     $fetched++
     $bytes += [int64]$m.Groups[1].Value
 }
 Say ("  {0} fetched ({1:N1} MB), {2} already here with the same bytes" -f $fetched, ($bytes / 1MB), $kept) 'Green'
+if ($lockedList.Count) {
+    Say ("  {0} of them locked (built in the ship root): {1}" -f $lockedList.Count, $(if ($Locked -eq 'Skip') { 'listed only, not fetched' } else { 'from the locked folder on the box' })) 'DarkGray'
+}
+$lockedDoc = [ordered]@{ schema = 1; record = [string]$ptr.id; files = $lockedList.ToArray() }
+[IO.File]::WriteAllText((Join-Path $work 'locked.json'), ($lockedDoc | ConvertTo-Json -Depth 4 -Compress), (New-Object Text.UTF8Encoding($false)))
 
 # ---- the recorded client, from the site, else from CI's engine build
 # CI's engine build of the pin, asked for once and only when a recorded client

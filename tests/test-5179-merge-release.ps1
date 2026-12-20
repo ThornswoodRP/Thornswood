@@ -541,12 +541,14 @@ try {
     $rc5 = $LASTEXITCODE
     $g5 = if ($rc5 -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'g5/game-files.json')) | ConvertFrom-Json } else { $null }
     $gone = if ($null -ne $g5) { @($g5.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
+    # The built behavior file ships in every release since #4571, so the gone
+    # before's sha256 for it is carried like any file of ours.
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
-        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/named.esp=removed,Data/old.esp=always"))
-    # Nor anything the launcher makes or builds on each computer (#4798),
-    # whichever list named it: the record, the files before or the gone before.
-    Yes '  and none of the menus, Thornswood-Last.esp or the built files the launcher makes on each computer' ($rc5 -eq 0 -and
-        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last|0_master')
+        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/meshes/actors/character/behaviors/0_master.hkx=$shaD,Data/named.esp=removed,Data/old.esp=always"))
+    # Nor anything the launcher makes on each computer (#4798), whichever list
+    # named it: the record, the files before or the gone before.
+    Yes '  and none of the menus or Thornswood-Last.esp, which the launcher makes on each computer' ($rc5 -eq 0 -and
+        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)
@@ -554,6 +556,61 @@ try {
     Yes '  a list before that names a file without a sha256 stops it' ($LASTEXITCODE -ne 0)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g7') -Root $root -Commit $commit -SkipStage -PreviousList (Join-Path $tmp 'prev/none.json') 2>&1
     Yes '  and so does a list before that is not there' ($LASTEXITCODE -ne 0)
+
+    # THE LOCKED FILES (#4571, Build-GameFiles.ps1): what the ship root builds
+    # is named under "locked", with its size and sha256, and never zipped; the
+    # zip carries the list as Data/Platform/thornswood-locked.txt, so a change
+    # to a locked file alone still changes game.zip; a locked path is never
+    # gone while it is named, and one the release before named is gone once it
+    # is not.
+    $lr = Join-Path $tmp 'gl'
+    Put (Join-Path $lr 'Game/Data/a.esp') 'a'
+    $body = Join-Path $lr 'Game/Data/meshes/actors/character/character assets/femalebody_0.nif'
+    Put $body 'a body'
+    Put (Join-Path $lr 'Game/Data/meshes/actors/character/behaviors/0_master.hkx') 'a graph'
+    $lprev = Join-Path $tmp 'prev/locked-before.json'
+    Put $lprev (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'; files = @()
+        gone = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/femalebody_0.nif'; value = $shaA })
+        locked = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/malebody_0.nif'; size = 1; sha256 = $shaB },
+                   [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; size = 1; sha256 = $shaC }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl1') -Root $lr -Commit $commit -SkipStage -PreviousList $lprev 2>&1
+    $rcl = $LASTEXITCODE
+    $gl = if ($rcl -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'gl1/game-files.json')) | ConvertFrom-Json } else { $null }
+    $lockedPaths = if ($gl) { @($gl.locked | ForEach-Object { $_.path }) -join ',' } else { '' }
+    Yes ('locked: the built body and graph are named under locked, sorted: ' + $lockedPaths) ($rcl -eq 0 -and
+        $lockedPaths -eq 'Data/meshes/actors/character/behaviors/0_master.hkx,Data/meshes/actors/character/character assets/femalebody_0.nif' -and
+        @($gl.locked)[1].sha256 -eq (Sha $body) -and [int64]@($gl.locked)[1].size -eq (Get-Item -LiteralPath $body).Length)
+    $lz = Join-Path $tmp 'gl1/game.zip'
+    $lnames = @(); $note = ''
+    if (Test-Path -LiteralPath $lz) {
+        $za = [IO.Compression.ZipFile]::OpenRead($lz)
+        try {
+            $lnames = @($za.Entries | ForEach-Object { $_.FullName })
+            $ne = $za.GetEntry('Data/Platform/thornswood-locked.txt')
+            if ($ne) { $sr = New-Object IO.StreamReader($ne.Open()); try { $note = $sr.ReadToEnd() } finally { $sr.Dispose() } }
+        } finally { $za.Dispose() }
+    }
+    Yes '  and neither is in game.zip or among its files' (@($lnames | Where-Object { $_ -like 'Data/meshes/*' }).Count -eq 0 -and
+        @($gl.files | Where-Object { $_.path -like 'Data/meshes/*' }).Count -eq 0 -and ($lnames -contains 'Data/a.esp'))
+    Yes '  the zip carries the locked list, one sha256, size and path a line' ($note -match ('(?m)^' + (Sha $body) + ' \d+ Data/meshes/actors/character/character assets/femalebody_0\.nif$') -and
+        @($gl.files | Where-Object { $_.path -eq 'Data/Platform/thornswood-locked.txt' }).Count -eq 1)
+    $lgone = if ($gl) { @($gl.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
+    Yes ('  a locked path named now is never gone, and one named before and not now is: ' + $lgone) ($lgone -eq
+        "Data/meshes/actors/character/character assets/malebody_0.nif=$shaB")
+    $lsha1 = if (Test-Path -LiteralPath $lz) { Sha $lz } else { '' }
+    Put $body 'another body'
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl2') -Root $lr -Commit $commit -SkipStage 2>&1
+    Yes '  a change to a locked file alone changes game.zip, so the merge release is made' ($LASTEXITCODE -eq 0 -and $lsha1 -and
+        (Test-Path -LiteralPath (Join-Path $tmp 'gl2/game.zip')) -and (Sha (Join-Path $tmp 'gl2/game.zip')) -ne $lsha1)
+    Put (Join-Path $lr 'record/locked.json') (([ordered]@{ schema = 1; record = 'r1'; files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl3') -Root $lr -Commit $commit -SkipStage 2>&1
+    Yes '  a locked list naming a file Ship-Rules.ps1 does not lock stops it' ($LASTEXITCODE -ne 0)
+    Put (Join-Path $lr 'record/locked.json') (([ordered]@{ schema = 1; record = 'r1'; files = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/malebody_1.nif'; size = 7; sha256 = $shaD }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl4') -Root $lr -Commit $commit -SkipStage 2>&1
+    $gl4 = if ($LASTEXITCODE -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'gl4/game-files.json')) | ConvertFrom-Json } else { $null }
+    Yes '  and one New-FeedRoot.ps1 listed but did not fetch is named from the list' ($gl4 -and
+        @($gl4.locked | Where-Object { $_.path -like '*malebody_1.nif' -and $_.sha256 -eq $shaD -and [int64]$_.size -eq 7 }).Count -eq 1)
+    Yes 'the merge release stages without the locked files (-Locked Skip)' ([IO.File]::ReadAllText($bg) -match 'New-FeedRoot\.ps1''\) -Channel dev -Root \$Root -Locked Skip')
 
     # ---- the workflow ----------------------------------------------------------------------
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))

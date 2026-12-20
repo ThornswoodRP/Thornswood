@@ -12,6 +12,26 @@ into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
 
+## Swimming
+
+Swim in heavy armour costs one skill point. Untrained characters take off
+worn heavy pieces when their feet reach swimming depth. Every piece stays in
+the pack, with no movement or health penalty from this equipment rule.
+Heavy pieces can be equipped again on shore. Wading and dry interiors do not
+require training. The trained character may keep heavy armour worn in deep
+water and the skill stays with their character.
+
+## Mounted travel testing
+
+The paid riding and saddle skills stay unavailable until mounted travel has
+been checked in the game. Dev servers can temporarily test the underlying
+native behavior with `thornswoodMountedTestCharacters` in their server
+settings. The default is empty. Each row requires an exact character
+`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
+Those permissions are specific to the named Dev character, are rechecked as
+character state is refreshed, and spend no points or grant a permanent skill.
+Main ignores this setting. Removing the row ends the test permission.
+
 ## What one point is worth
 
 | Sub-skill | One point | Filled, the perk |
@@ -105,6 +125,14 @@ they will place, in green, as soon as a pick is whole.
 Every rank after that gives 1 free point. It goes in any sub-skill that
 is not full. Rank comes from work, not from gold and not from being here
 a long time. See [Professions](professions.md) for how a rank is earned.
+
+The Unlocks tab spends the same free points. Carry a second bow costs one.
+The server counts bows and crossbows in the character's pack, including
+distinct named or enchanted pieces. Without the unlock, the pack can take
+one. With it, the pack can take two. An older character with more than the
+current limit can keep or store the extra gear until it is back within the
+limit. Acquiring a further bow through loot, crafting or trading is refused
+before the items or payment move.
 
 Above the tree on K, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar

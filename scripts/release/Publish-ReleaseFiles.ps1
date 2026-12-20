@@ -27,6 +27,13 @@
   then uploaded. A main release also carries the installer the Downloads page
   offers, as Thornswood-Setup.exe, checked against the sha256 the site lists.
 
+  NEVER A LOCKED FILE (#4571, Patrick, 15 Dec 2026). The files the ship root
+  builds (Ship-Rules.ps1 Test-ShipLocked: the behaviour files, the bodies and
+  the outfits) are part Bethesda's and go out only from thornswood.net, to a
+  launcher the site lets in. The record names them, and every one is left
+  off the Release; the site keeps them in its locked folder, which it never
+  serves at /feed[-dev]/assets/, so there is nothing there to fetch anyway.
+
   WHAT IT REFUSES.
     - A private repository: a Release asset there answers 404 to a launcher,
       and a Release made now would go public with the repository, with
@@ -53,6 +60,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Ship-Rules.ps1')   # Test-ShipLocked (#4571)
 if (-not $Repo) { $Repo = 'ThornswoodRP/Thornswood' }
 $script:Api = 'https://api.github.com/repos/' + $Repo
 $script:Uploads = 'https://uploads.github.com/repos/' + $Repo
@@ -146,12 +154,16 @@ try {
     $recFile = Get-Checked "$Site/$feedDir/assets/$($shas['record'])" $shas['record']
     $want[$shas['record']].Path = $recFile
     $rec = [IO.File]::ReadAllText($recFile).TrimStart([char]0xFEFF) | ConvertFrom-Json
+    $lockedLeft = 0
     foreach ($p in $rec.PSObject.Properties) {
+        # Never a locked file (NEVER A LOCKED FILE above).
+        if (-not $p.Name.StartsWith(':') -and (Test-ShipLocked $p.Name)) { $lockedLeft++; continue }
         if ([string]$p.Value -match '^(\d+):([0-9a-f]{64})$') {
             $s = $Matches[2]
             if (-not $want.Contains($s)) { $want[$s] = @{ Sha = $s; Bytes = [long]$Matches[1]; What = $p.Name } }
         }
     }
+    if ($lockedLeft) { Write-Host "  $lockedLeft locked file(s) the record names stay off the Release: only thornswood.net sends them" }
     $installer = $null
     if ($channel -eq 'main') {
         $pub = Get-SiteJson "$Site/api/public"
