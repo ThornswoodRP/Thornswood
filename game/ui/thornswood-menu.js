@@ -498,6 +498,7 @@
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
       add('events','Events','People','People','events','');
+      if(character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(events&&events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
@@ -2330,7 +2331,7 @@
   }
   function embeddedApi(source) {
     var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
-                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+                 help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
   function detachEmbedded() {
@@ -3099,6 +3100,7 @@
     },
     firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    revokeDungeonStaff:function(){if(character){character.dungeonStaff=false;sayHas();if(shown)draw(true);}},
     requestClose: function () { requestClose(''); },
     setPortrait: function(profile,live){
       if(Number(profile)!==portraitWanted||!shown||tab!=='identity'||portraitLive===!!live)return;
