@@ -1384,10 +1384,18 @@ October).
 
 `Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
 TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
-with one change of Thornswood's (#4555): its recent loot widget, the popup that
-shows what went into somebody's pack, is anchored on the visible screen instead
-of the 16:9 stage in its middle, and each of its bands is sized to the item's
-name. It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+with two changes of Thornswood's, one patch each in `game\truehud`:
+
+- `0001-recent-loot-anchor-and-width.patch` (#4555): its recent loot widget,
+  the popup that shows what went into somebody's pack, is anchored on the
+  visible screen instead of the 16:9 stage in its middle, and each of its
+  bands is sized to the item's name.
+- `0002-no-bars-over-others.patch`: the health, magicka and stamina bars,
+  names and floating numbers it would draw over any other person, enemy or
+  boss are switched off, its boss bars too, and Skyrim's own enemy bar stays
+  hidden.
+
+It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
 Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
 settings stay as they are.
 
@@ -1398,7 +1406,7 @@ is this build. Its Nexus Mods page asks for the author's permission before his
 files are changed and lets nobody upload them elsewhere; Thornswood hands out
 none of his files from Nexus Mods, only this build of the GPL source, which
 Patrick chose on 6 December 2026 (#4555). The source of the build is the
-commit `game\truehud\upstream.json` names with the patch beside it, both
+commit `game\truehud\upstream.json` names with the patches beside it, all
 public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
 two exceptions since its 7.0.0, on code first under the MIT licence, and with
 Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
