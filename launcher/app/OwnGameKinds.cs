@@ -492,8 +492,9 @@ namespace Thornswood
         /// What GeneratedBuild made in this folder (#1247): the behavior files
         /// Pandora makes and the BodySlide bodies. Patrick, 29 Sep: they are
         /// made in Thornswood's own folder, and the Steam copy stays the
-        /// person's own; 27 Oct (#3715): on each computer, by the launcher
-        /// (GeneratedHere), and no release carries them. One "file
+        /// person's own. From 27 Oct (#3715) every launcher built them; since
+        /// 14 Dec 2026 they are built only on the machine that ships, whose
+        /// release carries them (the packs, which Owned reads too). One "file
         /// &lt;sha256&gt; &lt;path&gt;" line per file, among lines that say
         /// what they were built from (Generated.cs, GeneratedRecord).
         /// </summary>

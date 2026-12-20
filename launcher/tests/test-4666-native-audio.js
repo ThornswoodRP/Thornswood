@@ -37,6 +37,12 @@ check('capture stays one mono frame per Opus encode while talking', capture.incl
 check('both workers use the Windows watcher and the existing selection policies',
   /using var watcher = WatchDefaults\(enumerator, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, watcher\?\.Changes/.test(audio) &&
   audio.includes('Mics.OpenForVoice(enumerator, cfg') && audio.includes('AudioOutput.OpenForVoice(enumerator, cfg.AudioOutputId'));
+const mics = app('Mics');
+const picker = app('AudioDevicePicker');
+const lookup = mics.slice(mics.indexOf('public static VoiceCom.IMMDevice OpenForVoice'), mics.indexOf('public static string Apply'));
+check('voice finds the chosen microphone by the picker\'s own rule, the saved name as it is (#6587)',
+  lookup.includes('AudioDevicePicker.Same(want, n)') && !/MicrophoneName[^\n;]*\.Trim\(\)/.test(mics) &&
+  !/saved\(\)[^\n;]*\.Trim\(\)/.test(picker) && /public static bool Same\(/.test(picker));
 const startup = voice.slice(voice.indexOf('public static void Start('), voice.indexOf('static string FetchToken('));
 const open = startup.slice(0, startup.indexOf('public static void PlayCharacter('));
 check('opening the launcher starts its bridge without opening a voice session',
@@ -58,5 +64,5 @@ check('only the verified Skyrim process owns voice, independently of the window 
   watched.includes('ended(this);'));
 check('a delayed token cannot be delivered into another session or after a character change',
   /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
-  /public void Configure\([\s\S]*?asking = false;\s*cfg =/.test(session));
+  /public void Configure\([\s\S]*?asking = false;\s*captionAllowed = false;\s*ResetCaptions\(\);\s*cfg =/.test(session));
 process.exitCode = Number(failed !== 0);

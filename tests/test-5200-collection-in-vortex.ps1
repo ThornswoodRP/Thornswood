@@ -84,7 +84,7 @@ $cmd = Method $checks 'public static string NxmCommand()'
 Yes 'Checks.NxmCommand reads what Windows runs for an nxm link' ($cmd.Contains('Registry.ClassesRoot.OpenSubKey(@"nxm\shell\open\command")'))
 
 # ---- the buttons ------------------------------------------------------------
-$open = Code (Method $shell 'static void OpenCollection()')
+$open = Code (Method $shell 'static async void OpenCollection()')
 Yes 'Shell.OpenCollection exists' ($open.Length -gt 0)
 Yes 'it hands Vortex the link only when Vortex answers nxm links' ($open.Contains('bool vortex = nxm.Length > 0 && Checks.NxmStartsVortex(command);') -and
     $open.Contains('string command = Checks.NxmCommand();') -and

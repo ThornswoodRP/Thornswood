@@ -88,8 +88,8 @@
  "counts": {
   "ACTI remade": 1,
   "BOOK gone before #2553": 15,
-  "CELL Bethesda's": 10,
-  "CELL dropped": 91,
+  "CELL Bethesda's": 13,
+  "CELL dropped": 88,
   "COBJ remade": 6,
   "CONT dropped": 1,
   "FLOR remade": 1,
@@ -3414,11 +3414,12 @@
    "formId": "9781:Skyrim.esm",
    "type": "CELL",
    "editorId": "IvarsteadExterior04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "48cc10701bc8701e7f6e95f28f8be22f81fe23d57b36d8c201588627f691f2ae"
-   ]
+   ],
+   "bethesdaSha256": "9e4f93921e83049144bff4b58e9a371e0be2326112a73eb4912df661777dad78"
   },
   {
    "formId": "6bb5:Thornswood-Content.esp",
@@ -3436,11 +3437,12 @@
    "formId": "96bc:Skyrim.esm",
    "type": "CELL",
    "editorId": "DarkwaterCrossingExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "d0cd9fa5917cca42503baf791ff8a55d042480882875d97e6d2288255d5a98b0"
-   ]
+   ],
+   "bethesdaSha256": "a2b0bebaa4f230353145dcfeba892a653b64b70770ab89bfc8008125208d91f8"
   },
   {
    "formId": "10d3d3:Skyrim.esm",
@@ -3523,11 +3525,12 @@
    "formId": "95e6:Skyrim.esm",
    "type": "CELL",
    "editorId": "MixwaterMillExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "588c74d33443df61bce2b874e4866b59f40e9545b5476f3a82a8d62c4bbb23e3"
-   ]
+   ],
+   "bethesdaSha256": "038c95a02907f58426e52d06470ba77c1316a329eb6d16116956705c94ed42cf"
   },
   {
    "formId": "20823:Thornswood-Content.esp",

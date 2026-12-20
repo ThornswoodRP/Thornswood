@@ -37,11 +37,11 @@ namespace Thornswood
                 if (Checks.OtherSkyrimRunning())
                 {
                     if (!askIfVisible) return true;
-                    bool other = Ask.YesNo(
+                    bool other = await Ask.YesNoAsync(
                         "A different Skyrim is already running, from another folder on this PC.\n\n" +
-                        "Steam will not run two at once. Close that one first.\n\nTry to start this one anyway?",
-                        "Thornswood", Ask.Icon.Warning);
-                    if (!other) { Log("Left the other Skyrim alone."); return false; }
+                        "Close it before trying again.",
+                        "Thornswood", Ask.Icon.Warning, yes: "Try again", no: "Not now");
+                    if (!other || Checks.OtherSkyrimRunning()) { Log("Left the other Skyrim alone."); return false; }
                 }
                 if (playing && !Checks.GameStillRunning()) FinishGameSession();
                 return true;
@@ -50,10 +50,10 @@ namespace Thornswood
             if (Checks.GameVisible())
             {
                 if (!askIfVisible) return false;
-                bool close = Ask.YesNo(
+                bool close = await Ask.YesNoAsync(
                     "Skyrim is already open.\n\n" +
                     "Close it and carry on? Anything not saved in that session is lost.",
-                    "Thornswood", Ask.Icon.Warning);
+                    "Thornswood", Ask.Icon.Warning, yes: "Close Skyrim", no: "Keep open");
                 if (!close) { Log("Left the game where it was."); return false; }
             }
 
@@ -136,14 +136,9 @@ namespace Thornswood
 
                 if (!SkyMp.IsLocal(cfg))
                 {
-                    bool anyway = Ask.YesNo(
-                        "The server is not answering.\n\n" +
-                        "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
-                        "no character creation, and nothing anyone else can see.\n\nStart the game anyway?",
-                        "Thornswood", Ask.Icon.Warning);
-                    if (!anyway) { Log("Not starting. The server is not answering."); return false; }
-                    Log("Starting anyway. The server is not answering.");
-                    return true;
+                    Log("The server is not answering.");
+                    await Ask.TellAsync("The server is not answering. Try again when it is available.", "Thornswood", Ask.Icon.Warning, ok: "Try again");
+                    return SkyMp.Up(cfg);
                 }
 
                 // Up to forty eight seconds of waiting on the server to answer,
@@ -180,6 +175,7 @@ namespace Thornswood
         {
             try
             {
+                if (!termsAccepted && !playing) { CheckTerms(); return; }
                 // The button is not the only way in here. StartPlay, after the
                 // Discord check, and a session coming back call this too, and
                 // greying out btnPlay does nothing for those, so the three
@@ -333,8 +329,8 @@ namespace Thornswood
                             "\n\nThe usual reason is that a different profile is active in Vortex. Open Vortex, go to " +
                             "Profiles, and press Enable under Thornswood. Close Skyrim first if it is open.\n\n" +
                             "Pressing Fix will not help with this one. Fix repairs the plugin list, it cannot install a mod." +
-                            (canOpen ? "\n\nIf you have never installed the collection, press Yes to open it and install it in Vortex." : "");
-                        if (canOpen) open = Ask.YesNo(missing, "Thornswood", Ask.Icon.Warning);
+                            (canOpen ? "\n\nIf you have never installed the collection, press Open Vortex to open and install it." : "");
+                        if (canOpen) open = await Ask.YesNoAsync(missing, "Thornswood", Ask.Icon.Warning, yes: "Open Vortex", no: "Not now");
                         else Ask.Tell(missing, "Thornswood", Ask.Icon.Warning);
                         if (canOpen && open)
                         {
@@ -370,8 +366,10 @@ namespace Thornswood
                 // monitors and nobody thinks to come back here.
                 if (!cfg.LockResolution)
                 {
-                    string moved = Display.MatchScreen();
+                    string failed;
+                    string moved = Display.MatchScreen(out failed);
                     if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
+                    if (failed != null) Log(failed);
                 }
                 // The mode the launcher shows, written where Display Tweaks
                 // reads it, or the game's own bFull Screen decides (#5946).
@@ -427,24 +425,53 @@ namespace Thornswood
                 }
                 catch (Exception ex) { Swallow.Note("Shell.Play, Mics.Apply", ex); }
 
-                // The behavior files and the covered bodies are built here, on
-                // this computer, from the collection's Pandora and BodySlide
-                // (#3715, GeneratedHere): no release carries them. Only when
-                // the record of the last build is missing or stale, which an
-                // ordinary Play reads and runs nothing for. A build that fails
-                // or a nude body stops Play: the animations would be missing
-                // and the bodies would have no underwear (#405).
-                string notBuilt = null, built = null;
+                // THE LOCKED FILES (#4571, LockedFiles.cs): the animation,
+                // body and outfit files come only from thornswood.net, to a
+                // launcher it lets in, never in the update package. Whatever
+                // of them is missing is fetched now, and the game does not
+                // start while any is still missing.
+                string lockedWhy = null;
+                Action<string> lockedLog = delegate (string m)
+                {
+                    try { Dispatcher.UIThread.Post((Action)delegate { Log(m); }); }
+                    catch (Exception ex) { Swallow.Note("Shell.Play, saying what the locked files did", ex); }
+                };
                 await OffThread(delegate
                 {
-                    try { built = GeneratedHere.Ensure(SafeLog); }
-                    catch (GeneratedStop ex) { notBuilt = Failure.Say("ShellPlay, the generated files", ex); }
+                    try
+                    {
+                        OwnGame.Alone(delegate { lockedWhy = LockedFiles.Fetch(lockedLog); },
+                                      delegate { lockedLog("Waiting for Thornswood's own Skyrim folder to be brought up to date..."); });
+                    }
                     catch (Exception ex)
                     {
-                        notBuilt = "Thornswood's animation and body files could not be built (" + Failure.Why("Shell.Play, the animation and body files", ex) + ").";
+                        lockedWhy = "Thornswood's animation, body and outfit files could not be fetched (" + Failure.Why("Shell.Play, the locked files", ex) + ").";
                     }
                 });
-                if (built != null) Log(built);
+                if (!string.IsNullOrEmpty(lockedWhy))
+                {
+                    Log("Not launching. " + lockedWhy);
+                    DrawStatus();
+                    Ask.Tell(lockedWhy + "\n\nThe launcher log on the Diagnostics page has each step it took.", "Thornswood", Ask.Icon.Warning);
+                    return;
+                }
+
+                // The animation, body and outfit files come with the release,
+                // built once on the machine that ships (Patrick, 14 Dec 2026;
+                // GeneratedHere): nothing is built here. A nude body in the
+                // folder still stops Play: without the release's covered
+                // bodies the collection's prebuilt one, with no underwear, is
+                // what every woman wears (#405).
+                string notBuilt = null;
+                await OffThread(delegate
+                {
+                    try { notBuilt = GeneratedHere.Problem(); }
+                    catch (Exception ex)
+                    {
+                        notBuilt = "Thornswood's bodies could not be checked (" + Failure.Why("Shell.Play, the bodies", ex) + ").";
+                    }
+                    if (notBuilt != null) notBuilt += " Press Fix on the Diagnostics page: it puts Thornswood's own files back.";
+                });
                 if (notBuilt != null)
                 {
                     Log("Not launching. " + notBuilt);

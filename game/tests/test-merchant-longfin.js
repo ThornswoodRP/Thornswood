@@ -123,7 +123,7 @@ console.log('PASS longfin actual fishing path: appointed Alchemist, Master rank/
 }
 {
  const s=setup();assert.equal(s.take().ok,true);let runtime='100';
- s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> 'ff0001f4:Skyrim.esm',
+ s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> '1f4',
   getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})};
  s.w.ctx.__questRankRead=()=>{runtime='101';return {v:1,cls:'fisher',ranks:{fisher:'master'}};};
  assert.match(s.fish(),/unavailable|Master/);assert.equal(h.have(500,item),0);assert.equal(s.stock.left(6000),0);

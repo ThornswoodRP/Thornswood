@@ -67,8 +67,9 @@ assert.equal(valid.env.activateHallDoor(999, 1, 'base0'), false, 'unregistered c
 assert.equal(valid.env.activateHallDoor(100, 1, 'base1'), true, 'mismatched base is suppressed without selecting');
 assert.equal(valid.env.hallDoorView(1).walking, true);
 assert.equal(valid.env.activateHallDoor(100, 1, 'base0'), true);
-assert.deepEqual(JSON.parse(JSON.stringify(valid.env.hallDoorView(1))), { walking: false, town: 'whiterun', choice: 1 });
-assert.deepEqual(valid.opened, [1], 'selection brings back the owner panel once');
+assert.deepEqual(JSON.parse(JSON.stringify(valid.env.hallDoorView(1))), { walking: true, town: 'whiterun', choice: 1 },
+  'a door press keeps the walk, so the panel is not pushed open (#8978)');
+assert.deepEqual(valid.opened, [1], 'the press redraws the owner view once, carrying the door');
 assert.deepEqual(valid.places, [], 'selection does not change current or future spawn');
 assert.equal(valid.state().home, undefined);
 assert.equal(valid.env.setHallDoorWalk(1, true), true);
@@ -102,6 +103,8 @@ const transitions = [];
 const ui = vm.createContext({
   mine: { hallDoors: { walking: true }, towns: Object.values(config.towns) },
   creating: () => true,
+  haveHome: () => false,
+  begin: () => transitions.push('begin ' + picks.home),
   elBody: { focus() {} },
   root: { className: '' },
   tell: (message) => transitions.push(message),
@@ -112,14 +115,21 @@ vm.runInContext(update[0], ui);
 ui.applyHallDoorView(null);
 assert.equal(ui.root.className, 'gone');
 assert.deepEqual(transitions, ['closed']);
-ui.mine.hallDoors = { walking: false, town: 'whiterun', choice: 1 };
+// The door press (#8978, #8979): still walking, a new choice. The panel stays
+// down and Review's picks go out with the door's hold, the way Confirm sends them.
+ui.mine.hallDoors = { walking: true, town: 'whiterun', choice: 1 };
 ui.applyHallDoorView({ hallDoors: { walking: true } });
 assert.deepEqual(picks, { profession: 'merchant', class: 'hunter', home: 'whiterun' });
-assert.deepEqual(transitions, ['closed', 'review']);
+assert.equal(ui.root.className, 'gone', 'a door press does not bring the panel back');
+assert.deepEqual(transitions, ['closed', 'review', 'begin whiterun'], 'a door press sends the marked picks and its hold');
+ui.applyHallDoorView({ hallDoors: { walking: true, town: 'whiterun', choice: 1 } });
+assert.deepEqual(transitions, ['closed', 'review', 'begin whiterun'], 'the same view drawn again sends nothing twice');
+// Back on the panel with K or Escape after a door: Review holds that door's hold.
 ui.mine.hallDoors = { walking: false, town: 'whiterun', choice: 1 };
 picks.home = 'riften';
-ui.applyHallDoorView({ hallDoors: { walking: false, town: 'whiterun', choice: 1 } });
+ui.applyHallDoorView({ hallDoors: { walking: true, town: 'whiterun', choice: 1 } });
 assert.equal(picks.home, 'riften', 'a redraw cannot overwrite a later panel choice');
+assert.deepEqual(transitions, ['closed', 'review', 'begin whiterun'], 'and leaving the walk sends nothing');
 
 const commands = [];
 const client = vm.createContext({

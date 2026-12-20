@@ -44,6 +44,8 @@
   }
 
   var TRADE_PROPERTY = 'thornswoodTrade';
+  var HISTORY_PROPERTY = 'thornswoodTradeReceipts';
+  var HISTORY_MOST = 10;
 
   /* Into the gold and trade log (#6270), which keeps it by account for staff. */
   function ledger(kind, a, b, aGave, bGave) {
@@ -62,7 +64,7 @@
     // How often the open trades are checked over.
     every: 2000,
     // The most lines one side can offer, so a panel stays a panel.
-    mostLines: 24
+    mostLines: 48
   };
 
   /*
@@ -129,8 +131,11 @@
     if (open[aActor]) { return 'You are already trading.'; }
     if (open[bActor]) { return 'They are already trading.'; }
     if (!within(aActor, bActor)) { return 'You are too far apart.'; }
+    if (down(aActor) || down(bActor)) { return 'Both people must be on their feet to trade.'; }
+    var why = unavailable({ a: aActor, b: bActor }); if (why) { return why; }
     var t = {
       a: aActor, b: bActor,
+      identityA: identityOf(aActor), identityB: identityOf(bActor),
       offerA: [], offerB: [], goldA: 0, goldB: 0,
       okA: false, okB: false, at: Date.now(),
       offerVersion: freshOfferVersion(),
@@ -166,15 +171,86 @@
     } catch (e) { return false; }
   }
 
+  function down(actorId) {
+    var hurt = g.__thornswoodHurt;
+    try { return !!(hurt && hurt.read && hurt.read(actorId).down); } catch (e) { return true; }
+  }
+
+  function identityOf(actorId) {
+    try {
+      return [Number(mp.get(actorId, 'profileId')) || 0,
+        typeof mp.getActorRuntimeIdentity === 'function' ? mp.getActorRuntimeIdentity(actorId) : ''].join(':');
+    } catch (e) { return ''; }
+  }
+
+  function characterNumber(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+
+  function unavailable(t) {
+    if (t.identityA !== undefined && (t.identityA !== identityOf(t.a) || t.identityB !== identityOf(t.b))) { return 'Someone left, so the trade is off.'; }
+    if (!within(t.a, t.b)) { return 'You moved too far apart, so the trade is off.'; }
+    if (down(t.a) || down(t.b)) { return 'Someone went down, so the trade is off.'; }
+    try {
+      var online = mp.get(0, 'onlinePlayers') || [];
+      if (online.indexOf(t.a) < 0 || online.indexOf(t.b) < 0) { return 'Someone left, so the trade is off.'; }
+    } catch (e) { return 'The trade is unavailable.'; }
+    return '';
+  }
+
+  function checkOpen(t) {
+    var why = unavailable(t);
+    if (why) { close(t, why); return why; }
+    return Date.now() - t.at > TRADE.idleFor ? 'The trade timed out.' : '';
+  }
+
+  function history(actorId) {
+    try {
+      var rows = mp.get(actorId, HISTORY_PROPERTY);
+      return Array.isArray(rows) ? rows.slice(0, HISTORY_MOST) : [];
+    } catch (e) { return []; }
+  }
+
+  function receiptLines(lines) {
+    return (lines || []).map(function (row) {
+      return { n: String(row.n).slice(0, 80), c: row.c };
+    });
+  }
+
+  function recordReceipts(t, cuts) {
+    [t.a, t.b].forEach(function (who) {
+      try {
+        var meA = who === t.a;
+        var row = { id: t.sessionId, at: Date.now(), them: String(seenBy(who, other(t, who))).slice(0, 80),
+          gave: receiptLines(meA ? t.offerA : t.offerB), got: receiptLines(meA ? t.offerB : t.offerA),
+          goldGave: meA ? t.goldA : t.goldB, goldGot: meA ? t.goldB : t.goldA, company: !!cuts };
+        if (cuts) {
+          row.got = [];
+          row.goldGave = who === t.sale ? cuts.price - cuts.worker : 0;
+          row.goldGot = who === t.sale ? 0 : cuts.seller;
+          row.companyPrice = cuts.price;
+          row.companyFee = cuts.gone;
+          row.workerCut = cuts.worker;
+        }
+        var rows = history(who).filter(function (old) { return old.id !== row.id; });
+        rows.unshift(row);
+        rows = rows.slice(0, HISTORY_MOST);
+        while (rows.length > 1 && Buffer.byteLength(JSON.stringify(rows), 'utf8') > 12000) rows.pop();
+        mp.set(who, HISTORY_PROPERTY, rows);
+      } catch (e) { tlog('Could not keep the character receipt for', t.sessionId, String(e)); }
+    });
+  }
+
   function close(t, why, completed = false) {
     delete open[t.a]; delete open[t.b];
     var at = trades.indexOf(t);
     if (at !== -1) { trades.splice(at, 1); }
     var view = completed ? { open: false, completedSessionId: t.sessionId } : { open: false };
-    sendView(t.a, Object.assign({}, view));
-    sendView(t.b, view);
+    if (identityOf(t.a) === t.identityA) sendView(t.a, Object.assign({}, view));
+    if (identityOf(t.b) === t.identityB) sendView(t.b, view);
     if (why) {
-      try { say(t.a, lineFor(why, t.a)); say(t.b, lineFor(why, t.b)); } catch (e) { }
+      if (identityOf(t.a) === t.identityA) { try { say(t.a, lineFor(why, t.a)); } catch (e) { tlog('Could not tell the first trader why the exchange closed', String(e)); } }
+      if (identityOf(t.b) === t.identityB) { try { say(t.b, lineFor(why, t.b)); } catch (e) { tlog('Could not tell the second trader why the exchange closed', String(e)); } }
     }
   }
 
@@ -335,7 +411,7 @@
     return also.length ? n + ' (' + also.join(', ') + ')' : n;
   }
 
-  function carrying(actorId) {
+  function carrying(actorId, includeUnavailable) {
     var out = [];
     try {
       var inv = mp.get(actorId, 'inventory');
@@ -344,14 +420,16 @@
       var byPiece = {};
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
-        if (!e || !e.baseId || Number(e.baseId) === GOLD || questItemBlocked(Number(e.baseId))) { continue; }
+        if (!e || !e.baseId || Number(e.baseId) === GOLD) { continue; }
+        var blocked = questItemBlocked(Number(e.baseId));
+        if (blocked && !includeUnavailable) { continue; }
         var piece = pieceOf(e);
         if (Object.prototype.hasOwnProperty.call(byPiece, piece)) {
           byPiece[piece].c += (e.count || 1);
           continue;
         }
         byPiece[piece] = { id: Number(e.baseId), x: piece, n: pieceName(e), c: e.count || 1,
-                           k: categoryOf(Number(e.baseId)) };
+                           k: categoryOf(Number(e.baseId)), unavailable: blocked ? 'Quest item' : '' };
         out.push(byPiece[piece]);
       }
       out.sort(function (l, r) { return l.n.toLowerCase() < r.n.toLowerCase() ? -1 : 1; });
@@ -388,6 +466,7 @@
   function add(actorId, what, count) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
+    var why = checkOpen(t); if (why) { return why; }
     var want = String(what || '').trim().toLowerCase();
     if (!want) { return 'Add what?'; }
     var have = carrying(actorId);
@@ -423,7 +502,7 @@
       }
     }
     if (side.length >= TRADE.mostLines) { return 'That is as much as one side can offer.'; }
-    side.push({ id: hit.id, x: hit.x, n: hit.n, c: n });
+    side.push({ id: hit.id, x: hit.x, n: hit.n, c: n, k: hit.k });
     t.at = Date.now(); unconfirm(t); push(t);
     return '';
   }
@@ -431,6 +510,7 @@
   function remove(actorId, what, count) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
+    var why = checkOpen(t); if (why) { return why; }
     var want = String(what || '').trim().toLowerCase();
     var side = sideOf(t, actorId);
     var n = Math.floor(Number(count) || 0);
@@ -450,11 +530,13 @@
   function gold(actorId, n) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
-    var want = Math.floor(Number(n) || 0);
-    if (!(want >= 0)) { want = 0; }
+    var why = checkOpen(t); if (why) { return why; }
+    var want = n === undefined || n === '' ? 0 : Number(n);
+    if (!Number.isSafeInteger(want) || want < 0) { return 'Enter a whole number of gold, zero or more.'; }
     var GOLD = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F;
     var have = holding(actorId, GOLD);
     if (want > have) { return 'You only have ' + have + '.'; }
+    if (want === (t.a === actorId ? t.goldA : t.goldB)) { return ''; }
     if (t.a === actorId) { t.goldA = want; } else { t.goldB = want; }
     t.at = Date.now(); unconfirm(t); push(t);
     return '';
@@ -485,6 +567,7 @@
   function sale(actorId) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
+    var why = checkOpen(t); if (why) { return why; }
     if (t.sale === actorId) {
       t.sale = 0;
       t.at = Date.now(); unconfirm(t); push(t);
@@ -536,7 +619,7 @@
     if (!t) { return 'You are not trading.'; }
     // The normal cleanup tick may still be waiting. An approval cannot revive
     // a conversation whose full idle window has already elapsed.
-    if (Date.now() - t.at > TRADE.idleFor) { return 'The trade timed out.'; }
+    var why = checkOpen(t); if (why) { return why; }
     if (arguments.length !== 2 || typeof offerVersion !== 'string' || !/^[0-9a-f]{48}$/.test(offerVersion) ||
         offerVersion !== t.offerVersion) {
       refresh(actorId);
@@ -579,6 +662,7 @@
     if(t.offerA.concat(t.offerB).some(function(row){return questItemBlocked(row.id);})) {
       unconfirm(t);push(t);return 'Quest items stay with their assigned work.';
     }
+    var why = checkOpen(t); if (why) { return why; }
     if (!within(t.a, t.b)) {
       unconfirm(t); push(t);
       return 'You have moved too far apart.';
@@ -635,6 +719,7 @@
     var whatB = describe(t.offerB, t.goldB);
     tlog(nameOf(t.a), 'and', nameOf(t.b), 'traded:', whatA, 'for', whatB);
     ledger('trade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
+    recordReceipts(t);
     close(t, '', true);
     return '';
   }
@@ -695,6 +780,7 @@
             : (cuts.price < 10 ? 'Under 10 gold nothing is cut: ' : 'Nothing is cut: ') + them + ' received the whole ' + cuts.price + '.'));
     } catch (e) { }
     ledger('sale', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
+    recordReceipts(t, cuts);
     tlog(nameOf(worker), 'bought', nameOf(seller) + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
          cuts.worker, 'to the worker,', cuts.gone, 'destroyed, and the things left the world');
     close(t, '', true);
@@ -764,7 +850,7 @@
     }
     if (!landed) { gone.push({ baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
-    return bothPacks(sellerActor, gone, workerActor, paid);
+    return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
 
   /*
@@ -788,9 +874,9 @@
     }
     return true;
   }
-  function bothPacks(firstActor, first, secondActor, second) {
+  function bothPacks(firstActor, first, secondActor, second, saleKind) {
     try {
-      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }) === true;
+      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }, saleKind || 0) === true;
     } catch (e) {
       // Nothing was set; the refusal is in the server log for staff.
       tlog('PACKS NOT SET:', nameOf(firstActor), 'and', nameOf(secondActor) + ':', String((e && e.message) || e));
@@ -884,7 +970,13 @@
     for (k = 0; k < there.moving.length; k++) { land(here.keep, there.moving[k]); }
     for (k = 0; k < here.moving.length; k++) { land(there.keep, here.moving[k]); }
     if (!whole(there.keep) || !whole(here.keep)) { refusal = FULL; return false; }
-    return bothPacks(fromActor, there.keep, toActor, here.keep);
+    // A sale has goods on one side and only gold on the other; barter,
+    // gifts and gold going both ways do not count as sales.
+    var gold = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0xf;
+    var goodsOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] !== gold;});};
+    var goldOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] === gold;});};
+    var saleKind = goodsOnly(pairs) && goldOnly(back) ? 1 : goodsOnly(back) && goldOnly(pairs) ? 2 : 0;
+    return bothPacks(fromActor, there.keep, toActor, here.keep, saleKind);
   }
 
   /* A pack's entries less the pairs: what stays, and the pieces taken, or null when they are not all there. */
@@ -920,29 +1012,64 @@
   // ------------------------------------------------------------ the panel --
 
   /* Lines as the panel draws them: each piece by its number (keyOf), not the piece itself. */
-  function shown(t, lines) {
+  function details(line) {
+    var out = [categoryOf(line.id)];
+    try {
+      var fields = JSON.parse(line.x);
+      var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
+      var health = value('health'), enchantment = value('enchantmentId');
+      if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
+      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      var charge = value('chargePercent');
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      var poison = value('poisonId');
+      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
+    } catch (e) { tlog('Could not read item details', String(e)); }
+    return out;
+  }
+
+  function shown(t, lines, includeDetails) {
     var out = [];
     for (var i = 0; i < lines.length; i++) {
       // The item by its plugin in what the view keeps, never the raw id (#6245).
-      out.push({ id: descOfForm(lines[i].id), p: keyOf(t, lines[i].x), n: lines[i].n, c: lines[i].c, k: lines[i].k });
+      var row = lines[i];
+      var entry = { id: descOfForm(row.id), p: keyOf(t, row.x), n: row.n, c: row.c, k: row.k };
+      if (includeDetails) entry.details = details(row);
+      if (row.unavailable) entry.unavailable = row.unavailable;
+      if (row.available !== undefined) entry.available = row.available;
+      out.push(entry);
     }
     return out;
   }
 
   function view(t, actorId) {
     var meA = t.a === actorId;
+    var mine = sideOf(t, actorId);
+    var pack = carrying(actorId, true);
+    pack.forEach(function (row) {
+      var offered = mine.find(function (item) { return item.x === row.x; });
+      row.available = Math.max(0, row.c - (offered ? offered.c : 0));
+      if (!row.unavailable && !row.available) { row.unavailable = 'Already fully offered'; }
+      if (!row.unavailable && !offered && mine.length >= TRADE.mostLines) { row.unavailable = 'Offer is full'; }
+    });
     return {
       open: true,
       sessionId: t.sessionId,
       offerVersion: t.offerVersion,
       them: seenBy(actorId, other(t, actorId)),
+      theirNumber: characterNumber(other(t, actorId)),
       mine: shown(t, meA ? t.offerA : t.offerB),
-      theirs: shown(t, meA ? t.offerB : t.offerA),
+      theirs: shown(t, meA ? t.offerB : t.offerA, true),
       myGold: meA ? t.goldA : t.goldB,
       theirGold: meA ? t.goldB : t.goldA,
       iAgreed: meA ? t.okA : t.okB,
       theyAgreed: meA ? t.okB : t.okA,
-      pack: shown(t, carrying(actorId)),
+      pack: shown(t, pack),
+      history: history(actorId),
+      mostLines: TRADE.mostLines,
+      idleFor: TRADE.idleFor,
+      idleRemaining: Math.max(0, t.at + TRADE.idleFor - Date.now()),
       heldGold: holding(actorId, (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F),
       // A sale out of Skyrim (#1393): the split, and whether this side may
       // press Buy for the company.
@@ -964,12 +1091,16 @@
 
   function refresh(actorId) {
     var t = tradeOf(actorId);
+    var why = t && unavailable(t);
+    if (why) { close(t, why); return; }
     sendView(actorId, t ? view(t, actorId) : { open: false });
   }
 
   function push(t) {
-    refresh(t.a);
-    refresh(t.b);
+    var why = unavailable(t);
+    if (why) { close(t, why); return; }
+    sendView(t.a, view(t, t.a));
+    sendView(t.b, view(t, t.b));
   }
 
   function panelScript() {
@@ -998,19 +1129,24 @@
     for (var i = trades.length - 1; i >= 0; i--) {
       var t = trades[i];
       if (now - t.at > TRADE.idleFor) { close(t, 'The trade timed out.'); continue; }
-      if (!within(t.a, t.b)) { close(t, 'You moved too far apart, so the trade is off.'); continue; }
-      var stillA = false, stillB = false;
-      try {
-        var all = mp.get(0, 'onlinePlayers') || [];
-        for (var k = 0; k < all.length; k++) {
-          if (all[k] === t.a) { stillA = true; }
-          if (all[k] === t.b) { stillB = true; }
-        }
-      } catch (e) { continue; }
-      if (!stillA || !stillB) { close(t, ''); }
+      var why = unavailable(t);
+      if (why) { close(t, why); }
     }
   }
 
+  // The native movement/disconnect updates are not gamemode events. While a
+  // trade is live check their authoritative state promptly, even between
+  // the ordinary two-second idle ticks.
+  function safetyTick() {
+    for (var i = trades.length - 1; i >= 0; i--) {
+      var t = trades[i], why = unavailable(t);
+      if (why) { close(t, why); }
+    }
+  }
+
+  try {
+    mp.makeProperty(HISTORY_PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* already registered */ }
   try {
     mp.makeProperty(TRADE_PROPERTY, {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
@@ -1020,13 +1156,19 @@
 
   if (g.__thornswoodTradeTimer) { try { clearInterval(g.__thornswoodTradeTimer); } catch (e) { } }
   g.__thornswoodTradeTimer = setInterval(guard('tradeTick', tick), TRADE.every);
+  if (g.__thornswoodTradeSafetyTimer) { try { clearInterval(g.__thornswoodTradeSafetyTimer); } catch (e) { tlog('Could not clear the previous trade safety timer', String(e)); } }
+  g.__thornswoodTradeSafetyTimer = setInterval(guard('tradeSafetyTick', safetyTick), 250);
 
   g.__thornswoodTrade = {
     TRADE: TRADE,
     begin: begin, add: add, remove: remove, gold: gold, sale: sale, saleById: saleById,
     confirm: confirm, cancel: cancel, tradeOf: tradeOf,
+    interrupted: function (actorId) {
+      var t = tradeOf(actorId);
+      if (t) { close(t, 'Someone went down, so the trade is off.'); }
+    },
     carrying: carrying, labelOf: labelOf, within: within,
-    view: view, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
+    view: view, history:history, push: push, refresh: refresh, tick: tick, swap: swap, moveById: moveById,
     open: open, trades: trades, describe: describe
   };
 
