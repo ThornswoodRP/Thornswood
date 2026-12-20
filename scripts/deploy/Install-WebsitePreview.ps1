@@ -88,7 +88,7 @@ $response=$null
 Start-ScheduledTask -TaskName $task
 $until=(Get-Date).AddSeconds(30)
 do{
-    try{$response=Invoke-WebRequest -Uri 'http://127.0.0.1:43935/' -Headers @{Host=$origin} -SkipHttpErrorCheck -TimeoutSec 3;if([int]$response.StatusCode -eq 403){break}}catch{}
+    try{$response=Invoke-WebRequest -Uri 'http://127.0.0.1:43935/' -Headers @{Host=$origin} -SkipHttpErrorCheck -TimeoutSec 3;if([int]$response.StatusCode -eq 403){break}}catch{ Write-Verbose ('Preview readiness probe: '+$_.Exception.Message) }
     Start-Sleep -Seconds 1
 }while((Get-Date) -lt $until)
 if(!$response -or [int]$response.StatusCode -ne 403){throw 'Fixture did not answer with the expected anonymous refusal.'}
