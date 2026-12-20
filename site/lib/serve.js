@@ -76,6 +76,7 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
+const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -1219,6 +1220,37 @@ async function handle(req, res) {
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
+  const gameTradeLog = /^(\/dev)?\/api\/staff\/game\/trade-log$/.exec(route);
+  if (gameTradeLog && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey))) return sendJson(res,401,{error:'no'});
+    let o;
+    try { o = await bodyObject(req, 4096); }
+    catch (e) { passBodyFailure(e); return sendJson(res,400,{error:'bad json'}); }
+    const srv = gameTradeLog[1] ? 'dev' : 'main';
+    const pid = Number(o.byProfileId), id = accountOf(pid);
+    const row = jsonFile(LINKED,{})[id];
+    const realm = srv === 'dev' ? row?.dev : row;
+    if (!Number.isSafeInteger(pid) || !id || !Array.isArray(realm?.chars) ||
+        !realm.chars.some(c=>c && Number(c.id)===pid && Number(c.slot)>0) || characterBar(pid,Date.now())) {
+      return sendJson(res,403,{error:'No eligible staff character on this realm.'});
+    }
+    const w = await standing(id), now = Date.now();
+    if (w.lookupFailed) return sendJson(res,503,{error:'Could not confirm staff role.'});
+    if ((srv==='dev' && !w.devBuild) || !staffPolicy.allowed(srv,w,'trade',now,'admin')) return sendJson(res,403,{error:'Trade log permission required.'});
+    const limit = o.limit == null ? 40 : o.limit;
+    const days = o.days == null ? 90 : o.days;
+    const kind = o.kind == null ? '' : o.kind;
+    if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || ![1,7,30,90].includes(days) ||
+        !['','trade','sale','take','drop','put','takeback'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
+        (o.flagged!=null && typeof o.flagged!=='boolean')) return sendJson(res,400,{error:'Invalid ledger filters.'});
+    for (const [key, at] of staffLedgerReads) if(now-at>=1000) staffLedgerReads.delete(key);
+    const readKey = srv+':'+id;
+    if (staffLedgerReads.has(readKey) || staffLedgerReads.size>=1000) return sendJson(res,429,{error:'Wait a moment before searching again.'});
+    staffLedgerReads.set(readKey,now);
+    const q = String(o.q||'').trim().slice(0,64).replace(/^#(?=\d+$)/,'');
+    const found=searchLedger(q,srv,o.flagged===true,now,{days,kind,limit});
+    return sendJson(res,200,{ok:true,keepDays:found.keepDays,rows:found.rows.slice(0,limit),more:found.more||found.rows.length>limit});
+  }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {
     if(!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey)))return sendJson(res,401,{error:'no'});
