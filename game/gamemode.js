@@ -29376,7 +29376,8 @@ module.exports = {
     if (trip && (!trip.board || typeof trip.board.cell!=='string' || !Array.isArray(trip.board.pos) ||
         trip.board.pos.length!==3 || trip.board.pos.some(function(v){return !Number.isFinite(v);}) ||
         typeof trip.from!=='string' || typeof trip.to!=='string' ||
-        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000))
+        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000 ||
+        (trip.deckMarker!=null && (typeof trip.deckMarker!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trip.deckMarker)))))
       return { why:'The journey is invalid. Nothing was taken.' };
     return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
                        { hold: key, n: n, reason: String(reason || ''), split: split, reaches: reaches, trip: trip, driver: driver });
@@ -29389,7 +29390,23 @@ module.exports = {
       plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
       return '';
     }
-    if (row.data.trip) rideJourneys[String(row.human.profileId)] = Object.assign({}, row.data.trip, { at: Date.now(), life: row.human.life, desc: row.human.desc });
+    if (row.data.trip) {
+      var request=row.data.trip, now=Date.now(), at=now, marker=request.deckMarker, slot=0;
+      // Independently paid fares join the same upcoming route departure.
+      // This happens at durable settlement, so a retry cannot add a rider
+      // twice or give an occupied seat to somebody else.
+      if(marker&&Number.isInteger(request.deckCapacity)&&request.deckCapacity>0){
+        var reserve=Object.values(rideJourneys).filter(t=>t.from===request.from&&t.to===request.to&&
+          t.deckMarker&&t.at>now&&t.durationMs===request.durationMs);
+        var group=reserve.find(t=>reserve.filter(r=>r.deckMarker===t.deckMarker).length<request.deckCapacity);
+        if(group){
+          at=group.at;marker=group.deckMarker;
+          var occupied=reserve.filter(t=>t.deckMarker===marker).map(t=>t.deckSlot);
+          while(occupied.indexOf(slot)>=0)slot++;
+        }else at=now+5000;
+      }
+      rideJourneys[String(row.human.profileId)]=Object.assign({},request,{at:at,deckMarker:marker,deckSlot:slot,life:row.human.life,desc:row.human.desc});
+    }
     var split = row.data.split;
     if (split) {
       var deleted=Math.floor(n*split[0]/100), leaving=Math.floor(n*split[1]/100);
@@ -35869,6 +35886,14 @@ module.exports = {
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
+    boardRideJourney: function(pid,trip) {
+      var key=String(pid),current=rideJourneys[key];
+      if(!current||current.at!==trip.at||current.desc!==trip.desc||current.deckMarker!==trip.deckMarker)return false;
+      if(current.deckBoarded)return true;
+      current.deckBoarded=true;
+      if(save(true))return true;
+      delete current.deckBoarded;return false;
+    },
     finishRideJourney: function(pid,trip) {
       var key=String(pid), current=rideJourneys[key];
       if (!current || current.at!==trip.at || current.desc!==trip.desc) return false;
@@ -37123,6 +37148,225 @@ module.exports = {
     return { line: '', identity: identity };
   }
 
+  // Authored water routes from Skyrim/Dragonborn exterior CELL water and
+  // LAND heightfields (VHGT signed deltas, 128-unit samples). Heights are
+  // in Skyrim units; route nodes are the centres of 128/256-unit water
+  // tiles, with a surrounding tile of shallow/deep clearance (8/90 units).
+  // The small and large boats use separate measured asset footprints.
+  // Existing CFTO driver locations remain the boarding/arrival authority.
+  var FERRY_ROUTES = {
+    "coast:solitudelighthouse>coast:solitude": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-45504,125376,-14015],[-40768,120384,-14015],[-40768,119488,-14015],[-40896,118208,-14015],[-42560,114624,-14015],[-62528,94784,-14015],[-63424,94400,-14015]]},
+    "coast:solitudelighthouse>coast:dragonbridge": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-45504,125376,-14015],[-40768,120384,-14015],[-40768,119488,-14015],[-40896,118208,-14015],[-42560,114624,-14015],[-45504,113472,-14015],[-64576,95296,-14015],[-72256,90816,-14015],[-75968,87872,-14015],[-76608,87488,-14015],[-82624,87488,-14015],[-83648,86720,-14015],[-89152,85440,-14015],[-92608,85312,-14015],[-94272,84288,-14015],[-96192,82624,-14015],[-98496,80576,-14015],[-98880,79680,-14015]]},
+    "coast:solitudelighthouse>coast:dawnstar": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-47424,126400,-14015],[-11328,128320,-14015],[-10432,127680,-14015],[-4416,123712,-14015],[-3776,123712,-14015],[28992,119744,-14015],[29120,119360,-14015],[28608,112832,-14015],[28224,112320,-14015],[28224,111552,-14015],[28480,110144,-14015],[28992,108352,-14015],[29760,107328,-14015],[31296,105920,-14015]]},
+    "coast:solitudelighthouse>coast:winterhold": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-47424,126400,-14015],[-10944,128320,-14015],[73408,126528,-14015],[92480,114752,-14015],[97216,113856,-14015],[99136,113728,-14015],[102080,113472,-14015]]},
+    "coast:solitudelighthouse>coast:frostflowlighthouse": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-47424,126400,-14015],[-10944,128320,-14015],[28992,119744,-14015],[33472,118080,-14015],[37568,117440,-14015],[38336,117184,-14015],[42688,112960,-14015],[43968,112960,-14015],[44608,112576,-14015],[46528,112576,-14015],[48704,111680,-14015],[51648,109632,-14015],[52544,109120,-14015],[56512,103104,-14015]]},
+    "coast:solitude>coast:dragonbridge": {"world":"3c:Skyrim.esm","deck":"small","points":[[-63424,94400,-14015],[-80064,85696,-14015],[-92608,85312,-14015],[-94272,84288,-14015],[-96192,82624,-14015],[-98496,80576,-14015],[-98880,79680,-14015]]},
+    "coast:solitude>coast:dawnstar": {"world":"3c:Skyrim.esm","deck":"small","points":[[-63424,94400,-14015],[-47552,105664,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[-11328,128320,-14015],[-10432,127680,-14015],[-4416,123712,-14015],[-3776,123712,-14015],[28992,119744,-14015],[29120,119360,-14015],[28608,112832,-14015],[28224,112320,-14015],[28224,111552,-14015],[28480,110144,-14015],[28992,108352,-14015],[29760,107328,-14015],[31296,105920,-14015]]},
+    "coast:solitude>coast:winterhold": {"world":"3c:Skyrim.esm","deck":"small","points":[[-63424,94400,-14015],[-47552,105664,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[73408,126528,-14015],[92480,114752,-14015],[97216,113856,-14015],[99136,113728,-14015],[102080,113472,-14015]]},
+    "coast:solitude>coast:frostflowlighthouse": {"world":"3c:Skyrim.esm","deck":"small","points":[[-63424,94400,-14015],[-47552,105664,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[4544,126784,-14015],[28992,119744,-14015],[33472,118080,-14015],[37568,117440,-14015],[38336,117184,-14015],[42688,112960,-14015],[43968,112960,-14015],[44608,112576,-14015],[46528,112576,-14015],[48704,111680,-14015],[51648,109632,-14015],[52544,109120,-14015],[56512,103104,-14015]]},
+    "coast:dragonbridge>coast:dawnstar": {"world":"3c:Skyrim.esm","deck":"small","points":[[-98880,79680,-14015],[-97344,81728,-14015],[-94016,84544,-14015],[-92480,85312,-14015],[-82240,87488,-14015],[-71488,87488,-14015],[-69952,88768,-14015],[-68160,89792,-14015],[-64064,91712,-14015],[-63040,91968,-14015],[-51904,102592,-14015],[-50496,103104,-14015],[-49088,103360,-14015],[-45888,105280,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[-11328,128320,-14015],[-10432,127680,-14015],[-4416,123712,-14015],[-3776,123712,-14015],[28992,119744,-14015],[29120,119360,-14015],[28608,112832,-14015],[28224,112320,-14015],[28224,111552,-14015],[28480,110144,-14015],[28992,108352,-14015],[29760,107328,-14015],[31296,105920,-14015]]},
+    "coast:dragonbridge>coast:winterhold": {"world":"3c:Skyrim.esm","deck":"small","points":[[-98880,79680,-14015],[-97344,81728,-14015],[-94016,84544,-14015],[-92480,85312,-14015],[-82240,87488,-14015],[-71488,87488,-14015],[-69952,88768,-14015],[-68160,89792,-14015],[-64064,91712,-14015],[-63040,91968,-14015],[-51904,102592,-14015],[-50496,103104,-14015],[-49088,103360,-14015],[-45888,105280,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[73408,126528,-14015],[92480,114752,-14015],[97216,113856,-14015],[99136,113728,-14015],[102080,113472,-14015]]},
+    "coast:dragonbridge>coast:frostflowlighthouse": {"world":"3c:Skyrim.esm","deck":"small","points":[[-98880,79680,-14015],[-97344,81728,-14015],[-94016,84544,-14015],[-92480,85312,-14015],[-82240,87488,-14015],[-71488,87488,-14015],[-69952,88768,-14015],[-68160,89792,-14015],[-64064,91712,-14015],[-63040,91968,-14015],[-51904,102592,-14015],[-50496,103104,-14015],[-49088,103360,-14015],[-45888,105280,-14015],[-43200,107584,-14015],[-41792,108480,-14015],[-19776,126016,-14015],[-13248,127680,-14015],[-12096,128320,-14015],[4544,126784,-14015],[28992,119744,-14015],[33472,118080,-14015],[37568,117440,-14015],[38336,117184,-14015],[42688,112960,-14015],[43968,112960,-14015],[44608,112576,-14015],[46528,112576,-14015],[48704,111680,-14015],[51648,109632,-14015],[52544,109120,-14015],[56512,103104,-14015]]},
+    "coast:dawnstar>coast:winterhold": {"world":"3c:Skyrim.esm","deck":"small","points":[[31296,105920,-14015],[29248,107968,-14015],[28864,108736,-14015],[28480,110528,-14015],[28224,111936,-14015],[28352,112832,-14015],[29376,115264,-14015],[32064,118080,-14015],[34624,118848,-14015],[52672,126784,-14015],[53568,126912,-14015],[86464,120640,-14015],[92480,114752,-14015],[97216,113856,-14015],[99136,113728,-14015],[102080,113472,-14015]]},
+    "coast:dawnstar>coast:frostflowlighthouse": {"world":"3c:Skyrim.esm","deck":"small","points":[[31296,105920,-14015],[29248,107968,-14015],[28864,108736,-14015],[28480,110528,-14015],[28224,111936,-14015],[28352,112832,-14015],[29376,115264,-14015],[32064,118080,-14015],[32448,118208,-14015],[33344,118208,-14015],[37568,117440,-14015],[38336,117184,-14015],[42688,112960,-14015],[43968,112960,-14015],[44608,112576,-14015],[46528,112576,-14015],[48704,111680,-14015],[51648,109632,-14015],[52544,109120,-14015],[56512,103104,-14015]]},
+    "coast:winterhold>coast:frostflowlighthouse": {"world":"3c:Skyrim.esm","deck":"small","points":[[102080,113472,-14015],[91712,114240,-14015],[71104,118336,-14015],[70592,118336,-14015],[65600,110784,-14015],[64448,108480,-14015],[63168,107840,-14015],[61632,106560,-14015],[57152,105792,-14015],[56896,105280,-14015],[56512,103104,-14015]]},
+    "maiden:windhelm>maiden:windhelm:sea": {"world":"3c:Skyrim.esm","deck":"small","points":[[141248,34112,-14015],[143936,37184,-14015],[144064,38208,-14015]]},
+    "honrich:riften>honrich:heartwoodmill": {"world":"3c:Skyrim.esm","deck":"small","points":[[167232,-96448,10609],[157248,-92480,10609],[154560,-92608,10609],[146752,-96320,10609],[137536,-96832,10609],[134592,-95808,10609]]},
+    "honrich:riften>honrich:honeyside": {"world":"3c:Skyrim.esm","deck":"small","points":[[167232,-96448,10609],[171200,-93248,10609]]},
+    "honrich:heartwoodmill>honrich:honeyside": {"world":"3c:Skyrim.esm","deck":"small","points":[[134592,-95808,10609],[138048,-96832,10609],[147520,-96320,10609],[152128,-94400,10609],[154304,-93376,10609],[156352,-92480,10609],[162880,-92864,10609],[163264,-93120,10609],[168256,-93504,10609],[171200,-93248,10609]]},
+    "ilinalta:brittleshinpass>ilinalta:guardianstones": {"world":"3c:Skyrim.esm","deck":"small","points":[[-19392,-53952,585],[-19136,-56000,585],[-18368,-56640,585],[-11200,-58048,585],[-5952,-58432,585],[-3648,-59072,585],[-3136,-59328,585],[-448,-59968,585]]},
+    "ilinalta:brittleshinpass>ilinalta:halfmoonmill": {"world":"3c:Skyrim.esm","deck":"small","points":[[-19392,-53952,585],[-29120,-54208,585],[-34240,-54592,585],[-40512,-56256,585],[-41152,-56896,585],[-41152,-57024,585]]},
+    "ilinalta:brittleshinpass>ilinalta:ilinaltasdeep": {"world":"3c:Skyrim.esm","deck":"small","points":[[-19392,-53952,585],[-27584,-54208,585],[-31552,-49344,585],[-31552,-48960,585]]},
+    "ilinalta:guardianstones>ilinalta:halfmoonmill": {"world":"3c:Skyrim.esm","deck":"small","points":[[-448,-59968,585],[-4288,-59072,585],[-4928,-58688,585],[-6464,-58432,585],[-37056,-57920,585],[-38208,-56896,585],[-39232,-56384,585],[-40128,-56256,585],[-40512,-56256,585],[-41152,-56896,585],[-41152,-57024,585]]},
+    "ilinalta:guardianstones>ilinalta:ilinaltasdeep": {"world":"3c:Skyrim.esm","deck":"small","points":[[-448,-59968,585],[-4288,-59072,585],[-4928,-58688,585],[-6464,-58432,585],[-11712,-58048,585],[-18496,-56640,585],[-26944,-54208,585],[-27584,-54208,585],[-31552,-49344,585],[-31552,-48960,585]]},
+    "ilinalta:halfmoonmill>ilinalta:ilinaltasdeep": {"world":"3c:Skyrim.esm","deck":"small","points":[[-41152,-57024,585],[-40128,-55744,585],[-31552,-48960,585]]},
+    "solstheim:ravenrock>solstheim:telmithryn": {"world":"800:Dragonborn.esm","deck":"large","points":[[28288,34432,151],[27264,31104,151],[27264,28288,151],[29056,23680,151],[33408,14720,151],[35456,10368,151],[38784,10368,151],[64128,16000,151],[71808,19584,151]]},
+    "solstheim:ravenrock>solstheim:skaalvillage": {"world":"800:Dragonborn.esm","deck":"large","points":[[28288,34432,151],[27264,31104,151],[27264,28288,151],[29056,23680,151],[33408,14720,151],[35456,10368,151],[37504,10368,151],[43904,11648,151],[46208,11904,151],[57728,16256,151],[65152,18048,151],[75648,18560,151],[77696,18816,151],[80256,20352,151],[81024,21376,151],[81280,23168,151],[81792,41088,151],[84096,43648,151],[84352,44928,151],[85120,47232,151],[87680,51584,151],[87424,56192,151],[81024,70784,151],[80768,70784,151]]},
+    "solstheim:ravenrock>solstheim:bujoldsretreat": {"world":"800:Dragonborn.esm","deck":"large","points":[[28288,34432,151],[27264,31104,151],[27264,28288,151],[29056,23680,151],[33408,14720,151],[35456,10368,151],[37504,10368,151],[43904,11648,151],[46208,11904,151],[57728,16256,151],[65152,18048,151],[75648,18560,151],[77696,18816,151],[80256,20352,151],[81024,21376,151],[81280,23168,151],[81792,41088,151],[84096,43648,151],[84352,44928,151],[85120,47232,151],[87680,51584,151],[87680,53888,151],[83328,59008,151]]},
+    "solstheim:ravenrock>solstheim:northshorelanding": {"world":"800:Dragonborn.esm","deck":"large","points":[[28288,34432,151],[27264,31104,151],[25984,25728,151],[25216,25216,151],[24192,25216,151],[22144,26496,151],[19584,28288,151],[18816,30848,151],[15232,60800,151],[14976,63616,151],[15488,85888,151],[18816,92032,151],[20608,92288,151]]},
+    "solstheim:telmithryn>solstheim:skaalvillage": {"world":"800:Dragonborn.esm","deck":"large","points":[[71808,19584,151],[72064,18560,151],[75648,18560,151],[77696,18816,151],[80256,20352,151],[81024,21376,151],[81280,23168,151],[87424,38016,151],[87680,55680,151],[81024,70784,151],[80768,70784,151]]},
+    "solstheim:telmithryn>solstheim:bujoldsretreat": {"world":"800:Dragonborn.esm","deck":"large","points":[[71808,19584,151],[72064,18560,151],[75648,18560,151],[77696,18816,151],[80256,20352,151],[81024,21376,151],[81280,23168,151],[87424,38016,151],[87680,53888,151],[83328,59008,151]]},
+    "solstheim:telmithryn>solstheim:northshorelanding": {"world":"800:Dragonborn.esm","deck":"large","points":[[71808,19584,151],[63360,17792,151],[56960,16000,151],[45696,11904,151],[36736,10368,151],[35456,10368,151],[24960,21888,151],[19584,28544,151],[18816,30848,151],[18048,40064,151],[15488,58496,151],[14976,63360,151],[15488,85888,151],[18816,92032,151],[20608,92288,151]]},
+    "solstheim:skaalvillage>solstheim:bujoldsretreat": {"world":"800:Dragonborn.esm","deck":"large","points":[[80768,70784,151],[81280,70272,151],[81792,65152,151],[83584,61824,151],[83584,59520,151],[83328,59008,151]]},
+    "solstheim:skaalvillage>solstheim:northshorelanding": {"world":"800:Dragonborn.esm","deck":"large","points":[[80768,70784,151],[80000,87680,151],[79488,88960,151],[77952,90496,151],[70272,94592,151],[67200,95872,151],[28800,96128,151],[25216,95616,151],[20864,92800,151],[20608,92288,151]]},
+    "maiden:ravenrock>maiden:ravenrock:sea": {"world":"800:Dragonborn.esm","deck":"large","points":[[29056,33152,151],[27264,31360,151],[27264,26752,151],[28800,24448,151],[29056,22912,151]]},
+    "solstheim:bujoldsretreat>solstheim:northshorelanding": {"world":"800:Dragonborn.esm","deck":"large","points":[[83328,59008,151],[83584,61312,151],[83584,62080,151],[82048,70272,151],[80000,86912,151],[79744,88704,151],[77952,90496,151],[70272,94592,151],[67968,95616,151],[28800,96128,151],[25216,95616,151],[20864,92800,151],[20608,92288,151]]},
+    "coast:solitudelighthouse>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-48576,126784,-14015],[-47424,126400,-14015],[-47040,126400,-14015],[-46272,126656,-14015],[-44608,126784,-14015]]},
+    "coast:solitude>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-63424,94400,-14015],[-63424,98368,-14015]]},
+    "coast:dragonbridge>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-98880,79680,-14015],[-97856,82624,-14015],[-96960,83136,-14015]]},
+    "coast:morthal>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-37056,65856,-14015],[-36416,66880,-14015],[-36672,69184,-14015],[-37056,69184,-14015],[-38976,69312,-14015]]},
+    "coast:dawnstar>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[31296,105920,-14015],[29248,107968,-14015],[28096,108224,-14015]]},
+    "coast:winterhold>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[102080,113472,-14015],[98112,113472,-14015]]},
+    "coast:windhelm>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[140224,33984,-14015],[143680,35904,-14015]]},
+    "maiden:windhelm>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[141248,34112,-14015],[144704,36032,-14015]]},
+    "coast:frostflowlighthouse>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[56512,103104,-14015],[56512,107072,-14015]]},
+    "honrich:riften>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[167232,-96448,10609],[167232,-100416,10609]]},
+    "honrich:heartwoodmill>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[134592,-95808,10609],[134720,-95680,10609],[134592,-91840,10609]]},
+    "honrich:ivarstead>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[77504,-68672,10609],[80960,-66752,10609]]},
+    "honrich:honeyside>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[171200,-93248,10609],[171200,-97216,10609]]},
+    "ilinalta:brittleshinpass>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-19392,-53952,585],[-19392,-57920,585]]},
+    "ilinalta:guardianstones>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-448,-59968,585],[-4416,-59968,585]]},
+    "ilinalta:halfmoonmill>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-41152,-57024,585],[-41152,-53056,585]]},
+    "ilinalta:ilinaltasdeep>local": {"world":"3c:Skyrim.esm","deck":"small","points":[[-31552,-48960,585],[-31552,-52928,585]]},
+    "solstheim:ravenrock>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[28352,34624,241],[26432,31168,241]]},
+    "solstheim:telmithryn>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[72000,20160,241],[72000,16192,241]]},
+    "solstheim:skaalvillage>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[79936,70848,241],[80064,71488,241],[80192,71872,241],[79936,74816,241]]},
+    "maiden:ravenrock>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[28992,33088,241],[27712,31168,241],[27072,29632,241]]},
+    "solstheim:bujoldsretreat>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[82624,59072,241],[86592,59072,241]]},
+    "solstheim:northshorelanding>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[21056,91968,241],[21056,95936,241]]}
+  };
+  var FERRY_DECKS = {
+    small:{base:'50368:Skyrim.esm',capacity:4,min:[-72,-260,8],max:[72,260,180],board:[[-35,-120,56],[35,-40,56],[-35,40,56],[35,120,56]]},
+    large:{base:'97ed4:Skyrim.esm',capacity:12,min:[-245,-780,135],max:[245,780,400],board:[[-100,-300,164],[100,-300,164],[-100,-200,164],[100,-200,164],[-100,-100,164],[100,-100,164],[-100,100,164],[100,100,164],[-100,200,164],[100,200,164],[-100,300,164],[100,300,164]]}
+  };
+
+  function routeLeg(from, to) {
+    var direct=FERRY_ROUTES[from+'>'+to];
+    if(direct)return direct;
+    var back=FERRY_ROUTES[to+'>'+from];
+    return back?{world:back.world,deck:back.deck,points:back.points.slice().reverse()}:null;
+  }
+  function ferryPlan(from,to) {
+    if(!from||!to||from.line!==to.line||from.line==='carriage')return null;
+    var direct=routeLeg(from.key,to.key);
+    if(direct)return [{route:direct,share:1}];
+    // Separate engine worldspaces cannot share one exterior reference.
+    // Sail away from both docks with a ship interior during the crossing.
+    if(from.line==='maiden'){
+      var departure=routeLeg(from.key,from.key+':sea'),arrival=routeLeg(to.key+':sea',to.key);
+      if(departure&&arrival)return [{route:departure,share:.25},{route:null,share:.75},{route:arrival,share:1}];
+    }
+    // CFTO connects a few settlements across disconnected waters. Sail on
+    // both measured stretches with a cabin between; never sail over land.
+    var local=routeLeg(from.key,'local'),end=routeLeg('local',to.key);
+    if(local&&end)return [{route:local,share:.25},{route:null,share:.75},{route:end,share:1}];
+    return null;
+  }
+  function ferryPose(route,fraction) {
+    var points=route.points,lengths=[],length=0;
+    for(var i=1;i<points.length;i++){ var d=apart(points[i],points[i-1]);lengths.push(d);length+=d; }
+    var remaining=length*Math.max(0,Math.min(1,fraction));
+    for(var i=0;i<lengths.length;i++){
+      if(remaining<=lengths[i]||i===lengths.length-1){
+        var a=points[i],b=points[i+1],t=Math.min(1,remaining/lengths[i]);
+        return {pos:a.map((v,j)=>v+(b[j]-v)*t),yaw:(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360};
+      }
+      remaining-=lengths[i];
+    }
+    return null;
+  }
+  function routeDistance(route,position) {
+    var best=Infinity;
+    for(var i=1;i<route.points.length;i++){
+      var a=route.points[i-1],b=route.points[i],d=b.map((v,j)=>v-a[j]);
+      var sum=d.reduce((n,v,j)=>n+v*v,0);
+      var t=Math.max(0,Math.min(1,d.reduce((n,v,j)=>n+v*(position[j]-a[j]),0)/sum));
+      best=Math.min(best,apart(position,a.map((v,j)=>v+t*d[j])));
+    }
+    return best;
+  }
+  function ferrySeat(pose,deck,slot) {
+    var r=pose.yaw*Math.PI/180,local=deck.board[slot%deck.capacity];
+    return [pose.pos[0]+local[0]*Math.cos(r)+local[1]*Math.sin(r),pose.pos[1]-local[0]*Math.sin(r)+local[1]*Math.cos(r),pose.pos[2]+local[2]];
+  }
+  function exteriorReady(plan) {
+    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>typeof mp[k]==='function'))return false;
+    return plan.every(function(leg){
+      if(!leg.route)return true;
+      if(!Array.isArray(leg.route.points)||leg.route.points.length<2||leg.route.points.some((p,i)=>i&&apart(p,leg.route.points[i-1])<1))return false;
+      var base=mp.getIdFromDesc(FERRY_DECKS[leg.route.deck].base);
+      return !!(base&&mp.canPlaceFerryDeck(base));
+    });
+  }
+  function deckMarker(trip,index) {
+    var marker=trip.deckMarker;
+    return marker.slice(0,-2)+('0'+index.toString(16)).slice(-2);
+  }
+  var liveDecks = g.__thornswoodLiveFerryDecks || (g.__thornswoodLiveFerryDecks = new Map());
+  function retireVoyage(marker) {
+    var active=liveDecks.get(marker);
+    if(!active)return;
+    mp.retireFerryDeck(active.deckId,deckMarker(active.trip,active.index));
+    liveDecks.delete(marker);
+  }
+  function ensureDeck(trip,leg,index,pose) {
+    var marker=trip.deckMarker,active=liveDecks.get(marker);
+    if(active&&active.index!==index){retireVoyage(marker);active=null;}
+    if(active){var old=placeOf(active.deckId);if(!old||apart(old.pos,pose.pos)>1024){retireVoyage(marker);active=null;}}
+    if(active)return active;
+    // Restart recovery discards any stale persisted deck in this same
+    // ticket family before recreating a vessel at its authoritative pose.
+    if(typeof mp.cleanupFerryDecks==='function')mp.cleanupFerryDecks(marker.slice(0,-2));
+    var route=leg.route,deck=FERRY_DECKS[route.deck];
+    var id=mp.placeFerryDeck(mp.getIdFromDesc(deck.base),deckMarker(trip,index),route.world,pose.pos,pose.yaw);
+    if(!id)throw Error('ferry deck placement failed');
+    mp.set(id,'isDisabled',false);
+    active={trip:trip,index:index,deckId:id,riders:new Map()};liveDecks.set(marker,active);return active;
+  }
+  function finishExterior(person,note) {
+    if(g.__thornswoodProperty.finishRideJourney(person.pid,person.trip)){
+      if(!note){try{mp.set(person.id,'thornswoodLastRide',person.from.key);}catch(e){plog('could not remember last ferry:',e);}}
+      show(person.id,{open:false,voyageEnded:true,note:note||''});
+    }
+  }
+  function tickExteriorGroups(groups) {
+    var keep=new Set();
+    groups.forEach(function(people,marker){
+      try {
+        var first=people[0],trip=first.trip,from=first.from,to=first.to,plan=ferryPlan(from,to),now=Date.now();
+        if(!exteriorReady(plan)){
+          people.forEach(function(p){if(!p.trip.deckBoarded&&!p.atDeparture&&!p.atDestination){finishExterior(p,'You left the ferry departure.');return;}if(p.due<=0){if(!p.atDestination)moveTo(p.id,to);finishExterior(p);}else if(p.cabin&&!inCabin(p.where,p.cabin))moveTo(p.id,p.cabin);});
+          return;
+        }
+        var fraction=Math.max(0,Math.min(1,(now-trip.at)/trip.durationMs));
+        if(fraction>=1){
+          people.forEach(function(p){
+            if(!p.trip.deckBoarded&&!p.atDeparture&&!p.atDestination){finishExterior(p,'You left the ferry departure.');return;}
+            if(!p.atDestination)moveTo(p.id,to);finishExterior(p);
+          });return;
+        }
+        var index=plan.findIndex(leg=>fraction<=leg.share),leg=plan[index],previous=index?plan[index-1].share:0;
+        var ready=people.filter(function(p){
+          if(p.trip.deckBoarded||p.atDeparture)return true;
+          finishExterior(p,'You left the ferry departure.');return false;
+        });
+        if(!ready.length)return;
+        if(!leg.route){
+          ready.forEach(function(p){if(!p.cabin)throw Error('ferry cabin unavailable');if(!inCabin(p.where,p.cabin))moveTo(p.id,p.cabin);});return;
+        }
+        var deck=FERRY_DECKS[leg.route.deck],pose=ferryPose(leg.route,(fraction-previous)/(leg.share-previous));
+        if(!pose)return;
+        var active=ensureDeck(trip,leg,index,pose),carried=[],board=[];
+        keep.add(marker);
+        ready.forEach(function(p){
+          var runtime=mp.getActorRuntimeIdentity(p.id),known=active.riders.get(p.pid);
+          if(known===runtime){carried.push({actorId:p.id,runtimeIdentity:runtime});return;}
+          if(p.trip.deckBoarded&&!p.atDeparture&&!inCabin(p.where,p.cabin)){
+            var oldDistance=p.where?Math.min.apply(null,plan.filter(l=>l.route&&l.route.world===p.where.cell).map(l=>routeDistance(l.route,p.where.pos))):Infinity;
+            if(oldDistance>4096){finishExterior(p,'You left the ferry.');return;}
+          }
+          if(!p.trip.deckBoarded&&typeof g.__thornswoodProperty.boardRideJourney==='function'&&!g.__thornswoodProperty.boardRideJourney(p.pid,p.trip))return;
+          board.push({person:p,runtime:runtime});
+        });
+        // Exactly one boat movement per sailing, all ticketed riders already
+        // aboard passed to the native carrier together.
+        var moved=mp.carryFerryPassengers(active.deckId,deckMarker(trip,index),pose.pos,pose.yaw,deck.min,deck.max,carried);
+        ready.forEach(function(p){
+          if(active.riders.has(p.pid)&&carried.some(c=>c.actorId===p.id)&&moved.indexOf(p.id)<0){active.riders.delete(p.pid);finishExterior(p,'You left the ferry.');}
+        });
+        board.forEach(function(entry){
+          var p=entry.person,slot=Number.isInteger(p.trip.deckSlot)?p.trip.deckSlot:0;
+          moveTo(p.id,{world:leg.route.world,pos:ferrySeat(pose,deck,slot),rot:pose.yaw});active.riders.set(p.pid,entry.runtime);
+        });
+        active.riders.forEach(function(_,pid){if(!ready.some(p=>p.pid===pid))active.riders.delete(pid);});
+        if(!active.riders.size&&!board.length)keep.delete(marker);
+      }catch(e){plog('ferry sailing could not advance:',e);}
+    });
+    liveDecks.forEach(function(_,marker){if(!keep.has(marker)){try{retireVoyage(marker);}catch(e){plog('ferry deck cleanup:',e);}}});
+  }
+  try{mp.makeProperty('thornswoodFerryDeckMarker',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});}
+  catch(e){plog('ferry deck identity property:',e);}
+
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
   var FERRY_CABINS = {coast:'29000:Thornswood-Content.esp',honrich:'29001:Thornswood-Content.esp',
     ilinalta:'29002:Thornswood-Content.esp',solstheim:'29003:Thornswood-Content.esp',maiden:'29004:Thornswood-Content.esp'};
@@ -37165,9 +37409,12 @@ module.exports = {
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
       var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
+      var plan=ferry?ferryPlan(from,to):null;
+      var deckMarker=ferry&&exteriorReady(plan)?require('crypto').randomUUID().slice(0,-2)+'00':null;
+      var deckCapacity=deckMarker?Math.min.apply(null,plan.filter(l=>l.route).map(l=>FERRY_DECKS[l.route.deck].capacity)):null;
       if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,deckMarker:deckMarker,deckCapacity:deckCapacity,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -37263,7 +37510,7 @@ module.exports = {
   function voyageTick() {
     var prop=g.__thornswoodProperty;
     if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
-    var online=mp.get(0,ONLINE_LIST) || [], current = {};
+    var online=mp.get(0,ONLINE_LIST) || [], current = {}, groups=new Map();
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
@@ -37295,7 +37542,14 @@ module.exports = {
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
-          if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
+          if (state.isDead) {if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true});}
+          return;
+        }
+        if(trip.kind==='ferry'&&typeof trip.deckMarker==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trip.deckMarker)){
+          var group=groups.get(trip.deckMarker)||[];
+          if(group.length&&(group[0].trip.at!==trip.at||group[0].from.key!==from.key||group[0].to.key!==to.key))throw Error('ferry ticket marker reused on another sailing');
+          group.push({id:id,pid:pid,trip:trip,from:from,to:to,cabin:cabin,where:where,atDeparture:atDeparture,atDestination:atDestination,due:due});groups.set(trip.deckMarker,group);
+          if(due>0&&voyageShown[id]!==trip.at)show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
           return;
         }
         if(!aboard&&!atDestination&&!atDeparture){
@@ -37319,11 +37573,12 @@ module.exports = {
         if (voyageShown[id]!==trip.at) show(id,{open:false,voyage:{to:to.name,dueMs:due,kind:trip.kind,totalMs:trip.durationMs}});
       } catch(e) { plog('ferry crossing could not advance:',e); }
     });
+    tickExteriorGroups(groups);
     voyageShown=current;
   }
   if (typeof setInterval==='function') {
     if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
-    g.__thornswoodVoyages=setInterval(voyageTick,1000);
+    g.__thornswoodVoyages=setInterval(voyageTick,500);
   }
 
   g.__thornswoodCarriages = {
@@ -37332,7 +37587,7 @@ module.exports = {
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, activate: activate, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
+    ferryPlan:ferryPlan,ferryPose:ferryPose,stopHere: stopHere, pressDriver: pressDriver, activate: activate, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();
