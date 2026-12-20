@@ -1197,6 +1197,67 @@ foreach ($scan in @(1,23,36)) {
     yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
   }
 
+  // A coach driver's seat (#8934): what the game says the actor nearest the
+  // spot the server seats him at is doing, and what an actor reference itself
+  // is doing.
+  {
+    const asked = [];
+    const actor = function (id, x, y, z, o) {
+      return {
+        getFormID: function () { return id; }, getBaseObject: function () { return { getFormID: function () { return 0x1234; }, getName: function () { return 'Bjorlam'; } }; },
+        getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return z; },
+        getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return 188; },
+        isDisabled: function () { return false; }, getOpenState: function () { return 0; }, is3DLoaded: function () { return true; },
+        isDeleted: function () { return false; }, isLocked: function () { return false; }, getScale: function () { return 1; },
+        getParentCell: function () { return cell; },
+        isActor: true,
+        getSitState: function () { return o.sit; },
+        getFurnitureReference: function () { return o.furniture ? { getFormID: function () { return o.furniture; } } : null; },
+        getCurrentPackage: function () { if (o.packageThrows) { throw new Error('no package'); } return { getFormID: function () { return 0x72a09; } }; },
+        getLinkedRef: function (k) { asked.push(k); return o.linked ? { getFormID: function () { return o.linked; } } : null; },
+        isAIEnabled: function () { return true; }
+      };
+    };
+    const seat = gate(0xbbf6a, 17740, -12438, { heading: 188 });
+    const standing = actor(0xff001234, 17741, -12437, 232, { sit: 0, furniture: 0, linked: 0, packageThrows: true });
+    const placed = actor(0xbbf6d, 17528, -12396, -4753, { sit: 3, furniture: 0xbbf6a, linked: 0xbbf6a });
+    const g = game({ steps: [{ do: 'refs', refs: ['bbf6a:CFTO.esp', 'bbf6d:CFTO.esp'], near: 96, up: 132, label: 'seat' }, { do: 'end' }] });
+    const refs = { 'bbf6a:CFTO.esp': seat, 'bbf6d:CFTO.esp': placed };
+    const closest = [];
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.Game.findClosestActor = function (x, y, z, r) { closest.push([x, y, z, r]); return closest.length === 1 ? standing : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.Actor = { from: function (f) { return f && f.isActor ? f : null; } };
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 17640; }, getPositionY: function () { return -12438; }, getPositionZ: function () { return 100; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const sl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const st = g.lines().filter(function (l) { return l.t === 'step'; })[0];
+    const s0 = sl && sl.rows[0], s1 = sl && sl.rows[1];
+    yes('refs with near looks for the closest actor at the reference\'s spot raised "up", within "near"',
+        closest.length === 2 && closest[0].join() === '17740,-12438,232,96');
+    yes('  and writes who it is, where, how far off the spot, and what the game says it is doing',
+        !!s0 && !!s0.nearest && s0.nearest.id === 'ff001234' && s0.nearest.base === '1234' && s0.nearest.name === 'Bjorlam' &&
+        s0.nearest.pos.join() === '17741,-12437,232' && s0.nearest.off === 1 && s0.nearest.sit === 0 && s0.nearest.furniture === '' &&
+        s0.nearest.linked === '' && s0.nearest.ai === true && /^threw: /.test(String(s0.nearest.package)));
+    yes('  a reference that is no actor gets no actor reads of its own', !!s0 && s0.sit === undefined && s0.package === undefined);
+    yes('  an actor reference gets its sit state, furniture, package, linked reference (no keyword) and AI',
+        !!s1 && s1.sit === 3 && s1.furniture === 'bbf6a' && s1.package === '72a09' && s1.linked === 'bbf6a' && s1.ai === true && asked.indexOf(null) >= 0);
+    yes('  no actor near a spot is a row that says so', !!s1 && s1.nearest === null);
+    yes('  and the step passes, naming the nearest actor and whether it sits',
+        !!st && st.ok && /nearest actor ff001234 1 off, sit 0, furniture /.test(st.note) && /no actor within 96/.test(st.note));
+  }
+
+  {
+    let dl = [];
+    try { dl = JSON.parse(read(path.join('tests', 'real-client', 'driver-seat.json')) || '{}').steps || []; } catch (e3) { dl = []; }
+    const dr = dl.filter(function (x) { return x.do === 'refs'; });
+    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, three times, and presses nothing after the trip',
+        dr.length === 3 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
+        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+  }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
