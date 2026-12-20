@@ -107,7 +107,11 @@
 
   var SETTINGS='thalmor-patrol-settings.json',staffDoc=null,staffRevision=0,activeRevision=null,staffError='',staffReady=false,roadDrafts=new Map();
   function copy(value){return JSON.parse(JSON.stringify(value));}
-  function authoredDoc(){return typeof STAFF_DATA!=='undefined'&&STAFF_DATA['thalmor-patrols.json']?copy(STAFF_DATA['thalmor-patrols.json']):JSON.parse(fs.readFileSync(path.join(__dirname,'data','thalmor-patrols.json'),'utf8').replace(/^\uFEFF/,''));}
+  function authoredDoc(){
+    return typeof STAFF_DATA!=='undefined' && STAFF_DATA['thalmor-patrols.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['thalmor-patrols.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'thalmor-patrols.json'), 'utf8').replace(/^\uFEFF/,''));
+  }
   function validDoc(doc){
     try{
       thalmorPatrolTable(doc,NPC_POPULATION_DATA.keep,null);
