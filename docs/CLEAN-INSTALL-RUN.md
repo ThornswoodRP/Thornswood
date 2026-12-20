@@ -204,7 +204,7 @@ Start menu.
 | 18 | Leave the folder at `C:\Thornswood` and the own folder box ticked. Tick the age box and the three boxes for the Terms and Conditions, the Privacy Policy and the Rules, and write down what each Read link opened and whether Install stayed off until all four were ticked. Then press Install. | | | |
 | 19 | On Installing, open Show the log. Write down when the install's lines started and how long the bar ran, with the count of files and MB it says it is copying. | | | |
 | 20 | Write down the window's first lines, up to the heading The base game, including whether it says Thornswood installs into this copy. If it says this Skyrim is not build 1.6.1170, write down what it says to do: open the launcher and press Downgrade, so Steam downloads 1.6.1170's files and Thornswood makes its own game folder from them, while the Steam copy stays on the build it is on. Do not change anything in Steam. | | | |
-| 21 | Once the window prints Checking, copy every line marked ok, next or MISS, from the window or from `C:\Thornswood\Profile\setup-log.txt`. | | | |
+| 21 | Once the window prints Checking, copy every line under it, each saying what is in place or not here yet, from the window or from `C:\Thornswood\Profile\setup-log.txt`. | | | |
 | 22 | Write down how the install ended: whether the launcher's own window opened by itself, or the setup window stopped with a reason and a Close button, and its last lines. | | | |
 
 ### The launcher's first look
@@ -423,12 +423,13 @@ tester confused by a list that no longer matches.
 | 20 | `This Skyrim is not build 1.6.1170, which is the one the server runs.` | `launcher\app\InstallSteps.cs` |
 | 20 | `Thornswood installs anyway. Open Thornswood and press Downgrade:` | `launcher\app\InstallSteps.cs` |
 | 20 | `Your Steam copy stays on the build it is on.` | `launcher\app\InstallSteps.cs` |
-| 21 | `the collection installs this` | `launcher\app\InstallSteps.cs` |
-| 22 | `failed. Send staff a screenshot of this window in` | `launcher\app\InstallSteps.cs` |
+| 21 | `is not here yet. The mod collection brings it.` | `launcher\app\InstallSteps.cs` |
+| 22 | `missing. Send staff a screenshot of this window in` | `launcher\app\InstallSteps.cs` |
 | 22 | `Opening Thornswood now.` | `launcher\app\InstallSteps.cs` |
 | 22 | `Next, in Thornswood:` | `launcher\app\InstallSteps.cs` |
 | 22 | `. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.` | `launcher\app\InstallSteps.cs` |
-| 22 | `. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.` | `launcher\app\InstallSteps.cs` |
+| 22 | `. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows. ` | `launcher\app\InstallSteps.cs` |
+| 22 | `It installs with Vortex, a free mod manager from Nexus Mods and a separate program` | `launcher\app\InstallSteps.cs` |
 | 23 | `DOWNGRADE FIRST` | `launcher\app\Shell.cs` |
 | 23 | `Skyrim is on the wrong build` | `launcher\app\Shell.cs` |
 | 23 | `Thornswood is sharing one Skyrim with every other server on this machine` | `launcher\app\ShellOwnGame.cs` |

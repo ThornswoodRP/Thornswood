@@ -34,7 +34,8 @@ yes('the choice describes how the own folder leaves Steam intact', /InstallPlace
 // What the window says has to stay true.
 const steps = read('launcher/app/InstallSteps.cs');
 yes('setup still installs on another build: a wrong build is a next step for the Downgrade button',
-  steps.includes('Say("  [next] " + c.Key + "  the launcher\'s Downgrade button fixes this");'));
+  steps.includes('Say(CheckWords(c.Key, Check.Later));') &&
+  /case "Game 1\.6\.1170":[\s\S]*?: "  Skyrim is on another build than 1\.6\.1170, the one the server runs\. The launcher's Downgrade button fixes this\.";/.test(steps));
 const down = read('launcher/app/Downgrade.cs');
 yes('the Downgrade still gets 1.6.1170 for Thornswood\'s own folder and never writes the Steam copy',
   /Gets 1\.6\.1170, the build the server runs, for Thornswood's own game\s*\/\/\/ folder/.test(down) &&

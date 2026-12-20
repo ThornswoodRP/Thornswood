@@ -86,7 +86,7 @@ Yes 'nothing says the install cannot be stopped any more' ($win -notmatch 'canno
 $ask = Code (Body $win 'void AskStop()')
 Yes 'Stop says it is stopping, once, and switches off until the install has stopped' (
     $ask -match 'if \(stopAsked\) return;' -and $ask -match 'stopAsked = true;' -and $ask -match 'btnClose\.IsEnabled = false;' -and $ask -match 'btnClose\.Content = "Stopping";')
-Yes 'the steps are handed the stop and tell the window each step' ($win -match 'new InstallSteps\([^;]*\(\) => stopAsked, OnStep\);')
+Yes 'the steps are handed the stop and tell the window each step' ($win -match 'new InstallSteps\([^;]*\(\) => stopAsked, OnStep, Log\);')
 $label = Code (Body $win 'internal static string StopLabel(')
 Yes 'the button is worded for the copy, and plain Stop for every other step' (
     $label -match 'InstallSteps\.CopyStep \? "Stop copying" : "Stop"')

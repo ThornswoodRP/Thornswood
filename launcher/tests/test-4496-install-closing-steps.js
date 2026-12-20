@@ -16,7 +16,7 @@ const end = src.indexOf('Say($"Opening {InstallPlace.LauncherName} now.");', sta
 yes('Checks() and its last line are found', start >= 0 && end > start);
 const tail = src.slice(src.indexOf('if (Bad > 0)', start), end);
 const at = s => tail.indexOf(s);
-const steps = ['Next, in {InstallPlace.LauncherName}:', '. Press Downgrade on the front page.', '. Install the collection in Vortex',
+const steps = ['Next, in {InstallPlace.LauncherName}:', '. Press Downgrade on the front page.', '. Install the Thornswood mod collection',
   '. Press Connect Discord at the bottom of the left sidebar.', '. Press Play.'];
 yes('the closing lines name every launcher step', steps.every(s => at(s) >= 0));
 yes('in the launcher\'s order: Downgrade, the collection, Connect Discord, Play',
