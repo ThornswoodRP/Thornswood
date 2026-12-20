@@ -142,7 +142,7 @@ static class PidDriver
 
 $dll = $null
 try {
-    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'SkyMp.cs'))
+    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'SkyMp.cs'), (Join-Path $App 'Reach.cs'))
     Yes 'the shipped SkyMp.cs builds with a driver' $true
 } catch { Yes 'the shipped SkyMp.cs builds with a driver' $false $_.Exception.Message }
 if (-not $dll) { Done }
