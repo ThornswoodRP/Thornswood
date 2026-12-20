@@ -4819,7 +4819,7 @@ const SHIFT = CHARGEN.shift;
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
 function startingProvisions() {
-  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '18042:Thornswood-Content.esp', count: 2 }];
 }
 
 // The same plain outfit and provisions granted by beginAppearance and giveShift.
@@ -66388,16 +66388,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     boilSeconds: 60,
     /*
       An empty wine bottle fills; what it fills into says where the water
-      came from (#4790). full is Glacier Water, clean: a well's, a boil's or
-      an inn's. river is the content plugin's River Water, which the water
+      came from (#4790). full is Clean Water, clean: a well's, a boil's or
+      an inn's, the content plugin's own since #9569 (until then it was
+      Capital Windhelm Expansion's Glacier Water, which left the collection
+      with that mod). river is the content plugin's River Water, which the water
       bucket fills and a boil turns into full. Each is a record of its own,
       so the bottle carries where it came from through a trade, a sale, a
       drop or a chest, and a drink is judged by the bottle drunk. Before
-      #4790 every filled bottle was Glacier Water and the server counted
+      #4790 every filled bottle was the one clean record and the server counted
       sources on the person who filled it, a count that stayed behind when
       a bottle left their pack.
     */
-    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp', river: '18040:Thornswood-Content.esp' },
+    waterItems: { empty: 'f2012:Skyrim.esm', full: '18042:Thornswood-Content.esp', river: '18040:Thornswood-Content.esp' },
     /*
       THE WELLS (Patrick, 12 Oct 2026): activating a well with an empty bottle
       fills it, at the game's own activation range. Every placed vanilla well
@@ -69354,7 +69356,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   /*
     A FINISHED BOIL (#4790): every bottle of river water in the pack becomes
-    Glacier Water, in one write of the pack, but keep: the one a drink is
+    Clean Water, in one write of the pack, but keep: the one a drink is
     taking as the boil finishes stays river water for the engine to take
     off after the drink (MpActor::OnEquip takes it by its record). Answers
     how many were boiled, the kept one among them.
@@ -69486,7 +69488,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /*
     EVERYTHING AT THE FIRE, in one order, wherever it is settled from (#2675):
     a hair dye steeping there first, then the boil. The steep takes a bottle
-    of Glacier Water from the pack as its recipe says, and the boil reads the
+    of Clean Water from the pack as its recipe says, and the boil reads the
     pack after it. Answers the lines, the record as it now is and whether a
     boil finished. boilSay and a drink both come here, so a drink before the
     next place report settles the fire first; keep is a drink's bottle of
@@ -69534,7 +69536,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
-    river's row unless a boil finished as it went down, Glacier Water is
+    river's row unless a boil finished as it went down, Clean Water is
     clean. The fire is settled first, with the river bottle being drunk kept
     for the engine to take off.
   */
@@ -70998,7 +71000,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   back away from the fire it is lost. It is kept in this block's memory
   only, so a server restart loses it, and nothing was taken yet.
 
-  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF GLACIER WATER, the clean
+  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF CLEAN WATER, the clean
   water a well or a boil gives, taken from the pack as the dye's inputs say.
   Where a bottle's water came from is its own record since #4790 (River
   Water is the content plugin's), so nothing else is counted or spent.
@@ -71006,7 +71008,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   ONE PRESS, A DYE AND RIVER WATER. The same press starts both, and they are
   settled in one order: the steep first, taking its bottle of clean water,
   then the boil, which turns whatever River Water is still carried into
-  Glacier Water. Neither eats the other.
+  Clean Water. Neither eats the other.
 
   USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
@@ -71040,7 +71042,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   // ==== HAIR_DYES ====
   /* Built by scripts\dev\Build-HairDyeGamemode.js out of game\data\hair-dyes.json and
      game\hair-dye.js. Do not hand edit: change those two and run it again. */
-  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"33760:Skyrim.esm","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]}]};
+  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"33760:Skyrim.esm","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]}]};
   var HAIR_DYE = (function () {
   var module = { exports: {} };
 'use strict';

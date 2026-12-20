@@ -618,16 +618,18 @@
     boilSeconds: 60,
     /*
       An empty wine bottle fills; what it fills into says where the water
-      came from (#4790). full is Glacier Water, clean: a well's, a boil's or
-      an inn's. river is the content plugin's River Water, which the water
+      came from (#4790). full is Clean Water, clean: a well's, a boil's or
+      an inn's, the content plugin's own since #9569 (until then it was
+      Capital Windhelm Expansion's Glacier Water, which left the collection
+      with that mod). river is the content plugin's River Water, which the water
       bucket fills and a boil turns into full. Each is a record of its own,
       so the bottle carries where it came from through a trade, a sale, a
       drop or a chest, and a drink is judged by the bottle drunk. Before
-      #4790 every filled bottle was Glacier Water and the server counted
+      #4790 every filled bottle was the one clean record and the server counted
       sources on the person who filled it, a count that stayed behind when
       a bottle left their pack.
     */
-    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp', river: '18040:Thornswood-Content.esp' },
+    waterItems: { empty: 'f2012:Skyrim.esm', full: '18042:Thornswood-Content.esp', river: '18040:Thornswood-Content.esp' },
     /*
       THE WELLS (Patrick, 12 Oct 2026): activating a well with an empty bottle
       fills it, at the game's own activation range. Every placed vanilla well
@@ -3584,7 +3586,7 @@
 
   /*
     A FINISHED BOIL (#4790): every bottle of river water in the pack becomes
-    Glacier Water, in one write of the pack, but keep: the one a drink is
+    Clean Water, in one write of the pack, but keep: the one a drink is
     taking as the boil finishes stays river water for the engine to take
     off after the drink (MpActor::OnEquip takes it by its record). Answers
     how many were boiled, the kept one among them.
@@ -3716,7 +3718,7 @@
   /*
     EVERYTHING AT THE FIRE, in one order, wherever it is settled from (#2675):
     a hair dye steeping there first, then the boil. The steep takes a bottle
-    of Glacier Water from the pack as its recipe says, and the boil reads the
+    of Clean Water from the pack as its recipe says, and the boil reads the
     pack after it. Answers the lines, the record as it now is and whether a
     boil finished. boilSay and a drink both come here, so a drink before the
     next place report settles the fire first; keep is a drink's bottle of
@@ -3764,7 +3766,7 @@
 
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
-    river's row unless a boil finished as it went down, Glacier Water is
+    river's row unless a boil finished as it went down, Clean Water is
     clean. The fire is settled first, with the river bottle being drunk kept
     for the engine to take off.
   */

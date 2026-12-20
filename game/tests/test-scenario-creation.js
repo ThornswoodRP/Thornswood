@@ -60,7 +60,7 @@ const id = w.idOf;
 const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
 const TAMRIEL = '3c:Skyrim.esm', START = [19189.1, -12006.5, -4558.4];   // Whiterun's start spot, chargen.json
 const TUNIC = '1be1a:Skyrim.esm', BOOTS = '1be1b:Skyrim.esm';
-const BREAD = '65c98:Skyrim.esm', WATER = '13f598:WindhelmSSE.esp';
+const BREAD = '65c98:Skyrim.esm', WATER = '18042:Thornswood-Content.esp';
 const HAMMER = '5cae1:Skyrim.esm', INGOT = '5ace4:Skyrim.esm', LEATHER = 'db5d2:Skyrim.esm';
 const CHARCOAL = '15481:Thornswood-Content.esp';
 const RTUNIC = 'bfd98:Playable Rieklings.esp', RWRAPS = 'bfdb1:Playable Rieklings.esp';

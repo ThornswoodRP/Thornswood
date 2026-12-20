@@ -55,7 +55,7 @@ yes('ten drinks are ale, two are drink, one is a potion', count.ale === 10 && co
 yes('four feasts, and no burnt group', count.feast === 4 && !count.burnt);
 // Patrick, 12 Oct 2026, decision 4: the content plugin's three teas.
 yes('three teas, the content plugin\'s own', count.tea === 3);
-yes('Glacier Water is left to the water mechanic', !!GROUPS && !GROUPS.items['13f598:WindhelmSSE.esp']);
+yes('Clean Water is left to the water mechanic', !!GROUPS && !GROUPS.items['18042:Thornswood-Content.esp']);
 yes('every grouped record is one the food table knows', !!GROUPS && !!FOODS &&
   Object.keys(GROUPS.items).every(function (d) { return !!FOODS.items[d]; }));
 

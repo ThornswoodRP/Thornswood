@@ -334,7 +334,7 @@ const SHIFT = CHARGEN.shift;
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
 function startingProvisions() {
-  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '18042:Thornswood-Content.esp', count: 2 }];
 }
 
 // The same plain outfit and provisions granted by beginAppearance and giveShift.
