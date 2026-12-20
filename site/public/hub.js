@@ -227,7 +227,7 @@ function chrome() {
   var out = '';
   GROUPS.forEach(function (g) {
     var keys = g.keys.map(function (u) { return ROUTES['/' + u] || u; })
-                     .filter(function (k) { return maySee(k) && (k !== 'live' || S.me.admin || S.at === 'live'); });
+                     .filter(function (k) { return maySee(k) && (k !== 'live' || S.me.admin || (!S.me.dev && S.me.sharedLive) || S.at === 'live'); });
     if (!keys.length) return;
     if (g.label) out += '<div class="group">' + esc(g.label) + '</div>';
     keys.forEach(function (k) {
@@ -2651,7 +2651,7 @@ function countFor(k) {
   return '';
 }
 function card(k, lead) {
-  if (!maySee(k) || (k === 'live' && !S.me.admin)) return '';
+  if (!maySee(k) || (k === 'live' && !S.me.admin && !(!S.me.dev && S.me.sharedLive))) return '';
   return '<a class="card' + (lead ? ' lead' : '') + '" href="' + PATHS[k] + '">' +
     '<div class="t">' + esc(label(k)) +
       (lead ? ' <span class="mark">start here</span>' : '') +
