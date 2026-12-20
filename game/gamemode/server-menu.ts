@@ -618,6 +618,8 @@
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
     if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
+    var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
+    if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
     if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
     var mayReadTrade=tradeAllowed(pid);
@@ -635,7 +637,7 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, playerBase:playerBase, feeRules:feeRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, playerBase:playerBase, combatRules:combatRules, feeRules:feeRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
@@ -704,6 +706,14 @@
       }catch(e){reply={ok:false,why:'Invalid player base changes.'};}
       show(actorId,pid,reply.ok?'Saved.':reply.why,reply.ok);
       if(reply.ok)showStaff(actorId);
+      return true;
+    }
+    if(verb==='combatrules') {
+      var combat=g.__thornswoodCombatRules,result;
+      try { result=combat?combat.save(pid,me,Number(words[1]),JSON.parse(decodeURIComponent(words.slice(2).join(' ')))):{ok:false,why:'Combat settings unavailable.'}; }
+      catch(e){result={ok:false,why:'Invalid combat settings.'};}
+      show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
+      if(result.ok)showStaff(actorId);
       return true;
     }
     if(verb==='fees') {

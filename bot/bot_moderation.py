@@ -71,6 +71,7 @@ _MOD_DID = {
     'gameclock': 'changed the realm game clock',
     'worldnpcrules': 'changed a World NPC rule',
     'habitat': 'changed an outdoor habitat rule',
+    'merchantcontribution': 'submitted a funded merchant contribution',
     'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',

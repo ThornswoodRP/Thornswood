@@ -46,7 +46,7 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
-  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true;
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null;
   var announcementShown='',announcementLayer=null,announcementHide=0;
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
@@ -747,6 +747,36 @@
     });
     ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
   }
+  var combatDraftRevision = null;
+  function combatRulesView() {
+    var page=view&&view.combatRules;
+    if(!page)return;
+    var subnav=ruleSubnav('combat-rules');if(subnav)elBody.appendChild(subnav);
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed['combat-rules']||(typed['combat-rules']={});
+    var stale=combatDraftRevision!==null&&combatDraftRevision!==page.revision;
+    var table=el('table'), head=el('tr');['Whole server','Percent','Default'].forEach(function(t){head.appendChild(el('th','',t));});table.appendChild(head);
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');
+    var dirty=el('span','dim','');
+    function changed(){var count=Object.keys(mine).length;dirty.textContent=stale?'Settings changed. Undo to reload.':count?count+' unsaved':'Saved';save.disabled=!count||stale||!!page.error;}
+    page.fields.forEach(function(f){
+      var row=el('tr');row.appendChild(el('td','',f.label));var cell=el('td'),input=el('input');
+      input.type='number';input.min='0';input.max='1000';input.step='0.1';input.value=own(mine,f.key)?mine[f.key]:String(f.value);
+      input.setAttribute('aria-label',f.label+', percent');input.disabled=stale||!!page.error;
+      input.oninput=function(){if(combatDraftRevision===null)combatDraftRevision=page.revision;if(input.value===String(f.value))delete mine[f.key];else mine[f.key]=input.value;if(!Object.keys(mine).length)combatDraftRevision=null;changed();};
+      cell.appendChild(input);row.appendChild(cell);row.appendChild(el('td','dim',String(f.def)));table.appendChild(row);
+    });
+    elBody.appendChild(table);
+    undo.onclick=function(){typed['combat-rules']={};combatDraftRevision=null;draw(true);};
+    reset.disabled=stale||!!page.error;
+    reset.onclick=function(){combatDraftRevision=page.revision;page.fields.forEach(function(f){if(f.value!==f.def)mine[f.key]=String(f.def);else delete mine[f.key];});draw(true);};
+    save.onclick=function(){
+      var edits={};for(var k of Object.keys(mine)){var n=Number(mine[k]);if(!String(mine[k]).trim()||!Number.isFinite(n)||n<0||n>1000){status='Enter a percentage between 0 and 1000.';drawFoot();return;}edits[k]=n;}
+      if(net('/menustaff combatrules '+combatDraftRevision+' '+encodeURIComponent(JSON.stringify(edits)))){typed['combat-rules']={};combatDraftRevision=null;draw(true);}
+    };
+    var row=el('div','row');[dirty,undo,reset,save].forEach(function(b){row.appendChild(b);});elBody.appendChild(row);changed();
+  }
   function feeRulesView(){
     var data=view&&view.feeRules;if(!data)return;
     if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
@@ -787,13 +817,13 @@
   }
   function ruleFamily(key) {
     if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
-    if (['equipment', 'spellDamage'].indexOf(key) >= 0) return 'Combat';
+    if (['equipment', 'spellDamage', 'combat-rules'].indexOf(key) >= 0) return 'Combat';
     return '';
   }
   function ruleSubnav(key) {
     var family = ruleFamily(key);
     if (!family || !character || character.creating) return null;
-    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells']];
+    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells'],['combat-rules','Whole server']];
     if (family === 'Crafting' && tabOf('craftwork')) {
       var fields = view && view.pages && view.pages.craftwork && view.pages.craftwork.fields || [];
       ['Mining','Hunting','Farming','Woodcutting','Cooking'].forEach(function (kind) {
@@ -2607,7 +2637,7 @@
     var leaving = tab;
     discard.onclick = function () {
       if (tab !== leaving) { cancelLeave(); return; }
-      typed[leaving] = {}; warDraft = null; cancelLeave(); run();
+      typed[leaving] = {}; if(leaving==='combat-rules')combatDraftRevision=null; warDraft = null; cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); keep.focus();
@@ -3029,6 +3059,26 @@
         (d.scheduled.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.status)));if(r.status==='sent'||r.status==='partial')line.appendChild(el('div','desc',r.dispatched+' of '+r.targeted+' published'));if(r.canCancel){var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){confirmChoice('Cancel announcement','Remove the queued announcement?',function(){net('/staffworld announcements cancel '+d.scheduled.revision+' '+r.id);});};line.appendChild(cancel);}queue.appendChild(line);});
       }
 
+      if(d.discord){
+        var discordCard=el('div','card');discordCard.appendChild(el('div','name',d.server==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
+        if(!d.discord.available)discordCard.appendChild(el('div','desc',d.discord.error||'Discord scheduling is unavailable.'));
+        else{
+          var discordMessage=el('textarea');discordMessage.setAttribute('aria-label','Discord announcement text');discordMessage.maxLength=300;discordMessage.value=discordText;discordMessage.oninput=function(){discordText=discordMessage.value;};discordCard.appendChild(discordMessage);
+          var discordDate=el('input');discordDate.type='datetime-local';discordDate.setAttribute('aria-label','Discord announcement local date and time');discordDate.value=discordWhen;discordDate.oninput=function(){discordWhen=discordDate.value;};discordCard.appendChild(discordDate);
+          function sendDiscord(when){
+            var message=discordText.trim().replace(/[\r\n]/g,' ');if(!message||!Number.isSafeInteger(when))return;
+            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message)&&when!==0&&when<Date.now()+10000)return;
+            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message)){status='Refresh or retry the pending Discord announcement before changing it.';statusKind='no';drawFoot();return;}
+            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message};}
+            var intent=discordIntent;
+            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(d.server==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.id+' '+intent.when+' '+intent.text);});
+          }
+          var sendDiscordNow=el('button','tsbtn','Send Discord now');sendDiscordNow.onclick=function(){sendDiscord(0);};discordCard.appendChild(sendDiscordNow);
+          var discordLater=el('button','tsbtn','Schedule Discord');discordLater.onclick=function(){sendDiscord(new Date(discordWhen).getTime());};discordCard.appendChild(discordLater);
+          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
+          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement?',function(){net('/staffworld announcements discord-cancel '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
+        }
+      }
       var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
     }else if(kind==='time'){
       var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
@@ -3064,6 +3114,14 @@
           var details=d.merchant&&d.merchant.reference===row.reference?d.merchant:null;
           var inspect=el('button','tsbtn',details?'Refresh ledger':'Inspect stock');inspect.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details?details.offset:0]));};entry.appendChild(inspect);
           if(details){field('Revision',details.revision===null?'Unavailable':String(details.revision),entry);field('Settlement',details.pending?'Pending':'No pending transfer',entry);field('Stock entries',String(details.total),entry);
+            if(details.canContribute){
+              var contribution=el('div','card');contribution.appendChild(el('div','name','Contribute from your pack'));
+              var amount=el('input');amount.type='number';amount.min='1';amount.max='100000';amount.step=1;amount.value='1';amount.setAttribute('aria-label','Contribution count');contribution.appendChild(amount);
+              var itemName=el('input');itemName.maxLength=120;itemName.placeholder='Exact item name';itemName.setAttribute('aria-label','Contribution item');contribution.appendChild(itemName);
+              function donate(kind){var n=Number(amount.value),item=kind==='fund'?'':itemName.value.trim();if(!Number.isInteger(n)||n<1||n>100000||kind==='restock'&&!item)return;confirmChoice('Contribute '+n+' '+(kind==='fund'?'gold':item),'Transfer from your own carried inventory to this trader. Stand within trade range.',function(){net('/staffworld economy contribute '+JSON.stringify([row.reference,details.revision,kind,n,item]));});}
+              var fund=el('button','tsbtn','Contribute gold');fund.onclick=function(){donate('fund');};contribution.appendChild(fund);
+              var restock=el('button','tsbtn','Contribute stock');restock.onclick=function(){donate('restock');};contribution.appendChild(restock);entry.appendChild(contribution);
+            }
             (details.stock||[]).forEach(function(item){field(item.name+(item.desc?' · '+item.desc:'')+(item.ageUnknown?' · Age unavailable':''),String(item.count),entry);});
             if(details.offset>0){var prev=el('button','tsbtn','Previous');prev.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,Math.max(0,details.offset-100)]));};entry.appendChild(prev);}
             if(details.offset+100<details.total){var next=el('button','tsbtn','More');next.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details.offset+100]));};entry.appendChild(next);}
@@ -3325,6 +3383,7 @@
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.via === 'roles') rolesView();
     else if (t.via === 'playerBase') playerBaseView();
+    else if (t.via === 'combatRules') combatRulesView();
     else if (t.via === 'fees') feeRulesView();
     else if (t.via === 'restart') restartView();
     else if (t.via === 'health') serverHealthView();
@@ -3454,10 +3513,10 @@
     setCharacter: function (c) {
       var had = character && !character.creating;
       var previousProfile=character&&character.identity&&character.identity.profile;
-      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';typed['staff-npcs']={};}
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;typed['staff-npcs']={};}
       if(c&&staffWorldData&&(staffWorldData.tab==='npcs'?(c.staffWorldRules===undefined?!c.staffWorld:!c.staffWorldRules):!c.staffWorld)){staffWorldData=null;}
       if(c&&!(c.staffWorldRules===undefined?c.staffWorld:c.staffWorldRules))typed['staff-npcs']={};
-      if(c&&!c.staffWorld){announcementText='';announcementWhen='';}
+      if(c&&!c.staffWorld){announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||!character.identity||Number(character.identity.profile)!==Number(previousProfile)){
         if(view)view.tradeLog=null;tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};
@@ -3473,8 +3532,12 @@
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
-      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';}staffWorldData=null;sayHas();if(shown)draw(true);return;}
+      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}staffWorldData=null;sayHas();if(shown)draw(true);return;}
       if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
+      if(v.tab==='announcements'&&discordIntent&&String(v.said||'').indexOf('Discord request refused. ')===0)discordIntent=null;
+      if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&v.discord.rows.some(r=>r.id===discordIntent.id))){
+        discordText='';discordWhen='';discordIntent=null;
+      }
       if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
       staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
     },

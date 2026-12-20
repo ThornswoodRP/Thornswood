@@ -87,6 +87,7 @@
     "staff-crafting.ts",
     "staff-down.ts",
     "player-base-rules.ts",
+    "combat-rules.ts",
     "staff-restart.ts",
     "server-menu.ts",
     "server-menu-engine.ts",
