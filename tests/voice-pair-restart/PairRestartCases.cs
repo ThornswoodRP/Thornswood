@@ -7,8 +7,11 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Text.Json;
+using System.Text;
 using System.Threading;
 using System.Threading.Channels;
+using Concentus;
+using Concentus.Enums;
 
 namespace Thornswood
 {
@@ -80,6 +83,7 @@ namespace Thornswood
             volatile bool stopped;
             public readonly VoicePeer A, B;
             public volatile bool DropAToB;
+            public volatile bool DropBToA;
             public int Dropped;
             public int Port { get { return ((IPEndPoint)socket.LocalEndPoint).Port; } }
             public Relay(VoicePeer pa, VoicePeer pb)
@@ -113,7 +117,11 @@ namespace Thornswood
                             if (DropAToB) { Interlocked.Increment(ref Dropped); continue; }
                             to = b;
                         }
-                        else if (ep.Port == b.Port) to = a;
+                        else if (ep.Port == b.Port)
+                        {
+                            if (DropBToA) { Interlocked.Increment(ref Dropped); continue; }
+                            to = a;
+                        }
                         else throw new InvalidOperationException("unknown local datagram sender");
                         socket.SendTo(buffer, 0, n, SocketFlags.None, to);
                     }
@@ -200,6 +208,122 @@ namespace Thornswood
             return side.Sent.FindAll(x => { using var d = JsonDocument.Parse(x); return d.RootElement.GetProperty("t").GetString() == kind; }).Count;
         }
 
+        static void CheckSelectedConsent(Room room, Side a, Side c)
+        {
+            var first = a.Pc(3); var second = c.Pc(1);
+            var preferred = room.Pair(1, 3);
+            using var fallback = new Relay(first, second);
+            var firstIce = Get(first, "ice"); var secondIce = Get(second, "ice");
+            int SelectedPort(object ice)
+            {
+                var selected = Get(ice, "selected");
+                return selected == null ? 0 : ((IPEndPoint)Get(Get(selected, "R"), "Addr")).Port;
+            }
+            string alternate = "candidate:2 1 udp 100 127.0.0.1 " + fallback.Port + " typ host";
+            preferred.DropAToB = preferred.DropBToA = true;
+            long atA = Environment.TickCount64 - 7000;
+            long atC = atA;
+            Set(firstIce, "lastHeard", atA);
+            Set(secondIce, "lastHeard", atC);
+            first.AddCandidate(alternate, second.LocalUfrag);
+            second.AddCandidate(alternate, first.LocalUfrag);
+            bool AlternateChecked(object ice)
+            {
+                lock (Get(ice, "gate"))
+                    foreach (var pair in (IEnumerable)Get(ice, "pairs"))
+                        if (((IPEndPoint)Get(Get(pair, "R"), "Addr")).Port == fallback.Port
+                            && (int)Get(pair, "State") == 2) return true;
+                return false;
+            }
+            Check("both live transports authenticate and check an alternate route",
+                  room.Wait(() => AlternateChecked(firstIce) && AlternateChecked(secondIce), 4000));
+            Check("answers on a different candidate cannot renew the selected route's consent",
+                  (long)Get(firstIce, "lastHeard") == atA && (long)Get(secondIce, "lastHeard") == atC
+                  && SelectedPort(firstIce) == preferred.Port && SelectedPort(secondIce) == preferred.Port);
+            lock (Get(firstIce, "gate"))
+            {
+                var selected = Get(firstIce, "selected");
+                Call(firstIce, "StartCheck", selected, false, Environment.TickCount64);
+                var request = (StunMessage)Get(selected, "Check");
+                var response = new StunMessage
+                {
+                    Method = StunMessage.Binding, Class = StunMessage.Success, Tid = request.Tid
+                };
+                response.AddXorAddress(StunMessage.AttrXorMapped, new IPEndPoint(IPAddress.Loopback, 1));
+                var signedResponse = StunMessage.Parse(response.Write(Encoding.UTF8.GetBytes(
+                    (string)Get(firstIce, "remotePwd")), true));
+                var selectedAddress = new IPEndPoint(IPAddress.Loopback, preferred.Port);
+                Call(firstIce, "Answered", signedResponse, new IPEndPoint(IPAddress.Loopback, fallback.Port), false);
+                Call(firstIce, "Answered", signedResponse, selectedAddress, true);
+                Check("an authenticated response received on a different address or relay leaves consent unchanged",
+                      (long)Get(firstIce, "lastHeard") == atA && ReferenceEquals(Get(selected, "Check"), request));
+                Call(firstIce, "Answered", signedResponse, selectedAddress, false);
+                Check("the matching response on the selected path renews consent",
+                      (long)Get(firstIce, "lastHeard") > atA && Get(selected, "Check") == null);
+            }
+        }
+
+        static void CheckBilateral(Room room, Side a, Side b, Side c)
+        {
+            var ac = a.Pc(3); var ca = c.Pc(1);
+            var ab = a.Pc(2); var ba = b.Pc(1); var bc = b.Pc(3); var cb = c.Pc(2);
+            var pcm = new float[VoiceMix.Frame];
+            for (int i = 0; i < pcm.Length; i++) pcm[i] = (float)Math.Sin(i * 0.13) * 0.2f;
+            var encoder = OpusCodecFactory.CreateEncoder(VoiceMix.Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+            var opus = new byte[1275];
+            int bytes = encoder.Encode(pcm, pcm.Length, opus, opus.Length);
+            int frame = 0;
+            void Speak()
+            {
+                frame++;
+                foreach (Side sender in new[] { a, b, c })
+                    foreach (Side listener in new[] { a, b, c })
+                        if (sender != listener) sender.Pc(listener.Id).Send(opus.AsSpan(0, bytes), frame);
+            }
+            long[] Hear()
+            {
+                using var first = JsonDocument.Parse(((VoiceMix)Get(a.Session, "mix")).Meter.Summary(0));
+                using var middle = JsonDocument.Parse(((VoiceMix)Get(b.Session, "mix")).Meter.Summary(0));
+                using var last = JsonDocument.Parse(((VoiceMix)Get(c.Session, "mix")).Meter.Summary(0));
+                long Sample(JsonDocument report, int peer)
+                {
+                    foreach (var row in report.RootElement.GetProperty("sources").EnumerateArray())
+                        if (row.GetProperty("peer").GetInt32() == peer)
+                            return row.GetProperty("decoded").GetProperty("samples").GetInt64();
+                    return -1;
+                }
+                return new long[] { Sample(first, 2), Sample(first, 3), Sample(middle, 1),
+                                    Sample(middle, 3), Sample(last, 1), Sample(last, 2) };
+            }
+
+            Check("A, B and C each decode real encrypted Opus from the other two peers",
+                room.Wait(() => { Speak(); Thread.Sleep(25); return Array.TrueForAll(Hear(), x => x > 0); }, 1200));
+            var relay = room.Pair(1, 3);
+            relay.DropAToB = relay.DropBToA = true;
+            Check("loss of A's link to C cuts both audio directions while all four B directions decode",
+                room.Wait(() =>
+                {
+                    Speak();
+                    Thread.Sleep(25);
+                    long[] heard = Hear();
+                    return heard[0] > 0 && heard[1] == 0 && heard[2] > 0
+                        && heard[3] > 0 && heard[4] == 0 && heard[5] > 0;
+                }, 1200));
+            // The actual UDP paths are silent. Advance only the affected
+            // pairs' last-consent times to exercise expiry without a 30s wait.
+            foreach (var peer in new[] { ac, ca })
+            {
+                var ice = Get(peer, "ice");
+                lock (Get(ice, "gate")) Set(ice, "lastHeard", Environment.TickCount64 - 31000);
+            }
+            Check("without changing cells, two failed directions recover as one pair",
+                room.Wait(() => a.Pc(3) != ac && c.Pc(1) != ca && Secure(a.Pc(3)) && Secure(c.Pc(1)), 12000));
+            Check("only the failed pair object changes during recovery",
+                a.Pc(2) == ab && b.Pc(1) == ba && b.Pc(3) == bc && c.Pc(2) == cb);
+            Check("all six decoded-audio directions work again",
+                room.Wait(() => { Speak(); Thread.Sleep(25); return Array.TrueForAll(Hear(), x => x > 0); }, 1200));
+        }
+
         public static string Run()
         {
             checks.Clear(); VoiceAudio.Running = false;
@@ -218,6 +342,10 @@ namespace Thornswood
             Check("unrelated healthy peer objects and ICE/DTLS remain intact", a.Pc(3) == ac && c.Pc(1) == ca && b.Pc(3) == bc && c.Pc(2) == cb && Secure(ac) && Secure(ca) && Secure(bc) && Secure(cb));
             Check("no signaling socket or native peer ID was replaced", (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
             Check("answerer sent exactly one targeted request", Count(b, "voice-restart") == 1);
+            Check("the two ends log request queueing and acceptance without the current offer fragment",
+                b.Events.Exists(x => x.EndsWith("peer 1 pair retry queued for the offerer")) &&
+                a.Events.Exists(x => x.EndsWith("peer 2 requested its pair retry")) &&
+                !b.Events.Exists(x => x.Contains(ab.LocalUfrag)) && !a.Events.Exists(x => x.Contains(ab.LocalUfrag)));
 
             var renewed = a.Pc(2); int offers = Count(a, "sdp");
             a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = ab.LocalUfrag });
@@ -226,6 +354,9 @@ namespace Thornswood
             Call(a.Session, "IceState", 2, a.Rec(2), ab, "failed");
             room.Pump();
             Check("stale, duplicate, exhausted-budget and retired-PC callbacks cannot rebuild", a.Pc(2) == renewed && Count(a, "sdp") == offers);
+            Check("the offerer distinguishes stale requests and a spent budget in its log",
+                a.Events.Exists(x => x.EndsWith("pair retry ignored: the offer has changed")) &&
+                a.Events.Exists(x => x.EndsWith("pair retry ignored: budget already spent")));
             b.Message(new { t = "voice-restart", from = 1, to = 2, ufrag = b.Pc(1).LocalUfrag });
             room.Pump();
             Check("the offerer cannot request a reverse-role restart", Count(b, "voice-restart") == 1 && (int)Get(b.Rec(1), "Restarts") == 1 && Secure(b.Pc(1)));
@@ -251,6 +382,22 @@ namespace Thornswood
             a.Clock.Advance(31000, () => room.Pump()); b.Clock.Advance(31000, () => room.Pump());
             Check("completed restart cancels its old wait without failure notice", !b.Events.Exists(x => x.Contains("could not reach")));
 
+            // Drop one direction again after the recovered pair has been
+            // secured and healthy long enough to be a separate interruption.
+            a.Clock.Advance(90000, room.Pump);
+            b.Clock.Advance(90000, room.Pump);
+            var stableA = a.Pc(2); var stableB = b.Pc(1);
+            var recoveredRelay = room.Pair(1, 2);
+            recoveredRelay.DropAToB = true;
+            Check("a later one-way loss sends a fresh targeted request", room.Wait(() => Count(b, "voice-restart") == 2, 42000));
+            Check("second recovery replaces only the failed pair and secures it", room.Wait(() => a.Pc(2) != stableA && b.Pc(1) != stableB &&
+                Secure(a.Pc(2)) && Secure(b.Pc(1)), 10000) && a.Pc(3) == ac && b.Pc(3) == bc && c.Pc(1) == ca && c.Pc(2) == cb);
+            Check("second recovery leaves the same signaling connection and peer IDs in place",
+                (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
+
+            CheckBilateral(room, a, b, c);
+            CheckSelectedConsent(room, a, c);
+
             // An older peer or older service safely ignores this optional kind.
             // Model that wire behavior; do not pretend it can recover the pair.
             using var old = new Side(4) { Legacy = true }; using var modern = new Side(5);
@@ -263,6 +410,8 @@ namespace Thornswood
             Check("legacy ignore causes no reverse offer or unrelated teardown", old.Pc(5) == oldPc && modern.Pc(4) == modernPc && Count(modern, "voice-restart") == 1);
             modern.Clock.Advance(30001, mixed.Pump);
             Check("ignored request ends in one bounded, honest failure notice", modern.Events.FindAll(x => x.Contains("could not reach")).Count == 1);
+            Check("the answerer logs a timeout waiting for an offer",
+                modern.Events.FindAll(x => x.EndsWith("pair retry timed out waiting for a new offer")).Count == 1);
             modern.Clock.Advance(60000, mixed.Pump);
             Check("no unbounded request/rejoin retry follows legacy ignore", Count(modern, "voice-restart") == 1 && old.Pc(5) == oldPc &&
                 (int)Get(modern.Session, "myPeer") == 5 && ReferenceEquals(Get(modern.Session, "ws"), modernSocket) && modern.Rec(4) != null && modern.Pc(4) == modernPc);

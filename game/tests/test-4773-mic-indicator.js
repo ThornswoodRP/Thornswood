@@ -11,11 +11,10 @@
   voice was not going out.
 
   This runs the real game page (game/ui/thornswood-voice.js) in a sandbox
-  with a fake browser, and reads the indicator it draws and the microphone
-  track it enables, both in the page's own voice and in relay mode, where
-  the launcher has the microphone. One line is added before the page's last
-  close so the harness can hand it a microphone and a silence; the file on
-  disk is not touched.
+  with a fake browser, and reads the indicator it draws from the launcher's
+  state, the launcher being the only thing that holds a microphone (#7002).
+  One line is added before the page's last close so the harness can hand it
+  a silence; the file on disk is not touched.
 
   Read only. Never connects to anything.
 */
@@ -33,8 +32,7 @@ const ME = 7;
 function page() {
   let src = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-voice.js'), 'utf8').split(CR).join('');
   const end = src.lastIndexOf('})();');
-  const hook = '  window.__t = { cfg: cfg, hush: function (on) { noteHush(cfg.profileId, on); applyMic(); }, ' +
-               'setMic: function (m) { mic = m; micError = ""; applyMic(); }, applyMic: applyMic };\n';
+  const hook = '  window.__t = { cfg: cfg, hush: function (on) { noteHush(cfg.profileId, on); drawMic(); } };\n';
   src = src.slice(0, end) + hook + src.slice(end);
   const made = [];
   const el = function () {
@@ -72,85 +70,50 @@ function page() {
   };
 }
 
-function track() { return { enabled: null, stop: function () { } }; }
-function stream(tr) { return { getAudioTracks: function () { return [tr]; }, getTracks: function () { return [tr]; } }; }
-
-// ------------------------------------------------ the page's own microphone
-{
-  const g = page();
-  yes('the game\'s page loads', !!(g.V && g.t));
-  const tr = track();
-  g.t.setMic(stream(tr));
-  let m = g.mic();
-  yes('push to talk, key up: resting, and the microphone sends nothing',
-      !!m && !m.live && m.word !== 'SILENCED' && tr.enabled === false);
-
-  g.V.setTalking(true);
-  m = g.mic();
-  yes('push to talk, key down: live, and the microphone sends', m.live && tr.enabled === true);
-
-  g.t.hush(true);
-  m = g.mic();
-  yes('silenced with the key down: not live, and the microphone sends nothing', !m.live && tr.enabled === false);
-  yes('and the indicator says SILENCED', m.word === 'SILENCED');
-
-  g.t.hush(false);
-  m = g.mic();
-  yes('the silence lifted with the key still down: live again', m.live && tr.enabled === true && m.word !== 'SILENCED');
-  g.V.setTalking(false);
-
-  // Push to talk off: the microphone is open with no key held.
-  g.t.cfg.pushToTalk = false;
-  g.t.applyMic();
-  m = g.mic();
-  yes('push to talk off: the microphone is open and the indicator is live, not resting',
-      tr.enabled === true && m.live);
-
-  g.t.hush(true);
-  m = g.mic();
-  yes('push to talk off and silenced: not live, SILENCED, and nothing sent',
-      !m.live && m.word === 'SILENCED' && tr.enabled === false);
-}
-
 // ------------------------------------------------ the launcher's microphone
 {
   const g = page();
   // The launcher's state as the plugin pushes it: mic ready, 2 peers, not sending.
   g.V.setLauncherStatus(true, 2, false, 'local', false);
   let m = g.mic();
-  yes('relay, key up: resting', !!m && !m.live && m.word !== 'SILENCED');
+  yes('key up: resting', !!m && !m.live && m.word !== 'SILENCED');
 
   g.V.setTalking(true);
   m = g.mic();
-  yes('relay, key down: live before the launcher answers', m.live);
+  yes('key down: live before the launcher answers', m.live);
 
   g.t.hush(true);
   g.V.setLauncherStatus(true, 2, false, 'local', false);   // the launcher leaves a silence out
   m = g.mic();
-  yes('relay, silenced with the key down: not live, and SILENCED', !m.live && m.word === 'SILENCED');
+  yes('silenced with the key down: not live, and SILENCED', !m.live && m.word === 'SILENCED');
 
   g.t.hush(false);
   g.V.setLauncherStatus(true, 2, true, 'local', false);
   m = g.mic();
-  yes('relay, the silence lifted: live, and the word is the mode again', m.live && m.word !== 'SILENCED');
+  yes('the silence lifted: live, and the word is the mode again', m.live && m.word !== 'SILENCED');
 
   // The voice lock with the key let go: the launcher says it is sending.
   g.V.setTalking(false);
   g.V.setLauncherStatus(true, 2, true, 'local', false);
   m = g.mic();
-  yes('relay, sending with no key held (the lock): live', m.live);
+  yes('sending with no key held (the lock): live', m.live);
 }
 
-// ------------------------------------------------ one test for both
+// ------------------------------------------------ one test, and no microphone here
 {
   const src = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
   const a = src.indexOf('  function drawMic() {');
   const b = src.indexOf('\n  }', a);
   const draw = src.slice(a, b);
-  const c = src.indexOf('  function applyMic() {');
-  const apply = src.slice(c, src.indexOf('\n  }', c));
-  yes('the indicator and the microphone both read voiceOut()',
-      /voiceOut\(\)/.test(draw) && /voiceOut\(\)/.test(apply) && !/talking/.test(draw.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
+  yes('the indicator reads voiceOut()',
+      /voiceOut\(\)/.test(draw) && !/talking/.test(draw.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
+  // The first word from the launcher is what says there is any voice at all.
+  const g = page();
+  yes('before the launcher says anything, the indicator says NO VOICE', g.mic().word === 'NO VOICE' && !g.mic().live);
+  g.V.setTalking(true);
+  yes('and the key down does not light it', !g.mic().live);
+  g.V.setLauncherStatus(false, 0, false, 'local', false);
+  yes('a launcher with no microphone is LISTENING ONLY', g.mic().word === 'LISTENING ONLY' && !g.mic().live);
 }
 
 console.log('');

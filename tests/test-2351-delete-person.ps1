@@ -186,20 +186,20 @@ function Build {
         # What tells server-log.js it starts a game server, and where its private folder is.
         Put (Join-Path $R 'server-settings.json') '{"privDir":"private"}'
         $CF = Join-Path $R 'world\changeForms'
-        Put (Join-Path $CF 'ff000a01.json') ('{"formDesc":"a01","profileId":' + $P1 + ',"isDeleted":false}')
-        Put (Join-Path $CF 'ff000a02.json') ('{"formDesc":"a02","profileId":' + $PY + '}')
-        Put (Join-Path $CF 'ff000a03.json') ('{"formDesc":"a03","profileId":' + $P2 + '}')
-        Put (Join-Path $CF 'ff000a04.json') ('{"formDesc":"a04","profileId":' + $PT + '}')
+        Put (Join-Path $CF 'a01.json') ('{"formDesc":"a01","profileId":' + $P1 + ',"isDeleted":false}')
+        Put (Join-Path $CF 'a02.json') ('{"formDesc":"a02","profileId":' + $PY + '}')
+        Put (Join-Path $CF 'a03.json') ('{"formDesc":"a03","profileId":' + $P2 + '}')
+        Put (Join-Path $CF 'a04.json') ('{"formDesc":"a04","profileId":' + $PT + '}')
         Put (Join-Path $CF '1a2b3.json') '{"formDesc":"1a2b3:Skyrim.esm","profileId":-1}'
-        Put (Join-Path $CF ('_discarded-' + $Reset + '\ff000a05.json')) ('{"profileId":' + $P1 + '}')
-        Put (Join-Path $R ('world-before-' + $Wipe + '\changeForms\ff000a06.json')) ('{"profileId":' + $P1 + '}')
+        Put (Join-Path $CF ('_discarded-' + $Reset + '\a05.json')) ('{"profileId":' + $P1 + '}')
+        Put (Join-Path $R ('world-before-' + $Wipe + '\changeForms\a06.json')) ('{"profileId":' + $P1 + '}')
         # Reset-Appearance.ps1's whole copy of a character, beside the live one (#3620).
-        Put (Join-Path $CF 'ff000a01.json.bak-20261003-000000') ('{"formDesc":"ff000a01","profileId":' + $P1 + '}')
-        Put (Join-Path $CF 'ff000a02.json.bak-20261003-000000') ('{"formDesc":"ff000a02","profileId":' + $PY + '}')
+        Put (Join-Path $CF 'a01.json.bak-20261003-000000') ('{"formDesc":"a01","profileId":' + $P1 + '}')
+        Put (Join-Path $CF 'a02.json.bak-20261003-000000') ('{"formDesc":"a02","profileId":' + $PY + '}')
         # Restore-Server.ps1's set-aside world and private, inside the server's folder (#3620).
         $RA = Join-Path $R 'world-before-restore-20261004-000000'
-        Put (Join-Path $RA 'world\changeForms\ff000a09.json') ('{"formDesc":"ff000a09","profileId":' + $P1 + '}')
-        Put (Join-Path $RA 'world\changeForms\ff000a0a.json') ('{"formDesc":"ff000a0a","profileId":' + $PY + '}')
+        Put (Join-Path $RA 'world\changeForms\a09.json') ('{"formDesc":"a09","profileId":' + $P1 + '}')
+        Put (Join-Path $RA 'world\changeForms\a0a.json') ('{"formDesc":"a0a","profileId":' + $PY + '}')
         Put (Join-Path $RA 'private\characters.json') ('{"who":{"' + $P1 + '":{"name":"Mine"},"' + $PY + '":{"name":"Yours"}}}')
         $PV = Join-Path $R 'private'
         Put (Join-Path $PV 'characters.json') ('{"who":{"' + $P1 + '":{"name":"Mine"},"' + $PY + '":{"name":"Yours"},"' + $PT + '":{"name":"Theirs"}}}')
@@ -233,11 +233,11 @@ function Build {
         Put (Join-Path $R 'data\last-left.json') ('{"' + $P1 + '":1780000000000,"' + $PY + '":1780000000001}')
         Put (Join-Path $R 'data\online.json') '{"now":0}'
     }
-    Put (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\world\changeForms\ff000a07.json') ('{"formDesc":"a07","profileId":' + $P1 + '}')
+    Put (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\world\changeForms\a07.json') ('{"formDesc":"a07","profileId":' + $P1 + '}')
     Put (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\private\farm-claims.json') ('{"at":1,"claims":{"' + $P1 + '":{"by":' + $P1 + ',"name":"Mine","at":1,"cell":"3c:Skyrim.esm","x":0,"y":0}},"seeded":{}}')
     # An old copy set aside with no private folder at all, only a discarded
     # change form of theirs (the 18 Oct real run stopped on ENOENT here).
-    Put (Join-Path $Box 'Thornswood-Server.prev-20260930-000000\world-before-1\changeForms\_discarded-1\ff000a08.json') ('{"formDesc":"a08","profileId":' + $P1 + '}')
+    Put (Join-Path $Box 'Thornswood-Server.prev-20260930-000000\world-before-1\changeForms\_discarded-1\a08.json') ('{"formDesc":"a08","profileId":' + $P1 + '}')
     # A list the dev server has not let go of yet, part of it done.
     Put (Join-Path $Dev 'private\deleted-characters.json') '{"profiles":[9999],"actors":[4278199999],"done":{"property":1}}'
 
@@ -363,19 +363,19 @@ try {
     foreach ($R in $Live, $Dev) {
         $CF = Join-Path $R 'world\changeForms'
         Yes ((Split-Path -Leaf $R) + ': the copies a reset and a wipe set aside lose them at once, and the wipe''s card and the old last-left too') (
-            -not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\ff000a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\ff000a06.json'))) -and
+            -not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\a06.json'))) -and
             $null -eq (J (Join-Path $R ('private\characters-before-' + $Wipe + '.json'))).who."$P1" -and $null -eq (J (Join-Path $R 'data\last-left.json'))."$P1")
     }
     foreach ($R in $Live, $Dev) {
         $CF = Join-Path $R 'world\changeForms'
         $RA = Join-Path $R 'world-before-restore-20261004-000000'
         Yes ((Split-Path -Leaf $R) + ': an appearance reset''s copy of their character goes at once, somebody else''s stays (#3620)') (
-            -not (Test-Path (Join-Path $CF 'ff000a01.json.bak-20261003-000000')) -and (Test-Path (Join-Path $CF 'ff000a02.json.bak-20261003-000000')))
+            -not (Test-Path (Join-Path $CF 'a01.json.bak-20261003-000000')) -and (Test-Path (Join-Path $CF 'a02.json.bak-20261003-000000')))
         Yes ((Split-Path -Leaf $R) + ': the world and private a restore set aside lose them at once, somebody else''s stay (#3620)') (
-            -not (Test-Path (Join-Path $RA 'world\changeForms\ff000a09.json')) -and (Test-Path (Join-Path $RA 'world\changeForms\ff000a0a.json')) -and
+            -not (Test-Path (Join-Path $RA 'world\changeForms\a09.json')) -and (Test-Path (Join-Path $RA 'world\changeForms\a0a.json')) -and
             $null -eq (J (Join-Path $RA 'private\characters.json')).who."$P1" -and $null -ne (J (Join-Path $RA 'private\characters.json')).who."$PY")
     }
-    Yes 'the live server''s folder an install set aside loses their change form at once' (-not (Test-Path (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\world\changeForms\ff000a07.json')))
+    Yes 'the live server''s folder an install set aside loses their change form at once' (-not (Test-Path (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\world\changeForms\a07.json')))
     $prevList = J (Join-Path $Box 'Thornswood-Server.prev-20261001-000000\private\deleted-characters.json')
     Yes '  and gets the list, so it lets go of them too if it is ever put back' ((@($prevList.actors) -join ',') -eq '4278192647' -and (@($prevList.profiles) -join ',') -eq "$P1")
     $sr = J (Join-Path $Site 'data\deletion-requests.json')
@@ -510,9 +510,9 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
     foreach ($g in @(@{ R = $Live; Tag = 'live' }, @{ R = $Dev; Tag = 'dev' })) {
         $R = $g.R; $tag = $g.Tag
         $CF = Join-Path $R 'world\changeForms'
-        Yes "$tag`: their character's change form is gone, whatever its name" (-not (Test-Path (Join-Path $CF 'ff000a01.json')))
-        Yes "$tag`:   and the shared one, the other people's and the world's stay" ((Test-Path (Join-Path $CF 'ff000a03.json')) -and (Test-Path (Join-Path $CF 'ff000a02.json')) -and (Test-Path (Join-Path $CF 'ff000a04.json')) -and (Test-Path (Join-Path $CF '1a2b3.json')))
-        Yes "$tag`:   and the copies a reset and a wipe set aside are gone" (-not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\ff000a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\ff000a06.json'))))
+        Yes "$tag`: their character's change form is gone, whatever its name" (-not (Test-Path (Join-Path $CF 'a01.json')))
+        Yes "$tag`:   and the shared one, the other people's and the world's stay" ((Test-Path (Join-Path $CF 'a03.json')) -and (Test-Path (Join-Path $CF 'a02.json')) -and (Test-Path (Join-Path $CF 'a04.json')) -and (Test-Path (Join-Path $CF '1a2b3.json')))
+        Yes "$tag`:   and the copies a reset and a wipe set aside are gone" (-not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\a06.json'))))
         $PV = Join-Path $R 'private'
         $ch = J (Join-Path $PV 'characters.json')
         Yes "$tag`: their card is gone, in characters.json and its wipe copy" ($null -eq $ch.who."$P1" -and $null -ne $ch.who."$PY" -and $null -eq (J (Join-Path $PV ('characters-before-' + $Wipe + '.json'))).who."$P1")
@@ -533,7 +533,7 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
             -not (Test-Path (Join-Path $PV 'deleted-characters.json')) -and $list.done.saves -gt 0 -and @($list.done.PSObject.Properties).Count -eq 1)
     }
     $old = Join-Path $Box 'Thornswood-Server.prev-20260930-000000'
-    Yes 'an old copy with no private folder loses their discarded change form' (-not (Test-Path (Join-Path $old 'world-before-1\changeForms\_discarded-1\ff000a08.json')))
+    Yes 'an old copy with no private folder loses their discarded change form' (-not (Test-Path (Join-Path $old 'world-before-1\changeForms\_discarded-1\a08.json')))
     Yes '  and is given no list, and no private folder is made for one' (-not (Test-Path (Join-Path $old 'private')))
 
     $day = Get (Join-Path $Vl 'chat\2026-10-01.jsonl')

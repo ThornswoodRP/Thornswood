@@ -87,6 +87,11 @@ FIELDS = [
     (b'VMAD', VMAD),
     (b'NAME', u32(HEAD)),
     (b'XEZN', u32(0x01000800)),
+    (b'XPRD', struct.pack('<f', 1.75)),
+    (b'XPPA', b''),
+    (b'INAM', u32(0x02000500)),
+    (b'PDTO', u32(0) + u32(0x02000400)),
+    (b'PDTO', u32(1) + b'ATCK'),
     (b'XLCM', struct.pack('<i', 2)),
     (b'XLKR', u32(0x0000ABCD) + u32(0x02001234)),
     (b'XAPD', bytes([1])),
@@ -138,6 +143,10 @@ yes('1 the script stays, its object property moved',
 yes('1 the editor id, level, scale, activate flags and position are the record\'s own bytes',
     all(got[t] == b for t, b in FIELDS if t in (b'EDID', b'XLCM', b'XSCL', b'XAPD', b'DATA')))
 
+yes('1 the patrol keeps idle time and marker, remaps references and keeps the subtype',
+    got[b'XPRD'] == struct.pack('<f', 1.75) and got[b'XPPA'] == b'' and got[b'INAM'] == u32(own | 0x500) and
+    [b for t, b in pairs if t == b'PDTO'] == [u32(0) + u32(own | 0x400), u32(1) + b'ATCK'])
+
 # 2
 yes('2 the base is the picked creature, where the base was',
     got[b'NAME'] == u32((idx['skyrim.esm'] << 24) | 0x023AB9) and tags.index(b'NAME') == 2)
@@ -155,6 +164,37 @@ yes('3 a record with no base stops the build',
     'one base and its position' in stops(made, Source(bl.pack_subrecords([f for f in FIELDS if f[0] != b'NAME']))))
 yes('3 a record with no position stops the build',
     'one base and its position' in stops(made, Source(bl.pack_subrecords([f for f in FIELDS if f[0] != b'DATA']))))
+
+bad_topic = Source(bl.pack_subrecords(FIELDS + [(b'PDTO', u32(2) + u32(1))]))
+yes('3 unknown patrol-topic encodings stop instead of copying old IDs',
+    'unknown patrol topic type' in stops(made, bad_topic))
+
+# 4: a winning restricted parent is not emitted. Compare the logical data,
+# including the CELL name after localization, before choosing either source.
+def parent(name, pairs, flags=0, localised=False):
+    source = Source(bl.pack_subrecords(pairs))
+    source.name = name
+    source.localised = localised
+    return source, bl.Entry(b'CELL', flags, 0x900, 0, 0, (None, None, 0, None, None), 0)
+
+cell = [(b'EDID', b'SleepingTreeCave01\x00'), (b'FULL', u32(1)), (b'DATA', b'\x01\x00')]
+allowed, a = parent('Skyrim.esm', cell, localised=True)
+restricted, r = parent('Blocked.esp', [cell[0], (b'FULL', b'Sleeping Tree Cave\x00'), cell[2]])
+altered, changed = parent('Blocked.esp', [cell[0], (b'FULL', b'Renamed Cell\x00'), cell[2]])
+def names(source, kind):
+    return {1: b'Sleeping Tree Cave'}
+def parent_changes(source, e):
+    if not hasattr(bl, 'parent_changes'):
+        return None
+    return bl.parent_changes(source, e, allowed, a, bl.Renumber(), names, 'CELL fixture')
+yes('4 a matching restricted parent can use the allowed lower record',
+    parent_changes(restricted, r) == [])
+yes('4 a changed restricted parent is rejected by the equivalence proof',
+    parent_changes(altered, changed) == ['FULL'])
+flagged, flagged_cell = parent('Blocked.esp', [cell[0], (b'FULL', b'Sleeping Tree Cave\x00'), cell[2]],
+                              flags=0x800)
+yes('4 different header flags also reject an otherwise identical parent',
+    parent_changes(flagged, flagged_cell) == ['record flags'])
 
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

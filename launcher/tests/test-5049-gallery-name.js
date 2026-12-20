@@ -29,7 +29,7 @@ function yes(what, cond, why) {
 }
 
 const gallery = fs.readFileSync(path.join(REPO, 'launcher', 'app', 'Gallery.cs'), 'utf8').split(CR).join('');
-const start = gallery.indexOf('public static string Submit(string path, string by, string note, string alt, out string copies)');
+const start = gallery.indexOf('public static string Submit(');
 yes('Gallery.Submit is in Gallery.cs', start >= 0);
 // Submit's body: up to the next method's summary.
 const end = start >= 0 ? gallery.indexOf('/// <summary>', start) : -1;

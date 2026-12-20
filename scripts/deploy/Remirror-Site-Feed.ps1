@@ -116,7 +116,12 @@ param(
   # %LOCALAPPDATA%\Thornswood\feed\main. Read only, and only so a dev run can
   # tell a main pack that is already there from one that is really missing.
   # The tests pass a scratch folder. It is never uploaded.
-  [string]$MainStore
+  [string]$MainStore,
+  # With -Send or -Have: /feed[-dev]/locked/ instead of /feed[-dev]/assets/
+  # (#4571). The files the ship root builds go there, and the site serves that
+  # folder only at POST /api/play/locked, to a launcher it would give a join
+  # pass to (Ship-Rules.ps1 Test-ShipLocked); never at the open assets route.
+  [switch]$Locked
 )
 
 $ErrorActionPreference = 'Stop'
@@ -129,6 +134,11 @@ if (-not $User -and -not $SiteDir) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps -and -not $SiteDir) { $Vps = Get-ThornswoodVpsAddress }
 $rootWin = $Root.Replace('/','\')
 $prefix  = if ($Dev) { 'feed-dev' } else { 'feed' }
+# The folder under the channel's that -Send and -Have work in (#4571).
+$box     = if ($Locked) { 'locked' } else { 'assets' }
+if ($Locked -and -not ($Have -or $PSBoundParameters.ContainsKey('Send'))) {
+  throw '-Locked goes with -Send or -Have: the feed itself names nothing in the locked folder.'
+}
 
 function Say($m, $c = 'Gray') { if (-not $Quiet) { Write-Host $m -ForegroundColor $c } }
 function Head($m) { if (-not $Quiet) { Write-Host ''; Write-Host $m -ForegroundColor Cyan } }
@@ -138,7 +148,7 @@ function Head($m) { if (-not $Quiet) { Write-Host ''; Write-Host $m -ForegroundC
 # into -SiteDir, so the whole of it can be run against a folder on this machine.
 function Get-ThereLines([bool]$withHashes) {
   if ($SiteDir) {
-    $dir = Join-Path (Join-Path $SiteDir $prefix) 'assets'
+    $dir = Join-Path (Join-Path $SiteDir $prefix) $box
     if (-not (Test-Path -LiteralPath $dir)) { return @('NOTHING THERE YET') }
     $lines = @('ASKED')
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -File)) {
@@ -150,7 +160,7 @@ function Get-ThereLines([bool]$withHashes) {
   }
   $wantHashes = if ($withHashes) { '1' } else { '0' }
   $listScript = @"
-`$dir = '$rootWin\$prefix\assets'
+`$dir = '$rootWin\$prefix\$box'
 if (-not (Test-Path `$dir)) { 'NOTHING THERE YET'; exit }
 'ASKED'
 Get-ChildItem `$dir -File | ForEach-Object {
@@ -164,11 +174,11 @@ Get-ChildItem `$dir -File | ForEach-Object {
 
 function New-ThereFolders {
   if ($SiteDir) {
-    New-Item -ItemType Directory -Force -Path (Join-Path (Join-Path $SiteDir $prefix) 'assets') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path (Join-Path $SiteDir $prefix) $box) | Out-Null
     return @('ready')
   }
   return @(RemoteLines @"
-foreach (`$d in @('$rootWin\$prefix', '$rootWin\$prefix\assets')) {
+foreach (`$d in @('$rootWin\$prefix', '$rootWin\$prefix\$box')) {
   if (-not (Test-Path `$d)) { New-Item -ItemType Directory -Path `$d -Force | Out-Null }
 }
 'ready'
@@ -182,7 +192,7 @@ foreach (`$d in @('$rootWin\$prefix', '$rootWin\$prefix\assets')) {
 function Send-Asset([string]$local, [string]$sha) {
   $size = (Get-Item -LiteralPath $local).Length
   if ($SiteDir) {
-    $dir = Join-Path (Join-Path $SiteDir $prefix) 'assets'
+    $dir = Join-Path (Join-Path $SiteDir $prefix) $box
     $part = Join-Path $dir ($sha + '.part')
     Copy-Item -LiteralPath $local -Destination $part -Force
     $n = (Get-Item -LiteralPath $part).Length
@@ -190,11 +200,11 @@ function Send-Asset([string]$local, [string]$sha) {
     Move-Item -LiteralPath $part -Destination (Join-Path $dir $sha) -Force
     return
   }
-  Invoke-ThornswoodNative { & scp @ssh $local "$User@${Vps}:$Root/$prefix/assets/$sha.part" }
+  Invoke-ThornswoodNative { & scp @ssh $local "$User@${Vps}:$Root/$prefix/$box/$sha.part" }
   if ($LASTEXITCODE -ne 0) { throw "scp failed: $sha ($local)" }
   $said = ((RemoteLines @"
-`$p = '$rootWin\$prefix\assets\$sha.part'
-`$f = '$rootWin\$prefix\assets\$sha'
+`$p = '$rootWin\$prefix\$box\$sha.part'
+`$f = '$rootWin\$prefix\$box\$sha'
 `$n = (Get-Item -LiteralPath `$p).Length
 if (`$n -ne $size) { Remove-Item -LiteralPath `$p -Force; 'SHORT: ' + `$n + ' bytes of $size'; exit }
 Move-Item -LiteralPath `$p -Destination `$f -Force
@@ -257,7 +267,7 @@ function Send-AssetBundle($items) {
   Say ("  {0} asset(s) in one bundle, {1:N1} MB" -f $items.Count, ((Get-Item -LiteralPath $zipPath).Length / 1MB))
   try {
     if ($SiteDir) {
-      $assets = Join-Path (Join-Path $SiteDir $prefix) 'assets'
+      $assets = Join-Path (Join-Path $SiteDir $prefix) $box
       $there = Join-Path (Join-Path $SiteDir $prefix) ("incoming-$tag.zip")
       Copy-Item -LiteralPath $zipPath -Destination $there -Force
       $text = $BundleUnpack.Replace('@ZIP@', $there.Replace("'", "''")).Replace('@ASSETS@', $assets.Replace("'", "''"))
@@ -265,7 +275,7 @@ function Send-AssetBundle($items) {
     } else {
       Invoke-ThornswoodNative { & scp @ssh $zipPath "$User@${Vps}:$Root/$prefix/incoming-$tag.zip" }
       if ($LASTEXITCODE -ne 0) { throw "scp failed: the bundle of $($items.Count) asset(s)" }
-      $text = $BundleUnpack.Replace('@ZIP@', "$rootWin\$prefix\incoming-$tag.zip").Replace('@ASSETS@', "$rootWin\$prefix\assets")
+      $text = $BundleUnpack.Replace('@ZIP@', "$rootWin\$prefix\incoming-$tag.zip").Replace('@ASSETS@', "$rootWin\$prefix\$box")
       $said = @(RemoteLines $text)
     }
   } finally { Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue }
@@ -351,14 +361,14 @@ if ($Have) {
     $m = [regex]::Match($line, '^([a-f0-9]{64})\|(\d+)\|')
     if ($m.Success) { $m.Groups[1].Value }
   }
-  if (-not $asked) { throw "$Vps did not say what is up there in /$prefix/assets." }
+  if (-not $asked) { throw "$Vps did not say what is up there in /$prefix/$box." }
   return
 }
 
 # ------------------------------------------------- -Send: these files only --
 if ($PSBoundParameters.ContainsKey('Send')) {
   $files = @($Send | Where-Object { $_ })
-  Head ("Sending {0} asset(s) to /{1}/assets/ on the site" -f $files.Count, $prefix)
+  Head ("Sending {0} asset(s) to /{1}/{2}/ on the site" -f $files.Count, $prefix, $box)
   $byHash = [ordered]@{}
   foreach ($f in $files) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Say "  not a file: $f" 'Red'; exit 1 }
@@ -566,7 +576,9 @@ foreach ($b in $badUpThere) { Say "  BAD BYTES up there, this sends them again: 
 # hashed. Those are what Publish-Update leaves behind for the release that just
 # went out (pack-<id>.zip, client-runtime-<commit>.zip) and what Build-Launcher
 # leaves in the install folder (Thornswood.exe).
-$gameRoot = [string](& (Join-Path $Here '..\release\Where.ps1') $(if ($Dev) { 'InstallDev' } else { 'Install' }))
+# The single local install is only one place to look for candidate bytes.
+# Feed selection and verification by sha256 still use the requested channel.
+$gameRoot = [string](& (Join-Path $Here '..\release\Where.ps1') Install)
 $folders = @()
 foreach ($d in @($AssetDir)) { if ($d) { $folders += $d } }
 $folders += (Join-Path $FeedDir 'assets')

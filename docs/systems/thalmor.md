@@ -104,6 +104,14 @@ one strays. It ships off, with three candidate roads from the cut
 Immersive Patrols II Justiciar placements in the Pale, Haafingar and
 Hjaalmarch. A road off Tamriel's ground, with fewer than 2 or more than
 4 points, or with a point beside a walled town or village is refused.
+Staff can inspect the current roads and use Staff, World, Patrols to stage
+realm-specific changes for the next gamemode reload. An authorized admin can
+change the province and stage caps, return time, leash, difficulty and road
+settings. New roads are drafted from the character's actual Tamriel position
+with an existing patrol creature record. A draft needs two distinct points
+and is saved disabled. The panel shows the settings in force and any saved
+revision still awaiting reload.
+
 At each start the server stands up any member that is missing, at its
 own point, and takes down the members of a road staff turned off. If the
 world stage cannot be read at a start, nobody is stood up or taken down
@@ -120,7 +128,7 @@ The war is what people make of it (Patrick, 17 October, #513). The server holds
 the tools and never plays it out by itself. It keeps one stage for the
 whole province, and a restart does not reset it. The stages are a list
 staff write, each with a name, its words, and who is behind it if they
-say so. Today the only stage is peace, so nothing in the world changes.
+say so. The shipped list begins with Peace. Authorized staff can add and edit stages in Staff, World, World move. The realm-local catalogue is saved in `private/war-stages.json`; the initial, current, proposed, historical and patrol-referenced stages are protected from deletion. Catalogue changes are revision checked and recorded in the staff log. Existing authored proclamations are retained on edits.
 A stage's id is 1 to 32 lower case letters, digits and dashes, the same
 rule the patrol file uses for the stage ids it gives a cap to, so every
 stage can have one. A stage whose id breaks it is left out of the list.
@@ -130,7 +138,7 @@ so a change meant to last is never lost.
 The server can also put a notice on a hold's board in the name of an
 office, such as the Crown or a Jarl, never a person. It costs nothing,
 no gold moves, and the people standing at that board are told once.
-Staff move the world from a card on the Office page of K: one of them
+Staff move the world from Staff, World, World move in the Esc menu: one of them
 proposes a stage, and staff confirm it with a second press or drop it,
 and every press goes in the staff log. A stage can carry a notice that
 goes up on the boards when the move is confirmed.

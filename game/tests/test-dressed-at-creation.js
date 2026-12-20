@@ -49,6 +49,7 @@ const PIECES = {
   chargenOf: fnOf('function chargenOf(actorId) {'),
   setChargen: fnOf('function setChargen(actorId, state) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   dressNewCharacter: fnOf('function dressNewCharacter(actorId) {'),
   purse: fnOf('  function purse(actorId) {', '\n  }\n'),
@@ -110,20 +111,21 @@ function world(ownedIds) {
     },
   };
   const log = (...a) => lines.push(a.join(' '));
-  // One account, with this one character on it, nobody yet paid (#4670).
-  const kinOf = { __thornswoodAccountProfiles: () => [7001] };
+  // One account of two slots, with this one character on it, nobody yet
+  // paid (#4670, #8982).
+  const kinOf = { __thornswoodAccountProfiles: () => [7001], __thornswoodAccountSlots: () => 2 };
   const purseMp = Object.assign(Object.create(mp), {
     get: (id, key) => key === 'profileId' ? 7001 : mp.get(id, key),
     getActorsByProfileId: () => [0xff000021],
   });
   const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog', 'g',
-    PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
+    'function removedPurseMarks() { return new Set(); }\n' + PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
   const g = { __thornswoodSpoils: { purse: purse } };
   const firstSeen = new Map();
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'HALL', 'CHARGEN_PROPERTY', 'CHARGEN_ENABLED',
     'firstSeen', 'sendToHall', 'tellOnce', 'tellKeptCharacter', 'globalThis',
     PIECES.faceMark + '\n' + PIECES.chargenOf + '\n' + PIECES.setChargen + '\n' +
-    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.beginAppearance + '\n' +
+    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.startingProvisions + '\n' + PIECES.beginAppearance + '\n' +
     'return ' + created + ';');
   const createdFn = make(mp, log, d => ids[d] || 0, CHARGEN.shift, HALL, PROP, true,
     firstSeen, () => false, () => {}, () => false, g);

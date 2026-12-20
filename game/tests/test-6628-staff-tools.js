@@ -24,7 +24,7 @@ function setup() {
     __thornswoodCommandRoles:{playtester:()=>tester,staff:()=>staff,admin:()=>admin},
     __thornswoodCuffs: {cuffedBy: () => cuffed},
     __thornswoodProperty: {lockedJailHere: () => jailed},
-    __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{}},
+    __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{},refreshEffects:()=>{}},
     __thornswoodNpcPopulation: {staffKillable: () => true},
     __thornswoodStuck: {teleported:(pid,actor)=>teleports.push([pid,actor])},
     __thornswoodStaff: {
@@ -45,7 +45,11 @@ function setup() {
       },
       makeProperty: (name, spec) => { properties[name] = spec; },
       getIdFromDesc: () => 60,
-      getNeighborsByPosition: () => Array.from(rows.keys()),
+      // As the engine's binding (ScampServer::GetNeighborsByPosition): the
+      // first argument is the cell's desc, and anything else throws (#9000).
+      getNeighborsByPosition: desc => {
+        if (typeof desc !== 'string') throw new Error("Expected 'cellOrWorldDesc' to be string, but got '" + desc + "'");
+        return Array.from(rows.keys()); },
       getNpcAIState: id => rows.get(id).npc,
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
     }
@@ -83,6 +87,32 @@ test('god mode changes the native server protection before publishing the owner 
   assert.equal(w.rows.get(10).thornswoodStaffTools.godmode, true);
   assert.equal(w.rows.get(10).thornswoodStaffTools.fly, true);
   w.run('/godmode', ['off']); assert.equal(w.rows.get(10).isGodMode, false);
+});
+test('god mode speed is opt-in and ends when god mode, authority, or free movement ends', () => {
+  const w = setup();
+  w.run('/godmode', ['speed', 'on']);
+  assert.equal(w.writes.length, 0);
+  w.run('/godmode', ['on']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  assert.equal(w.tools.speedBonus(10), 50);
+  w.cuffs(true);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.cuffs(false);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  w.run('/godmode', ['speed', 'off']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  w.run('/godmode', ['off']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['on']);
+  w.run('/godmode', ['speed', 'on']);
+  w.tester(false);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
 });
 test('god mode refuses a missing native binding and never revives the dead', () => {
   const w = setup(); delete w.rows.get(10).isGodMode;
@@ -181,6 +211,26 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   w.run('/killall');
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
   assert.equal(w.records[0][0], 'killall');
+});
+test('god mode on somebody down stands them up the way a stabilize does (#8995)', () => {
+  const w = setup(), stood = [];
+  let down = true;
+  w.context.__thornswoodHurt = {read: () => ({down: down ? {at: 1} : null}),
+    standUp: (actor, how) => { stood.push([actor, how]); down = false; return 'You are back on your feet, still hurt.'; }};
+  w.run('/godmode', ['on']);
+  assert.deepEqual(stood, [[10, 'god mode']]);
+  assert.ok(w.said.includes('You are back on your feet, still hurt.'));
+  w.run('/godmode', ['off']); w.run('/godmode', ['on']);
+  assert.equal(stood.length, 1, 'somebody up is not stood up again');
+});
+
+test('a failed tool says which modes it ended (#9000)', () => {
+  const w = setup();
+  w.run('/godmode', ['on']);
+  w.context.mp.getNeighborsByPosition = () => { throw new Error('nearby read failed'); };
+  w.run('/killall');
+  assert.equal(w.rows.get(10).isGodMode, false);
+  assert.ok(w.said.some(t => /could not complete\..*\/godmode is off now\./.test(t)), w.said.join(' | '));
 });
 test('killall processes at most forty eligible targets in deterministic range order', () => {
   const w = setup(); for(let i=0;i<45;i++) w.rows.set(100+i,npc([i+1,0,0]));
