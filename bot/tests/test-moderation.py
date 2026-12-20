@@ -549,7 +549,7 @@ try:
     # stage as the who, and reads as who did what to the world.
     yes('M15 the world stage block records each staff press on the card, and each has a sentence here',
         all(("log.record('%s'" % d) in gm and d in bot._MOD_DID
-            for d in ('worldpropose', 'worldconfirm', 'worlddrop')))
+            for d in ('worldpropose', 'worldconfirm', 'worlddrop', 'worldcatalogue')))
     wp = bot.moderation_text('dev', {'did': 'worldpropose', 'by': 1001, 'byName': 'Aela', 'who': 0,
                                      'whoName': 'A landing', 'why': 'from peace to landing, force: remnant'})
     yes('M15 a proposal says who proposed which stage, and from where',
