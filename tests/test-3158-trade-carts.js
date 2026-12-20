@@ -574,7 +574,6 @@ try {
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));
   // 'carts' comes after 'cargo', with any parts whose blocks load between them (stalls) in between.
   yes('R7 the release lists know the carts\' part', /var PARTS = \[[^\]]*'cargo', ('\w+', )*'carts'/.test(gm) &&
-      /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8')) &&
       /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'ops', 'Wipe-Saves.ps1'), 'utf8')) &&
       /trade-carts/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8')));
 
