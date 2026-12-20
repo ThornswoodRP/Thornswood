@@ -59,7 +59,7 @@ yes('the staff block is in gamemode.js', !!STAFF);
 const PLACE_ACTORS = slice('\nfunction serverRunId(', '\n  return { made: made, why: why };\n}');
 yes('and placeActors, which /spawn and /spawnat share', !!PLACE_ACTORS);
 yes('handle() hands staff words to the staff block with isStaff and /give\'s, /spawn\'s and /tp\'s lookups',
-    !!COMMANDS && /staffCmd\.command\(cmd, word, parts, profileId, actorId, isStaff,\s*\{ findThing: findThing, findBeast: findBeast,\s*byFormId: byFormId, findPlace: findPlace,\s*beastName: beastName \}\)/.test(COMMANDS));
+    !!COMMANDS && /staffCmd\.command\(cmd, word, parts, profileId, actorId, isStaff,\s*\{ findThing: findThing,\s*searchThings:\s*searchThings,\s*findBeast: findBeast,\s*byFormId: byFormId, findPlace: findPlace,\s*beastName: beastName \}\)/.test(COMMANDS));
 yes('and before the /give, /spawn and /tp branches, so a line aimed at a person reaches it first',
     !!COMMANDS && COMMANDS.indexOf('staffCmd.command(') < COMMANDS.indexOf("if (word === '/give' || word === '/spawn') {") &&
     COMMANDS.indexOf('staffCmd.command(') < COMMANDS.indexOf("if (word === '/tp' || word === '/goto') {"));

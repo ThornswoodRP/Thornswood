@@ -113,7 +113,7 @@ try {
     $stashSha = @(G $clone rev-parse 'stash@{0}')[0]
     G $clone update-ref refs/stash-archive/one $stashSha | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $clone 'worktrees/left-behind') | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $clone 'temp/2573') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $clone 'temp/private-temp-fixture-2573') -Force | Out-Null
     G $clone checkout -q --detach origin/main | Out-Null
 
     $out = Join-Path $tmp 'report.json'
@@ -134,7 +134,7 @@ try {
     $bm = @($c.branches | Where-Object { $_.name -eq 'claude/merged' })
     $bl = @($c.branches | Where-Object { $_.name -eq 'claude/live' })
     Yes 'the branch GitHub deleted is gone, the live one is not' ($bm.Count -eq 1 -and $bm[0].gone -and $bl.Count -eq 1 -and -not $bl[0].gone -and $bl[0].behind_main -eq 0)
-    Yes 'the folder in worktrees\ no worktree owns, and temp\ counted without its names' (@($c.unowned_worktree_folders | ForEach-Object { $_.name }) -join ',' -eq 'left-behind' -and $c.temp_count -eq 1 -and -not $rawText.Contains('2573'))
+    Yes 'the folder in worktrees\ no worktree owns, and temp\ counted without its names' (@($c.unowned_worktree_folders | ForEach-Object { $_.name }) -join ',' -eq 'left-behind' -and $c.temp_count -eq 1 -and -not $rawText.Contains('private-temp-fixture-2573'))
 
     # ---- 3. the rules ----
     Write-Host ''; Write-Host 'the rules'

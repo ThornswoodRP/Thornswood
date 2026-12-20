@@ -27,6 +27,14 @@ Each rule gives its anchors nearest first. The builder searches round each in tu
 
 The same measure as the benches, but where the rule above lets a kiln stand among plants or sets a vein into rock. The station's outline and the place somebody stands to use it lie on the winning navmesh, on ground flat to the kind's tolerance (a bench and a lab 8 or 16 units, a hive 40, a kiln 48, a quarry 32: the far side sinks into a slope, never floats), within 60 units of the anchor's height, out of doors above the water and on none of the navmesh's preferred paths, the roads and streets Bethesda marks so people walk them (#8980: a kiln stood in Dawnstar's street, in everybody's way). Nothing overlaps it: no furniture, container, door, plant, item or small static, nor where somebody stands at other furniture, the way through a door, a woodworking bench, a notice board and its drop box, or another station, with 30 units to the nearest solid thing. The cell it stands in is copied from Bethesda's own record, and only where that copy changes nothing: a later plugin carries the cell too, or the record that wins without the content plugin is Bethesda's own, field for field. A spot in a cell a mod changes before the content plugin is refused.
 
+## Off the roads, 16 Dec 2026
+
+The table was measured again with the road rule (#8980, #9007) on 16 December. Six stations had no spot off the roads within their kind's reach, and Patrick chose to keep them in the game (16 Dec). A site may widen its own search with `widen` in `scripts/dev/Build-StationSites.py`, and the table records it:
+
+- the kilns at Morthal and Riverwood search 3,000 units, and Salvius Farm's hive 3,200;
+- the well buckets at Raven Rock's well and in Riften's plaza may stand on the street, since every spot beside those wells is street;
+- the kiln at Dawnstar searches out from Rustleif's forge, its town having no other chopping block, and is still left out: within 3,000 units every spot is off the navmesh, too steep, on the street or within 1,000 units of the woodworking bench.
+
 ## Where they stand, 17 Oct 2026
 
 29 placements: 5 kilns, 4 salt quarries, 12 hives and 8 labs. `game/data/station-sites.json` has every number.

@@ -710,7 +710,7 @@
         rows.push(row);
       }
       rows.sort(function (a, b) { return a.cond - b.cond; });
-      return { open: true, rows: rows, kits: kitRows };
+      return { open: true, rows: rows, kits: kitRows, benches: here.map(benchWords), breakChance: BREAK_CHANCE };
     }
 
     /*
@@ -737,6 +737,20 @@
             baseId: idOfWord(words[1]), cond: Number(words[2]), name: name
           }).line;
         }
+      } else if (action === 'mend-all') {
+        var done = 0;
+        // Each successful repair writes one piece and consumes its own kit.
+        // Re-read between writes so a stale row cannot spend another kit.
+        while (done < 100) {
+          var available = view(actorId).rows.filter(function (row) { return row.can; });
+          if (!available.length) { break; }
+          var first = available[0];
+          var result = repairWithKit(actorId, { baseId: idOfWord(first.base), cond: first.cond, name: first.name });
+          if (!result.ok) { line = result.line; break; }
+          done++;
+        }
+        line = done + (done === 1 ? ' piece mended. ' : ' pieces mended. ') + line;
+        if (done === 100 && view(actorId).rows.some(function (row) { return row.can; })) { line += 'Select Mend all again for the remaining pieces.'; }
       } else if (action === 'mend') {
         line = repairWithKit(actorId, {
           baseId: idOfWord(words[1]),
@@ -1251,6 +1265,12 @@
       var payload = JSON.parse(JSON.stringify(v || { open: false }));
       shownAt = Math.max(Date.now(), shownAt + 1);
       payload.at = shownAt;
+      var roles = g.__thornswoodCommandRoles;
+      try {
+        var pid = Number(mp.get(id, 'profileId')) || 0;
+        payload.staffSelf = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','playtester'):!!(pid && roles && roles.playtester(pid));
+        payload.staffOther = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','admin'):!!(pid && roles && roles.admin(pid));
+      } catch (e) { payload.staffSelf = false; payload.staffOther = false; }
       try { mp.set(id, PANEL_PROPERTY, payload); } catch (e) {
         log('durability: could not send the repair panel to', Number(id).toString(16) + ':', e);
       }
