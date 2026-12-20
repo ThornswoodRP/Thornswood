@@ -3965,21 +3965,22 @@
   const FURNITURE_EVENT = /bed|chair|stool|bench|furniture|exit|getup|sleep|wake/i;
   let furnitureLinesUntil = 0;
   const remoteFurnitureSaid = {};
+  let furnitureHookFailed = false;
+  function readState(fn) {
+    try { return String(fn()); } catch (err) { return 'threw (' + err + ')'; }
+  }
   function sitSleep(why) {
-    let sit = '?', sleep = '?';
-    try { sit = String(sp.Game.getPlayer().getSitState()); } catch (err) { sit = 'threw'; }
-    try { sleep = String(sp.Game.getPlayer().getSleepState()); } catch (err) { sleep = 'threw'; }
-    say('furniture lines, ' + why + ': sit state ' + sit + ', sleep state ' + sleep);
+    const pc = sp.Game.getPlayer();
+    say('furniture lines, ' + why + ': sit state ' + readState(() => pc.getSitState()) +
+        ', sleep state ' + readState(() => pc.getSleepState()));
   }
   try {
     sp.on('furnitureEnter', guard('furniturelinesin', (e) => {
-      let actorId = 0;
-      try { actorId = e.actor ? e.actor.getFormID() : 0; } catch (err) { }
+      const actorId = e.actor ? e.actor.getFormID() : 0;
       if (actorId === 0x14) { furnitureLinesUntil = Date.now() + 4000; }
     }));
     sp.on('furnitureExit', guard('furniturelinesout', (e) => {
-      let actorId = 0;
-      try { actorId = e.actor ? e.actor.getFormID() : 0; } catch (err) { }
+      const actorId = e.actor ? e.actor.getFormID() : 0;
       if (actorId !== 0x14) { return; }
       furnitureLinesUntil = Date.now() + 4000;
       sitSleep('on getting out');
@@ -4007,7 +4008,9 @@
           }
           remoteFurnitureSaid[k] = now;
           say('furniture lines, person ' + id.toString(16) + ': ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
-        } catch (err) { }
+        } catch (err) {
+          if (!furnitureHookFailed) { furnitureHookFailed = true; say('furniture lines stopped reading an event: ' + err); }
+        }
       }
     });
   } catch (e) {
@@ -8433,6 +8436,9 @@
     is the measurement.
   */
   const floatLast = {};
+  function readFloat(ac, name) {
+    try { return { value: ac.getAnimationVariableFloat(name), why: '' }; } catch (e) { return { value: NaN, why: 'threw ' + e }; }
+  }
   const floatSaid = {};
   let floatNextAt = 0;
   sp.on('update', guard('floating people', () => {
@@ -8455,14 +8461,14 @@
       if (!was) { continue; }
       const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
       if (!(moved > 100)) { continue; }
-      let speed = NaN;
-      try { speed = ac.getAnimationVariableFloat('Speed'); } catch (e) { }
+      const speedRead = readFloat(ac, 'Speed');
+      const speed = speedRead.value;
       if (speed >= 1) { continue; }
       if (floatSaid[hex] && now - floatSaid[hex] < 30000) { continue; }
       floatSaid[hex] = now;
       const read = (name, fn) => { try { return name + ' ' + fn(); } catch (e) { return name + ' threw'; } };
       say('floating: person ' + hex + ' moved ' + Math.round(moved) + ' units in two seconds with graph Speed ' +
-          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown') + '; ' + [
+          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown (' + speedRead.why + ')') + '; ' + [
             read('3D', () => (ac.is3DLoaded() ? 'yes' : 'no')),
             read('sit', () => ac.getSitState()),
             read('sleep', () => ac.getSleepState()),
