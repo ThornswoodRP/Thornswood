@@ -2419,8 +2419,9 @@ def thornswood_records(clam, scrap):
 # THE FURNITURE (#2679). game\data\furniture.json is staff data: each row is
 # a piece a holder sets down in a building they may arrange, the MISC that
 # carries it in a pack and the woodworking recipe that makes it. A row is
-# written only while its type is on in limits.types, so a disabled type
-# is never a thing somebody can make but cannot set down. The form ids are the row's own, so
+# written only while its type is on in limits.types, so a static (STAT, off
+# until a dev check shows the server keeps a placed one) is never a thing
+# somebody can make and not set down. The form ids are the row's own, so
 # turning a type on or off renumbers nothing. The item is the charcoal stick in
 # a pack, as every crafted MISC of this plugin is: the piece is what stands.
 FURNITURE_CATALOG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
