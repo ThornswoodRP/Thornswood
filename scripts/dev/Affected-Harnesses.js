@@ -612,13 +612,50 @@ function requiredFiles(file) {
   }
   return seen.length ? seen : [path.resolve(file)];
 }
-function staleChecks(map, gate, base, head, writes, inputs) {
+// The files a chain of content-tables.json says its steps write, each once,
+// as ContentPaths.ps1 lists them.
+function chainWrites(text) {
+  const out = [];
+  for (const s of (JSON.parse(text).steps || [])) {
+    for (const w of (s.writes || [])) { if (out.indexOf(String(w)) < 0) { out.push(String(w)); } }
+  }
+  return out;
+}
+/*
+  builtWrites: what the build holds, as the chain of its own commit writes
+  it. A table this change's chain writes and that one did not is missing
+  from the build, and one it no longer writes is still there: the folder
+  of tables over the build is not the one this change's code reads. The
+  gamemode reads a table by the name its code asks for, and refuses to
+  load without it, so with this change's CLIMATE_CELLS.json missing every
+  harness that boots the gamemode or reads its tables stopped over the old
+  build ("is not there", ENOENT), though each read only tables that were
+  there when it was traced (#8984). Until #9036 (19 Dec) a step of the
+  chain read game/gamemode.js, and a new table's pull request changes that
+  file, so the rule above held them back by that read; now nothing did. So
+  a traced content check that reads anything in, or lists, a folder that
+  gains or loses a table is held back too.
+*/
+function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const files = [...head.keys()];
   const checks = contentChecks(map, gate, files, writes);
   const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
   const out = { run: [], why: {}, changed: changed.length };
   if (!changed.length) { return out; }
   const reach = select({ map: map, gate: checks.run, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  const named = (list) => (list || []).filter(w => path.extname(w));
+  const among = (list, w) => list.some(x => lower(x) === lower(w));
+  const had = named(builtWrites), has = named(writes);
+  const moved = builtWrites ? has.filter(w => !among(had, w)).map(w => [w, 'adds'])
+    .concat(had.filter(w => !among(has, w)).map(w => [w, 'no longer writes'])) : [];
+  const beside = (h) => {
+    for (const [w, how] of moved) {
+      const d = w.split('/').slice(0, -1).join('/');
+      const r = (h.reads || []).concat(h.lists || []).find(x => under(x, [d]));
+      if (r) { return 'reads ' + r + ', and this change ' + how + ' ' + w + ' beside it, which the build ' + (how === 'adds' ? 'has not got' : 'still holds'); }
+    }
+    return '';
+  };
   // A folder the build writes into and git holds nothing in, such as
   // game/gamemode-tables, is all build: a harness that names it reads the
   // build though it names no one file in it. test-5191-gamemode-tables.js
@@ -636,7 +673,8 @@ function staleChecks(map, gate, base, head, writes, inputs) {
   for (const n of checks.run) {
     const h = entryOf(map, n);
     if (h && !h.always) {
-      if (reach.run.indexOf(n) >= 0) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + reach.why[n]; }
+      const by = reach.run.indexOf(n) >= 0 ? reach.why[n] : beside(h);
+      if (by) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + by; }
       continue;
     }
     let m = null, by = '';
@@ -858,7 +896,15 @@ function cli() {
       console.log(`${r.run.length} of ${gate.length} gate harnesses can be affected by a content build of ${writes.length} paths, measured on the gate traced on ${c.slice(0, 8)}.`);
     } else {
       const built = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', b]));
-      r = staleChecks(map, gate, built, head, writes, readList(process.argv[8]));
+      // What the build holds: these writes with the chain's part as the
+      // build's own commit says it (the plugin and the catalogue are in both).
+      // A tree with no chain (the harness's own small repositories) writes none.
+      const CHAIN = 'scripts/mods/content-tables.json';
+      const chainAt = (rev) => (git(['ls-tree', '--name-only', rev, '--', CHAIN]).toString().trim()
+        ? chainWrites(git(['show', rev + ':' + CHAIN]).toString()) : []);
+      const ours = chainAt('HEAD');
+      const builtWrites = writes.filter(w => ours.indexOf(w) < 0).concat(chainAt(b));
+      r = staleChecks(map, gate, built, head, writes, readList(process.argv[8]), builtWrites);
       console.log(`${r.run.length} content checks read a content input changed since the build's ${b.slice(0, 8)} (${r.changed} changed), measured on the gate traced on ${c.slice(0, 8)}.`);
     }
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
@@ -868,4 +914,4 @@ function cli() {
     return 2;
   }
 }
-module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, chainWrites: chainWrites, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };

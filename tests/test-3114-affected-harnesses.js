@@ -388,6 +388,25 @@ try {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   const same = A.staleChecks(cmap, [tables], base, base, ['game/gamemode-tables/NEW_TABLE.json'], ['scripts/dev']);
   yes('  and with no input changed nothing is held', same.run.length === 0 && same.changed === 0);
+  // A traced harness that lists the tables' folder, as every scenario that
+  // boots the gamemode does, over a build whose chain wrote one table fewer
+  // (#8984: CLIMATE_CELLS.json was not there and the gamemode would not load).
+  const boots = 'game/tests/test-scenario-boots.js', plain = 'game/tests/test-scenario-plain.js';
+  const tmap = { format: 1, commit: BASE, harnesses: {} };
+  tmap.harnesses[boots] = { seconds: 1, reads: [boots, 'game/gamemode.js', 'game/gamemode-tables', 'game/gamemode-tables/DATA.json'], lists: ['game/gamemode-tables'] };
+  tmap.harnesses[plain] = { seconds: 1, reads: [plain, 'game/data/food.json'], lists: [] };
+  const built = ['game/gamemode-tables/DATA.json', 'game/data/food.json'];
+  const more = built.concat(['game/gamemode-tables/NEW_TABLE.json']);
+  const added = A.staleChecks(tmap, [boots, plain], base, head, more, ['scripts/dev'], built);
+  yes('a traced harness that lists the tables is held back when the change adds a table the build has not got (' + (added.why[boots] || 'not held') + ')',
+      added.run.indexOf(boots) >= 0 && /this change adds game\/gamemode-tables\/NEW_TABLE\.json beside it, which the build has not got/.test(added.why[boots]));
+  yes('  one that reads no table is not', added.run.indexOf(plain) < 0);
+  const kept = A.staleChecks(tmap, [boots, plain], base, head, built, ['scripts/dev'], built);
+  yes('  nor is it when both chains write the same tables', kept.run.indexOf(boots) < 0);
+  const fewer = A.staleChecks(tmap, [boots, plain], base, head, built, ['scripts/dev'], more);
+  yes('  and it is when the change stops writing one the build still has', fewer.run.indexOf(boots) >= 0);
+  yes('  the chain writes each file a step names, once',
+      JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
 
 // 9. a trace that lost the harness's run (#4722)
