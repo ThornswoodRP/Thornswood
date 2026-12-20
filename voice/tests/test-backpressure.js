@@ -576,15 +576,26 @@ yes('only the roster is sent newest-only',
   const markR = probes.length;
   const baseQueue = probes.length ? probes[probes.length - 1].queue : 0;
   const crowd = await Promise.all(Array.from({ length: BURST }, (_, i) => open(200000 + i)));
+  /* What the room took, said on every run (#9139): how long the full roster
+     and then the emptied one took to reach the reader, how many it held when
+     a wait ended, and the longest gap between the position ticks it was sent
+     meanwhile, which is how far behind its 200 ms the service's tick ran. */
+  const gotFrom = got.length;
+  const filling = Date.now();
   crowd.forEach((c, i) => {
     read(c, () => { });
     send(c, { t: 'join', profileId: 200000 + i, name: ('Somebody passing through ' + i + ' ').padEnd(40, 'x') });
   });
   const full = await until('full', () => roster.length === BURST + 2, 5000);
+  const fullMs = Date.now() - filling, fullHeld = roster.length;
   const stays = crowd[0];
   const staysName = ('Somebody passing through 0 ').padEnd(40, 'x');
   for (const c of crowd) { if (c !== stays) { try { c.destroy(); } catch (e) { } } }
+  const emptying = Date.now();
   const empty = await until('emptied', () => roster.length === 3, 5000);
+  const emptyMs = Date.now() - emptying, emptyHeld = roster.length;
+  let tickGap = 0;
+  for (let i = Math.max(1, gotFrom); i < got.length; i++) tickGap = Math.max(tickGap, got[i] - got[i - 1]);
   // Two samples more from the probe, so the peak read below covers the
   // room emptying. It used to wait 600 ms for them (#1926).
   await probed(2);
@@ -593,6 +604,9 @@ yes('only the roster is sent newest-only',
   console.log('      ' + BURST + ' joined and ' + (BURST - 1) + ' left: queue ' + MB(baseQueue) +
               ' before, peak ' + MB(peakR) +
               ', ' + hR.skippedRosters + ' rosters replaced unsent');
+  console.log('      the reader was sent all ' + (BURST + 2) + ' ' + (full ? 'in ' + fullMs + ' ms' : 'not in ' + fullMs + ' ms (it held ' + fullHeld + ')') +
+              ' and the 3 left ' + (empty ? 'in ' + emptyMs + ' ms' : 'not in ' + emptyMs + ' ms (it held ' + emptyHeld + ')') +
+              ', its position ticks at most ' + tickGap + ' ms apart');
   yes('the room filled and all but one left', full && empty);
   yes('the stuck socket is not queued a roster for every join and leave',
       peakR - baseQueue < 64 * 1024);
