@@ -494,7 +494,7 @@ const asJson = { 'content-type': 'application/json' };
       roles.some(x=>x.name === 'Support' && x.tier === 'member') && !roles.some(x=>x.name === 'Playtester'));
     yes('role evidence time comes from the actual Discord read and is current', r.json.people.some(x=>x.id === LORE_ID &&
       x.roles.includes('Loremaster') && Number.isSafeInteger(x.roleCheckedAt) && Date.now()-x.roleCheckedAt < 30000));
-    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false,ban:false,reports:false}}};
+    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false,ban:false,reports:false},RetiredRole:{online:true}}};
     const turn = (server, rolePolicy) => ask('POST', (server==='dev'?'/dev':'')+'/api/live', serverKey,
       JSON.stringify({people:[],done:[],rolePolicy}));
     r = await turn('main', snapshot);
@@ -521,7 +521,7 @@ const asJson = { 'content-type': 'application/json' };
     yes('the keyed in-game note route applies record denial', r.status===403);
     r = await ask('GET','/api/ledger?server=main',{cookie:cookieFor(LORE_ID,'Lore')});
     yes('trade denial applies to Main ledger read', r.status===403);
-    const rewritten = {...snapshot,overrides:{Loremaster:{items:true,progression:true,record:false,trade:false,ban:false,reports:false}}};
+    const rewritten = {...snapshot,overrides:{Loremaster:{items:true,progression:true,record:false,trade:false,ban:false,reports:false},RetiredRole:{online:true}}};
     r = await turn('main',rewritten);
     r = await liveAsk('main','give');
     yes('a repeated revision cannot overwrite a Council decision', r.status===403);
