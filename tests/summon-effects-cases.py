@@ -1,5 +1,5 @@
 """
-test-9538-summon-effects.py
+summon-effects-cases.py (run by tests/test-9538-summon-effects.js)
 
 #9538. A summoned creature was only ever each game's own: Skyrim's
 SummonCreature effect makes it in the caster's game, the server never hears
@@ -205,7 +205,8 @@ yes('S4 a field it does not know stops the build',
     'carries XXXY' in stops(lambda: blp.summon_override(plugins, broken, blp.Renumber(), lambda s, k: {})))
 
 # ---- S5
-text = open(SUMMONS, encoding='utf-8').read()
+with open(SUMMONS, encoding='utf-8') as fh:
+    text = fh.read()
 yes('S5 the summons block reads the archetype and creature at the offsets this writes',
     'u32(data, 0x40)' in text and 'u32(data, 0x08)' in text and
     re.search(r'SCRIPT = %d, SUMMON_CREATURE = %d' % (blp.SCRIPT_EFFECT, blp.SUMMON_CREATURE), text) is not None)
