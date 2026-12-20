@@ -313,12 +313,28 @@ foreach ($m in [regex]::Matches($serverJs, "'([A-Za-z]:(?:\\\\|/)[^']*)'")) {
     if ($outside -notcontains $p) { $outside += $p }
 }
 Yes "server.js names places outside its folder to read ($($outside.Count) of them)" ($outside.Count -ge 4)
-foreach ($p in $outside) {
+# The preview key has a separate, optional provisioning lifecycle. The
+# regular site deployment must not widen the two exact task-SID grants on
+# that directory or make staff preview access a requirement for the site.
+$previewRoot = 'C:\Thornswood-Preview-Secrets'
+$previewSetup = [IO.File]::ReadAllText((Join-Path $RepoPath 'scripts/deploy/Install-WebsitePreview.ps1'))
+Yes 'the optional preview key is outside the ordinary site grants and locked by its installer' (
+    $outside -contains $previewRoot -and -not $real.Contains($previewRoot) -and
+    $previewSetup.Contains("`$secretRoot='$previewRoot'") -and
+    $previewSetup.Contains('Lock-ThornswoodFolder -Path $folder -Only'))
+Yes 'the preview key is read-only for the exact Docs and Preview task SIDs' (
+    $previewSetup.Contains("Get-ThornswoodTaskSid 'Thornswood Docs'") -and
+    $previewSetup.Contains('Get-ThornswoodTaskSidFromName $task') -and
+    $previewSetup.Contains("@('S-1-5-18','S-1-5-32-544',`$docsSid,`$previewSid)") -and
+    $previewSetup.Contains("if(`$sid -in @(`$docsSid,`$previewSid)){'ReadAndExecute'}else{'FullControl'}") -and
+    $previewSetup.Contains('$acl.SetAccessRuleProtection($true,$false)'))
+$ordinaryOutside = @($outside | Where-Object { $_ -ne $previewRoot })
+foreach ($p in $ordinaryOutside) {
     Yes "LOCAL SERVICE: read on $p, which server.js reads" ($real -and $real.Contains("@('$p', '(OI)(NP)R')"))
 }
 $grantLines = @([regex]::Matches($real, "@\('([^']+)', '([^']+)'\)") | ForEach-Object { $_.Groups[1].Value + '|' + $_.Groups[2].Value })
 Yes 'LOCAL SERVICE: nothing else is granted, and nothing outside its folder more than read' (
-    $grantLines.Count -eq $outside.Count + 1 -and
+    $grantLines.Count -eq $ordinaryOutside.Count + 1 -and
     @($grantLines | Where-Object { $_ -notlike 'C:\Thornswood-Docs|*' -and $_ -notlike '*|(OI)(NP)R' }).Count -eq 0)
 
 # ---- the privilege cut ---------------------------------------------------------------
