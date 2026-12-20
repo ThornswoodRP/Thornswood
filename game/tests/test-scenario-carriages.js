@@ -140,6 +140,17 @@ yes('A2 and no stop his carriage does not go to: no ferry landing, not Whiterun 
     v.stops.every(function (s) { return C.STOPS.some(function (x) { return x.line === 'carriage' && x.name === s.name; }) && s.name !== 'Whiterun'; }) &&
     fareOf(v, 'Raven Rock') === 0);
 
+// Direct engine activation must open the same authoritative panel even if
+// the client did not classify the NPC or send the compatibility command.
+const nativePress = w.activate(BJORLAM,BRENNA);
+yes('native E on carriage blocks vanilla and sends exact driver identity', nativePress.allowed===false && view(BRENNA).driverId===BJORLAM && view(BRENNA).open===true);
+const nativeFerry = w.activate(GJALUND,CORVIN);
+yes('native E on ferry opens its own route and exact driver identity',nativeFerry.allowed===false && view(CORVIN).driverId===GJALUND && view(CORVIN).ferry===true);
+const sameAt=view(CORVIN).at; press(CORVIN,GJALUND);
+yes('native plus compatibility command for one press publishes once',view(CORVIN).at===sameAt);
+w.run(3000); w.say(CORVIN,'/merchant e '+GJALUND.toString(16));
+yes('generic NPC press recovers a ferry missed by client classification',view(CORVIN).at>sameAt&&view(CORVIN).driverId===GJALUND&&view(CORVIN).ferry===true);
+
 // --------------------------------------------------------- B. short --
 press(ALDIS, BJORLAM);
 v = ride(ALDIS, 'Solitude');

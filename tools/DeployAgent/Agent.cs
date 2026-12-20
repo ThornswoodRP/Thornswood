@@ -548,7 +548,12 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         while (!ct.IsCancellationRequested)
         {
             try { await turn.WaitAsync(ct); } catch (OperationCanceledException) { return; }
-            try { await Pass(env, ct); said = ""; }
+            try
+            {
+                await Pass(env, ct);
+                if (servers.TryGetValue(env, out var server)) await server.StaffRestart(log, ct);
+                said = "";
+            }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {
