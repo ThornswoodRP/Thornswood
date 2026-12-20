@@ -206,7 +206,7 @@
     var handing = state.answers.slice();
     state.asking = true;
     var policy=g.__thornswoodStaffPermissions;
-    ask('/api/live', { at: Date.now(), people: people(Date.now()), done: handing, rolePolicy:policy&&policy.snapshot() },  function (why, doc) {
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
