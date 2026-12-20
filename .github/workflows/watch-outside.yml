@@ -42,8 +42,11 @@
 # If the token cannot be minted the other checks still run, and the runner
 # check says it could not ask and where the key goes. Nothing a fork can start reaches
 # them: this workflow has no pull_request trigger, a dispatch needs write
-# access, the repository sends no secrets to fork pull requests, and no
-# workflow here runs on pull_request_target.
+# access, and the repository sends no secrets to fork pull requests. The one
+# workflow here on pull_request_target, pr-events.yml (#8339), runs main's own
+# file with no permission, no checkout, no action, no secret and no
+# environment, so it cannot reach the watch environment's secrets either
+# (tests/test-1306-pr-workflow.js holds it to that, #9482).
 #
 # What it remembers between runs (what is down, the outbox) is in the Actions
 # cache: restored from the newest one, saved under a new key at the end. Not
