@@ -207,16 +207,15 @@ function staffRoleCatalog(access) {
   const admin = new Set(access?.admin || []);
   const staff = new Set(access?.dev || []);
   const build = new Set(access?.devBuild || []);
-  const council = new Set(['Owner', 'Co-Owner', 'Lead Dev', 'Lead Gamemaster', 'Lead Loremaster',
-    'Lead Moderator', 'Lead Content Creator', 'Lead Support']);
-  const recognized = new Set([...council, 'Dev', 'Gamemaster', 'Trial Gamemaster', 'Loremaster',
+  const council = (name) => typeof name === 'string' && /^(?:Owner$|Co[- ]Owner$|Lead(?: |$))/i.test(name);
+  const recognized = new Set(['Dev', 'Gamemaster', 'Trial Gamemaster', 'Loremaster',
     'Moderator', 'Content Creator', 'Support']);
   const excluded = new Set(['Member', 'Playtester', 'Milk Drinker', 'Talos Worshiper', 'Thalmor Boot-Licker',
     'Sweetroll Thief', 'Banned', '@everyone']);
   const configured = new Set([...admin, ...staff, ...build,
-    ...(access?.play || []).filter((name) => recognized.has(name))]);
+    ...(access?.play || []).filter((name) => council(name) || recognized.has(name))]);
   return [...configured].filter((name) => typeof name === 'string' && name.length > 0 && name.length <= 100 && !excluded.has(name))
-    .map((name) => ({ name, tier: admin.has(name) ? 'admin' : staff.has(name) ? 'staff' : 'member', council: council.has(name) }));
+    .map((name) => ({ name, tier: admin.has(name) ? 'admin' : staff.has(name) ? 'staff' : 'member', council: council(name) }));
 }
 function holdsStaffRole(roles) {
   const mine = Array.isArray(roles) ? roles : [];
