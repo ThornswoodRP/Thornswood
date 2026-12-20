@@ -350,3 +350,9 @@ Discord, so a Loremaster exists without anybody being in a real server.
 A merge puts `server.js`, `lib\` and the public and hub pages in through the box
 deploy agent (docs\DEPLOY-AGENT.md); `.\scripts\deploy\Deploy-Docs.ps1` sends
 the empty queue and reports files.
+
+### Dedicated hosted design preview (staging only)
+
+The local preview remains available with `node scripts/dev/Preview-Site.js public|staff|admin [port]`. For a future separate HTTPS review origin, start the isolated source in `hosted` mode on an unused loopback port. This mode requires a separately provisioned 32-byte signing key in `THORNSWOOD_PREVIEW_SIGNING_KEY` at production ticket issuer and preview service. Provision it through the existing protected secret-management workflow, never through source or an argument. The signed-in production `/dev-preview` page remains unavailable without that key. A staff viewer uses it to obtain a short-lived one-time POST ticket for `https://dev-preview.thornswood.net/enter`. The preview consumes it once and issues only a host-local fixture session, not a production account credential. No access is granted by untrusted headers, and every hosted read requires the preview session. All fixture writes are refused.
+
+Deployment still requires the separate HTTPS hostname, tunnel/Caddy ingress, authenticated staff-origin policy, and cache bypass. The current production tunnel routes only the apex and www host. Until these separate review-origin requirements can be provisioned and verified, leave the issuer disabled and keep the loopback copies. Do not route the preview under a production path prefix or forward production cookies. Configure a single preview worker since its replay cache is deliberately process-local and a restart invalidates previously issued tickets. Check anonymous denial, ticket replay rejection, correct staff/admin display, no shared-cache access, and denied writes before enabling the production issuer.
