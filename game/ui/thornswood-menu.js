@@ -52,7 +52,7 @@
   var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
-  var roleDraftRevision = null, rolePendingRevision = null;
+  var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -154,6 +154,16 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:18px;align-items:start}',
+    '#' + ID + ' .role-grid{width:100%;font-size:13px;border-collapse:collapse}',
+    '#' + ID + ' .role-grid th{text-align:left;font-size:12px;letter-spacing:.03em}',
+    '#' + ID + ' .role-grid td{text-align:center;font-size:13px}',
+    '#' + ID + ' .role-cell{min-width:42px;font:inherit;color:var(--menu-muted,#b5a48b);border:1px solid var(--menu-edge,#5b4c34);background:transparent;padding:4px 7px;cursor:pointer}',
+    '#' + ID + ' .role-cell.allowed{color:var(--menu-acc,#d9b25f);background:rgba(199,170,109,.10)}',
+    '#' + ID + ' .role-cell.changed{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + ' .role-always{color:#a7ce98;font-size:12px}',
+    '#' + ID + ' .role-ranks td{font-size:13px}',
+    '@media(max-width:850px){#' + ID + ' .role-layout{grid-template-columns:minmax(0,1fr)}}',
     '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
@@ -543,14 +553,15 @@
     var mine=typed.roles||(typed.roles={});
     if(rolePendingRevision!==null&&page.revision>rolePendingRevision&&view.ok!==false){
       typed.roles=mine={};rolePendingRevision=roleDraftRevision=null;
-    }else if(view.ok===false){rolePendingRevision=null;}
+    }else if(view.ok===false||rolePendingAt&&Date.now()-rolePendingAt>15000){rolePendingRevision=null;}
     var stale=roleDraftRevision!==null&&roleDraftRevision!==page.revision;
     var row=el('div','row'), count=Object.keys(mine).length;
     var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo');
-    var reset=el('button','tsbtn','Reset to defaults');
+    var reset=el('button','tsbtn','Reset to defaults'), refresh=el('button','tsbtn','Refresh');
     save.disabled=!count||stale||!!page.error||rolePendingRevision!==null;
     undo.disabled=!count||rolePendingRevision!==null;
     reset.disabled=!!page.error||rolePendingRevision!==null;
+    refresh.onclick=function(){rolePendingRevision=null;net('/menustaff view');};
     function change(role,key,value){
       if(roleDraftRevision===null)roleDraftRevision=page.revision;
       var id=JSON.stringify([role,key]);
@@ -569,13 +580,13 @@
       var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
       var line='/menustaff roles '+roleDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
       if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
-      if(net(line)){rolePendingRevision=roleDraftRevision;draw(true);}
+      if(net(line)){rolePendingRevision=roleDraftRevision;rolePendingAt=Date.now();draw(true);}
       else {status='Could not send permissions. Try again.';statusKind='no';drawFoot();}
     };
-    row.appendChild(save);row.appendChild(undo);row.appendChild(reset);
     row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
+    row.appendChild(undo);row.appendChild(refresh);row.appendChild(save);row.appendChild(reset);
     elBody.appendChild(row);
-    var box=el('div','card');box.style.overflowX='auto';
+    var layout=el('div','role-layout'), box=el('div');box.style.overflowX='auto';
     var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
     var header=el('tr');header.appendChild(el('th','','Permission'));
     page.roles.forEach(function(r){header.appendChild(el('th','',r.name));});table.appendChild(header);
@@ -583,22 +594,28 @@
       var tr=el('tr');tr.appendChild(el('th','',f.label));
       page.roles.forEach(function(r){
         var td=el('td'), id=JSON.stringify([r.name,f.key]);
-        if(r.council){td.appendChild(el('span','tag','Allowed'));tr.appendChild(td);return;}
+        if(r.council){td.appendChild(el('span','role-always','always'));tr.appendChild(td);return;}
         var stored=own(page.overrides[r.name],f.key)?page.overrides[r.name][f.key]:null;
         var v=own(mine,id)?mine[id]:stored;
-        var select=el('select');
-        select.setAttribute('aria-label',r.name+' — '+f.label);
-        [['default',page.defaults[r.name][f.key]?'Default · Allow':'Default · Deny'],['true','Allow'],['false','Deny']].forEach(function(opt){
-          var option=el('option','',opt[1]);option.value=opt[0];select.appendChild(option);
-        });
-        select.value=v===null?'default':String(v);
-        select.disabled=stale||!!page.error||rolePendingRevision!==null;
-        select.onchange=function(){change(r.name,f.key,select.value==='default'?null:select.value==='true');draw(true);};
-        td.appendChild(select);tr.appendChild(td);
+        var allowed=v===null?page.defaults[r.name][f.key]:v;
+        var button=el('button','role-cell'+(allowed?' allowed':'')+(own(mine,id)?' changed':''),allowed?'yes':'no');
+        button.setAttribute('aria-label',r.name+' — '+f.label);
+        button.setAttribute('aria-pressed',String(allowed));
+        button.title=(v===null?'Default: ':'Override: ')+(allowed?'allowed':'denied');
+        button.disabled=stale||!!page.error||rolePendingRevision!==null;
+        button.onclick=function(){change(r.name,f.key,!allowed);draw(true);};
+        td.appendChild(button);tr.appendChild(td);
       });
       table.appendChild(tr);
     });
-    box.appendChild(table);elBody.appendChild(box);
+    box.appendChild(table);layout.appendChild(box);
+    var ranks=el('div'), ranking=el('table','role-ranks');
+    ranks.appendChild(el('div','name','Discord roles to ranks'));
+    var head=el('tr');head.appendChild(el('th','','Discord role'));head.appendChild(el('th','','Rank'));ranking.appendChild(head);
+    page.roles.forEach(function(role){
+      var line=el('tr');line.appendChild(el('td','',role.name));line.appendChild(el('td','',role.council?'Council':cap(role.tier)));ranking.appendChild(line);
+    });
+    ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
   }
   function drawSettings(key) {
     var page = view && view.pages && view.pages[key];
