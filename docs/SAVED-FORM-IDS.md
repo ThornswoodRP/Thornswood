@@ -124,6 +124,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
+| `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |
 | `thornswoodTakenBack` | take-back.ts | no form id | state |
