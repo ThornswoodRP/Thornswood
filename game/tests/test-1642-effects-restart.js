@@ -529,6 +529,36 @@ delete srv.ctx.__thornswoodChargen;
   yes('H8 late native owner bootstrap reapplies the current tree exactly once', base.health===145);
 }
 
+// ---------------------- I. carry weight and SpeedMult in the real owner AV path --
+{
+  const base={carryweight:300,speedmult:102};
+  const writes=[];
+  const pc={getBaseActorValue:n=>base[n.toLowerCase()]||0,
+    setActorValue(n,v){base[n.toLowerCase()]=v;writes.push([n,v]);}};
+  let update;
+  const h={T:{js(){}},log(){},guard:(_n,f)=>f,sp:{on:(_e,f)=>{update=f;},Game:{getPlayer:()=>pc}}};
+  h.globalThis=h;h.__thornswoodInWorld=true;vm.createContext(h);vm.runInContext(TREE,h);
+  const original={health:100,stamina:100,magicka:100,healRate:0.7,staminaRate:5,magickaRate:3,carryWeight:null,speedMult:100};
+  const rules=overrides=>h.T.playerBase({original,value:{...original,...overrides},overrides});
+  const effect=map=>h.treeFromMap(JSON.stringify(map));
+  rules({});effect({carryWeight:15,speedMult:2});update();
+  yes('I1 the existing Burden and Agility remain relative to native local defaults',base.carryweight===315 && base.speedmult===104);
+  rules({carryWeight:400,speedMult:120});update();
+  yes('I2 realm movement rules replace real bases but retain the relative nodes',base.carryweight===415 && base.speedmult===122);
+  h.T.playerBaseBootstrapped();update();
+  yes('I3 late pool bootstrap does not duplicate movement bonuses',base.carryweight===415 && base.speedmult===122);
+  const n=writes.length;rules({carryWeight:400,speedMult:120});update();
+  yes('I4 repeated owner values do not rewrite or accumulate movement changes',writes.length===n);
+  rules({carryWeight:0,speedMult:1});update();
+  yes('I5 valid minimums remain actual bases plus earned values',base.carryweight===15 && base.speedmult===3);
+  rules({});update();
+  yes('I6 reset restores the game-derived original, including a non-100 local speed',base.carryweight===315 && base.speedmult===104);
+  h.T.resetPlayerBase();rules({});effect({carryWeight:5,speedMult:4});update();
+  yes('I7 new owner on same native reference never inherits the old relative values',base.carryweight===305 && base.speedmult===106);
+  h.T.resetPlayerBase();base.carryweight=350;base.speedmult=110;rules({});effect({carryWeight:15,speedMult:2});update();
+  yes('I8 if a loaded character has a different local base it is preserved',base.carryweight===365 && base.speedmult===112);
+}
+
 // ------------------------------------------------------------ the wiring --
 {
   const at = FIRST_SIGHT.indexOf('c.arrival(actorId)');
