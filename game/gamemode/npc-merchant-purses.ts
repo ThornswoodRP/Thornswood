@@ -308,7 +308,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     if(!identity||!identity.active)return null;
     const state=ledger.entries[reference];if(!state)return {reference,purse:null,revision:null,pending:false,stock:[]};
     const stock=state.stock.map(row=>{
-      let desc='';try{desc=String(api.getDescFromId(row.baseId)||'');}catch(error){}
+      const desc=typeof api.getDescFromId==='function'?String(api.getDescFromId(row.baseId)||''):'';
       const entry=row.entry||{};
       return {desc,name:String(row.name||entry.name||desc||'Goods').slice(0,100),count:row.count,
         named:typeof entry.name==='string'&&entry.name!==row.name,ageUnknown:row.ageUnknown===true};
