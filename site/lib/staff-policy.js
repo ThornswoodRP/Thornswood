@@ -31,7 +31,7 @@ function read(server) {
 function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
 function cleanPolicy(raw, saved = false) {
   if (!plain(raw) || raw.version !== 1 || !Number.isSafeInteger(raw.revision) || raw.revision < 0 ||
-      !Array.isArray(raw.roles) || !plain(raw.overrides)) return null;
+      !Array.isArray(raw.roles) || !plain(raw.overrides) || Object.keys(raw.overrides).length > 100) return null;
   if (raw.roles.some((role) => !plain(role))) return null;
   const roles = saved ? raw.roles.map(({name,tier,council}) => ({name,tier,council})) : staffRoleCatalog(cfg.access);
   const byName = new Map(roles.map((role) => [role.name, role]));
@@ -46,7 +46,9 @@ function cleanPolicy(raw, saved = false) {
   }
   const overrides = Object.create(null);
   for (const [name, row] of Object.entries(raw.overrides).sort(([a],[b])=>a.localeCompare(b))) {
-    if (!byName.has(name) || !plain(row)) return null;
+    // Inactive historical role choices stay stored through role removal. They
+    // grant nothing unless the exact role is in the current verified catalog.
+    if (!/^(?!__proto__$|constructor$|prototype$)[^\u0000-\u001f]{1,100}$/.test(name) || !plain(row)) return null;
     const clean = Object.create(null);
     for (const [key, value] of Object.entries(row).sort(([a],[b])=>a.localeCompare(b))) {
       if (!PERMISSIONS.includes(key) || typeof value !== 'boolean') return null;
