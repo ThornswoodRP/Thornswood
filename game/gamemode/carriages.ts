@@ -831,7 +831,7 @@
     return [pose.pos[0]+local[0]*Math.cos(r)+local[1]*Math.sin(r),pose.pos[1]-local[0]*Math.sin(r)+local[1]*Math.cos(r),pose.pos[2]+local[2]];
   }
   function exteriorReady(plan) {
-    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>typeof mp[k]==='function'))return false;
+    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>k in mp&&typeof mp[k]==='function'))return false;
     return plan.every(function(leg){
       if(!leg.route)return true;
       if(!Array.isArray(leg.route.points)||leg.route.points.length<2||leg.route.points.some((p,i)=>i&&apart(p,leg.route.points[i-1])<1))return false;
@@ -1137,9 +1137,19 @@
     tickExteriorGroups(groups);
     voyageShown=current;
   }
+  var nextVoyageDiscovery = 0;
+  function voyageHeartbeat() {
+    var now = Date.now();
+    // The half-second carrier is only necessary for a moving exterior deck.
+    // Discover passengers and recover abandoned cabins at the established
+    // one-second interval while no sailing is active.
+    if (!liveDecks.size && now < nextVoyageDiscovery) return;
+    nextVoyageDiscovery = now + 1000;
+    voyageTick();
+  }
   if (typeof setInterval==='function') {
     if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
-    g.__thornswoodVoyages=setInterval(voyageTick,500);
+    g.__thornswoodVoyages=setInterval(voyageHeartbeat,500);
   }
 
   g.__thornswoodCarriages = {
