@@ -2815,12 +2815,21 @@
     }else if(kind==='spawns'){
       var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
       var chips=el('div','row');card.appendChild(chips);
+      var habitatQuery=el('input');habitatQuery.value=v&&v.query||'';habitatQuery.maxLength=120;habitatQuery.setAttribute('aria-label','Find a habitat');habitatQuery.placeholder='Hold, habitat or species';tools.appendChild(habitatQuery);
+      function querySpawns(group,offset){net('/staffworld spawns query '+JSON.stringify([group,habitatQuery.value,offset]));}
+      var find=el('button','tsbtn','Find');find.onclick=function(){querySpawns(v&&v.group||'all',0);};tools.appendChild(find);habitatQuery.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();find.click();}};
+      var pages=el('div','row');rows.parentNode.appendChild(pages);
+      if(v&&typeof v.total==='number'){
+        var prev=el('button','tsbtn','Previous'),more=el('button','tsbtn','More');prev.disabled=v.offset<=0;more.disabled=v.offset+v.rows.length>=v.total;
+        prev.onclick=function(){querySpawns(v.group,Math.max(0,v.offset-v.size));};more.onclick=function(){querySpawns(v.group,v.offset+v.size);};
+        pages.appendChild(prev);pages.appendChild(el('span','desc',v.total?String(v.offset+1)+'–'+String(v.offset+v.rows.length)+' of '+v.total:'0 habitats'));pages.appendChild(more);
+      }
       function renderSpawns(){
-        rows.textContent='';var q=worldFilter.toLowerCase();
+        rows.textContent='';
         if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}
-        (v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){
+        (v.rows||[]).forEach(function(r){
           var item=el('div','card'),setting=r.setting;rows.appendChild(item);
-          field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind,(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
+          field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind+((r.species||[]).length?' · '+r.species.join(', '):''),(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
           if(!setting)return;
           field('Admitted',String(setting.admitted)+' including authored placements',item);
           if(d.canGo&&setting.canGo){var go=el('button','tsbtn','Go there');go.onclick=function(){confirmChoice('Go to '+r.key,'Move to the recorded outdoor location? Hostile creatures may be present.',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
@@ -2834,7 +2843,7 @@
           reset.onclick=function(){confirmChoice('Reset habitat settings','Restore the authored cap and NPC return rules?',function(){net('/staffworld spawns reset '+v.revision+' '+JSON.stringify([r.key]));});};actions.appendChild(save);actions.appendChild(reset);item.appendChild(actions);
         });
       }
-      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderSpawns();};chips.appendChild(b);});search('Find a habitat',renderSpawns);renderSpawns();
+      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.setAttribute('aria-pressed',v&&v.group===key?'true':'false');b.onclick=function(){querySpawns(key,0);};chips.appendChild(b);});renderSpawns();
     }
     elBody.appendChild(wrap);
   }

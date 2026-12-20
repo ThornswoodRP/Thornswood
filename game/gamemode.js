@@ -90269,13 +90269,14 @@ function questItemBlocked(baseId) {
     var stateByRef=new Map(merchants.ledgerStates().map(x=>[x.reference,x.state]));
     return Array.from(authored,([ref,r])=>{var state=stateByRef.get(ref),hold='';try{if(typeof holdAt==='function')hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){hold='';}return {reference:ref,name:r[13]||r[12]||ref,cell:r[2],hold:hold,purse:state&&Number.isInteger(state.purse)?state.purse:null,stock:state&&Array.isArray(state.stock)?state.stock.length:null};});
   }
-  function spawnRows(){
+  function spawnRows(query){
     var npc=g.__thornswoodNpcPopulation,runtime=g.__thornswoodNpcRuntime;
     if(!npc||!runtime||typeof NPC_POPULATION_DATA==='undefined')return null;
     var groups=new Map(),live=new Map((npc.staffSpawnCounts?npc.staffSpawnCounts():[]).map(row=>[row.key,row.alive]));
     NPC_POPULATION_DATA.keep.forEach(function(r){
-      var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,returnMinutes:r[5]};
+      var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,species:[],returnMinutes:r[5]};
       row.placed++;
+      if(r[12]&&!row.species.includes(r[12]))row.species.push(r[12]);
       if(!row.hold&&typeof holdAt==='function'){try{row.hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){row.hold='';}}
       if(r[6]==='trader'||r[6]==='transport')row.protected++;
       // Only count loaded actors already known by the runtime. Merely reading
@@ -90285,7 +90286,13 @@ function questItemBlocked(baseId) {
     var settings=npc.staffHabitatView?npc.staffHabitatView():null;
     var byKey=new Map((settings&&settings.rows||[]).map(row=>[row.key,row]));
     groups.forEach(row=>{row.setting=byKey.get(row.key)||null;});
-    return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
+    query=query||['all','',0];
+    var group=query[0],q=query[1].toLowerCase(),matches=Array.from(groups.values()).filter(r=>{
+      var dungeon=['dungeon','cave','sewer'].includes(r.habitat);
+      return (group==='all'||(group==='dungeons'?dungeon:group==='towns'?r.habitat==='city':!dungeon&&r.habitat!=='city'))&&(!q||String(r.key+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind+' '+r.species.join(' ')).toLowerCase().includes(q));
+    });
+    var size=30,offset=Math.min(query[2],Math.max(0,Math.floor((matches.length-1)/size)*size));
+    return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:matches.slice(offset,offset+size),group:group,query:query[1],offset:offset,total:matches.length,size:size,runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
@@ -90304,7 +90311,7 @@ function questItemBlocked(baseId) {
       }
 
     }
-    if(tab==='spawns'){r.spawns=spawnRows();var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
+    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
@@ -90320,9 +90327,15 @@ function questItemBlocked(baseId) {
     }
     var action=String(parts[2]||'view'),said='';
     if(action==='close'){delete viewers[actor];return;}
-    viewers[actor]={pid:pid,tab:tab,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):''};
+    var old=viewers[actor],life=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):'';
+    viewers[actor]={pid:pid,tab:tab,life:life,query:old&&old.pid===pid&&old.tab===tab&&old.life===life?old.query:null};
     try{
-      if(action==='view'){show(actor,pid,tab);return;}
+      if(action==='view'){show(actor,pid,tab,'',viewers[actor].query);return;}
+      if(tab==='spawns'&&action==='query'){
+        var query=JSON.parse(parts.slice(3).join(' '));
+        if(!Array.isArray(query)||query.length!==3||!['all','dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%30!==0)return;
+        viewers[actor].query=query;show(actor,pid,tab,'',query);return;
+      }
       if(tab==='economy'&&action==='merchant'){var selected=JSON.parse(parts.slice(3).join(' '));if(!Array.isArray(selected)||selected.length!==2||typeof selected[0]!=='string'||selected[0].length>160)return;show(actor,pid,tab,'',selected[0],selected[1]);return;}
       if(tab==='announcements'&&action==='send'){
         var text=parts.slice(3).join(' ').trim();
@@ -90391,7 +90404,7 @@ function questItemBlocked(baseId) {
         }
       }else said='That action is unavailable.';
     }catch(error){log('Staff world action failed: '+error);said='The action could not complete.';}
-    show(actor,pid,tab,said);
+    show(actor,pid,tab,said,viewers[actor]&&viewers[actor].query);
   }
   function watch(){
     dispatchAnnouncements();

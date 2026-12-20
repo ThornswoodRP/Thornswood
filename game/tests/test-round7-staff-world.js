@@ -46,5 +46,10 @@ call('spawns','save','2','["buckettwo",{"cap":2,"returnMinutes":10}]');yes('stal
 call('spawns','save','3','["buckettwo",{"cap":2,"returnMinutes":10}]');yes('successful habitat command uses durable authority and audit',habitatRevision===4&&records.at(-1)[0]==='habitat');
 call('spawns','goto','"buckettwo"');yes('authorized habitat navigation calls shared authority',view().said==='Moved to the recorded habitat.');
 movement=false;call('spawns','goto','"buckettwo"');yes('movement permission independently reflected',!view().canGo&&view().said.includes('refused'));
+for(let i=0;i<65;i++)box.NPC_POPULATION_DATA.keep.push(row('p'+i,'animal','wilderness'));
+call('spawns','query','["wildlife","Species",30]');yes('server search matches actual species, pages at most 30 rows',view().spawns.rows.length===30&&view().spawns.offset===30&&view().spawns.total===65);
+call('spawns','view');yes('refresh retains authorized bounded query',view().spawns.offset===30&&view().spawns.group==='wildlife');
+call('spawns','query','["wildlife","Species",300]');yes('out-of-range page clamps to actual last page',view().spawns.offset===60&&view().spawns.rows.length===5);
+call('spawns','query','["towns","missing",0]');yes('no match yields an empty view',view().spawns.total===0&&view().spawns.rows.length===0);
 allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
 console.log(count+' passed');
