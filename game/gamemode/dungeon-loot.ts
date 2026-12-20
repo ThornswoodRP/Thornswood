@@ -93,7 +93,7 @@
             !Array.isArray(saved.runs) || saved.runs.length>TIER1_RUNS ||
             !saved.runs.every(function (r) {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
-                Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
+                (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
                 Array.isArray(r.chests) && r.chests.length<=500 && r.chests.every(function (c) {
                   return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
                 });
@@ -796,10 +796,10 @@
     this chest already paid the character on it, 'new' when one may start,
     'spent' when the character has used them all.
   */
-  function runFor(actorId, place, now, chest) {
+  function runFor(actorId, place, now, chest, managedId) {
     var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
     for (var i = 0; i < runs.length; i++) {
-      if (runs[i].place === place && now - runs[i].last < rest) {
+      if ((managedId ? runs[i].managed === managedId : runs[i].place === place && !runs[i].managed && now-runs[i].last<rest)) {
         var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
         return { kind: had ? 'had' : 'same', at: i, runs: runs };
       }
@@ -808,12 +808,29 @@
   }
   /* The record a paid run leaves, put into next.entries with what paid. */
   function keepRun(next, actorId, place, run, now, chest) {
-    var runs = run.runs.map(function (r) { return { place: r.place, at: r.at, last: r.last, chests: r.chests.slice() }; });
+    var runs = run.runs.map(function (r) { return Object.assign({},r,{chests:r.chests.slice()}); });
     if (run.kind !== 'same') { runs.push({ place: place, at: now, last: now, chests: [] }); }
     var kept = runs[run.kind === 'same' ? run.at : runs.length - 1];
     kept.last = now;
     if (chest && kept.chests.indexOf(chest) < 0) kept.chests.push(chest);
     next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0, runs: runs };
+  }
+  function canEnterManaged(actor,cell,runId) {
+    if(!active||!ledger||!actor)return false;
+    var runs=runsOf(actor);
+    return runs.some(r=>runId&&r.managed===runId)||runs.length<TIER1_RUNS;
+  }
+  function reserveManaged(actors,cell,runId){
+    if(!active||!ledger||typeof runId!=='string'||!runId||runId.length>80||!actors.length||!actors.every(actor=>canEnterManaged(actor,cell,runId)))return false;
+    var next=JSON.parse(JSON.stringify(ledger)),now=Date.now(),place=placeKey(cell), changed=false;
+    Array.from(new Set(actors)).forEach(function(actor){
+      var runs=runsOf(actor);
+      if(runs.some(r=>r.managed===runId))return;
+      next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,last:now,chests:[],managed:runId}])};
+      changed=true;
+    });
+    if(!changed)return true;
+    try{storage.save(next);ledger=next;return true;}catch(error){console.log('[dungeon] managed reservation failed: '+error);return false;}
   }
   var SPENT_LINE = 'You have used your three tier 1 runs, so tier 1 pays you nothing now. Tier 2 places are next.';
   var HAD_LINE = 'This chest already paid you on this run.';
@@ -848,7 +865,9 @@
     } catch(error) {return null;}
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    var tier = tierOf(cell);
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
@@ -883,7 +902,8 @@
       return null;
     }
     var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
+    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
+    if (managed&&managed.runId&&tier===1&&run&&run.kind==='new')return null;
     if (run && (run.kind === 'spent' || run.kind === 'had')) {
       try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
       return null;
@@ -1134,9 +1154,11 @@
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
     var bodyNow = Date.now();
-    var bodyPlace = tierOf(bodyCell) === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow) : null;
-    if (bodyRun && bodyRun.kind === 'spent') return SPENT_LINE;
+    var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
+    var tier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
+    var bodyPlace = tier === 1 ? placeKey(bodyCell) : '';
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow, null, managed && managed.runId) : null;
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
     var next = JSON.parse(JSON.stringify(ledger));
     var reward = next.entries[reference];
     if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow, '');
@@ -1209,7 +1231,8 @@
     onStand: onStand,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
-    runsLine: runsLine,
+    runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
+    runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
     payTierFor: payTierFor,
     ranksFor: ranksFor,

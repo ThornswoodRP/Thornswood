@@ -85,7 +85,14 @@
 
   --pack prints the table gzipped and in base64 between two marker lines,
   for a run on a machine whose files cannot be reached from where the table
-  is committed (One, from a cloud thread). --table names the table measured
+  is committed. --plugins names the game's plugins.txt in place of the
+  catalogue's load order, for a run on the box, where the content build's
+  tables are not laid (#8415): the five masters, then each line of it, and
+  no plugin is held to a sha256, because they are the server's own. From
+  any cloud thread, through the deploy gate:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister NewSeams'
+ --table names the table measured
   before, whose ids are kept (game/data/new-seams.json by default). The script needs the game's
   plugins, so it runs where they are; it reads them and writes only --out.
   A run with no --out and no --pack writes nothing.
@@ -109,8 +116,11 @@ const NAV_MAX = 300;
 const SEAM_GAP = 400;
 const THING_GAP = 200;
 const PAD = 16;
+// A light plugin's own ids are 0x800 to 0xFFF. The new seams take 0x800 to
+// 0xDFF; 0xE00 to 0xFFF are the Dwemer wreckage seams' (#8415,
+// scripts/dev/Measure-DwemerWreckage.js).
 const FIRST_ID = 0x800;
-const LAST_ID = 0xFFF;
+const LAST_ID = 0xDFF;
 const LAST_PLUGIN = 'Thornswood-Last.esp';
 const OWN = /^Thornswood-/i;
 
@@ -118,12 +128,13 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const TABLE = path.join(ROOT, 'game', 'data', 'new-seams.json');
 
 function args(argv) {
-  const out = { data: null, out: null, pack: false, order: null, table: TABLE };
+  const out = { data: null, out: null, pack: false, order: null, plugins: null, table: TABLE };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--data') { out.data = argv[++i]; }
     else if (argv[i] === '--out') { out.out = argv[++i]; }
     else if (argv[i] === '--pack') { out.pack = true; }
     else if (argv[i] === '--order') { out.order = argv[++i]; }
+    else if (argv[i] === '--plugins') { out.plugins = argv[++i]; }
     else if (argv[i] === '--table') { out.table = argv[++i]; }
     else { throw new Error('unknown argument ' + argv[i]); }
   }
@@ -133,15 +144,27 @@ function args(argv) {
 // The repository's tables. The load order is a laid content table (#5191),
 // so a run where content is not laid names a file holding the same list
 // ([{name, sha256}], or the catalogue itself) with --order.
-function inputs(order, table) {
+function inputs(order, table, pluginsTxt) {
   const read = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
-  let lo = order ? JSON.parse(fs.readFileSync(order, 'utf8')) : read('game', 'data', 'npc-population.json');
+  let lo = pluginsTxt ? serverOrder(pluginsTxt)
+    : order ? JSON.parse(fs.readFileSync(order, 'utf8')) : read('game', 'data', 'npc-population.json');
   if (!Array.isArray(lo)) { lo = lo.loadOrder; }
   return {
     loadOrder: lo,
     notCopiedFrom: (read('game', 'data', 'last-plugin-policy.json').notCopiedFrom || []).map(r => r.plugin),
     table: fs.existsSync(table) ? JSON.parse(fs.readFileSync(table, 'utf8')) : null,
   };
+}
+
+// The server's own load order: the five masters, then each plugin a
+// plugins.txt names ('*' before an active one), with no sha256, since these
+// are the very files the server runs.
+const MASTERS = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
+function serverOrder(file) {
+  const names = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'))
+    .map(l => l.replace(/^\*/, ''));
+  const lower = new Set(MASTERS.map(m => m.toLowerCase()));
+  return MASTERS.concat(names.filter(n => !lower.has(n.toLowerCase()))).map(name => ({ name, sha256: null }));
 }
 
 // ------------------------------------------------------------- reading
@@ -218,7 +241,7 @@ function readPlugins(dataDir, loadOrder) {
     const p = path.join(dataDir, r.name);
     if (!fs.existsSync(p)) { problems.push(r.name + ' is not in ' + dataDir); continue; }
     const buf = fs.readFileSync(p);
-    if (!OWN.test(r.name) && crypto.createHash('sha256').update(buf).digest('hex') !== r.sha256) {
+    if (r.sha256 !== null && !OWN.test(r.name) && crypto.createHash('sha256').update(buf).digest('hex') !== r.sha256) {
       problems.push(r.name + ' is not the bytes npc-population.json was built from');
       continue;
     }
@@ -562,8 +585,8 @@ function measure(plugins, input) {
 
 function main() {
   const a = args(process.argv.slice(2));
-  if (!a.data) { console.error('usage: node scripts/dev/Measure-NewSeams.js --data <Data folder> [--order <file>] [--table <file>] [--out <file>] [--pack]'); process.exitCode = 2; return; }
-  const input = inputs(a.order, a.table);
+  if (!a.data) { console.error('usage: node scripts/dev/Measure-NewSeams.js --data <Data folder> [--order <file> | --plugins <plugins.txt>] [--table <file>] [--out <file>] [--pack]'); process.exitCode = 2; return; }
+  const input = inputs(a.order, a.table, a.plugins);
   const plugins = readPlugins(a.data, input.loadOrder);
   const m = measure(plugins, input);
   const s = m.stats;
@@ -589,4 +612,4 @@ function main() {
 if (require.main === module) {
   try { main(); } catch (e) { console.error('STOP. ' + e.message + '. Nothing was written.'); process.exitCode = 1; }
 }
-module.exports = { rot3, angles, measure };
+module.exports = { rot3, angles, measure, serverOrder, readPlugins, subs, body, zstr, gid, walk, vmadObject, dist };

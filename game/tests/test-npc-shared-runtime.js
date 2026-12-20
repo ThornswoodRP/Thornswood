@@ -581,6 +581,41 @@ test('A fleeing NPC does not turn back through the same portal toward a stationa
   assert.ok(f.controlled.has(1));
   f.stop();
 });
+// #8641, #8783: open ground of squares `size` across, `n` to a side.
+function openGround(n, size) {
+  const v = [], t = [], at = (x, y) => y * (n + 1) + x;
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) v.push([x * size, y * size, 0]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    t.push([at(x, y), at(x + 1, y), at(x, y + 1)]);
+    t.push([at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)]);
+  }
+  return geometry(v, t);
+}
+// A cowardly animal with an attack radius of 500 and a person standing 400
+// away from it, still: it flees once, and never turns back into the radius.
+function radiusFlight(n, size) {
+  const person = [1900,1500,0];
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,openGround(n,size)]]),
+    npc:{1:{pos:[1500,1500,0],confidence:0,aggression:0,aggroRadius:[0,0,500],meleeReach:0}},
+    human:{100:{pos:person,isHuman:true,isConnected:true}}});
+  f.advance(60000);
+  const modes = f.writes.filter(w => w.id === 1 && w.prop === 'thornswoodNpcActivity').map(w => w.value.mode);
+  const steps = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  const away = steps.map(m => Math.hypot(m.pos[0]-person[0],m.pos[1]-person[1]));
+  return {f,modes,steps,away};
+}
+for (const [n,size] of [[30,100],[60,50]]) {
+  test('A flight the aggro radius started is not ended at the radius on navmesh ' + size + ' across', () => {
+    const {f,modes,steps,away} = radiusFlight(n,size);
+    assert.deepEqual(modes, ['ambient','flee'],
+      'one flight, never back to wandering beside the person: ' + modes.join(' '));
+    assert.ok(steps.length > 0 && steps.every(m => m.speed === 370), 'it runs the whole way');
+    for (let i = 1; i < away.length; i++)
+      assert.ok(away[i] >= away[i-1] - 0.01, 'it never steps back toward the person: ' + away[i-1] + ' then ' + away[i]);
+    assert.ok(away.at(-1) > 1000, 'it gets well clear: ' + away.at(-1));
+    f.stop();
+  });
+}
 test('An elevated retaliation target is approached on the NPC floor without authority loss', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,40]}}});

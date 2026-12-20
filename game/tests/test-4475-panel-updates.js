@@ -95,11 +95,21 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   yes('drop box: a pick in the list is the same option when the pack above it changes', pick.querySelectorAll('option').length === 1 && pick.querySelectorAll('option')[0] === salt);
   p.feed(v => { v.hold = 'windhelm'; v.where = 'Windhelm'; });
   yes('drop box: another hold\'s box gets new fields', p.doc.getElementById('ts-box-take-2') !== take);
+  p.feed(v => { v.steward = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
+    v.fareGroups = [{ key: 'carriage:whiterun', driver: 'Bjorlam', total: 5, rows: [{ at: 1000, route: 'Whiterun to Riverwood', count: 5 }] }]; });
+  p.doc.querySelector('[data-do="records"]').click();
+  p.feed();
+  const group = p.doc.querySelector('[data-do="faregroup"]');
+  yes('drop box: a driver has an expandable running fare row', group && group.getAttribute('aria-expanded') === 'false');
+  group.click();
+  yes('drop box: the selected driver remains expanded through a live refresh', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
+  p.feed(v => { v.fareGroups[0].total = 9; });
+  yes('drop box: refresh retains the selected driver', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
 }
 
 // ------------------------------------------------------ a market stall --
 {
-  const stall = { open: true, mine: true, place: 'Whiterun', max: 24, found: [],
+  const stall = { open: true, id: 'whiterun-1', mine: true, place: 'Whiterun', max: 24, found: [],
     lines: [{ n: 1, count: 3, what: 'Bread', words: '2 gold' }, { n: 2, count: 2, what: 'Leek', words: '1 gold' }],
     pack: [{ base: 'a', nth: 0, what: 'Apple', count: 3 }] };
   const p = page('stall', 'Stall', stall);
@@ -107,6 +117,16 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   p.type(back, '1');
   p.feed(v => { v.lines.shift(); });
   yes('stall: a count to take back stays with its line', p.doc.getElementById('ts-stall-back-2') === back && back.value === '1' && p.doc.activeElement === back);
+  p.api.setData(Object.assign({}, stall, { refresh: true, id: 'riften-1' }));
+  yes('stall: a refresh from another stall cannot replace the open stall', p.doc.getElementById('ts-stall-back-2') === back);
+  p.api.close();
+  p.api.setData(Object.assign({}, stall, { refresh: true }));
+  yes('stall: a late periodic view cannot reopen a closed panel', !p.api.isOpen());
+  p.api.setData(stall);
+  yes('stall: a new explicit view opens the panel', p.api.isOpen());
+  const beforeClose = p.sent.length;
+  p.api.setData({ open: false });
+  yes('stall: server close does not send a redundant close request', !p.api.isOpen() && p.sent.length === beforeClose);
 }
 
 // ------------------------------------------------------ the P panel --
@@ -129,22 +149,27 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 }
 
 // ------------------------------------------------------ the K panel --
+// Its view's officePage is the Esc menu's Office tab since 14 Dec 2026: the
+// K panel hands it to the menu, and the menu keeps a field being typed in.
 {
   const p = makePage();
   p.run('bridge', ui('bridge'));
   p.run('skills', ui('skills'));
+  p.run('menu', ui('menu'));
   const api = p.win.thornswoodSkills;
+  const menu = p.win.thornswoodMenu;
   const door = name => ({ name, by: 'Aldis', hold: 'whiterun', where: 'Whiterun', ours: true, rent: { amount: 5, every: 7, owed: 0 } });
   let hunger = 10, at = door('Breezehome');
   const feed = () => api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
     body: { hunger: hunger++ }, officePage: { steward: true, offices: [], door: at } } });
   api.open();
   feed();
-  const office = p.doc.querySelectorAll('.navrow').find(n => /^Office/.test(n.textContent));
-  if (office) office.onclick();
+  menu.open();
+  const office = p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office');
+  if (office) office.onclick(); else menu.openTab('office');
   const rent = () => p.doc.querySelectorAll('input').find(n => n.getAttribute('aria-label') === 'Weekly rent in gold') || null;
   const field = rent();
-  yes('K: the Office page has the rent box', !!field);
+  yes('K: the Esc menu\'s Office tab has the rent box', !!field);
   if (field) {
     field.focus(); field.value = '12';
     feed();
@@ -174,7 +199,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
       const button = { tagName: 'BUTTON', click() { st.clicks++; } };
       const doc = { activeElement: button };
       const make = new Function('root', 'introKey', 'slots', 'draw', 'play', 'forget', 'tell', 'Date', 'setTimeout', 'clearTimeout', 'frontHere', 'document',
-        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
+        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true, forgetInput = null;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
       const api = make({ className: 'waiting turn', contains(n) { return n === button; } }, () => false, () => [{ id: 1, c: 1 }], () => { }, () => { st.played++; }, () => { },
         s => st.told.push(s), { now: () => st.now }, () => ({}), () => { }, () => { }, doc);
       const key = k => { let stopped = false; api.onKey({ key: k, preventDefault() { stopped = true; } }); return stopped; };
