@@ -372,14 +372,15 @@ attempt('the server', function () {
   yes('W22 and so is a confirm of one', stage(s).id === 'peace' && frec[0] === 'worldconfirm' &&
       /, proposed before the last restart/.test(frec[5]) && frec[7].proposedBy === '');
   const catalogFile = path.join(priv, 'war-stages.json');
+  function catalogueText() { try { return fs.readFileSync(catalogFile, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
   const values = encodeURIComponent(JSON.stringify({name:'Winter watch',text:'The roads are watched.',force:'Crown'}));
   const added = '/world catalogue add 0 winter-watch ' + values;
   press(s, CAROL, added);
-  yes('C1 unauthorized changes leave no catalogue', !fs.existsSync(catalogFile));
+  yes('C1 unauthorized changes leave no catalogue', catalogueText() === null);
   press(s, ALICE, added, {proven:false});
-  yes('C2 unproven changes leave no catalogue', !fs.existsSync(catalogFile));
+  yes('C2 unproven changes leave no catalogue', catalogueText() === null);
   press(s, ALICE, added);
-  yes('C3 adding a stage persists it and audits the action', fs.existsSync(catalogFile) && s.S.stages().some(x=>x.id==='winter-watch') && records.at(-1)[0]==='worldcatalogue');
+  yes('C3 adding a stage persists it and audits the action', catalogueText() !== null && s.S.stages().some(x=>x.id==='winter-watch') && records.at(-1)[0]==='worldcatalogue');
   press(s, BOB, '/world catalogue delete 0 winter-watch');
   yes('C4 stale catalogue revision is refused', s.S.stages().some(x=>x.id==='winter-watch'));
   s = boot(true);
@@ -403,7 +404,7 @@ attempt('the server', function () {
   fs.writeFileSync(catalogFile,'{');
   s=boot(true);
   press(s,ALICE,added);
-  yes('C12 unreadable catalogue is preserved and editing disabled', fs.readFileSync(catalogFile,'utf8')==='{' && !!view(s,ALICE).world.catalogueError);
+  yes('C12 unreadable catalogue is preserved and editing disabled', catalogueText()==='{'  && !!view(s,ALICE).world.catalogueError);
 });
 
 /* ---------------------------------------------------------- the K panel */
