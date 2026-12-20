@@ -82560,7 +82560,7 @@ module.exports = {
         show(actorId,pid,'Invalid trade log filters.',false);return true;
       }
       var prior=tradeRequests[pid], now=Date.now();
-      if(prior&&now-prior.at<1000){show(actorId,pid,'',false,null,null,null,{query:query,error:'Wait a second before another search.'});return true;}
+      if(prior&&now-prior.at<1000){show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Wait a second before another search.'});return true;}
       var request={at:now,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actorId):null};
       tradeRequests[pid]=request;
       staff.tradeLogCall({byProfileId:pid,q:query.q,flagged:query.flagged,days:query.days,kind:query.kind,limit:40},function(ok,result){
@@ -82568,9 +82568,9 @@ module.exports = {
            request.life!==null&&mp.getActorRuntimeIdentity(actorId)!==request.life)return;
         var realm=String((mp.getServerSettings()||{}).thornswoodServer||'').toLowerCase()==='dev'?'dev':'main';
         if(!ok||!result||!Array.isArray(result.rows)||result.rows.length>40||result.rows.some(r=>!r||r.server!==realm)) {
-          show(actorId,pid,'',false,null,null,null,{query:query,error:'Trade log unavailable.'});return;
+          show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Trade log unavailable.'});return;
         }
-        show(actorId,pid,'',true,null,null,null,{query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
+        show(actorId,pid,'',true,null,null,null,{profile:pid,query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
       });return true;
     }
     if(verb==='roles') {

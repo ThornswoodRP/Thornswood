@@ -219,7 +219,7 @@ const expression = C.readText + ';(' + (function (sources) {
   var tradeQuery={q:'',flagged:false,days:1,kind:''};
   menu.setData({at:12,tabs:tradeTabs});menu.openTab('staff-trade-log');
   yes('Trade log opens the authenticated server query with filters',lines.includes('/menustaff tradelog '+encodeURIComponent(JSON.stringify(tradeQuery))));
-  menu.setData({at:13,tabs:tradeTabs,tradeLog:{query:tradeQuery,rows:[{at:Date.now(),server:'dev',kind:'trade',from:{pid:43,name:'Tester A',account:'12345678901'},to:{pid:44,name:'Tester B'},gold:25,things:[{n:'Iron Ore',c:3}],backGold:10,backThings:[{n:'Wood',c:1}],flagged:true,where:'Market'}],more:false}});
+  menu.setData({at:13,tabs:tradeTabs,tradeLog:{profile:41,query:tradeQuery,rows:[{at:Date.now(),server:'dev',kind:'trade',from:{pid:43,name:'Tester A',account:'12345678901'},to:{pid:44,name:'Tester B'},gold:25,things:[{n:'Iron Ore',c:3}],backGold:10,backThings:[{n:'Wood',c:1}],flagged:true,where:'Market'}],more:false}});
   yes('Trade log displays actual received row fields',root.textContent.includes('Tester A #43')&&root.textContent.includes('3 Iron Ore')&&root.textContent.includes('25'));
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Flagged · Details').click();
   yes('explicit details display the opposite side and account',root.textContent.includes('1 Wood')&&root.textContent.includes('12345678901'));

@@ -642,6 +642,7 @@
   }
   function tradeLogView() {
     var data=view&&view.tradeLog, form=el('div','row');
+    if(data&&(!character||!character.identity||Number(data.profile)!==Number(character.identity.profile)))data=null;
     var q=el('input');q.type='search';q.placeholder='Name, item or number';q.maxLength=64;q.value=tradeFilters.q;
     q.setAttribute('aria-label','Search trade log');q.oninput=function(){tradeFilters.q=q.value;};
     var period=el('select'),kind=el('select'),flag=el('input');period.setAttribute('aria-label','Trade log period');kind.setAttribute('aria-label','Trade log category');flag.type='checkbox';flag.checked=tradeFilters.flagged;
@@ -3018,7 +3019,11 @@
     },
     setCharacter: function (c) {
       var had = character && !character.creating;
+      var previousProfile=character&&character.identity&&character.identity.profile;
       character = c && typeof c === 'object' ? c : null;
+      if(!character||character.creating||!character.identity||Number(character.identity.profile)!==Number(previousProfile)){
+        if(view)view.tradeLog=null;tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};
+      }
       if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
       sayHas();
