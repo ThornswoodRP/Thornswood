@@ -3016,6 +3016,7 @@ function isVein(baseDesc) {
 const ALLOW = { thornswoodAllow: true };
 
 const DEPOSIT_SIZE = 20;
+globalThis.__thornswoodMiningRules={depositSize:DEPOSIT_SIZE};
 const SWING_PROPERTY = 'thornswoodSwing';
 
 /*
@@ -3688,6 +3689,7 @@ const DEPOSIT_BACK_MIN = {
   'malachite ore': 30,
   'shellbug chitin': 30
 };
+if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
   return DEPOSIT_BACK_MIN[k];
 }));
@@ -3695,7 +3697,7 @@ const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).
 function depositBackMs(name) {
   const n = String(name || '').toLowerCase().trim();
   const min = Object.prototype.hasOwnProperty.call(DEPOSIT_BACK_MIN, n)
-    ? DEPOSIT_BACK_MIN[n] : DEPOSIT_BACK_LONGEST;
+    ? DEPOSIT_BACK_MIN[n] : globalThis.__thornswoodMiningRules ? Math.max(...Object.values(DEPOSIT_BACK_MIN)) : DEPOSIT_BACK_LONGEST;
   return min * 60000;
 }
 
@@ -3709,13 +3711,13 @@ function depositBackMs(name) {
 function depositLeft(refrId, backMs) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
-  if (!d || typeof d !== 'object') { return DEPOSIT_SIZE; }
+  if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   const left = Number(d.left);
   const at = Number(d.at) || 0;
-  if (!(left >= 0)) { return DEPOSIT_SIZE; }
+  if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   return 0;
 }
 
@@ -4216,6 +4218,7 @@ const CHOP_AT = {};
 /* A press is good for this long. Longer than anybody chops in one go, short
    enough that it is not a licence to type the word an hour later. */
 const CHOP_WINDOW_MS = 120000;
+globalThis.__thornswoodWoodcuttingRules={perSplit:2};
 /* The fastest an axe falls. Two a second is not an axe, it is a chat macro. */
 const CHOP_MIN_MS = 1200;
 
@@ -4351,7 +4354,7 @@ function chopWood(actorId, refrId, fromSwing) {
     swing needs the client to tell the server each time the axe falls, and that
     is a plugin change and its own entry.
   */
-  const yielded = 2;
+  const yielded = globalThis.__thornswoodWoodcuttingRules?.perSplit || 2;
   if (!addItem(actorId, ITEMS.firewood, yielded)) {
     if (fromSwing) { swingEnd(actorId); }
     return 'The block gives up firewood and there is nothing in this load order to ' +
@@ -7240,6 +7243,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+// The staff rule page edits the same live tuning used by catches and traps.
+globalThis.__thornswoodFishingRules = FISH_TUNING;
+
 /** True when this base is one of the water records in the generated table
  *  above. Never a bare lookup, for the reason own() in the progression block
  *  was written: the descriptor names a record in the world, and '__proto__'
@@ -7346,6 +7352,7 @@ const GAME_TUNING = {
   },
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
+globalThis.__thornswoodHangingGameRules=GAME_TUNING;
 
 /** True when this base is one of the hanging game records in the generated
  *  table above. Never a bare lookup, for the reason own() in the progression
@@ -15465,6 +15472,7 @@ log('gamemode loaded:',
   function validName(name) {return typeof name==='string' && /^(?!__proto__$|constructor$|prototype$)[^\u0000-\u001f]{1,100}$/.test(name);}
   function validate(saved) {
     return object(saved)&&saved.version===1&&Number.isSafeInteger(saved.revision)&&saved.revision>=0&&object(saved.overrides)&&
+      (!own(saved,'lastCopy')||(object(saved.lastCopy)&&typeof saved.lastCopy.id==='string'&&saved.lastCopy.ok===true&&Number.isSafeInteger(saved.lastCopy.revision)&&saved.lastCopy.revision<=saved.revision))&&
       Object.keys(saved.overrides).length<=100&&Object.keys(saved.overrides).every(function(name) {
         var row=saved.overrides[name];
         return validName(name)&&object(row)&&Object.keys(row).every(k=>own(known,k)&&typeof row[k]==='boolean');
@@ -15563,6 +15571,47 @@ log('gamemode loaded:',
     if(staff&&staff.record)changes.forEach(change=>{try{staff.record('settings',pid,staff.nameOf(staff.actorFor(pid)),0,'',change,0,{tab:'roles',revision:doc.revision});}catch(e){log('could not audit saved change',change,String(e));}});
     return {ok:true};
   }
+  function realm() {
+    try{return String((mp.getServerSettings()||{}).thornswoodServer||'main').toLowerCase();}
+    catch(e){return '';}
+  }
+  function accountCouncil(account) {
+    var facts=g.__thornswoodPermissionAccountFacts&&g.__thornswoodPermissionAccountFacts(account);
+    return !!(facts&&catalog().some(role=>role.council&&facts.roles.includes(role.name)));
+  }
+  function sameOverrides(a,b) {
+    var canon=value=>JSON.stringify(Object.keys(value).sort().map(name=>[name,Object.keys(value[name]).sort().map(key=>[key,value[name][key]])]));
+    return canon(a)===canon(b);
+  }
+  function copyFromDev(request) {
+    request=request||{};
+    var id=String(request.id||'');
+    var receipt=(ok,why)=>({id:id,ok:ok,revision:doc.revision,why:why||''});
+    if(realm()!=='main'||error||!catalog().length||!/^[a-zA-Z0-9_-]{8,100}$/.test(id))return receipt(false,'Main permission authority is unavailable.');
+    if(doc.lastCopy&&doc.lastCopy.id===id)return clone(doc.lastCopy);
+    if(!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=Date.now()||!Number.isSafeInteger(request.sourceRevision)||request.sourceRevision<0||
+      !Number.isSafeInteger(request.expectedRevision)||request.expectedRevision!==doc.revision||!/^\d{5,25}$/.test(String(request.byId||'')))return receipt(false,'The request expired or Main permissions changed.');
+    if(!accountCouncil(request.byId))return receipt(false,'The requester no longer has verified Council access.');
+    var next={version:1,revision:doc.revision,overrides:request.overrides};
+    if(!validate(next))return receipt(false,'The copied permissions are invalid.');
+    // The Council column is always immutable; a historic row for a removed
+    // role has no effect until the same configured role is present again.
+    if(catalog().some(role=>role.council&&own(next.overrides,role.name)))return receipt(false,'The request includes an immutable Council role.');
+    next.overrides=clone(next.overrides);
+    if(!sameOverrides(doc.overrides,next.overrides))next.revision++;
+    next.lastCopy={id:id,ok:true,revision:next.revision,why:''};
+    try{mp.writeFileWhole(path(),JSON.stringify(next,null,2));}
+    catch(e){log('copy write failed',String(e));return receipt(false,'The server could not persist the copy.');}
+    doc=next;
+    var staff=g.__thornswoodStaff;
+    if(staff&&staff.record)try{staff.record('settings',0,'Council',0,'','Copied Dev role permissions to Main',0,{byId:request.byId,sourceRevision:request.sourceRevision,revision:doc.revision,copyId:id});}
+    catch(e){log('could not audit permission copy',id,String(e));}
+    return clone(next.lastCopy);
+  }
+  function requestCopy(pid,body,done) {
+    if(realm()!=='dev'||!council(pid)||error||!g.__thornswoodAskSite)return done('Copy is unavailable.',null);
+    g.__thornswoodAskSite('/api/staff/game/role-policy-copy',Object.assign({byProfileId:pid},body),done);
+  }
   function forCommand(word,parts) {
     if(word==='/craftstaff')return ['items','give'].includes(String(parts[1]).toLowerCase())?'items':'progression';
     if(word==='/downstaff')return ['minutes','seconds'].includes(String(parts[1]).toLowerCase())?'rules':'progression';
@@ -15578,7 +15627,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults};
+  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -18726,7 +18775,9 @@ log('gamemode loaded:',
   };
 
   function unlockAvailable(state,id) {
-    return id==='bow' ? state.bowPolicy === 1 : UNLOCKS[id].available;
+    if (id==='bow') return state.bowPolicy === 1;
+    if (id==='swim') return state.swimPolicy === 1;
+    return UNLOCKS[id].available;
   }
 
   function pointOrigins(state) {
@@ -36842,6 +36893,18 @@ module.exports = {
   }
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
+  var FERRY_CABINS = {coast:'29000:Thornswood-Content.esp',honrich:'29001:Thornswood-Content.esp',
+    ilinalta:'29002:Thornswood-Content.esp',solstheim:'29003:Thornswood-Content.esp',maiden:'29004:Thornswood-Content.esp'};
+  function cabinFor(from) {
+    var desc=FERRY_CABINS[from.line];
+    if(!desc)return null;
+    try {
+      if(!('lookupEspmRecordById' in mp))return null;
+      var id=mp.getIdFromDesc(desc), found=id&&mp.lookupEspmRecordById(id);
+      return found&&found.record&&found.record.type==='CELL'?{world:desc,pos:[0,0,6],rot:0}:null;
+    }catch(e){plog('ferry cabin could not be checked:',e);return null;}
+  }
+  function inCabin(where, cabin) {return !!(where&&cabin&&String(where.cell).toLowerCase()===cabin.world.toLowerCase());}
   function ride(actorId, profileId, wanted) {
     var property = g.__thornswoodProperty;
     if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
@@ -36870,9 +36933,10 @@ module.exports = {
     // A ferry starts on durable fare settlement. The server owns its
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
-      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
+      if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -36957,7 +37021,15 @@ module.exports = {
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
-        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        if (!trip) {
+          if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
+          var missing=placeOf(id), line=missing&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===missing.cell.toLowerCase());
+          if(line&&!riderCheck(id,pid).line){
+            var safe=RIDE_STOPS.find(stop=>stop.line===line&&stop.driver);
+            if(safe){moveTo(id,safe);if(g.__thornswoodToProfile)g.__thornswoodToProfile(pid,'Your ferry journey ended. You have returned to a landing.');}
+          }
+          return;
+        }
         var state=mp.getNpcAIState(id);
         if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
           prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
@@ -36966,16 +37038,25 @@ module.exports = {
         if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
         current[id]=trip.at;
         var where=placeOf(id);
+        var cabin=trip.kind==='ferry'&&trip.cabin===FERRY_CABINS[from.line]?cabinFor(from):null;
+        var aboard=inCabin(where,cabin);
         var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
-        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
-          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
-          return;
-        }
+        var atDeparture=where && where.cell===(trip.board ? trip.board.cell : from.world) &&
+          apart(where.pos,trip.board ? trip.board.pos : from.pos)<=RIDE_REACH*2;
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
           if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
           return;
+        }
+        if(!aboard&&!atDestination&&!atDeparture){
+          if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        if(cabin&&atDeparture&&!atDestination&&due>0){
+          moveTo(id,cabin);
+        }else if(aboard&&due>0&&(Math.abs(where.pos[0])>252||Math.abs(where.pos[1])>380||where.pos[2]<-80||where.pos[2]>300)){
+          moveTo(id,cabin);
         }
         if (due<=0) {
           var p=placeOf(id);
@@ -48068,6 +48149,13 @@ return module.exports;
       var merchantTrade = g.__thornswoodMerchantTrade;
       try { if (merchantTrade && merchantTrade.questReady(actorId)) s.bowPolicy = 1; }
       catch (eBow) { /* Old pending purchases must finish before opt-in. */ }
+    }
+    // The native server owns water geometry and worn heavy armour. Old
+    // engines keep the option unavailable and do not charge skill points.
+    s.swimPolicy = 0;
+    if ('supportsHeavyArmourSwimming' in mp && typeof mp.supportsHeavyArmourSwimming === 'function') {
+      try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
+      catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
@@ -81253,7 +81341,8 @@ module.exports = {
     var handing = state.answers.slice();
     state.asking = true;
     var policy=g.__thornswoodStaffPermissions;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{}),  function (why, doc) {
+    var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -81262,6 +81351,11 @@ module.exports = {
       }
       state.said = '';
       state.answers.splice(0, handing.length);
+      if(copyDone)state.copyDone=null;
+      if(doc&&doc.policyCopy&&policy&&policy.copyFromDev&&policy.realm()==='main'){
+        state.copyDone=policy.copyFromDev(doc.policyCopy);
+        if(state.copyDone.ok&&g.__thornswoodServerMenu&&g.__thornswoodServerMenu.rolesRead)g.__thornswoodServerMenu.rolesRead();
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -81275,7 +81369,7 @@ module.exports = {
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 
@@ -82307,8 +82401,69 @@ module.exports = {
         integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
     });
   }
+  function fishingFields() {
+    var tuning=g.__thornswoodFishingRules;
+    if(!tuning)return [];
+    var rows=[];
+    ['novice','advanced','expert','master'].forEach(function(rank,index){
+      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
+        def:tuning.cooldownMs[rank]/1000,set:function(v){tuning.cooldownMs[rank]=v*1000;}});
+      ['min','max'].forEach(function(bound,side){
+        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Catch per cast',unit:'items',min:0,max:100,step:1,integer:true,
+          def:tuning.yieldByStep[index][side],set:function(v){tuning.yieldByStep[index][side]=v;}});
+      });
+    });
+    return rows;
+  }
+  function craftWorkFields() {
+    var rows=[], P=prog(), N=needs();
+    function value(key,label,group,unit,object,field,min,max,step) {
+      if(!object||!Number.isFinite(object[field]))return;
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,
+        def:object[field],set:function(v){object[field]=v;}});
+    }
+    var farm=P&&P.TUNING.farming;
+    if(farm){
+      ['novice','advanced','expert','master'].forEach(function(rank,index){
+        value('farm.grow.'+rank,RANK_WORDS[rank]+' growth time','Farming','multiplier',farm.growByRank,index,.1,10,.05);
+        value('farm.yield.'+rank,RANK_WORDS[rank]+' crop yield','Farming','items',farm.yieldByRank,index,1,100,1);
+      });
+      value('farm.seedAgain','Replacement seed wait','Farming','hours',farm,'seedAgainHours',1,168,1);
+      value('farm.compostGrow','Composted growth duration','Farming','multiplier',farm,'compostGrow',.1,1,.05);
+      value('farm.compostExtra','Composted extra yield','Farming','items',farm,'compostExtra',0,50,1);
+    }
+    var mine=g.__thornswoodMiningRules;
+    if(mine){
+      value('mine.deposit','New deposit capacity','Mining','ore',mine,'depositSize',1,1000,1);
+      Object.keys(mine.renew||{}).forEach(function(name){
+        value('mine.renew.'+name.replace(/ /g,'-'),name.charAt(0).toUpperCase()+name.slice(1)+' renewal','Mining','minutes',mine.renew,name,1,1440,1);
+      });
+    }
+    var wood=g.__thornswoodWoodcuttingRules;
+    value('wood.split','Firewood per split','Woodcutting','items',wood,'perSplit',1,20,1);
+    var hunt=g.__thornswoodHangingGameRules;
+    if(hunt){
+      ['novice','advanced','expert','master'].forEach(function(rank,index){
+        value('hunt.renew.'+rank,RANK_WORDS[rank]+' game renewal','Hunting','milliseconds',hunt.cooldownMs,rank,1000,86400000,1000);
+        ['min','max'].forEach(function(bound,side){
+          value('hunt.yield.'+rank+'.'+bound,RANK_WORDS[rank]+' game yield '+bound,'Hunting','items',hunt.yieldByStep[index],side,0,100,1);
+        });
+      });
+    }
+    var quality=N&&N.NEEDS.cookQuality;
+    if(quality&&quality.odds){
+      Object.keys(quality.odds).forEach(function(rank){
+        ['burnt','fine'].forEach(function(kind){
+          value('cook.'+rank+'.'+kind,RANK_WORDS[rank]+' '+kind+' chance','Cooking','fraction',quality.odds[rank],kind,0,1,.01);
+        });
+      });
+    }
+    return rows;
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields() };
+  if(FIELDS.craftwork.length&&typeof g.__thornswoodFishingRules!=='undefined'){PERMISSIONS['panel.craftwork']=ROLE_HIERARCHY.gamemaster;TABS.push({key:'craftwork',label:'Gathering and cooking',permission:'panel.craftwork',ready:true});}
+  if(FIELDS.fishing.length){var fishing=TABS.find(t=>t.key==='fishing');fishing.ready=true;fishing.needs='';}
   if (FIELDS.journals.length) {
     TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
     LEADS.journals = 'Journal and page limits.';
@@ -82334,11 +82489,28 @@ module.exports = {
       var why = fieldError(f, value[k]);
       if (why) { return why; }
     }
+    if(scope==='craftwork'){
+      for(var rank of ['novice','advanced','expert','master']){
+        var min=fieldOf(scope,'hunt.yield.'+rank+'.min'),max=fieldOf(scope,'hunt.yield.'+rank+'.max');
+        if(min&&max&&(own(value,min.key)?value[min.key]:min.def)>(own(value,max.key)?value[max.key]:max.def))
+          return RANK_WORDS[rank]+' minimum game yield cannot exceed maximum.';
+        var burnt=fieldOf(scope,'cook.'+rank+'.burnt'),fine=fieldOf(scope,'cook.'+rank+'.fine');
+        if(burnt&&fine&&(own(value,burnt.key)?value[burnt.key]:burnt.def)+(own(value,fine.key)?value[fine.key]:fine.def)>1.000000001)
+          return RANK_WORDS[rank]+' burnt and fine chances must add to at most one.';
+      }
+    }
+    if(scope==='fishing'){
+      var valueOf=function(key){var f=fieldOf(scope,key);return own(value,key)?value[key]:f.def;};
+      for(var rank of ['novice','advanced','expert','master']){
+        if(!fieldOf(scope,'yield.'+rank+'.min'))continue;
+        if(valueOf('yield.'+rank+'.min')>valueOf('yield.'+rank+'.max'))return RANK_WORDS[rank]+' minimum catch cannot exceed maximum.';
+      }
+    }
     return '';
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -82362,7 +82534,7 @@ module.exports = {
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -82389,7 +82561,7 @@ module.exports = {
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion', 'journals'];
+      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -82401,7 +82573,7 @@ module.exports = {
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -82409,9 +82581,9 @@ module.exports = {
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -82480,6 +82652,7 @@ module.exports = {
     var rolesPage=policy&&policy.view(pid);
     var mayReadTrade=tradeAllowed(pid);
     if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
+    if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -82499,7 +82672,7 @@ module.exports = {
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={}, tradeRequests={};
+  var viewers={}, reportRequests={}, tradeRequests={}, copyRequests={};
   function tradeAllowed(pid) {
     var policy=g.__thornswoodStaffPermissions;
     return policy?policy.allows(pid,'trade','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin;
@@ -82572,6 +82745,21 @@ module.exports = {
         }
         show(actorId,pid,'',true,null,null,null,{profile:pid,query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
       });return true;
+    }
+    if(verb==='rolecopy') {
+      if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
+      var current=copyRequests[pid], status=words[1]==='status';
+      if(status&&(!current||!current.id)){show(actorId,pid,'No copy requested.',false);return true;}
+      if(!status&&Number(words[1])!==policy.view(pid).revision){show(actorId,pid,'Dev permissions changed. Refresh first.',false);return true;}
+      if(!status&&current&&current.state==='waiting'){show(actorId,pid,'A copy is already waiting for Main.',false);return true;}
+      var request=status?{id:current.id}:{revision:Number(words[1])};
+      policy.requestCopy(pid,request,function(why,doc){
+        if(g.__thornswoodServerMenu!==apiRef||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!policy.council(pid))return;
+        if(why||!doc||!doc.ok){show(actorId,pid,why||String(doc&&doc.error||'The copy was refused.'),false);return;}
+        copyRequests[pid]={id:doc.id,state:doc.state,mainRevision:doc.mainRevision,why:doc.why||''};
+        show(actorId,pid,doc.state==='waiting'?'Waiting for Main to apply the saved permissions.':doc.state==='done'?'Main permissions copied.':String(doc.why||'The copy did not complete.'),doc.state==='waiting'||doc.state==='done');
+      });
+      return true;
     }
     if(verb==='roles') {
       if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
@@ -82657,7 +82845,7 @@ module.exports = {
       if (!m) { fail('The line from the page did not read.'); return true; }
       value[m[1]] = Number(m[2]);
     }
-    var why = pageError(scope, value);
+    var why = pageError(scope, Object.assign({},pageValues(scope),value));
     if (why) { fail(why); return true; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};

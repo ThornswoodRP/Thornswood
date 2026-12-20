@@ -357,6 +357,10 @@ until 24 September 2026, and both are served from here now.
   one an admin undid is kept for 365 days after it was undone, then deleted.
   A staff note is kept for 365 days from when it was written. The site
   checks every hour.
+- **Council policy copies.** A requested permission copy keeps the Council
+  member's account, the two permission revisions and its outcome in a private
+  receipt. The request expires after two minutes; at most 20 receipts are kept
+  for no longer than 30 days. The site checks every hour.
 - **Gold and trades**, each one above, are kept for 90 days, then dropped.
   The site checks every hour.
 - **The game server's door log** keeps each line, a character connecting

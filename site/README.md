@@ -336,3 +336,5 @@ Discord, so a Loremaster exists without anybody being in a real server.
 A merge puts `server.js`, `lib\` and the public and hub pages in through the box
 deploy agent (docs\DEPLOY-AGENT.md); `.\scripts\deploy\Deploy-Docs.ps1` sends
 the empty queue and reports files.
+
+The keyed Dev-only `POST /dev/api/staff/game/role-policy-copy` accepts `{byProfileId, revision}` from an eligible, freshly checked Council character. The request freezes the current Dev override set and Main revision for two minutes. The ordinary authenticated Main `/api/live` heartbeat carries `policyCopy` (`id`, `byId`, `sourceRevision`, `expectedRevision`, `overrides`, `expiresAt`), and Main independently checks Council membership, revision and expiry before applying. A `policyCopyDone` receipt (`id`, `ok`, `revision`, `why`) is accepted as successful only alongside a matching authoritative Main policy snapshot. Dev can check its receipt by sending `{byProfileId, id}` to the same keyed route. Bounded receipts are held on the server, and no public route or automatic promotion copies policy.
