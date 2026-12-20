@@ -60,6 +60,7 @@
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
   var forgetText = '';
   var forgetInput = null;
+  var previewProfile = 0;
   var askedAt = 0;       // when the confirm strip went up
 
   function tell(what) {
@@ -85,6 +86,9 @@
     'background:#0b0907;',
     'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
+    '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
+    '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
+    '#ts-select.preview-live .panel{width:min(860px,49vw);background:rgba(9,8,6,.94)}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -345,6 +349,7 @@
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
+    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) elStatus.textContent = '';
     tell('the front is in, so the slots can be picked');
   }
@@ -643,6 +648,24 @@
     return false;
   }
 
+  function previewClose() {
+    previewProfile = 0;
+    root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { }
+  }
+  function previewSelection() {
+    var e = slots()[at];
+    var id = frontIn && !introPhase && !sent && !waiting && e && e.c && e.c.preview && !e.c.pk && !e.c.banned && !e.c.gone ? e.id : 0;
+    if (id === previewProfile) return;
+    if (!id) { if (previewProfile) previewClose(); return; }
+    previewProfile = id; root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { }
+  }
+  function previewResult(id, state) {
+    if (Number(id) !== previewProfile || sent || waiting) return;
+    root.classList.toggle('preview-live',state === 'ready');
+  }
+
   function draw() {
     elList.textContent = '';
     var list = slots();
@@ -755,6 +778,7 @@
       elList.appendChild(card);
     });
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
+    previewSelection();
   }
 
   /* Put the confirm strip up on a slot, by index, and by id when it is known. */
@@ -1036,6 +1060,7 @@
       return;
     }
     sent = true;
+    previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
     joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
@@ -1282,12 +1307,13 @@
 
   window.thornswoodSelect = {
     play: play,
+    previewState: previewResult,
     acked: onAcked,
     // The front, once a second while this page is up: whether the game is the
     // window Windows is sending the keys to. See keysCount above.
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
-    close: function () { root.className = 'gone'; },
+    close: function () { previewClose(); root.className = 'gone'; },
     stopMusic: function () {
       if (!audio) return;
       try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using System.Text.Json.Nodes;
 
 namespace Thornswood
 {
@@ -36,6 +37,7 @@ namespace Thornswood
             // gamemode while somebody is online and left on the row after they
             // log out, which is the only time anybody reads it.
             public string Where = "";
+            public string Preview = "";
         }
 
         static Dictionary<int, Row> cache = new Dictionary<int, Row>();
@@ -223,30 +225,23 @@ namespace Thornswood
             var got = new Dictionary<int, Row>();
             try
             {
-                // Read with a regex rather than a serializer. It was written
-                // while the launcher ran on the .NET Framework that ships in
-                // Windows, whose only serializer was the data contract one,
-                // and that cannot read a dictionary keyed by an arbitrary
-                // number without being told the shape in advance. This file
-                // has to survive the gamemode adding a field to it, which a
-                // declared shape would not. On .NET 10 (#4823) JsonNode reads
-                // it with no declared shape; this was not moved to it.
-                var each = Regex.Matches(text,
-                    "\"(\\d+)\"\\s*:\\s*\\{(.*?)\\}", RegexOptions.Singleline);
-                foreach (Match m in each)
+                var rows = JsonNode.Parse(text)?["rows"] as JsonObject;
+                if (rows != null)
                 {
-                    int pid;
-                    if (!int.TryParse(m.Groups[1].Value, out pid)) continue;
-                    string body = m.Groups[2].Value;
-
-                    var row = new Row();
-                    row.Name = Str(body, "name");
-                    row.Race = Str(body, "race");
-                    row.Trade = Str(body, "trade");
-                    row.Town = Str(body, "town");
-                    row.Where = Str(body, "where");
-                    row.Female = Regex.IsMatch(body, "\"female\"\\s*:\\s*true");
-                    got[pid] = row;
+                    foreach (var pair in rows)
+                    {
+                        if (!int.TryParse(pair.Key, out var pid) || pid <= 0 || pair.Value is not JsonObject body) continue;
+                        string Field(string key) => body[key] is JsonValue value && value.TryGetValue<string>(out var field) ? field : "";
+                        var preview = Field("preview");
+                        var row = new Row
+                        {
+                            Name = Field("name"), Race = Field("race"), Trade = Field("trade"),
+                            Town = Field("town"), Where = Field("where"),
+                            Female = body["female"] is JsonValue female && female.TryGetValue<bool>(out var flag) && flag,
+                            Preview = preview.Length <= 10000 ? preview : ""
+                        };
+                        got[pid] = row;
+                    }
                 }
             }
             catch { return false; }
@@ -265,7 +260,7 @@ namespace Thornswood
                         if (!cache.TryGetValue(kv.Key, out was) ||
                             was.Name != kv.Value.Name || was.Race != kv.Value.Race ||
                             was.Female != kv.Value.Female || was.Trade != kv.Value.Trade ||
-                            was.Town != kv.Value.Town)
+                            was.Town != kv.Value.Town || was.Where != kv.Value.Where || was.Preview != kv.Value.Preview)
                         { changed = true; break; }
                     }
                 }
@@ -273,15 +268,6 @@ namespace Thornswood
                 cachedAt = DateTime.UtcNow;
             }
             return changed;
-        }
-
-        static string Str(string body, string key)
-        {
-            var m = Regex.Match(body, "\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
-            if (!m.Success) return "";
-            return m.Groups[1].Value
-                    .Replace("\\\"", "\"")
-                    .Replace("\\\\", "\\");
         }
 
         /// <summary>
