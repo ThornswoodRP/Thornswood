@@ -347,7 +347,7 @@ function siteWith(opts) {
       let sent = null;
       const S = siteWith({ members: null, linked: linked });
       const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars',
+        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
         'return (async function () {\n' + allowed + '\n})();');
       await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
         function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
@@ -355,13 +355,18 @@ function siteWith(opts) {
         async function (ids) { return new Map(ids.map(function (id) { return [id, standings[id]]; })); },
         function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
         function () { return (extra && extra.pk) || []; }, S.officesForDoor,
-        require('../site/lib/characters'));
+        require('../site/lib/characters'),
+        // Each account's character slots for the starting purse (#8982).
+        function (st) { return st && st.name === 'Ann' ? 4 : 2; }, function () { return []; });
       return sent;
     };
     const linked = { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] } };
     const st = { A: { play: true, roles: ['Playtester', 'Jarl of Whiterun'], name: 'Ann' },
                  B: { play: true, roles: ['Playtester', 'Guard of Whiterun'], name: 'Bo' } };
     let out = await run(linked, st);
+    yes('S32b each account on the list carries its character slots for the starting purse (#8982)',
+        out && Array.isArray(out.people) && out.people.some(function (p) { return p.id === 'A' && p.slots === 4; }) &&
+        out.people.some(function (p) { return p.id === 'B' && p.slots === 2; }));
     yes('S32 /api/allowed hands the door each profile\'s offices and the clashes, and no jarlProfiles',
         !!out && same(out.offices['11'].jarl, ['whiterun']) && same(out.offices['21'].guard, ['whiterun']) &&
         Array.isArray(out.jarlClash) && !('jarlProfiles' in out));
@@ -409,7 +414,7 @@ function siteWith(opts) {
                  x: { jarl: ['whiterun'] } },
       jarlClash: [{ hold: 'riften', profiles: [31, 32], people: [{ id: 'C', name: 'Cy' }, { id: 'D', name: 'Di' }] },
                   { hold: 'narnia', profiles: [33] }],
-      people: [{ id: 'A', name: 'Ann', profiles: [11, 12] }, { id: 'B', name: 'Bo', profiles: [21, 22] }] });
+      people: [{ id: 'A', name: 'Ann', profiles: [11, 12], roles: ['Milk Drinker','Jarl of Whiterun'], patron: 'Milk Drinker' }, { id: 'B', name: 'Bo', profiles: [21, 22], roles: ['Playtester'], patron: '' }] });
     const sent = { requests: [], gets: [] };
     let answerWith = { ok: true, said: 'Bo holds Guard of Whiterun now.' };
     const fakeFs = {
@@ -467,6 +472,9 @@ function siteWith(opts) {
           same(box.__thornswoodOffices(21).steward, ['whiterun']));
       yes('D3 a profile the pass has not proved has none, though the list names it',
           box.__thornswoodOffices(22).steward.length === 0 && box.__thornswoodOfficesOnRecord(22).steward.join() === 'whiterun');
+      yes('owner facts carry only the proved character roles and Patron tier', same(box.__thornswoodOwnRoleFacts(11).roles,['Milk Drinker','Jarl of Whiterun']) && box.__thornswoodOwnRoleFacts(11).patron==='Milk Drinker' && !box.__thornswoodOwnRoleFacts(22) && !box.__thornswoodOwnRoleFacts(99) && !('account' in box.__thornswoodOwnRoleFacts(11)));
+      box.__thornswoodCommandRoles={staff:p=>p===11};
+      yes('staff role facts require proved staff viewer and expose exact target, ordinary viewer refused',box.__thornswoodStaffRoleFacts(11,21).account==='B'&&box.__thornswoodStaffRoleFacts(11,21).discordName==='Bo'&&!box.__thornswoodStaffRoleFacts(21,11)&&!box.__thornswoodStaffRoleFacts(11,22));
       const h = box.__thornswoodOfficeHolders('steward', 'whiterun');
       yes('D4 the holders of an office are one row an account, with every profile of it',
           h.length === 1 && h[0].account === 'B' && same(h[0].profiles.sort(), [21, 22]) &&

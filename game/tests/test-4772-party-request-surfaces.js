@@ -145,4 +145,20 @@ test('P lists concurrent requests and sends exactly the clicked answer', () => {
   p.press(oldNo); p.press(oldNo);
   assert.deepEqual(p.sent, ['/request-answer-v1 no ' + old.id]);
 });
+test('an expired server-dated request cannot be answered and a live request has a timer', () => {
+  const p = rig();
+  const id = 'a'.repeat(32);
+  p.state.at = 10000;
+  p.state.offers = [{...p.state.offer, id, expiresAt: 55000, durationMs:45000}];
+  p.feed();
+  assert(p.ask.innerHTML.includes('data-clock="' + id + '"'));
+  p.api.open();
+  assert(p.content.innerHTML.includes('Time remaining'));
+  p.state.at = 55000;
+  p.feed();
+  p.api.answerPrompt('yes', id);
+  const yesButton = p.answers(p.panel)[0];
+  p.press(yesButton);
+  assert.deepEqual(p.sent, []);
+});
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

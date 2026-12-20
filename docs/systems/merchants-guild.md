@@ -57,11 +57,11 @@ guild until someone submits a line with both.
 
 Each guild trader starts with 250 gold. It is once, when that trader
 is first stood up. After that the purse
-changes only when they buy and sell, the way a person's purse does.
+changes through trading and explicit contributions from an authorized staff character's own carried gold.
 They do not mint. They do not receive the starting 40. An empty
 purse refuses a buy. An empty shelf refuses a sale.
 
-They start with gold and no goods. Stock is what they have bought.
+They start with gold and no goods. Stock is what they have bought or received from an authorized staff character's pack. Staff contributions use the same saved inventory receipt as trade, keep the hold price ledger and commission reservations intact, and require the contributor to stand within trade range.
 The quests they give are on [Custom quests](quests.md). A supply
 quest pays out of this same purse. A scene quest does not. Its gold
 is created, at the amount written on that quest, and it does not
