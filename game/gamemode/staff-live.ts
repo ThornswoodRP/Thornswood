@@ -174,7 +174,10 @@
     if (!id) { return null; }
     var r;
     try {
-      if (ask.act === 'look') { r = look(ask); }
+      if (ask.act === 'look') {
+        var policy=g.__thornswoodStaffPermissions;
+        r=policy&&policy.siteActive()&&!policy.siteAllows(String(ask.byId||''),'online','staff')?{ok:false,said:'That one is not yours to run.'}:look(ask);
+      }
       else {
         var staff = g.__thornswoodStaff;
         r = (staff && typeof staff.fromSite === 'function') ? staff.fromSite(ask)
@@ -202,7 +205,8 @@
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }
     var handing = state.answers.slice();
     state.asking = true;
-    ask('/api/live', { at: Date.now(), people: people(Date.now()), done: handing }, function (why, doc) {
+    var policy=g.__thornswoodStaffPermissions;
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }

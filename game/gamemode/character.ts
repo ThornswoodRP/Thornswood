@@ -1280,7 +1280,7 @@
       if (desk) {
         var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
         try {
-          if (desk.staff && role && role.admin && role.admin(pid) && questRules && questRules.staffSettings) {
+          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
             desk.quests=questRules.staffSettings();
           }
         } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
