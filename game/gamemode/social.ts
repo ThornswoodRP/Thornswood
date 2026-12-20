@@ -1715,7 +1715,7 @@
             (g.__thornswoodObservation.detachedReady()||mp.get(actorId,'worldOrCellDesc')===mp.get(id,'worldOrCellDesc'))&&!(staffTools&&staffTools.isInvisible(id));
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
-            spectate:!!nearSpectate,spectateDetached:!!nearSpectate&&g.__thornswoodObservation.detachedReady(),spectateDetached:!!nearSpectate&&g.__thornswoodObservation.detachedReady(),
+            spectate:!!nearSpectate,spectateDetached:!!nearSpectate&&g.__thornswoodObservation.detachedReady(),
             down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
         }).filter(function (row) {return row.p>0;});
         staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});

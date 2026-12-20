@@ -1,7 +1,7 @@
 // ==== thornswood staff observation authority ====
 (function(){
   'use strict';
-  var g=globalThis,active=Object.create(null),MAX_SESSIONS=8;
+  var g=globalThis,active=Object.create(null),closing=Object.create(null),MAX_SESSIONS=8;
   function pass(pid){var seen=g.__thornswoodPassSeen;return seen&&seen.passes&&seen.passes[pid];}
   function unavailable(pid,actor){
     var staff=g.__thornswoodStaff,hurt=g.__thornswoodHurt;
@@ -23,6 +23,7 @@
   function end(actor,why){
     var row=active[actor];if(!row)return false;
     delete active[actor];
+    if(row.detached)closing[actor]=true;
     try{mp.endObservation(Number(actor));}catch(e){log('Staff observation close failed: '+e);}
     try{audit(row,'spectate-end',why);}catch(e){log('Staff observation end audit failed: '+e);}
     return true;
@@ -33,7 +34,7 @@
     if(!staff||!staff.authorizeTool||denial)return denial||'Your staff authority could not be checked.';
     if(!ready())return 'Observation rendering is not available on this build.';
     if(!Number.isSafeInteger(targetPid)||targetPid<=0||targetPid===pid)return 'Choose another exact character number.';
-    if(active[actor])return 'End the current observation first.';
+    if(isActive(actor))return 'End the current observation first.';
     if(Object.keys(active).length>=MAX_SESSIONS)return 'Observation is at capacity.';
     try{
       if(!authority(pid,actor))return 'Your observation authority has expired.';
@@ -44,7 +45,7 @@
       if(!detached&&mp.get(actor,'worldOrCellDesc')!==mp.get(target,'worldOrCellDesc'))return 'Spectate currently requires a character in your loaded scene.';
       if(mp.get(target,'isDead')!==false||unavailable(targetPid,target)||(tools&&tools.isInvisible&&tools.isInvisible(target)))return 'That character is unavailable for observation.';
       var row={pid:pid,name:staff.nameOf(actor),targetPid:targetPid,targetName:staff.nameOf(target),target:target,
-        life:mp.getActorRuntimeIdentity(actor),targetLife:mp.getActorRuntimeIdentity(target)};
+        life:mp.getActorRuntimeIdentity(actor),targetLife:mp.getActorRuntimeIdentity(target),detached:detached};
       if(!row.life||!row.targetLife)return 'The current character identities are unavailable.';
       if(mp.beginObservation(actor,target,detached)!==true)return 'That character is unavailable for observation.';
       active[actor]=row;
@@ -54,6 +55,7 @@
     }catch(e){log('Staff observation start failed: '+e);if(active[actor])end(actor,'Start failed.');return 'Observation could not begin.';}
   }
   function tick(){
+    Object.keys(closing).forEach(function(id){isActive(Number(id));});
     Object.keys(active).forEach(function(key){
       var actor=Number(key),row=active[key];
       try{
@@ -76,10 +78,18 @@
     if(failed)staff.tell(pid,failed);
     return true;
   }
-  function shutdown(){Object.keys(active).forEach(function(id){end(Number(id),'The gamemode reloaded.');});}
-  if(g.__thornswoodObservation){g.__thornswoodObservation.shutdown();}
+  function isActive(actor){
+    if(active[actor])return true;
+    if(!closing[actor])return false;
+    try {if(detachedReady()&&mp.isObservationActive(actor))return true;}
+    catch(e){log('Staff observation restoration check failed: '+e);return true;}
+    delete closing[actor];
+    return false;
+  }
+  function shutdown(){Object.keys(active).forEach(function(id){end(Number(id),'The gamemode reloaded.');});return closing;}
+  if(g.__thornswoodObservation){closing=g.__thornswoodObservation.shutdown()||closing;}
   if(g.__thornswoodObservationTimer)clearInterval(g.__thornswoodObservationTimer);
-  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,detachedReady:detachedReady,active:function(actor){return !!active[actor]||(detachedReady()&&mp.isObservationActive(actor));}};
+  g.__thornswoodObservation={start:start,end:end,tick:tick,shutdown:shutdown,ready:ready,detachedReady:detachedReady,active:isActive};
   if(ready()&&g.__thornswoodCommandTools)g.__thornswoodCommandTools.register('loaded-observation',{
     command:command,
     help:[{word:'/spectate',role:'staff',syntax:'/spectate #character',text:'Watch an online character. Close the staff menu to end observation.'}]
