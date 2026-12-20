@@ -2917,7 +2917,7 @@
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,
