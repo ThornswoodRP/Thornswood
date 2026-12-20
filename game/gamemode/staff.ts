@@ -1153,6 +1153,34 @@
     return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
   }
 
+  function canMoveSelf(pid, actorId) {
+    if (state.frozen[pid]) {
+      tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+      return false;
+    }
+    var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+    if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+      tell(pid, 'Movement safeguards are unavailable.');
+      return false;
+    }
+    if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+      tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+      return false;
+    }
+    return true;
+  }
+
+  function goToHabitat(cmd,pid,actorId,key) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
+    var population=g.__thornswoodNpcPopulation;
+    var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    if(!canMoveSelf(pid,actorId))return false;
+    var me=nameOf(actorId);
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+  }
+
   function toCommand(cmd, words, pid, actorId, look) {
     var refused = authorizeTool(cmd, pid, actorId, 'staff');
     if (refused) { tell(pid, refused); return true; }
@@ -1180,21 +1208,7 @@
     }
     if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
     var chosen = matches[0];
-    if (chosen.who.pid === pid) {
-      if (state.frozen[pid]) {
-        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
-        return true;
-      }
-      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
-      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
-        tell(pid, 'Movement safeguards are unavailable.');
-        return true;
-      }
-      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
-        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
-        return true;
-      }
-    }
+    if (chosen.who.pid === pid && !canMoveSelf(pid, actorId)) { return true; }
     var destination = chosen.dest.place;
     if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
     sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
@@ -1894,7 +1908,7 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

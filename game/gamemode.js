@@ -79664,6 +79664,34 @@ module.exports = {
     return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
   }
 
+  function canMoveSelf(pid, actorId) {
+    if (state.frozen[pid]) {
+      tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+      return false;
+    }
+    var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+    if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+      tell(pid, 'Movement safeguards are unavailable.');
+      return false;
+    }
+    if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+      tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+      return false;
+    }
+    return true;
+  }
+
+  function goToHabitat(cmd,pid,actorId,key) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
+    var population=g.__thornswoodNpcPopulation;
+    var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    if(!canMoveSelf(pid,actorId))return false;
+    var me=nameOf(actorId);
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+  }
+
   function toCommand(cmd, words, pid, actorId, look) {
     var refused = authorizeTool(cmd, pid, actorId, 'staff');
     if (refused) { tell(pid, refused); return true; }
@@ -79691,21 +79719,7 @@ module.exports = {
     }
     if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
     var chosen = matches[0];
-    if (chosen.who.pid === pid) {
-      if (state.frozen[pid]) {
-        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
-        return true;
-      }
-      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
-      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
-        tell(pid, 'Movement safeguards are unavailable.');
-        return true;
-      }
-      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
-        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
-        return true;
-      }
-    }
+    if (chosen.who.pid === pid && !canMoveSelf(pid, actorId)) { return true; }
     var destination = chosen.dest.place;
     if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
     sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
@@ -80405,7 +80419,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
@@ -84401,9 +84415,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   if(data.version!==1 || JSON.stringify(data.plugins)!==JSON.stringify(plugins))
     throw new Error('NPC population catalogue does not match the installed load order');
   const allowed=new Map(),byBase=new Map(),configured=new Map(),counts=new Map();
-  const kinds=new Map(),kindCounts=new Map(),appliedRules=new Map();
+  const kinds=new Map(),kindCounts=new Map(),appliedRules=new Map(),appliedReturns=new Map(),habitats=new Map();
   const ruleStore=options&&(options.staffRules||(options.staffSettings&&createWorldNpcRulesStore(api,options.staffSettings,require('fs'),require('path'),options.log)));
-  let rules={version:1,revision:0,rows:{}},rulesBroken=false;
+  let rules={version:1,revision:0,rows:{},habitats:{}},rulesBroken=false;
   const cleanValue=value=>{
     const whole=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
     const multiplier=n=>Number.isFinite(n)&&n>=0.1&&n<=100;
@@ -84446,19 +84460,50 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     byBase.get(base).push(rule);
     counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     const kind=worldNpcKind(row);
+    const habitat=habitats.get(rule.bucket)||{key:rule.bucket,eligible:true,placed:0,caps:new Set(),returns:new Set(),first:null};
+    habitat.eligible=habitat.eligible&&!!kind;habitat.placed++;habitat.caps.add(row[9]||4);habitat.returns.add(row[5]);if(!habitat.first&&!(row[11]&1))habitat.first=rule;habitats.set(rule.bucket,habitat);
     if(kind){if(!kinds.has(kind))kinds.set(kind,{kind,role:row[6],species:row[12],placed:0,tiers:new Set(),returns:new Set()});
       const entry=kinds.get(kind);entry.placed++;entry.tiers.add(row[8]||0);entry.returns.add(row[5]);}
   }
+  // A mixed bucket must never change the population of dungeon or service actors.
+  for(const [key,row] of habitats)if(!row.eligible)habitats.delete(key);
+  const cleanHabitat=value=>{
+    if(!value||Object.keys(value).length!==2||
+      !(value.cap===null||Number.isInteger(value.cap)&&value.cap>=1&&value.cap<=1000)||
+      !(value.returnMinutes===null||Number.isInteger(value.returnMinutes)&&value.returnMinutes>=1&&value.returnMinutes<=1440))return null;
+    return {cap:value.cap,returnMinutes:value.returnMinutes};
+  };
   if(ruleStore){try{const saved=ruleStore.read();if(saved!==null){
       if(!saved||saved.version!==1||!Number.isSafeInteger(saved.revision)||saved.revision<0||
           !saved.rows||typeof saved.rows!=='object'||Array.isArray(saved.rows)||
-          Object.keys(saved.rows).some(key=>! /^(enemy|animal):[a-z0-9-]{1,64}$/.test(key)||!cleanValue(saved.rows[key])))
+          Object.keys(saved.rows).some(key=>! /^(enemy|animal):[a-z0-9-]{1,64}$/.test(key)||!cleanValue(saved.rows[key]))||
+          (saved.habitats!==undefined&&(!saved.habitats||typeof saved.habitats!=='object'||Array.isArray(saved.habitats)||
+            Object.keys(saved.habitats).some(key=>!cleanHabitat(saved.habitats[key])))))
         throw new Error('Invalid World NPC rules');
-      rules=saved;
+      rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
   const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol?worldNpcKind(rule.row):null;
   const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
-  const returnOf=rule=>{const value=overrideOf(rule);return value&&value.returnMinutes!==null?value.returnMinutes:rule.row[5];};
+  const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
+  const capOf=rule=>{const value=habitatOf(rule);return value&&value.cap!==null?Math.max(value.cap,habitats.get(rule.bucket).placed):rule.row[9]||4;};
+  const returnOf=rule=>{const habitat=habitatOf(rule),value=overrideOf(rule);return habitat&&habitat.returnMinutes!==null?habitat.returnMinutes:value&&value.returnMinutes!==null?value.returnMinutes:rule.row[5];};
+  function staffHabitatView(){
+    return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken,rows:Array.from(habitats.values(),row=>({
+      key:row.key,canGo:!!row.first,placed:row.placed,admitted:counts.get(row.key)||0,caps:Array.from(row.caps).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),
+      value:Object.prototype.hasOwnProperty.call(rules.habitats,row.key)?{...rules.habitats[row.key],cap:rules.habitats[row.key].cap===null?null:Math.max(row.placed,rules.habitats[row.key].cap)}:{cap:null,returnMinutes:null}
+    }))};
+  }
+  function staffHabitatSave(revision,key,value){
+    if(closed||!committed||!ruleStore||rulesBroken||revision!==rules.revision||revision>=Number.MAX_SAFE_INTEGER||!habitats.has(key))return false;
+    const next={...rules,revision:revision+1,habitats:{...rules.habitats}};
+    if(value===null)delete next.habitats[key];else{const clean=cleanHabitat(value);if(!clean||clean.cap!==null&&clean.cap<habitats.get(key).placed)return false;Object.defineProperty(next.habitats,key,{value:clean,enumerable:true,configurable:true,writable:true});}
+    if(ruleStore.write(next)!==true)return false;
+    rules=next;return true;
+  }
+  function staffHabitatDestination(key){
+    const row=habitats.get(key);
+    return row&&row.first?{desc:row.first.row[2],pos:row.first.row[3].slice(),rot:[0,0,0]}:null;
+  }
   function staffNpcView(){
     const defaults={tier:null,aggression:null,returnMinutes:null,extraCap:null,healthMultiplier:null,damageMultiplier:null};
     return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken&&typeof api.setNpcDifficultyTier==='function'&&typeof api.setNpcCombatStats==='function',
@@ -84472,7 +84517,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   function staffNpcSave(revision,key,value){
     if(closed||!committed||!ruleStore||rulesBroken||typeof api.setNpcDifficultyTier!=='function'||typeof api.setNpcCombatStats!=='function'||
         revision!==rules.revision||revision>=Number.MAX_SAFE_INTEGER||!kinds.has(key))return false;
-    const next={version:1,revision:revision+1,rows:{...rules.rows}};
+    const next={...rules,revision:revision+1,rows:{...rules.rows}};
     if(value===null)delete next.rows[key];else{const clean=cleanValue(value);if(!clean)return false;next.rows[key]=clean;}
     if(ruleStore.write(next)!==true)return false;
     rules=next;return true;
@@ -84607,7 +84652,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
         .sort((a,b)=>Math.hypot(...a.row[3].map((v,j)=>v-anchor[j]))-
           Math.hypot(...b.row[3].map((v,j)=>v-anchor[j])))[0];
-      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=(rule.row[9]||4)) rule=null;
+      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
       if(rule){const kind=kindOf(rule),value=overrideOf(rule);if(kind&&value&&value.extraCap!==null&&
         (kindCounts.get(kind)||0)>=value.extraCap)rule=null;}
       if(closed) return null;
@@ -84636,6 +84681,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(closed) return null;
     }
     call('set',id,'spawnDelay',returnOf(rule)*60);
+    if(kindOf(rule))appliedReturns.set(id,returnOf(rule));
     if(closed) return null;
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
@@ -84679,11 +84725,13 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(api.setNpcCombatStats)call('setNpcCombatStats',id,value&&(value.healthMultiplier!==null||value.damageMultiplier!==null)?JSON.stringify({
       healthMultiplier:value.healthMultiplier===null?1:value.healthMultiplier,damageMultiplier:value.damageMultiplier===null?1:value.damageMultiplier}):null);
     appliedRules.set(id,value||null);
+    const minutes=returnOf(rule);
+    if(appliedReturns.get(id)!==minutes){call('set',id,'spawnDelay',minutes*60);appliedReturns.set(id,minutes);}
   }
   function worldNpcState(id,state,owner){
     return whileCurrent(owner,state,call=>{
       const entry=configured.get(id);if(!entry||!kindOf(entry.rule))return state;
-      if(state.isServerControlled===true&&appliedRules.get(id)!==overrideOf(entry.rule))applyWorldRules(id,entry.rule,call);
+      if(state.isServerControlled===true&&(appliedRules.get(id)!==overrideOf(entry.rule)||appliedReturns.get(id)!==returnOf(entry.rule)))applyWorldRules(id,entry.rule,call);
       const value=overrideOf(entry.rule);
       if(value&&value.aggression!==null){state.aggression=value.aggression;if(state.aggression===0)state.aggroRadius=[0,0,0];}
       return state;
@@ -84695,7 +84743,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(!entry.rule.commanded) counts.set(entry.rule.bucket,Math.max(0,(counts.get(entry.rule.bucket)||0)-1));
       if(entry.rule.patrol && patrolSlots.get(entry.rule.patrol)===id) patrolSlots.delete(entry.rule.patrol);
       const kind=kindOf(entry.rule);if(kind)kindCounts.set(kind,Math.max(0,(kindCounts.get(kind)||0)-1));
-      configured.delete(id);appliedRules.delete(id);
+      configured.delete(id);appliedRules.delete(id);appliedReturns.delete(id);
     }
   }
   // An NPC carried on from the previous load has its purse read by this
@@ -84725,7 +84773,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     }
     return Array.from(byBucket,([key,alive])=>({key,alive}));
   }
-  return {staffSpawnCounts,staffNpcView,staffNpcSave,worldNpcState,configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
+  return {staffSpawnCounts,staffHabitatView,staffHabitatSave,staffHabitatDestination,staffNpcView,staffNpcSave,worldNpcState,configure,afterOwnership,resume,handover,release,commit,stop:()=>{closed=true;},merchantStats:()=>merchants && merchants.stats(),reconcile:ids=>{
     const live=new Set(ids);
     for(const id of configured.keys()) if(id>=0xff000000 && !live.has(id)) release(id);
   },admit:(id,state,owner)=>whileCurrent(owner,false,(call,current)=>{
@@ -90228,12 +90276,16 @@ function questItemBlocked(baseId) {
     NPC_POPULATION_DATA.keep.forEach(function(r){
       var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,returnMinutes:r[5]};
       row.placed++;
+      if(!row.hold&&typeof holdAt==='function'){try{row.hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){row.hold='';}}
       if(r[6]==='trader'||r[6]==='transport')row.protected++;
       // Only count loaded actors already known by the runtime. Merely reading
       // this panel must not make a placement wake up or load a scene.
       groups.set(key,row);
     });
-    return {rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
+    var settings=npc.staffHabitatView?npc.staffHabitatView():null;
+    var byKey=new Map((settings&&settings.rows||[]).map(row=>[row.key,row]));
+    groups.forEach(row=>{row.setting=byKey.get(row.key)||null;});
+    return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
@@ -90252,7 +90304,7 @@ function questItemBlocked(baseId) {
       }
 
     }
-    if(tab==='spawns')r.spawns=spawnRows();
+    if(tab==='spawns'){r.spawns=spawnRows();var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
@@ -90310,6 +90362,18 @@ function questItemBlocked(baseId) {
           if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
           else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
         }
+      }else if(tab==='spawns'&&(action==='save'||action==='reset')){
+        if(!permit(pid,'admin'))said='Only an authorized admin may edit habitat settings.';
+        else{
+          var habitat=g.__thornswoodNpcPopulation,change=JSON.parse(parts.slice(4).join(' '));
+          var key=change&&change[0],value=action==='reset'?null:change&&change[1];
+          if(!Array.isArray(change)||change.length!==(action==='reset'?1:2)||typeof key!=='string'||!habitat||!habitat.staffHabitatSave||!habitat.staffHabitatSave(Number(parts[3]),key,value))said='Habitat settings could not be saved. Refresh and check the values.';
+          else{staff.record('habitat',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='Habitat settings saved.';}
+        }
+      }else if(tab==='spawns'&&action==='goto'){
+        var key=JSON.parse(parts.slice(3).join(' '));
+        if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said='The habitat move was refused.';
+        else said='Moved to the recorded habitat.';
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin'))said='Only an authorized admin may change patrol settings.';
         else{

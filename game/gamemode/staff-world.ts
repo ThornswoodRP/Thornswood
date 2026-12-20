@@ -125,12 +125,16 @@
     NPC_POPULATION_DATA.keep.forEach(function(r){
       var key=r[10]||r[0],row=groups.get(key)||{key:key,cell:r[2],habitat:r[7],kind:r[6],cap:Number.isInteger(r[9])?r[9]:null,placed:0,loadedAlive:live.has(key)?live.get(key):null,protected:0,returnMinutes:r[5]};
       row.placed++;
+      if(!row.hold&&typeof holdAt==='function'){try{row.hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){row.hold='';}}
       if(r[6]==='trader'||r[6]==='transport')row.protected++;
       // Only count loaded actors already known by the runtime. Merely reading
       // this panel must not make a placement wake up or load a scene.
       groups.set(key,row);
     });
-    return {rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
+    var settings=npc.staffHabitatView?npc.staffHabitatView():null;
+    var byKey=new Map((settings&&settings.rows||[]).map(row=>[row.key,row]));
+    groups.forEach(row=>{row.setting=byKey.get(row.key)||null;});
+    return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
@@ -149,7 +153,7 @@
       }
 
     }
-    if(tab==='spawns')r.spawns=spawnRows();
+    if(tab==='spawns'){r.spawns=spawnRows();var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
@@ -207,6 +211,18 @@
           if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
           else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
         }
+      }else if(tab==='spawns'&&(action==='save'||action==='reset')){
+        if(!permit(pid,'admin'))said='Only an authorized admin may edit habitat settings.';
+        else{
+          var habitat=g.__thornswoodNpcPopulation,change=JSON.parse(parts.slice(4).join(' '));
+          var key=change&&change[0],value=action==='reset'?null:change&&change[1];
+          if(!Array.isArray(change)||change.length!==(action==='reset'?1:2)||typeof key!=='string'||!habitat||!habitat.staffHabitatSave||!habitat.staffHabitatSave(Number(parts[3]),key,value))said='Habitat settings could not be saved. Refresh and check the values.';
+          else{staff.record('habitat',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='Habitat settings saved.';}
+        }
+      }else if(tab==='spawns'&&action==='goto'){
+        var key=JSON.parse(parts.slice(3).join(' '));
+        if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said='The habitat move was refused.';
+        else said='Moved to the recorded habitat.';
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin'))said='Only an authorized admin may change patrol settings.';
         else{

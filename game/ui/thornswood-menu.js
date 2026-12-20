@@ -2814,7 +2814,26 @@
       [['all','All'],['enemy','Enemies'],['animal','Animals'],['protected','Protected']].forEach(function(group){var b=el('button','tsbtn',group[1]);b.onclick=function(){worldGroup=group[0];renderNpcs();};chips.appendChild(b);});search('Find NPC type or service',renderNpcs);renderNpcs();
     }else if(kind==='spawns'){
       var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
-      var chips=el('div','row');card.appendChild(chips);function renderSpawns(){rows.textContent='';var q=worldFilter.toLowerCase();if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}(v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){field(r.key+' · '+r.habitat+' · '+r.kind,(r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+r.returnMinutes+' min'+(r.protected?' · '+r.protected+' protected':''),rows);});}
+      var chips=el('div','row');card.appendChild(chips);
+      function renderSpawns(){
+        rows.textContent='';var q=worldFilter.toLowerCase();
+        if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}
+        (v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){
+          var item=el('div','card'),setting=r.setting;rows.appendChild(item);
+          field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind,(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
+          if(!setting)return;
+          field('Admitted',String(setting.admitted)+' including authored placements',item);
+          if(d.canGo&&setting.canGo){var go=el('button','tsbtn','Go there');go.onclick=function(){confirmChoice('Go to '+r.key,'Move to the recorded outdoor location? Hostile creatures may be present.',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
+          if(!d.admin||!v.editable)return;
+          function input(label,settingValue,min,max,hint){var line=el('label','row'),box=el('input');line.appendChild(el('span','desc',label));box.type='number';box.min=min;box.max=max;box.step=1;box.value=settingValue===null?'':String(settingValue);box.placeholder=hint;box.setAttribute('aria-label',label+' for '+r.key);line.appendChild(box);item.appendChild(line);return box;}
+          var capBox=input('Total cap',setting.value.cap,setting.placed,1000,'Authored: '+setting.caps.join(', ')),backBox=input('Return minutes',setting.value.returnMinutes,1,1440,'NPC rules or authored: '+setting.returns.join(', '));
+          var actions=el('div','row'),save=el('button','tsbtn primary','Save'),reset=el('button','tsbtn','Reset');
+          save.onclick=function(){var next={cap:capBox.value===''?null:Number(capBox.value),returnMinutes:backBox.value===''?null:Number(backBox.value)};
+            if(next.cap!==null&&(!Number.isInteger(next.cap)||next.cap<setting.placed||next.cap>1000)||next.returnMinutes!==null&&(!Number.isInteger(next.returnMinutes)||next.returnMinutes<1||next.returnMinutes>1440))return;
+            confirmChoice('Save habitat settings','New admissions and returns will use these settings. Existing authored actors stay in place.',function(){net('/staffworld spawns save '+v.revision+' '+JSON.stringify([r.key,next]));});};
+          reset.onclick=function(){confirmChoice('Reset habitat settings','Restore the authored cap and NPC return rules?',function(){net('/staffworld spawns reset '+v.revision+' '+JSON.stringify([r.key]));});};actions.appendChild(save);actions.appendChild(reset);item.appendChild(actions);
+        });
+      }
       ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderSpawns();};chips.appendChild(b);});search('Find a habitat',renderSpawns);renderSpawns();
     }
     elBody.appendChild(wrap);

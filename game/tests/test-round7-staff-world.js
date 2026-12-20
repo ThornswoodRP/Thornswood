@@ -2,16 +2,16 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
-let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4,patrolRevision=2;
+let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4,patrolRevision=2,habitatRevision=3,movement=true;
 const delivered=[],records=[],views=[],logs=[];let watch;
 const row=(key,kind,habitat)=>[key,'base','cell',[0,0,0],100,30,kind,habitat,1,4,'bucket'+key,0,'Species','Guild '+key];
 const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clearInterval:()=>{},log:s=>logs.push(s),
   mp:{getServerSettings:()=>({thornswoodServer:'dev'}),get:(id,key)=>id===0?[11,12,12]:id===11?101:102,getActorRuntimeIdentity:id=>String(id),makeProperty:()=>{},set:(...a)=>views.push(a)},
-  __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&allowed&&(t!=='admin'||admin)},
-  __thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell:(...a)=>delivered.push(a),nameOf:()=> 'Staff',record:(...a)=>records.push(a),recentRecord:()=>({rows:[{did:'announce',at:'2026-12-01',by:'Staff',why:'Existing note'},{did:'ban',why:'Private action'}]})},
+  __thornswoodStaffPermissions:{allows:(_p,k,t)=>(k==='world'&&allowed&&(t!=='admin'||admin)||k==='movement'&&movement)},
+  __thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell:(...a)=>delivered.push(a),nameOf:()=> 'Staff',record:(...a)=>records.push(a),goToHabitat:(_c,_p,_a,key)=>movement&&key==='buckettwo',recentRecord:()=>({rows:[{did:'announce',at:'2026-12-01',by:'Staff',why:'Existing note'},{did:'ban',why:'Private action'}]})},
   __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,setEpoch:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,outdoorShift:()=>-6,skyView:()=>[{climate:'RiftHoldLocation',kind:'rain',until:5000}],staffWeatherView:()=>({revision:weatherRevision,rows:[{climate:'RiftHoldLocation',name:'The Rift'}]}),staffWeather:(revision,climate,kind,minutes)=>{if(!save||revision!==weatherRevision||climate!=='RiftHoldLocation'||kind!=='rain'||minutes!==30)return false;weatherRevision++;return true;}},
   __thornswoodEconomy:{snapshot:()=>({days:{'2026-12-01':{rift:{bought:{x:2}}},'2026-12-02':{rift:{bought:{x:3}}}},names:{x:'Bread'}})},
-  __thornswoodNpcMerchants:{ledgerStates:()=>[{reference:'one',state:{purse:45,stock:[],commissions:{private:123}}}],staffLedgerView:ref=>ref==='one'?{reference:ref,purse:45,revision:3,pending:true,stock:Array.from({length:102},(_,i)=>({desc:'form'+i,name:'Bread',count:2}))}:null},__thornswoodNpcPopulation:{staffSpawnCounts:()=>[{key:'bucketone',alive:1}],spawned:()=>[],staffNpcView:()=>({revision:npcRevision,kinds:[{kind:'enemy:nord'}],protected:[{reference:'one'}]}),staffNpcSave:(revision,key,value)=>{if(!save||revision!==npcRevision||key!=='enemy:nord')return false;npcRevision++;return true;}},__thornswoodNpcRuntime:{getStatus:()=>({loaded:1,controlled:1})},
+  __thornswoodNpcMerchants:{ledgerStates:()=>[{reference:'one',state:{purse:45,stock:[],commissions:{private:123}}}],staffLedgerView:ref=>ref==='one'?{reference:ref,purse:45,revision:3,pending:true,stock:Array.from({length:102},(_,i)=>({desc:'form'+i,name:'Bread',count:2}))}:null},__thornswoodNpcPopulation:{staffSpawnCounts:()=>[{key:'bucketone',alive:1}],staffHabitatView:()=>({revision:habitatRevision,editable:true,rows:[{key:'buckettwo',placed:1,value:{cap:null,returnMinutes:null}}]}),staffHabitatSave:(rev,key,value)=>{if(rev!==habitatRevision||key!=='buckettwo'||!save||value&&value.cap<1)return false;habitatRevision++;return true;},spawned:()=>[],staffNpcView:()=>({revision:npcRevision,kinds:[{kind:'enemy:nord'}],protected:[{reference:'one'}]}),staffNpcSave:(revision,key,value)=>{if(!save||revision!==npcRevision||key!=='enemy:nord')return false;npcRevision++;return true;}},__thornswoodNpcRuntime:{getStatus:()=>({loaded:1,controlled:1})},
   __thornswoodPatrolSettings:{view:()=>({revision:patrolRevision}),change:(_p,_a,r,v)=>{if(r!==patrolRevision||v[0]!=='global')return false;patrolRevision++;return true;}},
   NPC_POPULATION_DATA:{keep:[row('one','trader','city'),row('two','enemy','dungeon')]},holdAt:()=> 'RiftHoldLocation'};
 vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodStaffWorld;
@@ -40,5 +40,11 @@ call('economy','merchant','["one",100]');yes('detailed merchant view is bounded 
 call('economy','merchant','["unknown",0]');yes('unknown merchant has no private ledger details',!view().merchant);
 call('patrols','view');yes('patrols view is authoritative',view().patrols.revision===2);
 admin=false;call('patrols','save','2','["global",{}]');yes('ordinary staff cannot change patrol settings',patrolRevision===2);admin=true;call('patrols','save','2','["global",{}]');yes('authorized patrol settings use revision and audit',patrolRevision===3&&records.at(-1)[0]==='patrolrules');
+call('spawns','view');yes('staff receives revision and editable habitat data only on known rows',view().spawns.revision===3&&view().spawns.rows[0].setting===null&&view().spawns.rows[1].setting.key==='buckettwo');
+admin=false;call('spawns','save','3','["buckettwo",{"cap":2,"returnMinutes":10}]');yes('read-only staff cannot edit habitats',habitatRevision===3);admin=true;
+call('spawns','save','2','["buckettwo",{"cap":2,"returnMinutes":10}]');yes('stale request refuses',habitatRevision===3);
+call('spawns','save','3','["buckettwo",{"cap":2,"returnMinutes":10}]');yes('successful habitat command uses durable authority and audit',habitatRevision===4&&records.at(-1)[0]==='habitat');
+call('spawns','goto','"buckettwo"');yes('authorized habitat navigation calls shared authority',view().said==='Moved to the recorded habitat.');
+movement=false;call('spawns','goto','"buckettwo"');yes('movement permission independently reflected',!view().canGo&&view().said.includes('refused'));
 allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
 console.log(count+' passed');
