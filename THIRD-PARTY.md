@@ -106,16 +106,13 @@ translated into C# inside the launcher", below, which also says why the other
 launcher files that name outside work are not taken from it). The libraries
 compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
-everything is Thornswood's own: `logo.png`, `logo-dev.png`,
-`launcher-header.jpg`, `launcher-header.webp` (the moving strip behind the
-title, an animated WebP made from `launcher\launcher-header.mp4`, which stays
-in the repository as its source and is not built in), `app.ico`,
+everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
+`launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
+an animated WebP made from `site/public/banner.mp4`), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
-depot manifests (no Bethesda file is in it), `ui-gone.json`, the Daedric
-menu set and unused fork assets a refresh must not copy back, and
-`generated.json`, the build list of the animation and body files the launcher
-makes on each computer (#3715). `logo-dev.png` is the emblem the dev
+depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
+menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
 build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
@@ -433,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `be7f7f6c` (in full, `be7f7f6c04ea829e5be1d679a8e44446c88e848b`). That
+commit `295a8003` (in full, `295a80032880e94e3dbbb88303067524a5187804`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...295a8003.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -520,25 +517,26 @@ the record.
 | bshoshany-thread-pool | 5.1.0 | MIT | `SkyrimPlatformImpl.dll` |
 | cef-prebuilt | 108.4.13 | not declared; its text is in `cef-prebuilt.txt` | `SkyrimPlatformCEF.exe.hidden`, `SkyrimPlatformImpl.dll` |
 | commonlibsse-ng-flatrim | 3.7.0-unstable-2024-09-03-b93280e8 | MIT | `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
-| cpp-httplib | 0.40.0 | MIT | `SkyrimPlatformImpl.dll` |
-| directxmath | 2026-03-12 | MIT | `SkyrimPlatformImpl.dll` |
-| directxtk | 2026-03-31 | MIT | `SkyrimPlatformImpl.dll` |
+| cpp-httplib | 0.59.0 | MIT | `SkyrimPlatformImpl.dll` |
+| directxmath | 2026-06-12 | MIT | `SkyrimPlatformImpl.dll` |
+| directxtk | 2026-05-07 | MIT | `SkyrimPlatformImpl.dll` |
 | fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | frida-gum | 16.0.19 | BSD-3-Clause AND LGPL-2.0-or-later AND LGPL-2.0-or-later WITH WxWindows-exception-3.1 AND LGPL-2.1-or-later AND MIT AND NCSA | `SkyrimPlatformImpl.dll` |
 | makeid | 1.0.3 | not declared; its text is in `makeid.txt` | `SkyrimPlatformImpl.dll` |
 | mhook | 2.5.1 | not declared; its text is in `mhook.txt` | `SkyrimPlatformImpl.dll` |
 | nirnlab-ui-platform-headers | 3.1 | MIT | `SkyrimPlatformImpl.dll` |
 | nlohmann-json | 3.12.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
-| node-addon-api | 8.7.0 | MIT | `SkyrimPlatformImpl.dll` |
+| node-addon-api | 8.9.2 | MIT | `SkyrimPlatformImpl.dll` |
 | node-embedder-api-prebuilt | 2 | MIT | `SkyrimPlatformImpl.dll` |
-| openssl | 3.6.1 | Apache-2.0 | `SkyrimPlatformImpl.dll` |
+| openssl | 3.6.5 | Apache-2.0 | `SkyrimPlatformImpl.dll` |
 | prometheus-cpp-lite | 2.0 | MIT | `MpClientPlugin.dll` |
+| quickjs-ng | 0.16.2 | MIT AND Unicode-3.0 | `SkyrimPlatformImpl.dll` |
 | robin-hood-hashing | 3.11.5 | MIT | `SkyrimPlatformImpl.dll` |
-| simdjson | 4.6.0 | (Apache-2.0 OR MIT) | `MpClientPlugin.dll` |
-| simpleini | 4.25 | MIT | `SkyrimPlatformImpl.dll` |
+| simdjson | 5.0.2 | (Apache-2.0 OR MIT) AND BSD-3-Clause AND BSL-1.0 | `MpClientPlugin.dll` |
+| simpleini | 4.27 | MIT | `SkyrimPlatformImpl.dll` |
 | slikenet | 2021-06-07 | not declared; its text is in `slikenet.txt` | `MpClientPlugin.dll` |
 | spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
-| zlib | 1.3.1 | Zlib | `SkyrimPlatformImpl.dll` |
+| zlib | 1.3.2 | Zlib | `SkyrimPlatformImpl.dll` |
 <!-- /engine-pin:ports -->
 
 A port that declares no licence still has its text, and the text is what
@@ -659,7 +657,7 @@ fork wherever the fork has a copy.
 | `Data\Platform\Fonts\Tavern.ttf` and `Tavern.spritefont` | Byte for byte the fork's `client-deps\common\Data\Platform\Fonts` copies. The font calls itself Typey McTypeface, by Paul J. Miller (2016) and Dieter Steffmann (1995). | SIL Open Font License, by the font's own licence field and by upstream's `THIRD_PARTY_LICENSES`. Neither gives the version. |
 | `Data\Platform\Fonts\DIN-Pro-bold.spritefont`, until #1317 | Byte for byte the fork's `client-deps` copy: a sprite font whose name says DIN Pro Bold. | None found. DIN Pro is FSI FontShop's typeface, whose own files point at FontFont's end user licence (below), and upstream names no licence for this file. It stops shipping and every pack deletes it from installs (`$ShipCommercialFonts` in Ship-Rules.ps1, and OwnGame.Foreign); the voice mark that drew in it draws in `Barlow-SemiBold.spritefont` ("Thornswood's own sprite font", below). |
 | `Data\Platform\Modules\skyrimPlatform.ts` | skyrim-platform's TypeScript declarations, an older copy (136,561 bytes) than the fork builds (136,768). | GPL-3.0 |
-| `Data\Platform\UI\build.js`, in main's releases until its next one | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
+| `Data\Platform\UI\build.js`, in main's releases up to `20261017-205912` | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
 | The files beside that build.js that it names by hash | Its fonts, sounds and pictures. 26 are byte for byte files in the fork's `skymp5-front\src`. Ship parses the names from build.js at pack time (#1318); it does not keep a count by hand. | As build.js, except the fonts below. |
 
 The fonts in that older front build, from their own name tables. All six are
@@ -677,18 +675,21 @@ byte for byte the files in upstream's `skymp5-front\src\fonts`:
 Futura PT and DIN Pro point at their foundries' end user licences. This file
 found nothing that gives SkyMP or Thornswood the right to hand them on, and
 upstream names none. Upstream SkyMP ships them the same way. The fork's own
-build has none of the four (below), so they leave with main's next release,
-and `records\ui-gone.json` lists all four, so every pack deletes them from
-the installs that took them and no release carries them again (#1317).
+build has none of the four (below), so they left main with its release
+`20261027-032719`, the first to carry that build, and `records\ui-gone.json`
+lists all four, so every pack deletes them from the installs that took them
+and no release carries them again (#1317).
 
 Bankir-Retro and icomoon shipped, credited to SkyMP and to their makers
 (Patrick, 15 Oct 2026, #2177), until the fork's build took them out for Big
-Shoulders (fork pull request 41, below); main's older build.js carries them
-until main's next release. They came to Thornswood with SkyMP's
-`skymp5-front`, where both have been in `src\fonts` since 13 October 2021
-(upstream commit 34d8ca12, #329), and the public credits page names both.
-build.js draws SkyMP's buttons and text boxes in Bankir-Retro, and the dots of
-a hidden password in icomoon. What each one carries, read on 16 October:
+Shoulders (fork pull request 41, below). Main's releases carried them, in the
+older build.js and then in the fork's build from before that pull request, up
+to `20261031-144725`; `20261031-201816` was the first without them. They came
+to Thornswood with SkyMP's `skymp5-front`, where both have been in `src\fonts`
+since 13 October 2021 (upstream commit 34d8ca12, #329), and the public credits
+page names both. build.js draws SkyMP's buttons and text boxes in
+Bankir-Retro, and the dots of a hidden password in icomoon. What each one
+carries, read on 16 October:
 
 - **Bankir-Retro** is by Gophmann A.L., 2006, by its own name table, which
   reserves all rights and names no licence. Upstream added its font notes on
@@ -710,11 +711,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,676,550 bytes, from commit
-`be7f7f6c`, the commit the client record names.
-Its build.js is 2,445,110
+67 files, 8,672,783 bytes, from commit
+`295a8003`, the commit the client record names.
+Its build.js is 2,441,338
 bytes, sha256
-`781bfbb02a2ccedd982092bbf770ffe1442df78098722344b04a8ca9357af7e4`, and every
+`aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -722,8 +723,9 @@ place of Bankir-Retro and icomoon, and the interface's Russian button text
 and perk descriptions in English. Before it, the dev feed's release
 `20261021-104809-dev` (read on 21 October, #421) carried the 68-file build
 from `b21c4eb9`'s source, build.js 2,448,900 bytes, sha256
-`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` still
-carries the 13 September build in the table above until main's next release.
+`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` was
+the last to carry the 13 September build in the table above, and
+`20261027-032719` the first main release with the fork's.
 
 The licence is skymp5-front's, `GPL-3.0` by its `package.json`, and its source
 is the fork at that commit, under "Where the source is". It bundles npm
@@ -741,9 +743,10 @@ Build-SetupFiles.ps1). `tests\test-third-party.js` holds this table to the
 record, row for row. React itself is 18.2.0; the 16.13.1 and 17.0.2 that
 this file named before are react-is.
 
+<!-- engine-pin:front-packages -->
 | Package | Version | Licence, as its package.json declares it | Text |
 |---|---|---|---|
-| @babel/runtime | 7.23.9 | MIT | `npm-babel-runtime-7.23.9.txt` |
+| @babel/runtime | 7.29.19 | MIT | `npm-babel-runtime-7.29.19.txt` |
 | clsx | 1.2.1 | MIT | `npm-clsx-1.2.1.txt` |
 | css-loader | 6.10.0 | MIT | `npm-css-loader-6.10.0.txt` |
 | hoist-non-react-statics | 3.3.2 | BSD-3-Clause | `npm-hoist-non-react-statics-3.3.2.txt` |
@@ -761,6 +764,7 @@ this file named before are react-is.
 | scheduler | 0.23.0 | MIT | `npm-scheduler-0.23.0.txt` |
 | style-loader | 3.3.4 | MIT | `npm-style-loader-3.3.4.txt` |
 | tslib | 2.6.2 | 0BSD | `npm-tslib-2.6.2.txt` |
+<!-- /engine-pin:front-packages -->
 
 The fonts in it, from their own name tables:
 
@@ -1133,15 +1137,12 @@ no licence this file can name.
   fix) shipped until collection revision 2 carried them
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
-  it (#2298), and 122
-  outfit meshes built in BodySlide on another machine (the travel clothes and
-  More Craftable Equipment's executioner) ship as ours for now, until
-  Thornswood builds them itself from the collection's BodySlide projects
-  (#1259, #2454, `scripts\release\built-until-1259.txt`). The 18 Bosmer
-  armour morphs leave in the next release, and nothing built from Immersive
-  Armors is handed on: it is used as-is through the collection (Patrick,
-  17 Oct, #2454). What each mod's page permits for that built output is in
-  `records\asset-provenance.json`. Packs
+  it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
+  travel clothes and More Craftable Equipment's executioner) that shipped as
+  ours until 14 Dec 2026 are built in the ship root now with the rest of the
+  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  armour morphs left in the release after 17 Oct (#2454). What each mod's page
+  permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
   rest until they are scrubbed.
 - Bethesda's `MarketplaceTextures.bsa` went out in every pack and in the
@@ -1151,23 +1152,37 @@ no licence this file can name.
 
 ## Built here from other people's work: behaviors and bodies
 
-The launcher builds 45 files on each computer, in Thornswood's own game
-folder, before Play and from Fix, with the collection's own Pandora and
-BodySlide, from the recipe in `records\generated.json`, which is compiled into
-it (`launcher\app\GeneratedBuild.cs` and `GeneratedHere.cs`, #1247, #3715).
-No pack and no installer carries them since 27 October 2026 (Patrick, option
-A on #3715: "The launcher makes all 45 files on each computer"): Ship-Rules.ps1
-names them (`$ShipGeneratedBodyFiles` and `$ShipGeneratedPatterns`,
-`Test-ShipGenerated`) as built on each computer, never shipped and never
-listed as removed. Until then every release carried them, as the shipping
-machine built them, and every one of them is made from somebody else's work.
-What follows is whose. Read on 27 October 2026 (#3715) from the installer on
-thornswood.net (76,735,000
-bytes, sha256 starting eefa15c5, payload built 26 October 18:24 UTC): the same
-45 files and 18,928,662 bytes the 18 October installer carried.
-`tests\fixtures\3715-generated.txt` lists each with its sha256. Which mod
-deploys each slider set, patch and Pandora was read from the collection's
-Vortex deployment record of 21 October.
+The machine that ships builds these files once, in the ship root, with the
+collection's own Pandora and BodySlide, from the recipe in
+`records\generated.json` (`launcher\app\GeneratedBuild.cs`, run by
+`scripts\mods\Build-Generated.ps1` from `Ship.ps1`, #1247), and every pack
+the launcher downloads carries them as Thornswood's (Ship-Rules.ps1
+`Test-ShipGenerated`; Patrick, 14 Dec 2026: "every pc does not keep building,
+we do it", #4571). They are the 45 behavior files and bodies below and the
+1,481 outfit files `records\generated-outfits.txt` lists. They are never in
+this repository and never on Nexus. From 27 October 2026 (option A on #3715)
+until then every launcher built the 45 on each computer and no release carried
+them; before that every release carried them as the shipping machine built
+them.
+
+Every one of them is made from somebody else's work. The body and outfit
+authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
+yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
+yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
+Craftable Equipment go out under their own open licences. The files made from
+Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
+decision as owner, with no leave from Bethesda, and only in the launcher's
+packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
+behavior files, and the Unofficial Skyrim Special Edition Patch's part of four
+outfit sets, whose makers were not asked.
+
+What follows is whose. The 45 were read on 27 October 2026 (#3715) from the
+installer on thornswood.net (76,735,000 bytes, sha256 starting eefa15c5,
+payload built 26 October 18:24 UTC), the same 45 files and 18,928,662 bytes the
+18 October installer carried. `tests\fixtures\3715-generated.txt` lists each
+with its sha256. Which mod deploys each slider set, patch and Pandora was read
+from the collection's Vortex deployment record of 21 October.
 
 - **Behavior files, 39 files, 10,543,930 bytes.** 18 behavior files in
   `Data\meshes\actors\character\behaviors`, 17 in
@@ -1219,15 +1234,26 @@ Vortex deployment record of 21 October.
   BodySlide, credited on the public credits page. LICENSE's all rights
   reserved does not cover them.
 
+- **The outfits, 1,481 files.** BodySlide builds every set of the
+  collection's outfit projects that `records\generated.json` names, at each
+  set's own slider defaults with the underwear kept on (#405), one set for
+  each file: CBBE's refits of Skyrim's, Dawnguard's and Dragonborn's own
+  armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
+  over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
+  Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
+  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
+  Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
+  BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
+
 The Permissions and credits sections of 30174, 198, 72347, 51614 and 133232
 were read on 27 October 2026 on One, in a signed-in browser, onto #3715 (Nexus
 answers a cloud session with a Cloudflare 403, and its API has no permissions
 field).
 `records\asset-provenance.json` has an entry for each group, and
-`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built on
-each computer, and every file in the stand-in record, to an entry there. Made
-on each computer, nothing of theirs leaves anybody's machine, the way the
-files below are made from the person's own game.
+`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built,
+every outfit file `records\generated-outfits.txt` lists, and every file in the
+stand-in record, to an entry there.
 
 ## Bethesda's own files, made on each machine
 
@@ -1325,7 +1351,8 @@ the book Escape opens, is made the same way with six entries taken off its
 System page that Thornswood does not use (#3127): Quick Save, Save and Load,
 because a character lives on the server and not in a save; Help, Skyrim's own,
 which Thornswood's help panel replaced; and Creations and Installed Content,
-the Creation Club, since Thornswood is Special Edition only. It ships no more
+the Creation Club, since Thornswood is Special Edition plus the four free
+Creation Club plugins every copy has, and takes nothing from its store. It ships no more
 than the five above do, and `$ShipMadeFromMods` keeps it out the same way.
 
 The SkyUI Team's inventory menu (`interface\inventorymenu.swf` in
@@ -1548,16 +1575,16 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `be7f7f6c04ea829e5be1d679a8e44446c88e848b` on the public fork. The
+  name `295a80032880e94e3dbbb88303067524a5187804` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...295a8003. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `517e1407f9b08c4f2c4751fa4e22a8bd74c0a78dce569bb324d6631cc44d4d00`, built
-  2026-12-13T16:32:39Z. This is the recorded next release, not a deployment
-  claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
+  is `f791cc53e0cf330ffd9a5dc6964f19c94448897c999a1f7a51907c6f41d81c46`, built
+  2026-12-20T15:13:08Z. This is the recorded next release, not a deployment
+  claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1634,11 +1661,11 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
+https://github.com/ThornswoodRP/skymp/tree/295a80032880e94e3dbbb88303067524a5187804
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/0714e444047a994b1013dfe4cac187aef29ad65a
+https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
@@ -1673,7 +1700,7 @@ is the one place the source is.
 That covers what Thornswood built, and since 20 October that includes
 `Data\Platform\UI\build.js` and the files beside it: `records\front-build.json`
 names the same commit. It does not cover the older build.js main's releases
-carry until main's next one. Its source is upstream's `skymp5-front`, at
+carried up to `20261017-205912`. Its source is upstream's `skymp5-front`, at
 https://github.com/skyrim-multiplayer/skymp, but nobody recorded which commit
 it was built from.
 
@@ -1749,12 +1776,16 @@ beside its `___systemPolyfill.js`.
 ## What is still missing
 
 - The packs and the installer published up to 27 October 2026 carry the 39
-  behavior files and the four women's body meshes, which nothing lets
+  behavior files and the four women's body meshes, which nothing then let
   Thornswood hand on ("Built here from other people's work: behaviors and
-  bodies"; CBBE's terms disallow distribution without permission). Since
-  #3715 the launcher makes them on each computer and no new release carries
-  them; the installer on thornswood.net carries them until the first main
-  release after #3715 replaces it.
+  bodies"; CBBE's terms disallow distribution without permission). From
+  #3715 the launcher made them on each computer; the installer on
+  thornswood.net carried them until the first main release after #3715
+  replaced it. Since 14 Dec 2026 every pack carries them again, on the
+  authors' word and Patrick's decision (#4571).
+- The authors' yes for the bodies and outfits (CBBE, CBBE 3BA, Common Clothes
+  and Armors, Immersive Armours) is not written down yet. Patrick keeps their
+  messages; `records\asset-provenance.json` cites them once he says where.
 - The client record (`595d2997`) was measured before #3751, so
   `records\client-licences.json` has no `libraries`, and the notices of
   npm-eventemitter3-5.0.1, papyrus-vm, tilted and viet ("The other
@@ -1766,11 +1797,13 @@ beside its `___systemPolyfill.js`.
   fork's build.js, were made before #3751 and carry no text of the npm
   packages inside them. The next pack that carries build.js, and every
   installer from now on that carries the recorded build, do.
-- Main's releases carry the older build.js, with no recorded source commit,
-  until main's next release carries the fork's own (#2754).
-- The Bankir-Retro and icomoon fonts in main's older front build ship with
-  no licence found until main's next release; the fork's build has neither
-  since fork pull request 41, and every pack deletes both from installs. The
+- Main's releases up to `20261017-205912` carried the older build.js, with no
+  recorded source commit; from `20261027-032719` they carry the fork's own
+  (#2754).
+- The Bankir-Retro and icomoon fonts shipped with no licence found in main's
+  releases up to `20261031-144725`; the fork's build has neither since fork
+  pull request 41, main's `20261031-201816` was the first release without
+  them, and every pack deletes both from installs. The
   37 Daedric Online menu
   files do not: they are removed and deleted from installs (#1318), and so
   are the two pictures in `Images` and the ChainLink, NoticeIcon and

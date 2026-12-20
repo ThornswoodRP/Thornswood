@@ -193,7 +193,9 @@ function standingWith(open, roleIds) {
   yes('the sign in page reads on from "That account is in the Discord, but"', /^it /.test(openInner));
   yes('the launcher door and the join pass both use it',
       (src.match(/why:'role', message:\n\s+notAcceptedYet\(\),/g) || []).length === 1 &&
-      (src.match(/why: 'role', message:\n\s+notAcceptedYet\(\) \}\);/g) || []).length === 1);
+      // The join pass's checks are launcherLetIn's since #4571, which
+      // /api/play/locked asks too: one refusal for both.
+      (src.match(/why: 'role', message:\n\s+notAcceptedYet\(\) \}\] \};/g) || []).length === 1);
   yes('no refusal still says "no role that lets it in" on the play routes',
       !/\/api\/play\/(?:join|pass)[\s\S]{0,4000}no role that lets it in yet/.test(
         between(src, "if (p === '/api/play/join'", "if ((p === '/api/play/start'")) &&

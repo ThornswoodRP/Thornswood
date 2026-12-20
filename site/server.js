@@ -74,18 +74,24 @@ require('./lib/roster');
 require('./lib/signins');
 require('./lib/ledger');
 require('./lib/takeback');
+require('./lib/live');
 require('./lib/pcs');
 require('./lib/sessions');
 const { retentionSweep } = require('./lib/retention');
 const { rereadTrouble } = require('./lib/trouble');
 require('./lib/serverlogs');
 require('./lib/members');
+require('./lib/staff-policy');
+require('./lib/staff-announcements');
+require('./lib/staff-game-announcements');
+require('./lib/staff-policy-copy');
 require('./lib/passes');
 require('./lib/characters');
 require('./lib/your-settings');
 const { failed, handle } = require('./lib/serve');
 const { smallCopiesForGallery } = require('./lib/picture-copies');
 const { applyDeletionRequests } = require('./lib/deletion');
+const { takeWipeRequests } = require('./lib/wipes');
 
 /* A PORT IT CANNOT HAVE (#6036). A listen that fails, most often
    EADDRINUSE, is said on one line and the site stops with exit 1 by
@@ -100,6 +106,10 @@ function listenFailed(e) {
 
 // Uploads cut off when the site last stopped (#4956), before any can arrive.
 clearPartUploads();
+// A wipe's request (#7498): the lists of the world it set aside go before
+// anything is asked; the door and the launcher's menu take any that came
+// since, as they ask.
+takeWipeRequests();
 applyDeletionRequests();
 
 http.createServer((req, res) => {

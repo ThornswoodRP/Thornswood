@@ -417,6 +417,17 @@ async function adminRoleOnly() {
     yes('to start with, Bjorn gets a join pass for both his characters',
         r.status === 200 && !!r.j.pass && (await passFor(BJORN_D, 2003)).status === 200);
 
+    const linkedBeforeDelete = readData('linked.json', {});
+    const temporaryDelete = JSON.parse(JSON.stringify(linkedBeforeDelete));
+    temporaryDelete[BJORN_D].retired = [2002];
+    temporaryDelete[BJORN_D].chars = [{ id: 2003, slot: 1 }];
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(temporaryDelete));
+    const retiredPass = await passFor(BJORN_D, 2002);
+    yes('the pass route rejects retired IDs even while the account still holds an old check-in',
+        retiredPass.status === 403 && retiredPass.j.why === 'deleted character' &&
+        (await passFor(BJORN_D, 2003)).status === 200);
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(linkedBeforeDelete));
+
     // ------------------------------------------------ 1. one character --
     console.log('\none character:');
     r = await game('ban', Object.assign({ profileId: 2002, name: 'Bjorn Iron-Hand', why: 'griefing the mine', minutes: 90 }, by));
@@ -637,8 +648,8 @@ async function adminRoleOnly() {
         /function putNote[\s\S]*?jsonFile\(NOTES/.test(siteSrc));
     const recUses = siteSrc.split('staffRecords(Date.now())').length - 1;
     yes('and hands the records only behind a staff role',
-        recUses === 2 && /records: w\.dev \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
-        /if \(!w\.dev\) return sendJson\(res, 403, \{ error: 'staff only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
+        recUses === 2 && /records: w\.dev && staffPolicy\.allowed\('main', w, 'record', Date\.now\(\)\) \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
+        /if \(!w\.dev \|\| !staffPolicy\.allowed\('main',w,'record',Date\.now\(\)\)\) return sendJson\(res, 403, \{ error: 'staff record permission required' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
     yes('the game server has no word that reads a note back',
         !/notes\.json/.test(STAFF_SRC || '') && !/'\/notes'/.test(STAFF_SRC || ''));
 
