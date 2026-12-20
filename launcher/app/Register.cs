@@ -43,6 +43,11 @@ namespace Thornswood
             string root = "";
             try { root = Paths.Root; }
             catch (Exception ex) { Swallow.Note("Register.KeyName, Paths.Root", ex); }
+            return KeyName(root);
+        }
+
+        static string KeyName(string root)
+        {
             if (string.IsNullOrEmpty(root)) return "Thornswood";
 
             // A short stable hash of the folder, the same shape MutexName uses.
@@ -73,7 +78,8 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Writes the entry, or brings it up to date. Never throws: being
+        /// Writes the entry, or brings it up to date, and first takes out any
+        /// Thornswood entry whose folder is gone (Prune). Never throws: being
         /// absent from a list is not worth stopping a launch over.
         /// </summary>
         public static void Ensure(Config cfg)
@@ -81,59 +87,140 @@ namespace Thornswood
             try
             {
                 string exe = Exe();
-                if (exe.Length == 0 || !File.Exists(exe)) return;
-
-                string name = (cfg != null) ? cfg.BuildName : "Thornswood";
-                string root = Paths.Root;
-
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Root + "\\" + KeyName()))
-                {
-                    if (k == null) return;
-
-                    k.SetValue("DisplayName", name);
-                    k.SetValue("DisplayVersion", Version());
-                    k.SetValue("Publisher", "Thornswood");
-                    k.SetValue("InstallLocation", root);
-                    k.SetValue("DisplayIcon", exe);
-
-                    // The button in Settings opens the launcher on the page that
-                    // does it, rather than doing it behind the person's back.
-                    // Thornswood's uninstall asks two questions that matter,
-                    // whether to keep the game files and whether to keep the
-                    // characters, and it puts the Windows Skyrim folders back
-                    // before it deletes anything. None of that survives being
-                    // reduced to one button in a list.
-                    k.SetValue("UninstallString",
-                               "\"" + exe + "\" -root \"" + root.TrimEnd('\\') + "\" -uninstall");
-
-                    // Nothing here answers a Modify or a Repair from Windows, so
-                    // it says so rather than offering buttons that do nothing.
-                    // Repair lives in the launcher, where it can close the game
-                    // first and report what it put back.
-                    k.SetValue("NoModify", 1, RegistryValueKind.DWord);
-                    k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-
-                    if (cfg != null && !string.IsNullOrEmpty(cfg.SiteUrl))
-                        k.SetValue("URLInfoAbout", cfg.SiteUrl);
-
-                    // EstimatedSize in KB from OwnGame's build record (copied= in
-                    // Profile\OwnGame\made.txt), plus this launcher exe. That is the
-                    // bytes Thornswood holds as its own copies, not the Game folder
-                    // walk (Vortex hard-links would inflate it) and not a number
-                    // invented here. When the record is absent, write nothing.
-                    long copied;
-                    if (TryReadCopied(out copied))
-                    {
-                        long exeBytes = 0;
-                        try { exeBytes = new FileInfo(exe).Length; } catch (Exception ex) { Swallow.Note("Register.Ensure, measuring the launcher", ex); }
-                        long kb = (copied + exeBytes + 1023L) / 1024L;
-                        if (kb > 0 && kb <= int.MaxValue)
-                            k.SetValue("EstimatedSize", (int)kb, RegistryValueKind.DWord);
-                    }
-                }
+                Ensure(Registry.CurrentUser, Root, cfg, Paths.Root, exe, Path.GetTempPath());
             }
             catch (Exception ex) { Swallow.Note("Register.Ensure", ex); }
             HideVelopackEntry();
+        }
+
+        /// <summary>
+        /// Ensure's work under <paramref name="under"/> in <paramref
+        /// name="hive"/>, apart from it so a test can point it at a scratch
+        /// key (#9103). The key it wrote, or null when it wrote none.
+        ///
+        /// Until #9103 every launch wrote an entry for the folder it ran from,
+        /// a test's or a proof's folder under temp included, and only the
+        /// launcher's own uninstall (Forget) took one out. So an entry outlived
+        /// its folder, and Installed apps listed Thornswood installs that were
+        /// no longer there (two dead "Thornswood Dev" entries on one PC, 13
+        /// Dec). Now a root under <paramref name="temp"/> writes none
+        /// (Throwaway), and every launch takes out the entries whose folder is
+        /// gone, this root's own excepted.
+        /// </summary>
+        public static string Ensure(RegistryKey hive, string under, Config cfg, string root, string exe, string temp)
+        {
+            string mine = KeyName(root);
+            try { Prune(hive, under, mine, Directory.Exists); }
+            catch (Exception ex) { Swallow.Note("Register.Ensure, taking out entries whose folder is gone", ex); }
+
+            if (Throwaway(root, temp)) return null;
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return null;
+
+            string name = (cfg != null) ? cfg.BuildName : "Thornswood";
+
+            using (RegistryKey k = hive.CreateSubKey(under + "\\" + mine))
+            {
+                if (k == null) return null;
+
+                k.SetValue("DisplayName", name);
+                k.SetValue("DisplayVersion", Version());
+                k.SetValue("Publisher", "Thornswood");
+                k.SetValue("InstallLocation", root);
+                k.SetValue("DisplayIcon", exe);
+
+                // The button in Settings opens the launcher on the page that
+                // does it, rather than doing it behind the person's back.
+                // Thornswood's uninstall asks two questions that matter,
+                // whether to keep the game files and whether to keep the
+                // characters, and it puts the Windows Skyrim folders back
+                // before it deletes anything. None of that survives being
+                // reduced to one button in a list.
+                k.SetValue("UninstallString",
+                           "\"" + exe + "\" -root \"" + root.TrimEnd('\\') + "\" -uninstall");
+
+                // Nothing here answers a Modify or a Repair from Windows, so
+                // it says so rather than offering buttons that do nothing.
+                // Repair lives in the launcher, where it can close the game
+                // first and report what it put back.
+                k.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+
+                if (cfg != null && !string.IsNullOrEmpty(cfg.SiteUrl))
+                    k.SetValue("URLInfoAbout", cfg.SiteUrl);
+
+                // EstimatedSize in KB from OwnGame's build record (copied= in
+                // Profile\OwnGame\made.txt), plus this launcher exe. That is the
+                // bytes Thornswood holds as its own copies, not the Game folder
+                // walk (Vortex hard-links would inflate it) and not a number
+                // invented here. When the record is absent, write nothing.
+                long copied;
+                if (TryReadCopied(out copied))
+                {
+                    long exeBytes = 0;
+                    try { exeBytes = new FileInfo(exe).Length; } catch (Exception ex) { Swallow.Note("Register.Ensure, measuring the launcher", ex); }
+                    long kb = (copied + exeBytes + 1023L) / 1024L;
+                    if (kb > 0 && kb <= int.MaxValue)
+                        k.SetValue("EstimatedSize", (int)kb, RegistryValueKind.DWord);
+                }
+            }
+            return mine;
+        }
+
+        /// <summary>
+        /// True when <paramref name="root"/> is <paramref name="temp"/> or
+        /// inside it: a folder a test or a proof made to run the launcher from
+        /// once, which no person installs Thornswood in, so it gets no entry
+        /// in Installed apps (#9103).
+        /// </summary>
+        public static bool Throwaway(string root, string temp)
+        {
+            if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(temp)) return false;
+            if (!Path.IsPathFullyQualified(root) || !Path.IsPathFullyQualified(temp)) return false;
+            string r = Path.GetFullPath(root).TrimEnd('\\', '/');
+            string t = Path.GetFullPath(temp).TrimEnd('\\', '/');
+            if (t.Length == 0 || !r.StartsWith(t, StringComparison.OrdinalIgnoreCase)) return false;
+            return r.Length == t.Length || r[t.Length] == '\\' || r[t.Length] == '/';
+        }
+
+        /// <summary>
+        /// True when the folder at <paramref name="at"/> is gone: its drive is
+        /// there and the folder is not. A folder on a drive that is not there,
+        /// such as a removable drive Skyrim is kept on while it is out, is not
+        /// gone, so its entry stays for when the drive is back.
+        /// </summary>
+        public static bool Gone(string at, Func<string, bool> folderExists)
+        {
+            if (string.IsNullOrEmpty(at) || !Path.IsPathFullyQualified(at)) return false;
+            string drive = Path.GetPathRoot(at);
+            if (string.IsNullOrEmpty(drive) || !folderExists(drive)) return false;
+            return !folderExists(at.TrimEnd('\\', '/'));
+        }
+
+        /// <summary>
+        /// Takes out every Thornswood entry under <paramref name="under"/>
+        /// (the keys Installs reads) whose folder is Gone, except <paramref
+        /// name="keep"/>, this root's own. An entry that names no folder is
+        /// left as it is. The names taken out, for a test.
+        /// </summary>
+        public static List<string> Prune(RegistryKey hive, string under, string keep, Func<string, bool> folderExists)
+        {
+            var gone = new List<string>();
+            using (RegistryKey u = hive.OpenSubKey(under, true))
+            {
+                if (u == null) return gone;
+                foreach (string name in u.GetSubKeyNames())
+                {
+                    if (name != "Thornswood" && !name.StartsWith("Thornswood-", StringComparison.Ordinal)) continue;
+                    if (string.Equals(name, keep, StringComparison.OrdinalIgnoreCase)) continue;
+                    string at;
+                    using (RegistryKey k = u.OpenSubKey(name))
+                        at = k == null ? null : k.GetValue("InstallLocation") as string;
+                    if (!Gone(at, folderExists)) continue;
+                    u.DeleteSubKeyTree(name, false);
+                    gone.Add(name);
+                }
+            }
+            return gone;
         }
 
         /// <summary>
