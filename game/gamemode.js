@@ -90004,7 +90004,7 @@ function questItemBlocked(baseId) {
   function validClock(doc){return doc&&doc.version===1&&Number.isSafeInteger(doc.revision)&&doc.revision>=0&&
     Number.isSafeInteger(doc.realMs)&&doc.realMs>=0&&doc.realMs<=100000000000000&&Number.isSafeInteger(doc.gameMs)&&doc.gameMs>=0&&doc.gameMs<=100000000000000&&Number.isInteger(doc.rate)&&doc.rate>=1&&doc.rate<=60&&
     (doc.realMs!==0||(doc.gameMs===0&&doc.rate===1));}
-  function clockApi(){return typeof mp.getRealmClock==='function'&&typeof mp.setRealmClock==='function';}
+  function clockApi(){return ('getRealmClock' in mp)&&('setRealmClock' in mp)&&typeof mp.getRealmClock==='function'&&typeof mp.setRealmClock==='function';}
   function writeClock(doc){try{var fs=require('fs'),path=require('path');fs.mkdirSync(path.dirname(clockPath),{recursive:true});mp.writeFileWhole(clockPath,JSON.stringify(doc));return true;}
     catch(error){log('Realm game clock settings could not be saved: '+error);return false;}}
   function publishClock(doc){mp.setRealmClock(doc.realMs,doc.gameMs,doc.rate);}
