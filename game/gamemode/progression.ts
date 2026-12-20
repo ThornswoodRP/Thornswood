@@ -256,6 +256,12 @@
       person wants, which is what Patrick asked for on 20 September.
     */
     treePointsPerRank: 1,
+    treePointsAtMaster: 1,
+    treeCreationPoints: 5,
+    treeFreeClassChanges: 1,
+    treeFreeProfessionChanges: 1,
+    treeFirstPaidChange: 5,
+    treeLaterChangeIncrease: 5,
 
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
@@ -283,6 +289,20 @@
       somewhere else and is about spell points, not rank.
     */
     study: { perSpell: 5, perRank: 10 },
+
+    /*
+      THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
+      package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
+      multiplier is 1 until staff set one on the XP tab of the Esc menu,
+      which the server menu block lays over this from
+      private/gameplay-settings.json at every load. Thornswood counts pieces
+      of work, never XP, so a multiplier divides the work a rank needs
+      (workNeeded) rather than multiplying a count: 2 is half the work, 0.5
+      twice it, and the saved work on every character keeps its shape. A key
+      is a class or a profession; a half and a school count as their
+      profession (xpGroupOf).
+    */
+    xp: {},
 
     /*
       THE STARTING ALLOCATION. NOT IN THE RULEBOOK. Patrick, 20 September:
@@ -659,6 +679,64 @@
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
                 spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
 
+  var UNLOCKS = {
+    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {name:'Pick locks',cost:2,available:true},
+    rob: {name:'Pickpocket',cost:2,available:true},
+    sneak: {name:'Sneak attacks',cost:2,available:true},
+    dual: {name:'Dual wield',cost:1,available:true},
+    saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'}
+  };
+
+  function unlockAvailable(state,id) {
+    if (id==='bow') return state.bowPolicy === 1;
+    if (id==='swim') return state.swimPolicy === 1;
+    if (id==='ride' || id==='saddle') return state.mountPolicy === 1 && state.mountPurchases === 1;
+    return UNLOCKS[id].available;
+  }
+
+  function creationGrant(s) {
+    return s.creationPointsGranted ? (Number.isSafeInteger(s.creationGrant) && s.creationGrant >= 0 ? s.creationGrant : 5) : 0;
+  }
+  function pointOrigins(state) {
+    var s=state||fresh(), total=Number(s.points)||0;
+    var left=Number.isSafeInteger(s.creationLeft)?Math.max(0,Math.min(total,s.creationLeft)):0;
+    return {creation:creationGrant(s),creationLeft:left,rankLeft:Math.max(0,total-left),
+      ranks:Number.isSafeInteger(s.rankPointsEarned)?s.rankPointsEarned:null};
+  }
+  function spendPool(s,cost,account) {
+    var left=pointOrigins(s).creationLeft;
+    var used=Math.min(left,cost);
+    s.points-=cost;
+    s.creationLeft=left-used;
+    if (account && used) {
+      s.creationSpent=Object.assign({},s.creationSpent||{});
+      s.creationSpent[account]=(Number(s.creationSpent[account])||0)+used;
+    }
+  }
+  function unlockChoices(state) {
+    var s=state||fresh();
+    return Object.keys(UNLOCKS).map(function(id){
+      var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
+      var available=unlockAvailable(s,id) && !u.staffDisabled;
+      return {id:id,name:u.name,cost:u.cost,owned:owned,available:available,needs:u.needs||'',
+        reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+    });
+  }
+  function buyUnlock(state,id) {
+    var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
+    if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
+    if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
+    if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
+    if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
+    spendPool(s,u.cost,'unlock:'+id);
+    s.unlocks=Object.assign({},s.unlocks||{});
+    s.unlocks[id]=u.cost;
+    return yes(s);
+  }
+
   // ------------------------------------------------------------ the state --
   /*
     What is stored on the actor. Every field optional; a missing one means
@@ -702,7 +780,7 @@
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {} };
+             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -957,6 +1035,28 @@
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) {
+    var free = kind === 'class' ? TUNING.treeFreeClassChanges : TUNING.treeFreeProfessionChanges;
+    var paid = changeCount(state,kind) - free;
+    return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
+  }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    spendPool(next,cost,'change:'+kind);
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -1227,7 +1327,9 @@
       game hands one out. One path in and one path out: everything that raises
       a rank comes through here, so nothing can raise one quietly.
     */
-    s.points = (s.points || 0) + TUNING.treePointsPerRank;
+    var awarded = next === 'master' ? TUNING.treePointsAtMaster : TUNING.treePointsPerRank;
+    s.points = (s.points || 0) + awarded;
+    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += awarded;
 
     if (s.prof === 'mage' && mine && next === 'master') {
       s.spells.points += LIMITS.mageMasterSpells;
@@ -1248,13 +1350,39 @@
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
 
+  /*
+    The class or profession a key's work counts under, for the XP and rest
+    multipliers staff set on the Esc menu: a class is itself, a profession
+    is itself, a half is its profession and a school is the mage's. Null for
+    anything else.
+  */
+  function xpGroupOf(key) {
+    var k = classFor(key) || key;
+    if (own(CLASSES, k) || own(PROFESSIONS, k)) { return k; }
+    if (SCHOOLS.indexOf(k) !== -1) { return 'mage'; }
+    for (var p in PROFESSIONS) {
+      if (own(PROFESSIONS, p) && PROFESSIONS[p].halves && own(PROFESSIONS[p].halves, k)) { return p; }
+    }
+    return null;
+  }
+
+  /* The XP multiplier staff set for a key's class or profession, 1 when none is set. */
+  function xpMultiplier(key) {
+    var grp = xpGroupOf(key);
+    var m = (grp && TUNING.xp && own(TUNING.xp, grp)) ? Number(TUNING.xp[grp]) : 1;
+    return (isFinite(m) && m > 0) ? m : 1;
+  }
+
   /** Yields still to hand out before the next rank, 0 for a Master. */
   function workNeeded(state, key) {
     var cur = rankOf(state, key);
     if (!cur) { return 0; }
     var next = RANKS[rankIndex(cur) + 1];
     if (!next) { return 0; }
-    return own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var base = own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var mult = xpMultiplier(key);
+    // Never under one piece, so a very high multiplier still asks for work.
+    return (!base || mult === 1) ? base : Math.max(1, Math.ceil(base / mult));
   }
 
   /** Yields handed out since the last rank in that key. */
@@ -1409,7 +1537,59 @@
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
     s.tree[skill] = have + 1;
-    s.points -= 1;
+    spendPool(s,1,skill);
+    return yes(s);
+  }
+
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.creationGrant = TUNING.treeCreationPoints;
+    s.creationLeft = s.creationGrant;
+    s.points = (Number(s.points) || 0) + s.creationGrant;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
+    var accounts=s.creationSpent||{};
+    if (!Number.isSafeInteger(s.creationLeft)) {
+      // Legacy in-progress creation had only the shared five-point grant.
+      var left=Math.min(5,Number(s.points)||0), budget=5-left;
+      accounts={};
+      Object.keys(s.tree||{}).forEach(function(key){
+        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
+        if (used) {accounts[key]=used; budget-=used;}
+      });
+      s.creationLeft=left;
+    }
+    var keys=skill==='all'?Object.keys(accounts):[skill], refunded=0;
+    keys.forEach(function(key){
+      var available=Number(accounts[key])||0;
+      if (key.indexOf('unlock:')===0) {
+        var id=key.slice(7), cost=Number(s.unlocks&&s.unlocks[id])||0;
+        if (!cost || available!==cost) return;
+        if (id==='ride' && s.unlocks.saddle) return;
+        delete s.unlocks[id];
+        delete accounts[key];
+        refunded+=cost;
+        return;
+      }
+      if (!treeSkill(key)) return;
+      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
+      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      if (!take) return;
+      s.tree[key]-=take; accounts[key]-=take; refunded+=take;
+    });
+    if (!refunded) return no('there are no unplaced creation points to take back');
+    s.points+=refunded;
+    s.creationLeft=(Number(s.creationLeft)||0)+refunded;
+    s.creationSpent=accounts;
     return yes(s);
   }
 
@@ -2037,14 +2217,17 @@
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
+    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
+    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
+    xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,

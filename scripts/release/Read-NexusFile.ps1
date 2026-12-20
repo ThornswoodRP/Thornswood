@@ -28,7 +28,11 @@
       are written from this, as docs\COLLECTION-CHANGES.md says;
     - every plugin in the archive, where it sits, and its line for the
       record's plugins (New-CollectionRecord.ps1 -Plugin), with "after" left
-      for the change to fill in.
+      for the change to fill in;
+    - with -Rigs, each skeleton.hkx or skeleton.nif named, bone by bone, as
+      scripts\dev\List-RigBones.py reads it (#8603): which bones a creature's
+      rig animates, which the ragdoll holds, and where each rests, so a rig a
+      mod puts over Skyrim's can be set beside Skyrim's own without One.
   The archive and everything unpacked from it are deleted before it ends: the
   files are the mod author's, read and never kept.
 
@@ -43,6 +47,17 @@
 .PARAMETER Game
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
 
+.PARAMETER Rigs
+  Files of the archive to read as rigs, by their paths inside it with / or \
+  between folders, comma separated (the nexus verb splits them), each an .hkx
+  or a .nif:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 1988 -FileId 469854 -Rigs "Creature Rig/HDT/meshes/actors/falmer/character assets/skeleton.hkx"'
+
+  A path that leaves the archive, or names no file in it, stops the read.
+  Only what List-RigBones.py prints comes back: bone names, numbers and rest
+  poses, never the file.
+
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
 #>
@@ -51,6 +66,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Mod,
     [Parameter(Mandatory = $true)][string]$FileId,
     [string]$Game = 'skyrimspecialedition',
+    [string[]]$Rigs = @(),
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -130,6 +146,27 @@ foreach ($f in $all) {
     Say ('  ' + $f.FullName.Substring($mp.Unpacked.Length + 1).Replace('/', '\'))
     $line = ConvertTo-CollectionPluginLine $f.FullName
     Say $(if ($line) { $line } else { '    (no TES4 header: placed by its name alone)' }) 'DarkGray'
+}
+
+$rigFiles = @()
+foreach ($r in @($Rigs | Where-Object { $_ })) {
+    $rel = ([string]$r).Trim().Replace('\', '/').TrimStart('/')
+    if (-not $rel -or ($rel.Split('/') -contains '..') -or $rel -match '^[A-Za-z]:' -or $rel -notmatch '\.(hkx|nif)$') {
+        Die ('-Rigs ' + $r + ' is not a file of the archive: give its path inside it, ending .hkx or .nif, with no "..".')
+    }
+    $full = Join-Path $mp.Unpacked ($rel.Replace('/', [IO.Path]::DirectorySeparatorChar))
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Die ('-Rigs ' + $r + ' is not a file of the archive.') }
+    $rigFiles += $full
+}
+if ($rigFiles.Count) {
+    Head 'Rigs, bone by bone (List-RigBones.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the rigs with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-RigBones.py'
+    $out = & $py[0].Source $lister @rigFiles 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-RigBones.py could not read every rig (exit ' + $code + '); its lines above say which and why.') }
 }
 
 Clear-Read
