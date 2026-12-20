@@ -178,6 +178,7 @@
     g.__thornswoodAskSite('/api/staff/game/role-policy-copy',Object.assign({byProfileId:pid},body),done);
   }
   function forCommand(word,parts) {
+    if(word==='/staffworld')return String(parts[1]).toLowerCase()==='npcs'?'rules':'world';
     if(word==='/craftstaff')return ['items','give'].includes(String(parts[1]).toLowerCase())?'items':'progression';
     if(word==='/downstaff')return ['minutes','seconds'].includes(String(parts[1]).toLowerCase())?'rules':'progression';
     return commandKeys[word]||'';

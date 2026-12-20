@@ -103,7 +103,7 @@ namespace Thornswood
 
         static TextBlock txtServer, txtPing, txtStatus, txtStatusRight, txtVersion, txtBuildLine,
                          txtUpdateTitle, txtUpdateNote,
-                         txtPageTitle, txtHeroLine, txtVerifyTitle, txtVerifyNote,
+                         txtPageTitle, txtHeroLine, txtVerifyTitle,
                          txtDisplayNote,
                          txtReadyTitle;
         static Ellipse dotServer, dotVerify, dotReady;
@@ -151,7 +151,7 @@ namespace Thornswood
         static CheckBox chkMusic; static Slider sldMusic; static TextBlock txtMusic;
         static CheckBox chkDeleteMods;
         static Button btnUninstall;
-        static Button btnServerMain, btnServerDev, btnCheckDiagnostics, btnOpenSteam;
+        static Button btnServerMain, btnServerDev, btnCheckDiagnostics;
         static TextBlock txtBrandSmall, txtBrandBig;
         // The realm list's rows: the ping (Meta) and how many are awake, each
         // in a column of its own (round seven).
@@ -789,7 +789,7 @@ namespace Thornswood
             txtVersion = win.TxtVersion; txtBuildLine = win.TxtBuildLine;
             txtUpdateTitle = win.TxtUpdateTitle; txtUpdateNote = win.TxtUpdateNote;
             txtPageTitle = win.TxtPageTitle; txtHeroLine = win.TxtHeroLine;
-            txtVerifyTitle = win.TxtVerifyTitle; txtVerifyNote = win.TxtVerifyNote;
+            txtVerifyTitle = win.TxtVerifyTitle;
             txtDisplayNote = win.TxtDisplayNote;
             newsList = win.NewsList; statRow = win.StatRow;
             displayModeRow = win.DisplayModeRow;
@@ -832,7 +832,6 @@ namespace Thornswood
             dotServerMain = win.DotServerMain;
             dotServerDev = win.DotServerDev;
             btnCheckDiagnostics = win.BtnCheckDiagnostics;
-            btnOpenSteam = win.BtnOpenSteam;
             txtBrandSmall = win.TxtBrandSmall; txtBrandBig = win.TxtBrandBig;
             btnUninstall = win.BtnUninstall;
             chkDeleteMods = win.ChkDeleteMods;
@@ -2748,7 +2747,6 @@ namespace Thornswood
             if (btnServerDev != null) btnServerDev.Click += delegate { SwitchToDev(); };
             if (btnServerMain != null) btnServerMain.Click += delegate { SwitchToMain(); };
             if (btnCheckDiagnostics != null) btnCheckDiagnostics.Click += delegate { ShowPage(PageDiag); };
-            if (btnOpenSteam != null) btnOpenSteam.Click += delegate { OpenSteam(); };
 
             btnSaveDisplay.Click += delegate { SaveDisplay(); };
             btnQuitGame.Click += async delegate
@@ -3443,10 +3441,7 @@ namespace Thornswood
             {
                 var selected = action.Tag as Check;
                 if (selected == null || selected.Ok) return;
-                if (selected.Name == Checks.SteamRow) OpenSteam();
-                else if (selected.Name == "Game build") RunDowngrade();
-                else if (selected.Name == "Mods" || selected.Name == "Address Library") OpenCollection();
-                else RunFix(false);
+                ActOnCheck(selected);
             };
 
             back.Child = row;
@@ -3472,7 +3467,10 @@ namespace Thornswood
             {
                 action.Tag = c;
                 action.IsVisible = !c.Ok;
-                action.Content = c.Name == Checks.SteamRow ? "Open Steam" : c.Name == "Game build" ? "Downgrade" : c.Name == "Mods" || c.Name == "Address Library" ? "Open collection" : "Fix";
+                action.Content = CheckAction(c);
+                AutomationProperties.SetName(action, CheckAction(c) + ": " + c.Name);
+                if (CheckAction(c) == "Fix") ToolTip.SetTip(action, "Run Scan and Fix for the detected problems.");
+                else ToolTip.SetTip(action, null);
             }
 
             IBrush wantDot = Res(c.Ok ? "Ok" : c.Advisory ? "Warn" : "Bad");
@@ -3489,18 +3487,9 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The one line summary of the checklist that sits on the Play page
-        /// (#607). Updated in place: it does not flash or re-say itself when the
-        /// words have not changed. The button's own words say why Play is held
-        /// for anything that is not a failing row (an update, a downgrade), so
-        /// this stays about the checks themselves.
-        ///
-        /// A failing pass names the problem in a few words, the first failing
-        /// row's Check.Problem in the order Diagnostics lists them, and how many
-        /// more there are (#3203). It said only "Check Diagnostics", so finding
-        /// out that Steam was closed meant opening another page. Hovering it
-        /// lists every one; the Diagnostics button beside it still opens the
-        /// rows with their details.
+        /// The checklist on the Play page. Each failed check shows its words
+        /// and action; an unchanged pass keeps the same controls and focus.
+        /// The Diagnostics button opens the full readings.
         /// </summary>
         static void UpdateReadySummary(List<Check> blocking)
         {
@@ -3521,32 +3510,22 @@ namespace Thornswood
             }
             if (readyList != null)
             {
-                // The first is the title; the rest are listed under it.
-                var lines = new List<string>();
-                for (int i = 1; i < blocking.Count; i++) lines.Add(ProblemWords(blocking[i]));
-                bool same = readyList.Children.Count == lines.Count;
-                for (int i = 0; same && i < lines.Count; i++)
-                    same = ((readyList.Children[i] as TextBlock)?.Text ?? "") == lines[i];
-                if (!same)
+                // Every failed check, including the first, has its own action.
+                // Keep controls in place to preserve focus during background checks.
+                while (readyList.Children.Count > blocking.Count)
+                    readyList.Children.RemoveAt(readyList.Children.Count - 1);
+                for (int i = 0; i < blocking.Count; i++)
                 {
-                    readyList.Children.Clear();
-                    foreach (string line in lines)
-                        readyList.Children.Add(new TextBlock { Text = line, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Foreground = Res("Bad") });
+                    if (i == readyList.Children.Count)
+                        readyList.Children.Add(ActionRow(delegate(object selected) { ActOnCheck((Check)selected); }));
+                    Check check = blocking[i];
+                    FillActionRow((Grid)readyList.Children[i], check, ProblemWords(check), CheckAction(check), "Bad",
+                        CheckAction(check) == "Fix" ? "Run Scan and Fix for the detected problems." : null);
                 }
-                readyList.IsVisible = lines.Count > 0;
+                readyList.IsVisible = blocking.Count > 0;
             }
             if (btnCheckDiagnostics != null)
                 btnCheckDiagnostics.IsVisible = !all;
-            if (btnOpenSteam != null)
-            {
-                // Whenever the Steam row is one of the problems, not only when
-                // it is the first, so "Wrong Skyrim build and 1 more" with Steam
-                // closed still has the button.
-                bool steamDown = false;
-                foreach (Check c in blocking) if (c.Name == Checks.SteamRow) steamDown = true;
-                bool want = steamDown;
-                if (btnOpenSteam.IsVisible != want) btnOpenSteam.IsVisible = want;
-            }
         }
 
         /// <summary>
@@ -3556,8 +3535,8 @@ namespace Thornswood
         static bool steamShown;
 
         /// <summary>
-        /// The Open Steam button on the Ready card, shown while Steam is not
-        /// running (#3204). Opens Steam's own window through its
+        /// The Open Steam action while Steam is not running (#3204).
+        /// Opens Steam's own window through its
         /// steam://open/main link, rather than the tray start Fix makes,
         /// because whoever presses it wants Steam in front of them to sign
         /// in. The card turns green by itself once steam.exe is up (the two
@@ -3571,17 +3550,31 @@ namespace Thornswood
                 Log("Steam could not be opened from here. Start Steam yourself, signed in to the account that owns Skyrim.");
         }
 
-        /// <summary>
-        /// The Ready card's words: "Everything checks out", one problem as its
-        /// row says it ("Steam not running"), or the first and a count
-        /// ("Wrong Skyrim build and 2 more").
-        /// </summary>
+        /// <summary>The heading over the actionable list of problems.</summary>
         static string ReadyTitle(List<Check> blocking)
         {
             if (blocking.Count == 0) return "Everything checks out";
-            string first = ProblemWords(blocking[0]);
-            if (blocking.Count == 1) return first;
-            return first + " and " + (blocking.Count - 1) + " more";
+            return blocking.Count == 1 ? "1 problem" : blocking.Count + " problems";
+        }
+
+        static string CheckAction(Check check)
+        {
+            if (check.Name == Checks.SteamRow) return "Open Steam";
+            if (check.Name == "Game build") return "Downgrade";
+            if (check.Name == "Mods" || check.Name == "Address Library") return "Open collection";
+            return "Fix";
+        }
+
+        static void ActOnCheck(Check check)
+        {
+            if (check == null || check.Ok || fixing || scanning) return;
+            switch (CheckAction(check))
+            {
+                case "Open Steam": OpenSteam(); break;
+                case "Downgrade": RunDowngrade(); break;
+                case "Open collection": OpenCollection(); break;
+                default: RunFix(false); break;
+            }
         }
 
         /// <summary>How many checks the last pass made, for "All 9 checks pass" (R178).</summary>
