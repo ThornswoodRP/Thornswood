@@ -612,13 +612,54 @@ function requiredFiles(file) {
   }
   return seen.length ? seen : [path.resolve(file)];
 }
+// A file a builder of the content chain loads by its own name, not by a
+// folder it reads, is what the build's tables are made of or checked
+// against: Build-MerchantTables.js loads game/merchant-commissions.js, and
+// each commission row it writes carries the hash of its source, which the
+// module's publication must match. Build-MerchantGamemode.js copies that same
+// module, whole, into game/gamemode.js, and a harness that boots the gamemode
+// reads it there: its trace holds game/gamemode.js and never the module.
+// So a change to such a file is a change to each code file of the checkout
+// that carries its whole text, for what the change reaches. Over the older
+// build in the queue, every harness that booted the gamemode stopped on
+// "Published commission definitions must remain available" when #8914
+// changed three commissions' text and their hashes (merge group run
+// 50682766348), and none was left out. Only the files named as inputs count:
+// the gamemode's own parts are a folder the chain reads, and every part is in
+// game/gamemode.js as written, so counting them would hold back every check
+// that boots the gamemode on any change to it (#9629).
+function carriedChanges(changed, inputs, files) {
+  const named = new Set(inputs.map(lower));
+  const code = (f) => /\.(c|m)?js$/i.test(f) && !/(^|\/)tests?\//i.test(f);
+  const read = (f) => { try { return fs.readFileSync(path.join(REPO, f), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return null; } };
+  const out = [], by = {};
+  const sources = changed.filter(c => c.status !== 'D' && named.has(lower(c.path)) && code(c.path));
+  if (!sources.length) { return { changes: out, by: by }; }
+  const texts = sources.map(c => ({ path: c.path, text: (read(c.path) || '').trim() })).filter(t => t.text.length);
+  for (const f of files) {
+    if (!code(f) || changed.some(c => lower(c.path) === lower(f))) { continue; }
+    const hits = texts.filter(t => lower(t.path) !== lower(f));
+    if (!hits.length) { continue; }
+    const text = read(f);
+    if (text === null) { continue; }
+    const carries = hits.filter(t => text.indexOf(t.text) >= 0).map(t => t.path);
+    if (carries.length) { out.push({ status: 'M', path: f }); by[f] = carries; }
+  }
+  return { changes: out, by: by };
+}
 function staleChecks(map, gate, base, head, writes, inputs) {
   const files = [...head.keys()];
   const checks = contentChecks(map, gate, files, writes);
   const changed = changesBetween(base, head).filter(c => under(c.path, inputs));
-  const out = { run: [], why: {}, changed: changed.length };
+  const out = { run: [], why: {}, changed: changed.length, carried: {} };
   if (!changed.length) { return out; }
-  const reach = select({ map: map, gate: checks.run, changes: changed, baseFiles: [...base.keys()], headFiles: files });
+  const carried = carriedChanges(changed, inputs, files);
+  out.carried = carried.by;
+  const reach = select({ map: map, gate: checks.run, changes: changed.concat(carried.changes), baseFiles: [...base.keys()], headFiles: files });
+  for (const n of reach.run) {
+    const via = Object.keys(carried.by).filter(f => (reach.why[n] || '').indexOf(f) >= 0);
+    if (via.length) { reach.why[n] += ' (' + via.map(f => f + ' carries ' + carried.by[f].join(' and ')).join('; ') + ', a builder\'s input)'; }
+  }
   // A folder the build writes into and git holds nothing in, such as
   // game/gamemode-tables, is all build: a harness that names it reads the
   // build though it names no one file in it. test-5191-gamemode-tables.js
@@ -860,6 +901,7 @@ function cli() {
       const built = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', b]));
       r = staleChecks(map, gate, built, head, writes, readList(process.argv[8]));
       console.log(`${r.run.length} content checks read a content input changed since the build's ${b.slice(0, 8)} (${r.changed} changed), measured on the gate traced on ${c.slice(0, 8)}.`);
+      for (const f of Object.keys(r.carried)) { console.log('  ' + f + ' carries ' + r.carried[f].join(' and ') + ', a builder\'s input, whole, so a change to it is a change to ' + f + ' too'); }
     }
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }

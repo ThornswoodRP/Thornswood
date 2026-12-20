@@ -69,6 +69,14 @@
 //      whole gate, untraced harnesses with no Windows base, or traces that
 //      are not Windows ones that saw the enumerations make no map; with every
 //      harness traced no base is needed.
+//  13. over a content build of other inputs (stale), a change to a file a
+//      builder loads by name is also a change to each code file that carries
+//      its whole text (#9629): game/gamemode.js carries
+//      game/merchant-commissions.js, and a harness that boots the gamemode
+//      read the module there, so it ran over the old build and stopped on the
+//      commission rows it holds the module's hashes to (#8914). A part of
+//      the gamemode, a folder the chain reads, does not count, nor does a
+//      test file.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -565,6 +573,41 @@ try {
     try { A.compose(opts({ traced: linux })); } catch (e) { threw = e.message; }
     yes('  and traces that are not a Windows trace that saw the enumerations make none', /not a Windows trace that saw the enumerations/.test(threw));
   } finally { fs12.rmSync(d12, { recursive: true, force: true }); }
+}
+
+// 13. a builder's input carried whole in other code (#9629)
+{
+  const fs13 = require('fs');
+  fs13.mkdirSync(path.join(REPO, 'temp'), { recursive: true });
+  const tmp = fs13.mkdtempSync(path.join(REPO, 'temp', '9629-'));
+  try {
+    const rel = path.relative(REPO, tmp).split(path.sep).join('/');
+    for (const d of ['game', 'game/parts', 'tests']) { fs13.mkdirSync(path.join(tmp, d)); }
+    const mod = 'const publication = { a: \'new\' };\nmodule.exports = { publication };\n';
+    const part = 'function boot() { return 1; }\n';
+    fs13.writeFileSync(path.join(tmp, 'game', 'module.js'), mod);
+    fs13.writeFileSync(path.join(tmp, 'game', 'parts', 'boot.ts'), part);
+    fs13.writeFileSync(path.join(tmp, 'game', 'gm.js'), '// built\n' + part + '(function () {\n' + mod + '})();\n');
+    fs13.writeFileSync(path.join(tmp, 'tests', 'copy.js'), '// a test that pastes it\n' + mod);
+    const f = (p) => rel + '/' + p;
+    const tables = f('game/gamemode-tables/ROWS.json');
+    const tree13 = (o) => new Map(Object.entries(Object.assign({ [f('game/module.js')]: '100644 1', [f('game/parts/boot.ts')]: '100644 2', [f('game/gm.js')]: '100644 3', [f('tests/copy.js')]: '100644 4' }, o || {})));
+    const m13 = { format: 1, commit: BASE, harnesses: {} };
+    m13.harnesses['test-boots.js'] = { reads: [f('game/gm.js'), tables, 'tests/test-boots.js'], lists: [] };
+    m13.harnesses['test-copy.js'] = { reads: [f('tests/copy.js'), tables, 'tests/test-copy.js'], lists: [] };
+    const inputs = [f('game/parts'), f('game/module.js')];
+    const s13 = A.staleChecks(m13, ['test-boots.js', 'test-copy.js'], tree13(), tree13({ [f('game/module.js')]: '100644 5', [f('game/gm.js')]: '100644 6' }), [tables], inputs);
+    const why = s13.why['test-boots.js'] || 'not held';
+    yes('a harness that boots code carrying a builder\'s input whole is held back when that input changes (' + why + ')',
+        s13.run.indexOf('test-boots.js') >= 0 && new RegExp(f('game/gm.js').replace(/[.]/g, '\\.') + ' carries ' + f('game/module.js').replace(/[.]/g, '\\.')).test(why));
+    yes('  and the result names what carries it', JSON.stringify(s13.carried) === JSON.stringify({ [f('game/gm.js')]: [f('game/module.js')] }));
+    yes('  a test file that holds the same text is no carrier', s13.run.indexOf('test-copy.js') < 0);
+    const p13 = A.staleChecks(m13, ['test-boots.js'], tree13(), tree13({ [f('game/parts/boot.ts')]: '100644 7', [f('game/gm.js')]: '100644 8' }), [tables], inputs);
+    yes('  a change to a part in a folder the chain reads carries nothing, though the built file holds it (' + (p13.why['test-boots.js'] || 'not held') + ')',
+        p13.run.indexOf('test-boots.js') < 0 && Object.keys(p13.carried).length === 0);
+    const d13 = A.staleChecks(m13, ['test-boots.js'], tree13(), tree13({ [f('game/module.js')]: '100644 9' }), [tables], inputs);
+    yes('  and with only the module changed, the built file it is in still counts', d13.run.indexOf('test-boots.js') >= 0);
+  } finally { fs13.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');
