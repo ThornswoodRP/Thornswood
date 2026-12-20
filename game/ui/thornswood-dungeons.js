@@ -36,7 +36,7 @@
   var zroot = null;
   var zone = { sequence: 0, visible: false, payload: null };
   var zoneTimer = 0, zoneCount = 0, zoneEnds = 0;
-  var confirmDelete = '';
+  var confirmDelete = '', escHost=null, closingForChest=false, panelClock=0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'dungeons:' + what); }
@@ -59,6 +59,10 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
+    '#' + ID + '.esc-embedded{position:relative;inset:auto;z-index:auto;display:block;background:none;width:100%;height:100%;min-width:0;color:var(--menu-ink,#d9cfb4)}',
+    '#' + ID + '.esc-embedded .panel{width:100%;height:100%;max-width:none;background:none;border:0;outline:0;box-shadow:none;grid-template-rows:1fr}',
+    '#' + ID + '.esc-embedded .panel>h2,#' + ID + '.esc-embedded .foot{display:none}',
+    '#' + ID + '.esc-embedded .cols{grid-template-columns:minmax(180px,32%) minmax(0,1fr);height:100%}',
     '#' + ID + ' .panel{width:980px;max-width:calc(100vw - 48px);height:calc(100vh - 96px);display:grid;grid-template-rows:auto 1fr auto;',
     '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
@@ -124,7 +128,7 @@
     document.body.appendChild(zroot);
   }
   function put(host, html, subject) {
-    if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
+    if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else if(host.thornswoodHtml!==html){host.thornswoodHtml=html;host.innerHTML=html;}
   }
   function val(name) {
     var el = root.querySelector('[name="' + name + '"]');
@@ -143,7 +147,7 @@
     var state = r.enabled ? 'On' : r.verified ? 'Walked, off' : 'Draft';
     return '<button class="row' + (sel ? ' sel' : '') + '" data-row-key="' + esc(r.id) + '" data-do="view" data-id="' + esc(r.id) + '">' +
       esc(r.name) + '<small>' + esc(r.kindWord) + ', tier ' + r.tier + ', ' + state + (r.owner ? ', by ' + esc(r.owner) : '') +
-      ' \u00b7 ' + r.points + ' points, ' + r.chests + ' chests</small></button>';
+      ' \u00b7 ' + r.points + ' points, ' + r.chests + ' chests</small>' + (r.status&&r.status!=='draft'?'<small>'+esc(r.status)+(r.total?' · '+esc(r.defeated)+' / '+esc(r.total)+' down':'')+(r.cooldownEndsAt?'<span data-dungeon-end="'+Number(r.cooldownEndsAt)+'"></span>':'')+'</small>':'')+'</button>';
   }
   function listHtml(d) {
     var out = '';
@@ -152,8 +156,8 @@
     out += '<h3>A new dungeon</h3><p>It starts where you stand. You may hold ' + (d.max ? d.max.own : 5) + '.</p>' +
       '<div class="line"><select name="kind" aria-label="What kind of place">' + (d.kinds || []).map(function (k) { return '<option value="' + esc(k.key) + '">' + esc(k.name) + '</option>'; }).join('') + '</select>' +
       '<input name="newname" aria-label="Its name" maxlength="80" placeholder="Its name" data-enter="create"><button data-do="create">Make it</button></div>';
-    out += '<h3>' + (d.admin ? 'Every dungeon' : 'Your dungeons') + ' (' + d.total + ')</h3>';
-    if (d.admin) {
+    out += '<h3>' + (d.admin || d.embedded&&d.staff ? 'Every dungeon' : 'Your dungeons') + ' (' + d.total + ')</h3>';
+    if (d.admin || d.embedded&&d.staff) {
       out += '<div class="line"><input name="search" aria-label="Search" value="' + esc(d.search) + '" placeholder="Search" data-enter="search"><button data-do="search">Search</button></div>';
     }
     var sel = d.detail ? d.detail.id : '';
@@ -183,7 +187,7 @@
     if (x.sourceChanged) { out += '<p class="warn">The load order changed since it was walked. Walk it again.</p>'; }
     if (x.progress) {
       out += '<p>This run: ' + esc(x.progress.status) + ', ' + x.progress.defeated + ' of ' + x.progress.total + ' enemies down' +
-        (x.progress.cooldownEndsAt ? ', opens again at ' + esc(new Date(x.progress.cooldownEndsAt).toLocaleTimeString()) : '') + '.</p>';
+        (x.progress.cooldownEndsAt ? '<span data-dungeon-end="'+Number(x.progress.cooldownEndsAt)+'"></span>' : '') + '.</p>';
       if (x.progress.error) { out += '<p class="warn">' + esc(x.progress.error) + '</p>'; }
       if (x.progress.recoveryReason && d.admin) {
         out += '<div class="line"><button data-do="recover">Back up and close the failed run</button></div><p>Its progress resets with no reward.</p>';
@@ -250,7 +254,17 @@
     var subject = (data.detail ? data.detail.id + ':' + data.detail.revision : '') + ':' + (data.contentRevision || 0);
     put(root.querySelector('.list'), listHtml(data), 'list');
     put(root.querySelector('.detail'), detailHtml(data), subject);
+    updateClock();
   }
+  function updateClock(){
+    if(!root||!shown)return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-dungeon-end]'),function(el){
+      var left=Math.max(0,Math.ceil((Number(el.getAttribute('data-dungeon-end'))-Date.now())/1000));
+      el.textContent=left?' · Opens again in '+duration(left):' · Ready to reopen';
+    });
+  }
+  function startClock(){if(!panelClock)panelClock=setInterval(updateClock,500);}
+  function stopClock(){if(panelClock)clearInterval(panelClock);panelClock=0;}
 
   function act(what, el) {
     var d = data || {};
@@ -264,7 +278,7 @@
       case 'create': net('/dungeons create ' + word(val('kind')) + ' ' + val('newname')); return;
       case 'point': net('/dungeons point ' + at + ' ' + word(val('role'))); return;
       case 'unpoint': net('/dungeons unpoint ' + at + ' ' + word(el.getAttribute('data-id'))); return;
-      case 'chest': net('/dungeons chest ' + at); close(); return;
+      case 'chest': closingForChest=!!escHost;net('/dungeons chest ' + at);close();return;
       case 'unchest': net('/dungeons unchest ' + at + ' ' + word(el.getAttribute('data-id'))); return;
       case 'theme': net('/dungeons theme ' + at + ' ' + word(val('theme'))); return;
       case 'set':
@@ -313,21 +327,24 @@
   }
 
   function open() {
+    if(escHost)return;
     build(); draw();
     if (shown) { return; }
     shown = true;
-    root.className = 'on';
+    root.className = 'on';startClock();updateClock();
     if (window.thornswoodDialog) { window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2')); }
     tell('opened');
   }
   function close() {
+    if(escHost&&window.thornswoodMenu){window.thornswoodMenu.requestClose();return;}
     if (!shown) { return; }
-    shown = false;
+    shown = false;stopClock();
     if (root) { root.className = ''; }
-    net('/dungeons close');
+    if(!closingForChest)net('/dungeons close');
+    closingForChest=false;
     tell('closed');
   }
-  document.addEventListener('keydown', function (ev) { if (shown && ev.key === 'Escape') { close(); } });
+  document.addEventListener('keydown', function (ev) { if (shown && !escHost && ev.key === 'Escape') { close(); } });
 
   // ------------------------------------------------------------ the zone title --
   function duration(total) {
@@ -374,12 +391,38 @@
   }
 
   window.thornswoodDungeons = {
+    attachEsc:function(host){
+      build();
+      if(shown&&!escHost){shown=false;stopClock();tell('closed');}
+      escHost=host;host.appendChild(root);root.className='on esc-embedded';shown=true;startClock();
+      data=null;root.querySelector('.list').textContent='Loading';root.querySelector('.detail').textContent='';
+      root.querySelector('.list').thornswoodHtml='';root.querySelector('.detail').thornswoodHtml='';
+      net('/dungeons esc');return true;
+    },
+    detachEsc:function(){
+      if(!escHost)return;
+      escHost=null;shown=false;stopClock();document.body.appendChild(root);root.className='';
+      data=null;
+      if(!closingForChest)net('/dungeons escclose');
+      closingForChest=false;
+    },
     open: function () { if (data && data.open) { open(); } },
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      if(d&&d.embedded){
+        if(!escHost)return;
+        if(!d.open){
+          data=null;root.querySelector('.list').textContent='Dungeon access ended.';root.querySelector('.detail').textContent='';stopClock();
+          if(d.revoked&&window.thornswoodMenu&&window.thornswoodMenu.revokeDungeonStaff)window.thornswoodMenu.revokeDungeonStaff();
+          return;
+        }
+        if(!d.staff){data=null;root.querySelector('.list').textContent='Dungeon access ended.';root.querySelector('.detail').textContent='';stopClock();return;}
+        data=d;draw();return;
+      }
+      if(escHost)return;
       data = d || null;
-      if (!data || !data.open) { if (shown) { shown = false; if (root) { root.className = ''; } tell('closed'); } return; }
+      if (!data || !data.open) { if (shown) { shown = false;stopClock();if (root) { root.className = ''; } tell('closed'); } return; }
       if (shown) { draw(); return; }
       open();
     },

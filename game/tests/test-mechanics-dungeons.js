@@ -488,6 +488,14 @@ if (r && r.D) {
       (r5.say(BUILDER, '/dungeons'), r5.view(BUILDER).total === 1));
     r5.say(BUILDER, '/dungeons close');
     yes('E7 closing sends a closed view', r5.view(BUILDER).open === false);
+    r5.say(BUILDER,'/dungeons esc');yes('ordinary builder cannot open staff embedded catalog',!r5.view(BUILDER).open);
+    r5.say(STAFF,'/dungeons esc');yes('staff embedded catalog sees all real dungeons but cannot edit arbitrary ones',r5.view(STAFF).open&&r5.view(STAFF).embedded&&r5.view(STAFF).rows.length===3);
+    r5.say(STAFF,'/dungeons view '+did);yes('read-only nonowner staff detail exposes actual progress and permission',r5.view(STAFF).detail.id===did&&!r5.view(STAFF).detail.may&&r5.view(STAFF).detail.progress.total>0);
+    const stamp=r5.view(STAFF).at;r5.D.tick(t+=3000);yes('open embedded catalog receives fresh persisted dungeon progress',r5.view(STAFF).at>stamp&&r5.view(STAFF).detail.id===did);
+    r5.box.__thornswoodCommandRoles.staff=pid=>pid===ADMIN;r5.D.tick(t+=3000);yes('role loss closes embedded catalog and removes stale contents',!r5.view(STAFF).open&&r5.view(STAFF).embedded&&!r5.view(STAFF).detail);
+    r5.say(ADMIN,'/dungeons esc');r5.say(ADMIN,'/dungeons view '+did);yes('admin embedded detail retains existing settings writes',r5.view(ADMIN).detail.may&&r5.view(ADMIN).admin);
+    r5.say(ADMIN,'/dungeons escclose');const closed=r5.view(ADMIN).at;r5.D.tick(t+=3000);yes('closing embedded catalog ends live refresh',!r5.view(ADMIN).open&&r5.view(ADMIN).at===closed);
+
     r5.D.shutdown();
   }
 }

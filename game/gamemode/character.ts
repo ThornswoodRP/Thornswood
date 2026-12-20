@@ -1308,6 +1308,8 @@
         actor and the profile; it never asks stateOf, which from inside
         writeState would ask for itself. See officeView.
       */
+      var dungeonRoles=g.__thornswoodCommandRoles;
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
       var W = g.__thornswoodProperty;
