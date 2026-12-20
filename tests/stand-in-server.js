@@ -858,14 +858,18 @@ function world(opts) {
       npcExcluded.forEach(function (id) { const row = store.get(id); if (row) { row.serverControlled = true; row.isDisabled = true; } });
     },
     // WorldState::SetServerMadeNpcPlacements (#8886): the whole list is checked
-    // before it replaces the last one; each id names a placed NPC that is not
-    // the human's own reference and not excluded.
+    // before it replaces the last one; each id names a placed NPC from the
+    // plugins, not the human's own reference and not excluded. A stand-in holds
+    // only the records its harness declared, while the real server holds every
+    // plugin's, so an id it was never given is a placement outside this world
+    // and is taken; a declared record that is not a placed NPC is refused.
     setServerMadeNpcPlacements: function (ids) {
       if (!Array.isArray(ids)) { throw new Error('Server-made NPC placements must be an array'); }
       if (ids.length > 20000) { throw new Error('Too many server-made NPC placements'); }
       ids.forEach(function (id) {
+        if (!Number.isInteger(id) || id <= 0 || id >= 0xff000000 || id === 0x14) { throw new Error('A server-made NPC placement must name a placed NPC'); }
         const r = records.get(id >>> 0);
-        if (!r || r.type !== 'ACHR' || (id >>> 0) === 0x14) { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        if (r && r.type !== 'ACHR') { throw new Error('A server-made NPC placement must name a placed NPC'); }
         if (npcExcluded.has(id >>> 0)) { throw new Error('An excluded NPC placement cannot be server-made'); }
       });
       npcServerMade = new Set(ids.map(function (id) { return id >>> 0; }));
