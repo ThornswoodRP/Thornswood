@@ -2989,6 +2989,14 @@
           var details=d.merchant&&d.merchant.reference===row.reference?d.merchant:null;
           var inspect=el('button','tsbtn',details?'Refresh ledger':'Inspect stock');inspect.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details?details.offset:0]));};entry.appendChild(inspect);
           if(details){field('Revision',details.revision===null?'Unavailable':String(details.revision),entry);field('Settlement',details.pending?'Pending':'No pending transfer',entry);field('Stock entries',String(details.total),entry);
+            if(details.canContribute){
+              var contribution=el('div','card');contribution.appendChild(el('div','name','Contribute from your pack'));
+              var amount=el('input');amount.type='number';amount.min='1';amount.max='100000';amount.step=1;amount.value='1';amount.setAttribute('aria-label','Contribution count');contribution.appendChild(amount);
+              var itemName=el('input');itemName.maxLength=120;itemName.placeholder='Exact item name';itemName.setAttribute('aria-label','Contribution item');contribution.appendChild(itemName);
+              function donate(kind){var n=Number(amount.value),item=kind==='fund'?'':itemName.value.trim();if(!Number.isInteger(n)||n<1||n>100000||kind==='restock'&&!item)return;confirmChoice('Contribute '+n+' '+(kind==='fund'?'gold':item),'Transfer from your own carried inventory to this trader. Stand within trade range.',function(){net('/staffworld economy contribute '+JSON.stringify([row.reference,details.revision,kind,n,item]));});}
+              var fund=el('button','tsbtn','Contribute gold');fund.onclick=function(){donate('fund');};contribution.appendChild(fund);
+              var restock=el('button','tsbtn','Contribute stock');restock.onclick=function(){donate('restock');};contribution.appendChild(restock);entry.appendChild(contribution);
+            }
             (details.stock||[]).forEach(function(item){field(item.name+(item.desc?' · '+item.desc:'')+(item.ageUnknown?' · Age unavailable':''),String(item.count),entry);});
             if(details.offset>0){var prev=el('button','tsbtn','Previous');prev.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,Math.max(0,details.offset-100)]));};entry.appendChild(prev);}
             if(details.offset+100<details.total){var next=el('button','tsbtn','More');next.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details.offset+100]));};entry.appendChild(next);}

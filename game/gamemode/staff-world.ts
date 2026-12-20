@@ -156,7 +156,7 @@
       var ledger=g.__thornswoodNpcMerchants;
       if(select&&ledger&&ledger.staffLedgerView){
         var details=ledger.staffLedgerView(select);if(details){var from=Math.max(0,Math.min(Number.isSafeInteger(offset)?offset:0,Math.max(0,details.stock.length-1)));
-          r.merchant={reference:details.reference,purse:details.purse,revision:details.revision,pending:details.pending,total:details.stock.length,offset:from,stock:details.stock.slice(from,from+100)};}
+          r.merchant={reference:details.reference,purse:details.purse,revision:details.revision,pending:details.pending,canContribute:!!(r.admin&&g.__thornswoodMerchantTrade&&g.__thornswoodMerchantTrade.contribute&&details.revision!==null&&!details.pending),total:details.stock.length,offset:from,stock:details.stock.slice(from,from+100)};}
       }
 
     }
@@ -184,6 +184,20 @@
         var query=JSON.parse(parts.slice(3).join(' '));
         if(!Array.isArray(query)||query.length!==3||!['all','dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%30!==0)return;
         viewers[actor].query=query;show(actor,pid,tab,'',query);return;
+      }
+      if(tab==='economy'&&action==='contribute'){
+        var arg=JSON.parse(parts.slice(3).join(' '));
+        if(!Array.isArray(arg)||arg.length!==5||typeof arg[0]!=='string'||arg[0].length>160||!Number.isSafeInteger(arg[1])||arg[1]<0||!['fund','restock'].includes(arg[2])||!Number.isInteger(arg[3])||arg[3]<1||arg[3]>100000||typeof arg[4]!=='string'||arg[4].length>120)return;
+        var trading=g.__thornswoodMerchantTrade,request=viewers[actor];
+        var guardContribution=function(){return viewers[actor]===request&&request.pid===pid&&(!request.life||mp.getActorRuntimeIdentity(actor)===request.life)&&!staff.authorizeTool(cmd,pid,actor,'staff')&&permit(pid,'admin','economy');};
+        if(!guardContribution()||!trading||!trading.contribute){show(actor,pid,tab,'Only authorized admins may contribute from their pack.',arg[0],0);return;}
+        var merchantId=mp.getIdFromDesc(arg[0]);
+        var result=trading.contribute(actor,pid,merchantId,arg[0],arg[1],arg[2],arg[3],arg[4],guardContribution);
+        if(result.accepted){
+          staff.record('merchantcontribution',pid,name(actor),0,'',arg[2]+' '+result.count+' '+result.label+' to '+arg[0],0,{from:'game',realm:realm(),receipt:result.id,confirmed:result.done===true});
+          said=result.done?'Contribution completed.':'Contribution accepted; waiting for its saved receipt.';
+        }else said=String(result.reason||'Contribution was refused.');
+        show(actor,pid,tab,said,arg[0],0);return;
       }
       if(tab==='economy'&&action==='merchant'){var selected=JSON.parse(parts.slice(3).join(' '));if(!Array.isArray(selected)||selected.length!==2||typeof selected[0]!=='string'||selected[0].length>160)return;show(actor,pid,tab,'',selected[0],selected[1]);return;}
       if(tab==='announcements'&&action==='send'){

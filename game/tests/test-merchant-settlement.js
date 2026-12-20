@@ -392,3 +392,26 @@ for(const phase of ['merchant','clear']) {
 }
 
 console.log('PASS merchant debit quarantine, exact saved receipts, restart, identity, cap, ledger failure and reload');
+
+// These distinct transfer kinds cannot introduce unpaid gold or stock changes.
+{
+  const f=fixture();const start=f.offer();start.kind='fund';start.next={purse:260,stock:[],supply:{}};start.credit=[];
+  start.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  assert.equal(f.make().begin(start).accepted,true);assert.equal(f.inv.entries[0].count,30);
+  f.save();let restored=f.make();restored.tick();assert.equal(f.states.get(1).purse,260);f.save();restored.tick();assert.equal(f.states.get(1).pending,null);
+}
+for(const tamper of ['inflation','mixedStock','refund','restockGold']){
+  const f=fixture(),offer=f.offer();offer.kind=tamper==='restockGold'?'restock':'fund';offer.credit=[];
+  if(offer.kind==='fund'){offer.next={purse:260,stock:[],supply:{}};offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};}
+  if(tamper==='inflation')offer.next.purse=270;
+  if(tamper==='mixedStock')offer.next.stock=[{baseId:100,count:1,name:'Iron Ingot'}];
+  if(tamper==='refund')offer.credit=[{baseId:15,count:10}];
+  assert.throws(()=>f.make().begin(offer),/conserv|goods/);assert.equal(f.states.get(1).pending,undefined);assert.equal(f.inv.entries[0].count,40);
+}
+console.log('PASS staff contributions conserve actual inventory, gold and stock across saved recovery');
+
+{
+  const f=fixture(),offer=f.offer();offer.kind='fund';offer.next={purse:260,stock:[],supply:{}};offer.credit=[];offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  const real=f.transfer.cas;f.transfer.cas=()=>false;assert.equal(f.make().begin(offer).accepted,false);assert.equal(f.states.get(1).purse,250);assert.equal(f.inv.entries[0].count,40);
+  f.transfer.cas=real;offer.previous=f.purses.read(1);assert.equal(f.make().begin(offer).accepted,true);assert.equal(f.inv.entries[0].count,30);
+}
