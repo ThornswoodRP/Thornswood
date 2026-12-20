@@ -200,6 +200,9 @@
   }
 
   function turn() {
+    // A list of deleted characters staff wrote while the server runs is let
+    // go on the turn after it lands (the release block, #9567).
+    if (typeof g.__thornswoodReleaseList === 'function') { g.__thornswoodReleaseList(); }
     if (state.asking) { return; }
     var ask = g.__thornswoodAskSite;
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }

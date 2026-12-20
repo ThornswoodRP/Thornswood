@@ -508,7 +508,7 @@ try {
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 14 && /a list of 2 profile\(s\) and 2 character\(s\) to let go, at server start/.test(L[0]));
+      L.length === 14 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
   yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'events', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
@@ -704,8 +704,8 @@ try {
   // The server keeps its marks in the list it took (#4920).
   const list1 = j(dir2, 'deleted-characters.taken.json');
   yes('W1 a roll file that cannot be read keeps the embassy\'s part waiting, said in the log',
-      w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part waits for the next start'; }) &&
-      w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list waits for the next one'; }));
+      w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
+      w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
       JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'dungeon', 'events', 'farms', 'merchants', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
@@ -760,18 +760,70 @@ try {
       u1.logged.some(function (l) { return /^\[carts\] server-settings\.json could not be read \(.+\), so where the carts' register is is not known/.test(l); }) &&
       fs.readFileSync(path.join(dir5, 'private', 'trade-carts.json'), 'utf8') === keep5['trade-carts.json']);
 
-  // ============================================================ S: saves not taken yet
-  // A list whose saves server-log.js has not taken (#2758): the registers go,
-  // and the list stays for the start that takes the saves, said in the log.
-  const dir4 = path.join(scratch, 'saves-wait');
-  registers(dir4);
-  fs.writeFileSync(path.join(dir4, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
-  const s1 = start(dir4);
-  const list4 = j(dir4, 'deleted-characters.taken.json');
-  yes('S1 with the saves not taken, every register part is done and the list stays',
-      JSON.stringify(Object.keys(list4.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'dungeon', 'embassy', 'events', 'farms', 'merchants', 'property', 'restraints', 'social', 'stalls']));
-  yes('S2 and the log says the saves wait for the next start',
-      s1.logged.some(function (l) { return l === 'release: saves did not let go at this start, so the list waits for the next one'; }));
+  // The server's folder is its working folder, as start() runs the blocks.
+  const inDir = function (d, f) { const was = process.cwd(); process.chdir(d); try { return f(); } finally { process.chdir(was); } };
+  // ============================================================ S: the saves, here (#9567)
+  // A list Delete-Person.ps1 wrote, its saves not done: the registers go as
+  // the blocks load, then at the end of the start the gamemode lets go of the
+  // characters themselves (until #9567 server-log.js deleted their records
+  // before the engine started).
+  const sMade = function (name, online) {
+    const d = path.join(scratch, name);
+    registers(d);
+    const SW = worlds[d];
+    SW.props[A1] = { profileId: JSON.stringify(P1), thornswoodPurse: JSON.stringify(true) };
+    SW.props[A2] = { profileId: JSON.stringify(P2) };
+    const seen = { gone: [], deleted: [], purses: [], roster: [], takes: [], online: online };
+    const before = function (b) {
+      b.mp.getActorsByProfileId = function (pid) {
+        return Object.keys(SW.props).map(Number).filter(function (id) { const f = SW.props[id]; return f && f.profileId && JSON.parse(f.profileId) === pid; });
+      };
+      const get = b.mp.get;
+      b.mp.get = function (id, key) { return id === 0 && key === 'onlinePlayers' ? seen.online.slice() : get(id, key); };
+      b.mp.callPapyrusFunction = function (kind, cls, fn, self) { if (cls === 'ObjectReference' && fn === 'Delete') { seen.deleted.push(self.desc); } return null; };
+      b.mp.destroyActor = function (id) { seen.gone.push(id); delete SW.props[id]; };
+      b.__thornswoodSpoils = { PURSE_PROPERTY: 'thornswoodPurse', purseGone: function (pids) { seen.purses.push.apply(seen.purses, pids); return true; } };
+      b.__thornswoodRosterForget = function (pid) { seen.roster.push(pid); return true; };
+      b.__thornswoodTakeLimit = { forget: function (pid) { seen.takes.push(pid); return true; } };
+    };
+    return { dir: d, world: SW, seen: seen, before: before };
+  };
+  const s4 = sMade('saves-here', []);
+  fs.writeFileSync(path.join(s4.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
+  const s1 = start(s4.dir, { before: s4.before });
+  yes('S1 with the saves not done, every part is let go at this start, the saves last, and the list is gone',
+      s1.logged.some(function (l) { return l === 'release: saves: 2 character form(s) deleted and taken out of the world'; }) &&
+      /every part is done, and the list is gone/.test(s1.logged.filter(function (l) { return /^release: /.test(l); }).pop() || '') &&
+      !fs.existsSync(path.join(s4.dir, 'private', 'deleted-characters.taken.json')));
+  yes('S2 their records are marked deleted and the characters taken out of the world, roster rows, take counts and the purse mark first',
+      JSON.stringify(s4.seen.deleted) === JSON.stringify([A1.toString(16) + ':Skyrim.esm', A2.toString(16) + ':Skyrim.esm']) &&
+      JSON.stringify(s4.seen.gone) === JSON.stringify([A1, A2]) &&
+      JSON.stringify(s4.seen.roster) === JSON.stringify([P1, P2]) && JSON.stringify(s4.seen.takes) === JSON.stringify([P1, P2]) &&
+      JSON.stringify(s4.seen.purses) === JSON.stringify([P1]));
+  // A list written while the server runs is let go on the next live turn,
+  // and waits while one of its characters is in the world.
+  const s5 = sMade('saves-live', [A2]);
+  fs.unlinkSync(path.join(s5.dir, 'private', 'deleted-characters.json'));
+  const s5run = start(s5.dir, { before: s5.before });
+  fs.writeFileSync(path.join(s5.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  const s5wait = s5run.logged.filter(function (l) { return /a character on the list is in the world/.test(l); }).length;
+  yes('S3 a list written while the server runs waits while one of its characters is in the world, said once',
+      s5wait === 1 && !!j(s5.dir, 'farm-claims.json').claims[P1] && !!s5.world.props[A1]);
+  s5.seen.online = [];
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  yes('S4 and is let go on the first turn after they leave: registers, then the characters, and the list is gone',
+      !j(s5.dir, 'farm-claims.json').claims[P1] && !s5.world.props[A1] && !s5.world.props[A2] &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.json')) &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.taken.json')));
+  const s5lines = s5run.logged.filter(function (l) { return /^release: /.test(l); }).length;
+  fs.writeFileSync(path.join(s5.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1], actors: [] }));
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  yes('S5 a later list is taken on the turn after it lands, and finds nothing left of them',
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.json')) &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.taken.json')) &&
+      s5run.logged.filter(function (l) { return /^release: /.test(l); }).length > s5lines);
   // ============================================================ C: characters only (#2668)
   // Reset-Character.ps1 and Wipe-Saves.ps1 name the characters they throw
   // away by form id and never a profile, which keeps its id and what it holds.
@@ -794,7 +846,7 @@ try {
   // As Release-List.ps1 writes it: naming no profile, it has 'saves' done.
   const c = charactersOnly('characters-only', { profiles: [], actors: [A1, A2], done: { saves: NOW } });
   yes('C1 the list of characters only is read and every part runs (' + c.lines.length + ' lines)',
-      /a list of 0 profile\(s\) and 2 character\(s\) to let go, at server start/.test(c.lines[0] || '') &&
+      /a list of 0 profile\(s\) and 2 character\(s\) to let go$/.test(c.lines[0] || '') &&
       /every part is done, and the list is gone/.test(c.lines[c.lines.length - 1] || '') &&
       !fs.existsSync(path.join(c.dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(c.dir, 'private', 'deleted-characters.taken.json')));
@@ -862,8 +914,6 @@ try {
     world, offline, with a starting purse; P2's A2 is in the world and its
     person is in it now.
   */
-  // The server's folder is its working folder, as start() runs the blocks.
-  const inDir = function (d, f) { const was = process.cwd(); process.chdir(d); try { return f(); } finally { process.chdir(was); } };
   const n = path.join(scratch, 'at-once');
   registers(n);
   fs.unlinkSync(path.join(n, 'private', 'deleted-characters.json'));

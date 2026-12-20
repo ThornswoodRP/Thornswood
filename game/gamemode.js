@@ -21879,14 +21879,14 @@ log('gamemode loaded:',
 
 // ==== thornswood release of deleted characters ====
 /*
-  WHAT A DELETED CHARACTER HELD IS LET GO AT SERVER START (#2351).
+  WHAT A DELETED CHARACTER HELD IS LET GO, IN THE RUNNING WORLD (#2351, #9567).
 
   Patrick, 16 October, option A on #2351: "Delete-Person.ps1 writes a list,
   and the gamemode releases those entries at its next start." When somebody
   asks to be deleted, scripts\vps\Delete-Person.ps1 writes their profile ids,
   and the form ids of the characters it found, into
   private\deleted-characters.json, and stops nothing (#2758, Patrick, 18 Oct:
-  "it should just fully apply the rest upon a server restart"):
+  "it should not restart everytime we want to delete a person"):
 
       { "profiles": [ 5001 ], "actors": [ 4278192641 ] }
 
@@ -21896,14 +21896,24 @@ log('gamemode loaded:',
   an actor outside that range is not a list: nothing is let go and it is left
   as it is.
 
-  The part "saves" goes first, before the engine has started:
-  server-log.js, which the task starts the server under, deletes their change
-  forms (the engine loads them at its start, so it cannot be done from here)
-  and takes them out of the card, mod menu, take count and last-left files
-  (scripts\vps\Server-Log.js, startDeletions), and marks it done here. It
-  is in PARTS so the list is not deleted while it waits; nothing in this file
-  runs it. Its RELEASE_PARTS is this PARTS, held to it by
-  tests\test-2758-start-deletions.js.
+  THE LIST IS TAKEN WHILE THE SERVER RUNS, NOT ONLY AT ITS START (#9567).
+  Patrick, 20 Dec 2026: a delete changes everything at once, not after a
+  restart. So the list is looked for on every turn of the staff live block
+  (every few seconds) as well as at the start, and a list Delete-Person.ps1
+  writes while the server runs is let go within seconds. While one of the
+  list's characters is in the world the list waits, said once, and goes on
+  the first turn after they leave.
+
+  The part "saves" goes last, here: the roster's row and the take counts
+  (the books part takes when they last left), the starting purse mark
+  (deleted-purse-marks.json), then each character's record is deleted
+  (ObjectReference.Delete, which leaves the record holding only its form id
+  and the deletion mark, the engine's #9567) and the character taken out of
+  the world (destroyActor), after every other part has read the world with
+  the character still in it. Until #9567 server-log.js deleted the record
+  files before the engine started, which is why a delete waited for a
+  restart. A list whose 'saves' is already done (a wipe's, or a reset's,
+  which name no profile) has no character left to delete.
 
   Every block that keeps a register naming a character lets go of what the
   list names through its own release(), so a register's rule stays in the
@@ -21945,15 +21955,15 @@ log('gamemode loaded:',
   (deleted-characters.taken.json, thornswoodTakeReleaseList below), the time
   it ran, so it never runs again; when every part is done that file is
   deleted, and nothing about who was released stays on the server. A part
-  whose write did not take is said in the log and waits for the next start,
-  and so does one whose block never got as far as asking; only those run then
+  whose write did not take is said in the log and runs again on the next
+  turn, and so does one whose block was not up yet; only those run then
   (__thornswoodReleaseWaiting, after the NPC startup, the last block that
-  asks, says which).
+  asks, says which at a start).
   Delete-Person.ps1 merges a new request into deleted-characters.json, which
-  the server never writes: one merged in while it starts is taken at the
-  next start (#4920), and taking it in clears done for the new ids, so every
-  part runs for them too; running again for an id already let go finds
-  nothing.
+  the server never writes: one merged in while a list is being let go is
+  taken once that list is done (#4920), and taking it in clears done for the
+  new ids, so every part runs for them too; running again for an id already
+  let go finds nothing.
 
   The log says counts and nothing else: never a name, a profile id or a form
   id. A list that cannot be read, or does not have the shape above, releases
@@ -22065,14 +22075,18 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   // A settings file that will not read or parse names no folder (#2871): the
   // list is not looked for in one guessed for it, which would let nothing go
   // and say nothing. It is said, and nothing is let go.
+  // Said once while it stays so: the list is looked for on every turn.
+  var whereSaid = '';
   function where() {
     var cfg = null;
     try { cfg = JSON.parse(String(fs.readFileSync('server-settings.json', 'utf8')).replace(/^\uFEFF/, '')); }
     catch (e) {
-      rlog('server-settings.json could not be read (' + ((e && (e.code || e.message)) || e) +
-           '), so where the list is is not known and nothing was let go');
+      var line = 'server-settings.json could not be read (' + ((e && (e.code || e.message)) || e) +
+           '), so where the list is is not known and nothing was let go';
+      if (whereSaid !== line) { whereSaid = line; rlog(line); }
       return null;
     }
+    whereSaid = '';
     return (cfg && cfg.privDir) ? String(cfg.privDir) : 'private';
   }
 
@@ -22130,6 +22144,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   function read() {
     if (st !== undefined) { return st; }
     st = null;
+    if (!fs || !path) { return st; }
     var priv = where();
     if (!priv) { return st; }
     var got = thornswoodTakeReleaseList(fs, path, priv, isList);
@@ -22186,7 +22201,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     }
     rlog('a list of ' + st.profiles.length + ' profile(s) and ' + st.actors.length +
-         ' character(s) to let go, at server start');
+         ' character(s) to let go');
     return st;
   }
 
@@ -22207,19 +22222,24 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     }
   }
 
-  // Every block's release, by part, as it asked: what a delete from the
-  // character choice runs at once (releaseNow, below).
+  // What was said about the list now being let go, so each is said once;
+  // forgotten once the list is done.
+  var listSaid = {};
+  function sayList(line) { if (!has(listSaid, line)) { listSaid[line] = true; rlog(line); } }
+
+  // Every block's release, by part, as it asked: what the list's later
+  // turns and a delete from the character choice run (below).
   var releasers = {};
-  g.__thornswoodRelease = function (part, release) {
-    if (PARTS.indexOf(part) < 0 || typeof release !== 'function') { return; }
-    releasers[part] = release;
-    if (!read() || has(st.done, part)) { return; }
+  // One part of the list, through its block's own release; true once done.
+  function applyPart(part) {
+    var release = releasers[part];
+    if (!release) { return false; }
     var r = null;
     try { r = release(st.who); }
-    catch (e) { rlog(part + ' stopped: ' + ((e && e.message) || e) + '; its part waits for the next start'); return; }
+    catch (e) { sayList(part + ' stopped: ' + ((e && e.message) || e) + '; its part runs again on the next turn'); return false; }
     if (!r || !r.saved) {
-      rlog(part + ' could not write what it let go, so its part waits for the next start');
-      return;
+      sayList(part + ' could not write what it let go, so its part runs again on the next turn');
+      return false;
     }
     st.done[part] = Date.now();
     if (part === 'restraints') { st.freezeWipeIds = []; }
@@ -22227,6 +22247,13 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
     rlog(part + ': ' + (out.length ? out.join(', ') : 'nothing of theirs'));
     mark();
+    return true;
+  }
+  g.__thornswoodRelease = function (part, release) {
+    if (PARTS.indexOf(part) < 0 || part === 'saves' || typeof release !== 'function') { return; }
+    releasers[part] = release;
+    if (!read() || has(st.done, part)) { return; }
+    applyPart(part);
   };
 
   /*
@@ -22260,6 +22287,113 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     The log says counts and nothing else: never a name, a profile or a form
     id.
   */
+  /*
+    The part 'saves' for some profiles, last: the roster's row, the take
+    counts, the starting purse mark, then each character's record deleted
+    and the character out of the world. Answers null when all of it is done,
+    or what it waits on. Each step that took is kept in done, so a later turn
+    runs only the rest.
+  */
+  function charactersGo(pids, done) {
+    var spoils = g.__thornswoodSpoils;
+    var purseProperty = spoils && spoils.PURSE_PROPERTY;
+    var waiting = [];
+    var actorsOf = {};
+    for (var i = 0; i < pids.length; i++) {
+      var got;
+      try { got = mp.getActorsByProfileId(pids[i]) || []; }
+      catch (e) { return 'a lookup of its characters'; }
+      actorsOf[pids[i]] = got.map(function (a) { return Number(a) >>> 0; });
+    }
+    pids.forEach(function (pid) {
+      var key = String(pid);
+      if (!has(done, 'roster:' + key)) {
+        var roster = g.__thornswoodRosterForget;
+        if (typeof roster === 'function' && roster(pid)) { done['roster:' + key] = true; }
+        else { waiting.push('the roster'); }
+      }
+      if (!has(done, 'takes:' + key)) {
+        var takes = g.__thornswoodTakeLimit;
+        if (takes && typeof takes.forget === 'function' && takes.forget(pid)) { done['takes:' + key] = true; }
+        else { waiting.push('the take counts'); }
+      }
+    });
+    if (waiting.length) { return waiting.join(', '); }
+    // Its purse mark, then the characters themselves, last: every part
+    // before this reads the world as it is, the characters still in it.
+    var paid = [];
+    if (purseProperty) {
+      pids.forEach(function (pid) {
+        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
+      });
+    }
+    if (paid.length) {
+      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
+    }
+    var gone = 0;
+    for (var j = 0; j < pids.length; j++) {
+      var actors = actorsOf[pids[j]];
+      for (var k = 0; k < actors.length; k++) {
+        try {
+          mp.callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: mp.getDescFromId(actors[k]) }, []);
+          mp.destroyActor(actors[k]);
+          gone++;
+        } catch (e) {
+          return 'taking a character out of the world';
+        }
+      }
+    }
+    rlog('saves: ' + gone + ' character form(s) deleted and taken out of the world');
+    return null;
+  }
+  // Whether any of these profiles has a character in the world now; null
+  // when that cannot be read.
+  function inWorld(pids, on) {
+    for (var i = 0; i < pids.length; i++) {
+      var got;
+      try { got = mp.getActorsByProfileId(pids[i]) || []; } catch (e) { return null; }
+      for (var j = 0; j < got.length; j++) { if (on[Number(got[j]) >>> 0]) { return true; } }
+    }
+    return false;
+  }
+
+  /*
+    The list, on a turn: at the end of a start (__thornswoodReleaseWaiting)
+    and on every turn of the staff live block (__thornswoodReleaseList).
+    Each part not yet done runs through its block's release, then 'saves'.
+    A list whose every part is done is gone (mark), and the next turn takes
+    whatever was merged in since.
+  */
+  function runList() {
+    if (st && PARTS.every(function (p) { return has(st.done, p); })) { st = undefined; listSaid = {}; }
+    if (st === null) { st = undefined; }
+    if (!read()) { return; }
+    if (typeof mp === 'undefined' || !mp || typeof mp.getActorsByProfileId !== 'function') { return; }
+    var on = onlineNow();
+    if (!on) { sayList('who is in the world could not be read, so the list waits'); return; }
+    var here = inWorld(st.profiles, on);
+    if (here === null) { sayList('the list\'s characters could not be looked up, so the list waits'); return; }
+    if (here) { sayList('a character on the list is in the world, so the list is let go once they leave'); return; }
+    var left = [];
+    PARTS.forEach(function (part) {
+      if (part === 'saves' || has(st.done, part)) { return; }
+      if (!releasers[part]) { left.push(part + ' (not up)'); return; }
+      if (!applyPart(part)) { left.push(part); }
+    });
+    if (left.length) { sayList('the list waits on ' + left.join(', ')); return; }
+    if (has(st.done, 'saves')) { return; }
+    st.savesDone = st.savesDone || {};
+    var why = charactersGo(st.profiles, st.savesDone);
+    if (why) { sayList('the list waits on ' + why); return; }
+    st.done.saves = Date.now();
+    listSaid = {};
+    mark();
+  }
+  g.__thornswoodReleaseList = function () {
+    try { runList(); }
+    catch (e) { sayList('the list stopped: ' + String((e && e.message) || e).replace(/\d{3,}/g, '#')); }
+  };
+
   var liveDone = {};   // profile -> { part: true } done by releaseNow so far
   var liveSaid = {};   // profile -> what was said last about it, so it is said once
   function sayOnce(pid, line) {
@@ -22273,21 +22407,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     catch (e) { return null; }
     return on;
   }
-  // The profiles that had a starting purse, added to deleted-purse-marks.json.
-  function markPurses(paid) {
-    if (!paid.length) { return true; }
-    var spoils = g.__thornswoodSpoils;
-    if (!spoils || typeof spoils.purseGone !== 'function') { return false; }
-    return spoils.purseGone(paid);
-  }
   g.__thornswoodReleaseNow = function (profiles) {
     var finished = [];
     if (!fs || !path || !Array.isArray(profiles) || typeof mp === 'undefined' || !mp ||
         typeof mp.getActorsByProfileId !== 'function') { return finished; }
     var on = onlineNow();
     if (!on) { rlog('who is in the world could not be read, so no delete was let go this turn'); return finished; }
-    var spoils = g.__thornswoodSpoils;
-    var purseProperty = spoils && spoils.PURSE_PROPERTY;
     var seen = {};
     profiles.forEach(function (raw) {
       var pid = Number(raw);
@@ -22323,36 +22448,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
         if (out.length) { rlog('a deleted character, ' + part + ': ' + out.join(', ')); }
       });
-      if (!done.roster) {
-        var roster = g.__thornswoodRosterForget;
-        if (typeof roster === 'function' && roster(pid)) { done.roster = true; }
-        else { waiting.push('the roster'); }
-      }
-      if (!done.takes) {
-        var takes = g.__thornswoodTakeLimit;
-        if (takes && typeof takes.forget === 'function' && takes.forget(pid)) { done.takes = true; }
-        else { waiting.push('the take counts'); }
-      }
       if (waiting.length) { sayOnce(pid, 'a deleted character waits on ' + waiting.join(', ')); return; }
-      // Its purse mark, then the character itself, last: every part above
-      // reads the world as it is, the character still in it.
-      var paid = false;
-      if (purseProperty) {
-        actors.forEach(function (a) { try { if (mp.get(a, purseProperty)) { paid = true; } } catch (e) { /* no mark */ } });
-      }
-      if (!markPurses(paid ? [pid] : [])) { sayOnce(pid, 'a deleted character waits on its starting purse mark'); return; }
-      var gone = 0;
-      for (var i = 0; i < actors.length; i++) {
-        try {
-          mp.callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: mp.getDescFromId(actors[i]) }, []);
-          mp.destroyActor(actors[i]);
-          gone++;
-        } catch (e) {
-          sayOnce(pid, 'a deleted character could not be taken out of the world, so it waits');
-          return;
-        }
-      }
-      rlog('a deleted character is let go: ' + gone + ' character form(s) taken out of the world');
+      var why = charactersGo([pid], done);
+      if (why) { sayOnce(pid, 'a deleted character waits on ' + why); return; }
+      rlog('a deleted character is let go');
       delete liveDone[pid];
       delete liveSaid[pid];
       finished.push(pid);
@@ -22363,9 +22462,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   // Which parts are still waiting once every block has loaded: a block that
   // never got as far as asking is said here, not passed over.
   g.__thornswoodReleaseWaiting = function () {
+    g.__thornswoodReleaseList();
     if (!read()) { return []; }
     var left = PARTS.filter(function (p) { return !has(st.done, p); });
-    if (left.length) { rlog(left.join(', ') + ' did not let go at this start, so the list waits for the next one'); }
+    if (left.length) { rlog(left.join(', ') + ' did not let go at this start, so the list runs again on the next turn'); }
     return left;
   };
 })();
@@ -82578,6 +82678,9 @@ module.exports = {
   }
 
   function turn() {
+    // A list of deleted characters staff wrote while the server runs is let
+    // go on the turn after it lands (the release block, #9567).
+    if (typeof g.__thornswoodReleaseList === 'function') { g.__thornswoodReleaseList(); }
     if (state.asking) { return; }
     var ask = g.__thornswoodAskSite;
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }
