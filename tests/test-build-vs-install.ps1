@@ -186,7 +186,7 @@ try {
         $from = Join-Path $realRepo ('launcher\' + $f)
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination (Join-Path $fakeRepo 'launcher') }
     }
-    foreach ($n in 'client-build.json', 'skyrim-files.json', 'ui-gone.json', 'generated.json') {
+    foreach ($n in 'client-build.json', 'skyrim-files.json', 'ui-gone.json') {
         Copy-Item -LiteralPath (Join-Path $realRepo ('records\' + $n)) -Destination (Join-Path $fakeRepo 'records')
     }
     # The launcher's own project says the same of itself: Thornswood.exe, a
@@ -209,7 +209,6 @@ try {
     <EmbeddedResource Include="..\..\records\client-build.json"><LogicalName>client-build.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\skyrim-files.json"><LogicalName>skyrim-files.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\ui-gone.json"><LogicalName>ui-gone.json</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\..\records\generated.json"><LogicalName>generated.json</LogicalName></EmbeddedResource>
   </ItemGroup>
 </Project>
 '@

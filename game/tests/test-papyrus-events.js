@@ -566,10 +566,11 @@ yes('OnActivate is counted against every plugin that waits on it',
 // The server half, by the repository's record: nothing a mod or the game
 // attaches is in the server's storage, so nothing fires there.
 function server(pl) { return P[pl] ? P[pl].server : null; }
-yes('by the record, no plugin fires on the server: TestDead is not loaded, a quest only plugin is not on a reference',
+yes('by the record, no plugin fires on the server: TestDead is not loaded, nor is the script of a quest only plugin',
     R.plugins.every(function (p) { return p.server.status !== 'fires'; }) &&
     server('TestDead.esp').status === 'not loaded' && same(server('TestDead.esp').notLoaded, ['TS_Dead']) &&
-    server('TestStuck.esp').status === 'not on a reference' && server('TestRecords.esm').status === 'records only');
+    server('TestStuck.esp').status === 'not loaded' && same(server('TestStuck.esp').notLoaded, ['TS_Timer']) &&
+    server('TestRecords.esm').status === 'records only');
 yes('so a plugin dead on the machine fires nowhere, and a partial one is not called that',
     of('TestDead.esp', 'firesNowhere') === true && of('TestStuck.esp', 'firesNowhere') === true &&
     of('TestA.esp', 'firesNowhere') === false && of('TestRecords.esm', 'firesNowhere') === false);
@@ -601,16 +602,43 @@ yes('a loaded script on an activator that handles a sent event fires on the serv
     P2['TestDead.esp'].firesNowhere === false);
 yes('and the client half follows the record too: with OnActivate let through, TestDead works on the machine',
     P2['TestDead.esp'].status === 'works');
-yes('a loaded script on a quest never runs there: TS_Timer is not on a reference',
-    s2('TestStuck.esp').status === 'not on a reference');
+yes('a loaded script on a quest runs there on the events a quest is sent: TS_Timer on OnInit and OnUpdate',
+    s2('TestStuck.esp').status === 'fires' && same(s2('TestStuck.esp').fires, { TS_Timer: ['OnInit', 'OnUpdate'] }));
 yes('a loaded script that handles nothing the server sends is loaded, never sent: TS_Muted',
     s2('TestQuiet.esp').status === 'loaded, never sent' && same(s2('TestQuiet.esp').loadedNeverSent, ['TS_Muted']));
 yes('a script dropped by name is not loaded, though the storage holds it: TS_Shared, credited to TestA',
     (s2('TestA.esp').notLoaded || []).indexOf('TS_Shared') >= 0 && !('TS_Shared' in (s2('TestA.esp').fires || {})));
 yes('and one the storage does not hold is not loaded: TS_Added in TestB',
     s2('TestB.esp').status === 'not loaded' && (s2('TestB.esp').notLoaded || []).indexOf('TS_Added') >= 0);
-yes('an alias script in the storage still does not fire, and is counted as not on a reference',
-    !!s2('TestA.esp').fires && !('TS_AliasScript' in s2('TestA.esp').fires) && s2('TestA.esp').notOnAReference > 0);
+yes('an alias script in the storage that waits on nothing an alias is sent does not fire; stage fragments are not judged',
+    !!s2('TestA.esp').fires && !('TS_AliasScript' in s2('TestA.esp').fires) &&
+    (s2('TestA.esp').loadedNeverSent || []).indexOf('TS_AliasScript') >= 0 && s2('TestA.esp').notOnAReference > 0);
+
+// The same list with aliases sent OnPlayerLoadGame: the alias script fires.
+// And a list from before fork #282, which attached scripts to references only:
+// the quest's script is not on a reference there.
+function audit(name, edit) {
+  const rec = JSON.parse(JSON.stringify(other));
+  edit(rec);
+  const file = path.join(ROOT, name + '-record.json'), out = path.join(ROOT, name + '-out.json');
+  fs.writeFileSync(file, JSON.stringify(rec));
+  const r = py([AUDIT, '--data', DATA, '--plugins', PLUGINS, '--json', out, '--record', file]);
+  const P3 = {};
+  try { JSON.parse(fs.readFileSync(out, 'utf8')).plugins.forEach(function (p) { P3[p.plugin] = p; }); } catch (e) { return null; }
+  return r.status === 0 ? function (pl) { return P3[pl] ? P3[pl].server : {}; } : null;
+}
+const s3 = audit('alias-sent', function (r) {
+  r.server.objectSends.aliases = (r.server.objectSends.aliases || []).concat(['OnPlayerLoadGame']);
+});
+yes('an alias script fires on an event aliases are sent: TS_AliasScript on OnPlayerLoadGame',
+    !!s3 && same((s3('TestA.esp').fires || {}).TS_AliasScript, ['OnPlayerLoadGame']));
+const s4 = audit('references-only', function (r) {
+  r.server.attachesTo = 'references';
+  delete r.server.objectSends;
+  delete r.server.forwards;
+});
+yes('a list that attaches to references only leaves a loaded quest script not on a reference: TS_Timer',
+    !!s4 && s4('TestStuck.esp').status === 'not on a reference');
 const bad = path.join(ROOT, 'bad-record.json');
 fs.writeFileSync(bad, '{"client": {}}');
 const run3 = py([AUDIT, '--data', DATA, '--plugins', PLUGINS, '--record', bad]);

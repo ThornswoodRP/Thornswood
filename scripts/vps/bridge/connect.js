@@ -103,7 +103,11 @@
   standard input end and closes the WebSocket with a close frame, so the
   bridge ends the session at once. SIGHUP and SIGTERM to the first go on to
   the second, which says what it said before, and the first ends with the
-  second's exit code. Measured the same way, 14 sessions of 14 ended at the
+  second's exit code. They go on as a message over the channel between the
+  two, not as the signal (#9150): ssh's SIGHUP can reach the second only
+  after its session ended, and a signal then, with nothing left to take it,
+  ended the second by the signal, so a session that ended cleanly said 1.
+  A message then is not read and changes nothing. Measured the same way, 14 sessions of 14 ended at the
   bridge within 30 ms of ssh, and each ssh took 80 to 110 ms longer, the
   second process's start.
 */
@@ -111,16 +115,22 @@
 // loads nothing else, so the second starts as soon as it can.
 const CARRIER = '--carrier';
 if (!process.argv.includes(CARRIER)) {
-  const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true });
-  const pass = (sig) => { try { carrier.kill(sig); } catch (e) { /* it has ended */ } };
+  // On Windows a non-detached child can be killed along with the wrapper's
+  // process group before reading bytes already written into inherited stdin.
+  // Keep the carrier outside that group while still retaining all inherited
+  // pipes, the IPC channel, and the wrapper's normal wait for the child.
+  const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], {
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true,
+    detached: process.platform === 'win32',
+  });
+  // Once the second has ended its channel is gone and there is nothing to
+  // pass on to. The listeners stay, so a SIGHUP that comes then is taken
+  // here and does nothing; a listener keeps nothing running.
+  const pass = (sig) => { if (carrier.connected) carrier.send({ signal: sig }, () => { /* it has ended */ }); };
   process.on('SIGHUP', () => pass('SIGHUP'));
   process.on('SIGTERM', () => pass('SIGTERM'));
   carrier.on('error', (e) => { process.stderr.write('box bridge: could not start ' + __filename + ' again to carry the session: ' + e.message + '\n'); process.exitCode = 1; });
-  carrier.on('exit', (code) => {
-    process.exitCode = code === null ? 1 : code;
-    process.removeAllListeners('SIGHUP');
-    process.removeAllListeners('SIGTERM');
-  });
+  carrier.on('exit', (code) => { process.exitCode = code === null ? 1 : code; });
   return;
 }
 
@@ -303,6 +313,12 @@ timers.add(slowTimer);
 function endedEarly(sig) { die('ssh ended this (' + sig + ') before the WebSocket to ' + where.href + ' opened, ' + stage()); }
 process.on('SIGHUP', endedEarly);
 process.on('SIGTERM', endedEarly);
+// SIGHUP and SIGTERM from ssh come from the first process as a message
+// (see THE PROCESS SSH ENDS), and go to whatever listens for the signal now,
+// which after done is nothing.
+process.on('message', (m) => {
+  if (m && (m.signal === 'SIGHUP' || m.signal === 'SIGTERM')) process.emit(m.signal, m.signal);
+});
 
 // How long a session may hear nothing from the bridge before its WebSocket
 // is taken for gone: the bridge pings at least every 50 s while nothing

@@ -505,7 +505,7 @@ def main():
 
     # What each table means is written over its table() line in the gamemode.
     # Each site issued after the frozen set, to the code its key, mold and
-    # deed labels carry (#8931); claim_sites.py says why.
+    # deed labels carry and its name does not (#8931); claim_sites.py says why.
     codes = {site: s['code'] for site, s in sites.items() if s.get('code')}
     for name, value in (('BUILDING_BY_DOOR', by_door), ('BUILDING_NAME', names), ('WAY_OUT', way_out),
                         ('BUILDING_CODE', codes)):
