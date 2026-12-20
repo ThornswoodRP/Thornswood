@@ -83,7 +83,7 @@ Yes '1. the line under the folder says what is already installed, for every fold
     $setRoot.Contains('txtEarlier.Text = InstallPlace.SayEarlier(earlier, installRoot, out colour);'))
 $s = $window.IndexOf('void Start()')
 $start = if ($s -ge 0) { $window.Substring($s, [Math]::Min(2400, $window.Length - $s)) } else { '' }
-$ask = $start.IndexOf('Ask.YesNo(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true)')
+$ask = $start.IndexOf('await Ask.YesNoAsync(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true,')
 Yes '1. Install asks before a second install, with No the default' ($ask -ge 0)
 Yes '1. and No goes back to the earlier folder' ($ask -ge 0 -and $start.IndexOf('SetRoot(earlier);', $ask) -gt $ask)
 Yes '1. before anything else Install checks' ($ask -ge 0 -and $start.IndexOf('InstallPlace.Short(') -gt $ask -and $start.IndexOf('OtherDriveQuestion') -gt $ask)

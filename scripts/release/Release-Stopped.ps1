@@ -7,10 +7,14 @@
   RUN set:
 
       .\scripts\release\Release-Stopped.ps1 -Result failure -Jobs <names>
+      .\scripts\release\Release-Stopped.ps1 -Result failure -Build <error line> -Commit <sha>
       .\scripts\release\Release-Stopped.ps1 -Result success -Tag <tag>
 
   failure  the open "The Dev release stopped" issue gets a comment naming
            the run and the jobs that failed; with none open, one is opened.
+           With -Build it is the box's content build that failed, so no
+           release job ran at all: the comment names the commit, the
+           Deployment's error line and where the Deployment is.
   success  every open "The Dev release stopped" issue is closed, naming the
            tag that reached Dev, so nobody closes it by hand.
 
@@ -21,6 +25,14 @@
   fixes merged, and the only sign was the runs' own red marks, which nobody
   reads. People saw no Dev release and took it for a release nobody started.
   The issue is the sign on the board, where unclaimed work is picked up.
+
+  A FAILED CONTENT BUILD (#8395). From 01:29 to 10:00 UTC on 7 Dec every
+  Content Deployment failed ("not built: Build-Content ended with exit 1"),
+  so no release job ran and nothing failed in merge-release.yml, and this
+  said nothing for nine hours. A failed Content Deployment now starts the
+  same board job, which runs this with -Build: the build's failure is a
+  stopped release like any other, and the release the next build starts
+  closes it once it reaches Dev.
 
   The token is the workflow's own GITHUB_TOKEN (issues: write). Nothing here
   prints it. tests\test-release-stopped.ps1 runs this against a stand-in
@@ -33,7 +45,10 @@ param(
     # The names of the jobs that failed, one per line.
     [string]$Jobs = $env:FAILED_JOBS,
     # The build tag that reached Dev.
-    [string]$Tag = $env:TAG
+    [string]$Tag = $env:TAG,
+    # A failed content build: its Deployment's error line, and the commit.
+    [string]$Build = $env:BUILD_ERROR,
+    [string]$Commit = $env:BUILD_COMMIT
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,7 +95,7 @@ function Close-StoppedIssue([int]$Number, [string]$Why) {
 
 # What the job does. Returns one line saying what it did.
 function Update-StoppedIssue {
-    param([ValidateSet('failure', 'success')][string]$Result, [string]$Run, [string]$Jobs = '', [string]$Tag = '')
+    param([ValidateSet('failure', 'success')][string]$Result, [string]$Run, [string]$Jobs = '', [string]$Tag = '', [string]$Build = '', [string]$Commit = '')
     $open = @(Get-StoppedIssues)
     $said = @()
 
@@ -96,8 +111,14 @@ function Update-StoppedIssue {
 
     if ($Result -eq 'failure') {
         $names = @(($Jobs -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        $line = "A Merge release stopped before Dev got it: $Run"
-        if ($names.Count) { $line += "`n`nWhat failed: " + ($names -join '; ') + '. Each failed job names the harnesses that failed in its annotations.' }
+        $built = ([string]$Build).Trim()
+        if ($built) {
+            $of = $(if ($Commit) { " of $($Commit.Substring(0, [Math]::Min(10, $Commit.Length)))" } else { '' })
+            $line = "The box's content build$of failed, so no Merge release started: $Run`n`nIts error: $built"
+        } else {
+            $line = "A Merge release stopped before Dev got it: $Run"
+            if ($names.Count) { $line += "`n`nWhat failed: " + ($names -join '; ') + '. Each failed job names the harnesses that failed in its annotations.' }
+        }
         if ($open.Count) {
             [void](Invoke-StoppedApi 'POST' "issues/$($open[0].number)/comments" @{ body = $line })
             $said += "added to #$($open[0].number)"
@@ -121,5 +142,5 @@ if ($Result) {
     foreach ($n in 'GH_TOKEN', 'REPO', 'RUN') {
         if (-not [Environment]::GetEnvironmentVariable($n)) { throw "$n is not set. merge-release.yml sets it." }
     }
-    Write-Host (Update-StoppedIssue -Result $Result -Run $env:RUN -Jobs $Jobs -Tag $Tag)
+    Write-Host (Update-StoppedIssue -Result $Result -Run $env:RUN -Jobs $Jobs -Tag $Tag -Build $Build -Commit $Commit)
 }

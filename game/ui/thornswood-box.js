@@ -27,6 +27,11 @@
   var shown = false;
   var root = null;
   var showRecords = false;
+  var refreshTimer = null;
+  var filter = 'all';
+  var query = '';
+  var recordKind = 'all';
+  var openFare = null;
   var goldPending = null;
   var goldNotice = '';
   var goldSequence = 0;
@@ -77,14 +82,17 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:640px;max-width:calc(100vw - 48px);height:600px;',
+    '#' + ID + ' .panel{width:960px;max-width:calc(100vw - 48px);height:600px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
+    '  background:#16130f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
     '  outline:1px solid rgba(198,170,109,.14);outline-offset:-6px;box-shadow:0 24px 80px rgba(0,0,0,.7)}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
     '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
     '#' + ID + ' .body{overflow-y:auto;padding:6px 24px 18px;font-size:16px}',
+    '#' + ID + ' .columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}',
+    '#' + ID + ' .side{min-width:0}',
+    '#' + ID + ' .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}',
     '#' + ID + ' .foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 24px;',
     '  border-top:1px solid rgba(198,170,109,.22)}',
     '#' + ID + ' h3{margin:16px 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
@@ -158,7 +166,8 @@
     var out = '';
     if (d.said) { out += '<div class="said">' + esc(d.said) + '</div>'; }
 
-    out += '<h3>' + (officer ? 'In the box' : 'What you put in') + '</h3>';
+    out += '<div class="columns"><section class="side"><h3>' + (officer ? 'In the box' : 'Your drop box') + '</h3>';
+    out += '<div class="filters">'+[['all','All'],['gold','Gold'],['item','Items'],['for','For you']].map(function (f) { return '<button data-do="filter" data-n="'+f[0]+'" class="'+(filter===f[0]?'go':'')+'">'+f[1]+'</button>'; }).join('')+'</div><input type="search" id="'+ID+'-find" aria-label="Find an item" placeholder="Find an item" value="'+esc(query)+'">';
     var rows = d.rows || [];
     if (!rows.length) { out += '<div class="none">' + (officer ? 'Nothing in it.' : 'Nothing of yours.') + '</div>'; }
     if (!officer && d.mineGold) {
@@ -166,6 +175,8 @@
     }
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
+      if (filter === 'gold' && !r.gold || filter === 'item' && r.gold || filter === 'for' && !r.forYou) continue;
+      if (query && String(r.what).toLowerCase().indexOf(query.toLowerCase()) < 0) continue;
       out += '<div class="row" data-row-key="row:' + esc(r.n) + '"><span class="nm">' + rowLine(r, officer) + '</span><span class="tools">';
       if (r.count > 1) {
         out += '<input class="n" id="' + ID + '-take-' + esc(r.n) + '" aria-label="Count to take" placeholder="all">';
@@ -174,13 +185,15 @@
       out += '</span></div>';
     }
 
-    out += '<h3>Put in gold</h3>';
+    if (filter === 'all' || filter === 'for') (d.letters || []).forEach(function (letter) {
+      out += '<div class="row"><span class="nm">Sealed letter from '+esc(letter.from)+'</span><button data-do="letter" data-n="'+esc(letter.index)+'">Collect</button></div>';
+    });
+    out += '</section><section class="side"><h3>Your pack</h3><h3>Put in gold</h3>';
     out += '<div class="line"><input class="n" id="' + ID + '-gold" aria-label="Gold to put in" placeholder="gold">' +
       '<button class="go" data-do="gold"' + (goldPending ? ' disabled aria-busy="true"' : '') + '>' +
       (goldPending ? 'Putting in...' : 'Put in') + '</button></div>';
     if (goldNotice) { out += '<div class="note" role="status" aria-live="polite">' + esc(goldNotice) + '</div>'; }
-    out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold. Gold you put in pays what you owe ' +
-      'on your rent first. You may take your own back, and then the rent is owed again.</div>';
+    out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold.</div>';
 
     var pack = d.pack || [];
     out += '<h3>Leave something for somebody</h3>';
@@ -195,19 +208,34 @@
       out += '<div class="line"><select id="' + ID + '-slot" aria-label="Item to leave">' + opts + '</select>' +
         '<input class="n" id="' + ID + '-count" aria-label="Count to leave" placeholder="1">' +
         '<input class="who" id="' + ID + '-for" aria-label="Recipient" placeholder="who it is for"></div>';
-      out += '<div class="line"><button class="go" data-do="leave">Leave it</button></div>';
-      out += '<div class="note">For a delivery somebody was not here to take: it waits in the box, ' +
-        'and the hold\'s steward hands it out.</div>';
+      out += '<div class="line"><button class="go" data-do="leave">Leave it · 20 gold</button></div>';
     }
 
-    if (officer) {
+    out += '</section></div>';
+    if (d.steward) {
       out += '<h3>Records</h3>';
       out += '<div class="line"><button data-do="records">' + (showRecords ? 'Refresh the records' : 'Records') + '</button></div>';
       var recs = d.records;
       if (showRecords && recs) {
+        out += '<div class="filters">'+[['all','All'],['fare','Fares'],['rent','Rent'],['item','Items']].map(function (f) {return '<button data-do="recordfilter" data-n="'+f[0]+'" class="'+(recordKind===f[0]?'go':'')+'">'+f[1]+'</button>';}).join('')+'</div>';
         if (!recs.length) { out += '<div class="none">Nothing has gone in or out yet.</div>'; }
+        if (recordKind === 'all' || recordKind === 'fare') {
+          (d.fareGroups || []).forEach(function (group) {
+            var expanded = openFare === group.key;
+            out += '<div class="row" data-row-key="fare:' + esc(group.key) + '"><span class="nm">' + esc(group.driver) + ' · ' + esc(group.total) + ' gold</span><button data-do="faregroup" data-n="' + esc(group.key) + '" aria-expanded="' + expanded + '">' + (expanded ? 'Hide fares' : 'Show fares') + '</button></div>';
+            if (expanded) {
+              group.rows.forEach(function (fare) {
+                out += '<div class="row"><span class="nm">' + esc(when(fare.at)) + ' · ' + esc(fare.route) + '</span><span>' + esc(fare.count) + ' gold</span></div>';
+              });
+              if (!group.rows.length) out += '<div class="none">No recent fare entries.</div>';
+            }
+          });
+        }
         for (var k = 0; k < recs.length; k++) {
           var x = recs[k];
+          var kind = /fare/i.test(x.who+' '+x.by) ? 'fare' : /rent/i.test(x.act+' '+x.note) ? 'rent' : 'item';
+          if(recordKind!=='all' && kind!==recordKind) continue;
+          if (d.fareGroups && x.act === 'in' && x.by === 'Carriage and ferry fares') continue;
           // Rent handed to a steward in person (#3895) is a payment too, kept beside the box's own.
           var line = x.act === 'rent'
             ? esc(when(x.at)) + ': ' + esc(x.who) + ' was handed ' + esc(x.count) + ' gold of rent by ' + esc(x.by || 'somebody')
@@ -225,11 +253,16 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, d.hold || d.where || ''); } else { body.innerHTML = out; }
     var buttons = body.querySelectorAll('button[data-do]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onDo; }
+    var find=body.querySelector('#'+ID+'-find'); if(find) find.oninput=function(){query=this.value;draw();};
   }
 
   function onDo() {
     var verb = this.getAttribute('data-do');
     var n = this.getAttribute('data-n');
+    if (verb === 'filter') { filter=n; draw(); return; }
+    if (verb === 'recordfilter') { recordKind=n; draw(); return; }
+    if (verb === 'faregroup') { openFare = openFare === n ? null : n; draw(); return; }
+    if (verb === 'letter' && n) { net('/dropbox letter '+n); return; }
     if (verb === 'gold') {
       if (!shown || goldPending) { return; }
       var amount = field(ID + '-gold').replace(/[^0-9]/g, '');
@@ -278,12 +311,19 @@
     draw();
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
+    if (typeof window.setInterval === 'function' && !refreshTimer) {
+      refreshTimer = window.setInterval(function () {
+        if (shown && !goldPending) net('/dropbox refresh' + (showRecords ? ' records' : ''));
+      }, 4000);
+    }
   }
 
   function close() {
     if (!shown) { return; }
     shown = false;
     showRecords = false;
+    openFare = null;
+    if (refreshTimer !== null && typeof window.clearInterval === 'function') { window.clearInterval(refreshTimer); refreshTimer = null; }
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -291,6 +331,7 @@
   document.addEventListener('keydown', function (ev) {
     if (!shown) { return; }
     if (ev.key === 'Escape') { close(); }
+    if ((ev.key === 'q' || ev.key === 'Q') && data && data.steward && !(ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName))) { ev.preventDefault(); showRecords=true; net('/dropbox records'); }
     var target = ev.target;
     var button = target && target.getAttribute && target.getAttribute('data-do') === 'gold';
     var amount = target && target.id === ID + '-gold';
@@ -307,6 +348,9 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      // A periodic read can arrive after the player has closed or changed boxes.
+      if (d && d.refresh && (!shown || (d.open && data && d.hold !== data.hold))) return;
+      if (d && d.refresh && data && d.open && !d.said) d.said = data.said || '';
       // Only this gold action's receipt at its box answers its pending press.
       // A balance change, records refresh or an earlier receipt is unrelated.
       if (goldPending && d && d.goldRequest === goldPending.request &&

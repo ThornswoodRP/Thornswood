@@ -635,7 +635,7 @@ yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, 
     gone !== -1 && tick.indexOf('cuffsGone.wentOut(id)') > gone && tick.indexOf('cuffsGone.wentOut(id)') < firstSight);
   const officeAt = gm.indexOf('function officeHoldHere(');
   const office = officeAt < 0 ? '' : gm.slice(officeAt, gm.indexOf('\n  }\n', officeAt));
-  yes('taking a guard office on the Office page of K issues the pair, for the guard office only',
+  yes('taking a guard office on the Office tab of the Esc menu issues the pair, for the guard office only',
     /if \(office === 'guard' && cuffsOffice && cuffsOffice\.guardOffice\) \{/.test(office) && office.indexOf('cuffsOffice.guardOffice(actorId)') > office.indexOf('holdHere(office, hold, profileId, name)'));
   const takeAt = gm.indexOf('  function take(profileId, raw, now) {');
   const take = takeAt < 0 ? '' : gm.slice(takeAt, gm.indexOf('\n  }\n', takeAt));

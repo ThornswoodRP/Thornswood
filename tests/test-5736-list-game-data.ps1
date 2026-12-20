@@ -30,6 +30,14 @@
         it, a path out of meshes or with a backslash is refused, the gate's
         rule for -Models is the script's own pattern, and the verb reads
         the lister and bsa.py
+    L9  Records (#8415) runs List-Records.js --data {data} --plugins
+        {plugins} --edids with the patterns -Edids gives; -Edids goes with
+        Records only, Records needs it, anything but up to ten patterns of
+        letters, digits, _ and * is refused, and the gate's rule for -Edids
+        is the script's own pattern
+    L10 DwemerWreckage and NewSeams (#8415) run their measurement with the
+        server's plugins.txt and --pack, so the table comes back as text and
+        nothing is written on the box, and each measurement takes --plugins
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -68,8 +76,10 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
-        # ArmourMaterials reads the whole load order, so it takes the plugin list too (#4650).
-        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins}' } else { '--data {data}' }
+        # ArmourMaterials reads the whole load order, so it takes the plugin list
+        # too, and the crafting menu's config from the commit, which the run
+        # sends because the argument names it under {repo}/ (#4650).
+        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } else { '--data {data}' }
         Yes "L1 $name runs $tool with $want" ($r.Got -and $r.Got.script -ceq $tool -and
             (@($r.Got.arguments) -join ' ') -ceq $want)
         Yes "L1 $tool is in the repository" (Test-Path -LiteralPath (Join-Path $repo $tool))
@@ -79,6 +89,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     }
     $r = Run @('-Lister', 'KillMoveIdles', '-Server', 'dev')
     Yes 'L2 -Server dev reaches the runner' ($r.Got -and $r.Got.server -ceq 'dev')
+    Yes 'L1 the crafting menu config ArmourMaterials is pointed at is in the repository' (
+        Test-Path -LiteralPath (Join-Path $repo 'game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json'))
     $r = Run @('-Lister', 'KillMoveIdles') 3
     Yes 'L3 the lister''s exit code is the verb''s' ($r.Code -eq 3)
 
@@ -117,12 +129,49 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         Yes "L8 -Models $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
     }
 
+    $edids = 'DwarvenScrap*,MineOreIron01,RecipeIngotDwarven*'
+    $r = Run @('-Lister', 'Records', '-Edids', $edids)
+    Yes 'L9 Records runs scripts/dev/List-Records.js --data {data} --plugins {plugins} --edids <the patterns>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-Records.js' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --edids ' + $edids))
+    Yes 'L7 Records reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    Yes 'L9 scripts/dev/List-Records.js is in the repository and has --edids' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-Records.js') -Raw).Contains("'--edids'"))
+    $r = Run @('-Lister', 'Records')
+    Yes 'L9 Records without -Edids is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'ToolRecords', '-Edids', 'MineOre*')
+    Yes 'L9 -Edids with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    foreach ($bad in 'Mine.Ore', '../x', 'a b', 'C:/x', ((@('a') * 11) -join ',')) {
+        $r = Run @('-Lister', 'Records', '-Edids', $bad)
+        Yes "L9 -Edids $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
+    $edidRule = @((Get-Command $script).Parameters['Edids'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+
+    foreach ($pair in @(@('DwemerWreckage', 'scripts/dev/Measure-DwemerWreckage.js'), @('NewSeams', 'scripts/dev/Measure-NewSeams.js'))) {
+        $r = Run @('-Lister', $pair[0])
+        Yes "L10 $($pair[0]) runs $($pair[1]) --data {data} --plugins {plugins} --pack" ($r.Got -and
+            $r.Got.script -ceq $pair[1] -and (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins} --pack')
+        Yes "L7 $($pair[0]) reads the plugins as the server runs them (-AsTheServerRuns)" ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+        Yes "L10 $($pair[1]) is in the repository and takes --plugins" (
+            (Get-Content -LiteralPath (Join-Path $repo $pair[1]) -Raw).Contains("'--plugins'"))
+    }
+
+    # Which script each lister runs, read off what the stand-in was handed.
     $tracked = @(& git -C $repo ls-files -- game/data | ForEach-Object { "$_" })
+    $given = @{ CellRefs = @('-Near', $spot); ModelNodes = @('-Models', $models); Records = @('-Edids', $edids) }
     foreach ($name in @((Get-Command $script).Parameters['Lister'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })) {
-        $text = Get-Content -LiteralPath (Join-Path $repo "scripts/dev/List-$name.py") -Raw
+        $words = @('-Lister', $name) + @(if ($given.ContainsKey($name)) { $given[$name] })
+        $r = Run $words
+        $tool = if ($r.Got) { [string]$r.Got.script } else { "scripts/dev/List-$name.py" }
+        $text = Get-Content -LiteralPath (Join-Path $repo $tool) -Raw
         $opens = @([regex]::Matches($text, "'game',\s*'data',\s*'([^']+)'") | ForEach-Object { 'game/data/' + $_.Groups[1].Value })
+        # A measurement given the server's plugins.txt reads the load order
+        # from it; the catalogue (a content build table) is read only when it
+        # is given neither --plugins nor --order, which the verb never does.
+        if ((@($r.Got.arguments) -contains '--plugins') -and $tool -like 'scripts/dev/Measure-*') {
+            $opens = @($opens | Where-Object { $_ -ne 'game/data/npc-population.json' })
+        }
         $loose = @($opens | Where-Object { $tracked -notcontains $_ })
-        Yes "L6 List-$name.py opens no file of game/data that git does not hold$(if ($loose.Count) { ' (' + ($loose -join ', ') + ')' })" ($loose.Count -eq 0)
+        Yes "L6 $tool opens no file of game/data that git does not hold$(if ($loose.Count) { ' (' + ($loose -join ', ') + ')' })" ($loose.Count -eq 0)
     }
     $cellRefs = Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw
     Yes 'L6 List-CellRefs.py reads the load order the commit records' ($cellRefs.Contains("os.path.join(ROOT, 'records', 'load-order.json')") -and
@@ -135,6 +184,11 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L4 the verb runs this script' ($verbs.verbs.'List-GameData'.script -ceq 'scripts/mods/List-GameDataOnBox.ps1')
     $near = @((Get-Command $script).Parameters['Near'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L5 the gate''s rule for -Near is the script''s own pattern' ($near.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Near -ceq $near[0])
+    Yes 'L9 the gate''s rule for -Edids is the script''s own pattern' ($edidRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Edids -ceq $edidRule[0])
+    Yes 'L9 L10 the verb names the new listers among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-Records.js' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Measure-DwemerWreckage.js' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Measure-NewSeams.js')
     Yes 'L5 the verb names List-CellRefs.py and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellRefs.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Build-WoodworkingBenches.py')

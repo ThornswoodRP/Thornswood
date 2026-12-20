@@ -62,7 +62,7 @@ function setup(options={}) {
  assert.equal(s.store.read(data.sources[2].reference).crop,data.sources[2].base,'refused yield remains ripe');
  assert.equal(s.draw(3).ok,true);assert.equal(s.draw(4).ok,true);assert.equal(h.have(500,'64b2e:Skyrim.esm'),10);
  assert.equal(s.draw(5).ok,false);assert.equal(s.leave().ok,true);assert.equal(h.have(500,'64b2e:Skyrim.esm'),0);
- assert.equal(h.form(500).props.thornswoodQuests.cool.orchard,undefined);
+ assert.equal(h.form(500).props.thornswoodQuests.cool.orchard,h.clock.now+3600000);
 }
 for(const defect of ['source','claim','season','season-nan','missing-property','identity','add']) {
  const s=setup();s.take();s.ripe();

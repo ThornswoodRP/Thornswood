@@ -123,6 +123,9 @@ using System.Text;
 
 namespace Thornswood
 {
+    // Stands in for launcher\app\Swallow.cs's log, which ReplaceName's lock lines go to (#8512).
+    static class LauncherLog { public static void Line(string text) { } }
+
     static partial class AtomicRecordTest
     {
 __WRITERECORD__

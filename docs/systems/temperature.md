@@ -183,8 +183,10 @@ and `SkyrimStormSnow` are storms, and `SkyrimOvercastRain` and
 `SkyrimOvercastSnow` are not. Of the skies the season rolls, the
 storms are Cathedral's storm rain and its three storm snows, so about
 half of rain and over half of snow is a storm. The Body page on K says
-so when you are in one. The slowdown is on the person: a horse keeps
-its own pace, because nothing in the server sets a horse's speed yet.
+so when you are in one. The slowdown is on the person, and that covers
+all travel there is: nobody can ride a horse here (a press on a horse
+goes to the server, which answers it with nothing), so you cross a
+storm on foot.
 
 ## The season and the sky
 
@@ -235,6 +237,14 @@ not announced.
 A sky whose weather is still loading is not considered applied. Once
 that weather is available, the same shared sky is applied without a new
 roll. A sky already applied is left alone on unchanged frames.
+
+The sky stays the shared one through a door (#6487). Indoors keeps the
+sky of the climate you walked in from, and follows that climate's next
+roll while you are inside, so the door back out shows the sky the room
+had. A login loads with today's roll for where the character stands,
+not the sky they had when they logged out. The meter still reads no
+sky under a roof. A worldspace with its own sky (below) is the one
+place the shared sky is let go.
 
 The records are Cathedral Weathers, the mod already in the collection.
 Each record is already clear, cloudy, rain, or snow, which is what

@@ -102,7 +102,7 @@ namespace Thornswood
             // files are judged again once it has.
             if (OwnGame.Active && !stuck)
             {
-                try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the animation and body files", ex); }
+                try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the bodies", ex); }
             }
             try { WindowsFolders(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, Windows' Skyrim folders", ex); }
             if (pressed)
@@ -316,18 +316,18 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The behavior files and covered bodies Thornswood builds on this
-        /// computer from the collection's Pandora and BodySlide (GeneratedHere,
-        /// #3715): never built, or stale since the collection, the mod list or
-        /// the build list changed. Play builds them too; Fix builds them now.
+        /// A nude or unreadable body in Thornswood's own folder (GeneratedHere,
+        /// #405). The covered bodies come with the release, built on the
+        /// machine that ships (14 Dec 2026), so Fix puts the release's files
+        /// back from the installed package, as it does for lost files.
         /// </summary>
         static void Built(List<Issue> l)
         {
             string problem = GeneratedHere.Problem();
             if (problem == null) return;
             l.Add(Issue.Of(IssueKind.Generated, problem,
-                "Fix builds them now with the collection's Pandora and BodySlide, which takes a few minutes; Play does the same.",
-                "Fix said what stopped the build: put that right in Vortex, deploy, then press Scan.", false));
+                "Fix checks every file of this release against the installed launcher's package and puts back the ones that are missing or changed.",
+                "If the body is still there after Fix, a mod in Vortex deploys it: take that mod out of the Thornswood profile, deploy, then press Scan.", true));
         }
 
         /// <summary>
@@ -439,7 +439,7 @@ namespace Thornswood
                 // An older first setup could discard the recipe and other
                 // shipped files, so Scan had no MadeFromGame issue yet (#6457).
                 bool restored = false;
-                if (kinds.Contains(IssueKind.OursLost) && Updater.CanResync(cfg))
+                if ((kinds.Contains(IssueKind.OursLost) || kinds.Contains(IssueKind.Generated)) && Updater.CanResync(cfg))
                 {
                     try
                     {
@@ -458,12 +458,6 @@ namespace Thornswood
                 {
                     try { string made = MadeFromGame.Ensure(); if (!string.IsNullOrEmpty(made)) say(made); }
                     catch (Exception ex) { say("The files made from your game could not be written: " + Failure.Say("Upkeep.FixOnDisk, the files made from the game", ex)); }
-                }
-                if (kinds.Contains(IssueKind.Generated))
-                {
-                    try { string built = GeneratedHere.Ensure(say); if (!string.IsNullOrEmpty(built)) say(built); }
-                    catch (GeneratedStop ex) { say(Failure.Say("Upkeep.FixOnDisk, the generated files", ex)); }
-                    catch (Exception ex) { say("The animation and body files could not be built: " + Failure.Say("Upkeep.FixOnDisk, the animation and body files", ex)); }
                 }
                 if (kinds.Contains(IssueKind.ClientDeps))
                 {
