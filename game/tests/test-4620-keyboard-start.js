@@ -4,7 +4,7 @@ const makePage = require('../../tests/fixtures/panel-page.js');
 const source = fs.readFileSync(process.env.SELECT || path.join(__dirname, '../ui/thornswood-select.js'), 'utf8');
 let pass = 0, fail = 0;
 function yes(label, value, detail) { console.log((value ? 'PASS ' : 'FAIL ') + label); if (!value && detail) console.log(JSON.stringify(detail)); value ? pass++ : fail++; }
-function rig(preview) {
+function rig(preview, patch) {
   const p = makePage(); let now = 10000; const timers = [];
   class Clock extends Date { static now() { return now; } }
   p.win.Date = Clock;
@@ -14,6 +14,7 @@ function rig(preview) {
   p.win.skyrimPlatform.sendMessage = (...args) => p.messages.push(args);
   p.win.THORNSWOOD_SELECT = { slots: 2, characters: [{ profileId: 11, name: 'Aldis' }, { profileId: 22, name: 'Sera' }] };
   if (preview) { p.win.THORNSWOOD_SELECT.intro=false; p.win.THORNSWOOD_SELECT.front=true; p.win.THORNSWOOD_SELECT.characters[0].preview='one'; p.win.THORNSWOOD_SELECT.characters[1].preview='two'; }
+  if (patch) p.run('bridge', fs.readFileSync(path.join(__dirname, '../ui/thornswood-bridge.js'), 'utf8'));
   p.run('select', source);
   p.api = p.win.thornswoodSelect;
   p.node = selector => p.doc.querySelector('#ts-select ' + selector);
@@ -124,5 +125,29 @@ function rig(preview) {
   yes('a superseded preview reply cannot expose the first character',!p.doc.querySelector('#ts-select').classList.contains('preview-live'));
   p.key('Enter');
   yes('playing still requests a seat and cancels the local preview',p.messages.some(m=>m[0]==='thornswood'&&m[1]==='preview-close') && p.messages.some(m=>m[1]==='select:want 22'));
+}
+{
+  const p = rig(true, true);
+  p.api.keys(true);
+  const first = p.node('[data-row-key="slot-1-11"]');
+  const second = p.node('[data-row-key="slot-2-22"]');
+  p.key('ArrowDown');
+  yes('highlighting preserves the existing cards and selects the second card', first && second && p.node('[data-row-key="slot-1-11"]') === first && p.node('[data-row-key="slot-2-22"]') === second && second.classList.contains('at'));
+  p.key('Delete');
+  let field = p.node('.forgetname');
+  yes('delete confirmation belongs to the selected card', field && second.contains(field));
+  if (field) {
+    field.focus(); field.value = 'Se'; field.oninput.call(field);
+    p.api.previewState(22, 'ready');
+    yes('typing a confirmation updates its live button and retains the text', p.node('.danger').getAttribute('aria-disabled') === 'true' && field.value === 'Se');
+    field.value = 'Sera'; field.oninput.call(field);
+    yes('complete confirmation enables the matching live button', p.node('.danger').getAttribute('aria-disabled') === 'false');
+    p.node('.at .bin').onclick({ stopPropagation() {} });
+    yes('a fresh deletion prompt clears the previous confirmation', p.node('.forgetname') !== field && p.node('.forgetname').value === '' && p.node('.danger').getAttribute('aria-disabled') === 'true');
+    const keep = p.doc.querySelectorAll('#ts-select .btn2').find(n => n.textContent === 'Keep');
+    yes('the Keep control exists', !!keep);
+    if (keep) keep.onclick({ stopPropagation() {} });
+    yes('keeping a character closes confirmation and retains its original card', !p.node('.forgetname') && p.node('[data-row-key="slot-2-22"]') === second && !p.messages.some(m => m[1] === 'forget'));
+  }
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;
