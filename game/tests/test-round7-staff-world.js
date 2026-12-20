@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
-let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4;
+let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4,patrolRevision=2;
 const delivered=[],records=[],views=[],logs=[];let watch;
 const row=(key,kind,habitat)=>[key,'base','cell',[0,0,0],100,30,kind,habitat,1,4,'bucket'+key,0,'Species','Guild '+key];
 const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clearInterval:()=>{},log:s=>logs.push(s),
@@ -12,6 +12,7 @@ const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clear
   __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,setEpoch:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,outdoorShift:()=>-6,skyView:()=>[{climate:'RiftHoldLocation',kind:'rain',until:5000}],staffWeatherView:()=>({revision:weatherRevision,rows:[{climate:'RiftHoldLocation',name:'The Rift'}]}),staffWeather:(revision,climate,kind,minutes)=>{if(!save||revision!==weatherRevision||climate!=='RiftHoldLocation'||kind!=='rain'||minutes!==30)return false;weatherRevision++;return true;}},
   __thornswoodEconomy:{snapshot:()=>({days:{'2026-12-01':{rift:{bought:{x:2}}},'2026-12-02':{rift:{bought:{x:3}}}},names:{x:'Bread'}})},
   __thornswoodNpcMerchants:{ledgerStates:()=>[{reference:'one',state:{purse:45,stock:[],commissions:{private:123}}}],staffLedgerView:ref=>ref==='one'?{reference:ref,purse:45,revision:3,pending:true,stock:Array.from({length:102},(_,i)=>({desc:'form'+i,name:'Bread',count:2}))}:null},__thornswoodNpcPopulation:{staffSpawnCounts:()=>[{key:'bucketone',alive:1}],spawned:()=>[],staffNpcView:()=>({revision:npcRevision,kinds:[{kind:'enemy:nord'}],protected:[{reference:'one'}]}),staffNpcSave:(revision,key,value)=>{if(!save||revision!==npcRevision||key!=='enemy:nord')return false;npcRevision++;return true;}},__thornswoodNpcRuntime:{getStatus:()=>({loaded:1,controlled:1})},
+  __thornswoodPatrolSettings:{view:()=>({revision:patrolRevision}),change:(_p,_a,r,v)=>{if(r!==patrolRevision||v[0]!=='global')return false;patrolRevision++;return true;}},
   NPC_POPULATION_DATA:{keep:[row('one','trader','city'),row('two','enemy','dungeon')]},holdAt:()=> 'RiftHoldLocation'};
 vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodStaffWorld;
 function call(...args){api.command({proven:true},'/staffworld',['/staffworld',...args],101,11);}
@@ -37,5 +38,7 @@ admin=false;call('npcs','reset','4','enemy:nord');yes('ordinary staff cannot wri
 call('npcs','reset','4','enemy:nord');yes('authorized reset uses revision and staff audit',npcRevision===5&&records.at(-1)[0]==='worldnpcrules');
 call('economy','merchant','["one",100]');yes('detailed merchant view is bounded and reports actual revision and pending state',view().merchant.revision===3&&view().merchant.pending&&view().merchant.total===102&&view().merchant.stock.length===2);
 call('economy','merchant','["unknown",0]');yes('unknown merchant has no private ledger details',!view().merchant);
+call('patrols','view');yes('patrols view is authoritative',view().patrols.revision===2);
+admin=false;call('patrols','save','2','["global",{}]');yes('ordinary staff cannot change patrol settings',patrolRevision===2);admin=true;call('patrols','save','2','["global",{}]');yes('authorized patrol settings use revision and audit',patrolRevision===3&&records.at(-1)[0]==='patrolrules');
 allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
 console.log(count+' passed');

@@ -508,7 +508,7 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');}
+      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');}
       if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
@@ -2764,6 +2764,25 @@
         });
       }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
       ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
+
+    }else if(kind==='patrols'){
+      var data=d.patrols,patrolCard=el('div','card');wrap.appendChild(patrolCard);
+      if(!data||data.error){patrolCard.appendChild(el('p','desc',data&&data.error||'Patrol settings unavailable.'));}else{
+        field('Current war stage',data.stage||'Default',patrolCard);field('Roads permitted now',data.activeCap===null?'Unavailable':String(data.activeCap),patrolCard);field('Settings',data.revision===data.activeRevision?'In force':'Saved for next gamemode reload',patrolCard);
+        var canEdit=data.editable&&d.admin;
+        function send(change,title){confirmChoice(title||'Save patrol settings','Apply these settings on the next gamemode reload?',function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(change));});}
+        function number(parent,label,value,min,max){var row=el('label','row');row.appendChild(el('span','desc',label));var input=el('input');input.type='number';input.min=min;input.max=max;input.step='1';input.value=value;input.disabled=!canEdit;input.setAttribute('aria-label',label);row.appendChild(input);parent.appendChild(row);return input;}
+        function toggle(parent,label,val){var row=el('label','row');var input=el('input');input.type='checkbox';input.checked=val;input.disabled=!canEdit;input.setAttribute('aria-label',label);row.appendChild(input);row.appendChild(el('span','desc',label));parent.appendChild(row);return input;}
+        var on=toggle(patrolCard,'Patrols out',data.on),most=number(patrolCard,'Roads at once, at most',data.most,0,10),back=number(patrolCard,'Back after dying',data.returnMinutes,1,1440),leash=number(patrolCard,'Strays from its point',data.leash,256,8192),tier=number(patrolCard,'Fights at tier',data.tier===null?'':data.tier,0,5),stageCaps={};
+        patrolCard.appendChild(el('div','name','By war stage'));
+        (data.stages||[]).forEach(function(s){stageCaps[s.id]=number(patrolCard,s.name+' road cap',Object.prototype.hasOwnProperty.call(data.stageMost,s.id)?data.stageMost[s.id]:'',0,10);});
+        if(canEdit){var save=el('button','tsbtn primary','Save patrol limits');save.onclick=function(){var caps={};Object.keys(stageCaps).forEach(k=>{if(stageCaps[k].value!=='')caps[k]=Number(stageCaps[k].value);});send(['global',{on:on.checked,most:Number(most.value),returnMinutes:Number(back.value),leash:Number(leash.value),tier:tier.value===''?null:Number(tier.value),stageMost:caps}]);};patrolCard.appendChild(save);}
+        (data.roads||[]).forEach(function(r){var entry=el('div','card');wrap.appendChild(entry);entry.appendChild(el('div','name',r.name+' · '+r.id));field('Points',String(r.points),entry);field('Members alive',r.members===null?'Unavailable':String(r.members),entry);field('Out now',r.active?'Permitted':'No',entry);var enabled=toggle(entry,'Enable '+r.name,r.on),back=number(entry,r.name+' return time',r.returnMinutes,1,1440),reach=number(entry,r.name+' leash',r.leash,256,8192);if(canEdit){var save=el('button','tsbtn','Save road');save.onclick=function(){send(['road',r.id,{on:enabled.checked,returnMinutes:Number(back.value),leash:Number(reach.value)}],r.name);};entry.appendChild(save);if(r.points<4){var add=el('button','tsbtn','Add point where I stand');add.onclick=function(){send(['point',r.id],r.name+' point');};entry.appendChild(add);}}});
+        if(canEdit){var create=el('div','card');wrap.appendChild(create);create.appendChild(el('div','name','Add a road'));
+          if(!data.draft){var roadId=el('input');roadId.placeholder='Road id';roadId.setAttribute('aria-label','New road ID');create.appendChild(roadId);var roadName=el('input');roadName.placeholder='Road name';roadName.setAttribute('aria-label','New road name');create.appendChild(roadName);var begin=el('button','tsbtn','Start road where I stand');begin.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draft',roadId.value.trim(),roadName.value.trim()]));};create.appendChild(begin);}
+          else{field(data.draft.name,String(data.draft.points)+' draft points',create);if(data.draft.points<4){var add=el('button','tsbtn','Add point where I stand');add.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draftpoint']));};create.appendChild(add);}if(data.draft.points>=2){var save=el('button','tsbtn','Save draft road');save.onclick=function(){send(['draftsave'],'Save new road');};create.appendChild(save);}var cancel=el('button','tsbtn','Cancel draft');cancel.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draftcancel']));};create.appendChild(cancel);}
+        }
+      }
     }else if(kind==='npcs'){
       var npc=d.npcs,rows=el('div','card');wrap.appendChild(rows);
       var drafts=typed['staff-npcs']||(typed['staff-npcs']={});
