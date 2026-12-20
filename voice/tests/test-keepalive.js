@@ -215,11 +215,11 @@ async function open(pid) {
       const at = head.indexOf('\r\n\r\n');
       if (at < 0) { return; }
       s.removeListener('data', onData);
-      clearTimeout(late); resolve({ sock: s, head: head.slice(0, at) });
+      resolve({ sock: s, head: head.slice(0, at) });
     };
     s.on('data', onData);
     s.on('error', reject);
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 

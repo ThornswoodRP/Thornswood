@@ -261,11 +261,11 @@ function openRaw(pid) {
       s.removeListener('data', onData);
       s.pause();
       s.rest = head.slice(at + 4);
-      clearTimeout(late); resolve(s);
+      resolve(s);
     };
     s.on('data', onData);
     s.on('error', () => { });
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 /* A masked text frame, the way a browser sends one. */
