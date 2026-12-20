@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Beside CommonWritingChair*,200'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
 
@@ -26,7 +27,12 @@
   within a reach of a spot, with whether it starts disabled, the enable
   parent it follows and whether the game server keeps it. -Near is
   <world hex id>:<plugin>,<x>,<y>,<reach>, the spot a tester's report gives,
-  and CellRefs is the only lister that takes it.
+  and CellRefs is the only lister that takes it. Or List-CellRefs.py
+  --beside (#4672): every placed reference, indoors or out, of the bases an
+  editor id pattern names, with what stands within a reach of each and where
+  it stands in that reference's own frame. -Beside is <pattern>,<reach>, the
+  pattern written as -Edids' are, and CellRefs takes -Near or -Beside, one
+  of them.
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
   light in up to four models (.nif), where each sits in the model and the
@@ -79,6 +85,10 @@ param(
     [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
     [string]$Near = '',
 
+    # CellRefs only: <editor id pattern>,<reach>, * for any run of letters.
+    [ValidatePattern('^[A-Za-z0-9_*]{1,64},[0-9]{1,5}$')]
+    [string]$Beside = '',
+
     # ModelNodes only: up to four model paths under meshes, / between folders.
     [ValidatePattern('^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif){0,3}$')]
     [string]$Models = '',
@@ -110,15 +120,16 @@ $Listers = @{
                           '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
-    'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
+    'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}',
+                        $(if ($Beside) { '--beside' } else { '--near' }), $(if ($Beside) { $Beside } else { $Near }))
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
-if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
-    Write-Host 'STOP. -Near goes with -Lister CellRefs, and CellRefs needs it. Nothing was run.'
+if (($Lister -ceq 'CellRefs') -ne ([bool]$Near -xor [bool]$Beside) -or ($Near -and $Beside)) {
+    Write-Host 'STOP. -Near or -Beside goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
     exit 1
 }
 if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {

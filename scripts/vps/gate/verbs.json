@@ -1196,6 +1196,7 @@
       "params": {
         "Lister": "^(ArmourMaterials|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|NewSeams|Records|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Beside": "^[A-Za-z0-9_*]{1,64},[0-9]{1,5}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Edids": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
         "Server": "^(dev|main)$"
