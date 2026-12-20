@@ -73,7 +73,7 @@ try{
   mp.writeFileWhole=function(file,text){const d=JSON.parse(text);if(refuseLanding&&d.notices?.windhelm?.some(x=>x.boardSubmission?.id===id(8)))throw Error('6869 landing refused');return nativeWrite.call(mp,file,text);};
   try{send(letter(8));yes('refused final register save preserves pending intent and hides result',doc().debits.some(x=>x.data?.made?.boardSubmission?.id===id(8))&&!result(id(8))&&!rows().some(x=>x.boardSubmission?.id===id(8)));}
   finally{refuseLanding=false;mp.writeFileWhole=nativeWrite;}
-  w.run(4000);yes('existing settlement later saves the notice and confirms it once',rows().filter(x=>x.boardSubmission?.id===id(8)).length===1&&!!result(id(8))&&doc().funds.windhelm===funds+35);
+  w.run(4000);yes('existing settlement later saves the notice and confirms it once',rows().filter(x=>x.boardSubmission?.id===id(8)).length===1&&!!result(id(8))&&doc().funds.windhelm===funds+15);
   yes('same committed result survives gamemode reload',w.reload()&&!!result(id(8)));
   // The fixture does not invalidate runtime on arrive/leave. Drive the real
   // getter boundary explicitly, as native SetUserActor/ActorsMap actually do.

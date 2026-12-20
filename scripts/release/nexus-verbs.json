@@ -195,12 +195,15 @@
     "Read-NexusFile": {
       "script": "scripts/release/Read-NexusFile.ps1",
       "reads": [
+        "scripts/dev/List-ModelNodes.py",
+        "scripts/dev/List-RigBones.py",
         "scripts/dev/bsa.py",
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/PluginRuleLoops.ps1",
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
@@ -224,10 +227,12 @@
       ],
       "timeoutMinutes": 20,
       "fixed": ["-NoPause"],
+      "lists": ["Rigs"],
       "params": {
         "Mod": "^[0-9]{1,9}$",
         "FileId": "^[0-9]{1,12}$",
-        "Game": "^[a-z0-9]{1,40}$"
+        "Game": "^[a-z0-9]{1,40}$",
+        "Rigs": "text"
       }
     }
   }

@@ -188,8 +188,24 @@ function Get-ThornswoodGameSequence([string[]]$Wanted, [string[]]$Ccc, [hashtabl
   plugin the kept order puts in front of them, so their light index would
   not be the server's), and LightKept (false when there was no light order
   to keep and this one was taken from the list).
+
+    $Insert   Skyrim.ccc plugins a keep-the-world move puts in where the
+              game loads them (docs\LOAD-ORDER-MOVE.md), empty for none
+
+  A KEEP-THE-WORLD MOVE. The saves keep every form by its plugin's name
+  (#6237, #6245), so a plugin the game loads ahead of plugins the world
+  already holds no longer has to go on the end. A new plugin that $Insert
+  names and Skyrim.ccc lists goes where the game puts it: a full one after
+  the five masters and any kept Skyrim.ccc plugin that file lists before it,
+  a light one among the kept light plugins the same way (_ResourcePack.esl
+  is Skyrim.ccc's last line). It is in InsertedFull or InsertedLight, never
+  in NewFullMasters or LightOutOfPlace. Moved lists every kept plugin whose
+  index this changes ({ Name, Light, From, To }), which is what the saves
+  and the clients have to follow. One $Insert names that Skyrim.ccc does not
+  list goes on the end as before, and is refused as before when it is a
+  master.
 #>
-function Get-ThornswoodServerOrder([string[]]$Wanted, [string[]]$Ccc, [hashtable]$Info, [string[]]$Prior) {
+function Get-ThornswoodServerOrder([string[]]$Wanted, [string[]]$Ccc, [hashtable]$Info, [string[]]$Prior, [string[]]$Insert = @()) {
     $game = Get-ThornswoodGameSequence $Wanted $Ccc $Info
     $isLight = @{}
     foreach ($n in $game) { $isLight[$n.ToLowerInvariant()] = [bool]$Info[$n].Light }
@@ -214,11 +230,38 @@ function Get-ThornswoodServerOrder([string[]]$Wanted, [string[]]$Ccc, [hashtable
         if ($isLight[$k]) { [void]$priorLight.Add($byLower[$k]) } else { [void]$priorFull.Add($byLower[$k]) }
     }
 
+    # A keep-the-world move's plugins (see above): named in $Insert and
+    # listed in Skyrim.ccc, each with its line in that file.
+    $cccRank = @{}
+    $line = 0
+    foreach ($c in @($Ccc)) { $t = "$c".Trim(); if ($t.Length -and -not $cccRank.ContainsKey($t.ToLowerInvariant())) { $cccRank[$t.ToLowerInvariant()] = $line }; $line++ }
+    $insertSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($n in @($Insert)) { $t = "$n".Trim(); if ($t.Length -and $cccRank.ContainsKey($t.ToLowerInvariant())) { [void]$insertSet.Add($t) } }
+    $baseSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($m in $script:ThornswoodBaseMasters) { [void]$baseSet.Add($m) }
+    # Where the game puts $Name in $List: after every entry ahead of it, the
+    # five masters and the Skyrim.ccc plugins that file lists first.
+    $placeOf = {
+        param($List, [string]$Name)
+        $mine = $cccRank[$Name.ToLowerInvariant()]
+        $i = 0
+        while ($i -lt $List.Count) {
+            $k = ([string]$List[$i]).ToLowerInvariant()
+            if ($baseSet.Contains($k) -or ($cccRank.ContainsKey($k) -and $cccRank[$k] -lt $mine)) { $i++ } else { break }
+        }
+        return $i
+    }
+
     $full = New-Object Collections.Generic.List[string]
     $addedFull = New-Object Collections.Generic.List[string]
+    $insertedFull = New-Object Collections.Generic.List[string]
     if ($priorFull.Count) {
         foreach ($n in $priorFull) { [void]$full.Add($n) }
-        foreach ($n in $gameFull) { if (-not $placed.ContainsKey($n.ToLowerInvariant())) { [void]$full.Add($n); [void]$addedFull.Add($n) } }
+        foreach ($n in $gameFull) {
+            if ($placed.ContainsKey($n.ToLowerInvariant())) { continue }
+            if ($insertSet.Contains($n)) { $full.Insert((& $placeOf $full $n), $n); [void]$insertedFull.Add($n) }
+            else { [void]$full.Add($n); [void]$addedFull.Add($n) }
+        }
     } else {
         foreach ($n in $gameFull) { [void]$full.Add($n) }
     }
@@ -227,13 +270,32 @@ function Get-ThornswoodServerOrder([string[]]$Wanted, [string[]]$Ccc, [hashtable
 
     $light = New-Object Collections.Generic.List[string]
     $addedLight = New-Object Collections.Generic.List[string]
+    $insertedLight = New-Object Collections.Generic.List[string]
     $kept = $priorLight.Count -gt 0
     if ($kept) {
         foreach ($n in $priorLight) { [void]$light.Add($n) }
-        foreach ($n in $gameLight) { if (-not $placed.ContainsKey($n.ToLowerInvariant())) { [void]$light.Add($n); [void]$addedLight.Add($n) } }
+        foreach ($n in $gameLight) {
+            if ($placed.ContainsKey($n.ToLowerInvariant())) { continue }
+            if ($insertSet.Contains($n)) { $light.Insert((& $placeOf $light $n), $n); [void]$insertedLight.Add($n) }
+            else { [void]$light.Add($n); [void]$addedLight.Add($n) }
+        }
     } else {
         foreach ($n in $gameLight) { [void]$light.Add($n) }
     }
+
+    # Every kept plugin whose index the move changes, each kind on its own.
+    $moved = New-Object Collections.Generic.List[object]
+    $addMoves = {
+        param($Was, $NowList, [bool]$IsLight)
+        $now = @{}
+        for ($i = 0; $i -lt $NowList.Count; $i++) { $now[([string]$NowList[$i]).ToLowerInvariant()] = $i }
+        for ($i = 0; $i -lt $Was.Count; $i++) {
+            $to = $now[([string]$Was[$i]).ToLowerInvariant()]
+            if ($null -ne $to -and $to -ne $i) { [void]$moved.Add([pscustomobject]@{ Name = [string]$Was[$i]; Light = $IsLight; From = $i; To = $to }) }
+        }
+    }
+    & $addMoves $priorFull $full $false
+    & $addMoves $priorLight $light $true
 
     # The game's own rule over the kept light order: the Skyrim.ccc ones
     # first, then the ones it loads as masters (an .esl always), then the
@@ -269,6 +331,9 @@ function Get-ThornswoodServerOrder([string[]]$Wanted, [string[]]$Ccc, [hashtable
         NewFullMasters = [string[]]$newFullMasters
         LightOutOfPlace = [string[]]$outOfPlace.ToArray()
         LightKept = $kept
+        InsertedFull = [string[]]$insertedFull.ToArray()
+        InsertedLight = [string[]]$insertedLight.ToArray()
+        Moved = [object[]]$moved.ToArray()
     }
 }
 

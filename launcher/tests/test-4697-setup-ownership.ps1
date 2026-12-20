@@ -54,6 +54,9 @@ namespace Thornswood {
         // InstallSteps.Links counts a file's names; these fixtures make no hard links.
         static int Links(string path) => 1;
         static Exception Die(string text) => new InvalidOperationException(text);
+        // The copy asks for a Stop before each file (#5272); nobody presses it here.
+        const string CopyStep = "Installing the mods";
+        static void StopIfAsked(string step) { }
         static int WritesUntilFailure;
         static void BeforeOwnershipWrite() {
             if (WritesUntilFailure > 0 && --WritesUntilFailure == 0) throw new IOException("fixture: second ownership write failed");

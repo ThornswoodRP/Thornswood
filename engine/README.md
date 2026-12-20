@@ -287,9 +287,13 @@ recorded.
 A change to the engine goes like this:
 
 1. A branch in the fork, from the head of `thornswood/engine-changes`, in a
-   worktree of the fork, and a pull request in the fork, merged with a merge
-   commit. A merge commit has the same files as the branch it merges, so a
-   build of the branch's last commit is a build of the head.
+   worktree of the fork, and a pull request in the fork with auto-merge on
+   from when it opens. It lands through the branch's merge queue (#8224),
+   which makes the merge commit the branch will get, runs the fork's
+   required checks on it (the engine build among them) and moves the branch
+   to exactly that commit once they pass. A merge commit has the same files
+   as the branch it merges, so a build of the branch's last commit is a
+   build of the head.
 2. The fork builds the merge itself: every push to `thornswood/engine-changes`
    builds the engine on GitHub's runner and keeps it as
    `thornswood-engine-<commit>` for 90 days. Wait for that build to be green.
@@ -407,10 +411,13 @@ choice:
   servers", "Where the source is") and `site\data\site\credits.md` sit
   between `<!-- engine-pin:<name> -->` and `<!-- /engine-pin:<name> -->` lines.
   `Write-EnginePinText.ps1` writes them from the records; never edit inside
-  one. Which engine main runs is read from "On our servers" and kept by a pin
-  move; after a main Ship that carried a new engine,
-  `pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <that commit>`
-  says so.
+  one. Which engine Main runs is read from GitHub (#6464): the newest
+  Deployment to Main that ended in success and `records\server-build.json`
+  at its commit (`EnginePin.ps1`, `Get-EngineMainRuns`). Every pin writes
+  "On our servers" and "Where the source is" from it, and promote-main.yml
+  starts a look once Main runs a new Release, so when the pin needs nothing
+  and the page names another engine, engine-pin/next carries the fix
+  (`Update-EngineNotice.ps1`) in a pull request of its own. Nobody types it.
 - A fork pull request that works on a Thornswood issue names it as
   `Thornswood #N` (or `ThornswoodRP/Thornswood#N`) in its title or body, and
   says for each issue it names which of three it is (#8339): its Test task as
@@ -581,10 +588,8 @@ the fork's build of the commit again in the fork, then `engine.yml` for it,
 and a pull request with the records it hands back. `tests\test-3047-ci-engine-build.ps1` holds
 all of it, and `tests\test-3399-engine-records.ps1` the records' way back.
 
-On the VPS the fallback needs yarn, for the fork build's server packages:
-`.\scripts\vps\Remote.ps1 -File .\scripts\vps\Bootstrap-VPS.ps1 -Arguments '-IncludeEngineTools -SkipFirewall'`
-puts it there, with the C++ half of the Build Tools and CMake, which the box
-no longer uses (#3014). `tests\test-459-engine-workflow.ps1` holds the
+There is no fallback to the VPS: nothing on the box builds the engine, and
+Bootstrap-VPS.ps1 puts no C++ compiler, CMake or yarn there (#8517). `tests\test-459-engine-workflow.ps1` holds the
 workflow's shape and the build scripts' part in building the engine, and
 `tests\test-459-fork-build.ps1` which fork build is taken, what it is held
 to, and the records' `-BuiltBy`.

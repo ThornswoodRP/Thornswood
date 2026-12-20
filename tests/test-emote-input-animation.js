@@ -127,4 +127,20 @@ jumped.hook.send(0x14,'JumpStandingStart',true);
 jumped.elapse(3501);jumped.emit('update');
 assert.equal(jumped.sent.slice(before).filter(event=>event==='IdleForceDefaultState').length,0,'a meal another event ended gets no timed exit');
 assert.equal(jumped.hook.errors.length,0,'the hook script never threw');
+// The bard: playing an instrument shows the bard until something else takes
+// or moves the body. The hook script counts those on the game thread, after
+// the instrument's own event, and update clears the bard on the next frame.
+const bard=fixture();
+const bardShown=()=>bard.labels.filter(s=>s.includes('.bard(')).map(s=>s.includes('.bard(true)'));
+bard.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+bard.emit('browserMessage',{arguments:['thornswood-emote','__play Lute']});
+for(let i=0;i<4;i++)bard.emit('update');
+assert.deepEqual(bardShown(),[true],'a lute played shows the bard');
+bard.hook.send(0x14,'SoundPlay',true);bard.hook.send(0x14,'JumpStandingStart',false);
+bard.emit('update');
+assert.deepEqual(bardShown(),[true],'an event that is no body move, or one the graph refused, leaves the bard');
+bard.hook.send(0x14,'JumpStandingStart',true);
+bard.emit('update');
+assert.deepEqual(bardShown(),[true,false],'a jump ends the bard');
+assert.equal(bard.hook.errors.length,0,'the bard count never threw');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

@@ -21,7 +21,7 @@
 // What this file sends, and who reads it (#4547):
 //   animation  The event, through that hook. The engine keeps it as the
 //              character's lastAnimEvent, and the gamemode reads some of the
-//              wheel's by name: the bard emotes Lute, Flute, Drum and Sing
+//              wheel's by name: the bard emotes Lute, Flute, Drum, Horn and Sing
 //              (needs.ts, BARD_PLAYS) and Sit (property.ts, GROUND_SIT).
 //              Renaming one of those events is a server change too; the note
 //              above EMOTES says what each is for.
@@ -83,30 +83,45 @@ const T = (globalThis.Thornswood = globalThis.Thornswood || {});
 const INI = 'Data/SKSE/Plugins/Thornswood.ini';
 
 function readIni(path) {
-  const out = {};
   try {
-    const fs = require('fs');
-    const text = fs.readFileSync(path, 'utf8');
-    for (const line of text.split(/\r?\n/)) {
-      const t = line.trim();
-      if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') { continue; }
-      const at = t.indexOf('=');
-      if (at < 0) { continue; }
-      out[t.slice(0, at).trim().toLowerCase()] = t.slice(at + 1).trim();
-    }
+    return require('fs').readFileSync(path, 'utf8');
   } catch (e) {
     // no file, or unreadable. the defaults below stand.
+    return '';
   }
-  return out;
 }
 
 let ini = readIni(INI);
 
-function key(name, fallback) {
-  const raw = ini[name.toLowerCase()];
-  const n = raw === undefined ? NaN : parseInt(raw, 10);
-  return isNaN(n) ? fallback : n;
+/*
+  A whole number out of Thornswood.ini, read the one way every reader of the
+  file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+  thornswood-emotes.js and thornswood-mark.js carry this function word for
+  word, IniNumber in launcher\app\Keys.cs is the same rule, and
+  tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+  The line is the first one outside a ; or # comment whose name is key, A to
+  Z in any case, which is the line the Settings panel rewrites (iniWith in
+  the front). Its value is a whole number, a minus sign and up to nine
+  digits, with or without a ; or # comment after it. A line that does not
+  read that way, or no line, gives the fallback. 0 and -1 are kept as
+  written: no key has either code, so a key set to one is not bound.
+*/
+function iniNumber(text, key, fallback) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+  const name = low(String(key));
+  for (let n = 0; n < lines.length; n++) {
+    const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+    if (t[0] === ';' || t[0] === '#') { continue; }
+    const at = t.indexOf('=');
+    if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+    const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+    return m ? Number(m[1]) : fallback;
+  }
+  return fallback;
 }
+
+function key(name, fallback) { return iniNumber(ini, name, fallback); }
 
 let OPEN_KEY  = key('WheelKey', 34);   // G, the template's since 13 Sep
 let PAGE_KEY  = key('PageKey', 15);    // Tab, while the wheel is open
@@ -134,7 +149,7 @@ const STOP = 'IdleForceDefaultState';
 /*
  * One list, not categories.
  *
- * The wheel's middle is eight quick slots. Click a slot, or press 1 to 8
+ * The wheel has sixteen quick slots. Click a slot, or press 1 to 8 or Shift and a number
  * while the wheel is open. The full list sits on the right of the wheel, with
  * a search, in alphabetical order. Tab moves to that search.
  *
@@ -149,7 +164,7 @@ const STOP = 'IdleForceDefaultState';
  * the list is ours; the string in `event` is the game's. Chop wood, Drink, Eat, Hoe and Drink
  * potion are the animation only. They do not perform the class verb.
  *
- * Lute, Flute, Drum and Sing are the bard (#1631). The server reads the last
+ * Lute, Flute, Drum, Horn and Sing are the bard (#1631). The server reads the last
  * animation it was sent for this character, and the instrument in the pack,
  * and counts somebody playing one of them as a bard for the people resting
  * in the same place: the needs block's BARD_PLAYS. Skyrim has no singing
@@ -228,9 +243,9 @@ const EMOTES = [
   { name: 'Write', event: 'IdleWriteTableStandingEnter' },
 ];
 
-const SLOT_COUNT = 8;
+const SLOT_COUNT = 16;
 const SLOT_FILE = 'Data/Platform/thornswood-emote-slots.json';
-const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink'];
+const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink', 'Sit', 'Salute', 'Cheer', 'Kneel', 'Read', 'Eat', 'Sing', 'Applaud'];
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
  * getFormFromFile so it does not depend on a load order position. */
@@ -254,7 +269,7 @@ function readSlots() {
     const raw = fsm ? fsm.readFileSync(SLOT_FILE, 'utf8') : '';
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && Array.isArray(parsed)) {
-      for (let i = 0; i < SLOT_COUNT; i++) {
+      for (let i = 0; i < Math.min(SLOT_COUNT, parsed.length); i++) {
         const item = emoteByName(parsed[i]);
         out[i] = item ? item.name : '';
       }
@@ -561,6 +576,16 @@ let permitId = 0;
 let inFlight = null;
 let consumeUntil = 0;
 let consumeActivity = 0;
+let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0, bardStopsAt = 0;
+const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
+function showBard(next, stopsAt) {
+  if (bardEvent === next) return;
+  bardEvent = next;
+  bardStopsAt = stopsAt || 0;
+  bardPosition = null;
+  bardCheckAt = 0;
+  bardDirty = true;
+}
 
 function clearPermit() {
   sp.hooksStorage.erase('tw.emotePermit');
@@ -575,6 +600,7 @@ function readAnswer() {
   sp.hooksStorage.erase('tw.emoteAnswer');
   inFlight.accepted = parts[1] === '1';
   inFlight.activity = Number(parts[2]) || 0;
+  inFlight.bardStops = Number(parts[3]) || 0;
 }
 
 function play(event, name, consumed) {
@@ -612,6 +638,7 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      showBard(bardNames.has(inFlight.name) ? inFlight.event : '', inFlight.bardStops);
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') {
         consumeUntil = Date.now() + 3500;
         consumeActivity = inFlight.activity;
@@ -659,6 +686,7 @@ function drain() {
 
   if (!request.resetDone) {
     try {
+      showBard('');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -715,6 +743,9 @@ const EMOTE_HOOK = [
   'var emoteEvent = ' + JSON.stringify(emoteEvent) + ';',
   'var gameplayEvent = ' + JSON.stringify(gameplayEvent) + ';',
   'var TAKES_THE_BODY = /^(idle|attack|jump|sprint|block|ragdoll)/i;',
+  // Ends a bard's playing: anything that takes the body, or moves it, other
+  // than the bard emote's own event played again.
+  'var ENDS_THE_BARD = /^(idle|attack|jump|sprint|block|ragdoll|move|walk|run)/i;',
   'function enter(ctx) {',
   '  var low = String(ctx.animEventName || "").toLowerCase();',
   '  var permit = hooksStorage.get("tw.emotePermit");',
@@ -729,11 +760,16 @@ const EMOTE_HOOK = [
   '  if (ctx.animationSucceeded && TAKES_THE_BODY.test(ctx.animEventName)) {',
   '    hooksStorage.add("tw.emoteActivity", 1);',
   '  }',
+  '  var low = String(ctx.animEventName || "").toLowerCase();',
+  '  if (ctx.animationSucceeded && ENDS_THE_BARD.test(low) && low !== hooksStorage.get("tw.emoteLast")) {',
+  '    hooksStorage.add("tw.bardStops", 1);',
+  '  }',
   '  var id = ctx.storage.get("permit");',
   '  if (id === undefined || hooksStorage.get("tw.emotePermitId") !== id) { return; }',
   '  hooksStorage.erase("tw.emotePermit");',
+  '  if (ctx.animationSucceeded) { hooksStorage.set("tw.emoteLast", low); }',
   '  hooksStorage.set("tw.emoteAnswer", id + ":" + (ctx.animationSucceeded ? 1 : 0) + ":" +',
-  '    (hooksStorage.get("tw.emoteActivity") || 0));',
+  '    (hooksStorage.get("tw.emoteActivity") || 0) + ":" + (hooksStorage.get("tw.bardStops") || 0));',
   '}'
 ].join('\n');
 try {
@@ -753,6 +789,7 @@ sp.on('update', guard('hold', () => {
     if (consumed.anim === 'IdleDrinkPotion' || consumed.anim === 'idleEatingStandingStart' ||
         consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
   }
+  if (!T.ready || gameIsBusy()) { showBard(''); }
   if (!T.ready) { consumeUntil = 0; }
   // Something else took the body out of the meal or the drink: no timed exit.
   if (consumeUntil && (sp.hooksStorage.get('tw.emoteActivity') || 0) > consumeActivity) { consumeUntil = 0; }
@@ -762,6 +799,21 @@ sp.on('update', guard('hold', () => {
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
   }
   drain();
+  // Something took the body out of the bard's playing since it started.
+  if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
+  if (bardEvent && Date.now() >= bardCheckAt) {
+    bardCheckAt = Date.now() + 250;
+    const pc = player();
+    if (pc && pc.getPositionX && pc.getPositionY && pc.getPositionZ) {
+      const point = [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()];
+      if (!bardPosition) bardPosition = point;
+      else if (Math.hypot(point[0] - bardPosition[0], point[1] - bardPosition[1], point[2] - bardPosition[2]) > 24) showBard('');
+    }
+  }
+  if (bardDirty) {
+    bardDirty = false;
+    js('window.thornswoodEmotes&&window.thornswoodEmotes.bard(' + JSON.stringify(!!bardEvent) + ')');
+  }
   if (open && gameIsBusy()) { setOpen(false); }
 }));
 
