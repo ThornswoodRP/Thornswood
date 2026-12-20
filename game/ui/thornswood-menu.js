@@ -43,6 +43,7 @@
   var root = null;
   var elNav = null, elBody = null, elStatus = null;
   var shown = false;
+  var observationMode = false;
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
@@ -264,7 +265,12 @@
     '#' + ID + ' .identity-facts>.name{color:var(--menu-bright,#fbf0d4);font:26px Georgia,serif}',
     '#' + ID + ' .identity-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}',
     '#' + ID + ' .identity-tiles .card{min-height:55px;overflow-wrap:anywhere}',
-    '@media(max-width:790px){#' + ID + ' .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+    '@media(max-width:790px){#' + ID + ' .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+    '#' + ID + '.observing{background:none;place-items:end center;padding:0 0 24px;box-sizing:border-box;pointer-events:none}',
+    '#' + ID + '.observing>.panel{max-width:88vw;pointer-events:auto;display:block!important;height:auto!important;width:auto!important}',
+    '#' + ID + '.observing>.panel>*{display:none!important}',
+    '#' + ID + '.observing>.panel>.observation-strip{display:flex!important;gap:24px;align-items:center;padding:12px 18px}',
+    '#' + ID + ' .observation-strip{display:none!important}',
   ].join('\n');
 
   // Theme rules for the three engine-backed panel editors.
@@ -3364,7 +3370,7 @@
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
     syncPortrait();
-    root.className = shown ? 'on' + (grouped ? ' grouped' : '') + (portraitWanted&&portraitLive?' portrait-live':'') : '';
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') + (portraitWanted&&portraitLive?' portrait-live':'') + (observationMode?' observing':'') : '';
     var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
@@ -3490,6 +3496,7 @@
   }
   /* Forced close is also used by the front when the world unloads. */
   function close(how) {
+    observationMode=false;
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) {closeDestinationMap();return;}
@@ -3515,6 +3522,23 @@
       if(key==='escape'){ev.preventDefault();boardPlacement=null;draw(true);return;}
     }
     if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (leaveChoice) cancelLeave(); else requestClose('escape'); }
+  });
+
+  window.addEventListener('thornswoodObservationWatching',function(){
+    if(!shown||!root)return;
+    var panel=root.querySelector('.panel');if(!panel)return;
+    if(!panel.querySelector('.observation-strip')){
+      var strip=document.createElement('div');strip.className='observation-strip';
+      var note=document.createElement('span');note.textContent='Spectating nearby character · read only';strip.appendChild(note);
+      var stop=document.createElement('button');stop.className='tsbtn';stop.textContent='Stop spectating';
+      stop.onclick=function(){close('');};strip.appendChild(stop);panel.appendChild(strip);
+    }
+    observationMode=true;root.classList.add('observing');
+  });
+  window.addEventListener('thornswoodObservationClosed',function(){
+    if(!observationMode)return;
+    observationMode=false;
+    if(root)root.classList.remove('observing');
   });
 
   window.thornswoodMenu = {

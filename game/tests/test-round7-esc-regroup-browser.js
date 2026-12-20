@@ -225,7 +225,7 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
-  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false,account:'12345678910',discordName:'Snow Wolf',tags:['Guard','Milk Drinker'],down:true}]});
+  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false,account:'12345678910',discordName:'Snow Wolf',tags:['Guard','Milk Drinker'],down:true,spectate:true}]});
   click('[data-section=People]'); click('[data-tab=staff-online]');
   yes('staff roster has existing admin repair and heal actions',!!root.querySelector('[data-staff=repair]') && !!root.querySelector('[data-staff=heal]'));
   yes('staff-only roster renders authenticated account name, number and tags',root.textContent.includes('Snow Wolf')&&root.textContent.includes('12345678910')&&root.textContent.includes('Guard'));
@@ -245,6 +245,14 @@ const expression = C.readText + ';(' + (function (sources) {
   root.querySelector('textarea[aria-label=Reason]').dispatchEvent(new Event('input'));
   click('.menu-leave .primary');
   yes('kick requires reason and sends an exact target',lines.includes('/kick #43 Repeated disruption'));
+  menu.openTab('staff-online');
+  yes('nearby roster exposes the actual scoped spectate action',!!root.querySelector('[data-staff=spectate][data-pid="43"]'));
+  click('[data-staff=spectate][data-pid="43"]');
+  yes('spectate requests the exact selected character',lines.includes('/spectate #43'));
+  window.dispatchEvent(new CustomEvent('thornswoodObservationWatching',{detail:{target:43}}));
+  yes('live observer has a clear camera view and a visible stop control',root.classList.contains('observing')&&!!root.querySelector('.observation-strip button'));
+  window.dispatchEvent(new CustomEvent('thornswoodObservationClosed'));
+  yes('server-ended observation returns to the normal roster',!root.classList.contains('observing'));
   window.thornswoodParty.setData({me:41,staffOnline:null});
   yes('privilege revocation removes staff roster',!root.querySelector('[data-tab=staff-online]'));
   click('[data-group=Staff]');
