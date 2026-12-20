@@ -212,8 +212,12 @@ function Read-ThornswoodTunnelRecord([string]$Path) {
     if ($ing.Count -lt 2 -or [string]$ing[-1].service -ne 'http_status:404' -or $ing[-1].PSObject.Properties['hostname']) { throw 'the record''s routes must end in a catch-all http_status:404' }
     foreach ($i in $ing[0..($ing.Count - 2)]) {
         if ([string]$i.hostname -notmatch '^([a-z0-9-]+\.)*thornswood\.net$') { throw ('a route is for a name that is not thornswood.net''s: ' + $i.hostname) }
-        if ([string]$i.service -ne 'https://127.0.0.1:443') { throw ('a route goes somewhere but Caddy on 127.0.0.1:443: ' + $i.service) }
-        if ([string]$i.originRequest.originServerName -ne [string]$i.hostname) { throw ('the route for ' + $i.hostname + ' does not ask Caddy for that name''s certificate') }
+        if ([string]$i.hostname -eq 'dev-preview.thornswood.net') {
+            if ([string]$i.service -ne 'http://127.0.0.1:43936' -or [string]$i.originRequest.httpHostHeader -ne [string]$i.hostname) { throw 'the preview route must use its dedicated loopback-only Caddy listener and exact host' }
+        } else {
+            if ([string]$i.service -ne 'https://127.0.0.1:443') { throw ('a route goes somewhere but Caddy on 127.0.0.1:443: ' + $i.service) }
+            if ([string]$i.originRequest.originServerName -ne [string]$i.hostname) { throw ('the route for ' + $i.hostname + ' does not ask Caddy for that name''s certificate') }
+        }
     }
     $names = @($r.dns | ForEach-Object { [string]$_.name })
     $routed = @($ing | Where-Object { $_.PSObject.Properties['hostname'] } | ForEach-Object { [string]$_.hostname })
@@ -630,7 +634,7 @@ try {
     # without a restart.
     `$null = Cf 'PUT' ('accounts/' + `$rec.account + '/cfd_tunnel/' + `$id + '/configurations') @{ config = @{ ingress = @(`$rec.ingress) } }
     `$got = Cf 'GET' ('accounts/' + `$rec.account + '/cfd_tunnel/' + `$id + '/configurations')
-    `$line = { param(`$i) [string]`$i.hostname + ' > ' + [string]`$i.service + ' as ' + [string]`$i.originRequest.originServerName }
+    `$line = { param(`$i) [string]`$i.hostname + ' > ' + [string]`$i.service + ' as ' + [string]`$i.originRequest.originServerName + '/' + [string]`$i.originRequest.httpHostHeader }
     `$wantLines = @(`$rec.ingress | ForEach-Object { & `$line `$_ }) -join ' | '
     `$gotLines = @(`$got.config.ingress | ForEach-Object { & `$line `$_ }) -join ' | '
     if (`$gotLines -ne `$wantLines) { 'the routes read back as ' + `$gotLines + ', not ' + `$wantLines; 'TUNNEL REFUSED'; exit 1 }

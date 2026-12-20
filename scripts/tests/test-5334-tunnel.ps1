@@ -229,9 +229,9 @@ function Get-NetFirewallRule {
 try {
     # ---- 1. the record --------------------------------------------------------
     $rec = [IO.File]::ReadAllText($Shipped) | ConvertFrom-Json
-    Yes 'the shipped record routes both names to Caddy on 127.0.0.1:443 with each name''s certificate, then 404' (
-        (@($rec.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service + '>' + [string]$_.originRequest.originServerName }) -join ' ') -eq
-        'thornswood.net>https://127.0.0.1:443>thornswood.net www.thornswood.net>https://127.0.0.1:443>www.thornswood.net dev-preview.thornswood.net>https://127.0.0.1:443>dev-preview.thornswood.net >http_status:404>')
+    Yes 'the shipped record preserves both name certificates and routes only the preview to its loopback listener, then 404' (
+        (@($rec.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service + '>' + [string]$_.originRequest.originServerName + '/' + [string]$_.originRequest.httpHostHeader }) -join ' ') -eq
+        'thornswood.net>https://127.0.0.1:443>thornswood.net/ www.thornswood.net>https://127.0.0.1:443>www.thornswood.net/ dev-preview.thornswood.net>http://127.0.0.1:43936>/dev-preview.thornswood.net >http_status:404>/')
     Yes '  and names cloudflared from its own release, by SHA-256' ([string]$rec.cloudflared.url -eq ('https://github.com/cloudflare/cloudflared/releases/download/' + $rec.cloudflared.version + '/cloudflared-windows-amd64.exe') -and [string]$rec.cloudflared.sha256 -match '^[0-9a-f]{64}$')
     Yes '  and is the account and zone Set-Turnstile.ps1 and the connector use' ($rec.account -eq 'c7738b46d6dea435f5228b00b6198706' -and $rec.zone -eq 'd2b885b1adae2d20ec1a00300e06d827')
     $recText = [IO.File]::ReadAllText($Shipped)
@@ -246,6 +246,10 @@ try {
     }
     function ssh { $global:sshTouched = $true; $global:LASTEXITCODE = 0 }
     $global:sshTouched = $false
+    $o = Bad 'preview elsewhere' { param($r) $r.ingress[2].service = 'http://127.0.0.1:3001' }
+    Yes 'the preview cannot point at the production application' ($o -match 'STOP\. the preview route must use its dedicated loopback-only Caddy listener and exact host' -and -not $global:sshTouched)
+    $o = Bad 'preview host' { param($r) $r.ingress[2].originRequest.httpHostHeader = 'thornswood.net' }
+    Yes 'the preview cannot use the production Host header' ($o -match 'STOP\. the preview route must use its dedicated loopback-only Caddy listener and exact host' -and -not $global:sshTouched)
     $o = Bad 'elsewhere' { param($r) $r.ingress[0].service = 'http://127.0.0.1:3001' }
     Yes 'a route to anything but Caddy on 127.0.0.1:443 stops it before anything is sent' ($o -match 'STOP\. a route goes somewhere but Caddy' -and -not $global:sshTouched)
     $o = Bad 'mirror' { param($r) $r.cloudflared.url = 'https://example.invalid/cloudflared.exe' }
@@ -414,7 +418,7 @@ try {
     $cf = Cf
     Yes 'a -Sealed run makes the tunnel once, managed at Cloudflare' ($all -match 'TUNNEL OK' -and $cf.made -eq 1 -and $cf.tunnels[0].remote_config -eq $true -and $cf.tunnels[0].name -eq 'thornswood-box')
     if ($all -notmatch 'TUNNEL OK') { Write-Host ('      it said: ' + $all) }
-    Yes '  writes the record''s routes and reads them back' ($cf.puts -eq 1 -and (@($cf.config.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service }) -join ' ') -eq 'thornswood.net>https://127.0.0.1:443 www.thornswood.net>https://127.0.0.1:443 dev-preview.thornswood.net>https://127.0.0.1:443 >http_status:404')
+    Yes '  writes the record''s routes and reads them back' ($cf.puts -eq 1 -and (@($cf.config.ingress | ForEach-Object { [string]$_.hostname + '>' + [string]$_.service }) -join ' ') -eq 'thornswood.net>https://127.0.0.1:443 www.thornswood.net>https://127.0.0.1:443 dev-preview.thornswood.net>http://127.0.0.1:43936 >http_status:404')
     $tf = Join-Path $tunnelDir 'token.txt'
     Yes '  writes the tunnel''s token to token.txt, and nothing else there' ((Test-Path -LiteralPath $tf) -and [IO.File]::ReadAllText($tf) -ceq $runToken)
     Yes '  downloads the recorded cloudflared and keeps it, hash checked' ((Asked) -match 'DOWNLOAD https://github\.com/cloudflare/cloudflared/releases/download/' -and (Test-Path -LiteralPath (Join-Path $tunnelDir 'cloudflared.exe')))

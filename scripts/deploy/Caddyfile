@@ -180,8 +180,11 @@ thornswood.net, www.thornswood.net {
 	}
 }
 
-# Dedicated fixture-only review hostname. No route to the production site.
-dev-preview.thornswood.net {
+# Dedicated fixture-only review hostname. Cloudflare carries the external
+# TLS connection over its encrypted tunnel to this loopback-only hop.
+# The isolated fixture needs no new public listener or origin certificate.
+http://dev-preview.thornswood.net:43936 {
+	bind 127.0.0.1
 	header {
 		defer
 		Cache-Control "private, no-store"
