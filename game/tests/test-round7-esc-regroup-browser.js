@@ -215,6 +215,22 @@ const expression = C.readText + ';(' + (function (sources) {
 
   yes('role removal discards prior staff record in active page',!root.querySelector('[data-tab=staff-record]')&&!root.textContent.includes('Repeated disturbance'));
   yes('removing Council view clears the active health tab',!root.querySelector('[data-tab=server-health]')&&!root.textContent.includes('400 MB'));
+  var baseTabs=[{key:'player-base',label:'Player base',ready:true,via:'playerBase'}];
+  var basePage={revision:1,error:'',fields:[{key:'health',label:'Health',min:1,max:10000},{key:'healRate',label:'Health regeneration',min:0,max:100}],global:{health:120},races:[{desc:'13746:Skyrim.esm',name:'Nord',original:{health:100,healRate:.7},value:{health:130,healRate:.7},overrides:{health:130}}]};
+  menu.setData({at:12,tabs:baseTabs,playerBase:basePage});menu.openTab('player-base');
+  var baseHealth=root.querySelector('input[aria-label=Health]');
+  yes('Player base reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('Engine work'));
+  baseHealth.value='150';baseHealth.dispatchEvent(new Event('input'));
+  var raceScope=root.querySelector('[aria-label="Player base scope"]');raceScope.value='13746:Skyrim.esm';raceScope.dispatchEvent(new Event('change'));
+  yes('per-race scope retains its independent current and default values',root.querySelector('input[aria-label=Health]').value==='130'&&root.textContent.includes('100'));
+  var rate=root.querySelector('input[aria-label="Health regeneration"]');rate.value='0';rate.dispatchEvent(new Event('input'));
+  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
+  var baseLine=lines.find(l=>l.startsWith('/menustaff playerbase 1 '));
+  yes('Player base saves explicit race and global changes with one revision',baseLine&&JSON.stringify(JSON.parse(decodeURIComponent(baseLine.split(' ')[3])))===JSON.stringify([['*','health',150],['13746:Skyrim.esm','healRate',0]]));
+  menu.setData({at:13,tabs:baseTabs,playerBase:Object.assign({},basePage,{revision:2,global:{health:150}}),ok:true});
+  yes('server receipt clears the submitted draft',root.textContent.includes('Saved')&&!root.textContent.includes('2 unsaved'));
+  menu.setData({at:14,tabs:[],playerBase:null});
+  yes('Player base role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label="Player base scope"]'));
   menu.setData({tabs:[{key:'gameplay',label:'XP',ready:true}],session:'s',revision:1,at:1,pages:{gameplay:{fields:[{key:'x',label:'Multiplier',unit:'x',group:'Class',min:1,max:3,step:1,def:1,value:2}]}}});
   menu.openTab('gameplay');
   var multiplier = root.querySelector('input[aria-label="Multiplier, x"]');

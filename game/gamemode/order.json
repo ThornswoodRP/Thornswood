@@ -86,6 +86,7 @@
     "staff-heal.ts",
     "staff-crafting.ts",
     "staff-down.ts",
+    "player-base-rules.ts",
     "server-menu.ts",
     "server-menu-engine.ts",
     "staff-needs.ts",
