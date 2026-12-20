@@ -41,6 +41,36 @@ function fixture() {
       credit:[{baseId:15,count:3}],expected:copy(inv),kind:'sell'})};
 }
 
+// Paid purchases must reserve native capacity with the same durable debit
+// receipt. Recovery completes that reservation without charging twice.
+{
+  const f=fixture(), store=f.states.get(1), item={baseId:100,count:1,name:'Tempered iron',health:0.7};
+  store.stock=[{baseId:100,count:1,name:'Iron Ingot',entry:item}];
+  const offer={merchantId:1,humanId:10,profileId:7,previous:f.purses.read(1),
+    next:{purse:253,stock:[],supply:{}},debit:{entries:[{baseId:15,count:37},copy(f.inv.entries[1])]},
+    credit:[item],expected:copy(f.inv),kind:'buy'};
+  let reservation=null, allow=false;
+  f.transfer.admit=()=>allow;
+  f.transfer.casBowReservation=(id,expected,receipt,next,sequence,human,debit)=>{
+    assert.equal(reservation,debit?null:sequence-1);
+    const ok=f.transfer.cas(id,expected,receipt,next,sequence,human.profileId);
+    if(ok)reservation=debit?sequence:null;
+    return ok;
+  };
+  let service=f.make();
+  assert.equal(service.begin(offer).accepted,false,'refused capacity costs no gold and creates no intent');
+  assert.equal(f.states.get(1).pending,undefined);
+  assert.equal(f.inv.entries[0].count,40);
+  allow=true;
+  assert.equal(service.begin(offer).accepted,true);
+  assert.equal(reservation,1);assert.equal(f.states.get(1).pending.reserveBow,true);
+  service.shutdown();f.save();service=f.make();service.tick();
+  assert.equal(reservation,null);assert.equal(f.inv.entries[0].count,37);
+  assert.equal(f.inv.entries[1].count,9);
+  f.save();service.tick();assert.equal(f.states.get(1).pending,null);
+  assert.deepEqual(f.calls,[1,2]);
+}
+
 // Exercise both a full saved debit and a compact credit after form IDs move.
 function remapBase(value, from, to) {
   return JSON.parse(JSON.stringify(value), (key, id) => key === 'baseId' && id === from ? to : id);

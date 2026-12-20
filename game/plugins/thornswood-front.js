@@ -8457,15 +8457,23 @@
     } catch (e) { }
   }
 
-  // The quest marker is local to this game, has no fast-travel permission,
-  // and lasts only in the world/cell its actual board occupies.
+  /* Navigation lifecycle lifted out by game/tests/test-9285-destination.js */
+  // >>> quest destination: begin >>>
+  // Quest navigation lasts for the selected character; only its temporary
+  // local reference is removed on crossing a cell. Browser messages queue
+  // intent because the native map and Papyrus calls require the update tick.
   let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  let questPending=null, questMapPending=null, questOwner=0, questPlaced=false, questFailed=false;
+  function removeQuestReference(){
+    if(questMarker){
+      try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    }
+    questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+  }
   function clearQuestMarker(){
-    questBearing=null;
+    questBearing=null;questMapPending=null;removeQuestReference();
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
-    if(!questMarker)return;
-    try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
-    questMarker=null;questMarkerCell='';
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
   }
   function questWorld(){
     const pc=sp.Game.getPlayer();
@@ -8473,49 +8481,115 @@
     const c=pc&&pc.getParentCell();
     return mapDesc(w?w.getFormID():c?c.getFormID():0);
   }
-  function placeQuestMarker(raw){
-    if(raw==='clear'){clearQuestMarker();return;}
-    let row;
-    try{row=JSON.parse(raw);}catch(e){return;}
-    if(!row||typeof row.cell!=='string'||!Array.isArray(row.pos)||row.pos.length!==3||!row.pos.every(Number.isFinite))return;
-    if(questWorld()!==row.cell){note('This quest marker is in a different world or interior. Travel there first.');return;}
-    clearQuestMarker();
-    if(row.compass){questBearing=row;note('Quest bearing set.');return;}
-    try{
-      const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
-      if(!pc||!base)return;
-      questMarker=pc.placeAtMe(base,1,false,false);
-      if(!questMarker)return;
-      questMarkerCell=row.cell;
-      questMarker.setDisplayName(String(row.title||'Quest').slice(0,80),true);
-      const placed=questMarker;
-      Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
-        if(questMarker!==placed||questMarkerCell!==row.cell)return;
-        placed.addToMap(false);
-        note('Marker placed on your map.');
-        if(row.openMap){
-          const key=Number(sp.Input.getMappedKey('Map',0));
-          if(Number.isFinite(key)&&key>=0&&key<256)sp.Input.tapKey(key);
-        }
-      }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
-    }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
+  function questCoordinates(pos,count){
+    return Array.isArray(pos)&&pos.length===count&&pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7);
   }
-  sp.on('loadGame',guard('quest marker load',clearQuestMarker));
-  sp.on('update',guard('quest marker release',()=>{
+  function questDesc(desc){return typeof desc==='string'&&/^[a-f0-9]{1,6}:[^:\r\n]{1,128}$/i.test(desc);}
+  function placeQuestMarker(raw){
+    if(raw==='clear'){questPending={owner:PROFILE,clear:true};return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){log('Could not read quest marker',e);return;}
+    if(!row||!questDesc(row.cell)||!questCoordinates(row.pos,3)||!(PROFILE>0))return;
+    let map=row.map;
+    if(!map||!questDesc(map.world)||!questCoordinates(map.pos,3))map=null;
+    if(map){
+      map={world:map.world,pos:map.pos,name:String(map.name||map.world).slice(0,100),
+        entrance:String(map.entrance||'').slice(0,100),interior:!!map.interior,
+        landmarks:(Array.isArray(map.landmarks)?map.landmarks:[]).filter(m=>m&&questCoordinates(m.pos,2)).slice(0,80)
+          .map(m=>({name:String(m.name||'Entrance').slice(0,100),pos:m.pos}))};
+    }
+    questPending={owner:PROFILE,cell:row.cell,pos:row.pos,title:String(row.title||'Quest').slice(0,80),
+      compass:!!row.compass,openMap:!!row.openMap,map:map};
+  }
+  function destinationDiagram(row){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.showDestinationMap('+JSON.stringify(row)+')');
+  }
+  function tickQuestMap(now){
+    const work=questMapPending;if(!work)return;
+    if(work.owner!==PROFILE){questMapPending=null;return;}
+    if(anyClaim()||sp.browser.isFocused()){
+      if(now>work.until+5000){questMapPending=null;note('Open the destination map again when the other menu is closed.');}
+      return;
+    }
+    const target=work.row.map;
+    if(work.fallback){
+      if(sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Close the map and reopen the destination.');}return;}
+      if(busyMenuOpenNow()){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      questMapPending=null;destinationDiagram(work.row);return;
+    }
+    if(!target||target.interior||typeof sp.centerWorldMap!=='function'||questWorld().toLowerCase()!==target.world.toLowerCase()){
+      work.fallback=true;work.until=now+2500;return;
+    }
+    if(!work.tapped){
+      if(busyMenuOpenNow()&&!sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      const split=target.world.indexOf(':'), form=sp.Game.getFormFromFile(parseInt(target.world.slice(0,split),16),target.world.slice(split+1));
+      const key=Number(sp.Input.getMappedKey('Map',0));
+      if(!form||!Number.isFinite(key)||key<0||key>=256){work.fallback=true;work.until=now+2500;return;}
+      work.worldId=form.getFormID();work.tapped=true;work.until=now+2500;
+      if(!sp.Ui.isMenuOpen('MapMenu'))sp.Input.tapKey(key);
+    }
+    const result=sp.centerWorldMap(work.worldId,target.pos[0],target.pos[1]);
+    if(result==='centered'){questMapPending=null;return;}
+    if(result!=='pending'||now>work.until){
+      work.fallback=true;work.until=now+2500;
+      if(sp.Ui.isMenuOpen('MapMenu'))sp.TESModPlatform.closeMenu('MapMenu');
+    }
+  }
+  function tickQuestMarker(){
     const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
-    if(questMarker&&questWorld()!==questMarkerCell){clearQuestMarker();return;}
+    if(questOwner!==PROFILE){questOwner=PROFILE;clearQuestMarker();}
+    if(questPending){
+      const next=questPending;questPending=null;
+      if(next.owner===PROFILE){
+        clearQuestMarker();
+        if(!next.clear){questBearing=next;
+          if(next.openMap)questMapPending={owner:PROFILE,row:next,until:now+2500,tapped:false};
+          else note(next.compass?'Quest bearing set.':'Quest marker set.');
+        }
+      }
+    }
     if(!questBearing)return;
-    if(questWorld()!==questBearing.cell){clearQuestMarker();return;}
+    const world=questWorld();
+    if(!world)return;
+    if(questMarker&&world!==questMarkerCell)removeQuestReference();
+    if(!questBearing.compass&&world===questBearing.cell&&!questMarker){
+      try{
+        const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+        if(pc&&base){
+          questMarker=pc.placeAtMe(base,1,false,false);
+          if(questMarker){
+            questMarkerCell=world;questMarker.setDisplayName(questBearing.title,true);
+            const placed=questMarker;
+            Promise.resolve(placed.setPosition(...questBearing.pos)).then(function(){
+              if(questMarker===placed&&questMarkerCell===world)questPlaced=true;
+            }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)questFailed=true;});
+          }
+        }
+      }catch(e){log('Could not create quest marker',e);removeQuestReference();}
+    }
+    if(questFailed)removeQuestReference();
+    if(questPlaced&&questMarker){questPlaced=false;try{questMarker.addToMap(false);}catch(e){log('Could not show quest marker',e);removeQuestReference();}}
+    tickQuestMap(now);
     let label='';
     if(!busyMenuOpen()&&!sp.browser.isFocused()){
-      const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
-      const dz=questBearing.pos[2]-pc.getPositionZ();
-      const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
-      const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
-      label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+String(questBearing.title||'Quest').slice(0,80)+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      if(world!==questBearing.cell){label=questBearing.title+' · '+(questBearing.map?questBearing.map.name:questBearing.cell);}
+      else{
+        const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+        const dz=questBearing.pos[2]-pc.getPositionZ();
+        const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+        const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+        label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+questBearing.title+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      }
     }
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }
+  sp.on('loadGame',guard('quest marker load',()=>{
+    questBearing=null;questPending=null;questMapPending=null;questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
   }));
+  sp.on('update',guard('quest marker release',tickQuestMarker));
+  // <<< quest destination: end <<<
 
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
@@ -9616,6 +9690,72 @@
     This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
     which runs it against a pretend game. Moving the markers moves the test.
   */
+  /* The portrait bridge is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> character portrait: begin >>>
+  // The browser asks only for its own authenticated Character tab. Native
+  // work happens in update, where game calls are available, and keeps a
+  // reversible camera lease. No network movement or actor rotation is sent.
+  let portraitProfile = 0;
+  let portraitAngle = Math.PI;
+  let portraitNative = false;
+  let portraitStatus = '';
+  function portraitPanel(profile, live) {
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
+  }
+  function stopPortrait() {
+    if (portraitProfile) portraitPanel(portraitProfile,false);
+    portraitProfile=0; portraitStatus='';
+  }
+  function portraitMessage(what) {
+    if (what==='menu:portrait close' || what==='menu:closed' || what==='bridge is up') {
+      stopPortrait(); return;
+    }
+    const bits=what.split(' ');
+    if(bits[0]!=='menu:portrait')return;
+    const profile=Number(bits[2]);
+    if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
+    if(bits[1]==='open' && bits.length===3) {
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;}
+    } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
+      const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    }
+  }
+  sp.on('browserMessage',guard('portrait message',(event)=>{
+    const args=event&&event.arguments;
+    if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
+  }));
+  sp.on('update',guard('portrait camera',()=>{
+    if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
+      !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
+      // menu:opened and the initial portrait open are delivered in one page turn;
+      // focus has a frame of latency. Wait until it is acquired before starting.
+      if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
+      else return;
+    }
+    if(typeof sp.setCharacterPortraitCamera!=='function'){
+      if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
+      return;
+    }
+    if(!portraitProfile){
+      if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
+      return;
+    }
+    if(portraitStatus==='unavailable')return;
+    let state;
+    try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
+    if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+  }));
+  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  sp.on('loadGame',guard('portrait after load',stopPortrait));
+  sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
+  // <<< character portrait: end <<<
+
+  /* The Esc menu block is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
   // >>> esc menu: begin >>>
   const ESC_PASS_MS = 5000;
   let escMenuIn = false;     // the menu page said ready
@@ -9657,8 +9797,8 @@
       return;
     }
     if (what === 'menu:settings') { settingsToPage(''); return; }
-    if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
-    if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
     if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
@@ -12946,7 +13086,7 @@
 
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
-    'skill-property','skill-guides','online','party','friends','inbox','journal','boards','books','help','settings','office',
+    'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
     'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
