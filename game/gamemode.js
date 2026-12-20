@@ -37186,8 +37186,8 @@ module.exports = {
     "solstheim:northshorelanding>local": {"world":"800:Dragonborn.esm","deck":"small","points":[[21056,91968,241],[21056,95936,241]]}
   };
   var FERRY_DECKS = {
-    small:{base:'29010:Thornswood-Content.esp',capacity:4,min:[-72,-260,8],max:[72,260,180],board:[[-35,-120,56],[35,-40,56],[-35,40,56],[35,120,56]]},
-    large:{base:'29011:Thornswood-Content.esp',capacity:12,min:[-245,-780,135],max:[245,780,400],board:[[-100,-300,164],[100,-300,164],[-100,-200,164],[100,-200,164],[-100,-100,164],[100,-100,164],[-100,100,164],[100,100,164],[-100,200,164],[100,200,164],[-100,300,164],[100,300,164]]}
+    small:{base:'50368:Skyrim.esm',capacity:4,min:[-72,-260,8],max:[72,260,180],board:[[-35,-120,56],[35,-40,56],[-35,40,56],[35,120,56]]},
+    large:{base:'97ed4:Skyrim.esm',capacity:12,min:[-245,-780,135],max:[245,780,400],board:[[-100,-300,164],[100,-300,164],[-100,-200,164],[100,-200,164],[-100,-100,164],[100,-100,164],[-100,100,164],[100,100,164],[-100,200,164],[100,200,164],[-100,300,164],[100,300,164]]}
   };
 
   function routeLeg(from, to) {
@@ -37240,12 +37240,12 @@ module.exports = {
     return [pose.pos[0]+local[0]*Math.cos(r)+local[1]*Math.sin(r),pose.pos[1]-local[0]*Math.sin(r)+local[1]*Math.cos(r),pose.pos[2]+local[2]];
   }
   function exteriorReady(plan) {
-    if(!plan||!['placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>typeof mp[k]==='function'))return false;
+    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>typeof mp[k]==='function'))return false;
     return plan.every(function(leg){
       if(!leg.route)return true;
       if(!Array.isArray(leg.route.points)||leg.route.points.length<2||leg.route.points.some((p,i)=>i&&apart(p,leg.route.points[i-1])<1))return false;
-      var base=mp.getIdFromDesc(FERRY_DECKS[leg.route.deck].base), found=base&&mp.lookupEspmRecordById(base);
-      return !!(found&&found.record&&found.record.type==='STAT');
+      var base=mp.getIdFromDesc(FERRY_DECKS[leg.route.deck].base);
+      return !!(base&&mp.canPlaceFerryDeck(base));
     });
   }
   function deckMarker(trip,index) {

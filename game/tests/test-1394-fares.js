@@ -510,8 +510,9 @@ if (C0) {
     native.set=(id,k,v)=>{if(k==='isDisabled'){r.w.forms[id].off=v;return;}return originalSet(id,k,v);};
     native.getDescFromId=()=> 'rider';
     native.getActorRuntimeIdentity=()=>runtime;
-    native.getIdFromDesc=desc=>desc.startsWith('2901')?0x5029010:desc.startsWith('2900')?0x5029000:originalId(desc);
-    native.lookupEspmRecordById=id=>id===0x5029010?{record:{type:'STAT'}}:id===0x5029000?{record:{type:'CELL'}}:null;
+    native.getIdFromDesc=desc=>desc==='50368:Skyrim.esm'?0x50368:desc==='97ed4:Skyrim.esm'?0x97ed4:desc.startsWith('2900')?0x5029000:originalId(desc);
+    native.lookupEspmRecordById=id=>id===0x5029000?{record:{type:'CELL'}}:null;
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
     const markers=new Map();
     native.placeFerryDeck=(base,marker,world,pos,yaw)=>{
       if(markers.has(marker))return markers.get(marker);
@@ -563,8 +564,9 @@ if (C0) {
     native.get=(id,k)=>id===0&&k==='onlinePlayers'?online:get(id,k);
     native.set=(id,k,v)=>{if(k!=='isDisabled')return set(id,k,v);};
     native.getDescFromId=id=>'rider'+r.w.forms[id].pid;
-    native.getIdFromDesc=d=>d.startsWith('2901')?0x5029010:d.startsWith('2900')?0x5029002:idOf(d);
-    native.lookupEspmRecordById=id=>({record:{type:id===0x5029010?'STAT':'CELL'}});
+    native.getIdFromDesc=d=>d==='50368:Skyrim.esm'?0x50368:d==='97ed4:Skyrim.esm'?0x97ed4:d.startsWith('2900')?0x5029002:idOf(d);
+    native.lookupEspmRecordById=id=>({record:{type:'CELL'}});
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
     native.placeFerryDeck=(base,key,cell,pos)=>{const id=++next;r.w.forms[id]={cell,pos:pos.slice()};sailings++;return id;};
     native.retireFerryDeck=id=>{delete r.w.forms[id];};
     native.carryFerryPassengers=(id,key,pos,yaw,lo,hi,passengers)=>{
