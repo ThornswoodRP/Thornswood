@@ -482,7 +482,7 @@ CONTENTS = (
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
-    (r'CELL ThornswoodFerryCabin', 'own', 'ferry cabins'),
+    (r'CELL ThornswoodFerryCabin|STAT ThornswoodFerryDeck', 'own', 'ferries'),
     (r'(REFR|CELL|WRLD) ', 'own', None),
     (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
@@ -2640,6 +2640,20 @@ VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(
 FERRY_LINES = ('coast', 'honrich', 'ilinalta', 'solstheim', 'maiden')
 
 
+def ferry_decks(plugin_masters):
+    # Vanilla assets from Skyrim.esm 50368 and 97ED4. These are only new
+    # STAT definitions pointing at game-owned collidable meshes, not copies
+    # of any mesh. Both share the server's protected dynamic deck pipeline.
+    own = len(plugin_masters) << 24
+    specs = (
+        (0x29010, 'Small', r'Dungeons\Ship\ShipRowBoat01.nif', (-97, -347, -2, 97, 328, 151)),
+        (0x29011, 'Large', r'Dungeons\Ship\ShipLongBoat02.nif', (-305, -1092, -8, 305, 1092, 474)),
+    )
+    return [own_record(b'STAT', own | fid, [(b'EDID', zstr('ThornswoodFerryDeck' + label)),
+             (b'OBND', bounds(box)), (b'MODL', zstr(model))])
+            for fid, label, model, box in specs]
+
+
 def ferry_cabins(plugin_masters):
     own = len(plugin_masters) << 24
     cells, refs = [], {}
@@ -3086,7 +3100,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
+GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'STAT', b'FURN', b'COBJ', b'CELL', b'WRLD',
                b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
@@ -3259,7 +3273,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records() + character_color_records()
+    own += seasonal_records() + character_color_records() + ferry_decks(plugin_masters)
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))

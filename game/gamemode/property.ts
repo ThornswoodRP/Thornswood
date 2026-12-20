@@ -4587,7 +4587,8 @@
     if (trip && (!trip.board || typeof trip.board.cell!=='string' || !Array.isArray(trip.board.pos) ||
         trip.board.pos.length!==3 || trip.board.pos.some(function(v){return !Number.isFinite(v);}) ||
         typeof trip.from!=='string' || typeof trip.to!=='string' ||
-        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000))
+        !Number.isSafeInteger(trip.durationMs) || trip.durationMs<1 || trip.durationMs>24*60*60000 ||
+        (trip.deckMarker!=null && (typeof trip.deckMarker!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(trip.deckMarker)))))
       return { why:'The journey is invalid. Nothing was taken.' };
     return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
                        { hold: key, n: n, reason: String(reason || ''), split: split, reaches: reaches, trip: trip, driver: driver });
@@ -4964,7 +4965,7 @@
       delete held.rent;
       save();
       if (asStaff) {
-        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' — '+reason:''));
+        staffRecord('norent', actorId, profileId, building, held, settleWhere(building)+(reason?' â€” '+reason:''));
       } else {
         plog('a steward waived the rent on', nameOf(building));
       }
@@ -4994,7 +4995,7 @@
     }
     save();
     if (asStaff) {
-      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' — '+reason:''));
+      staffRecord('rent', actorId, profileId, building, held, amount + ' gold every 7 days on ' + settleWhere(building)+(reason?' â€” '+reason:''));
     } else {
       plog('a steward set the rent on', nameOf(building), 'to', amount);
     }
@@ -11080,6 +11081,14 @@
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
+    boardRideJourney: function(pid,trip) {
+      var key=String(pid),current=rideJourneys[key];
+      if(!current||current.at!==trip.at||current.desc!==trip.desc||current.deckMarker!==trip.deckMarker)return false;
+      if(current.deckBoarded)return true;
+      current.deckBoarded=true;
+      if(save(true))return true;
+      delete current.deckBoarded;return false;
+    },
     finishRideJourney: function(pid,trip) {
       var key=String(pid), current=rideJourneys[key];
       if (!current || current.at!==trip.at || current.desc!==trip.desc) return false;
