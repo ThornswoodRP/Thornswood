@@ -76,6 +76,7 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
+const previewAccess = require('./preview-access');
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -407,6 +408,25 @@ async function handle(req, res) {
   const w = await who(req, (pageLoad || submitDoor) ? SUBMIT_WAIT_MS : PLAY_ANSWER_MS,
                       staleShell);
 
+  // The optional isolated design review host has its own one-time credential.
+  // It is disabled unless a separate preview signing key is provisioned.
+  if (route === '/dev-preview' && req.method === 'GET') {
+    const key = previewAccess.keyFrom(process.env.THORNSWOOD_PREVIEW_SIGNING_KEY);
+    if (!key) return send(res,404,'Preview access is not configured.','text/plain; charset=utf-8');
+    const now = Date.now();
+    if (!w.id || !w.play || w.banned || w.lookupFailed || !(w.admin || w.dev) ||
+        !w.roleCheckedAt || now-w.roleCheckedAt > 120000 || w.roleCheckedAt > now) {
+      return send(res,403,'Current Discord staff access is required.','text/plain; charset=utf-8');
+    }
+    const ticket = previewAccess.issue(key,w.admin?'admin':'staff',now);
+    const form = '<!doctype html><meta charset="utf-8"><title>Dev website preview</title><h1>Dev website preview</h1>' +
+      '<p>The preview has isolated example data and accepts no changes.</p><form method="post" action="' + previewAccess.ORIGIN + '/enter">' +
+      '<input type="hidden" name="ticket" value="' + ticket + '"><button type="submit">Open preview</button></form>';
+    return send(res,200,form,'text/html; charset=utf-8', {
+      'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',
+      'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action " + previewAccess.ORIGIN
+    });
+  }
   // ---------------------------------------------------------- member login
   if (p === '/api/login' && req.method === 'POST') {
     const from = loginKey(req);

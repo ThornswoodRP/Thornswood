@@ -1,17 +1,18 @@
 'use strict';
 
 // Run an isolated review copy of this checkout's website.
-// Usage: node scripts/dev/Preview-Site.js public|admin|staff [port]
+// Usage: node scripts/dev/Preview-Site.js public|admin|staff|hosted [port]
 // The synthetic staff profiles have no connection to production accounts.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync, spawn } = require('child_process');
+const { ORIGIN,COOKIE,SESSION_MS,gateway } = require('../../site/lib/preview-access');
 
 const role = process.argv[2] || 'public';
-const port = Number(process.argv[3] || {public:43932, admin:43933, staff:43934}[role]);
-if (!['public','admin','staff'].includes(role) || !Number.isInteger(port) || port < 1024 || port > 65535) {
-  throw new Error('Choose public, admin or staff and an unused port between 1024 and 65535.');
+const port = Number(process.argv[3] || {public:43932, admin:43933, staff:43934, hosted:43935}[role]);
+if (!['public','admin','staff','hosted'].includes(role) || !Number.isInteger(port) || port < 1024 || port > 65535) {
+  throw new Error('Choose public, admin, staff or hosted and an unused port between 1024 and 65535.');
 }
 
 if (process.argv[4] !== '--isolated-child') {
@@ -56,8 +57,9 @@ if (process.argv[4] !== '--isolated-child') {
   const fixture = path.join(root,'fixtures');
   fs.mkdirSync(fixture,{recursive:true});
   const secret = crypto.randomBytes(32).toString('hex');
-  const id = role === 'admin' ? '100000000000000001' : '100000000000000002';
-  const name = role === 'admin' ? 'Preview Administrator' : 'Preview Staff';
+  const identities = {admin:{id:'100000000000000001',name:'Preview Administrator'},staff:{id:'100000000000000002',name:'Preview Staff'}};
+  const hostedAccess = role === 'hosted' ? gateway(process.env.THORNSWOOD_PREVIEW_SIGNING_KEY) : null;
+  delete process.env.THORNSWOOD_PREVIEW_SIGNING_KEY;
   const guild = '100000000000000009';
   Object.assign(process.env, {
     THORNSWOOD_DOCS_PORT:String(port), THORNSWOOD_DOCS_LOCAL:'1', THORNSWOOD_DOCS_EXPOSE:'0',
@@ -78,7 +80,7 @@ if (process.argv[4] !== '--isolated-child') {
   const { EventEmitter } = require('events');
   const http = require('http'), https = require('https');
   const base = '/api/v10/guilds/' + guild;
-  const member = { nick:name,roles:[role],user:{id,username:name,global_name:name} };
+  const members = Object.entries(identities).map(([grant,{id,name}]) => ({nick:name,roles:[grant],user:{id,username:name,global_name:name}}));
   function offlineRequest(options, callback) {
     const request = new EventEmitter();
     request.setTimeout = () => request;
@@ -89,8 +91,8 @@ if (process.argv[4] !== '--isolated-child') {
       const data = role === 'public' || options.hostname !== 'discord.com' ? null
         : p === base ? {id:guild,name:'Fixture guild'}
         : p === base + '/roles' ? [{id:'admin',name:'Owner'},{id:'staff',name:'Gamemaster'}]
-        : p === base + '/members?limit=1000' ? [member]
-        : p === base + '/members/' + id ? member : null;
+        : p === base + '/members?limit=1000' ? members
+        : members.find(m=>p===base+'/members/'+m.user.id) || null;
       if (data === null) return request.emit('error',new Error('External service disabled for preview'));
       const res = new EventEmitter();
       Object.assign(res,{statusCode:200,headers:{},complete:true,setEncoding:()=>{},resume:()=>{}});
@@ -113,18 +115,47 @@ if (process.argv[4] !== '--isolated-child') {
       req.socket.remoteAddress === '127.0.0.1' && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
     const url = new URL(req.url,'http://127.0.0.1:' + port);
     const route = url.pathname;
+    let grant=role;
+    if (hostedAccess) {
+      // Dedicated loopback reverse proxy must preserve this exact public host.
+      // A fresh preview credential is mandatory even for the public pages.
+      const hostOk = host === new URL(ORIGIN).host && req.socket.remoteAddress === '127.0.0.1';
+      if (!hostOk) { res.writeHead(403,{'cache-control':'no-store'}); return res.end('Preview host required.'); }
+      if (route === '/enter' && req.method === 'POST') {
+        if (!['https://thornswood.net','https://www.thornswood.net'].includes(req.headers.origin) || !/^application\/x-www-form-urlencoded(?:;|$)/.test(String(req.headers['content-type']||''))) {
+          res.writeHead(403,{'cache-control':'no-store'}); return res.end('Preview entrance refused.');
+        }
+        let data='';
+        req.on('data',chunk=>{ data += chunk; if (data.length>2048) req.destroy(); });
+        req.on('end',()=>{
+          const ticket=new URLSearchParams(data).get('ticket');
+          const credential=hostedAccess.redeem(ticket);
+          if (!credential) {res.writeHead(403,{'cache-control':'no-store'});return res.end('Preview ticket invalid, used or expired.');}
+          res.writeHead(303,{'location':'/','cache-control':'no-store','referrer-policy':'no-referrer','set-cookie':COOKIE+'='+credential+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+Math.floor(SESSION_MS/1000)});
+          return res.end();
+        });
+        return;
+      }
+      grant=hostedAccess.session(req.headers.cookie);
+      if (!grant) {res.writeHead(403,{'cache-control':'no-store','content-type':'text/plain'});return res.end('Open the preview through the signed-in production staff entry.');}
+      // The site would ordinarily cache public pages. An authenticated preview
+      // cannot place even fixture HTML in a shared proxy cache.
+      const writeHead = res.writeHead.bind(res);
+      res.writeHead = (status, headers={}) => {for (const key of Object.keys(headers)) if (/^cache-control$|^cloudflare-cdn-cache-control$|^cdn-cache-control$/i.test(key)) delete headers[key];return writeHead(status,{...headers,'Cache-Control':'private, no-store'});};
+    }
     const page = /^\/(?:$|world$|rules$|classes$|roadmap$|gallery$|news$|downloads$|join$|known$|help$|privacy$|terms$|cookies$|credits$|report$|[\w.-]+\.(?:js|css|webp|mp4|jpg|png|woff2|ico|webm|svg|txt)$)/.test(route);
     const publicApi = /^\/api\/(?:hello|public(?:\/status)?|downloads|gallery(?:\/who)?|roadmap|page\/[a-z-]+)$/.test(route);
-    const fixturePage = role !== 'public' && /^\/(?:hub|uploads|linked|sessions|inbox|economy|ledger|live)$/.test(route);
-    const fixtureApi = role !== 'public' && /^\/api\/(?:all|gallery\/(?:pending|reports|mine)|economy|ledger|staff\/(?:live|records|takeback))$/.test(route);
-    if (!local || !['GET','HEAD'].includes(req.method) || !(page || publicApi || fixturePage || fixtureApi)) {
+    const fixturePage = grant !== 'public' && /^\/(?:hub|uploads|linked|sessions|inbox|economy|ledger|live)$/.test(route);
+    const fixtureApi = grant !== 'public' && /^\/api\/(?:all|gallery\/(?:pending|reports|mine)|economy|ledger|staff\/(?:live|records|takeback))$/.test(route);
+    if ((!local && !hostedAccess) || !['GET','HEAD'].includes(req.method) || !(page || publicApi || fixturePage || fixtureApi)) {
       res.writeHead(403,{'content-type':'text/plain','cache-control':'no-store'});
       res.end('Read-only isolated website preview. No live account or write is available.');
       return;
     }
     delete req.headers.authorization;
     delete req.headers.cookie;
-    if (role !== 'public') {
+    if (grant !== 'public') {
+      const {id,name}=identities[grant];
       const value = id + '|' + name + '|' + Date.now();
       const sig = crypto.createHmac('sha256',secret).update(value).digest('hex').slice(0,32);
       req.headers.cookie = 'twa=' + encodeURIComponent(value + '|' + sig);
