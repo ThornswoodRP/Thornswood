@@ -652,6 +652,41 @@ test('A fleeing NPC does not turn back through the same portal toward a stationa
   assert.ok(f.controlled.has(1));
   f.stop();
 });
+// #8641, #8783: open ground of squares `size` across, `n` to a side.
+function openGround(n, size) {
+  const v = [], t = [], at = (x, y) => y * (n + 1) + x;
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) v.push([x * size, y * size, 0]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    t.push([at(x, y), at(x + 1, y), at(x, y + 1)]);
+    t.push([at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)]);
+  }
+  return geometry(v, t);
+}
+// A cowardly animal with an attack radius of 500 and a person standing 400
+// away from it, still: it flees once, and never turns back into the radius.
+function radiusFlight(n, size) {
+  const person = [1900,1500,0];
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,openGround(n,size)]]),
+    npc:{1:{pos:[1500,1500,0],confidence:0,aggression:0,aggroRadius:[0,0,500],meleeReach:0}},
+    human:{100:{pos:person,isHuman:true,isConnected:true}}});
+  f.advance(60000);
+  const modes = f.writes.filter(w => w.id === 1 && w.prop === 'thornswoodNpcActivity').map(w => w.value.mode);
+  const steps = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  const away = steps.map(m => Math.hypot(m.pos[0]-person[0],m.pos[1]-person[1]));
+  return {f,modes,steps,away};
+}
+for (const [n,size] of [[30,100],[60,50]]) {
+  test('A flight the aggro radius started is not ended at the radius on navmesh ' + size + ' across', () => {
+    const {f,modes,steps,away} = radiusFlight(n,size);
+    assert.deepEqual(modes, ['ambient','flee'],
+      'one flight, never back to wandering beside the person: ' + modes.join(' '));
+    assert.ok(steps.length > 0 && steps.every(m => m.speed === 370), 'it runs the whole way');
+    for (let i = 1; i < away.length; i++)
+      assert.ok(away[i] >= away[i-1] - 0.01, 'it never steps back toward the person: ' + away[i-1] + ' then ' + away[i]);
+    assert.ok(away.at(-1) > 1000, 'it gets well clear: ' + away.at(-1));
+    f.stop();
+  });
+}
 test('An elevated retaliation target is approached on the NPC floor without authority loss', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,40]}}});
@@ -889,10 +924,61 @@ test('Ambient routine remains active inside a narrow authored home leash', () =>
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.ok(f.moved.has(1)); f.stop();
 });
-test('Retaliation cannot chase outside the authored home leash', () => {
+// #8985: trolls shot from 1,800 units away, outside their 1,536-unit home
+// circle, stood still until they died. Somebody who hurt an NPC is followed
+// anywhere in its cell; afterwards it walks back into its circle.
+const outside = (move,home,leash) => Math.hypot(...move.pos.map((v,i) => v-home[i])) > leash+0.01;
+test('Somebody who hurt it is followed out of the home circle and fought (#8985)', () => {
   const home = [100,100,0], leash = 40;
   const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
     humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.moves.some(move => move.id === 1 && outside(move,home,leash)),'It leaves its circle after them');
+  assert.ok(f.attacks.some(attack => attack.id === 1 && attack.target === 100),'It fights back');
+  f.stop();
+});
+test('After the fight it walks back into its home circle and stays there (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0);
+  f.states.get(100).isDead = true; f.states.get(1).combatTarget = 0;
+  const from = f.moves.length;
+  f.advance(30000);
+  const after = f.moves.slice(from).filter(move => move.id === 1);
+  assert.ok(f.sheathes.some(s => s.id === 1),'The weapon goes away');
+  assert.ok(after.filter(move => outside(move,home,leash)).every(move => move.speed <= f.states.get(1).walkSpeed),
+    'It walks back, not runs');
+  const back = after.findIndex(move => !outside(move,home,leash));
+  assert.ok(back >= 0,'It reaches its circle');
+  checkLeash(after.slice(back),home,leash);
+  assert.ok(!outside({pos:f.states.get(1).pos},home,leash));
+  f.stop();
+});
+test('A fight never starts with somebody outside the home circle', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000); checkLeash(f.moves,home,leash);
+  assert.equal(f.attackAttempts.length,0); f.stop();
+});
+test('A fight started inside the home circle follows them out of it (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[120,120,0]}},population:homePolicy(home,60,leash)});
+  f.advance(5000);
+  assert.ok(f.attackAttempts.length > 0,'The fight starts');
+  f.states.get(100).pos = [500,500,0];
+  const from = f.attacks.length;
+  f.advance(30000);
+  assert.ok(f.attacks.slice(from).some(attack => attack.id === 1 && attack.target === 100),'It goes after them');
+  f.stop();
+});
+test('Nobody is followed into another cell', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0],cellOrWorld:61}},population:homePolicy(home,60,leash)});
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.equal(f.attackAttempts.length,0); f.stop();
 });

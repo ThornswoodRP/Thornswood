@@ -282,7 +282,7 @@ if (DATA_DIR && LIST && fs.existsSync(DATA_DIR) && fs.existsSync(LIST) && !proce
   const code = Build.main(['--data', DATA_DIR, '--plugins', LIST, '--check']);
   yes('Build-WakeTable.js reads the same table out of ' + DATA_DIR, code === 0);
 } else {
-  console.log('      not read again: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt');
+  console.log('SKIP  the wake table read again from a load order: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt (tests/README.md, Parts that need the game\'s own files)');
 }
 
 done();

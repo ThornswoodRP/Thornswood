@@ -1,9 +1,8 @@
 // ==== thornswood market stalls ====
 /*
-  MARKET STALLS (#3160). Patrick, 22 Oct 2026, on his report page: stalls
-  are fixed market stalls, claimed like property, and a stall sells only
-  while its keeper is there ("No this is an RP server"). The rule in prose is
-  docs/systems/stalls.md.
+  MARKET STALLS (#3160). Round seven, 19 Dec: fixed market stalls are
+  assigned by the hold Steward and sell while the keeper is away.
+  The rules are in docs/systems/stalls.md.
 
   The book is game/market-stalls.js, bundled just below as MARKET_STALLS_BOOK
   (scripts/dev/Build-MarketStallsGamemode.js writes it, and

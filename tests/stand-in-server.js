@@ -116,7 +116,12 @@ const ENGINE_METHODS = [
   'setInventoriesTogether',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
-  'getPrometheusMetrics'
+  'getPrometheusMetrics',
+  // ThornswoodRP/skymp, the Server Mechanics package's natives (cpp/addon/MechanicsApi.cpp,
+  // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
+  'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
+  'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
+  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
 ];
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
@@ -419,6 +424,27 @@ function world(opts) {
     });
     return json;
   }
+  /* Inventory::FromGamemodeJson (fork, #5819): the pack mp.set(id,
+     'inventory', ...) and setInventoriesTogether take. A number its native
+     field cannot hold is refused, never wrapped (a count of 4294967296 was
+     written as 0), and every entry names an item and holds from 1 to
+     4294967295 of it. A whole number written as 4.0 is the number 4. */
+  function gamemodePack(value) {
+    const json = JSON.parse(JSON.stringify(value === undefined ? null : value));
+    if (!json || typeof json !== 'object' || Array.isArray(json) || !Array.isArray(json.entries)) { throw new Error('entries is not a list'); }
+    json.entries.forEach(function (e) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) { throw new Error('an inventory entry is not an object'); }
+      Object.keys(ENTRY_INTS).forEach(function (k) {
+        if (!(k in e) || (e[k] === null && k !== 'baseId' && k !== 'count')) { return; }
+        if (!Number.isInteger(e[k]) || e[k] < 0 || e[k] > ENTRY_INTS[k]) { throw new Error(k + ' is ' + JSON.stringify(e[k]) + ', which is not a whole number from 0 to ' + ENTRY_INTS[k]); }
+      });
+      ENTRY_FLOATS.forEach(function (k) {
+        if (k in e && e[k] !== null && (typeof e[k] !== 'number' || !(Math.abs(e[k]) <= 3.4028234663852886e38))) { throw new Error(k + ' is ' + JSON.stringify(e[k]) + ', which is not a number in a float\'s range'); }
+      });
+      if (!e.baseId || !e.count) { throw new Error('Inventory entry ' + e.baseId + ' x ' + e.count + ': an entry must name an item and hold from 1 to 4294967295 of it'); }
+    });
+    return json;
+  }
   function checkTransactionInventory(inv) {
     let total = 0;
     inv.entries.forEach(function (e) {
@@ -685,6 +711,12 @@ function world(opts) {
           if (v && row.isDead) { throw new Error('Cannot protect a dead actor'); }
           row.isGodMode = v; row.godModeRuntime = v ? runtimeIdentity(id) : 0;
           return;
+        case 'inventory':
+          // InventoryBinding::Set: an object is read whole by
+          // Inventory::FromGamemodeJson before the pack is touched; anything
+          // else empties the pack.
+          row.inventory = v !== null && typeof v === 'object' ? gamemodePack(v) : { entries: [] };
+          return;
         case 'locationalData': row.worldOrCellDesc = v.cellOrWorldDesc; row.pos = copy(v.pos); row.angle = copy(v.rot); return;
         case 'craftWork':
           if (!craftWorkFor || craftWorkFor.actor !== id) { fault('craftWork set on ' + id.toString(16) + ' outside its own onCraftWork'); return; }
@@ -913,18 +945,7 @@ function world(opts) {
       [a, b].forEach(function (id) {
         if (!store.get(id)) { throw new Error('setInventoriesTogether - form ' + id + ' is not an object reference'); }
       });
-      [packA, packB].forEach(function (pack) {
-        const json = JSON.parse(JSON.stringify(pack === undefined ? null : pack));
-        if (!json || typeof json !== 'object' || !Array.isArray(json.entries)) { throw new Error('Invalid inventory snapshot'); }
-        json.entries.forEach(function (e) {
-          if (!e || typeof e !== 'object') { throw new Error('Inventory entries must be objects'); }
-          ['baseId', 'count'].forEach(function (f) {
-            if (!Number.isInteger(e[f]) || e[f] < 1 || e[f] > 4294967295) {
-              throw new Error('setInventoriesTogether - an entry with no base id or no count, or a number outside its native range');
-            }
-          });
-        });
-      });
+      [packA, packB].forEach(gamemodePack);
       impl.set(a, 'inventory', packA);
       impl.set(b, 'inventory', packB);
       return true;
@@ -1031,6 +1052,13 @@ function world(opts) {
     },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
+    // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
+    getSpellDamageCatalog: function () { return []; },
+    setSpellDamageOverrides: function () { return undefined; },
+    getEquipmentBaseCatalog: function () { return []; },
+    setEquipmentBaseOverrides: function () { return undefined; },
+    getCraftingEditorCatalog: function () { return JSON.stringify({ rows: [], choices: [] }); },
+    setCraftingEditorOverrides: function () { return undefined; },
     findFormsByPropertyValue: function (k, v) {
       const out = [];
       for (const [id, row] of store) { if (JSON.stringify(row[k]) === JSON.stringify(v)) { out.push(id); } }
@@ -1427,7 +1455,7 @@ function world(opts) {
   w.relayCommand = function (command) { waiting.push(copy(command)); w.run(2000); };
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
-    return w.said.filter(function (s) { return s.profileId === pid; }).map(function (s) { return s.text; });
+    return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
   };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 

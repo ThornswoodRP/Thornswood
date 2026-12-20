@@ -1,10 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+#if !NETFRAMEWORK
 using System.Text.Json;
+#endif
 
 namespace Thornswood
 {
@@ -28,10 +31,17 @@ namespace Thornswood
     /// next. Say is the reason and the next step. Both write the exception to
     /// launcher.log, so a caller never notes it a second time.
     /// launcher/tests/test-4633-plain-failures.ps1 holds every catch to this.
+    ///
+    /// The move program (launcher/move, #8399) compiles this same file, so
+    /// the old launcher's last step says a failure in these words too. It is
+    /// .NET Framework 4.8 with nothing beside its exe, which has no
+    /// System.Text.Json: it reads no JSON with it, so a JsonException cannot
+    /// reach it, and that one kind is left out of its build. Its own Swallow
+    /// writes to the same Profile\launcher.log.
     /// </summary>
     static class Failure
     {
-        enum Kind { Ours, InUse, Denied, Missing, Full, TooLong, Offline, NotStarted, Unreadable, Other }
+        enum Kind { Ours, InUse, Denied, Missing, Full, TooLong, Offline, NotStarted, Unreadable, PortTaken, NoListen, Other }
 
         /// <summary>
         /// Where a stop sends people for help, with the link that gets them
@@ -88,7 +98,7 @@ namespace Thornswood
             if (ex == null) return next ? "It stopped without saying why. If it happens again, send your launcher log to staff in " + StaffDiscord + "." : "it stopped without saying why";
             Kind kind = KindOf(ex);
             if (kind == Kind.Ours) return next ? ex.Message.Trim() : ex.Message.Trim().TrimEnd('.');
-            string name = Name(ex, what);
+            string name = kind == Kind.PortTaken || kind == Kind.NoListen ? (what ?? "the port it listens on") : Name(ex, what);
             switch (kind)
             {
                 case Kind.InUse:
@@ -112,6 +122,12 @@ namespace Thornswood
                 case Kind.NotStarted:
                     return "Windows could not start " + name +
                         (next ? ". Check that it is still installed, then try again." : "");
+                case Kind.PortTaken:
+                    return "another program on this PC is already using " + name +
+                        (next ? ". Close the program that uses it, or restart your PC, then try again." : "");
+                case Kind.NoListen:
+                    return "Windows would not let the launcher listen on " + name + " (error " + ((HttpListenerException)ex).ErrorCode + ")" +
+                        (next ? ". Restart your PC, then try again, and if it happens again, send your launcher log to staff in " + StaffDiscord + "." : "");
                 case Kind.Unreadable:
                     return name + " could not be read, because what is in it is not what the launcher expects" +
                         (next ? ". Press Fix on Diagnostics to put it back, then try again." : "");
@@ -123,10 +139,14 @@ namespace Thornswood
 
         // The exception that says what really happened: not the wrapper a
         // task or a list of tasks puts round it.
+        // WebClient (the move program's download) puts a WebException with
+        // no status round anything that is not the network's, such as the
+        // file it writes being refused: the inner one says what happened.
         static Exception Inner(Exception ex)
         {
             while (ex != null && ex.InnerException != null &&
-                   (ex is AggregateException || ex is System.Reflection.TargetInvocationException || ex is TypeInitializationException))
+                   (ex is AggregateException || ex is System.Reflection.TargetInvocationException || ex is TypeInitializationException ||
+                    (ex is WebException && ((WebException)ex).Status == WebExceptionStatus.UnknownError)))
                 ex = ex.InnerException;
             return ex;
         }
@@ -138,10 +158,23 @@ namespace Thornswood
                   LockViolation = unchecked((int)0x80070021), HandleDiskFull = unchecked((int)0x80070027),
                   DiskFull = unchecked((int)0x80070070), BadNetPath = unchecked((int)0x80070035);
 
+        // A port another program holds, as each listener says it (#6378):
+        // HttpListener on Windows says ERROR_SHARING_VIOLATION when a socket
+        // holds the port and ERROR_ALREADY_EXISTS when another listener has
+        // the same address; on Linux and macOS it says EADDRINUSE, 98 and 48;
+        // a socket says WSAEADDRINUSE.
+        static readonly int[] PortHeld = { 32, 183, 98, 48, 10048 };
+
         static Kind KindOf(Exception ex)
         {
             Type t = ex.GetType();
             if (t == typeof(Exception) || t.Namespace == "Thornswood") return Kind.Ours;
+            // Before the Win32Exception below, which both of these are: a port
+            // is not a file, and a listener that failed did not start one.
+            var listen = ex as HttpListenerException;
+            if (listen != null) return Array.IndexOf(PortHeld, listen.ErrorCode) >= 0 ? Kind.PortTaken : Kind.NoListen;
+            var socket = ex as SocketException;
+            if (socket != null && socket.SocketErrorCode == SocketError.AddressAlreadyInUse) return Kind.PortTaken;
             int h = ex.HResult;
             // A Win32Exception (Process.Start, Process.Kill) carries Windows'
             // own error number, not an HRESULT: the same numbers, unwrapped.
@@ -153,10 +186,13 @@ namespace Thornswood
             if (ex is PathTooLongException) return Kind.TooLong;
             if (ex is FileNotFoundException || ex is DirectoryNotFoundException || ex is DriveNotFoundException ||
                 h == FileNotFound || h == PathNotFound || h == BadNetPath) return Kind.Missing;
-            if (ex is HttpRequestException || ex is SocketException || ex is WebSocketException ||
+            if (ex is HttpRequestException || ex is SocketException || ex is WebSocketException || ex is WebException ||
                 ex is TimeoutException || ex is OperationCanceledException) return Kind.Offline;
             if (ex is Win32Exception) return Kind.NotStarted;
-            if (ex is InvalidDataException || ex is FormatException || ex is JsonException || ex is EndOfStreamException) return Kind.Unreadable;
+            if (ex is InvalidDataException || ex is FormatException || ex is EndOfStreamException) return Kind.Unreadable;
+#if !NETFRAMEWORK
+            if (ex is JsonException) return Kind.Unreadable;
+#endif
             return Kind.Other;
         }
 

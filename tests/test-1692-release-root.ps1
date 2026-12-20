@@ -23,9 +23,8 @@
   3. Ship.ps1, Check-ShipReady.ps1, Setup-ShipMachine.ps1 and
      Build-Generated.ps1 all ask Where.ps1 and none keeps its own rule; Ship
      refuses a folder Vortex deploys into before the version is worked
-     out or anything is built, and asks whether the collection builds the
-     animation and body files (#3715) before the launcher is built or
-     installed. scripts\tests\test-ship-dry-run.ps1 runs Ship on both
+     out or anything is built, and builds the animation, body and outfit
+     files (#3715, #4571) before anything is put in place or published. scripts\tests\test-ship-dry-run.ps1 runs Ship on both
      (G, H and I).
   4. Check-ShipReady.ps1 run whole: -Root is the folder it checks, and a
      folder Vortex deploys into is a gap; since #2662 the recorded folder,
@@ -144,8 +143,8 @@ try {
     # the front (Build-Front.ps1); a Ship builds no launcher since #4825.
     $front = $ship.IndexOf("Head 'The front'")
     Yes '  before anything is built or published' ($vortex -gt 0 -and $front -gt 0 -and $vortex -lt $front)
-    $gen = $ship.IndexOf("Head 'Animation and body files'")
-    Yes 'Ship asks whether the collection builds the animation and body files before anything is put in place or published' (
+    $gen = $ship.IndexOf("Head 'Animation, body and outfit files'")
+    Yes 'Ship builds the animation, body and outfit files before anything is put in place or published' (
         $gen -gt 0 -and $gen -lt $front -and $gen -lt $ship.IndexOf("Head 'Publishing'"))
     Yes 'Check-ShipReady and Setup-ShipMachine take -Root' (
         $texts['Check-ShipReady.ps1'] -match '\[string\]\$Root = ''''' -and $texts['Setup-ShipMachine.ps1'] -match '\[string\]\$Root = ''''')
