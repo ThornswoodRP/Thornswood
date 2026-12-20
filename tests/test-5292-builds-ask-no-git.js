@@ -57,8 +57,8 @@ fs.writeFileSync(capture, [
   'const a = process.argv.slice(2);',
   "const proj = a[0] === 'build' && /\\.csproj$/i.test(a[1] || '') && fs.existsSync(a[1]) ? fs.readFileSync(a[1], 'utf8') : null;",
   "fs.appendFileSync(process.env.TS5292_CALLS, JSON.stringify({ args: a, proj: proj }) + '\\n');",
-  "if (a[0] === '--info') { console.log(' RID:         ' + (process.platform === 'win32' ? 'win-x64' : 'linux-x64')); process.exit(0); }",
-  "console.log('stand-in dotnet: no build here'); process.exit(1);",
+  "if (a[0] === '--info') { console.log(' RID:         ' + (process.platform === 'win32' ? 'win-x64' : 'linux-x64')); process.exitCode = 0; }",
+  "else { console.log('stand-in dotnet: no build here'); process.exitCode = 1; }",
 ].join('\n') + '\n');
 if (onWindows) {
   fs.writeFileSync(path.join(bin, 'dotnet.cmd'), '@"' + process.execPath + '" "' + capture + '" %*\r\n');
