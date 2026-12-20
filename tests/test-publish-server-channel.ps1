@@ -177,10 +177,12 @@ function Read-Stamp([string]$path) {
 function Run([string]$script, [string[]]$more) {
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
         $out = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script @more 2>&1 | Out-String)
         $code = $LASTEXITCODE
     } finally { $ErrorActionPreference = $old }
+    Write-Host ('TIME  {0,6:N1} s  {1} {2}' -f $clock.Elapsed.TotalSeconds, (Split-Path -Leaf $script), (($more | Where-Object { $_ -match '^-(Channel|SkipBuild)$|^(dev|main)$' }) -join ' '))
     $calls = @(if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Where-Object { $_ } })
     # PowerShell 7 prints an error wrapped to the window, each piece on a line
     # of its own after a '|', so a message can break in the middle of the
@@ -196,6 +198,7 @@ function Tail($r, [bool]$ok) { if (-not $ok) { Write-Host (($r.Out -split "`r?`n
 function Sent($r) { return @($r.Calls | Where-Object { $_ -match '^scp .*thornswood-server\.zip' }).Count }
 
 try {
+    $setup = [Diagnostics.Stopwatch]::StartNew()
     foreach ($d in $dist, $bin, (Join-Path $T 'plugins'), (Split-Path -Parent $zip)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     [IO.File]::WriteAllText((Join-Path $T 'plugins\ours.esp'), 'a plugin', $utf8)
     foreach ($rel in $serverRels) { Write-ServerFile $rel ('the recorded ' + $rel) }
@@ -218,6 +221,7 @@ try {
     if ($LASTEXITCODE) { throw 'Could not stage the scratch checkout.' }
     & git -C $fresh -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -qm 'Publish harness checkout'
     if ($LASTEXITCODE) { throw 'Could not commit the scratch checkout.' }
+    Write-Host ('TIME  {0,6:N1} s  the scratch checkout, copied and committed ({1} files)' -f $setup.Elapsed.TotalSeconds, @(& git -C $fresh ls-files).Count); $setup.Restart()
 
     . (Join-Path $fresh 'scripts/mods/ContentPaths.ps1')
     $head = (& git -C $fresh rev-parse HEAD) -join ''
@@ -240,6 +244,7 @@ try {
         New-ThornswoodArtifact -Component gamemode -RepoDir $fresh -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
     }
     $artGm = (Get-FileHash -LiteralPath (Join-Path $art.Folder 'game\gamemode.js') -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host ('TIME  {0,6:N1} s  the laid build and the gamemode artifact' -f $setup.Elapsed.TotalSeconds)
     $env:TS_PUB_HAS = $art.Sha256
     # PowerShell scripts rather than .cmd files: a .cmd runs through cmd.exe,
     # which splits an unquoted argument at an ampersand, and a temp folder can
