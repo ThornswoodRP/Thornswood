@@ -40,6 +40,10 @@ function sandbox(table, cutJson, cutMd, keptJson) {
   fs.writeFileSync(path.join(root, "scripts", "dev", "Write-CutItems.js"), SCRIPT);
   // The layout it gives the page (#6103).
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "DocSections.js"), path.join(root, "scripts", "dev", "DocSections.js"));
+  // The College's book by spell record, which it keeps a staff by (#9612).
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(root, "scripts", "dev", "GamemodeTables.js"));
+  fs.mkdirSync(path.join(root, "game", "gamemode-tables"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode-tables", "SPELL_IDS.json"), path.join(root, "game", "gamemode-tables", "SPELL_IDS.json"));
   fs.writeFileSync(path.join(root, "game", "data", "recipes.json"), typeof table === "string" ? table : JSON.stringify(table));
   if (cutJson !== null) { fs.writeFileSync(path.join(root, "game", "data", "cut-items.json"), cutJson); }
   if (cutMd !== null) { fs.writeFileSync(path.join(root, "docs", "systems", "cut-items.md"), cutMd); }
