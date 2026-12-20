@@ -412,8 +412,10 @@ try { (function () {
 
     const pct = function (ms) { return (ms / secs / 10).toFixed(1) + '%'; };
     let lag = 'loop not measured';
+    let frame = null;
     if (loop) {
       const q = function (p) { return (loop.percentile(p) / 1e6).toFixed(1); };
+      frame = {p50:Number(q(50)),p99:Number(q(99)),worst:Math.round(loop.max/1e6)};
       lag = 'loop late p50 ' + q(50) + 'ms p99 ' + q(99) + 'ms worst ' +
             (loop.max / 1e6).toFixed(0) + 'ms';
       loop.reset();
@@ -421,6 +423,8 @@ try { (function () {
     let rss = 0;
     try { rss = Math.round(process.memoryUsage().rss / 1048576); } catch (e) { rss = 0; }
 
+    g.__thornswoodHealthSample = {at:now,seconds:Math.round(secs),online:on,rssMB:rss,
+      cpu:Number(pct((cpu.user+cpu.system)/1000).replace('%','')),busy:busy,gameMode:Number(pct(gm).replace('%','')),loop:frame};
     log('server: ' + Math.round(secs) + 's, ' + on + ' on, process ' +
         pct((cpu.user + cpu.system) / 1000) + ' of one core, busy ' + busy + ', gamemode ' + pct(gm) +
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
@@ -917,7 +921,10 @@ function say(actorId, text) {
 
 // The result describes the relay's socket write. A missing or malformed HTTP
 // answer leaves the result unconfirmed, so a caller can protect its cursor.
-function sayTargeted(actorId, text) {
+// notice, when given, is the line's place in the caller's own record,
+// { stream, seq }: asked again after an unconfirmed answer, a notice the
+// relay already wrote is answered accepted and not written twice (#8797).
+function sayTargeted(actorId, text, notice) {
   var pid;
   try { pid = Number(mp.get(actorId, 'profileId')); }
   catch (e) { return Promise.resolve('unconfirmed'); }
@@ -934,7 +941,8 @@ function sayTargeted(actorId, text) {
       resolve(result);
     }
     try {
-      var body = JSON.stringify({ profileId: pid, text: text });
+      var body = JSON.stringify(notice == null ? { profileId: pid, text: text }
+        : { profileId: pid, text: text, notice: { stream: notice.stream, seq: notice.seq } });
       req = require('http').request({
         host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }

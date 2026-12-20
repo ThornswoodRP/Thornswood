@@ -109,10 +109,34 @@ foreach ($e in $r.listeners) {
     $procOk = ($e.process -eq '*') -or ($procs -contains $e.process)
     Row 'listener' $item "$($e.bind) $($e.process)" (($kinds -join '+') + ' ' + ($procs -join '+')) ($bindOk -and $procOk)
 }
+# A range of ports one program opens and closes as it goes (#8953): a TURN
+# relay opens a port for each voice allocation, so a look at the box finds
+# whichever allocations are open then. Each range is read from the file that
+# sets it ("from", whose roles each give minPort and maxPort), so the record
+# never repeats it. A port in a range held by its own program is no row, open
+# or not; the same port held by anything else is one.
+$ranges = @(foreach ($g in @($r.listenerRanges)) {
+    if (-not $g) { continue }
+    $policy = Get-Content -LiteralPath (Join-Path $Repo $g.from) -Raw | ConvertFrom-Json
+    foreach ($p in $policy.roles.PSObject.Properties) {
+        [pscustomobject]@{ proto = $g.proto; process = $g.process; min = [int]$p.Value.minPort; max = [int]$p.Value.maxPort; name = $p.Name; from = $g.from }
+    }
+})
+function Get-ListenerRange($l) {
+    @($ranges | Where-Object { $_.proto -eq $l.proto -and [int]$l.port -ge $_.min -and [int]$l.port -le $_.max }) | Select-Object -First 1
+}
+$f.listeners | Where-Object { Get-ListenerRange $_ } | Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
+    $g = Get-ListenerRange $_.Group[0]
+    $procs = @($_.Group | ForEach-Object { [string]$_.process } | Sort-Object -Unique)
+    if ($procs.Count -eq 1 -and $procs[0] -eq $g.process) { return }
+    $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
+    Row 'listener' $_.Name "$($g.process) only, in $($g.name)'s $($g.min) to $($g.max) ($($g.from))" ($kinds + ' ' + ($procs -join '+')) $false
+}
+
 # Anything reachable from outside that the record does not name is a door
 # nobody wrote down: the any-address form or one of the box's own addresses.
 $named = @($r.listeners | ForEach-Object { "$($_.proto) $($_.port)" })
-$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
+$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and -not (Get-ListenerRange $_) -and [int]$_.port -lt 49152 } |
     Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
         $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
         Row 'listener' $_.Name 'not listed in the record' ($kinds + ' ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false

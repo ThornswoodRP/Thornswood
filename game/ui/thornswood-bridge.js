@@ -240,6 +240,14 @@
   // The chat reads this global directly in getList. It has to exist before the
   // first render, not merely before the first message.
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
+  var allChatMessages = window.chatMessages.slice();
+  var currentChatTab = 'all';
+  var chatTabs = [['all','All'],['plain','Local'],['party','Party'],['faction','Faction'],['business','Business'],['staff','Staff']];
+  function visibleChatMessages() {
+    return allChatMessages.filter(function (m) {
+      return currentChatTab === 'all' || currentChatTab === m.category;
+    });
+  }
 
   // --------------------------------------------------------------- skymp ---
   // No window.skymp is made here, on purpose (#4768). The front calls it in
@@ -466,6 +474,7 @@
       return false;
     }
     window.thornswoodTyping = true;
+    drawChatTabs();
     openedAt = Date.now();
     lastKey = Date.now();
     unfade();
@@ -497,6 +506,7 @@
       }
     } catch (e) { }
     if (was) {
+      drawChatTabs();
       tell('typing-off');
       // Back on the newest line for whoever glances at the chat next.
       if (back) toNewest();
@@ -759,6 +769,11 @@
   css.textContent = [
     HIDE.join(',') + '{display:none !important}',
 
+    '#tw-chat-tabs{display:flex;gap:4px;position:absolute;top:-24px;left:8px;z-index:1}',
+    '#tw-chat-tabs button{border:1px solid #7c694a;background:rgba(12,10,8,.88);color:#d9cfb4;font:13px Georgia,serif;padding:3px 7px}',
+    '#tw-chat-tabs button[aria-selected=true]{color:#f6e9c8;border-color:#d8bd7e}',
+    '#tw-chat-tabs[hidden]{display:none!important}',
+
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
     // faded chat costs the compositor nothing. See fadeLater.
@@ -871,6 +886,41 @@
   var shown = false;
   var tries = 0;
 
+  // Tabs filter the retained history; sending still uses the existing
+  // explicit slash commands and never silently changes the destination.
+  function drawChatTabs() {
+    if (!document.querySelector) return;
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var tabs = document.getElementById('tw-chat-tabs');
+    if (!tabs || tabs.parentNode !== host) {
+      tabs = document.createElement('div');
+      tabs.id = 'tw-chat-tabs';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', 'Chat history');
+      chatTabs.forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('data-chat-tab', entry[0]);
+        button.textContent = entry[1];
+        button.onclick = function () {
+          currentChatTab = entry[0];
+          window.chatMessages = visibleChatMessages();
+          markBack(false);
+          draw();
+          if (window.thornswoodTyping && input()) input().focus();
+        };
+        tabs.appendChild(button);
+      });
+      host.appendChild(tabs);
+    }
+    tabs.hidden = !window.thornswoodTyping;
+    Array.prototype.forEach.call(tabs.children || [], function (button) {
+      button.setAttribute('aria-selected', String(button.getAttribute('data-chat-tab') === currentChatTab));
+    });
+  }
+
   function draw() {
     var w = widgets();
     if (!w) return false;
@@ -880,7 +930,8 @@
     setTimeout(function () {
       hideNonRp();
       keepSheet();
-      if (!window.thornswoodTyping) blurInput();
+      if (window.thornswoodTyping) drawChatTabs();
+      else blurInput();
     }, 0);
     return true;
   }
@@ -956,15 +1007,16 @@
       // Read back from the newest line, the view stays on what is being
       // read: the height of the lines that drop off the top comes off it.
       var list = back ? chatList() : null;
-      var drop = window.chatMessages.length + 1 - LINES_KEPT;
+      var drop = allChatMessages.length >= LINES_KEPT &&
+        (currentChatTab === 'all' || currentChatTab === allChatMessages[0].category) ? 1 : 0;
       var up = list && drop > 0 ? dropHeight(list, drop) : 0;
-      window.chatMessages.push({
+      allChatMessages.push({
         category: category || 'plain',
         opacity: 1,
         text: text
       });
-      while (window.chatMessages.length > LINES_KEPT) window.chatMessages.shift();
-
+      while (allChatMessages.length > LINES_KEPT) allChatMessages.shift();
+      window.chatMessages = visibleChatMessages();
       draw();
       if (list) {
         list.scrollTop = Math.max(0, list.scrollTop - up);
@@ -981,7 +1033,9 @@
     },
 
     clear: function () {
-      window.chatMessages.length = 0;
+      allChatMessages.length = 0;
+      currentChatTab = 'all';
+      window.chatMessages = [];
       draw();
       markBack(false);
     },

@@ -213,7 +213,7 @@ attempt('B', function () {
   yes('B10 the page\'s report is heard on the front\'s channel',
       /if \(what\.indexOf\('page:speed '\) === 0\) \{ heardPageSpeed\(what\.slice\('page:speed '\.length\)\); return; \}/.test(front));
   yes('B11 the Settings state carries the ping, and opening and closing it are kept',
-      /said: said \|\| '', ping: pingNow/.test(front) && /settingsShown = true; T\.claimFocus\('settings', true\)/.test(front) &&
+      /said: said \|\| '',\s*ping: pingNow/.test(front) && /settingsShown = true; T\.claimFocus\('settings', true\)/.test(front) &&
       /settingsShown = false; T\.claimFocus\('settings', false\)/.test(front));
   yes('B12 the front log is one of the logs the launcher sends with the session',
       /"thornswood-front\.log"/.test(read('launcher', 'app', 'Discord.cs')));
