@@ -71,8 +71,12 @@ yes('the gold button is the last link in the bar, where the narrow screen rule f
     inBar.length > 0 && inBar[inBar.length - 1].classes.indexOf('enter') >= 0);
 yes('the bar names /downloads once, not as a plain link and a button both',
     inBar.filter(function (l) { return l.href === '/downloads'; }).length === 1);
-yes('nothing in the bar goes to /hub',
-    inBar.filter(function (l) { return l.href === '/hub'; }).length === 0);
+yes('the only Hub link starts hidden and has no gold highlight',
+    inBar.filter(function (l) { return l.href === '/hub'; }).length === 1 &&
+    /<a id="navHub" href="\/hub" hidden>Hub<\/a>/.test(bar));
+const homeJs = fs.readFileSync(path.join(REPO_DIR, 'site', 'public', 'home.js'), 'utf8');
+yes('the public header only reveals Hub after a staff identity is confirmed',
+    /fetch\('\/api\/hello'/.test(homeJs) && /hub\.hidden = !\(me\.admin \|\| me\.dev\)/.test(homeJs));
 yes('nothing in the bar says Admin login',
     inBar.filter(function (l) { return /admin login/i.test(l.text); }).length === 0);
 yes('the bar still has its other links (Rules, Professions, Roadmap, News, Patreon, Discord)',
