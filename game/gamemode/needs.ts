@@ -2100,7 +2100,7 @@
     itself a kind (ale, drink, potion) moves the record to that kind: the
     Bee and Barb's mixed drinks, the Battle-Brew meads and Red Eagle's Rye
     are ale though their names carry no drink word, milk and juice are
-    drink, and Goodberry is a healing potion with the food flag.
+    drink, and a record with the food flag put in potion is a potion.
   */
   function foodGroup(baseId) {
     if (!groupIndex) {
@@ -2135,7 +2135,9 @@
     alchemy matters more. FOOD_GROUPS.strip says which groups lose them and
     which records keep them. The engine scales a record's effects as a whole
     (EatItemEvent, eatItemScale). Thornswood-Last.esp removes the recovery
-    effects from the three foods that keep frost resistance (#4612).
+    effects from the foods that keep a temperature effect (#4612). The three
+    frost foods that did were Capital Windhelm Expansion's, and left the
+    collection with it on 20 December 2026 (#9569), so strip.keep is empty.
     Hunger and thirst come from this block's own numbers.
   */
   var stripIndex = null;
@@ -2379,8 +2381,8 @@
   function isPotion(baseId) {
     if (!baseId) { return false; }
     if (baseId >= 0xff000000) { return true; }
-    // The food groups move a record's kind (#1382): Goodberry is a potion
-    // with the food flag, and consumed() reads the group first too.
+    // The food groups move a record's kind (#1382): a record with the food
+    // flag can be put in potion, and consumed() reads the group first too.
     var grouped = foodGroup(baseId);
     if (grouped) { return grouped === 'potion'; }
     return foodKind(baseId) === 'potion';

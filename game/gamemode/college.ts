@@ -220,7 +220,6 @@
     if (!kind || kind.type !== SPELL_TYPE || !kind.school) { return false; }
     if (P.spellByDesc(desc)) { return false; }
     if (P.staffKnown && P.staffKnown(s).indexOf(desc) !== -1) { return false; }
-    if (typeof INSTRUMENT_SPELL !== 'undefined' && String(INSTRUMENT_SPELL).toLowerCase() === String(desc).toLowerCase()) { return false; }
     return true;
   }
 
