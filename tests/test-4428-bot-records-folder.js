@@ -16,7 +16,8 @@
     W  the records: every file the bot's modules put in DATA_DIR, by
        os.path.join(DATA_DIR, '<name>');
     L  bot_base.py's list of them, the comment block that starts
-       "THE BOT'S RECORDS", names every one of those, and nothing else but
+       "THE BOT'S RECORDS", names every one of those (a folder of records
+       with a backslash after its name), and nothing else but
        bot.log, which the service writes in the same folder (Bot-Service.ps1);
     B  no sentence in the bot's code, its tests, its readme, .gitignore or
        the watchdog's heartbeat test puts one of those records (or "the one",
@@ -64,7 +65,11 @@ const SERVICE = read('scripts', 'vps', 'Bot-Service.ps1');
 const at = BASE.indexOf("# THE BOT'S RECORDS");
 yes('bot_base.py has the list, a comment block starting "THE BOT\'S RECORDS"', at >= 0);
 const block = at < 0 ? '' : BASE.slice(at).split('\n').filter((l, i, a) => a.slice(0, i + 1).every((x) => /^#/.test(x))).join('\n');
-const listed = new Set((block.match(/\b[a-z][a-z0-9-]*\.(?:json|txt|pem|log)\b/g) || []));
+// A record that is a folder of files (post-files, #8937) is an entry of the
+// list, at the start of its line, with a backslash after its name, as
+// Windows writes a folder.
+const listed = new Set((block.match(/\b[a-z][a-z0-9-]*\.(?:json|txt|pem|log)\b/g) || [])
+  .concat([...block.matchAll(/^#\s+([a-z][a-z0-9-]*)\\\s/gm)].map((m) => m[1])));
 const missing = [...written.keys()].filter((n) => !listed.has(n)).sort();
 yes('the list names every record the code writes there', at >= 0 && missing.length === 0,
   missing.map((n) => n + ' (' + written.get(n) + ')').join(', '));

@@ -284,7 +284,7 @@ function boot(needs) {
   };
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf,
     notify: function () { },
     say: function (id, text) { told.push({ id: id, text: text }); },
@@ -769,9 +769,9 @@ function up(p) { return rest(p, 'up'); }
 
 {
   yes('X1 the sleep key is the mold\'s key, armed only on a person', /(?:const|let) SLEEP_KEY {3}= MOLD_KEY;/.test(front) &&
-      /if \(e\.code === MOLD_KEY && moldPress\(\)\) \{ return; \}\n(\s*\/\/[^\n]*\n)*\s*if \(e\.code === SLEEP_KEY && sleepPress\(\)\) \{ return; \}/.test(front));
+      /lookMatches\('Sleep',e\) && sleepPress\(\)/.test(front));
   yes('X1 the prompt draws Let sleep here or Stop letting sleep here from the server\'s mark',
-      /\(row\.s \? keyRow\(SLEEP_NAME, row\.s === 2 \? 'Stop letting sleep here' : 'Let sleep here',/.test(front) &&
+      /\(row\.s \? keyRow\('Sleep', row\.s === 2 \? 'Stop letting sleep here' : 'Let sleep here',/.test(front) &&
       /row\.y \+ '\|' \+ \(row\.s \|\| 0\)/.test(front));
   const sp = liftFrom(front, 'function sleepPress() {', '  ');
   yes('X2 the key\'s press is in the plugin', !!sp);
