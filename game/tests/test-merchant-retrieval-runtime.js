@@ -15,16 +15,53 @@ for(const row of data.sources) {
  assert.equal(s.finish(row).ok,false);assert.equal(h.have(500,'f:Skyrim.esm'),row.gold);
 }
 {
- const s=setup(),row=data.sources[0],gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8'));
+ const s=setup(),row=data.sources.find(r=>r.quest==='locket'),ledger=data.sources.find(r=>r.quest==='ledger');
+ const gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8'));
  const hook=gm.match(/^mp\.onActivate = guard\('onActivate',[\s\S]*?^\}\);/m)[0];
- s.w.ctx.guard=(name,fn)=>fn;s.w.ctx.notify=()=>{};vm.runInContext(hook,s.w.ctx);
- assert.equal(s.take(row).ok,true);assert.equal(s.w.ctx.mp.onActivate(s.id(row.reference),500),false);
+ const ref=s.id(row.reference),ledgerRef=s.id(ledger.reference);
+ const events=[],notes=[];
+ let locked=false;
+ s.w.ctx.guard=(name,fn)=>fn;
+ s.w.ctx.notify=(_actor,line)=>notes.push(line);
+ s.w.ctx.benchGate=()=>null;
+ const get=s.w.ctx.mp.get;
+ s.w.ctx.mp.get=(id,key)=>key==='baseDesc'&&id===ref?row.base:get(id,key);
+ s.w.ctx.__thornswoodProperty={
+  storageOpened:()=>{events.push('property');return locked?'Storage is locked.':'';},
+ };
+ s.w.ctx.__thornswoodSpoils={kindOf:()=> 'CONT',activate:()=>events.push('loot')};
+ s.w.ctx.__thornswoodDurability={pressed:()=>events.push('wear')};
+ s.sourceChange(()=>events.push('quest'));
+ vm.runInContext(gm.match(/^function kindIsContainer\(baseDesc\) \{[\s\S]*?^\}/m)[0]+'\n'+hook,s.w.ctx);
+ const activate=()=>s.w.ctx.mp.onActivate(ref,500);
+ assert.notEqual(activate(),false,'any visitor can open the dungeon urn');
+ assert.deepEqual(events,['property','loot','wear']);
+ assert.equal(notes.length,0,'ordinary storage does not show a quest requirement');
+ assert.equal(h.have(500,row.item),0,'an ordinary visitor never receives the quest token');
+
+ assert.equal(s.take(row).ok,true);
+ events.length=0;
+ locked=true;
+ assert.equal(activate(),false,'normal storage access is still enforced before either award');
+ assert.deepEqual(events,['property']);
+ assert.equal(h.have(500,row.item),0);
+ events.length=0;
+ locked=false;
+ assert.notEqual(activate(),false,'an eligible source also opens normally');
+ assert.deepEqual(events,['property','loot','quest','quest','quest','wear']);
  assert.equal(h.have(500,row.item),1,'native hook reaches the real atomic pickup');
+ assert.notEqual(activate(),false,'repeat press still opens storage');
+ assert.equal(h.have(500,row.item),1,'ordinary rolls and repeat opening cannot issue more quest tokens');
+
  s.w.ctx.__thornswoodQuests=null;
- assert.equal(s.w.ctx.mp.onActivate(s.id(row.reference),500),false,'unavailable controller never falls through to container loot');
- assert.equal(s.w.ctx.mp.onActivate(s.id(row.reference),0),false,'missing actor never falls through');
+ assert.notEqual(activate(),false,'an unavailable quest does not disable ordinary storage');
+ assert.equal(s.w.ctx.mp.onActivate(ref,0),false,'missing actor never falls through');
+ s.w.ctx.mp.get=(id,key)=>key==='baseDesc'&&id===ref?'wrong:Skyrim.esm':get(id,key);
+ events.length=0;
+ assert.equal(activate(),false,'a replacement at the authored form ID cannot inherit the source behavior');
+ assert.deepEqual(events,[]);
  s.w.ctx.notify=()=>{throw Error('notification unavailable');};
- assert.equal(s.w.ctx.mp.onActivate(s.id(row.reference),500),false,'notification failure never enables native activation');
+ assert.equal(s.w.ctx.mp.onActivate(ledgerRef,500),false,'the quest ledger activator is not a storage container');
 }
 for(const row of data.sources) {
  const s=setup();assert.equal(s.take(row).ok,true);assert.equal(s.pickup(row),'You take it.');

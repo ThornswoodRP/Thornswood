@@ -129,22 +129,27 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 }
 
 // ------------------------------------------------------ the K panel --
+// Its view's officePage is the Esc menu's Office tab since 14 Dec 2026: the
+// K panel hands it to the menu, and the menu keeps a field being typed in.
 {
   const p = makePage();
   p.run('bridge', ui('bridge'));
   p.run('skills', ui('skills'));
+  p.run('menu', ui('menu'));
   const api = p.win.thornswoodSkills;
+  const menu = p.win.thornswoodMenu;
   const door = name => ({ name, by: 'Aldis', hold: 'whiterun', where: 'Whiterun', ours: true, rent: { amount: 5, every: 7, owed: 0 } });
   let hunger = 10, at = door('Breezehome');
   const feed = () => api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
     body: { hunger: hunger++ }, officePage: { steward: true, offices: [], door: at } } });
   api.open();
   feed();
-  const office = p.doc.querySelectorAll('.navrow').find(n => /^Office/.test(n.textContent));
+  menu.open();
+  const office = p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office');
   if (office) office.onclick();
   const rent = () => p.doc.querySelectorAll('input').find(n => n.getAttribute('aria-label') === 'Weekly rent in gold') || null;
   const field = rent();
-  yes('K: the Office page has the rent box', !!field);
+  yes('K: the Esc menu\'s Office tab has the rent box', !!field);
   if (field) {
     field.focus(); field.value = '12';
     feed();

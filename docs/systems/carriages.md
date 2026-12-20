@@ -82,16 +82,21 @@ open with the reason. Walking out of reach of the driver closes it.
 The fares are the table above.
 
 The stops nobody drives from are on the list too: the villages, the
-Hearthfire homes, the Thalmor Embassy, and the small ferry landings
-(Windstad Manor and Frostflow Lighthouse on the coast, Honeyside on
-Lake Honrich, Lakeview Manor and Ilinalta's Deep on Lake Ilinalta,
-Bujold's Retreat and Northshore Landing on Solstheim). Each puts you
+Thalmor Embassy, and the small ferry landings (Frostflow Lighthouse on
+the coast, Honeyside on Lake Honrich, Ilinalta's Deep on Lake
+Ilinalta, Bujold's Retreat and Northshore Landing on Solstheim). Each puts you
 down on the mod's own arrival marker. A village belongs to the hold
 the mod files it under, so Whiterun's carriage takes you to Riverwood
 or Rorikstead for 10, and every other carriage takes you there for 20.
 Nobody drives from one of these, so the ride back starts at a driver.
 Icewater Jetty is not on the list: the mod sails there only for
 somebody who talks their way to Castle Volkihar.
+
+The three Hearthfire homes, Windstad Manor, Lakeview Manor and
+Heljarchen Hall, are not on the list either (#8983). Each is an empty
+plot until somebody builds the house, and nobody builds one here: a
+house is a place already standing. A ride there put you down on bare
+ground under a manor's name.
 
 The mod's own conversation still opens on the same press, and it does
 not ask the ledger. The panel waits for it and opens when it closes.

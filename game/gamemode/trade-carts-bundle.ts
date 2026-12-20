@@ -271,9 +271,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
-
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
   // read names no folder and nothing is guessed.
@@ -339,7 +336,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -348,10 +345,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -656,6 +653,17 @@ return module.exports;
       // profile id the near list holds, so it reads nothing of the engine (#5431).
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
+      },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),

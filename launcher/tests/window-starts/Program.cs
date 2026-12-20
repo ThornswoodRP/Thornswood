@@ -43,9 +43,19 @@ namespace Thornswood.Tests
             }
         }
 
+        [STAThread]
         static int Main()
         {
             string[] argv = Environment.GetCommandLineArgs();
+
+            if (argv.Length > 2 && (argv[1] == "setup-screens" || argv[1] == "launcher-screens"))
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return argv[1] == "setup-screens" ? SetupScreens.Run(argv[2]) : LauncherScreens.Run(argv[2]);
+            }
 
             // launcher\tests\test-4409-setup-look.ps1: the install window in a
             // contrast theme and at Windows' text sizes, and nothing else. Its
@@ -60,6 +70,17 @@ namespace Thornswood.Tests
                     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                     .SetupWithoutStarting();
                 return SetupLook.Run();
+            }
+            // launcher\tests\test-6390-setup-focus.ps1: the install window's
+            // keyboard focus mark, and nothing else. Drawn with Skia, as the
+            // launcher draws it, like setup-look.
+            if (argv.Length > 1 && argv[1] == "setup-focus")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupFocus.Run();
             }
             // launcher\tests\test-4754-install-log.ps1: what the install says
             // is in sight while it installs, and nothing else. Its text is
@@ -94,6 +115,11 @@ namespace Thornswood.Tests
             // launcher\tests\test-4459-setup-keys.ps1: the install window
             // worked from the keyboard, and nothing else.
             if (argv.Length > 1 && argv[1] == "setup-keys") return SetupKeys.Run();
+            if (argv.Length > 1 && argv[1] == "setup-handoff")
+            {
+                SetupHandoff.Run(Check);
+                return fails == 0 ? 0 : 1;
+            }
             // launcher\tests\test-4550-play-after-quit.ps1: a key as the game
             // closes does not press Play, and nothing else. The repository is
             // the third argument, for the source the harness also reads.

@@ -260,9 +260,10 @@ function needsRig() {
     set: function (id, key, v) { store[id] = v; }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): Tamriel, the tundra.
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS);
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS, new Set([TUNDRA]));
 }
 
 function boot(needs) {
@@ -283,7 +284,7 @@ function boot(needs) {
   };
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf,
     notify: function () { },
     say: function (id, text) { told.push({ id: id, text: text }); },

@@ -93,6 +93,9 @@ yes('P0 the whole gamemode loads over the stand-in', w.boot());
 // Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
 if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
+// No setting turns the ships or the carts on or off (#5558): the whole load says both are on.
+yes('P1 with no setting the load says the ships and the carts are on (' + w.logged(/\[(ships|carts)\] ready/).join(' | ') + ')',
+    w.logged(/\[ships\] ready, on:/).length === 1 && w.logged(/\[carts\] ready, on:/).length === 1);
 ALL.forEach(w.arrive);
 w.run(30000);
 

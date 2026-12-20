@@ -166,12 +166,13 @@
     } catch (e) { return false; }
   }
 
-  function close(t, why) {
+  function close(t, why, completed = false) {
     delete open[t.a]; delete open[t.b];
     var at = trades.indexOf(t);
     if (at !== -1) { trades.splice(at, 1); }
-    sendView(t.a, { open: false });
-    sendView(t.b, { open: false });
+    var view = completed ? { open: false, completedSessionId: t.sessionId } : { open: false };
+    sendView(t.a, Object.assign({}, view));
+    sendView(t.b, view);
     if (why) {
       try { say(t.a, lineFor(why, t.a)); say(t.b, lineFor(why, t.b)); } catch (e) { }
     }
@@ -632,13 +633,9 @@
 
     var whatA = describe(t.offerA, t.goldA);
     var whatB = describe(t.offerB, t.goldB);
-    try {
-      say(t.a, 'Traded. You gave ' + whatA + ' and got ' + whatB + '.');
-      say(t.b, 'Traded. You gave ' + whatB + ' and got ' + whatA + '.');
-    } catch (e) { }
     tlog(nameOf(t.a), 'and', nameOf(t.b), 'traded:', whatA, 'for', whatB);
     ledger('trade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
-    close(t, '');
+    close(t, '', true);
     return '';
   }
 
@@ -700,7 +697,7 @@
     ledger('sale', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
     tlog(nameOf(worker), 'bought', nameOf(seller) + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
          cuts.worker, 'to the worker,', cuts.gone, 'destroyed, and the things left the world');
-    close(t, '');
+    close(t, '', true);
     return '';
   }
 

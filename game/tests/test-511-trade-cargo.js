@@ -21,10 +21,10 @@ const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
        profile's other characters, every piece where it was
     G  the register: none is a world with no ships, a bad one is refused
        whole, an edit that strands a hold is refused
-    B  the block, started as the server starts it: off by default with the
-       counts in the log, the release answered with the switch off, a register
-       that does not verify never written over, on puts the handle up and
-       writes before it changes
+    B  the block, started as the server starts it: on with no setting, the
+       handle up and the counts in the log, and no setting switches it off
+       (#5558); the release answered; a register that does not verify never
+       written over and given no handle; a change written before it is made
     U  the bundle in gamemode.js is game\trade-cargo.js as it is
 
   Nothing leaves this machine. The scratch folder goes at the end.
@@ -310,16 +310,19 @@ try {
   const e1 = server('empty');
   let asked = null;
   const r1 = start(e1, { release: function (part, fn) { asked = { part: part, r: fn(who([BRYNJA.actor], [])) }; } });
-  yes('B1 off by default: no handle, and the load says off with the counts (' + (r1.logged[0] || '') + ')',
-      !r1.box.__thornswoodTradeShips && /^\[ships\] ready, off \("thornswoodTradeShips": true in server-settings\.json switches it on\): 0 port\(s\), 0 route\(s\), 0 hold\(s\)/.test(r1.logged[0] || ''));
+  yes('B1 on with no setting: the handle is up, and the load says on with the counts (' + (r1.logged[0] || '') + ')',
+      !!r1.box.__thornswoodTradeShips && /^\[ships\] ready, on: 0 port\(s\), 0 route\(s\), 0 hold\(s\)/.test(r1.logged[0] || ''));
+  const r1off = start(server('no-switch'), { settings: { thornswoodTradeShips: false } });
+  yes('B1a no setting switches the ships off: "thornswoodTradeShips": false is not read (#5558)',
+      !!r1off.box.__thornswoodTradeShips && /^\[ships\] ready, on:/.test(r1off.logged[0] || ''));
   yes('B2 the release is asked for as part cargo and, with no register, answers done without writing one',
       !!asked && asked.part === 'cargo' && asked.r.saved === true && !fs.existsSync(FILE(e1)));
 
-  const e2 = server('switched-off', text);
+  const e2 = server('release', text);
   const r2 = start(e2, { release: function (part, fn) { asked = { part: part, r: fn(who([ONUND.actor], [])) }; } });
   const kept = JSON.parse(fs.readFileSync(FILE(e2), 'utf8'));
   const kl = kept.cargo.holds['ship-4'].lines['1'];
-  yes('B3 with the switch off the release still takes a character off, written through', asked.r.saved === true && asked.r.counts.recipients === 1 && kl.for === null && kl.by.actor === BRYNJA.actor);
+  yes('B3 the release takes a character off, written through', asked.r.saved === true && asked.r.counts.recipients === 1 && kl.for === null && kl.by.actor === BRYNJA.actor);
   yes('B4 and the piece is still aboard', kl.aboard === 1 && /1 piece\(s\) aboard/.test(r2.logged[0] || ''));
 
   const e3 = server('unreadable', '{"v":1,"routes":{},"cargo":{}}');
@@ -327,11 +330,10 @@ try {
   yes('B5 a register that does not verify is said, the release waits, and nothing writes over it',
       r3.logged.some(function (l) { return /could not be read/.test(l); }) && asked.r.saved === false &&
       fs.readFileSync(FILE(e3), 'utf8') === '{"v":1,"routes":{},"cargo":{}}');
-  const r3on = start(e3, { settings: { thornswoodTradeShips: true } });
-  yes('B6 and with the switch on there is still no handle on a register that does not verify', !r3on.box.__thornswoodTradeShips);
+  yes('B6 and there is no handle on a register that does not verify', !r3.box.__thornswoodTradeShips);
 
   const e4 = server('on', text);
-  const r4 = start(e4, { settings: { thornswoodTradeShips: true } });
+  const r4 = start(e4);
   const ts = r4.box.__thornswoodTradeShips;
   yes('B7 on: the load says on and the handle is up', /^\[ships\] ready, on: 3 port\(s\)/.test(r4.logged[0] || '') && !!ts);
   ts.depart('ship-4', 'solitude', 10, 20);

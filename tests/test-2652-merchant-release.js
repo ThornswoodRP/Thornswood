@@ -336,7 +336,8 @@ try {
   seed(path.join(dir2, 'private'));
   fs.writeFileSync(path.join(dir2, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
   fs.writeFileSync(path.join(dir2, 'private', 'deleted-characters.json'),
-    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: { saves: 1, farms: 1, property: 1, embassy: 1, dungeon: 1, cargo: 1, stalls: 1, carts: 1, books: 1, restraints: 1 } }));
+    // Every part but the merchants' done, from the one list server-log.js holds (test-2758 holds it to the gamemode's).
+    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(require('../scripts/vps/Server-Log.js').RELEASE_PARTS.filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
   const was = process.cwd();
   process.chdir(dir2);
   let f1, f2;

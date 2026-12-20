@@ -79,7 +79,7 @@ function rig(startAt) {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },

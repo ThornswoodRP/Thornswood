@@ -266,6 +266,8 @@ async function allowed(table, over) {
     // The hold offices (#2551); none here. test-2551-hold-offices.js runs them.
     officesForDoor: async function () { return []; },
     chars: require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    slotsFor: function () { return 2; },
     sendJson: null
   });
 }

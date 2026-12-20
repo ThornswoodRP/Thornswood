@@ -105,6 +105,7 @@ function makeWorld(o) {
   const env = {
     gone: false,
     videoPaused: !!o.paused,
+    shotUp: null,
     seenNow: makeSignal(),
     playing: !!o.playing,
     page: { IsVisible: o.visible !== false },
@@ -220,7 +221,7 @@ const shellFiles = fs.readdirSync(APP).filter(function (f) {
 });
 yes('the Shell class is found in more than one file, and all of them are read', shellFiles.length > 1);
 
-const runBody = method(SHELL, 'static void Run(string[] args)');
+const runBody = method(SHELL, 'static void RunLauncher(string root)');
 const shown = runBody.indexOf('win.Show();');
 let assignments = 0;
 for (const f of shellFiles) {
@@ -245,7 +246,7 @@ for (const f of shellFiles) {
         if (next.trim() === 'headerVideoDecide();') { told = true; break; }
       }
       yes(where + ' tells the video straight after', told);
-    } else if (f === 'Shell.cs' && m[2].trim() === 'Checks.GameRunning()') {
+    } else if (f === 'Shell.cs' && m[2].trim() === 'Checks.GameStillRunning()') {
       // The launcher opened on a game already running. The window is shown by
       // win.Show, and its Opened event is the decide that counts.
       const inRun = runBody.indexOf(line.trim());

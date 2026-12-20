@@ -73,6 +73,7 @@
     nearEvery: 1500,
     // How long a friend request, a party invite or a trade offer stands.
     offerFor: 45000,
+    mostOffers: 8,
     // The most friends one character can hold. Not a rule anybody asked for,
     // it is a size limit on a property that has to be sent to a client.
     mostFriends: 120,
@@ -94,7 +95,10 @@
   // ------------------------------------------------------------- storage --
 
   function fresh() {
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: 0 };
+    // captionShare and captionSee are P's two Voice as words switches
+    // (#7845): voice as words starts on, and an explicit player choice is retained.
+    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+             captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -158,6 +162,8 @@
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.captionShare = v.captionShare !== false;
+    out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
     return out;
@@ -326,7 +332,7 @@
     var hit = exact.length ? exact : part;
     if (hit.length === 1) { return { actorId: hit[0], why: '' }; }
     if (hit.length > 1) {
-      return { actorId: 0, why: 'More than one person here answers to that. Look at them and press the key instead.' };
+      return { actorId: 0, ambiguous: true, why: 'More than one person here answers to that. Look at them and press the key instead.' };
     }
     return { actorId: 0, why: 'Nobody here by that name.' };
   }
@@ -377,24 +383,26 @@
     var all = online();
     if (!all.length) { return; }
 
-    // Position and cell once per person per tick, rather than once per pair.
+    // Position and cell once per person per tick, rather than once per pair,
+    // and the same read the party list and together() use this pass (#5283).
     var at = [];
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
-      var pos = null, cell = '';
-      try { pos = mp.get(id, 'pos'); cell = String(mp.get(id, 'worldOrCellDesc') || ''); }
-      catch (e) { continue; }
+      var spot = whereIs(id);
+      var pos = spot.pos, cell = spot.cell;
       if (!pos || !cell) { continue; }
       /*
         And the scar they agreed to (#1383): injury.md, a line other people
         are told when they look at you. The look prompt draws it.
       */
-      var scar = '';
-      try { scar = (g.__thornswoodHurt && g.__thornswoodHurt.scarOf) ? g.__thornswoodHurt.scarOf(id) : ''; } catch (eScar) { scar = ''; }
       // And whether they have a wound somebody could tend (#1383): the look
-      // prompt's Tend their wounds.
-      var care = false;
-      try { care = !!(g.__thornswoodHurt && g.__thornswoodHurt.careOf && g.__thornswoodHurt.careOf(id)); } catch (eCare) { care = false; }
+      // prompt's Tend their wounds. Both off one read of their injury record
+      // (lookOf), not one each (#5283).
+      var scar = '', care = false;
+      try {
+        var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
+        if (look) { scar = look.scar; care = !!look.care; }
+      } catch (eLook) { scar = ''; care = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
@@ -426,6 +434,10 @@
       for (var b = 0; b < at.length; b++) {
         if (a === b) { continue; }
         var them = at[b];
+        // Staff on /invisible are on nobody's near list: no name tag, and no
+        // look prompt or its buttons when somebody's crosshair finds them.
+        // Hiding only the name (h) left the prompt opening on an empty spot.
+        if (them.invisible) { continue; }
         if (them.cell !== me.cell) { continue; }
         var dx = them.pos[0] - me.pos[0];
         var dy = them.pos[1] - me.pos[1];
@@ -437,7 +449,7 @@
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
-          h: (them.invisible || s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
+          h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
           s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, me.cell) : 0
         };
@@ -526,16 +538,19 @@
     var all = online();
     if (!all.length) { return; }
 
-    // Read every position once, rather than once per member per member.
+    // Read every position once, rather than once per member per member: the
+    // read the Near you list already made this pass (whereIs, #5283).
     var at = {};
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
       try {
+        var spot = whereIs(id);
+        if (spot.failed) { continue; }
         at[profileOf(id)] = {
           a: id.toString(16),
           n: nameOfPerson(id),
-          p: mp.get(id, 'pos') || [0, 0, 0],
-          c: String(mp.get(id, 'worldOrCellDesc') || '')
+          p: spot.pos || [0, 0, 0],
+          c: spot.cell
         };
         var tools = g.__thornswoodStaffTools;
         at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
@@ -554,15 +569,16 @@
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
+          if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
+          list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
-                      h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
+                      h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
       var sig = list.map(function (r) {
         // The name too: a member who becomes a friend is named from then (#7476).
-        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        return r.a + ':' + r.id + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -589,7 +605,7 @@
     In memory rather than on the character, because an offer that survived a
     restart would be a request from somebody who is not here any more.
   */
-  var offers = {};   // toProfileId -> { kind, from, fromName, at, about }
+  var offers = {};   // toProfileId -> requests, newest first
 
   // about: what a book invite is into, for the P prompt (#1591).
   function offer(kind, fromActor, toActor, about) {
@@ -597,19 +613,44 @@
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    // fromName is what the one asked is told: a friend request introduces
-    // the asker, and every other offer names them only if they already know
-    // them (#7476).
-    offers[toPid] = { kind: kind, from: fromPid,
+    // The books service stores one pending invite per recipient. Supersede it
+    // here too so an old prompt cannot answer on behalf of a different book.
+    var pending = standingOffers(toPid).filter(function (o) {
+      return o.kind !== kind || (kind !== 'book' && o.from !== fromPid);
+    });
+    if (pending.length >= SOCIAL.mostOffers) { return 'That person already has too many requests waiting.'; }
+    var id;
+    try { id = require('crypto').randomBytes(16).toString('hex'); }
+    catch (e) { slog('a social request ID could not be generated'); return 'Requests are unavailable right now.'; }
+    // A friend request introduces the asker. Other requests use the name the
+    // recipient already knows (#7476).
+    pending.unshift({ id: id, kind: kind, from: fromPid,
                       fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
-                      at: Date.now(), about: about ? String(about) : '' };
+                      at: Date.now(), about: about ? String(about) : '' });
+    offers[toPid] = pending;
     return '';
   }
 
+  function standingOffers(toPid, now) {
+    var pending = offers[toPid];
+    if (!pending) { return []; }
+    if (now === undefined) { now = Date.now(); }
+    var live = pending.filter(function (o) { return now - o.at <= SOCIAL.offerFor; });
+    if (live.length) { offers[toPid] = live; }
+    else { delete offers[toPid]; }
+    return live;
+  }
+
   function standingOffer(toPid) {
-    var o = offers[toPid];
-    if (!o) { return null; }
-    if (Date.now() - o.at > SOCIAL.offerFor) { delete offers[toPid]; return null; }
+    return standingOffers(toPid)[0] || null;
+  }
+
+  function takeOffer(toPid, id) {
+    var pending = standingOffers(toPid);
+    var at = id ? pending.findIndex(function (o) { return o.id === id; }) : 0;
+    if (at < 0 || at >= pending.length) { return null; }
+    var o = pending.splice(at, 1)[0];
+    if (!pending.length) { delete offers[toPid]; }
     return o;
   }
 
@@ -664,16 +705,28 @@
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
-    for (var i = 0; i < s.journals.length; i++) {
-      var book = s.journals[i];
-      if (book.shared) { delete book.shared[pid]; }
-      for (var p = 0; p < book.pages.length; p++) {
-        if (book.pages[p].shared) { delete book.pages[p].shared[pid]; }
-      }
-    }
+    endShares(s, function (k) { return String(k) === String(pid); });
     write(actorId, s);
     knownPass();
     return true;
+  }
+
+  // Ends each share of this record's journals, of a whole journal or of one
+  // page, with a profile that gone(pid) answers true for; answers how many.
+  function endShares(s, gone) {
+    var n = 0;
+    for (var i = 0; i < s.journals.length; i++) {
+      var book = s.journals[i];
+      var flags = [book.shared];
+      for (var p = 0; p < (book.pages || []).length; p++) { flags.push(book.pages[p].shared); }
+      for (var f = 0; f < flags.length; f++) {
+        if (!flags[f] || typeof flags[f] !== 'object') { continue; }
+        for (var k in flags[f]) {
+          if (Object.prototype.hasOwnProperty.call(flags[f], k) && gone(k)) { delete flags[f][k]; n++; }
+        }
+      }
+    }
+    return n;
   }
 
   function isFriend(actorId, pid) {
@@ -699,6 +752,7 @@
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
     write(actorId, s);
+    pushMutes();
     return on;
   }
 
@@ -708,7 +762,7 @@
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
     write(actorId, s);
-    pushTextMutes();
+    pushMutes();
     return on;
   }
 
@@ -726,6 +780,24 @@
     s.namesAll = !s.namesAll;
     write(actorId, s);
     return !!s.namesAll;
+  }
+
+  /*
+    VOICE AS WORDS, P'S TWO SWITCHES (#7845, decided on #2475 and #4605,
+    18 Oct). "Show my voice as words" (share) starts off and "See other
+    people's words" (see) starts on, both kept on the character. The server
+    only keeps them: the game's chat connection tells the voice service on
+    each new connection and whenever one changes (setCaptions in
+    game/ui/thornswood-chat.js, from the view's captions), because the
+    service forgets them when the person's last connection closes.
+    Set to the state the button shows, not flipped, so two presses that
+    cross with a push still land where the second one said.
+  */
+  function setCaptions(actorId, which, on) {
+    var s = stateOf(actorId);
+    if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
+    write(actorId, s);
+    return !!on;
   }
 
   /*
@@ -799,35 +871,60 @@
     return { actorId: a, why: '' };
   }
 
-  var lastTextSig = '';
-  function pushTextMutes() {
-    var http;
-    try { http = require('http'); } catch (e) { return; }
+  /*
+    THE PERSONAL MUTE LISTS, TO THE VOICE SERVICE. Text off (/textmute) and
+    voice off (/voicemute, #7845), each the whole map, listener profile to
+    the speaker profiles they switched off, for everybody online. The
+    service needs them only for what it sends: a typed line and a caption
+    go nowhere near a listener who turned that speaker off. The sound
+    itself is the listener's own page (toggleMute). Each list goes when it
+    changed, from a switch or a pass of the tick, both from here.
+  */
+  var MUTE_LISTS = [
+    { field: 'textOff', path: '/textmute', sig: '' },
+    { field: 'muted', path: '/voicemute', sig: '' }
+  ];
+
+  function muteMap(field) {
     var by = {};
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      if (!s || !s.textOff) { continue; }
+      var kept = s && s[field];
+      if (!kept) { continue; }
       var list = [];
-      for (var k in s.textOff) {
-        if (!Object.prototype.hasOwnProperty.call(s.textOff, k)) { continue; }
-        if (s.textOff[k]) { list.push(Number(k)); }
+      for (var k in kept) {
+        if (!Object.prototype.hasOwnProperty.call(kept, k)) { continue; }
+        if (kept[k]) { list.push(Number(k)); }
       }
       if (list.length) { by[profileOf(all[i])] = list; }
     }
-    var sig = JSON.stringify(by);
-    if (sig === lastTextSig) { return; }
-    lastTextSig = sig;
-    var body = JSON.stringify({ by: by });
+    return by;
+  }
+
+  function postMutes(http, path, body) {
     try {
       var req = http.request({
-        host: '127.0.0.1', port: voicePort(), path: '/textmute', method: 'POST', timeout: 2000,
+        host: '127.0.0.1', port: voicePort(), path: path, method: 'POST', timeout: 2000,
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
       }, function (res) { try { res.resume(); } catch (e2) { } });
       req.on('error', function () { });
       req.on('timeout', function () { req.destroy(); });
       req.end(body);
     } catch (e3) { }
+  }
+
+  function pushMutes() {
+    var http;
+    try { http = require('http'); } catch (e) { return; }
+    for (var m = 0; m < MUTE_LISTS.length; m++) {
+      var one = MUTE_LISTS[m];
+      var by = muteMap(one.field);
+      var sig = JSON.stringify(by);
+      if (sig === one.sig) { continue; }
+      one.sig = sig;
+      postMutes(http, one.path, JSON.stringify({ by: by }));
+    }
   }
 
   /*
@@ -1070,7 +1167,7 @@
     return memo('w' + actorId, function () {
       try {
         return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
-      } catch (e) { return { cell: '', pos: null }; }
+      } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
   function together(a, b) {
@@ -1439,8 +1536,12 @@
     // Who is driving a trade cart, for Raid cart beside them (#3158). Asked
     // with the profile id the near list already carries: asked by actor alone
     // it read the profile again for every pair, 228 of this tick's 248 profile
-    // reads with 20 people together (#5431).
+    // reads with 20 people together (#5431). Who drives is worked out once a
+    // pass for everybody's list, not once for every pair near each other (#5283).
     var cartsNear = g.__thornswoodTradeCarts;
+    var drivers = memo('drivers', function () {
+      try { return (cartsNear && cartsNear.drivers) ? cartsNear.drivers() : {}; } catch (eCart) { return {}; }
+    });
     try { nearNow = mp.get(actorId, NEAR_PROPERTY); } catch (e) { nearNow = null; }
     var nearW = (nearNow && nearNow.w) || {};
     for (var hex in nearW) {
@@ -1455,9 +1556,7 @@
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
-        cart: (function () {
-          try { return !!(cartsNear && cartsNear.driving && cartsNear.driving(parseInt(hex, 16), np)); } catch (eCart) { return false; }
-        })()
+        cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
     near.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -1489,7 +1588,10 @@
       return a.name < b.name ? -1 : 1;
     });
 
-    var offerNow = standingOffer(mine);
+    var incomingOffers = standingOffers(mine).map(function (o) {
+      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '',
+        expiresAt: o.at + SOCIAL.offerFor, durationMs: SOCIAL.offerFor };
+    });
     return {
       me: mine,
       friends: friends,
@@ -1500,8 +1602,10 @@
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
-      offer: offerNow ? { kind: offerNow.kind, from: offerNow.from, name: offerNow.fromName,
-                          about: offerNow.about || '' } : null,
+      // P's Voice as words switches (#7845); the chat connection reads them.
+      captions: { share: !!s.captionShare, see: s.captionSee !== false },
+      offer: incomingOffers[0] || null, // Older clients display the newest request.
+      offers: incomingOffers,
       // The hair dyes carried, for Dye hair under Near you (#2675).
       dyes: (function () {
         try {
@@ -1521,7 +1625,8 @@
         try {
           var prop = g.__thornswoodProperty;
           if (!prop || !prop.boardPanel) { return null; }
-          return prop.boardPanel(actorId, mine);
+          // Where they stand, the read this pass already made (#5283).
+          return prop.boardPanel(actorId, mine, whereIs(actorId));
         } catch (eBoard) { return null; }
       })(),
       boardSubmissions: (function () {
@@ -1564,6 +1669,9 @@
       // The voice page holds the gain nodes. Handing it the mute list is the
       // whole of muting; see toggleMute.
       '      "if(window.thornswoodVoice&&window.thornswoodVoice.setMuted){window.thornswoodVoice.setMuted(d.muted||{});}" +',
+      // And the chat connection the two Voice as words switches, which it
+      // says to the voice service (#7845); see setCaptions.
+      '      "if(window.thornswoodNet&&window.thornswoodNet.setCaptions){window.thornswoodNet.setCaptions(d.captions||{});}" +',
       '      "}catch(e){}})();";',
       '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
       '  } catch (e) { }',
@@ -1638,7 +1746,7 @@
   function tickBody() {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
-    try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { pushMutes(); } catch (e) { slog('mutes:', e); }
     try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
@@ -1658,7 +1766,7 @@
     var now = Date.now();
     for (var pid in offers) {
       if (!Object.prototype.hasOwnProperty.call(offers, pid)) { continue; }
-      if (now - offers[pid].at > SOCIAL.offerFor) { delete offers[pid]; }
+      standingOffers(pid, now);
     }
     // Anybody who logged out leaves their party.
     var herePids = {};
@@ -1707,6 +1815,54 @@
   } catch (e) { /* already made by a previous load */ }
 
   /*
+    A DELETED PERSON COMES OFF EVERYBODY'S LISTS (#7835). Friends, mutes,
+    hidden chat and hidden names are kept on each character's own record, by
+    the other person's profile id, and the friends list and the mutes keep
+    their name too (addFriend, toggleMute). A deletion takes the deleted
+    person's own characters away (the saves part, before the engine starts),
+    and that is all it took: every other character's record still held their
+    profile id and name, and a friend's P panel still showed it. So this block
+    asks for its part of the release (release-of-deleted-characters.ts) as it
+    loads, before the first tick reads a record: every character the world
+    holds is read, and each deleted profile comes off its friends, muted,
+    textOff and namesOff, and off every journal share with them, the same as
+    dropFriend does for one friend. The world's own forms are the characters
+    (0xff, the forms the server made), and all of them are loaded by the time
+    the gamemode is (the release block's #5036 note). A record whose write
+    does not take leaves the part waiting for the next start, where it runs
+    again and finds only what is left.
+  */
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  function releaseDeleted(who) {
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var forms = mp.getAllForms(0xff);
+    for (var i = 0; i < forms.length; i++) {
+      var id = forms[i];
+      if (!(profileOf(id) > 0)) { continue; }
+      var s = readNow(id);
+      if (!s) { continue; }
+      var took = 0;
+      for (var l = 0; l < SOCIAL_LISTS.length; l++) {
+        var list = s[SOCIAL_LISTS[l]];
+        for (var pid in list) {
+          if (Object.prototype.hasOwnProperty.call(list, pid) && who.profile(pid)) {
+            delete list[pid];
+            counts[SOCIAL_LISTS[l]]++;
+            took++;
+          }
+        }
+      }
+      var ended = endShares(s, who.profile);
+      counts.shares += ended;
+      if (!took && !ended) { continue; }
+      if (!write(id, s)) { return { saved: false }; }
+      counts.characters++;
+    }
+    return { saved: true, counts: counts };
+  }
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
+
+  /*
     Every name a stranger's game is told is Stranger, from before anybody
     joins (#7476). The engine holds it across a reload of this file.
   */
@@ -1728,9 +1884,9 @@
     STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
-    offer: offer, standingOffer: standingOffer, offers: offers,
+    offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
-    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
+    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,

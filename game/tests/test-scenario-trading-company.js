@@ -39,7 +39,7 @@
        and no timer threw.
 
   The company's terms themselves (fee, cut, a change of terms) are in
-  tests/test-512-trading-company.js; a cart of cargo is the trade carts
+  game/tests/test-512-trading-company.js; a cart of cargo is the trade carts
   scenario's.
 
   Read only, apart from its temp folders, which it removes.

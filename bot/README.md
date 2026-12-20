@@ -199,7 +199,14 @@ on dev has to measure. `#test-tasks` itself only ever holds Main (Patrick,
 #2276). On 12 Oct Patrick gave hand posts the Dev choice back, now that Dev
 has a forum of its own; #2413 had made them Main only.
 
-    /test-task title body [tag]   in Discord: Owner, Dev and Lead Gamemaster; tag is Main (default) or Dev
+    /test-task title body area race profession half character_class hold [tag]
+
+Use Any for a character or location requirement that does not restrict the task.
+The five area tags are Launcher, Installer, Discord, Website and In-Game.
+Run `/test-queue` to combine area, race, profession, profession half, class
+and hold filters. Choosing a specific value includes tasks open to Any.
+Typing Any shows tasks that have no restriction for that field.
+Only roles already allowed to post test tasks can run `/test-task`.
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or
@@ -696,7 +703,7 @@ makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
 account: the one the Jarl named there, or the one its holder chooses on the
-Office page of K.
+Office tab of the Esc menu.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
 panel: Add and Remove beside the Court, the Steward and the Guard. They work
@@ -705,7 +712,7 @@ who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is
 said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
+change from the game's Office tab is made by the site with the bot's token
 and comes to the same channel through the site's `moderation.log`, and so do
 two accounts holding one Jarl role and the end of that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
@@ -814,6 +821,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+`whole()` also gives a harness that names no `THORNSWOOD_BOT_DATA` a data
+folder of its own under the temp folder before the bot loads, so no harness
+writes `roots.pem` into the checkout's `bot\` folder (#7924). Outside `bot\`,
+nothing imports the bot but through `whole()`
+(`bot\tests\test-7924-bot-data-own.py` holds that).
 
 ## Running the bot's tests
 

@@ -22,9 +22,10 @@ confirmation. On it:
 
 - **Starting Location.** The town they wake in. Select a town from the list or
   use **Choose at a door** to walk to one of the nine hold doors. Activating a
-  door marks its town and returns to Review. Press K or Escape while walking
-  to return with your current choices. Confirm in Review sends you to the
-  town's start spot (#2622).
+  door sends you to its town's start spot, with what you marked on the panel,
+  the same as Confirm in Review (#8979). Press K or Escape while walking to
+  return to the panel with your current choices. Confirm in Review sends you
+  to the town's start spot (#2622).
 - **Class.** Hunter, Fisher, Gatherer, Miner or Farmer. Can be left for
   later and picked in the world from the same panel. Until it is picked,
   every seam, carcass, plant, fishing spot and crop turns them away.

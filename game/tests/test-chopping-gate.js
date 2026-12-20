@@ -196,7 +196,8 @@ function server() {
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
     'isCarcass', 'HUNTS_BY_BASE', 'classGate', 'swingEnd'
   ];
-  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
+  // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
     loot + '\n' + chopping + '\n' +
     'globalThis.__thornswoodCharacter = { gateHalf: gateHalf };\n' +
     handler + '\n' +

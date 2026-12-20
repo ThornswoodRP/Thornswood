@@ -248,6 +248,9 @@ function rig(opts) {
     'function keepSayingChoice() { }\n' +
     'function chosenOnDisk() { return false; }\n' +
     "function readText() { return ''; }\n" +
+    // The line's background reads (#8344) are test-4765-reads-off-thread.js's.
+    'const TOKEN_FILES = [];\n' +
+    'function backgroundReader() { return { read: function () { }, take: function () { return null; } }; }\n' +
     "function inject(name) { T.js('inject ' + name); }\n";
   const tail =
     '\nfunction cap(now) {\n' + CAP + '\n}\n' +

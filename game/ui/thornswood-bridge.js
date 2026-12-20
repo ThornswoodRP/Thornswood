@@ -11,7 +11,8 @@
   Four gaps follow from that, and all four are silent.
 
   1. window.skymp, with .send for talking outward and .on for hearing back,
-     does not exist. The front guards that one, so it fails quietly.
+     does not exist, and this file leaves it so (#4768, at "skymp" below).
+     The front guards that one, so it fails quietly.
 
   2. window.chatMessages does not exist. The chat draws its list straight off
      that global rather than off its own props, so the first render throws.
@@ -225,8 +226,9 @@
     // every call, so the front can be looked at in an ordinary browser.
     sp.sendMessage = function () {
       try {
-        console.log('[bridge] sendMessage outside the game:',
-                    Array.prototype.slice.call(arguments));
+        // As JSON, so what the page was handed stays on this one line (#6006).
+        console.log('[bridge] sendMessage outside the game: ' +
+                    JSON.stringify(Array.prototype.slice.call(arguments)));
       } catch (e) { }
     };
   }
@@ -238,42 +240,28 @@
   // The chat reads this global directly in getList. It has to exist before the
   // first render, not merely before the first message.
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
+  var allChatMessages = window.chatMessages.slice();
+  var currentChatTab = 'all';
+  var chatTabs = [['all','All'],['plain','Local'],['party','Party'],['faction','Faction'],['business','Business'],['staff','Staff']];
+  function visibleChatMessages() {
+    return allChatMessages.filter(function (m) {
+      return currentChatTab === 'all' || currentChatTab === m.category;
+    });
+  }
 
   // --------------------------------------------------------------- skymp ---
-  // window.mp.send in the front funnels into window.skymp.send({type, data}),
-  // and everything coming back is a Redux action handed to the 'message'
-  // listener. Both directions go over sendMessage, the only channel there is.
-  if (!window.skymp) {
-    var handlers = {};
-
-    window.skymp = {
-      send: function (obj) {
-        try { sp.sendMessage('thornswood-ui', JSON.stringify(obj)); }
-        catch (e) {
-          try { console.log('[bridge] send failed: ' + e); } catch (e2) { }
-        }
-      },
-      on: function (name, fn) {
-        if (typeof fn !== 'function') return;
-        (handlers[name] = handlers[name] || []).push(fn);
-      },
-      off: function (name, fn) {
-        var l = handlers[name];
-        if (!l) return;
-        var i = l.indexOf(fn);
-        if (i !== -1) l.splice(i, 1);
-      },
-      dispatch: function (name, arg) {
-        var l = handlers[name];
-        if (!l) return;
-        for (var i = 0; i < l.length; i++) {
-          try { l[i](arg); } catch (e) {
-            try { console.log('[bridge] handler threw: ' + e); } catch (e2) { }
-          }
-        }
-      }
-    };
-  }
+  // No window.skymp is made here, on purpose (#4768). The front calls it in
+  // two places, both in App.js and both inside a try. window.mp.send funnels
+  // into window.skymp.send({type, data}), and its one caller is the anim
+  // list, which App draws only when "loggined", which nothing sets (gap 3
+  // above). window.skymp.on('message') would hand Redux actions to the front,
+  // and nothing in the game sends any. skymp's own client was what answered
+  // both; this one is not that client. This file used to make a stand-in that
+  // posted every send on sendMessage('thornswood-ui'), a channel no plugin
+  // listens on, so a send looked delivered and went nowhere. Left absent, the
+  // front's own guard takes both calls and nothing pretends to carry them.
+  // Every line the page says goes over sendMessage on a channel a plugin
+  // hears, and game/tests/test-4768-ui-channels.js holds each one to that.
 
   // ---------------------------------------------------------------- typing --
   // Whether the person is deliberately talking, as opposed to playing.
@@ -458,6 +446,7 @@
     than taking the node out. The Body page on K still says every one of them.
   */
   var NEEDS_CLASS = 'thornswood-needs-hidden';
+  var CHAT_GAME_MENU_CLASS = 'thornswood-chat-game-menu';
 
   function applyNeedsBars() {
     var c = window.THORNSWOOD;
@@ -477,6 +466,7 @@
    * keyboard and the mouse away with nothing on screen to give them back.
    */
   function focusInput(prefill) {
+    if (document.documentElement.classList.contains(CHAT_GAME_MENU_CLASS)) { return false; }
     var el = input();
     if (!el) {
       window.thornswoodTyping = false;
@@ -484,6 +474,7 @@
       return false;
     }
     window.thornswoodTyping = true;
+    drawChatTabs();
     openedAt = Date.now();
     lastKey = Date.now();
     unfade();
@@ -515,12 +506,22 @@
       }
     } catch (e) { }
     if (was) {
+      drawChatTabs();
       tell('typing-off');
       // Back on the newest line for whoever glances at the chat next.
       if (back) toNewest();
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
+    }
+  }
+
+  function setGameMenuOpen(open) {
+    if (open) {
+      document.documentElement.classList.add(CHAT_GAME_MENU_CLASS);
+      if (window.thornswoodTyping) { blurInput(); }
+    } else {
+      document.documentElement.classList.remove(CHAT_GAME_MENU_CLASS);
     }
   }
 
@@ -768,12 +769,18 @@
   css.textContent = [
     HIDE.join(',') + '{display:none !important}',
 
+    '#tw-chat-tabs{display:flex;gap:4px;position:absolute;top:-24px;left:8px;z-index:1}',
+    '#tw-chat-tabs button{border:1px solid #7c694a;background:rgba(12,10,8,.88);color:#d9cfb4;font:13px Georgia,serif;padding:3px 7px}',
+    '#tw-chat-tabs button[aria-selected=true]{color:#f6e9c8;border-color:#d8bd7e}',
+    '#tw-chat-tabs[hidden]{display:none!important}',
+
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
     // faded chat costs the compositor nothing. See fadeLater.
     '#chat{transition:opacity .25s ease}',
     'html.' + FADE_CLASS + ' #chat{opacity:0 !important;visibility:hidden !important;' +
       'transition:opacity .8s ease,visibility 0s linear .8s !important}',
+    'html.' + CHAT_GAME_MENU_CLASS + ' #chat{display:none !important}',
 
     // The needs bars, when the Settings panel says not to draw them.
     'html.' + NEEDS_CLASS + ' #ts-hud{display:none !important}',
@@ -879,6 +886,41 @@
   var shown = false;
   var tries = 0;
 
+  // Tabs filter the retained history; sending still uses the existing
+  // explicit slash commands and never silently changes the destination.
+  function drawChatTabs() {
+    if (!document.querySelector) return;
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var tabs = document.getElementById('tw-chat-tabs');
+    if (!tabs || tabs.parentNode !== host) {
+      tabs = document.createElement('div');
+      tabs.id = 'tw-chat-tabs';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', 'Chat history');
+      chatTabs.forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('data-chat-tab', entry[0]);
+        button.textContent = entry[1];
+        button.onclick = function () {
+          currentChatTab = entry[0];
+          window.chatMessages = visibleChatMessages();
+          markBack(false);
+          draw();
+          if (window.thornswoodTyping && input()) input().focus();
+        };
+        tabs.appendChild(button);
+      });
+      host.appendChild(tabs);
+    }
+    tabs.hidden = !window.thornswoodTyping;
+    Array.prototype.forEach.call(tabs.children || [], function (button) {
+      button.setAttribute('aria-selected', String(button.getAttribute('data-chat-tab') === currentChatTab));
+    });
+  }
+
   function draw() {
     var w = widgets();
     if (!w) return false;
@@ -888,7 +930,8 @@
     setTimeout(function () {
       hideNonRp();
       keepSheet();
-      if (!window.thornswoodTyping) blurInput();
+      if (window.thornswoodTyping) drawChatTabs();
+      else blurInput();
     }, 0);
     return true;
   }
@@ -897,6 +940,7 @@
     line: run,
     focusInput: focusInput,
     blurInput: blurInput,
+    setGameMenuOpen: setGameMenuOpen,
 
     /*
       The Settings panel changed how long the chat stays up or whether the
@@ -963,15 +1007,16 @@
       // Read back from the newest line, the view stays on what is being
       // read: the height of the lines that drop off the top comes off it.
       var list = back ? chatList() : null;
-      var drop = window.chatMessages.length + 1 - LINES_KEPT;
+      var drop = allChatMessages.length >= LINES_KEPT &&
+        (currentChatTab === 'all' || currentChatTab === allChatMessages[0].category) ? 1 : 0;
       var up = list && drop > 0 ? dropHeight(list, drop) : 0;
-      window.chatMessages.push({
+      allChatMessages.push({
         category: category || 'plain',
         opacity: 1,
         text: text
       });
-      while (window.chatMessages.length > LINES_KEPT) window.chatMessages.shift();
-
+      while (allChatMessages.length > LINES_KEPT) allChatMessages.shift();
+      window.chatMessages = visibleChatMessages();
       draw();
       if (list) {
         list.scrollTop = Math.max(0, list.scrollTop - up);
@@ -988,7 +1033,9 @@
     },
 
     clear: function () {
-      window.chatMessages.length = 0;
+      allChatMessages.length = 0;
+      currentChatTab = 'all';
+      window.chatMessages = [];
       draw();
       markBack(false);
     },

@@ -484,7 +484,7 @@ for _h in HOLDS:
 # THE OFFICES A JARL GIVES (#2551). Patrick, 15 Oct: each hold has a Court, a
 # Steward and its Guards, and they are Discord roles, so the role is the one
 # truth for who holds one, in the game and here. That hold's Jarl gives and
-# takes them, from the bot's office panel or from the Office page in the game,
+# takes them, from the bot's office panel or from the Office tab in the game,
 # and the bot sets the role either way. "Steward of <Hold>" replaces the one
 # shared steward office the game kept by itself. The role is on the account,
 # and the game keeps which one character of the account holds the office
@@ -750,6 +750,10 @@ PLAN = [
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
  ('Tickets', [
+   dict(kind='text', name='report-a-problem', key='PROBLEMS', mode='membersread',
+        topic='Report a game, launcher or website problem to the development team.'),
+   dict(kind='text', name='tickets', key='TICKETS', mode='membersread',
+        topic='Choose help, reporting, or an application. Your ticket thread is private.'),
    dict(kind='text',  name='get-help',       key='HELP',   mode='membersread',
         topic="It will not install, start or connect. Open a ticket below."),
    dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
@@ -1214,7 +1218,7 @@ RETIRED = [
     # from before #ticket-log. Both deleted by Patrick's choice (#3317, page
     # card q-3317-ticket-split, A). -Prune leaves a channel with a thread
     # still open in it (open_threads), so no open ticket goes with it.
-    'tickets-and-applications', 'tickets',
+    'tickets-and-applications',
     # Every Jarl and faction Leader with the council, and the one faction
     # panel, until each faction got its own category and seats channel
     # (#3317, page card q-3317-faction-category). Its old panel says where
@@ -1337,7 +1341,7 @@ DOC_BOT_NEEDS = BOT_NEEDS + ('create_public_threads', 'send_messages_in_threads'
 
 
 # The channels bot.py opens ticket threads in, by their keys in PLAN.
-TICKET_KEYS = ('HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
+TICKET_KEYS = ('TICKETS', 'HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
 
 
 def bot_needs(spec):

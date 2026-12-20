@@ -45,13 +45,16 @@
   thornswoodDown property's script), crawling in the bleedout pose and
   never standing, and able to talk (#7705). Somebody near helping them up with nothing in
   hand, a bandage from somebody else, a healing spell landing on them, or a
-  healing potion stands them up at a quarter of their health (standUp).
+  healing potion, bought or brewed at a lab (#6407), stands them up at a
+  quarter of their health (standUp).
   Their own panel opens when they go down, with Give up on it, which lets
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
+  #7705). Staff see who is down on the Office tab of the Esc menu and settle it there
+  (#6409, the staff down block): stand them up, let the wake happen now, or
+  hold the clock while the question is asked (holdDown, runDown), and set
+  DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
   ============================================================================
 */
 (function () {
@@ -77,7 +80,7 @@
     the 10 minutes and 60% if it is not. A break heals in 3 real days looked
     after and crooked in 3 days ignored. A burn is bad at 30 health dealt,
     halves the warmth of what is worn and heals in a day. A missing eye is
-    -20% damage with a bow or a spell.
+    -20% damage with a bow or a Destruction spell.
 
     disease.md: caught is 10 minutes with no penalty, bad is another 20
     untreated, and the three durations.
@@ -183,10 +186,14 @@
     THE POTION OF CURE DISEASE. The one ALCH record in this load order whose
     effect is Cure Disease, CureDisease in Skyrim.esm (game\data\food.json).
     A potion somebody brews has no record (it is made above 0xff000000), so
-    it cures by the brew instead: the alchemy gate tells brewed() which
-    runtime id a brew carrying CURE_DISEASE_EFFECT (the magic effect
-    AlchCureDisease) made, and swallowed() cures for that id too. The engine
-    raises onEatItem for a brewed bottle from fork #78 on (#1383).
+    neither cureSwallowed() nor healsHealth() can read what it does from a
+    record. The alchemy gate tells brewed() which runtime id a brew made and
+    the magic effects it carries, and the record remembers that bottle as
+    one that cures (CURE_DISEASE_EFFECT, the magic effect AlchCureDisease,
+    #1383) and as one that heals (an AlchRestoreHealth effect, the same
+    family healsHealth reads off a potion record, #6407). swallowed() reads
+    the bottle back from there. The engine raises onEatItem for a brewed
+    bottle from fork #78 on.
   */
   var CURE_DISEASE = ['ae723:Skyrim.esm'];
   var CURE_DISEASE_EFFECT = 'ae722:Skyrim.esm';
@@ -219,7 +226,85 @@
     least a health bar still shows.
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
-  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  function downFor() { return minutesWord(DOWN.minutes); }
+  function minutesWord(m) { var seconds=Math.round(m*60), minutes=Math.floor(seconds/60), rest=seconds%60; return (minutes ? minutes+(minutes===1?' minute':' minutes') : '') + (rest ? (minutes?' ':'')+rest+(rest===1?' second':' seconds') : ''); }
+
+  /*
+    THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
+    server keeps, changed from the panel without a release". 1 above is what
+    a server with no setting uses. Staff set it on the Office tab of the Esc menu
+    (setDownMinutes, from the staff down block), it is written whole to
+    down-minutes.json in the server's private folder, beside the staff log,
+    and read back here at every load, so a restart and a hot reload keep it.
+    It sets the clock of the next person to go down: a clock already running
+    keeps the minutes it started with. DOWN_LEAST and DOWN_MOST are the whole
+    minutes the panel takes; a file holding anything else is refused at load,
+    said on the console, and the 1 minute stands.
+  */
+  var DOWN_LEAST = 1, DOWN_MOST = 30;
+  var DOWN_FILE = 'down-minutes.json';
+  function downFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private', as the staff block uses */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+  function downMinutesOk(m) { return typeof m === 'number' && Number.isFinite(m) && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function downSecondsOk(s) { return Number.isSafeInteger(s) && s>=1 && s<=DOWN_MOST*60; }
+  function loadDownMinutes() {
+    var fs = fsOf();
+    if (!fs) { return; }
+    var file = downFile();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { hlog('could not read', file + ':', (e && e.message) || e, '; the down clock stays', downFor()); }
+      return;
+    }
+    var v = null;
+    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
+    var m = v && typeof v === 'object' ? v.minutes : null;
+    var seconds = v && typeof v === 'object' && v.seconds != null ? v.seconds : downMinutesOk(m)?m*60:null;
+    if (!downSecondsOk(seconds)) {
+      hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
+      return;
+    }
+    DOWN.minutes = seconds/60;
+    hlog('the down clock is', downFor(), 'from', file);
+  }
+  /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
+  function setDownMinutes(m, by) {
+    m = Number(m);
+    if (!downMinutesOk(m)) {
+      return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
+    }
+    return setDownSeconds(m*60,by);
+  }
+  function setDownSeconds(seconds, by) {
+    if (!downSecondsOk(seconds)) return {ok:false,why:'Set a duration from 1 second to 30 minutes.'};
+    var m=seconds/60;
+    var fs = fsOf();
+    var file = downFile();
+    try {
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, seconds: seconds, at: Date.now(), by: String(by || '').slice(0, 60) }));
+    } catch (e) {
+      hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
+      return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
+    }
+    var was = DOWN.minutes;
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'for the next person to go down, set by', String(by || 'staff'));
+    return { ok: true, was: was };
+  }
+  loadDownMinutes();
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -246,6 +331,11 @@
 
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  // The brewed bottle the record remembers by this runtime id, or null.
+  function brewOf(rec, id) {
+    for (var i = 0; i < rec.brews.length; i++) { if (rec.brews[i].id === id) { return rec.brews[i]; } }
+    return null;
+  }
 
   // ------------------------------------------------------------ the record --
 
@@ -299,8 +389,10 @@
     out.show = Array.isArray(v.show) ? v.show.map(String) : [];
     var bs = Array.isArray(v.brews) ? v.brews : [];
     for (var b = 0; b < bs.length; b++) {
-      var bid = num(bs[b], 0);
-      if (bid >= RUNTIME && out.brews.indexOf(bid) === -1) { out.brews.push(bid); }
+      var bw = (bs[b] && typeof bs[b] === 'object') ? bs[b] : null;
+      var bid = bw ? num(bw.id, 0) : 0;
+      if (bid < RUNTIME || brewOf(out, bid) || !(bw.cure === true || bw.heal === true)) { continue; }
+      out.brews.push({ id: bid, cure: bw.cure === true, heal: bw.heal === true });
     }
     while (out.brews.length > BREWS_MOST) { out.brews.shift(); }
     var gd = (v.guard && typeof v.guard === 'object') ? v.guard : null;
@@ -309,7 +401,15 @@
     }
     var dn = (v.down && typeof v.down === 'object') ? v.down : null;
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
-      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
+                   byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      // Staff holding the clock while the question is asked (#6409): left is
+      // what the clock had when they held it, and it runs on from there.
+      if (dn.held === true) {
+        out.down.held = true;
+        out.down.left = Math.max(0, num(dn.left, 0));
+        out.down.heldBy = String(dn.heldBy || '').replace(/[<>&"]/g, '').slice(0, 60);
+      }
     }
     out.wake = v.wake === true;
     return out;
@@ -337,8 +437,22 @@
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
-    try { mp.set(actorId, HURT_PROPERTY, rec); return true; }
+    var was = null;
+    try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
+    try { mp.set(actorId, HURT_PROPERTY, rec); }
     catch (e) { hlog('could not write', actorId.toString(16) + ':', e); return false; }
+    // This is the one writer of the record, so every way a down starts,
+    // ends or is held passes here: staff's list of who is down is drawn
+    // again from it (#6409).
+    if (downKey(was) !== downKey(rec)) {
+      var sd = g.__thornswoodStaffDown;
+      try { if (sd && sd.changed) { sd.changed(actorId); } } catch (e2) { hlog('the staff down list threw:', e2); }
+    }
+    return true;
+  }
+  function downKey(v) {
+    var d = v && typeof v === 'object' && v.down && typeof v.down === 'object' ? v.down : null;
+    return d ? (num(d.until, 0) + '|' + (d.held === true ? 'held ' + num(d.left, 0) : '')) : '';
   }
 
   // ------------------------------------------------------------ the clocks --
@@ -723,7 +837,8 @@
       try {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
-        if (rec.down && now >= rec.down.until) { wake(who); continue; }
+        // A clock staff hold (#6409) does not run out.
+        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -1124,12 +1239,16 @@
 
   /*
     SOMETHING DRUNK FROM THE PACK (mp.onEatItem, below). A healing potion
-    stands somebody down back up (#4607). A potion of cure disease clears one
-    ordinary disease. Either is still the thirst sip, which the needs block
-    gives from the same event (eaten). Answers a line, or ''.
+    stands somebody down back up (#4607), and so does one they brewed at a
+    lab (#6407). A potion of cure disease clears one ordinary disease.
+    Either is still the thirst sip, which the needs block gives from the
+    same event (eaten). Answers a line, or ''.
   */
   function swallowed(actorId, baseId) {
-    var up = healsHealth(baseId) ? standUp(actorId, 'a healing potion') : '';
+    baseId = Number(baseId) || 0;
+    var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
+    var heals = brew ? brew.heal : healsHealth(baseId);
+    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
     var cured = cureSwallowed(actorId, baseId);
     return [up, cured].filter(function (s) { return !!s; }).join(' ');
   }
@@ -1143,7 +1262,8 @@
     }
     var rec = read(actorId);
     // A bottle of cure disease somebody brewed (brewed, below).
-    var brew = !cure && baseId >= RUNTIME && rec.brews.indexOf(baseId) !== -1;
+    var bottle = (!cure && baseId >= RUNTIME) ? brewOf(rec, baseId) : null;
+    var brew = !!bottle && bottle.cure;
     if (!cure && !brew) { return ''; }
     var gone = cureOne(rec, Date.now());
     if (!gone) { return ''; }
@@ -1156,26 +1276,29 @@
   /*
     A BREW AT A LAB, from the alchemy gate (recipelessCraft), with the magic
     effects the engine worked out from the ingredients. Remembers baseId as
-    a bottle of cure disease when the brew carries CURE_DISEASE_EFFECT, and
-    forgets it when it does not, because a runtime id is the brewing client's
-    and the same number can be handed out again for another brew after a
-    relog. Answers whether this brew cures.
+    a bottle that cures when the brew carries CURE_DISEASE_EFFECT and as one
+    that heals when it carries a restore health effect (restoresHealth), and
+    forgets it when it carries neither, because a runtime id is the brewing
+    client's and the same number can be handed out again for another brew
+    after a relog. Answers whether this brew cures.
   */
   function brewed(actorId, baseId, effects) {
     baseId = Number(baseId) || 0;
     if (baseId < RUNTIME || !Array.isArray(effects)) { return false; }
     var cureEffect = 0;
     try { cureEffect = idOf(CURE_DISEASE_EFFECT); } catch (e) { cureEffect = 0; }
-    var cures = false;
+    var cures = false, heals = false;
     for (var i = 0; i < effects.length; i++) {
-      if (cureEffect && (Number(effects[i]) || 0) === cureEffect) { cures = true; }
+      var effect = Number(effects[i]) || 0;
+      if (cureEffect && effect === cureEffect) { cures = true; }
+      if (restoresHealth(effect)) { heals = true; }
     }
     var rec = read(actorId);
-    var at = rec.brews.indexOf(baseId);
-    if (at === -1 && !cures) { return false; }
-    if (at !== -1) { rec.brews.splice(at, 1); }
-    if (cures) {
-      rec.brews.push(baseId);
+    var old = brewOf(rec, baseId);
+    if (!old && !cures && !heals) { return false; }
+    if (old) { rec.brews.splice(rec.brews.indexOf(old), 1); }
+    if (cures || heals) {
+      rec.brews.push({ id: baseId, cure: cures, heal: heals });
       while (rec.brews.length > BREWS_MOST) { rec.brews.shift(); }
     }
     write(actorId, rec);
@@ -1378,7 +1501,7 @@
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    rec.down = { at: now, until: now + Math.round(DOWN.minutes * MIN), by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -1388,34 +1511,74 @@
                   ', you wake at the temple. Give up, on your wounds, takes you there now.');
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
+    // A person put them down: this minute is when the question is asked
+    // (death.md), so staff in the world are told now (#6409).
+    var sd = g.__thornswoodStaffDown;
+    if (by && sd && sd.putDown) {
+      try { sd.putDown(actorId, killerId); } catch (e) { hlog('telling staff of a down threw:', e); }
+    }
     return DOWN.keep;
   }
 
   /*
-    BACK UP: the property says so, and health is a quarter of their most, or
-    what they have if that is more. The record is already written without
-    the down.
+    STAFF HOLD THE CLOCK while the question is asked (#6409, death.md: "If
+    another person did it, that minute is when the question is asked"). The
+    time left is kept on the down and the tick passes a held clock by; runDown
+    starts it again from what it had. Their own panel says the clock is held,
+    and who holds it. Answers { ok, left } or { why }.
   */
+  function holdDown(actorId, by) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (rec.down.held) { return { why: 'Their clock is held already' + (rec.down.heldBy ? ', by ' + rec.down.heldBy : '') + '.' }; }
+    rec.down.held = true;
+    rec.down.left = Math.max(0, rec.down.until - Date.now());
+    rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
+    return { ok: true, left: rec.down.left };
+  }
+  function runDown(actorId) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
+    var left = rec.down.left;
+    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
+    return { ok: true, left: left };
+  }
+
+  // The native setter can return without applying a write during respawn.
+  // Keep the countdown and controls held until the health readback agrees.
+  function stabilize(actorId) {
+    try {
+      if (mp.get(actorId, 'isDead') !== false) { return false; }
+      var p = mp.get(actorId, 'percentages');
+      if (!p || typeof p !== 'object') { throw new Error('vitals unavailable'); }
+      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+                                       magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      var confirmed = mp.get(actorId, 'percentages');
+      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= DOWN.stable) { return true; }
+      throw new Error('health was not restored');
+    } catch (e) {
+      hlog('could not stand', actorId.toString(16), 'up:', e);
+      return false;
+    }
+  }
+
   function rise(actorId, how) {
     showDown(actorId, false);
     closeTreat(actorId);
-    var p = null;
-    try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
-    if (!p || typeof p !== 'object') {
-      hlog('could not read the health of', actorId.toString(16), 'to stand them up');
-    } else {
-      try {
-        mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
-                                         magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
-      } catch (e) { hlog('could not stand', actorId.toString(16), 'up:', e); }
-    }
     hlog(actorId.toString(16), 'is back up:', how);
   }
 
   /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
   function standUp(actorId, how) {
     var rec = read(actorId);
-    if (!rec.down) { return ''; }
+    if (!rec.down || !stabilize(actorId)) { return ''; }
     rec.down = null;
     if (!write(actorId, rec)) { return ''; }
     redraw(actorId);
@@ -1466,7 +1629,7 @@
     put right, every disease and a hangover ended, and the fire out. An agreed
     loss (a hand, an eye, a scar) stays: it is a decision, not a wound.
     Answers { ok, did: [what it cleared] } or { ok: false, why }. The caller
-    writes the bars after it, so a person stood up here is stood up whole.
+    confirms the restored bars before asking to clear the down.
   */
   function staffHeal(actorId) {
     var rec = read(actorId);
@@ -1496,14 +1659,15 @@
 
   /*
     WHETHER A DRINK HEALS: a potion record (ALCH without the food flag, ENIT's
-    second word, bit 2) with a restore health effect, the AlchRestoreHealth
-    family named by editor id the way Build-IngredientTable.js names them.
-    Asked once per record. A potion brewed at a lab has no record: #6407.
+    second word, bit 2) with a restore health effect (restoresHealth). Asked
+    once per record. A potion brewed at a lab has no record: the record
+    remembers what it does instead (brewed, above), and swallowed() asks
+    that for a runtime id.
   */
   var healsSeen = {};
   function healsHealth(baseId) {
     baseId = Number(baseId) || 0;
-    if (!baseId) { return false; }
+    if (!baseId || baseId >= RUNTIME) { return false; }
     if (has(healsSeen, baseId)) { return healsSeen[baseId]; }
     var heals = false;
     var res = recordOf(baseId);
@@ -1520,11 +1684,26 @@
         try {
           if (typeof res.toGlobalRecordId === 'function') { global = Number(res.toGlobalRecordId(local)) || local; }
         } catch (e) { global = local; }
-        if (editorIdOf(recordOf(global)).indexOf('AlchRestoreHealth') === 0) { heals = true; }
+        if (restoresHealth(global)) { heals = true; }
       }
     }
     healsSeen[baseId] = heals;
     return heals;
+  }
+
+  /*
+    WHETHER A MAGIC EFFECT RESTORES HEALTH: the AlchRestoreHealth family,
+    named by editor id the way Build-IngredientTable.js names them. Both a
+    potion record's effects (healsHealth) and a brew's (brewed) are asked.
+  */
+  var restoresSeen = {};
+  function restoresHealth(effectId) {
+    effectId = Number(effectId) || 0;
+    if (!effectId) { return false; }
+    if (!has(restoresSeen, effectId)) {
+      restoresSeen[effectId] = editorIdOf(recordOf(effectId)).indexOf('AlchRestoreHealth') === 0;
+    }
+    return restoresSeen[effectId];
   }
 
   /*
@@ -1586,11 +1765,6 @@
     else, Give up on yourself. Anywhere else they are left off the panel
     rather than shown refused.
   */
-  function rowFits(what, rec, self) {
-    if (what === 'up') { return !!rec.down && !self; }
-    if (what === 'giveup') { return !!rec.down && self; }
-    return true;
-  }
   // About 4 metres. The look prompt offers only somebody under the
   // crosshair, and the server measures again when the line arrives.
   var TREAT_REACH = 300;
@@ -1636,7 +1810,16 @@
     }
     return false;
   }
-  function careOf(actorId) { return needsCare(read(actorId)) || hungOver(actorId); }
+  function careOf(actorId) { return !deadNow(actorId) && (needsCare(read(actorId)) || hungOver(actorId)); }
+  /*
+    What the look prompt shows of somebody (social block, every pass): the
+    scar they agreed to and whether they have something to tend, off one
+    read of the record, where scarOf and careOf read it once each (#5283).
+  */
+  function lookOf(actorId) {
+    var rec = read(actorId);
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+  }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
@@ -1698,12 +1881,11 @@
       bandage or a healing spell stops.
     */
     if (what === 'up') {
-      if (self) { return { why: 'You cannot get yourself back up. Somebody near you has to.' }; }
-      if (!rec.down) { return { why: 'They are not down.' }; }
-      return { item: '', apply: function () {
-        rec.down = null;
+      if (self) { return { irrelevant: true, why: 'You cannot get yourself back up. Somebody near you has to.' }; }
+      if (!rec.down) { return { irrelevant: true, why: 'They are not down.' }; }
+      return { item: '', rise: true, apply: function () {
         return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
-                 them: by + ' helps you back to your feet.', up: true };
+                 them: by + ' helps you back to your feet.' };
       } };
     }
     /*
@@ -1711,17 +1893,17 @@
       the clock gives (death.md: silence is the temple, with no new loss).
     */
     if (what === 'giveup') {
-      if (!self) { return { why: 'Only they can give up.' }; }
-      if (!rec.down) { return { why: 'You are not down.' }; }
+      if (!self) { return { irrelevant: true, why: 'Only they can give up.' }; }
+      if (!rec.down) { return { irrelevant: true, why: 'You are not down.' }; }
       return { item: '', apply: function () {
         return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
       } };
     }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
-      if (!bleeding.length) { return { why: 'Nothing is bleeding.' }; }
+      if (!bleeding.length) { return { irrelevant: true, why: 'Nothing is bleeding.' }; }
       var bare = bleeding.filter(function (w) { return !w.cloth; });
-      if (!bare.length) { return { why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
+      if (!bare.length) { return { irrelevant: true, why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
       return { item: '', apply: function () {
         bare.forEach(function (w) { w.cloth = true; });
         return { line: 'You tear a strip of cloth and bind ' + your + ' bleeding. It slows. It has not stopped.',
@@ -1734,15 +1916,14 @@
       // else's: injury.md, "if someone stabilizes you".
       var downed = !!rec.down && !self;
       if (!wb && !downed) {
-        return { why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
+        return { irrelevant: true, why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
                                          : 'There is no open wound a bandage would help.' };
       }
       if (carried(doerId, 'bandage') < 1) { return { why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
-      return { item: 'bandage', apply: function () {
+      return { item: 'bandage', rise: downed, apply: function () {
         if (!wb) {
-          rec.down = null;
           return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
-                   them: by + ' bandages you and helps you back up.', up: true };
+                   them: by + ' bandages you and helps you back up.' };
         }
         var bled = cutOrBite(wb) && wb.bleed;
         wb.bandage = true;
@@ -1750,14 +1931,13 @@
         var after = bled ? ' The bleeding stops.' : '';
         var up = downed ? ' You help them back up.' : '';
         var upThem = downed ? ' You are back on your feet.' : '';
-        if (downed) { rec.down = null; }
         return { line: 'You bandage ' + your + ' ' + wordFor(wb) + '.' + after + up,
-                 them: by + ' bandages your ' + wordFor(wb) + '.' + after + upThem, up: downed };
+                 them: by + ' bandages your ' + wordFor(wb) + '.' + after + upThem };
       } };
     }
     if (what === 'splint') {
       var ws = firstWound(rec, function (w) { return w.k === 'break' && !w.splint && !w.set; });
-      if (!ws) { return { why: 'There is no broken bone a splint would hold.' }; }
+      if (!ws) { return { irrelevant: true, why: 'There is no broken bone a splint would hold.' }; }
       if (carried(doerId, 'splint') < 1) { return { why: 'You carry no splint. ' + TREAT.splint.maker }; }
       return { item: 'splint', apply: function () {
         ws.splint = true;
@@ -1768,7 +1948,7 @@
     }
     if (what === 'poultice') {
       var wp = firstWound(rec, poulticeHelps, cutOrBite);
-      if (!wp) { return { why: 'There is no open wound whose fever is still to come.' }; }
+      if (!wp) { return { irrelevant: true, why: 'There is no open wound whose fever is still to come.' }; }
       if (carried(doerId, 'poultice') < 1) { return { why: 'You carry no poultice. ' + TREAT.poultice.maker }; }
       return { item: 'poultice', apply: function () {
         wp.poultice = true;
@@ -1782,7 +1962,7 @@
       // A hangover is the remedy's too (#1382, docs/systems/drink.md).
       var needsR = g.__thornswoodNeeds;
       var hung = hungOver(targetId);
-      if (!rec.ills.length && !wr && !hung) { return { why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
+      if (!rec.ills.length && !wr && !hung) { return { irrelevant: true, why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
       if (carried(doerId, 'remedy') < 1) { return { why: 'You carry no remedy. ' + TREAT.remedy.maker }; }
       return { item: 'remedy', apply: function () {
         var did = [];
@@ -1804,7 +1984,7 @@
     if (what === 'set') {
       var breaks = rec.wounds.filter(function (w) { return w.k === 'break' && !w.set; });
       var crooked = ['arm', 'leg'].filter(function (l) { return !!rec.crooked[l]; });
-      if (!breaks.length && !crooked.length) { return { why: 'There is no broken or crooked bone to set.' }; }
+      if (!breaks.length && !crooked.length) { return { irrelevant: true, why: 'There is no broken or crooked bone to set.' }; }
       var P = g.__thornswoodProgression;
       var s = stateOf(doerId);
       var rankOk = function (rank) {
@@ -1845,6 +2025,9 @@
     var now = Date.now();
     var p = plan(doerId, targetId, rec, String(what || ''), now);
     if (p.why) { return { ok: false, line: p.why }; }
+    if (p.rise && !stabilize(targetId)) {
+      return { ok: false, line: 'The server could not restore their health. They are still down.' };
+    }
     if (p.item) {
       var took = false;
       try { took = typeof takeItem === 'function' && takeItem(doerId, TREAT[p.item].item, 1); } catch (e) { took = false; }
@@ -1853,10 +2036,17 @@
       }
     }
     var said = p.apply();
-    write(targetId, rec);
+    if (p.rise) { rec.down = null; }
+    if (!write(targetId, rec) && p.rise) {
+      if (p.item) {
+        try { if (!addItem(doerId, TREAT[p.item].item, 1)) { throw new Error('bandage unavailable'); } }
+        catch (e) { hlog('could not return the bandage to', doerId.toString(16) + ':', e); }
+      }
+      return { ok: false, line: 'The server could not record the recovery. They are still down.' };
+    }
     redraw(targetId);
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
-    if (said.up) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
+    if (p.rise) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
     if (said.giveUp && !wake(targetId, 'gave up')) {
       return { ok: false, line: 'The server could not let that through. You are still down.' };
     }
@@ -1870,17 +2060,31 @@
     var now = Date.now();
     var dead = deadNow(targetId);
     var rows = [];
-    for (var i = 0; i < TREAT_ROWS.length; i++) {
+    for (var i = 0; !dead && i < TREAT_ROWS.length; i++) {
       var what = TREAT_ROWS[i][0];
-      if (!rowFits(what, rec, self)) { continue; }
-      var p = dead ? { why: 'It is too late for that.' } : plan(doerId, targetId, rec, what, now);
+      var p = plan(doerId, targetId, rec, what, now);
+      if (p.irrelevant) { continue; }
       rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.why || '',
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
-    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
+    // A clock staff hold says so, and does not count (#6409).
+    var down = (rec.down && !dead)
+      ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
+                       : { left: Math.max(0, rec.down.until - now) })
+      : null;
+    var wounds = [], illnesses = [];
+    for (var w=0;w<rec.wounds.length;w++) {
+      var wound=rec.wounds[w], kind=wound.k, state='Healing', urgency=1;
+      if (kind==='cut'||kind==='bite') { state=wound.bleed?(wound.cloth?'Bleeding, slowed':'Bleeding'):wound.closed?'Closed':wound.bandage?'Bandaged':'Open'; urgency=wound.bleed?3:2; }
+      else if(kind==='break'){state=wound.set?'Set':wound.splint?'Splinted, not set':'Not set';urgency=wound.set?1:2;}
+      else if(kind==='burn'){state=wound.dealt>=HURT.burn.bad?'Bad burn':'Burn';urgency=wound.dealt>=HURT.burn.bad?2:1;}
+      wounds.push({kind:kind,where:wound.limb||'',state:state,urgency:urgency});
+    }
+    for (var i=0;i<rec.ills.length;i++){var illness=rec.ills[i], stage=stageOf(illness,now);if(stage==='caught')continue;illnesses.push({name:WORDS[illness.k]||illness.k,stage:stage});}
+    wounds.sort(function(a,b){return b.urgency-a.urgency;});
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
+             lines: lines(rec, now), wounds:wounds, illnesses:illnesses, rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -2000,7 +2204,7 @@
       redraw(actorId);
       var told = {
         hand: 'Your character has lost a hand, as you agreed. Work that takes two hands is closed to you.',
-        eye: 'Your character has lost an eye, as you agreed. A bow or a spell does a fifth less damage.',
+        eye: 'Your character has lost an eye, as you agreed. A bow or a Destruction spell does a fifth less damage.',
         scar: 'Your character carries a scar, as you agreed. People who look at you are told: ' + text
       };
       return { staff: 'Written down.', them: told[part] };
@@ -2153,6 +2357,7 @@
       '  var actorId = v ? v.actorId : 0;',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
+      '    if (was && !down && (pc.isDead() || !(pc.getActorValue("Health") > 0))) { return; }',
       '    st.thornswoodDownAt = at;',
       '    st.thornswoodDownActorId = actorId;',
       '    st.thornswoodDown = down;',
@@ -2224,6 +2429,37 @@
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.
   }
 
+  var CONSUME_PROPERTY = 'thornswoodConsumedAnimation';
+  var consumeStamp = 0;
+
+  // The owner animates in a game update. The existing animation hook sends
+  // successful events to nearby characters. A server timer clears old requests.
+  try {
+    mp.makeProperty(CONSUME_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '',
+      updateOwner: [
+        'var v = ctx.value, st = ctx.state, sp = ctx.sp;',
+        'if (!v || !st || st.thornswoodConsumedStamp === v.stamp) { return; }',
+        'if (!ctx.refr || sp.Utility.isInMenuMode()) { return; }',
+        'st.thornswoodConsumedStamp = v.stamp;',
+        'sp.storage.thornswoodConsumeAnimation = { anim: v.anim, expires: Date.now() + 8000 };'
+      ].join('\n')
+    });
+  } catch (e) { hlog('could not register consumption animation:', e); }
+
+  function showConsumed(actorId, anim) {
+    if (!anim) { return; }
+    var previous = mp.get(actorId, CONSUME_PROPERTY);
+    var previousStamp = Number(previous && previous.stamp) || 0;
+    var stamp = Math.max(Date.now(), consumeStamp + 1, previousStamp + 1);
+    consumeStamp = stamp;
+    mp.set(actorId, CONSUME_PROPERTY, { anim: anim, stamp: stamp });
+    setTimeout(guard('clearConsumptionAnimation', function () {
+      var current = mp.get(actorId, CONSUME_PROPERTY);
+      if (current && current.stamp === stamp) { mp.set(actorId, CONSUME_PROPERTY, null); }
+    }), 8000);
+  }
+
   /*
     A POTION DRUNK FROM THE PACK, heard for the potion of cure disease, and
     anything eaten or drunk, heard for the needs block. This is the engine's
@@ -2265,6 +2501,10 @@
         var mealLine = needsApi.eaten(actorId, Number(baseId) || 0);
         if (mealLine) { say(actorId, mealLine); }
       } catch (e) { hlog('the meal threw:', e); }
+    }
+    if (needsApi && needsApi.consumeAnimation) {
+      try { showConsumed(actorId, needsApi.consumeAnimation(Number(baseId) || 0)); }
+      catch (e) { hlog('the consumption animation threw:', e); }
     }
     // Withered (#1387), in the college block, on its own: five potions in an hour.
     var college = g.__thornswoodCollege;
@@ -2311,10 +2551,12 @@
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, setDownSeconds: setDownSeconds, holdDown: holdDown, runDown: runDown,
+    minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
-    needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
+    needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
   hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');

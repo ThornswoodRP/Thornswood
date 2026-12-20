@@ -110,8 +110,9 @@ function world(ownedIds) {
     },
   };
   const log = (...a) => lines.push(a.join(' '));
-  // One account, with this one character on it, nobody yet paid (#4670).
-  const kinOf = { __thornswoodAccountProfiles: () => [7001] };
+  // One account of two slots, with this one character on it, nobody yet
+  // paid (#4670, #8982).
+  const kinOf = { __thornswoodAccountProfiles: () => [7001], __thornswoodAccountSlots: () => 2 };
   const purseMp = Object.assign(Object.create(mp), {
     get: (id, key) => key === 'profileId' ? 7001 : mp.get(id, key),
     getActorsByProfileId: () => [0xff000021],

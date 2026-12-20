@@ -35,6 +35,8 @@ import urllib.request
 #   problems-filed.json     the Report a problem issues it has filed
 #   forum-posts.json        which #suggestions or #test-findings post is
 #                           which issue, and what each was told (#8125)
+#   post-files\             a copy of each file on those posts, a folder an
+#                           issue (#8937), read by Read-PostFiles.ps1
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
 #   test-marks.json         which test task marks it has written on the board

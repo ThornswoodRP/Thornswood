@@ -130,7 +130,7 @@ so a change meant to last is never lost.
 The server can also put a notice on a hold's board in the name of an
 office, such as the Crown or a Jarl, never a person. It costs nothing,
 no gold moves, and the people standing at that board are told once.
-Staff move the world from a card on the Office page of K: one of them
+Staff move the world from a card on the Office tab of the Esc menu: one of them
 proposes a stage, and staff confirm it with a second press or drop it,
 and every press goes in the staff log. A stage can carry a notice that
 goes up on the boards when the move is confirmed.

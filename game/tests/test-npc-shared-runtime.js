@@ -249,6 +249,8 @@ function fixture(options = {}) {
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
   const reads = new Map();
+  // How many times each of the runtime's tasks ran (#7738).
+  const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
     text => logs.push(text), population);
@@ -260,6 +262,7 @@ function fixture(options = {}) {
       if (task.at > until) break;
       time = task.at; pending.delete(handle); callback = {};
       const named = task.fn.npcRuntimeTask || '';
+      ran.set(named, (ran.get(named) || 0) + 1);
       try { taskName(named); task.fn(); } finally { callback = null; taskName(''); }
       assert.ok(++runs < 30000, 'Each turn must yield rather than reschedule endlessly');
     }
@@ -277,7 +280,7 @@ function fixture(options = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
       originalIds.push(id);
     },
-    time:() => time, status:() => plain(runtime.getStatus()), reads,
+    time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
     forget(id) { runtime.forget(id); }};
 }
@@ -293,6 +296,22 @@ test('All eligible loaded identities move unattended, with no cast changes', () 
   f.advance(30000);
   assert.deepEqual([...f.moved].sort((a,b) => a-b), f.ids);
   assert.equal(f.controlled.size, f.ids.length);
+  f.stop();
+});
+// #6620: a coach driver's game sits him on his carriage's seat, so the server
+// holds him where the seat puts him and never walks him off it.
+test('A seated NPC is put on its seat once and never walked', () => {
+  const seat = {pos:[200,200,132.35], rot:[0,0,188.1]};
+  const f = fixture({ids:[1,2], free:new Set([1]), population:id =>
+    Object.assign({home:[10,10,0], cell:60, leash:512, swims:false, ambush:false}, id === 1 ? {seat} : {})});
+  f.advance(61000);
+  const seated = f.moves.filter(m => m.id === 1);
+  assert.equal(seated.length, 1, 'one move, onto the seat');
+  assert.deepEqual(seated[0].pos, seat.pos);
+  assert.equal(seated[0].speed, 0);
+  assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
+  assert.ok(f.moved.has(2), 'the one without a seat still walks');
+  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
   f.stop();
 });
 test('A single isolated triangle supports safe background activity', () => {
@@ -420,7 +439,7 @@ test('Confidence-zero retaliation can flee without any melee reach', () => {
     npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
   f.advance(15000);
   assert.equal(f.attackAttempts.length,0);
-  assert.ok(f.moves.some(move => move.at >= 10000 && move.speed > 0));
+  assert.ok(f.moves.some(move => move.speed > 0));
   assert.ok(f.moves.some(move => Math.hypot(move.pos[0]-20,move.pos[1]-20) > 150),
     'Melee capability cannot suppress confidence-driven flight');
   assert.ok(f.controlled.has(1)); f.stop();
@@ -548,18 +567,55 @@ for (const near of [false,true]) {
     f.stop();
   });
 }
-test('Confidence zero retaliation flees and keeps moving after the portal phase', () => {
+test('A fleeing NPC does not turn back through the same portal toward a stationary target', () => {
+  const target = [20,20,0];
   const f = fixture({count:1,humans:[100],npc:{1:{confidence:0,combatTarget:100}},
-    human:{100:{pos:[20,20,0]}}});
+    human:{100:{pos:target}}});
   f.advance(15000);
-  assert.equal(f.attacks.length,0,'Cowardly retaliation must not attack');
-  assert.ok(f.moves.some(m => m.at >= 10000 && m.speed > 0),
-    'A flee route must not stall at an already-reached portal');
-  assert.ok(f.moves.some(m => Math.hypot(m.pos[0]-20,m.pos[1]-20) > 150),
-    'Retaliation moves away from the aggressor');
+  assert.equal(f.attacks.length,0,'Flight does not attack');
+  const distances = f.moves.filter(move => move.id === 1)
+    .map(move => Math.hypot(move.pos[0]-target[0],move.pos[1]-target[1]));
+  assert.ok(Math.max(...distances)>500, 'The actor reaches safety across the portal');
+  const afterPortal = distances.slice(distances.findIndex(distance => distance>500));
+  assert.ok(Math.min(...afterPortal)>490, 'The actor stays away from its threat');
   assert.ok(f.controlled.has(1));
   f.stop();
 });
+// #8641, #8783: open ground of squares `size` across, `n` to a side.
+function openGround(n, size) {
+  const v = [], t = [], at = (x, y) => y * (n + 1) + x;
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) v.push([x * size, y * size, 0]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    t.push([at(x, y), at(x + 1, y), at(x, y + 1)]);
+    t.push([at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)]);
+  }
+  return geometry(v, t);
+}
+// A cowardly animal with an attack radius of 500 and a person standing 400
+// away from it, still: it flees once, and never turns back into the radius.
+function radiusFlight(n, size) {
+  const person = [1900,1500,0];
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,openGround(n,size)]]),
+    npc:{1:{pos:[1500,1500,0],confidence:0,aggression:0,aggroRadius:[0,0,500],meleeReach:0}},
+    human:{100:{pos:person,isHuman:true,isConnected:true}}});
+  f.advance(60000);
+  const modes = f.writes.filter(w => w.id === 1 && w.prop === 'thornswoodNpcActivity').map(w => w.value.mode);
+  const steps = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  const away = steps.map(m => Math.hypot(m.pos[0]-person[0],m.pos[1]-person[1]));
+  return {f,modes,steps,away};
+}
+for (const [n,size] of [[30,100],[60,50]]) {
+  test('A flight the aggro radius started is not ended at the radius on navmesh ' + size + ' across', () => {
+    const {f,modes,steps,away} = radiusFlight(n,size);
+    assert.deepEqual(modes, ['ambient','flee'],
+      'one flight, never back to wandering beside the person: ' + modes.join(' '));
+    assert.ok(steps.length > 0 && steps.every(m => m.speed === 370), 'it runs the whole way');
+    for (let i = 1; i < away.length; i++)
+      assert.ok(away[i] >= away[i-1] - 0.01, 'it never steps back toward the person: ' + away[i-1] + ' then ' + away[i]);
+    assert.ok(away.at(-1) > 1000, 'it gets well clear: ' + away.at(-1));
+    f.stop();
+  });
+}
 test('An elevated retaliation target is approached on the NPC floor without authority loss', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,40]}}});
@@ -1143,6 +1199,31 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
   for (const name of ['meshTick', 'searchTick', 'prepareTick'])
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
+});
+test('The background task runs only when an NPC or the minute report is due', () => {
+  // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
+  // minute with every NPC stationary and nobody near.
+  const background = f => f.ran.get('backgroundTick') || 0;
+  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
+  // Three NPCs with no navigation: all stationary, none ever due.
+  const still = fixture({count:3, meshes:new Map()});
+  still.advance(30000);
+  assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
+  let runs = background(still), reports = minute(still);
+  still.advance(180000);
+  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
+  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  still.stop();
+  // Three wandering NPCs nobody can see: a turn each every 15 seconds.
+  const walking = fixture({count:3});
+  walking.advance(30000);
+  assert.equal(walking.status().active, 3);
+  runs = background(walking);
+  const from = walking.moves.length;
+  walking.advance(60000);
+  assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
+  for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
+  walking.stop();
 });
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});

@@ -195,10 +195,13 @@
     var cell = lower(building);
     var tier = tierOfCell(cell);
     var who = inside(placeOf(cell), actorId);
+    // Tier 1: how many of the character's runs are left (#8103).
+    var l = loot();
+    var runs = tier === 1 && l && typeof l.runsLine === 'function' ? l.runsLine(actorId, cell) : '';
     return {
       open: true, name: placeName(building), tier: tier, tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, note: note || ''
+      people: who.people, party: who.party, runs: runs || '', note: note || runs || ''
     };
   }
 

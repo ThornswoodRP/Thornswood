@@ -45,7 +45,7 @@ function rig(startAt) {
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
@@ -53,7 +53,20 @@ function rig(startAt) {
     function (n, f) { return f; },
     function (id, line) { said.push(line); },
     function (id, line) { said.push(line); },
-    Math, Number, String, Object, isFinite);
+    Math, Number, String, Object, isFinite, new Set(['cell:X.esm']));
+  /*
+    THE ROOM IS THE CELL (#7805): the rig's one cell is out of doors, so
+    somebody whose client says indoors is stood in a room first, the only
+    place a real client says it, and taken back out for anything out of
+    doors. The water is said in either.
+  */
+  const placeSaid = api.place;
+  api.place = function (id, kind) {
+    if (!store[id]) { store[id] = {}; }
+    if (kind === 'indoors') { store[id].cell = 'room:X.esm'; }
+    else if (kind !== 'water' && kind !== 'shallow') { delete store[id].cell; }
+    return placeSaid.apply(this, arguments);
+  };
   api.clock = clock;
   api.said = said;
   api.seed = function (id) { Fake.set(id, 'x', api.fresh()); };

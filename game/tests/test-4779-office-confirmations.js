@@ -1,5 +1,6 @@
 'use strict';
-// Actual K page and bridge, with only the browser clock and transport held.
+// Actual K page, Esc menu and bridge, with only the browser clock and transport held.
+// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
 const fs = require('fs'), path = require('path');
 const makePage = require('../../tests/fixtures/panel-page');
 const root = path.join(__dirname, '../..');
@@ -15,18 +16,25 @@ function rig() {
     for (const timer of timers) { if (!timer.done && timer.at <= now) { timer.done = true; timer.fn(); } }
   };
   p.doc.createElementNS = (_, tag) => p.doc.createElement(tag);
-  for (const name of ['bridge', 'skills']) {
+  for (const name of ['bridge', 'skills', 'menu']) {
     p.run(name, fs.readFileSync(path.join(root, 'game/ui/thornswood-' + name + '.js'), 'utf8'));
   }
   p.api = p.win.thornswoodSkills;
+  p.menu = p.win.thornswoodMenu;
   p.state = { class: 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
     officePage: { staff: true, door: { name: 'A house', by: 'Brenna', ours: true, staff: true },
       world: { stage: { id: 'peace', name: 'Peace' }, stages: [],
         pending: { id: 'landing', name: 'A landing', at: 25 } },
       company: { fields: [], pending: { at: 30, changes: [] } } } };
   p.show = () => p.api.setData(null, { panel: p.state });
-  p.show(); p.api.open();
-  p.office = () => p.doc.querySelectorAll('.navrow').find(n => n.textContent.includes('Office')).click();
+  p.show(); p.menu.open();
+  // Opening asks for the view again (/pick refresh); that line is no press of an Office button.
+  p.office = () => {
+    if (!p.menu.isOpen()) p.menu.open();
+    p.doc.querySelectorAll('[data-tab]').find(n => n.getAttribute('data-tab') === 'office').click();
+    const pressed = p.sent.filter(l => l !== '/pick refresh');
+    p.sent.length = 0; pressed.forEach(l => p.sent.push(l));
+  };
   p.office();
   p.buttons = text => p.doc.querySelectorAll('.stop').filter(n => n.textContent === text);
   p.evict = () => p.doc.querySelectorAll('.stop').find(n => n.textContent === 'Evict' || n.textContent === "Press again to end Brenna's claim");
@@ -34,7 +42,7 @@ function rig() {
 }
 {
   const p = rig(), b = p.buttons('Evict')[0];
-  yes('the real Office page exposes Evict', !!b);
+  yes('the real Office tab exposes Evict', !!b);
   b.click();
   yes('first press arms without sending', p.sent.length === 0 && /Press again/.test(b.textContent));
   p.advance(5001);
@@ -58,7 +66,7 @@ function rig() {
 }
 {
   const p = rig(), b = p.buttons('Evict')[0]; b.click();
-  p.api.close(); p.api.open(); p.office();
+  p.menu.close(); p.office();
   p.evict().click();
   yes('closing and reopening needs two fresh presses', p.sent.length === 0);
   p.state.officePage.company.pending.at = 31;

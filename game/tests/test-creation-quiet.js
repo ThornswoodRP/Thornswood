@@ -122,14 +122,16 @@ function world(opts) {
 
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     NEEDS_BLOCK + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
     function (name, f) { guarded[name] = f; return f; },
     function (id, line) { said.push([id, line]); },
     function (id, line) { said.push([id, line]); },
-    Math, Number, String, Object, isFinite);
+    // The load order's worldspaces (#7805): the rig's one world, a5a5,
+    // where somebody out in the world stands; the hall is a room.
+    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']));
 
   return {
     api: api, mp: mp, clock: clock, made: made, said: said, g: g,
@@ -175,7 +177,9 @@ if (W && W.tick) {
   w.stage(MAKING, 'choosing');
   w.stage(FACE, 'appearance');
   w.stage(DONE, 'done');
-  // The client reporting the hall, which is what walked the tester's Temp to 58.
+  // The client reporting the hall, which is what walked the tester's Temp to
+  // 58. They stand in it: the server takes the room from the cell (#7805).
+  w.standIn(MAKING, HALL.desc);
   w.api.place(MAKING, 'indoors', '-', '0', '1', '0', '-');
 
   w.ticks(180);   // an hour, at the tick's own twenty seconds

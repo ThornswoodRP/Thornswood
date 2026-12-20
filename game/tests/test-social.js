@@ -272,35 +272,31 @@ if (social && trade) {
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
 
-    // The page is where the silence actually happens.
+    // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
+    // runs it). The game's page takes the list, hands it on, and hides the mark.
     const voice = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
     yes('the voice page takes a mute list', /setMuted: function/.test(voice));
-    const placeSource = voice.match(/  function place\(\) \{[\s\S]*?\n  \}/);
-    if (!placeSource) { throw new Error('voice placement function missing'); }
-    const rec = { profileId: 102, gain: {}, panner: {}, mode: 'local' };
+    const marksSource = voice.match(/  function publishMarks\(\) \{[\s\S]*?\n  \}/);
+    if (!marksSource) { throw new Error('voice marks function missing'); }
+    const modes = new Function('return ' + /var MODES = (\{[\s\S]*?\});/.exec(voice)[1])();
+    const sent = [];
     const muted = { 102: true }, hushed = {};
     const who = {
-      101: { pos: [0, 0, 0], cell: 'Whiterun', angleZ: 0 },
-      102: { pos: [100, 0, 0], cell: 'Whiterun' }
+      101: { pos: [0, 0, 0], cell: 'Whiterun' },
+      102: { pos: [100, 0, 0], cell: 'Whiterun', talk: 1, actor: 0xff000002, mode: 'local' }
     };
-    const place = new Function('lastWho', 'cfg', 'ctx', 'conns', 'muted', 'hushed',
-      'setGain', 'hear', 'setPos', 'levelFor', 'draw', 'UNITS_PER_METRE',
-      placeSource[0] + '\nreturn place;')(
-        who, { profileId: 101 }, {}, new Map([[102, rec]]), muted, hushed,
-        (node, value) => { node.value = value; },
-        (connection, value) => { connection.hearing = value; },
-        () => {}, () => 0.75, () => {}, 70);
-    place();
-    yes('and applies it to the gain node it already had',
-        rec.gain.value === 0 && rec.hearing === false);
+    const marks = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
+      'var markSig = "";\n' + marksSource[0] + '\nreturn publishMarks;')(
+        who, { profileId: 101 }, muted, hushed, modes, 70,
+        { skyrimPlatform: { sendMessage: (to, m) => { sent.push(m); } } });
+    marks();
+    yes('and a muted person speaking has no mark', sent.at(-1) === 'marks:[]');
     delete muted[102];
-    place();
-    yes('unmuting restores the existing connection volume',
-        rec.gain.value === 0.75 && rec.hearing === true);
+    marks();
+    yes('unmuting brings their mark back', /4278190082/.test(sent.at(-1)));
     hushed[102] = true;
-    place();
-    yes('staff silence also closes that connection',
-        rec.gain.value === 0 && rec.hearing === false);
+    marks();
+    yes('staff silence also takes the mark away', sent.at(-1) === 'marks:[]');
   }
 
   // --------------------------------------------------------------- parties
@@ -677,6 +673,49 @@ if (social && trade) {
       w.lines(A).some(s => /already in a trade/.test(s)) && !w.lines(A).some(s => /trade: add/.test(s)));
   }
 
+  {
+    const w = world();
+    const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+    const C = w.person(0xff000005, 'Third', 703);
+    command(w, A, '/friend ff000004');
+    const friend = w.soc.view(B).offer;
+    command(w, C, '/trade ff000004');
+    const trade = w.soc.view(B).offer;
+    yes('request view carries stable expiry and the server duration',
+        friend.expiresAt > w.clock.now && friend.durationMs === w.soc.SOCIAL.offerFor);
+    const waiting = w.soc.view(B).offers || [];
+    yes('concurrent friend and trade offers have distinct recipient-owned IDs',
+        friend.id && trade.id && friend.id !== trade.id && waiting.length === 2 && waiting[1].id === friend.id &&
+        (w.soc.view(A).offers || []).length === 0);
+    command(w, A, '/request-answer-v1 yes ' + friend.id);
+    command(w, B, '/request-answer-v1 yes ' + friend.id + ' extra');
+    yes('wrong recipient and malformed answer cannot consume either request',
+        (w.soc.view(B).offers || []).length === 2 && !w.soc.isFriend(B, 701));
+    command(w, B, '/request-answer-v1 yes ' + friend.id);
+    command(w, B, '/request-answer-v1 yes ' + friend.id);
+    yes('an exact old offer answers once, without consuming a newer trade',
+        w.soc.isFriend(B, 701) && w.soc.view(B).offer && w.soc.view(B).offer.id === trade.id && !w.trade.tradeOf(B));
+    command(w, B, '/no');
+    yes('legacy refusal still answers the newest standing offer', !w.soc.view(B).offer && !w.trade.tradeOf(B));
+  }
+  {
+    const w = world();
+    const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+    const C = w.person(0xff000005, 'Third', 703);
+    w.soc.offer('book', A, B, 'one');
+    const firstBook = w.soc.view(B).offer;
+    w.soc.offer('book', C, B, 'two');
+    const secondBook = w.soc.view(B).offer;
+    yes('a new book invite replaces only the prior book invite',
+        (w.soc.view(B).offers || []).length === 1 && firstBook.id !== secondBook.id && secondBook.about === 'two');
+    w.clock.now += w.soc.SOCIAL.offerFor - 1000;
+    w.soc.offer('party', A, B);
+    w.clock.now += 2000;
+    command(w, B, '/request-answer-v1 yes ' + secondBook.id);
+    yes('an expired request leaves a newer party invitation intact',
+        w.soc.view(B).offer && w.soc.view(B).offer.kind === 'party' && (w.soc.view(B).offers || []).length === 1);
+  }
+
   // A whole browser reload also loses the cache while owner state survives.
   {
     const w=world(), A=w.person(0xff000003,'First',701), B=w.person(0xff000004,'Second',702);
@@ -740,7 +779,9 @@ if (social && trade) {
   const run = new Function('sp', 'guard', 'globalThis', 'nearList', 'drawPrompt', 'say',
     // Nothing open: no panel claim and no menu (#1739 hides the prompt under
     // them; test-1739-look-covered.js has those cases).
-    'let nearAt=0, lookingAt="", lookingCamera=-1, lookingSig="", lookCover=""; const NEAR_EVERY=1; ' +
+    'let nearAt=0, lookingAt="", lookingCamera=-1, lookingSig="", lookCover="", lookingRob=false; const NEAR_EVERY=1; ' +
+    // Rob (#8599) asks the game whether you sneak within reach: not here.
+    'function robReach() { return false; } ' +
     // The game's own prompt, written down per new look (#2473), is
     // game\tests\test-2473-look-prompt.js's.
     'function anyClaim() { return false; } function lookCoveredBy() { return ""; } ' +
@@ -791,10 +832,10 @@ if (social && trade) {
   const lines=[],focus=[],notes=[],pageJs=[];
   // PARTY_NAME: the P panel is told its key when it is ready (#1919), and
   // the J panel its own, as Settings in the game has it (#3126).
-  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY',FR.slice(start,end));
+  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY','requestKeysToPage',FR.slice(start,end));
   const keyName=code=>(code===36?'J':'#'+code);
   for(const what of ['party:ready','journal:ready','party:opened','journal:opened']) {
-    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36);
+    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36,()=>{});
   }
   yes('D5: a ready P panel is told its key, a ready J panel its own, and no other panel is', pageJs.length===2&&
     pageJs[0].indexOf('thornswoodParty.setKey("P")')>=0&&pageJs[1].indexOf('thornswoodJournal.setKey("J")')>=0);

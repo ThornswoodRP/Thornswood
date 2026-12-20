@@ -191,10 +191,10 @@ attempt('A', function () {
   yes('A2 every row says what its key does', s.KEYS.every(function (r) { return r.label && r.what && r.what.length > 30; }));
   const modIds = [];
   (between(front, 'const MOD_KEYS = [', '];') || '').replace(/\['(\w+)', '/g, function (all, id) { modIds.push(id); return all; });
-  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and the mod settings window\'s',
-      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.concat(['menu']).sort().join());
-  yes('A2 and each says where it is changed instead, since MCM Helper writes its own files back on the way out',
-      s.MODS.every(function (m) { return /Changed on .*Mod Configuration|changed in that window/.test(m.what); }));
+  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and no row for the mod settings window',
+      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.slice().sort().join());
+  yes('A2 and none sends anybody to a mod settings menu: the server sets them, and none opens (#9209)',
+      s.MODS.every(function (m) { return m.what && !/Mod Configuration|changed in that window|Changed on/i.test(m.what); }));
 
   s.open();
   yes('A3 opening shows it and tells the plugin, which takes the keyboard for it',
@@ -202,15 +202,15 @@ attempt('A', function () {
   const tabs = root.querySelector('#' + ID + '-nav').querySelectorAll('button[data-tab]').map(function (b) { return b.textContent; });
   yes('A3 two tabs, Keys and Screen and chat (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Screen and chat');
 
-  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57, menu: 'F4' },
+  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57 },
                fov: { value: 90, min: 60, max: 140, def: 65 }, chatFade: 5, chatChoices: [5, 10, 15, 20, 0],
                needsBars: false, said: 'The emote wheel is now F.' });
   const html = body().html;
   yes('A4 it draws the keys as the front says they are: the wheel on F', /<div class="key">F<\/div><div><div class="label">The emote wheel</.test(html));
   yes('A4 and the line the front said goes at the foot', foot() === 'The emote wheel is now F.');
   yes('A4 a mod whose files are here is shown, with its key, and one that is not is left off',
-      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html) &&
-      /<div class="key">F4<\/div>/.test(html));
+      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html));
+  yes('A4 and nothing on the page names a mod settings menu', !/Mod Configuration|mod settings window/i.test(html));
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
@@ -231,6 +231,14 @@ attempt('A', function () {
   p.told.length = 0;
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
+  p.told.length = 0;
+  pressWith('PushToTalk', {}, 'unused');
+  if (s.captureThumbButton) {
+    s.captureThumbButton(258);
+    s.captureThumbButton(260);
+    p.fire('mousedown', { button: 4 });
+  }
+  yes('A6 Skyrim native Mouse 5 sets the binding once, with no duplicate browser event', sets().join() === 'PushToTalk 260');
   p.told.length = 0;
   pressWith('PushToTalk', { button: 0 }, 'mousedown');
   yes('A6 the left button is never taken, and it keeps listening', sets().length === 0 && /Listening/.test(body().html));
@@ -258,9 +266,10 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
-  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
-      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
-      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
+  // #4555: the popup is placed and sized by Thornswood's TrueHUD build, so the
+  // screen tab hands nobody a setting to change by hand.
+  yes('A8 and asks nobody to move the loot popup by hand in TrueHUD\'s own menu',
+      !/Recent Loot|Loot popup/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -273,8 +282,6 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
-  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
-      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&
@@ -367,8 +374,8 @@ attempt('B', function () {
   w.set('CloseKey', 1);
   yes('B3 a key can always go back to its own default, even Escape, which the page does not offer',
       /\r\nCloseKey = 1\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Close the wheel is now Escape.');
-  w.set('MoldKey', 209);
-  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 209\r\n$/.test(w.file));
+  w.set('MoldKey', 207);
+  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 207\r\n$/.test(w.file));
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');
@@ -515,6 +522,8 @@ attempt('C', function () {
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
+  yes('C7 native thumb-button down is offered only to the focused Settings panel',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && T\.hasFocus\('settings'\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens
@@ -560,16 +569,16 @@ attempt('E', function () {
   // The launcher's display settings say it, beside what stayed, and so does
   // the Play page's In game card (E4).
   yes('E2 and the launcher\'s Settings says where the keys are changed',
-      /<TextBlock Theme="\{StaticResource Small\}" TextWrapping="Wrap" Margin="0,0,0,14"\s+Text="Every key, the field of view, the chat and the needs bars are set in the game, on Settings at the foot of the help panel and of the K, P and J panels\."\/>/.test(xaml));
+      /<TextBlock Theme="\{StaticResource Small\}" TextWrapping="Wrap"\s+Text="Open Settings in the game to change keys, field of view, chat and needs bars\."\/>/.test(xaml));
   yes('E3 resolution, the display mode, the frame limit and VSync stay on the launcher (#3146)',
       /x:Name="BoxResolution"/.test(xaml) && /x:Name="BoxFrameLimit"/.test(xaml) && /x:Name="ChkVSync"/.test(xaml) &&
       /x:Name="DisplayModeRow"/.test(xaml));
   // #3146 took the card off with the help pages, which Patrick had not asked
   // for; it came back on 30 Oct. Each row is read out of Thornswood.ini.
-  yes('E4 the Play page\'s In game card names the emote wheel, trade, party, friend and journal keys as bound',
-      /<StackPanel x:Name="QuickKeysCard"[^>]*>\s*<TextBlock Text="In game"/.test(xaml) && /<StackPanel x:Name="QuickKeys"\/>/.test(xaml) &&
+  yes('E4 the Play page\'s In game card names the emote wheel, trade, party, friend, journal and character keys as bound',
+      /<Border x:Name="QuickKeysCard"[^>]*>\s*<StackPanel>\s*<TextBlock Text="In game"/.test(xaml) && /<StackPanel x:Name="QuickKeys"\/>/.test(xaml) &&
       /keys = Keys\.All\(\);/.test(shellCs) &&
-      ['emotewheel', 'tradewith', 'party', 'friendkey', 'journal'].every(function (id) {
+      ['emotewheel', 'tradewith', 'party', 'friendkey', 'journal', 'skills'].every(function (id) {
         return new RegExp('AddKeyFor\\(keys, "' + id + '",').test(shellCs) && new RegExp('Dx\\("' + id + '",').test(keysCs);
       }));
 });

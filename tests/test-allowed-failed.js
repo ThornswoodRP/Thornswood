@@ -93,7 +93,7 @@ async function ask(linked, standings, devDoor) {
   const run = new Function(
     'route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson',
     'jsonFile', 'LINKED', 'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles',
-    'officesForDoor', 'chars',
+    'officesForDoor', 'chars', 'slotsFor',
     'return (async function () {\n' + route + '\n})();');
   await run(
     devDoor ? '/dev/api/allowed' : '/api/allowed', !!devDoor,
@@ -109,7 +109,9 @@ async function ask(linked, standings, devDoor) {
     // No hold offices here (#2551); test-2551-hold-offices.js runs them.
     async function () { return []; },
     // Each door's characters from its own server's list (#6906).
-    require('../site/lib/characters'));
+    require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    function () { return 2; });
   return sent;
 }
 

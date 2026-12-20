@@ -144,6 +144,7 @@ function rig(opts) {
     'function furniturePress() { return false; }\n' +
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
+    'function robPress() { return false; }\n' +
     'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
@@ -271,10 +272,10 @@ function world() {
     lookupEspmRecordById: function () { return null; }
   };
   function run(block) {
-    new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
+    new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
       'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', require('../../tests/fixtures/ordinary-quest-items') + block)(
-      g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
+      require, g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
       function () { return 1; }, function () { }, function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function () { },

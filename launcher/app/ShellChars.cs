@@ -41,6 +41,7 @@ namespace Thornswood
 
         static async Task StartPlayAsync()
         {
+            if (!termsAccepted) { CheckTerms(); return; }
             // Before anything else, including Discord: a shared Skyrim is not
             // an install this supports any more. OwnGameRequired says why and
             // offers the folder when it can be made. See ShellOwnGame.cs.
@@ -77,7 +78,6 @@ namespace Thornswood
                     delegate
                     {
                         doorCheckOut = false;
-                        btnPlay.IsEnabled = true;
                         RefreshDiscord();
                         DrawStatus();
                         DrawServerPick();
@@ -107,6 +107,7 @@ namespace Thornswood
             // two and a half seconds of nothing drawing otherwise. A throw
             // here is the settings file or the list refusing to be written,
             // and the game is not started on either.
+            await sessionLogCapture;
             string saveNote = null;
             try
             {
@@ -298,8 +299,16 @@ namespace Thornswood
             JoinPass.Tick(PresenceLog);
 
             int id = 0;
-            try { id = Chars.ReadChoice(); } catch { id = 0; }
-            if (id <= 0 || id == chosenId) return;
+            long pickedAt = 0;
+            try { id = Chars.ReadChoice(out pickedAt); } catch { id = 0; }
+            if (id <= 0) return;
+            if (!Checks.SkyrimStillRunning()) return;
+            if (id == chosenId)
+            {
+                // A process lookup that raced the first choice must not lose voice.
+                if (!Voice.Playing) Voice.PlayCharacter(id, pickedAt);
+                return;
+            }
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;
@@ -307,6 +316,7 @@ namespace Thornswood
             if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
+            Voice.PlayCharacter(id, pickedAt);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);
             Log("chose character " + id);
@@ -325,7 +335,6 @@ namespace Thornswood
                 try { Chars.Chose(id); }
                 catch (Exception ex) { PresenceLog("Could not write that choice down: " + Failure.Say("ShellChars, the choice", ex)); }
                 int spareNow = Chars.SpareId();
-                try { Voice.Reconfigure(id); } catch (Exception ex) { Swallow.Note("Shell.PollChoice, voice", ex); }
                 // A New character pick minted the next spare, which the site
                 // has never heard of. Play checks every id in before the menu
                 // shows, and Change character brings the menu back without a

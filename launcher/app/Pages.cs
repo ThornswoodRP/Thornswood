@@ -21,8 +21,13 @@ namespace Thornswood
     static partial class Shell
     {
         static TextBlock txtDiagNote, txtDiagHolds, txtThemeNote;
-        static StackPanel diagReadings, diagCollection;
+        static StackPanel diagReadings;
+        static Grid diagCollection;
         static Button btnDiagBundle, btnDiagOpen;
+        static DateTime scanAt;
+        static bool showChecks, showScanMore;
+        static List<Issue> shownScanIssues = new List<Issue>();
+        static string builtReport;
 
         // The last server test: its round trip in ms, -1 when nothing
         // answered, -2 before the first. The Server page drew the last forty
@@ -42,12 +47,65 @@ namespace Thornswood
         static void WirePages()
         {
             txtDiagHolds.Text = Diag.WhatTheReportHolds();
+            ToolTip.SetTip(btnDiagBundle, txtDiagHolds.Text);
             btnDiagOpen.Click += delegate
             {
                 Directory.CreateDirectory(Diag.ReportDir);
                 Open(Diag.ReportDir);
             };
             btnDiagBundle.Click += delegate { MakeReport(); };
+            win.BtnVerifyMore.Click += delegate { showScanMore = !showScanMore; DrawScanLines(); };
+            win.BtnFoldChecks.Click += delegate { showChecks = false; DrawStatus(); };
+            win.BtnDiagKeep.Click += delegate { win.DiagReportActions.IsVisible = false; txtDiagNote.Text = "Kept on this PC · " + Path.GetFileName(builtReport); };
+            win.BtnDiagSend.Click += async delegate
+            {
+                if (string.IsNullOrEmpty(builtReport) || !File.Exists(builtReport)) { Log("Build a report first."); return; }
+                if (!Discord.Linked)
+                {
+                    Reveal(builtReport);
+                    Open(Discord.Site + "/report");
+                    txtDiagNote.Text = "Sign in or use the report page to share your zip.";
+                    return;
+                }
+                if (!await Ask.YesNoAsync("Send the report summary and recent launcher log to staff?", "Support report", yes: "Send report", no: "Keep it here")) return;
+                string path = builtReport, ticket = Discord.Ticket, note = win.DiagSupportNote.Text ?? "";
+                win.BtnDiagSend.IsEnabled = win.BtnDiagKeep.IsEnabled = btnDiagBundle.IsEnabled = false;
+                txtDiagNote.Text = "Sending report…";
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string id = null, error = null;
+                    try { id = SupportReport.Submit(ticket, "Launcher support report", SupportReport.FromZip(path, cfg), note, out error); }
+                    catch (Exception ex) { error = Failure.Why("Support report", ex); }
+                    Dispatcher.UIThread.Post(delegate
+                    {
+                        win.BtnDiagSend.IsEnabled = win.BtnDiagKeep.IsEnabled = btnDiagBundle.IsEnabled = true;
+                        txtDiagNote.Text = id != null ? "Sent · Ticket " + id : (error ?? "The report was not sent.");
+                        if (id != null) win.DiagReportActions.IsVisible = false;
+                    });
+                });
+            };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            timer.Tick += delegate { DrawScanAt(); };
+            timer.Start();
+        }
+
+        static void DrawScanAt()
+        {
+            if (scanAt == default(DateTime) || win == null) return;
+            int seconds = Math.Max(0, (int)(DateTime.UtcNow - scanAt).TotalSeconds);
+            win.TxtScanAt.Text = "Last scan " + (seconds < 5 ? "just now" : seconds < 60 ? seconds + " s ago" : seconds / 60 + " min ago");
+        }
+
+        static void DrawScanLines()
+        {
+            int count = shownScanIssues.Count;
+            int visible = showScanMore ? count : Math.Min(4, count);
+            var lines = new List<string>();
+            for (int i = 0; i < visible; i++) lines.Add("• " + Says(shownScanIssues[i]));
+            txtVerifyNote.Text = string.Join("\n", lines);
+            txtVerifyNote.IsVisible = visible > 0;
+            win.BtnVerifyMore.IsVisible = count > 4;
+            win.BtnVerifyMore.Content = showScanMore ? "Show 4" : (count - 4) + " more";
         }
 
         // serving: the resources port accepted a connection, which is the only
@@ -55,11 +113,18 @@ namespace Thornswood
         // merely being switched on.
         static bool serverServing;
 
-        static void RecordPing(long ms, bool serving)
+        // The server test whole, for what Diagnostics says about a name this
+        // PC could not look up or an address that did not answer (#8908).
+        static Reach.Result lastReach;
+        static int lastReachPort;
+
+        static void RecordPing(long ms, bool serving, Reach.Result reach, int port)
         {
             lastPing = ms;
             serverUp = ms >= 0;
             serverServing = serving;
+            lastReach = reach;
+            lastReachPort = port;
         }
 
         // ------------------------------------------------------- diagnostics
@@ -118,7 +183,7 @@ namespace Thornswood
 
             string ping = lastPing >= 0 ? lastPing + " ms" : "not measured";
 
-            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, voiceUp, VoiceKey()))
+            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, lastReach, lastReachPort, voiceUp, VoiceKey()))
                 diagReadings.Children.Add(ReadingRow(r));
         }
 
@@ -149,9 +214,10 @@ namespace Thornswood
                 {
                     btnDiagBundle.IsEnabled = true;
                     if (err != null) { Log("Could not build the report: " + err); return; }
-                    BuildDiag();
                     Log("Report written to " + path);
-                    Reveal(path);
+                    builtReport = path;
+                    txtDiagNote.Text = "Built · " + Path.GetFileName(path);
+                    win.DiagReportActions.IsVisible = true;
                 });
             });
         }
@@ -176,20 +242,23 @@ namespace Thornswood
             // without colour and a screen reader says it (#5663).
             string result = r.Level == 0 ? "Passed" : r.Level == 1 ? "Warning" : "Problem";
             t.Text = result + ": " + r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
+            Avalonia.Automation.AutomationProperties.SetName(t, result + ": " + r.Title);
             t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
             sp.Children.Add(t);
 
             var d = new TextBlock();
             d.Text = r.Detail; d.FontSize = 12.5; d.Foreground = Res("Muted");
             d.TextWrapping = TextWrapping.Wrap; d.LineHeight = 19;
-            d.Margin = new Thickness(0, 4, 0, 0);
+            d.Margin = new Thickness(0, 2, 0, 0);
+            d.IsVisible = !string.IsNullOrWhiteSpace(r.Detail);
             sp.Children.Add(d);
 
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
 
             var card = new Border();
             card.Theme = Look("Slab");
-            card.Margin = new Thickness(0, 0, 0, 8);
+            card.Margin = new Thickness(0, 0, 0, 5);
+            card.Padding = new Thickness(14, 9);
             card.Child = g;
             return card;
         }

@@ -40,7 +40,7 @@ byte. `scripts/mods/Build-NoticeBoard.py` writes the recipe it follows,
 
 A steward moves it. Standing where it should be, facing the way its
 notices should face, they press its town under the notice boards on the
-Office page of the K panel, and press again. The server records the cell
+Office tab of the Esc menu, and press again. The server records the cell
 or worldspace, the point and the facing where they stand, and moves the
 board and its box there. A board a steward has walked to is saved, and a
 later seeding does not put it back.
@@ -93,7 +93,7 @@ Who sees and takes what:
   deposit and every take, by character name, what, how much, and when,
   newest first. An officer taking gold somebody paid rent with leaves the
   rent paid. Rent a steward was handed in person and marked paid on the
-  Office page is in the same record (#3895).
+  Office tab is in the same record (#3895).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.
@@ -278,8 +278,8 @@ post, notices and jobs with Read, taking one, Pay the reward, taking
 your own down, handing a job back, Your jobs with
 Put it back on this board's, the line that counts the older ones, and
 leaving a price list are on that panel. Walking away closes it. A
-steward of the hold moves its board from the Office page of the K
-panel. See
+steward of the hold moves its board from the Office tab of the Esc
+menu. See
 [Offices](offices.md).
 
 J has a Boards tab (#1627): the ten towns, the board of the one you

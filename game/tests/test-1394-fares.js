@@ -155,8 +155,8 @@ if (C0) {
   const S = C0.STOPS;
   const by = function (key) { return C0.stopByKey(key); };
   // The stops a driver stands at, and the ones nobody drives from (#1394,
-  // read out of CFTO.esp on 11 Oct: the villages, the Hearthfire homes, the
-  // Thalmor Embassy and the small ferry landings).
+  // read out of CFTO.esp on 11 Oct: the villages, the Thalmor Embassy and
+  // the small ferry landings; the Hearthfire homes are left out, #8983).
   const D = S.filter(function (s) { return !!s.driver; });
   const V = S.filter(function (s) { return !s.driver; });
 
@@ -185,8 +185,12 @@ if (C0) {
   yes('no two stops share a key or a driver', Object.keys(keys).length === S.length && Object.keys(bases).length === D.length);
 
   // ------------------------------------------------------------ nobody drives from
-  yes('26 stops nobody drives from: 19 by carriage and 7 ferry landings', V.length === 26 &&
-    V.filter(function (s) { return s.line === 'carriage'; }).length === 19);
+  yes('21 stops nobody drives from: 16 by carriage and 5 ferry landings', V.length === 21 &&
+    V.filter(function (s) { return s.line === 'carriage'; }).length === 16);
+  // The Hearthfire homes are empty plots nobody builds on (#8983): no ride
+  // puts anybody down at one.
+  yes('no stop is a Hearthfire home: Windstad Manor, Lakeview Manor and Heljarchen Hall are on no line',
+    S.every(function (s) { return !/windstad|lakeview|heljarchen/i.test(s.key + ' ' + s.name); }));
   yes('each lands on the mod\'s own marker, and has no driver, base or reference of its own',
     V.every(function (s) { return /^[0-9a-f]+:CFTO\.esp$/.test(s.marker) && !s.base && !s.ref; }));
   yes('each has a world and a point', V.every(function (s) {
@@ -197,16 +201,14 @@ if (C0) {
     return V.filter(function (b) { return b.line === a.line && b.marker === a.marker; }).length === 1;
   }));
   const at = function (key, hold, marker) { const s = by(key); return !!s && !s.driver && s.hold === hold && s.marker === marker; };
-  yes('the mod\'s holds: Riverwood and Rorikstead are Whiterun\'s, Karthwasten the Reach\'s, Nightgate Inn and Heljarchen Hall the Pale\'s',
+  yes('the mod\'s holds: Riverwood and Rorikstead are Whiterun\'s, Karthwasten the Reach\'s, Nightgate Inn the Pale\'s',
     at('carriage:riverwood', 'whiterun', 'b6e4e:CFTO.esp') && at('carriage:rorikstead', 'whiterun', 'b6e55:CFTO.esp') &&
-    at('carriage:karthwasten', 'markarth', 'b6e50:CFTO.esp') && at('carriage:nightgateinn', 'dawnstar', 'b6e59:CFTO.esp') &&
-    at('carriage:heljarchenhall', 'dawnstar', 'cb328:CFTO.esp'));
-  yes('the embassy and Dragon Bridge are under Haafingar\'s carriage, Windstad Manor under Hjaalmarch\'s, Lakeview Manor under Falkreath\'s',
-    at('carriage:thalmorembassy', 'solitude', 'b6e54:CFTO.esp') && at('carriage:dragonbridge', 'solitude', 'b6e53:CFTO.esp') &&
-    at('carriage:windstadmanor', 'morthal', 'cb327:CFTO.esp') && at('carriage:lakeviewmanor', 'falkreath', 'cb326:CFTO.esp'));
-  yes('the landings sit on the water the mod puts them on: Windstad and Frostflow the coast, Honeyside Lake Honrich, Lakeview and Ilinalta\'s Deep Lake Ilinalta, Bujold\'s Retreat and Northshore Solstheim',
-    at('coast:windstadmanor', 'morthal', '14c86:CFTO.esp') && at('coast:frostflowlighthouse', 'winterhold', '38411:CFTO.esp') &&
-    at('honrich:honeyside', 'riften', '14c8e:CFTO.esp') && at('ilinalta:lakeviewmanor', 'falkreath', '14c7e:CFTO.esp') &&
+    at('carriage:karthwasten', 'markarth', 'b6e50:CFTO.esp') && at('carriage:nightgateinn', 'dawnstar', 'b6e59:CFTO.esp'));
+  yes('the embassy and Dragon Bridge are under Haafingar\'s carriage',
+    at('carriage:thalmorembassy', 'solitude', 'b6e54:CFTO.esp') && at('carriage:dragonbridge', 'solitude', 'b6e53:CFTO.esp'));
+  yes('the landings sit on the water the mod puts them on: Frostflow the coast, Honeyside Lake Honrich, Ilinalta\'s Deep Lake Ilinalta, Bujold\'s Retreat and Northshore Solstheim',
+    at('coast:frostflowlighthouse', 'winterhold', '38411:CFTO.esp') &&
+    at('honrich:honeyside', 'riften', '14c8e:CFTO.esp') &&
     at('ilinalta:ilinaltasdeep', 'falkreath', '3840e:CFTO.esp') && at('solstheim:bujoldsretreat', 'ravenrock', '3840d:CFTO.esp') &&
     at('solstheim:northshorelanding', 'ravenrock', '3840c:CFTO.esp') && by('solstheim:northshorelanding').world === C0.SOLSTHEIM);
   yes('Riverwood is where the mod\'s marker stands', by('carriage:riverwood').pos.join() === [23877.3, -42735.3, -25.0].join());
@@ -260,10 +262,10 @@ if (C0) {
     return C0.destinations(c).every(function (d) { return d.world !== C0.SOLSTHEIM; });
   }));
   yes('a ferryman goes to every other stop on his water',
-    C0.destinations(by('coast:dawnstar')).length === 8 && C0.destinations(by('honrich:riften')).length === 3 &&
-    C0.destinations(by('ilinalta:guardianstones')).length === 4 && C0.destinations(by('solstheim:ravenrock')).length === 4);
-  yes('every carriage driver goes to every village and home as well as the other eight holds',
-    carriages.every(function (c) { return C0.destinations(c).length === 27; }));
+    C0.destinations(by('coast:dawnstar')).length === 7 && C0.destinations(by('honrich:riften')).length === 3 &&
+    C0.destinations(by('ilinalta:guardianstones')).length === 3 && C0.destinations(by('solstheim:ravenrock')).length === 4);
+  yes('every carriage driver goes to every village as well as the other eight holds',
+    carriages.every(function (c) { return C0.destinations(c).length === 24; }));
 
   // ------------------------------------------------------------ riding
   const ME = 0x14, PID = 7;
@@ -358,7 +360,7 @@ if (C0) {
     const fares = (v.stops || []).map(function (s) { return s.name + ' ' + s.fare; });
     yes('/ride alone at a driver opens his panel of stops and fares, and says nothing in the chat', offer === '' &&
       v.open === true && v.driver === 'Bjorlam' && v.what === 'the carriage' && v.from === 'Whiterun' &&
-      fares.indexOf('Solitude 20') >= 0 && fares.indexOf('Winterhold 20') >= 0 && fares.length === 27 &&
+      fares.indexOf('Solitude 20') >= 0 && fares.indexOf('Winterhold 20') >= 0 && fares.length === 24 &&
       fares.indexOf('Riverwood 10') >= 0 && fares.indexOf('Rorikstead 10') >= 0 && fares.indexOf('Karthwasten 20') >= 0 &&
       !fares.some(function (f) { return /^Whiterun/.test(f); }) && v.ledger === 'Whiterun');
     yes('a stop on another line is refused', /No ride to raven rock/.test(say(r, '/ride raven rock')) &&
@@ -423,7 +425,7 @@ if (C0) {
     yes('a press on somebody who is not a driver says nothing', say(r, '/ride e ' + OTHER.toString(16)) === '');
     const offer = say(r, '/ride e ' + DRIVER.toString(16));
     yes('a press on the driver opens his panel', offer === '' && !!me.view && me.view.open === true &&
-      me.view.driver === 'Bjorlam' && me.view.stops.length === 27);
+      me.view.driver === 'Bjorlam' && me.view.stops.length === 24);
     yes('and then the ride goes from him', /ride to Solitude/.test(say(r, '/ride solitude')) && r.L.funds.whiterun === 20 && gold(me) === 40);
 
     const r2 = rig();

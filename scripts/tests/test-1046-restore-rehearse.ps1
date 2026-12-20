@@ -169,7 +169,7 @@ try {
     Put (Join-Path $live 'private\allowed.json') '{"allowed":[]}'
     Put (Join-Path $live 'private\take-limit.json') '{"counts":{}}'
     Put (Join-Path $live 'world\changeForms\0.json') '{"profileId":1234567,"isDeleted":false}'
-    Put (Join-Path $live 'world\changeForms\ff000001.json') '{"ref":1}'
+    Put (Join-Path $live 'world\changeForms\1.json') '{"ref":1}'
     $key = Join-Path $work 'key.txt'
     Put $key ([Convert]::ToBase64String([Guid]::NewGuid().ToByteArray() + [Guid]::NewGuid().ToByteArray()))
     $out = Join-Path $work 'backups'

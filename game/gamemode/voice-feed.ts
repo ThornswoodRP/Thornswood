@@ -126,9 +126,9 @@
         var id = online[i];
         still[id] = true;
         try {
-          var pos = mp.get(id, 'pos');
-          if (!pos) continue;
-          var angle = mp.get(id, 'angle') || [0, 0, 0];
+          var at = mp.get(id, 'locationalData');
+          if (!at || !at.pos) continue;
+          var angle = at.rot || [0, 0, 0];
           var known = whoIs[id];
           if (!known || now - known.at >= WHO_EVERY_MS || now < known.at) {
             var look = mp.get(id, 'appearance');
@@ -138,12 +138,12 @@
           who.push({
             profileId: pid,
             actor: id,
-            pos: pos,
+            pos: at.pos,
             angleZ: angle[2],
             // Two people in the same room share this string. Two people either
             // side of a loading door do not, which is exactly the line voice
             // should stop at.
-            cell: String(mp.get(id, 'worldOrCellDesc') || ''),
+            cell: String(at.cellOrWorldDesc || ''),
             name: known.name,
             party: partyFor(pid),
             // The profiles whose names this person knows (#7476): their

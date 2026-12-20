@@ -8,13 +8,26 @@ for(const title of ['Coach Driver','Ferry Operator','Ship Captain']) {
   callPapyrusFunction:(...args)=>calls.push(args)};
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'transport','city',null,4,'stop',0,'nord',title];
  const data={version:1,plugins:['Skyrim.esm'],cut:[],keep:[row]},state={pos:[10,20,30],cellOrWorld:60,isHuman:false};
- const policy=ctx.createNpcPopulation(api,data,data.plugins);
+ const seat={world:row[2],pos:[11,22,33],rot:[0,0,45]};
+ const options={seats:()=>({'1:Skyrim.esm':seat})};
+ const policy=ctx.createNpcPopulation(api,data,data.plugins,null,options);
  assert.equal(policy.configure(1,{...state,isHuman:true}),null);assert.equal(calls.length,0,'a human is never renamed');
- assert.ok(policy.configure(1,state));assert.equal(calls.length,1,'title is applied during initial admission');
+ const configured=policy.configure(1,state);
+ assert.ok(configured);assert.equal(calls.length,1,'title is applied during initial admission');
+ if(title==='Coach Driver') {
+   assert.equal(JSON.stringify(configured.seat),JSON.stringify({pos:seat.pos,rot:seat.rot}));
+  
+ } else {
+   assert.equal(configured.seat,undefined);
+ }
  const [kind,klass,method,self,args]=calls[0];
  assert.deepEqual([kind,klass,method,self.desc,args[0],args[1]],['method','ObjectReference','SetDisplayName','1:Skyrim.esm',title,true]);
  policy.configure(1,state);assert.equal(calls.length,1,'ordinary policy reads do not repeatedly rename the actor');
  assert.ok(policy.configure(0xff000005,state));assert.equal(calls[1][3].desc,'5','a dynamic instance must not rename its authored anchor');
+ if(title==='Coach Driver') {
+   const missing=ctx.createNpcPopulation(api,data,data.plugins);
+   assert.throws(()=>missing.configure(1,state),/has no seat/);
+ }
  row[13]='Merchant';assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i);
  delete row[13];assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'every transport needs its descriptive title');
  row[6]='trader';row[13]='Smith';assert.throws(()=>ctx.createNpcPopulation(api,data,data.plugins),/title/i,'guild titles wait for matching role tables');

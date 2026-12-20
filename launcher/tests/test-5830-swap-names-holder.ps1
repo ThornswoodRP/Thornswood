@@ -89,6 +89,11 @@ using System.Text;
 
 namespace Thornswood
 {
+    // WriteRecord logs through LauncherLog (launcher/app/Swallow.cs), which
+    // this extracted compile unit does not carry, so it is supplied here as
+    // the other WriteRecord harnesses do (test-2599-whole-swaps.ps1).
+    static class LauncherLog { public static void Line(string text) { Console.WriteLine("LOG " + text); } }
+
     static partial class HolderTest
     {
 __WRITERECORD__

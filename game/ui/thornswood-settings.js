@@ -29,11 +29,9 @@
   tests/test-thornswood-keys.js holds the three (this list, the template and
   the plugins' own defaults) together. The keys of the other mods (SkyUI,
   True Directional Movement, Better Third Person Selection) are shown as
-  they are set, read by the front from MCM Helper's files, and are changed
-  on each mod's own page under Mod Configuration, because MCM Helper keeps
-  its settings in memory and writes them back over anything else on the way
-  out. The mod settings window's key is SKSE Menu Framework's own, and is
-  changed inside that window.
+  they are set, read by the front from MCM Helper's files, and nobody
+  changes them: the server sets every mod's settings, and no mod settings
+  menu opens, for staff either (Patrick, 16 December 2026, #9209).
 
   THE CONTRACT with thornswood-front.js:
     window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state) }
@@ -76,6 +74,10 @@
       what: 'While you are looking at somebody, asks them to be friends, or takes them off your list.' },
     { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Offer a trade',
       what: 'While you are looking at somebody, offers to trade. In your inventory, while you have a wound to tend, the same key opens the panel that tends it.' },
+    { ini: 'AcceptRequestKey', def: 201, group: 'People and places', label: 'Accept a request',
+      what: 'Accepts the request shown on screen while you are in the world.' },
+    { ini: 'RefuseRequestKey', def: 209, group: 'People and places', label: 'Refuse a request',
+      what: 'Turns down the request shown on screen while you are in the world.' },
     { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody',
       what: 'While you are looking at somebody, stops you hearing them. Yours only: they are not told.' },
     { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Press a key mold into a lock',
@@ -104,46 +106,41 @@
   ];
 
   /*
-    THE OTHER MODS' KEYS, shown as they are set and changed where they live.
-    id is what the front reads them under (MOD_KEYS in thornswood-front.js).
+    THE OTHER MODS' KEYS, shown as the server set them. id is what the front
+    reads them under (MOD_KEYS in thornswood-front.js).
   */
-  var MCM = '\'s page under Mod Configuration, in the pause menu.';
   var MODS = [
-    { id: 'menu', group: 'Mod settings', label: 'The mod settings window',
-      what: 'TrueHUD, Precision and the rest of the newer mods. Its key is changed in that window\'s own settings.' },
-    { id: 'search', group: 'Inventory (SkyUI)', label: 'Search', what: 'Types into the search box of any inventory, container or barter list. Changed on SkyUI' + MCM },
-    { id: 'switchtab', group: 'Inventory (SkyUI)', label: 'Switch column', what: 'Jumps between the two halves of a container or a trade. Changed on SkyUI' + MCM },
-    { id: 'equipmode', group: 'Inventory (SkyUI)', label: 'Equip mode', what: 'Held down, equips to the other hand. Changed on SkyUI' + MCM },
-    { id: 'favadd', group: 'Favourites (SkyUI)', label: 'Add to a group', what: 'In the favourites menu, puts the highlighted item into a group. Changed on SkyUI' + MCM },
-    { id: 'favuse', group: 'Favourites (SkyUI)', label: 'Equip a whole group', what: 'In the favourites menu, equips everything in the highlighted group. Changed on SkyUI' + MCM },
-    { id: 'favicon', group: 'Favourites (SkyUI)', label: 'Set a group\'s icon', what: 'In the favourites menu, changes a group\'s icon. Changed on SkyUI' + MCM },
-    { id: 'favstate', group: 'Favourites (SkyUI)', label: 'Change how a group equips', what: 'In the favourites menu, switches between equip, unequip and toggle. Changed on SkyUI' + MCM },
-    { id: 'favfocus', group: 'Favourites (SkyUI)', label: 'Move between items and groups', what: 'In the favourites menu, moves between the item list and the group list. Changed on SkyUI' + MCM },
-    { id: 'favhot1', group: 'Favourites (SkyUI)', label: 'Group 1 in the world', what: 'Equips favourites group one without opening anything. Changed on SkyUI' + MCM },
-    { id: 'favhot2', group: 'Favourites (SkyUI)', label: 'Group 2 in the world', what: 'Equips favourites group two. Changed on SkyUI' + MCM },
-    { id: 'favhot3', group: 'Favourites (SkyUI)', label: 'Group 3 in the world', what: 'Equips favourites group three. Changed on SkyUI' + MCM },
-    { id: 'favhot4', group: 'Favourites (SkyUI)', label: 'Group 4 in the world', what: 'Equips favourites group four. Changed on SkyUI' + MCM },
-    { id: 'lock', group: 'Combat (True Directional Movement)', label: 'Lock on', what: 'Holds the camera on whatever you are aiming at. Changed on True Directional Movement' + MCM },
-    { id: 'lockleft', group: 'Combat (True Directional Movement)', label: 'Switch target left', what: 'Moves the lock to the next thing on your left. Changed on True Directional Movement' + MCM },
-    { id: 'lockright', group: 'Combat (True Directional Movement)', label: 'Switch target right', what: 'Moves the lock to the next thing on your right. Changed on True Directional Movement' + MCM },
-    { id: 'lockbehind', group: 'Combat (True Directional Movement)', label: 'Look past your target', what: 'Swings the camera behind whatever you are locked on to. Changed on True Directional Movement' + MCM },
-    { id: 'cyclehold', group: 'Reaching things (Better Third Person Selection)', label: 'Cycle modifier', what: 'Held down, the two keys below step through everything you could reach. Changed on Better Third Person Selection' + MCM },
-    { id: 'cycleup', group: 'Reaching things (Better Third Person Selection)', label: 'Next thing', what: 'With the modifier held, moves the activate prompt to the next thing in range. Changed on Better Third Person Selection' + MCM },
-    { id: 'cycledown', group: 'Reaching things (Better Third Person Selection)', label: 'Previous thing', what: 'With the modifier held, moves the activate prompt back one. Changed on Better Third Person Selection' + MCM }
+    { id: 'search', group: 'Inventory (SkyUI)', label: 'Search', what: 'Types into the search box of any inventory, container or barter list.' },
+    { id: 'switchtab', group: 'Inventory (SkyUI)', label: 'Switch column', what: 'Jumps between the two halves of a container or a trade.' },
+    { id: 'equipmode', group: 'Inventory (SkyUI)', label: 'Equip mode', what: 'Held down, equips to the other hand.' },
+    { id: 'favadd', group: 'Favourites (SkyUI)', label: 'Add to a group', what: 'In the favourites menu, puts the highlighted item into a group.' },
+    { id: 'favuse', group: 'Favourites (SkyUI)', label: 'Equip a whole group', what: 'In the favourites menu, equips everything in the highlighted group.' },
+    { id: 'favicon', group: 'Favourites (SkyUI)', label: 'Set a group\'s icon', what: 'In the favourites menu, changes a group\'s icon.' },
+    { id: 'favstate', group: 'Favourites (SkyUI)', label: 'Change how a group equips', what: 'In the favourites menu, switches between equip, unequip and toggle.' },
+    { id: 'favfocus', group: 'Favourites (SkyUI)', label: 'Move between items and groups', what: 'In the favourites menu, moves between the item list and the group list.' },
+    { id: 'favhot1', group: 'Favourites (SkyUI)', label: 'Group 1 in the world', what: 'Equips favourites group one without opening anything.' },
+    { id: 'favhot2', group: 'Favourites (SkyUI)', label: 'Group 2 in the world', what: 'Equips favourites group two.' },
+    { id: 'favhot3', group: 'Favourites (SkyUI)', label: 'Group 3 in the world', what: 'Equips favourites group three.' },
+    { id: 'favhot4', group: 'Favourites (SkyUI)', label: 'Group 4 in the world', what: 'Equips favourites group four.' },
+    { id: 'lock', group: 'Combat (True Directional Movement)', label: 'Lock on', what: 'Holds the camera on whatever you are aiming at.' },
+    { id: 'lockleft', group: 'Combat (True Directional Movement)', label: 'Switch target left', what: 'Moves the lock to the next thing on your left.' },
+    { id: 'lockright', group: 'Combat (True Directional Movement)', label: 'Switch target right', what: 'Moves the lock to the next thing on your right.' },
+    { id: 'lockbehind', group: 'Combat (True Directional Movement)', label: 'Look past your target', what: 'Swings the camera behind whatever you are locked on to.' },
+    { id: 'cyclehold', group: 'Reaching things (Better Third Person Selection)', label: 'Cycle modifier', what: 'Held down, the two keys below step through everything you could reach.' },
+    { id: 'cycleup', group: 'Reaching things (Better Third Person Selection)', label: 'Next thing', what: 'With the modifier held, moves the activate prompt to the next thing in range.' },
+    { id: 'cycledown', group: 'Reaching things (Better Third Person Selection)', label: 'Previous thing', what: 'With the modifier held, moves the activate prompt back one.' }
   ];
 
   /*
     BOUND INSIDE THE GAME, AND WORTH KNOWING: the rows the launcher's
     Controls page ended on, which are not keys anybody sets here. QuickLoot
-    is the example of a mod with its own page under Mod Configuration
-    (QuickLootIEMCM.pex is in the build); tests/test-sunhelm-gone.js checks
-    that no mod named here has left the collection.
+    is one of them; tests/test-sunhelm-gone.js checks that no mod named here
+    has left the collection, and that no row sends anybody to a mod settings
+    menu.
   */
   var ALSO = [
-    { group: 'Bound inside the game', key: 'Mod Configuration',
-      what: 'In the pause menu: the classic SkyUI settings pages. QuickLoot and the older mods live here, and this is where their keys are changed.' },
     { group: 'Bound inside the game', key: 'E  /  R at a container',
-      what: 'Loot without opening anything. Your Activate key takes the highlighted item, R takes the lot. Changed on QuickLoot\'s page under Mod Configuration.' },
+      what: 'Loot without opening anything. Your Activate key takes the highlighted item, R takes the lot.' },
     { group: 'Bound inside the game', key: 'Your Activate key',
       what: 'Picks up, talks, opens. Skyrim\'s own, under Settings, Controls in the pause menu.' },
     { group: 'Worth knowing', key: 'Esc',
@@ -179,7 +176,7 @@
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n >= 0)) { return 'not bound'; }
+    if (!(n > 0)) { return 'not bound'; }   // no key has code 0 or below (#8518)
     return DIK[n] || ('code ' + n);
   }
 
@@ -323,13 +320,17 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (!shown || !listening) { return; }
       if (ev.button === 3 || ev.button === 4) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        answer(ev.button === 3 ? 259 : 260);
+        if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
     return root;
+  }
+
+  function captureThumbButton(code) {
+    if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
+    answer(code);
+    return true;
   }
 
   function answer(code) {
@@ -412,13 +413,6 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
-    if (state.mods.menu) {
-      out += '<div class="group">Loot popup</div>' +
-        '<p class="note">Open the mod settings window with ' + esc(nameOf(state.mods.menu)) +
-        ' and choose TrueHUD, then Recent Loot. For a smaller popup near the bottom right, try ' +
-        'Recent Loot Scale 0.82, Anchor X 0.97 and Anchor Y 0.93. Scale also shrinks the text and icons. ' +
-        'Keep a note of your current values if you want to switch back.</p>';
-    }
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
     return out;
@@ -505,6 +499,7 @@
 
   window.thornswoodSettings = {
     open: open, close: close, toggle: toggle, setState: setState,
+    captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.
     KEYS: KEYS, MODS: MODS, nameOf: nameOf

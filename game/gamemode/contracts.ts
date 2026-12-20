@@ -36,7 +36,7 @@
   fee.
 
   READING. Each signer reads their own on K; staff (__thornswoodIsStaff, the
-  same check as the Office page's staff views) read every signed one there
+  same check as the Office tab's staff views) read every signed one there
   too. Nobody else reads one, and the view for anybody else holds none.
 
   THE FILE. contracts.json in the server's private folder, read once at the

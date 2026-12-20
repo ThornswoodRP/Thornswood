@@ -29,7 +29,7 @@ const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
-  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal,
+  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
@@ -38,6 +38,7 @@ const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_H
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
   smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
   withGalleryPending } = require('./uploads');
+const { makeSmallCopies } = require('./picture-copies');
 const { accountBanned, accountOf, activeBans, banMinutes, banUntilText,
   characterBar, dropBan, findDead, heldBroken, modLog, PK, pkActive,
   pkProfiles, putBan, putNote, putPk, recordKey, staffRecords, undoPk } = require('./staff');
@@ -45,7 +46,7 @@ const { ADMIN, ADMIN_DAYS, allowed, COOKIE, cookies, discordReady, endSignIn,
   discordUnasked, gallerySender, galleryStaff, memberToken,
   personReportRefusal, PLAY_ANSWER_MS, PLAY_BODY_MS, sameSecret, sign,
   standCache, standingCached, standingLate, standingsForDoor, SUBMIT_DOORS,
-  SUBMIT_WAIT_MS, who, within } = require('./auth');
+  SUBMIT_WAIT_MS, ticketOffered, who, within } = require('./auth');
 const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bodyObject,
   crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
@@ -56,6 +57,7 @@ const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
+const { ADMIN_ACTS, askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -63,13 +65,14 @@ const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
 const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
-const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
+const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
 const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
+const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, makePass, makeTicket, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, versionCompare,
+const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
@@ -183,6 +186,67 @@ process.on('uncaughtException', (e) => {
   the error of the answer as it comes, so every refusal on those routes is a
   sentence that says what happened and what to do, never a short code.
 */
+/*
+  WHETHER A LAUNCHER IS LET IN (#937, #4571): the launcher's own version, and
+  the account, as /api/play/pass checks them before it signs a pass, so
+  /api/play/locked asks exactly the same. { st } for a launcher let in, with
+  the account's standing, or { refuse: [status, answer] } with the answer
+  that route sends, every refusal a sentence the launcher shows as it is.
+  t is a ticket readTicket accepted, server 'main' or 'dev', said the
+  version the launcher gave, by when the answer is due.
+
+  THE VERSION IS THE LAUNCHER'S OWN WORD, checked against what the channel
+  published: a Velopack number only when its Release is out on GitHub with
+  the channel's Velopack feed on it (nativePublished, #4825), and a launcher
+  from before Velopack only while the channel has no Velopack setup program
+  out, inside the update feed's minLauncher to launcherVersion as before.
+  So an old launcher cannot get in, and neither can a request that simply
+  claims to be a new one. THE ACCOUNT is one in the Thornswood Discord, not
+  banned, with a role that plays, and on dev one of the dev build's roles.
+*/
+async function launcherLetIn(t, server, said, by) {
+  const have = versionParts(said);
+  const setup = newestSetup(server);
+  if (nativeTag(server, said)) {
+    const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
+    if (out === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
+      'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' }] };
+    if (out !== 'yes') return { refuse: [403, { ok: false, why: 'unknown launcher', message:
+      'This launcher says it is ' + said + ', which Thornswood never published. ' +
+      'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
+  } else if (setup) {
+    return { refuse: [403, { ok: false, why: 'update', message:
+      'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
+      'Install it once from thornswood.net/downloads, then press Play again.' }] };
+  } else {
+    const feed = feedLaunchers(server);
+    if (!feed) return { refuse: [503, { ok: false, why: 'feed', message:
+      'Thornswood could not read its own update feed just now. Try again in a minute.' }] };
+    if (!have || versionCompare(have, versionParts(feed.min)) < 0) {
+      return { refuse: [403, { ok: false, why: 'update', need: feed.min, message:
+        'This launcher is ' + (said || 'too old to say') + ' and Thornswood needs ' + feed.min +
+        ' or newer. Update the launcher, then press Play again.' }] };
+    }
+    if (versionCompare(have, versionParts(feed.current)) > 0) {
+      return { refuse: [403, { ok: false, why: 'unknown launcher', need: feed.current, message:
+        'This launcher says it is ' + said + ', which Thornswood never published. ' +
+        'Install the launcher from thornswood.net, then press Play again.' }] };
+    }
+  }
+
+  const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
+  if (st.lookupFailed && !st.admin) return { refuse: [503, discordUnasked()] };
+  // Banned before the guild, as at /api/play/join (#1010).
+  if (st.banned) return { refuse: [403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) }] };
+  if (!st.inGuild) return { refuse: [403, { ok: false, why: 'guild', message:
+    'That Discord account is not in the Thornswood Discord.' }] };
+  if (!st.play) return { refuse: [403, { ok: false, why: 'role', message:
+    notAcceptedYet() }] };
+  if (server === 'dev' && !st.devBuild) return { refuse: [403, { ok: false, why: 'dev', message:
+    'The dev build is for the ' + andList(cfg.access.devBuild) + ' roles. Play on the main build.' }] };
+  return { st: st };
+}
+
 const REPORT_UNREAD = 'The site could not read that report, so nothing was sent. Reload the page and send it again.';
 const REPORT_UNSAVED = 'The site could not save that report, so it was not sent. Try again in a minute, ' +
   'and if it keeps happening, tell staff in the Discord.';
@@ -303,6 +367,14 @@ async function handle(req, res) {
       ? 'Your browser did not say which page sent that, so it was not done. Do it from a page on this site, in a browser that says so.'
       : 'That was sent from a page on another site, so it was not done. Do it from a page on this site.' });
   }
+
+  /* A wipe since the last ask (#7498, site\lib\wipes.js): the two doors and
+     the launcher's menu are what read a server's list of characters, so a
+     wipe's request is taken before any of them is answered, and holds from
+     the first thing either asks after the wipe. Here, as the ask comes in and
+     below the question above, so each of those routes reads linked.json
+     after it and a page on another site starts nothing. */
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters') takeWipeRequests();
 
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
@@ -433,11 +505,15 @@ async function handle(req, res) {
     // knows the ticket it just caught belongs to the button its owner pressed
     // and not to a web page that guessed the port.
     const nonce = String(url.searchParams.get('nonce') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
+    // hand=code: the launcher wants a one-time code on the loopback, not its
+    // ticket (#7023). Signed in with the rest, so nobody on the way through
+    // Discord can turn it back into the ticket in the address.
+    const hand = url.searchParams.get('hand') === 'code' ? 'code' : '';
     // This attempt's own value and the time it began, after the three above,
     // and the same value in a cookie for this browser. See ATTEMPT.
     const attempt = crypto.randomBytes(16).toString('hex');
     const raw = Buffer.from(back + '\u0000' + askedPort + '\u0000' + nonce + '\u0000' +
-                            attempt + '\u0000' + Date.now()).toString('base64url');
+                            attempt + '\u0000' + Date.now() + '\u0000' + hand).toString('base64url');
     const state = raw + '.' + sign(raw);
     const go = 'https://discord.com/api/oauth2/authorize' +
       '?client_id=' + encodeURIComponent(cfg.discord.clientId) +
@@ -451,7 +527,7 @@ async function handle(req, res) {
   if (p === '/auth/discord/callback' && req.method === 'GET') {
     const code = url.searchParams.get('code') || '';
     const state = (url.searchParams.get('state') || '').split('.');
-    let back = '/', port = '', nonce = '', attempt = '', began = 0;
+    let back = '/', port = '', nonce = '', attempt = '', began = 0, hand = '';
     // No try (#2736): Buffer.from skips what is not base64url rather than
     // throwing, and the state is ours, checked against its signature first.
     if (state.length === 2 && sameSecret(state[1], sign(state[0]))) {
@@ -461,6 +537,7 @@ async function handle(req, res) {
       nonce = (bits[2] || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
       attempt = (bits[3] || '').replace(/[^0-9a-f]/g, '').slice(0, 32);
       began = Number(bits[4]) || 0;
+      hand = bits[5] === 'code' ? 'code' : '';
     }
     // Two slashes is another host to a browser (//2130706433), so back has to
     // start with exactly one.
@@ -566,8 +643,20 @@ async function handle(req, res) {
     const cookies2 = [setCookie(req, ADMIN, value, ADMIN_DAYS),
                       COOKIE + '=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax', spent];
 
-    // The launcher asked, so hand the ticket back to it on the loopback
-    // address rather than leaving it in the browser.
+    /* The launcher asked with hand=code (#7023): it gets a one-time code on
+       the loopback and nothing else, no ticket, name or avatar, because this
+       address stays in the browser's history. It trades the code and its
+       nonce for those at /api/launcher/exchange. */
+    if (port && hand === 'code') {
+      const code = handCode(makeTicket(me.id, name), name, me.avatar ? String(me.avatar) : '', nonce);
+      return send(res, 302, '', 'text/plain', {
+        Location: 'http://127.0.0.1:' + port + '/thornswood?code=' + encodeURIComponent(code) +
+                  '&nonce=' + encodeURIComponent(nonce),
+        'Set-Cookie': cookies2
+      });
+    }
+    // A launcher from before hand=code still gets its ticket on the loopback
+    // address, until every launcher on Main asks for a code; then this goes.
     if (port) {
       return send(res, 302, '', 'text/plain', {
         Location: 'http://127.0.0.1:' + port + '/thornswood?ticket=' +
@@ -890,6 +979,25 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting });
   }
 
+  /*
+    A game server's turn for the live page (#9079), keyed with the door's
+    key in a header like /api/takeback: who is in the world, and what it did
+    with the asks it had; it gets what still waits for it and when to come
+    back. What an ask did is recorded by the game server that did it.
+  */
+  if ((route === '/api/live' || route === '/dev/api/live') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 1024 * 1024); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    const srv = route.indexOf('/dev/') === 0 ? 'dev' : 'main';
+    const turn = liveTurn(srv, o, Date.now());
+    return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting, next: turn.next });
+  }
+
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
@@ -942,7 +1050,9 @@ async function handle(req, res) {
     const pid = Number(o.profileId) || 0;
     if (!kind || !(pid > 0)) return sendJson(res, 400, { error: 'no kind or no profile' });
     const key = 'game:' + (dev ? 'dev:' : '') + pid;
-    const no = reportRefusal(key, Date.now(), 'that profile');
+    const devProblem = dev && kind === 'problem';
+    const now = Date.now();
+    const no = devProblem ? null : reportRefusal(key, now, 'that profile');
     if (no) return send(res, 429, JSON.stringify({ error: no.error }), null, { 'Retry-After': String(no.wait) });
     // The same one line as the public form's (reportLine, #4953).
     const name = reportLine(o.name, 60) || 'Somebody';
@@ -950,6 +1060,13 @@ async function handle(req, res) {
     if (kind === 'report' && !about) return sendJson(res, 400, { error: 'a report names somebody' });
     const said = String(o.said || '').trim().slice(0, kind === 'problem' ? 1000 : 300);
     if (kind === 'problem' && !said) return sendJson(res, 400, { error: 'a problem says what went wrong' });
+    const list = jsonFile(INBOX, []);
+    if (devProblem) {
+      const status = devProblemStatus(list, pid, said, now);
+      if (status.saved) return sendJson(res, 200, { ok: true });
+      if (status.wait) return send(res, 429, JSON.stringify({ error: status.error }), null,
+        { 'Retry-After': String(status.wait) });
+    }
     const cell = String(o.cell || '').slice(0, 120);
     const pos = (Array.isArray(o.pos) ? o.pos : []).slice(0, 3).map((n) => Math.round((Number(n) || 0) * 10) / 10);
     const aboutPid = Number(o.aboutProfileId) || 0;
@@ -962,9 +1079,8 @@ async function handle(req, res) {
       const open = acct ? openSessionOf(sessionRows(), acct, dev ? 'dev' : 'main') : null;
       problem = { discordId: acct, session: open ? String(open.session) : '', server: dev ? 'dev' : 'main' };
     }
-    const list = jsonFile(INBOX, []);
     list.unshift(Object.assign({
-      id: 'i' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      id: 'i' + now.toString(36) + crypto.randomBytes(2).toString('hex'),
       kind,
       title: kind === 'help' ? (said || 'Asked for help and said nothing more') : said,
       about: kind === 'report' ? about : '',
@@ -979,14 +1095,14 @@ async function handle(req, res) {
       profileId: pid,
       cell,
       pos,
-      at: Date.now(),
+      at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
     }, problem || {}));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
-    reportTaken(key, Date.now());
+    if (!devProblem) reportTaken(key, Date.now());
     return sendJson(res, 200, { ok: true });
   }
 
@@ -1107,6 +1223,21 @@ async function handle(req, res) {
       return sendJson(res, 500, { error: 'could not save' });
     }
     return sendJson(res, 200, { ok: true });
+  }
+
+  /*
+    The launcher trades the one-time code its loopback caught for its ticket
+    (#7023). The code is spent on this first ask whatever the answer, and an
+    unknown, spent, expired or wrong-nonce pair is one answer, 400 why
+    'code', so the answer says nothing about which. Nothing logs the code or
+    the ticket.
+  */
+  if (route === '/api/launcher/exchange' && req.method === 'POST') {
+    let o = {};
+    try { o = await bodyObject(req, 8192, PLAY_BODY_MS); } catch (e) { passBodyFailure(e); }
+    const got = takeHandCode(o && o.code, o && o.nonce);
+    if (!got) return sendJson(res, 400, { why: 'code' });
+    return sendJson(res, 200, got);
   }
 
   if (route === '/api/ticket' && req.method === 'POST') {
@@ -1560,10 +1691,10 @@ async function handle(req, res) {
       // Nobody who has offered neither a staff cookie nor a ticket is told
       // anything new: they get the 'sign in first' every other name gets,
       // whether that name is in the queue or not.
-      const staffAsking = w.dev || url.searchParams.get('ticket');
+      const staffAsking = w.dev || ticketOffered(req, url);
       const waiting = staffAsking &&
         jsonFile(GPENDING, []).some((x) => String(x.name) === up[1]);
-      const gs = waiting ? await galleryStaff(url, w) : null;
+      const gs = waiting ? await galleryStaff(req, url, w) : null;
       if (!gs) return errorAnswer(req, res, 401, 'sign in first');
       if (!gs.ok) {
         return errorAnswer(req, res, gs.code, String((gs.body && gs.body.error) || 'staff only'));
@@ -1684,12 +1815,24 @@ async function handle(req, res) {
     path and the single-file path stay the same. A short queue serialises the
     pending.json write so two rapid submits cannot drop an entry.
   */
+  function galleryCredits(id, name) {
+    if (!id) return [];
+    const row = jsonFile(LINKED, {})[id];
+    const roster = jsonFile(ROSTER, { who: {} });
+    const names = ['main', 'dev'].flatMap((server) => {
+      const book = (roster.books || {})[server] || roster.who || {};
+      return chars.doorIds(row, server).map((pid) => (book[pid] || {}).name);
+    });
+    return [...new Set([name, ...names]
+      .filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 80)))];
+  }
+
   if (p === '/api/gallery/submit' && req.method === 'POST') {
     // Who is asking. A hub member, or a launcher ticket verified the way the
     // door verifies it: read it, ask Discord for the standing, and hold it to
     // the same answers /api/play/join gives, so a banned or departed account
     // cannot put a picture in the queue.
-    const who = await gallerySender(url, w, 'Sign in to the hub, or send a valid launcher ticket.');
+    const who = await gallerySender(req, url, w, 'Sign in to the hub, or send a valid launcher ticket.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const from = who.from, discordId = who.discordId;
 
@@ -1716,7 +1859,16 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const by = (url.searchParams.get('by') || '').slice(0, 40);
+    const strictCredit = url.searchParams.get('credit') === '1';
+    let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
+    if (discordId && strictCredit) {
+      const credits = galleryCredits(discordId, who.name);
+      if (!by) by = credits[0] || '';
+      if (!credits.includes(by)) {
+        req.resume();
+        return sendJson(res, 400, { ok: false, why: 'credit', error: 'Choose your Discord name or one of your characters.' });
+      }
+    }
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
@@ -1771,7 +1923,7 @@ async function handle(req, res) {
     copy waits for an Accept that showed it.
   */
   if (p === '/api/gallery/copy' && req.method === 'POST') {
-    const who = await gallerySender(url, w, 'Sign in to the hub, or send a valid launcher ticket.');
+    const who = await gallerySender(req, url, w, 'Sign in to the hub, or send a valid launcher ticket.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const name = String(url.searchParams.get('name') || '');
     const width = Number(url.searchParams.get('w'));
@@ -1856,7 +2008,7 @@ async function handle(req, res) {
   // cookie or a launcher ticket for a staff account; everything below it does
   // the same, so the six staff doors have one gate between them.
   if (p === '/api/gallery/pending' && req.method === 'GET') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     // A submission past PENDING_DAYS is not offered while it waits for the
     // sweep to delete it (#2353).
@@ -1867,7 +2019,7 @@ async function handle(req, res) {
   // so approving the same name twice is a 200 that changed nothing the second
   // time, and a name already on the gallery is left where it is.
   if (p === '/api/gallery/approve' && req.method === 'POST') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -1904,8 +2056,9 @@ async function handle(req, res) {
     }
 
     // The smaller copies the card showed (#3218): those go out with it and
-    // no others, so what is public is what staff saw. A caller that names
-    // none (a launcher from before the copies) puts it up at full size.
+    // no others, so what is public is what staff saw. The site makes any
+    // it still lacks from the picture itself once it is up (#5279,
+    // makeSmallCopies below).
     const showed = Array.isArray(o.copies) ? o.copies.map(Number) : [];
     const copies = pendingCopies(hit).filter((n) => showed.indexOf(n) >= 0);
     const srcset = copies.length ? shotSrcset(name, copies) : '';
@@ -1918,7 +2071,7 @@ async function handle(req, res) {
       if (srcset) already.srcset = srcset;
       if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt, at: (hit && Number(hit.at)) || Date.now() };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
@@ -1944,6 +2097,10 @@ async function handle(req, res) {
       return sendJson(res, 500, { ok: false, name: name, approved: true,
         error: 'It is on the gallery, but the site could not take it off the queue. Accept it again in a minute.' });
     }
+    // The copies the card did not show, the site makes from the picture
+    // itself once it is on the gallery (#5279), after this answer; it lists
+    // each in the srcset as it is kept. It never rejects.
+    makeSmallCopies(name);
     return sendJson(res, 200, { ok: true, name: name, approved: true, copies: srcsetWidths(srcset) });
   }
 
@@ -1959,6 +2116,12 @@ async function handle(req, res) {
      shows under "about a person": /api/report's own words (#1097), and
      personInvite the Discord's invite when the account is not in it (#4937). */
   if (p === '/api/gallery/who' && req.method === 'GET') {
+    if (ticketOffered(req, url)) {
+      const sender = await gallerySender(req, url, w, 'Sign in first.');
+      if (!sender.ok) return sendJson(res, sender.code, sender.body);
+      return sendJson(res, 200, { signed: true, canSubmit: true, staff: sender.dev, name: sender.name,
+        credits: galleryCredits(sender.discordId, sender.name) });
+    }
     const no = personReportRefusal(w);
     return sendJson(res, 200, {
       signed: !!(w.id || w.member),
@@ -1966,10 +2129,57 @@ async function handle(req, res) {
       staff: !!w.dev,
       admin: !!w.admin,
       name: w.name || '',
+      credits: (w.play || w.member) ? galleryCredits(w.id, w.name) : [],
       asked: !(w.id && w.lookupFailed),
       personWhy: no ? no.why : '',
       personSays: no ? no.error : '',
       personInvite: no && no.invite ? no.invite : ''
+    });
+  }
+
+  // A sender can read and withdraw only their own waiting submissions.
+  if ((p === '/api/gallery/mine' && req.method === 'GET') ||
+      (p === '/api/gallery/withdraw' && req.method === 'POST')) {
+    const sender = await gallerySender(req, url, w, 'Sign in first.');
+    if (!sender.ok) return sendJson(res, sender.code, sender.body);
+    if (!sender.discordId) return sendJson(res, 403, { error: 'Sign in with Discord first.' });
+    let name = '';
+    if (p === '/api/gallery/withdraw') {
+      let o;
+      try { o = await bodyObject(req, 8192); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      name = String(o.name || '');
+      if (!submissionName(name)) return sendJson(res, 400, { error: 'Invalid submission name.' });
+    }
+    return withGalleryPending(() => {
+      const pending = jsonFile(GPENDING, fs.existsSync(GPENDING) ? null : []);
+      const gallery = jsonFile(GALLERY, fs.existsSync(GALLERY) ? null : []);
+      const notes = jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {});
+      if (!Array.isArray(pending) || !Array.isArray(gallery) || !notes || Array.isArray(notes))
+        return sendJson(res, 503, { error: 'Gallery records unavailable.' });
+      const approved = (n) => gallery.some((g) => g.name === n);
+      const own = (g) => g && String(g.discordId || '') === sender.discordId && !approved(g.name);
+      if (!name) {
+        return sendJson(res, 200, { pending: pending.filter(own).filter((g) =>
+          !(notes[g.name] && notes[g.name].removed)).map((g) =>
+          ({ name: g.name, by: g.by, note: g.note, alt: g.alt, at: g.at, copies: pendingCopies(g) })) });
+      }
+      const hit = pending.find((g) => g && g.name === name);
+      if (!own(hit)) return sendJson(res, 404, { error: 'That picture is not waiting under your account.' });
+      const noteMap = new Map(Object.entries(notes));
+      const old = noteMap.get(name) || {};
+      if (old.discordId && String(old.discordId) !== sender.discordId)
+        return sendJson(res, 409, { error: 'Gallery ownership could not be confirmed.' });
+      noteMap.set(name, { ...old, discordId: sender.discordId, removed: old.removed || Date.now() });
+      if (!putJson(UPMETA, Object.fromEntries(noteMap))) return sendJson(res, 500, { error: 'Could not record the withdrawal.' });
+      if (!putJson(GPENDING, pending.filter((g) => g.name !== name)))
+        return sendJson(res, 500, { error: 'Could not update the waiting queue. Try again.' });
+      const gone = deleteUpload(name);
+      if (gone.ok) {
+        noteMap.delete(name);
+        if (!putJson(UPMETA, Object.fromEntries(noteMap))) retentionSay('gallery', { event: 'note-write-failed', file: name });
+      }
+      return sendJson(res, 200, { ok: true, name });
     });
   }
 
@@ -1978,7 +2188,7 @@ async function handle(req, res) {
   // way; there is no separate Reject door. Whether the file goes now or is
   // held for a report is the site's to decide (#2352), not the caller's.
   if (p === '/api/gallery/approved' && req.method === 'DELETE') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -2128,7 +2338,7 @@ async function handle(req, res) {
   // launcher with the same ticket /api/gallery/submit takes. The report sits
   // in gallery-reports.json for staff; it does not take the shot down.
   if (p === '/api/gallery/report' && req.method === 'POST') {
-    const who = await gallerySender(url, w, 'Sign in with Discord to report a picture, so staff know who sent it. ' +
+    const who = await gallerySender(req, url, w, 'Sign in with Discord to report a picture, so staff know who sent it. ' +
       'In the launcher, connect Discord again and report it once more.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const from = who.from, discordId = who.discordId;
@@ -2185,13 +2395,13 @@ async function handle(req, res) {
   }
 
   if (p === '/api/gallery/reports' && req.method === 'GET') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     return sendJson(res, 200, { reports: freshGalleryReports(jsonFile(GREPORTS, []), Date.now()) });
   }
 
   if (p === '/api/gallery/report/dismiss' && req.method === 'POST') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -2260,7 +2470,7 @@ async function handle(req, res) {
     // Banned before the guild (#1010): a staff ban answers from the file and
     // says nothing about the guild, so asked the other way round a banned
     // account was told it was not in the Discord.
-    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok:false, why:'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.inGuild) return sendJson(res, 403, { ok:false, why:'guild', message:
       'That Discord account is not in the Thornswood Discord.',
       invite: cfg.discord.invite || '' });
@@ -3023,9 +3233,11 @@ async function handle(req, res) {
       if (st.front) {
         for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
       }
-      // retired: the characters this server's list forgot, which the game
-      // reads for the starting purse paid once per account (#4670).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
+      // retired: the characters this server's list forgot, and slots: how
+      // many characters the account may have, which the game reads for the
+      // starting purse, paid to as many of the account's characters as it has
+      // slots, forgotten ones counted (#4670, #8982).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
@@ -3246,45 +3458,10 @@ async function handle(req, res) {
       'Thornswood cannot let anybody into the game right now. Tell Patrick.' });
 
     const said = String(o.version == null ? '' : o.version).trim().slice(0, 40);
-    const have = versionParts(said);
-    const setup = newestSetup(server);
-    if (nativeTag(server, said)) {
-      const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
-      if (out === 'unknown') return sendJson(res, 503, { ok: false, why: 'releases', message:
-        'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' });
-      if (out !== 'yes') return sendJson(res, 403, { ok: false, why: 'unknown launcher', message:
-        'This launcher says it is ' + said + ', which Thornswood never published. ' +
-        'Install the launcher from thornswood.net/downloads, then press Play again.' });
-    } else if (setup) {
-      return sendJson(res, 403, { ok: false, why: 'update', message:
-        'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
-        'Install it once from thornswood.net/downloads, then press Play again.' });
-    } else {
-      const feed = feedLaunchers(server);
-      if (!feed) return sendJson(res, 503, { ok: false, why: 'feed', message:
-        'Thornswood could not read its own update feed just now. Try again in a minute.' });
-      if (!have || versionCompare(have, versionParts(feed.min)) < 0) {
-        return sendJson(res, 403, { ok: false, why: 'update', need: feed.min, message:
-          'This launcher is ' + (said || 'too old to say') + ' and Thornswood needs ' + feed.min +
-          ' or newer. Update the launcher, then press Play again.' });
-      }
-      if (versionCompare(have, versionParts(feed.current)) > 0) {
-        return sendJson(res, 403, { ok: false, why: 'unknown launcher', need: feed.current, message:
-          'This launcher says it is ' + said + ', which Thornswood never published. ' +
-          'Install the launcher from thornswood.net, then press Play again.' });
-      }
-    }
-
-    const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
-    if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    // Banned before the guild, as at /api/play/join (#1010).
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
-    if (!st.inGuild) return sendJson(res, 403, { ok: false, why: 'guild', message:
-      'That Discord account is not in the Thornswood Discord.' });
-    if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message:
-      notAcceptedYet() });
-    if (server === 'dev' && !st.devBuild) return sendJson(res, 403, { ok: false, why: 'dev', message:
-      'The dev build is for the ' + andList(cfg.access.devBuild) + ' roles. Play on the main build.' });
+    // The launcher and the account (launcherLetIn, which /api/play/locked
+    // asks too).
+    const door = await launcherLetIn(t, server, said, by);
+    if (door.refuse) return sendJson(res, door.refuse[0], door.refuse[1]);
 
     const linked = jsonFile(LINKED, {});
     const mine = (linked[t.d] && Array.isArray(linked[t.d].profiles))
@@ -3319,6 +3496,52 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
   }
 
+  /*
+    THE LOCKED FILES (#4571, Patrick, 15 Dec 2026). The files the ship root
+    builds (the behaviour files, the bodies and the outfits, Ship-Rules.ps1
+    Test-ShipLocked) are part Bethesda's, and go out only from here, to a
+    signed-in launcher this site would give a join pass to: the same launcher
+    version and account checks (launcherLetIn). They are never on GitHub, and
+    never at /feed[-dev]/assets/: Publish-Update.ps1 puts them in each
+    channel's locked folder, which nothing else here serves. "A signed-in
+    account that is allowed to play is enough": the launcher has already
+    checked that this PC's Skyrim is the Steam copy before it can play.
+
+    The launcher asks for one file at a time, by the sha256 its signed
+    game-files.json names under "locked", and checks the bytes against it
+    (launcher\app\LockedFiles.cs). Either channel's folder answers: main's
+    package names the files a dev Ship sent. 404 when neither has it.
+  */
+  if (p === '/api/play/locked' && req.method === 'POST') {
+    const by = Date.now() + PLAY_ANSWER_MS;
+    let o = {};
+    try { o = await bodyObject(req, 8192, PLAY_BODY_MS); } catch (e) { passBodyFailure(e); }
+    const t = readTicket(o.ticket);
+    if (!t) return sendJson(res, 401, { ok: false, why: 'link', message:
+      'This copy is not linked to a Discord account yet.' });
+    const sha = String(o.sha256 == null ? '' : o.sha256).trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(sha)) return sendJson(res, 400, { ok: false, why: 'sha256', message:
+      'The launcher did not say which file it wants.' });
+    const server = String(o.channel || '') === 'dev' ? 'dev' : 'main';
+    const said = String(o.version == null ? '' : o.version).trim().slice(0, 40);
+    const door = await launcherLetIn(t, server, said, by);
+    if (door.refuse) return sendJson(res, door.refuse[0], door.refuse[1]);
+    for (const ch of ['feed', 'feed-dev']) {
+      const dir = path.join(ROOT, ch, 'locked');
+      const file = path.join(dir, sha);
+      if (!file.startsWith(dir + path.sep) || !isFile(file)) continue;
+      const size = fs.statSync(file).size;
+      return streamFile(res, file, 200, {
+        'content-type': 'application/octet-stream',
+        'content-length': size,
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff'
+      });
+    }
+    return sendJson(res, 404, { ok: false, why: 'missing', message:
+      'thornswood.net does not have one of the animation, body or outfit files this launcher needs. Tell staff in the Discord.' });
+  }
+
   // The same question without asking for the password, for the launcher to
   // show who it is linked as without pretending it is about to connect.
   if (p === '/api/play/who' && req.method === 'POST') {
@@ -3331,7 +3554,9 @@ async function handle(req, res) {
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
     return sendJson(res, st.play && !st.banned ? 200 : 403, {
       ok: st.play && !st.banned, id: st.id, name: st.name || t.n,
-      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles
+      admin: st.admin, dev: !!st.dev, banned: st.banned, inGuild: st.inGuild, roles: st.roles,
+      ...(st.banned ? { why: 'banned', message: accountBanned(st) } : {}),
+      ...(st.banned && st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {})
     });
   }
 
@@ -3366,7 +3591,7 @@ async function handle(req, res) {
       'This copy is not linked to a Discord account yet.' });
     const st = await within(standingCached(d), by - Date.now(), () => standingLate(d));
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, discordUnasked());
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     if (!st.play) return sendJson(res, 403, { ok: false, why: 'role', message: notAcceptedYet() });
 
     const now = Date.now();
@@ -3413,7 +3638,7 @@ async function handle(req, res) {
     if (!d) return sendJson(res, 401, { ok: false, why: 'link', message:
       'This copy is not linked to a Discord account yet.' });
     const st = await standingCached(d);
-    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st) });
+    if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned', message: accountBanned(st), ...(st.byFile && !st.bansBroken ? { reason: st.reason || '', until: st.until || 0 } : {}) });
     const all = jsonFile(SETTINGS, {}) || {};
     const have = all[d] || {};
     if (String(o.op || '') === 'get') {
@@ -3543,6 +3768,59 @@ async function handle(req, res) {
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
       return sendJson(res, 200, { ok: true, row });
+    }
+
+    /*
+      The live page (#9079): every staff role, the same as the in-game words
+      it stands in for (/kick, /warn, /silence, /unsilence, /freeze,
+      /unfreeze, and /give and /tp at a person), and as the in-game /inspect
+      for a pack and a profile. A heal is the admins', as /heal for is. The server log is the
+      admins', as on the Play sessions page that reads the same file: it
+      names addresses. GET ?server=main|dev&log=<next> reads, POST asks.
+    */
+    if (p === '/api/staff/live' && req.method === 'GET') {
+      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      const u = new URL(req.url, 'http://x');
+      const srv = u.searchParams.get('server') === 'dev' ? 'dev' : 'main';
+      const now = Date.now();
+      const live = liveNow(srv, now);
+      const linked = jsonFile(LINKED, {}) || {};
+      live.people.forEach((p) => {
+        const known = p.account ? linked[p.account] : null;
+        p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+      });
+      const speaking = await voiceSpeakers(srv);
+      const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
+                    asks: liveAsksFor(srv, w, now), speakers: speaking.speakers, speakersOk: speaking.ok,
+                    speakersWhy: speaking.why, admin: !!w.admin };
+      if (w.admin) {
+        const from = u.searchParams.has('log') ? Number(u.searchParams.get('log')) : -1;
+        out.log = serverLogTail(srv, Number.isSafeInteger(from) ? from : -1);
+      }
+      return sendJson(res, 200, out);
+    }
+    if (p === '/api/staff/live' && req.method === 'POST') {
+      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      let o;
+      try { o = await bodyObject(req, 8000); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      const ask = cleanLiveAsk(o);
+      if (ask.error) return sendJson(res, 400, { error: ask.error });
+      // A heal for somebody else is the admins' in the game (/heal for), so
+      // it is here; the game server checks the rank again.
+      if (ADMIN_ACTS.indexOf(ask.act) >= 0 && !w.admin) {
+        return sendJson(res, 403, { error: 'admins only', message: 'only an admin can heal somebody, the same as /heal for in the game' });
+      }
+      // Not on your own account, the way a ban is refused there: staff do
+      // not warn, silence, give to, heal or move themselves from here (#4932).
+      if (ask.pid && ask.act !== 'look' && accountOf(ask.pid) === String(w.id)) {
+        return sendJson(res, 400, { error: 'that is a character on your own account' });
+      }
+      const rosterName = (pid) => String(((jsonFile(ROSTER, { who: {} }).who || {})[String(pid)] || {}).name || '').slice(0, 80);
+      if (ask.pid && !ask.name) ask.name = rosterName(ask.pid);
+      if (ask.toPid && !ask.toName) ask.toName = rosterName(ask.toPid);
+      const row = askLive(ask, w, Date.now());
+      return sendJson(res, 200, { ok: true, row: { id: row.id, act: row.act, pid: row.pid, state: row.state } });
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {

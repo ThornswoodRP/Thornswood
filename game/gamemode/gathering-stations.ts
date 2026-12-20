@@ -183,6 +183,27 @@ function mintedEntry(entry) {
   return false;
 }
 
+// Owner-only feedback for confirmed pack gains, never for a speculative
+// inventory move. The game overlay batches individual item names.
+function lootNotice(actorId, goods) {
+  try {
+    if (!globalThis.__thornswoodToProfile || !Array.isArray(goods)) return;
+    var pid = Number(mp.get(actorId, 'profileId'));
+    if (!Number.isSafeInteger(pid) || pid <= 0) return;
+    var made = typeof chargenOf === 'function' ? chargenOf(actorId) : null;
+    if (made && made.stage !== 'done') return;
+    var prop = globalThis.__thornswoodProperty;
+    if (!prop || typeof prop.itemName !== 'function') return;
+    goods.forEach(function (good) {
+      if (!Number.isSafeInteger(good.count) || good.count < 1) return;
+      var name = String(prop.itemName({ baseId: good.baseId }) || '').trim();
+      if (name && !/^something(?:\s|$)/.test(name)) {
+        globalThis.__thornswoodToProfile(pid, name.slice(0, 150) + ' × ' + good.count, 'loot');
+      }
+    });
+  } catch (e) { /* Feedback does not change an already awarded item. */ }
+}
+
 function addItem(actorId, itemDesc, count) {
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
@@ -194,6 +215,7 @@ function addItem(actorId, itemDesc, count) {
   }
   if (!found) entries.push({ baseId: baseId, count: count });
   mp.set(actorId, 'inventory', { entries: entries });
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 }
 
@@ -212,7 +234,11 @@ function addItemsAtomic(actorId,goods) {
   if(!inventory || !Array.isArray(inventory.entries)) throw new Error('Inventory unavailable');
   const entries=inventory.entries.map(entry=>({...entry}));
   for(const good of resolved) {
-    const existing=entries.find(entry=>entry.baseId===good.baseId && !mintedEntry(entry));
+    // A reward has no item extras. Match the plain stack rather than
+    // copying the condition, enchantment or worn state from a held piece.
+    const existing = entries.find(entry => entry.baseId === good.baseId && !mintedEntry(entry) &&
+      Object.keys(entry).every(key => key === 'baseId' || key === 'count' ||
+        ((key === 'worn' || key === 'wornLeft' || key === 'npcEquipment') && entry[key] === false)));
     if(existing) {
       if(!Number.isSafeInteger(existing.count+good.count) || existing.count+good.count>0xffffffff)
         throw new Error('Inventory count overflow');
@@ -220,6 +246,7 @@ function addItemsAtomic(actorId,goods) {
     } else entries.push(good);
   }
   mp.set(actorId,'inventory',{entries});
+  if (typeof lootNotice === 'function') lootNotice(actorId, resolved);
   return true;
 }
 

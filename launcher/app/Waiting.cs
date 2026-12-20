@@ -127,16 +127,35 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The answer of the install window at the first start (Shell.Run),
-        /// before the launcher's own window and loop exist: this runs the
+        /// The account's launcher choices, fetched before the window is drawn.
+        /// Straight after an install (#7152) the install window is still up,
+        /// so it says it is fetching them from the site, and the fetch runs
+        /// off this thread: Shell.RunLauncher pumps the task, so that window
+        /// keeps drawing while it waits. Otherwise the fetch runs here and the task
+        /// is done when this returns. Only a linked copy asks the site
+        /// anything (YourSettings.TakeLauncher).
+        /// </summary>
+        static Task<string> TakeSettings(InstallWindow setup, Func<string> fetch, bool linked)
+        {
+            if (setup == null || !linked) return Task.FromResult(fetch());
+            setup.Fetching();
+            return Task.Run(fetch);
+        }
+
+        /// <summary>
+        /// The answer of the install window at the first start (Shell.RunSetup),
+        /// and the site's answer for the launcher settings while the install
+        /// window says it is fetching them (Shell.RunLauncher, TakeSettings,
+        /// #7152), before the launcher's own window and loop exist: this runs the
         /// application's message loop until the task is done, then Run carries
         /// on from the next line. Nothing else is running a loop then, so this
         /// one is not nested in another. Nothing in the window's own life uses
         /// it: there, a task is awaited (#4582). Until then Settings' Choose
         /// Vortex's folder took Windows' folder picker with this, a loop
         /// nested inside the button's click on the window's thread.
-        /// launcher/tests/test-4582-await-not-pump.ps1 holds Shell.Run to
-        /// being its only caller.
+        /// launcher/tests/test-4582-await-not-pump.ps1 holds Shell.RunSetup and
+        /// Shell.RunLauncher, before its own loop starts, to being its only
+        /// callers.
         /// </summary>
         static T Pump<T>(Task<T> task)
         {

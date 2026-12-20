@@ -193,6 +193,7 @@ import bot_rules_gate  # noqa: E402,F401
 import bot_pings  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
 import bot_factions  # noqa: E402,F401
+import bot_test_filters  # noqa: E402,F401
 import bot_testing  # noqa: E402,F401
 import bot_github  # noqa: E402,F401
 import bot_task_text  # noqa: E402,F401
@@ -232,7 +233,8 @@ from bot_deletion import apply_deletion_requests  # noqa: E402
 # how it runs on the VPS.
 if __name__ == '__main__':
     if ('--setup-channels' in sys.argv or '--post-task' in sys.argv
-            or '--adopt-task' in sys.argv or '--forum-check' in sys.argv):
+            or '--adopt-task' in sys.argv or '--forum-check' in sys.argv
+            or '--backfill-test-filters' in sys.argv):
         raise SystemExit(run_cli(sys.argv[1:]))
     # Said here and not where the roots are written, so a tool that imports
     # bot.py reads nothing extra on its standard output.

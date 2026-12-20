@@ -87,8 +87,8 @@ yes('T1 the five desks Patrick picked, in his order',
               'apply-for-a-seat', 'apply-for-staff'])
 planned = dict((s['name'], (c, s)) for c, specs in B.PLAN for s in specs
                if s.get('key') in B.TICKET_KEYS)
-yes('T1 the plan makes every desk, and no other ticket channel',
-    sorted(planned) == sorted(DESKS))
+yes('T1 the plan makes each existing desk and the unified ticket channel',
+    sorted(planned) == sorted(DESKS + ['tickets']))
 yes('T1 help and reports are in Tickets, the applications in Applications',
     [planned[d][0] for d in DESKS] == ['Tickets', 'Tickets', 'Applications',
                                       'Applications', 'Applications'])
@@ -295,8 +295,8 @@ yes('T6 open: the playtest desk has its words alone, found again and not '
     and play[0].content.startswith('**Apply to play**'))
 
 # ------------------------------------------------------------------ T7 --
-yes('T7 #tickets-and-applications and the old #tickets are retired',
-    'tickets-and-applications' in B.RETIRED and 'tickets' in B.RETIRED)
+yes('T7 #tickets-and-applications is retired and #tickets is in use',
+    'tickets-and-applications' in B.RETIRED and 'tickets' not in B.RETIRED)
 yes('T7   and KEEP no longer saves #tickets; #ticket-log is still kept',
     'tickets' not in B.KEEP and 'ticket-log' in B.KEEP)
 
