@@ -26,10 +26,12 @@ const { spawn } = require('child_process');
 // Set by ready(), from the system. It was a fixed 7903, the same as
 // test-ice.js (#1703).
 let PORT = 0;
-const PING_MS = 300;
-// Three pings, the service's default ratio, so a socket that says nothing
-// back is let go in under a second and a half here.
-const SILENT_MS = 900;
+// A one-second test heartbeat gives the raw client time to answer on loaded
+// hosted runners. With a compressed 300ms heartbeat, a 1.5s client scheduling
+// stall after joining closes the socket before binary PINGs can be checked.
+const PING_MS = 1000;
+// Preserve the service's real three-heartbeat silence ratio.
+const SILENT_MS = PING_MS * 3;
 
 let pass = 0, fail = 0;
 function check(what, got, want) {

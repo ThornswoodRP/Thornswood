@@ -96,14 +96,12 @@ const SITES = {
   "'/furniture look'": { n: 1, kind: 'report', lines: ['/furniture look'] },
   "'/furniture'": { n: 1, kind: 'kept', lines: ['/furniture'] },
   "'/furniture ' + line": { n: 1, kind: 'kept', lines: ['/furniture down', '/furniture turn', '/furniture move ff00a1b2', '/furniture pick ff00a1b2'] },
-  // the mod settings menu's values that changed
-  "lines[i]": { n: 1, kind: 'report', lines: ['/modset chfshVAMenuHotkey=50', '/modset ATLAS_USKPDetected=1 DelayDragonMin=-2.5'] },
   "'/ride e ' + hex": { n: 1, kind: 'kept', lines: ['/ride e ff00beef'] },
   "'/merchant e ' + hex": { n: 1, kind: 'kept', lines: ['/merchant e ff00cafe'] },
   "''": { n: 1, kind: 'none', lines: [] },
   "'/party refresh'": { n: 1, kind: 'report', lines: ['/party refresh'] },
   "what === 'trade:ready' ? '/trade refresh' : '/party refresh'": { n: 1, kind: 'report', lines: ['/trade refresh', '/party refresh'] },
-  "'/pick refresh'": { n: 1, kind: 'report', lines: ['/pick refresh'] },
+  "'/pick refresh'": { n: 3, kind: 'report', lines: ['/pick refresh'] },
   "'/pick halldoor return'": { n: 1, kind: 'kept', lines: ['/pick halldoor return'] },
   "'/pick ' + rest": { n: 1, kind: 'kept', lines: ['/pick spell Ice Spike', '/pick perk 12'] },
   "word + ' ' + total + ' ' + from + ' ' + marks.slice(from, from + LOAD_ORDER_CHUNK).join('')":

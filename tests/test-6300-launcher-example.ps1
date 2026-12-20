@@ -32,7 +32,7 @@ Yes 'A  site/config.example.json is still beside the site' ($tracked -ccontains 
 
 # B: not a launcher input.
 . (Join-Path $Repo 'scripts/release/LauncherVersion.ps1')
-$inputs = @(& git -C $Repo ls-files -- @($script:LauncherInputPathspec))
+$inputs = @(& git -C $Repo ls-files -- @(Get-LauncherInputPathspec))
 Yes 'B  LauncherVersion.ps1''s pathspec leaves launcher/config.example.json out' (-not ($inputs -ccontains 'launcher/config.example.json'))
 Yes 'B  and still takes the launcher''s code' ($inputs -ccontains 'launcher/app/Config.cs')
 
