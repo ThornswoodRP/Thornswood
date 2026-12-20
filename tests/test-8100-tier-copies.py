@@ -377,6 +377,52 @@ def cast_build(t=None):
     return DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t or cast_table())
 
 
+class TheDoorsOfAnotherMaster(unittest.TestCase):
+    """A door names the door it leads to through its own file's masters
+    (#9587): Dragonborn.esm has Skyrim.esm and Update.esm alone, so its own
+    records are 0x02 there, which is Dawnguard.esm in this plugin. The walk
+    and the ways in read it in this plugin's numbering, like every other id."""
+
+    class Plugin(FakePlugin):
+        OWN = {'Dragonborn.esm': ['Skyrim.esm', 'Update.esm']}
+        FILES = {
+            'Skyrim.esm': [Entry(b'CELL', 0x100, cell(b'TestRoomA'))],
+            'Update.esm': [],
+            'Dawnguard.esm': [Entry(b'CELL', 0x700, cell(b'DawnguardRoom')),
+                              Entry(b'REFR', 0x701, sub(b'NAME', struct.pack('<I', 0x31)), (None, 0x700, 9, None, None))],
+            'HearthFires.esm': [],
+            'Dragonborn.esm': [Entry(b'CELL', 0x2000600, cell(b'DragonbornRoom')),
+                               Entry(b'REFR', 0x2000601, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x2000602),
+                                     (None, 0x2000600, 9, None, None)),
+                               Entry(b'REFR', 0x2000602, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x2000601),
+                                     (None, 0x2000700, 9, None, None)),
+                               Entry(b'CELL', 0x2000700, cell(b'DragonbornRoomB')),
+                               Entry(b'REFR', 0x2000603, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x2000604),
+                                     (WORLD, 0x900, 8, None, None)),
+                               Entry(b'REFR', 0x2000604, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x2000603),
+                                     (None, 0x2000600, 9, None, None))],
+        }
+
+        def __init__(self, path, name, index):
+            self.name = name
+            self.masters = self.OWN.get(name, MASTERS[:MASTERS.index(name)])
+            self.entries = self.FILES[name]
+
+    class Last(object):
+        pass
+
+    def setUp(self):
+        self.Last.Plugin = self.Plugin
+        self.w = DC.Walked(self.Last, 'masters', MASTERS)
+
+    def test_the_rooms_joined_by_its_doors_are_its_own(self):
+        self.assertEqual(self.w.rooms(0x4000600), [0x4000600, 0x4000700])
+
+    def test_its_way_in_is_its_own_door_and_another_masters_is_not(self):
+        self.assertEqual(sorted(DC.ways_in(self.w, {0x4000600, 0x4000700})), [0x4000603])
+        self.assertEqual(DC.ways_in(self.w, {0x2000700}), {})
+
+
 class TheCast(unittest.TestCase):
     """WHO STANDS IN A COPY (#8854): the designer's Bleak Falls tables as the
     template, Patrick's answers A on the enemies, the bosses and the lock."""
