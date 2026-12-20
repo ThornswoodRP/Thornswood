@@ -303,7 +303,7 @@ try {
       yes('U4 a job handed back can be taken down by its poster',
           !!s.notices().whiterun[1].down);
       yes('U4 and it says the fee stays with the hold',
-          said.indexOf('fee stays') !== -1);
+          said.indexOf('fee is not refunded') !== -1);
       // The fee is never refunded; the reward was only held, and comes back (#2554).
       yes('U4 with no refund of the fee, and the 10 reward back in the pack',
           eng.gold(ALICE) === aliceGold + 10 && said.indexOf('The 10 gold reward comes back to you.') !== -1);

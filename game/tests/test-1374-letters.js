@@ -531,7 +531,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('U4 only the sender takes it down', /not yours/.test(s.say(CYRUS, '/unpin 1')));
     const down = s.say(ALICE, '/unpin 1');
     yes('U5 /unpin before delivery returns the 15 and keeps the fee',
-        /The 15 gold for the courier comes back to you. The fee stays with whiterun/.test(down) &&
+        /The 15 gold for the courier comes back to you. The fee is not refunded/.test(down) &&
         w.gold(ALICE) === 145 && s.funds().whiterun === 15);
     yes('U5 and the letter is down with nothing left held', !!s.notices().whiterun[0].down &&
         s.notices().whiterun[0].pay === 0);
