@@ -42,6 +42,65 @@
     }
   }
   loadClock();
+  var announceBook={version:1,revision:0,rows:[]},announcePath=null,announceUsable=false;
+  function validAnnouncement(row){return row&&typeof row.id==='string'&&/^[a-f0-9]{32}$/.test(row.id)&&Number.isSafeInteger(row.by)&&row.by>0&&typeof row.name==='string'&&row.name.length<=80&&typeof row.text==='string'&&row.text.length>0&&row.text.length<=300&&!/[\u0000-\u001f\u007f]/.test(row.text)&&Number.isSafeInteger(row.when)&&Number.isSafeInteger(row.sentAt)&&['queued','dispatching','sent','partial','cancelled','expired'].includes(row.status)&&typeof row.banner==='boolean'&&Array.isArray(row.targets)&&row.targets.length<=500&&row.targets.every(n=>Number.isSafeInteger(n)&&n>0)&&Array.isArray(row.done)&&row.done.every(n=>row.targets.includes(n));}
+  function validAnnouncementBook(doc){return doc&&doc.version===1&&Number.isSafeInteger(doc.revision)&&doc.revision>=0&&Array.isArray(doc.rows)&&doc.rows.length<=500&&doc.rows.every(validAnnouncement)&&new Set(doc.rows.map(r=>r.id)).size===doc.rows.length;}
+  function loadAnnouncements(){
+    if(typeof require!=='function'||typeof mp.writeFileWhole!=='function')return;
+    try{announcePath=require('path').join((mp.getServerSettings()||{}).privDir||'private','scheduled-announcements.json');
+      try{var doc=JSON.parse(require('fs').readFileSync(announcePath,'utf8'));if(!validAnnouncementBook(doc))throw Error('Invalid scheduled announcements');announceBook=doc;}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      announceUsable=true;
+    }catch(error){log('Scheduled announcements unavailable: '+error);}
+  }
+  function updateAnnouncement(id,mutate){
+    if(!announceUsable||announceBook.revision>=Number.MAX_SAFE_INTEGER)return false;
+    var rows=JSON.parse(JSON.stringify(announceBook.rows));if(mutate(rows)!==true)return false;
+    var next={version:1,revision:announceBook.revision+1,rows:rows};if(!validAnnouncementBook(next))return false;
+    try{var fs=require('fs');fs.mkdirSync(require('path').dirname(announcePath),{recursive:true});mp.writeFileWhole(announcePath,JSON.stringify(next));announceBook=next;return true;}
+    catch(error){log('Scheduled announcement save failed: '+error);return false;}
+  }
+  function announceView(pid){return {editable:announceUsable,revision:announceBook.revision,rows:announceBook.rows.map(r=>({id:r.id,name:r.name,text:r.text,when:r.when,status:r.status,banner:r.banner,dispatched:r.done.length,targeted:r.targets.length,canCancel:r.status==='queued'&&(r.by===pid||permit(pid,'admin'))})).reverse()};}
+  function scheduleAnnouncement(pid,actor,revision,when,banner,text){
+    if(revision!==announceBook.revision||!Number.isSafeInteger(when)||when<Date.now()-5000||when>Date.now()+30*86400000||typeof text!=='string'||!text||text.length>300||/[\u0000-\u001f\u007f]/.test(text))return false;
+    var id=require('crypto').randomBytes(16).toString('hex'),row={id,by:pid,name:String(name(actor)).slice(0,80),text,when,status:'queued',banner,sentAt:0,targets:[],done:[]};
+    return updateAnnouncement(id,function(rows){
+      // Retain recent terminal status while bounding the private book.
+      for(var i=rows.length-1;i>=0;i--)if(!['queued','dispatching'].includes(rows[i].status)&&rows[i].when<Date.now()-7*86400000)rows.splice(i,1);
+      if(rows.length>=500||rows.some(r=>r.by===pid&&r.text===text&&r.when===when&&['queued','dispatching','sent'].includes(r.status)))return false;
+      rows.push(row);return true;
+    });
+  }
+  function cancelAnnouncement(pid,revision,id){
+    if(revision!==announceBook.revision)return false;
+    return updateAnnouncement(id,function(rows){var r=rows.find(x=>x.id===id&&x.status==='queued');if(!r||r.by!==pid&&!permit(pid,'admin'))return false;r.status='cancelled';return true;});
+  }
+  function announceRecipients(){var ids=new Map();(mp.get(0,'onlinePlayers')||[]).forEach(function(actor){var pid=Number(mp.get(actor,'profileId'));if(Number.isSafeInteger(pid)&&pid>0)ids.set(pid,actor);});return ids;}
+  function dispatchAnnouncements(){
+    if(!announceUsable)return;
+    var staff=g.__thornswoodStaff;if(!staff)return;
+    var row=announceBook.rows.find(r=>['queued','dispatching'].includes(r.status)&&r.when<=Date.now());if(!row)return;
+    var id=row.id,now=Date.now();
+    if(row.status==='queued'){
+      if(now-row.when>10*60000){updateAnnouncement(id,rows=>{rows.find(r=>r.id===id).status='expired';return true;});return;}
+      var recipients=Array.from(announceRecipients().keys());
+      if(!updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);r.status='dispatching';r.targets=recipients;r.sentAt=now;return true;}))return;
+      row=announceBook.rows.find(r=>r.id===id);
+      staff.record('announce',row.by,row.name,0,'',row.text,0,{from:'game',realm:realm(),scheduled:id});
+    }
+    var online=announceRecipients();
+    row.targets.filter(pid=>!row.done.includes(pid)).forEach(function(pid){
+      var actor=online.get(pid);if(!actor||now-row.sentAt>30000)return;
+      // A stable per-session event id is deduplicated by the owner script and
+      // browser. We acknowledge publication, not a read or delivery receipt.
+      try{mp.set(actor,'thornswoodAnnouncement',{id:id,text:row.text,banner:row.banner,until:row.sentAt+30000});}
+      catch(error){log('Scheduled announcement publish failed: '+error);return;}
+      updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);if(!r.done.includes(pid))r.done.push(pid);return true;});
+    });
+    row=announceBook.rows.find(r=>r.id===id);
+    if(row.done.length===row.targets.length||now-row.sentAt>30000)updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);r.status=r.done.length===r.targets.length?'sent':'partial';return true;});
+  }
+  loadAnnouncements();
   function permit(pid,tier){
     var policy=g.__thornswoodStaffPermissions,roles=g.__thornswoodCommandRoles;
     return policy?policy.allows(pid,'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
@@ -76,7 +135,7 @@
   function describe(pid,tab,said){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
     if(!r.allowed)return r;
-    if(tab==='announcements')r.history=announceHistory();
+    if(tab==='announcements'){r.history=announceHistory();r.scheduled=announceView(pid);}
     if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null,clock:clockView()};
     if(tab==='economy'){
       var economy=g.__thornswoodEconomy;
@@ -111,6 +170,13 @@
           staff.record('announce',pid,name(actor),0,'',text,0,{from:'game',realm:realm()});
           recipients.forEach(function(n){staff.tell(n,'Announcement from staff: '+text);});announced[pid]={text:text,at:Date.now()};said='Sent to '+recipients.size+' current characters.';
         }
+      }else if(tab==='announcements'&&action==='schedule'){
+        var when=parts[4]==='now'?Date.now():Number(parts[4]),banner=parts[5]==='banner',message=parts.slice(6).join(' ').trim();
+        if(!scheduleAnnouncement(pid,actor,Number(parts[3]),when,banner,message))said='The announcement could not be scheduled. Refresh and check the date.';
+        else{staff.record('announceschedule',pid,name(actor),0,'',message,0,{from:'game',realm:realm(),when:when});said='Announcement scheduled.';dispatchAnnouncements();}
+      }else if(tab==='announcements'&&action==='cancel'){
+        if(!cancelAnnouncement(pid,Number(parts[3]),String(parts[4]||'')))said='The scheduled announcement could not be cancelled. Refresh first.';
+        else{staff.record('announcecancel',pid,name(actor),0,'',String(parts[4]),0,{from:'game',realm:realm()});said='Scheduled announcement cancelled.';}
       }else if(tab==='time'&&action==='season'){
         if(!permit(pid,'admin'))said='Only an authorized admin may set the season.';
         else{
@@ -146,6 +212,7 @@
     show(actor,pid,tab,said);
   }
   function watch(){
+    dispatchAnnouncements();
     var online=mp.get(0,'onlinePlayers');
     Object.keys(viewers).forEach(function(key){var actor=Number(key),row=viewers[key];
       try{
@@ -156,6 +223,7 @@
   }
   if(g.__thornswoodStaffWorldTimer)clearInterval(g.__thornswoodStaffWorldTimer);
   g.__thornswoodStaffWorldTimer=setInterval(guard('staff world viewers',watch),1000);
+  mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   g.__thornswoodStaffWorld={permitted:permit,describe:describe,command:command};
   g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs> view',text:'Open an authorized world management view.'}]});

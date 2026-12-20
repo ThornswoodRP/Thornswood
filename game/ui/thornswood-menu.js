@@ -46,7 +46,8 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
-  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='';
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true;
+  var announcementShown='',announcementLayer=null,announcementHide=0;
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
@@ -2691,6 +2692,14 @@
       net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
     }
   }
+  function showAnnouncement(v){
+    if(!v||typeof v.id!=='string'||v.id===announcementShown||typeof v.text!=='string'||v.text.length>300)return;
+    announcementShown=v.id;if(announcementLayer)announcementLayer.remove();if(announcementHide)clearTimeout(announcementHide);
+    var layer=el('div','');layer.setAttribute('role','status');layer.setAttribute('aria-label','Announcement from staff');
+    layer.style.cssText=v.banner?'position:fixed;top:12%;left:50%;transform:translateX(-50%);max-width:70%;padding:18px 30px;text-align:center;font:18px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none':'position:fixed;left:24px;bottom:155px;max-width:45%;padding:10px 14px;font:16px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none';
+    layer.appendChild(el('div','','Announcement from staff'));layer.appendChild(el('div','',v.text));document.body.appendChild(layer);announcementLayer=layer;
+    announcementHide=setTimeout(function(){if(announcementLayer===layer){layer.remove();announcementLayer=null;}},10000);
+  }
   function staffWorldView(kind){
     var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null,wrap=el('div','cards');
     var tools=el('div','row'),refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/staffworld '+kind+' view');};tools.appendChild(refresh);wrap.appendChild(tools);
@@ -2704,6 +2713,15 @@
       var message=el('textarea');message.setAttribute('aria-label','Announcement text');message.maxLength=300;message.value=announcementText;message.oninput=function(){announcementText=message.value;};card.appendChild(message);
       var send=el('button','tsbtn primary','Send now');send.onclick=function(){var value=announcementText.trim();if(!value)return;confirmChoice('Send to '+d.server,'Send this announcement to everyone currently online on this server?',function(){net('/staffworld announcements send '+value.replace(/[\r\n]/g,' '));});};card.appendChild(send);
       card.appendChild(el('div','desc','Current game realm only.'));
+      if(d.scheduled&&d.scheduled.editable){
+        var schedule=el('input');schedule.type='datetime-local';schedule.setAttribute('aria-label','Send at local date and time');schedule.value=announcementWhen;schedule.oninput=function(){announcementWhen=schedule.value;};card.appendChild(schedule);
+        var banner=el('label','row');var check=el('input');check.type='checkbox';check.checked=announcementBanner;check.onchange=function(){announcementBanner=check.checked;};banner.appendChild(check);banner.appendChild(el('span','desc','In-game banner'));card.appendChild(banner);
+        var later=el('button','tsbtn','Schedule');later.onclick=function(){var message=announcementText.trim(),when=new Date(announcementWhen).getTime();if(!message||!Number.isSafeInteger(when)||when<Date.now())return;confirmChoice('Schedule announcement','Send to the current realm at '+new Date(when).toLocaleString()+'?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' '+when+' '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(later);
+        var showNow=el('button','tsbtn','Send in-game now');showNow.onclick=function(){var message=announcementText.trim();if(!message)return;confirmChoice('Send to '+d.server,'Show this announcement in the current realm now?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' now '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(showNow);
+        var queue=el('div','card');queue.appendChild(el('div','name','Scheduled announcements'));wrap.appendChild(queue);
+        (d.scheduled.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.status)));if(r.status==='sent'||r.status==='partial')line.appendChild(el('div','desc',r.dispatched+' of '+r.targeted+' published'));if(r.canCancel){var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){confirmChoice('Cancel announcement','Remove the queued announcement?',function(){net('/staffworld announcements cancel '+d.scheduled.revision+' '+r.id);});};line.appendChild(cancel);}queue.appendChild(line);});
+      }
+
       var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
     }else if(kind==='time'){
       var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
@@ -3022,6 +3040,7 @@
 
   window.thornswoodMenu = {
     open: open,
+    showAnnouncement:showAnnouncement,
     openExisting: openExisting,
     setLook: function (v) {
       if (!v || typeof v !== 'object') return;
@@ -3057,7 +3076,7 @@
     },
     setCharacter: function (c) {
       var had = character && !character.creating;
-      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';typed['staff-npcs']={};}
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';announcementWhen='';typed['staff-npcs']={};}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
@@ -3070,8 +3089,8 @@
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
-      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';typed['staff-npcs']={};sayHas();if(shown)draw(true);return;}
-      if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'))announcementText='';
+      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';announcementWhen='';typed['staff-npcs']={};sayHas();if(shown)draw(true);return;}
+      if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
       if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
       staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
     },

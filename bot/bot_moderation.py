@@ -64,6 +64,8 @@ _MOD_DID = {
     # from there are the rows above, marked from the site.
     'message': 'sent a message to %s',
     'announce': 'announced to everybody in the world',
+    'announceschedule': 'scheduled an in-game announcement',
+    'announcecancel': 'cancelled a scheduled announcement',
     'season': 'changed the seasonal calendar',
     'weather': 'changed the hold weather',
     'gameclock': 'changed the realm game clock',
