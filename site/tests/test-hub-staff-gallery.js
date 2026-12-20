@@ -536,6 +536,52 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
     r = await liveAsk('main','heal');
     yes('omitted policy after installation is fail-closed', r.status===403);
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: {profiles:[7000],dev:{chars:[{id:7000,slot:1}]}},
+      [LORE_ID]: {profiles:[7002],chars:[{id:7002,slot:1}]},
+      [OWNER_ID]: {profiles:[7003,7004],dev:{chars:[{id:7003,slot:1}]},chars:[{id:7004,slot:1}]}
+    }));
+    const copy = (body, headers=serverKey, route='/dev/api/staff/game/role-policy-copy') => ask('POST',route,headers,JSON.stringify(body));
+    const withReceipt = (rolePolicy, policyCopyDone) => ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[],rolePolicy,policyCopyDone}));
+    r = await turn('main',snapshot);
+    r = await copy({byProfileId:7003,revision:1});
+    yes('copy waits for a current source and target policy', r.status===403 || r.status===409);
+    r = await turn('dev',rewritten);
+    r = await copy({byProfileId:7003,revision:1},asJson);
+    yes('copy needs the authenticated game door', r.status===401);
+    r = await copy({byProfileId:7000,revision:1});
+    yes('Dev member without Council is denied', r.status===403);
+    r = await copy({byProfileId:7004,revision:1});
+    yes('an account cannot request a Dev copy from its Main character',r.status===403);
+    r = await copy({byProfileId:7003,revision:0});
+    yes('stale source revision is denied',r.status===409);
+    r = await copy({byProfileId:7003,revision:1});
+    const id = r.json?.id;
+    yes('real Dev Council creates immutable copy with exact Main revision',r.status===200 && r.json.state==='waiting' && r.json.mainRevision===1 && /^[a-f0-9]{32}$/.test(id));
+    r = await copy({byProfileId:7003,revision:1});
+    yes('retry returns the same pending id',r.status===200 && r.json.id===id);
+    r = await turn('dev',rewritten);
+    yes('Dev heartbeat receives no Main mutation',r.status===200 && r.json.policyCopy===null);
+    r = await turn('main',snapshot);
+    yes('only Main authenticated heartbeat receives immutable choices',r.status===200 && r.json.policyCopy?.id===id &&
+      r.json.policyCopy?.byId===OWNER_ID && r.json.policyCopy?.expectedRevision===1 && r.json.policyCopy?.overrides.Loremaster.items===true);
+    r = await withReceipt(snapshot,{id,ok:true,revision:2});
+    r = await copy({byProfileId:7003,id});
+    yes('claimed success without matching applied revision is withheld',r.status===200 && r.json.state==='waiting');
+    r = await withReceipt({...rewritten,revision:2},{id,ok:true,revision:2});
+    yes('a matching authenticated Main receipt retires the request',r.status===200 && r.json.policyCopy===null);
+    r = await copy({byProfileId:7003,id});
+    yes('Dev Council reads the proven actual applied revision', r.status===200 && r.json.state==='done' && r.json.revision===2);
+    r = await withReceipt({...rewritten,revision:2},{id,ok:false,why:'late duplicate'});
+    r = await copy({byProfileId:7003,id});
+    yes('late duplicate receipt does not alter a finished request',r.status===200 && r.json.state==='done');
+    r = await turn('dev',{...snapshot,revision:2});
+    r = await copy({byProfileId:7003,revision:2});
+    const changedId = r.json?.id;
+    yes('a second Council request can follow a finished one',r.status===200 && changedId!==id);
+    r = await turn('main',{...rewritten,revision:3,overrides:{Loremaster:{movement:false}}});
+    r = await copy({byProfileId:7003,id:changedId});
+    yes('an independent Main revision change refuses the outdated copy',r.status===200 && r.json.state==='failed');
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }
