@@ -1,4 +1,8 @@
-"""The six-trade cut changes interaction, never historical identity or ecology."""
+"""The six-trade cut changes interaction, never historical identity or ecology.
+
+Over fixtures only. The roster over the laid population is
+tests/test-merchant-roster-laid.js, a gate content check (#9569).
+"""
 import copy
 import importlib.util
 import json
@@ -127,12 +131,6 @@ class MerchantRosterTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 roster.apply_roster(rows, doc)
             self.assertEqual(rows, before)
-
-    def test_declared_identities_match_current_catalogued_source_records(self):
-        payload = json.loads((ROOT / 'game/data/npc-population.json').read_text(encoding='utf-8'))
-        rows = copy.deepcopy(payload['npcs'])
-        roster.apply_roster(rows, policy())
-        self.assertEqual(sum(row['keep'] and row['role'] == 'trader' for row in rows), 60)
 
 
 if __name__ == '__main__':
