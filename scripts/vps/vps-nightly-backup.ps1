@@ -127,7 +127,6 @@ $env:PSModulePath = (@(
     [IO.Path]::Combine($env:SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules')
   ) -join [IO.Path]::PathSeparator)
 $ownTemp = [IO.Path]::GetFullPath([IO.Path]::Combine($Out, 'temp'))
-[void][IO.Directory]::CreateDirectory($ownTemp)
 $env:TEMP = $ownTemp
 $env:TMP = $ownTemp
 
@@ -150,6 +149,9 @@ if (-not $Plain) {
 }
 
 if (-not (Test-Path $Out)) { [void](New-Item -ItemType Directory -Path $Out -Force) }
+# The temp folder set above, made once the passphrase has read, so a run
+# that stops on it leaves no folder behind.
+[void][IO.Directory]::CreateDirectory($ownTemp)
 Note "---- nightly backup $stamp ----"
 
 # The server folders' turn, which the server installs and deploys take too

@@ -33,7 +33,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent $Here
-. (Join-Path $Here 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 if (-not $Script) { $Script = [IO.Path]::Combine($Repo, 'scripts', 'vps', 'vps-nightly-backup.ps1') }
 
 $script:pass = 0
@@ -72,7 +72,7 @@ Yes 'TEMP and TMP are set before the script runs its first command' ($temp.Count
 
 # 2. PowerShell's own folder and the machine's, nothing in a profile.
 $modText = if ($modPath.Count) { $modPath[0].Right.Extent.Text } else { '' }
-Yes 'PSModulePath names $PSHOME''s modules and the machine''s' ($modText.Contains('$PSHOME') -and $modText.Contains('$env:ProgramFiles') -and $modText.Contains('$env:SystemRoot'))
+Yes 'PSModulePath names $PSHOME''s modules and the machine''s' ($modText.Contains('$PSHOME') -and $modText.Contains('$env:ProgramFiles') -and $modText.Contains("'WindowsPowerShell', 'v1.0', 'Modules'"))
 Yes '  and nothing under a profile, nor the PSModulePath it was started with' ($modText -and $modText -notmatch '(?i)USERPROFILE|\$HOME|LOCALAPPDATA|APPDATA|Documents|MyDocuments|GetFolderPath|\$env:PSModulePath')
 
 # 3. A temp folder of its own, in the backup's folder, and nothing reads the shared one.
