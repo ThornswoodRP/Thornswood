@@ -576,6 +576,17 @@ let permit = '';
 let inFlight = null;
 let consumeUntil = 0;
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+/*
+  THE EMOTE THAT IS PLAYING NOW (#9502). A wheel emote the graph took, by its
+  event, until it is stopped, another idle or a jump or an attack takes its
+  place, or the person moves. A jump and an attack end an emote by
+  themselves: the behaviour graph has a way from every idle into them. It has
+  none into walking, so a movement key left the dance going while the
+  person walked. So a movement key while one plays is a stand up, the same
+  as the stop key, and the stop goes to everybody else the same way.
+*/
+let emoting = '';
+let emoteWatch = null;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next) {
   if (bardEvent === next) return;
@@ -583,6 +594,48 @@ function showBard(next) {
   bardPosition = null;
   bardCheckAt = 0;
   bardDirty = true;
+}
+
+/*
+  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). Dance plays its idle once and
+  stops, and the game tells nothing that listens when an idle like it ends.
+  For twenty seconds after a wheel emote starts, every change of the graph
+  variables below is a line in this log with its time from the start, so a
+  session that dances says which of them marks the end. No line is written
+  while nothing changes.
+*/
+const WATCH_MS = 20000;
+const WATCH_BOOLS = ['bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
+const WATCH_INTS = ['currentDefaultState', 'iState'];
+function watchRead() {
+  const pc = player();
+  if (!pc) { return null; }
+  const out = {};
+  WATCH_BOOLS.forEach((n) => { try { out[n] = pc.getAnimationVariableBool(n) ? 'yes' : 'no'; } catch (e) { out[n] = 'unknown'; } });
+  WATCH_INTS.forEach((n) => { try { out[n] = String(pc.getAnimationVariableInt(n)); } catch (e) { out[n] = 'unknown'; } });
+  return out;
+}
+function watchStart(event) {
+  const now = watchRead();
+  if (!now) { return null; }
+  log('watching', event + ':', Object.keys(now).map((k) => k + ' ' + now[k]).join(', '));
+  return { event: event, at: Date.now(), last: now };
+}
+function watchTick() {
+  if (!emoteWatch) { return; }
+  const ms = Date.now() - emoteWatch.at;
+  if (ms > WATCH_MS) { watchEnd('twenty seconds'); return; }
+  const now = watchRead();
+  if (!now) { return; }
+  const changed = Object.keys(now).filter((k) => now[k] !== emoteWatch.last[k]);
+  if (!changed.length) { return; }
+  log(emoteWatch.event, ms + 'ms:', changed.map((k) => k + ' ' + emoteWatch.last[k] + ' to ' + now[k]).join(', '));
+  emoteWatch.last = now;
+}
+function watchEnd(why) {
+  if (!emoteWatch) { return; }
+  log('stopped watching', emoteWatch.event, 'after', (Date.now() - emoteWatch.at) + 'ms,', why);
+  emoteWatch = null;
 }
 
 function play(event, name, consumed) {
@@ -619,6 +672,8 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      emoting = inFlight.name ? inFlight.event : '';
+      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
       showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
@@ -665,6 +720,8 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
+      emoting = '';
+      watchEnd('stopped');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -729,6 +786,11 @@ try {
       if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
         consumeUntil = 0;
       }
+      if (ctx.animationSucceeded && emoting && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName) &&
+          String(ctx.animEventName).toLowerCase() !== emoting.toLowerCase()) {
+        emoting = '';
+        watchEnd('the game played ' + ctx.animEventName);
+      }
     }
   });
 } catch (e) {
@@ -754,6 +816,7 @@ sp.on('update', guard('hold', () => {
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
   }
   drain();
+  watchTick();
   if (bardEvent && Date.now() >= bardCheckAt) {
     bardCheckAt = Date.now() + 250;
     const pc = player();
@@ -873,6 +936,26 @@ function standUp() {
    */
   // drain clears the pin and sheaths inside an update, where natives can run.
 }
+
+/*
+  A movement key ends the emote that is playing (#9502): the names are the
+  game's own controls, so a key moved in the game's controls menu is still
+  read, and a pad's left stick is the control called Move.
+*/
+const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right', 'Auto-Move', 'Move']);
+function moved(name) {
+  if (!emoting || open || !MOVE_CONTROLS.has(String(name || ''))) { return; }
+  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput()) { return; }
+  log('moved (' + name + '), ending', emoting);
+  emoting = '';
+  standUp();
+}
+sp.on('buttonEvent', guard('moveKey', (e) => {
+  if (e.isDown && !e.isUp && !e.isRepeating && !e.isHeld) { moved(e.userEventName); }
+}));
+sp.on('thumbstickEvent', guard('moveStick', (e) => {
+  if (e.isLeft && (Math.abs(e.inputX) > 0 || Math.abs(e.inputY) > 0)) { moved(e.userEventName); }
+}));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
   if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&

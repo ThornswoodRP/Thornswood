@@ -27,6 +27,9 @@ it. There are no categories.
 
 N stands you up. The middle of the wheel, marked STOP, stands you
 up and closes the wheel. Escape closes it without playing anything.
+Walking stands you up too, the way a jump or an attack does: a
+movement key, or a pad's left stick, ends the emote that is playing,
+and everybody beside you sees it end.
 
 Sixty emotes.
 

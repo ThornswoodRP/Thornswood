@@ -28,7 +28,7 @@ function fixture() {
     });}}};
   const ctx={skyrimPlatform:sp,Thornswood:T,require:()=>io,Date:Clock,JSON,Math,Number};
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
-  function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
+  function emit(name,event){inUpdate=name==='update'||name==='buttonEvent'||name==='thumbstickEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
   return {sent,pins,labels,emit,reject(){accepted=false;},
     menu(open){busy=open;},
     consume(anim){sp.storage.thornswoodConsumeAnimation={anim,expires:time+8000};},
@@ -109,4 +109,37 @@ for (const anim of ['idleEatingStandingStart', 'IdleDrinkPotion', 'idleDrinkingS
   const resets = consumption.sent.filter(event=>event==='IdleForceDefaultState').length;
   assert.equal(resets,anim==='IdleDrinkPotion'?1:2,'only looping idles need a timed exit');
 }
+// Walking ends an emote, as a jump does (#9502): a movement control while one
+// plays sends the stand up, and nothing is sent when none is playing.
+const walker=fixture();
+walker.pick8();
+for(let i=0;i<4;i++)walker.emit('update');
+assert.ok(walker.sent.includes('idleDrinkingStandingStart'),'the emote played first');
+const before=walker.sent.length;
+walker.emit('buttonEvent',{device:0,code:17,userEventName:'Forward',isDown:true,isUp:false,isRepeating:false,isHeld:false,heldDuration:0});
+for(let i=0;i<4;i++)walker.emit('update');
+assert.ok(walker.sent.slice(before).includes('IdleForceDefaultState'),'a movement key ends the playing emote');
+const after=walker.sent.length;
+walker.emit('buttonEvent',{device:0,code:17,userEventName:'Forward',isDown:true,isUp:false,isRepeating:false,isHeld:false,heldDuration:0});
+for(let i=0;i<4;i++)walker.emit('update');
+assert.equal(walker.sent.length,after,'with no emote playing, walking sends nothing');
+const stick=fixture();
+stick.pick8();
+for(let i=0;i<4;i++)stick.emit('update');
+const beforeStick=stick.sent.length;
+stick.emit('thumbstickEvent',{device:2,code:11,userEventName:'Move',inputX:0,inputY:0,isLeft:true,isRight:false});
+for(let i=0;i<4;i++)stick.emit('update');
+assert.equal(stick.sent.length,beforeStick,'a stick at rest is not a move');
+stick.emit('thumbstickEvent',{device:2,code:11,userEventName:'Move',inputX:0,inputY:0.8,isLeft:true,isRight:false});
+for(let i=0;i<4;i++)stick.emit('update');
+assert.ok(stick.sent.slice(beforeStick).includes('IdleForceDefaultState'),'the left stick ends the emote too');
+const looker=fixture();
+looker.pick8();
+for(let i=0;i<4;i++)looker.emit('update');
+const beforeLook=looker.sent.length;
+looker.emit('thumbstickEvent',{device:2,code:12,userEventName:'Look',inputX:0.5,inputY:0,isLeft:false,isRight:true});
+looker.emit('buttonEvent',{device:0,code:57,userEventName:'Jump',isDown:true,isUp:false,isRepeating:false,isHeld:false,heldDuration:0});
+for(let i=0;i<4;i++)looker.emit('update');
+assert.equal(looker.sent.length,beforeLook,'looking round and other controls leave the emote alone');
+console.log('PASS walking ends an emote, a stick at rest and looking round do not');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

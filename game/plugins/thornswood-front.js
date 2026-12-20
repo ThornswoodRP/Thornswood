@@ -3951,6 +3951,70 @@
   }
 
   /*
+    WHAT A BED SENDS, MEASURED (#9525, #9514). Others still see somebody
+    lying down after they got up, until a door, and eyes stay shut after a
+    bedroll. Which animation events this character's graph is sent on
+    getting in and out of a bed, and which of them it took, is not in any
+    log, and neither is what another person's actor here is sent when they
+    get up. So: for four seconds after this character gets in or out of
+    furniture, every event its graph is sent is a line, with whether the
+    graph took it; the sit and sleep state is read on getting out and again
+    two seconds later; and an event about furniture sent to another person's
+    actor here is a line, once per name per person in ten seconds.
+  */
+  const FURNITURE_EVENT = /bed|chair|stool|bench|furniture|exit|getup|sleep|wake/i;
+  let furnitureLinesUntil = 0;
+  const remoteFurnitureSaid = {};
+  function sitSleep(why) {
+    let sit = '?', sleep = '?';
+    try { sit = String(sp.Game.getPlayer().getSitState()); } catch (err) { sit = 'threw'; }
+    try { sleep = String(sp.Game.getPlayer().getSleepState()); } catch (err) { sleep = 'threw'; }
+    say('furniture lines, ' + why + ': sit state ' + sit + ', sleep state ' + sleep);
+  }
+  try {
+    sp.on('furnitureEnter', guard('furniturelinesin', (e) => {
+      let actorId = 0;
+      try { actorId = e.actor ? e.actor.getFormID() : 0; } catch (err) { }
+      if (actorId === 0x14) { furnitureLinesUntil = Date.now() + 4000; }
+    }));
+    sp.on('furnitureExit', guard('furniturelinesout', (e) => {
+      let actorId = 0;
+      try { actorId = e.actor ? e.actor.getFormID() : 0; } catch (err) { }
+      if (actorId !== 0x14) { return; }
+      furnitureLinesUntil = Date.now() + 4000;
+      sitSleep('on getting out');
+      sp.Utility.wait(2).then(guard('furniturelineslater', () => sitSleep('two seconds after getting out')));
+    }));
+    sp.hooks.sendAnimationEvent.add({
+      enter: () => { },
+      leave: (ctx) => {
+        try {
+          const name = String(ctx.animEventName || '');
+          if (!name) { return; }
+          const id = ctx.selfId >>> 0;
+          if (id === 0x14) {
+            if (Date.now() <= furnitureLinesUntil) {
+              say('furniture lines, this character: ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+            }
+            return;
+          }
+          if (id < 0xff000000 || !FURNITURE_EVENT.test(name)) { return; }
+          const k = id.toString(16) + ':' + name;
+          const now = Date.now();
+          if (remoteFurnitureSaid[k] && now - remoteFurnitureSaid[k] < 10000) { return; }
+          for (const old in remoteFurnitureSaid) {
+            if (now - remoteFurnitureSaid[old] >= 10000) { delete remoteFurnitureSaid[old]; }
+          }
+          remoteFurnitureSaid[k] = now;
+          say('furniture lines, person ' + id.toString(16) + ': ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+        } catch (err) { }
+      }
+    });
+  } catch (e) {
+    say('could not take furniture lines: ' + e);
+  }
+
+  /*
     ------------------------------------------------- every fall of the axe
 
     Patrick, 21 September: "the chopping block is still not always doing the
@@ -8359,6 +8423,61 @@
     the client nor any plugin here calls, starts them again), so a new tag
     never reuses an old id.
   */
+  /*
+    SOMEBODY WHO FLOATS, MEASURED (#9498). After a teleport, another person
+    was seen gliding where they walked instead of walking. Every two seconds
+    each person with a name tag here is read: one who moved more than a
+    hundred units since the last read while their graph's Speed is under
+    one is drawn without walking, and is a line with what their graph says,
+    once in thirty seconds a person. The cause is not known yet; this line
+    is the measurement.
+  */
+  const floatLast = {};
+  const floatSaid = {};
+  let floatNextAt = 0;
+  sp.on('update', guard('floating people', () => {
+    const now = Date.now();
+    if (now < floatNextAt) { return; }
+    floatNextAt = now + 2000;
+    const tags = nameTags();
+    if (!tags) { return; }
+    const seen = {};
+    for (const key in tags) {
+      if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
+      const id = Number(key);
+      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!ac) { continue; }
+      const hex = id.toString(16);
+      seen[hex] = true;
+      const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
+      const was = floatLast[hex];
+      floatLast[hex] = at;
+      if (!was) { continue; }
+      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      if (!(moved > 100)) { continue; }
+      let speed = NaN;
+      try { speed = ac.getAnimationVariableFloat('Speed'); } catch (e) { }
+      if (speed >= 1) { continue; }
+      if (floatSaid[hex] && now - floatSaid[hex] < 30000) { continue; }
+      floatSaid[hex] = now;
+      const read = (name, fn) => { try { return name + ' ' + fn(); } catch (e) { return name + ' threw'; } };
+      say('floating: person ' + hex + ' moved ' + Math.round(moved) + ' units in two seconds with graph Speed ' +
+          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown') + '; ' + [
+            read('3D', () => (ac.is3DLoaded() ? 'yes' : 'no')),
+            read('sit', () => ac.getSitState()),
+            read('sleep', () => ac.getSleepState()),
+            read('bAnimationDriven', () => (ac.getAnimationVariableBool('bAnimationDriven') ? 'yes' : 'no')),
+            read('bIsSynced', () => (ac.getAnimationVariableBool('bIsSynced') ? 'yes' : 'no')),
+            read('IsNPC', () => (ac.getAnimationVariableBool('IsNPC') ? 'yes' : 'no')),
+            read('currentDefaultState', () => ac.getAnimationVariableInt('currentDefaultState')),
+            read('dead', () => (ac.isDead() ? 'yes' : 'no'))
+          ].join(', '));
+    }
+    for (const hex in floatLast) {
+      if (!seen[hex]) { delete floatLast[hex]; delete floatSaid[hex]; }
+    }
+  }));
+
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
