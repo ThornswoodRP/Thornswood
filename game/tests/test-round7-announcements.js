@@ -12,11 +12,12 @@ function boot(){const box={Date:TestDate,Map,Set,require,guard:(_n,f)=>f,setInte
 let api=boot(),count=0;
 function cmd(...args){api.command({proven:true},'/staffworld',['/staffworld','announcements',...args],staffProfile,staffProfile===101?11:12);return views.at(-1);}
 function yes(label,b){assert.ok(b,label);count++;console.log('PASS '+label);}
+function noBook(){try{fs.readFileSync(file);return false;}catch(error){if(error.code==='ENOENT')return true;throw error;}}
 const schedule=(revision,when,text,banner='banner')=>cmd('schedule',String(revision),String(when),banner,text);
 try{
   let d=cmd('view').scheduled;yes('real owner-only announcement view is registered and empty on first start',d.editable&&d.revision===0&&!properties.thornswoodAnnouncement.isVisibleByNeighbors);
-  proof=false;schedule(0,at+1000,'Unproved');yes('unproved request cannot save or publish',!fs.existsSync(file)&&!recipients.length);proof=true;
-  failWrite=true;schedule(0,at+1000,'Write fails');yes('failed durable save produces no visible announcement',!fs.existsSync(file)&&!recipients.length);failWrite=false;
+  proof=false;schedule(0,at+1000,'Unproved');yes('unproved request cannot save or publish',noBook()&&!recipients.length);proof=true;
+  failWrite=true;schedule(0,at+1000,'Write fails');yes('failed durable save produces no visible announcement',noBook()&&!recipients.length);failWrite=false;
   d=schedule(0,at+60000,'Festival soon').scheduled;yes('valid future announcement is saved and queued without publishing',d.revision===1&&d.rows[0].status==='queued'&&recipients.length===0&&records.at(-1)[0]==='announceschedule');
   const id=d.rows[0].id;d=schedule(0,at+60000,'Old revision').scheduled;yes('stale schedule cannot duplicate an entry',d.rows.length===1&&d.rows[0].id===id);
   api=boot();d=cmd('view').scheduled;yes('scheduled announcement survives gamemode restart',d.rows[0].id===id&&d.revision===1);
