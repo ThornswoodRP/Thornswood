@@ -12037,7 +12037,7 @@
     if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
     if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
-    if (designerMessage(what)) { return; }
+    if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
     if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }

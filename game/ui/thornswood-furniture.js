@@ -38,10 +38,10 @@
       );
     } catch (e) {}
   }
-  function net(command) {
+  function net(line) {
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) {
-        window.thornswoodNet.say('/furniture ' + command);
+        window.thornswoodNet.say('/furniture ' + line);
         return true;
       }
     } catch (e) {}
@@ -321,8 +321,8 @@
         data.bedrollHours +
         '"></label><button data-act="hours">Set hours</button>';
     }
-    root.innerHTML =
-      '<header class="wood top"><div><div class="sub">Arrange furniture</div><h1>' +
+    var markup =
+      '<header class="wood top"><div><div class="sub">Arrange furniture</div><h1 id="ts-furniture-dialog-title">' +
       esc(data.n || 'Bedrolls on the road') +
       '</h1></div><span class="sp"></span><span class="badge">' +
       esc(
@@ -368,9 +368,9 @@
       (data.owner ? '<button data-act="tab" data-id="layouts">Saved layouts</button>' : '') +
       '<span class="sp"></span><button data-act="refresh">Refresh</button></nav><main class="work"><aside class="wood side"><h2>In your pack · ' +
       total +
-      '</h2><input data-search placeholder="Find a piece" value="' +
+      '</h2><input data-search aria-label="Find a piece" placeholder="Find a piece" value="' +
       esc(query) +
-      '"><select data-category><option value="">All categories</option>' +
+      '"><select data-category aria-label="Furniture category"><option value="">All categories</option>' +
       cats
         .map(function (c) {
           return '<option' + (category === c ? ' selected' : '') + '>' + esc(c) + '</option>';
@@ -415,6 +415,11 @@
         ? '<button data-act="camera">' + (camera ? 'Open catalogue' : 'Switch to camera') + '</button>'
         : '') +
       '</footer>';
+    var focusBefore=window.thornswoodDialog && document.activeElement;
+    var focusOutside=focusBefore && !root.contains(focusBefore);
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(root, markup, data.generation || 'road');
+    else root.innerHTML=markup;
+    if(focusOutside && document.activeElement!==focusBefore && typeof focusBefore.focus==='function')focusBefore.focus();
     countdown();
   }
   function schedulePreview(action, point) {
@@ -646,6 +651,7 @@
     tell('opened');
     if (data && !data.road && !data.why) tell('cameraStart', { token: camToken, facing: data.facing });
     draw();
+    if(window.thornswoodDialog)window.thornswoodDialog.open(root,root.querySelector('h1'));
     timer = setInterval(function () {
       countdown();
       if (!data.road) tell('cameraInput', { token: camToken, dx: 0, dy: 0, keys: Object.keys(held) });
@@ -678,7 +684,7 @@
       close();
       return;
     }
-    if (e.target.matches('input,select,textarea')) return;
+    if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return;
     var k = e.key.toLowerCase();
     if (e.key === 'F7') {
       e.preventDefault();
@@ -720,7 +726,8 @@
         return;
       }
       if (data.open) open();
-      else if (opened) close();
+      else if (data.open === false && opened) close();
+      else if (opened) draw();
     },
     preview: function (result) {
       if (!opened || result.token !== camToken || (result.revision && result.revision !== previewRevision)) return;
