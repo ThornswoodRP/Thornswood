@@ -17,4 +17,6 @@ assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);
 delete files['staff-restart-request.json'];files['staff-restart-receipt.json']=JSON.stringify({id:r.id,state:'countdown',message:'Accepted'});
 assert.equal(api.view(7).receipt.state,'countdown');assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);
 files['staff-restart-receipt.json']=JSON.stringify({id:r.id,state:'complete',message:'Health confirmed'});assert.equal(api.view(7).receipt.state,'complete');
+files['staff-restart-receipt.json']='{broken';assert.equal(api.view(7).ready,false);assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);assert.equal(files['staff-restart-receipt.json'],'{broken');
+delete files['staff-restart-receipt.json'];files['staff-restart-request.json']='{broken';assert.equal(api.view(7).ready,false);assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);assert.equal(files['staff-restart-request.json'],'{broken');
 console.log('PASS Council role, current actor, proof, Dev only, heartbeat, bounds, durable queue and actual receipt');
