@@ -110,7 +110,7 @@ namespace Thornswood
         [ThreadStatic]
         static bool waitedOnOpenInput;
 
-        public static bool TakeDatagram(VoicePeer.DatagramQueue input, out byte[] packet, int wait)
+        internal static bool TakeDatagram(VoicePeer.DatagramQueue input, out byte[] packet, int wait)
         {
             // Call the actual queue operation with the unmodified timeout.
             waitedOnOpenInput = wait > 0 && !input.Ended;
