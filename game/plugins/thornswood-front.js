@@ -12090,6 +12090,11 @@
       tellServer('/shrine-blessing ' + what.slice('help:blessing '.length));
       return;
     }
+    // A faction's semester at its shrine (#8583).
+    if (what.indexOf('help:study ') === 0) {
+      tellServer('/shrine-study ' + what.slice('help:study '.length));
+      return;
+    }
     if (what.indexOf('help:prayer ') === 0) {
       tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
       return;
