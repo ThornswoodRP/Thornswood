@@ -760,6 +760,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
