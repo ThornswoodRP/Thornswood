@@ -20182,6 +20182,7 @@ log('gamemode loaded:',
     RiftHoldLocation: true,
     FalkreathHoldLocation: true
   };
+  var WEATHER_HOLDS = {WhiterunHoldLocation:'Whiterun',HaafingarHoldLocation:'Haafingar',RiftHoldLocation:'The Rift',ReachHoldLocation:'The Reach',EastmarchHoldLocation:'Eastmarch',FalkreathHoldLocation:'Falkreath',HjaalmarchHoldLocation:'Hjaalmarch',PaleHoldLocation:'The Pale',WinterholdHoldLocation:'Winterhold',DLC2SolstheimLocation:'Solstheim'};
   var HIGH = 6000;
   var SOLSTHEIM = '800:dragonborn.esm';
   // The climate of a worldspace with coordinates of its own (#4319): no
@@ -20281,7 +20282,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {} };
+    return { epoch: now, rolls: {}, weatherRevision: 0 };
   }
 
   function loadState() {
@@ -20304,9 +20305,9 @@ log('gamemode loaded:',
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls };
+    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
 
   function saveState() {
@@ -20316,9 +20317,9 @@ log('gamemode loaded:',
         if (!Object.prototype.hasOwnProperty.call(state.rolls, k)) { continue; }
         if (k === '__proto__') { continue; }
         var row = state.rolls[k];
-        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
+        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0 }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -20454,6 +20455,33 @@ log('gamemode loaded:',
       if (kind) { skyPools[kind].push({ desc: d, k: k }); }
     }
     return skyPools;
+  }
+
+  function weatherView(now) {
+    return {revision:state.weatherRevision||0,rows:Object.keys(WEATHER_HOLDS).map(function(climate){
+      var row=state.rolls[climate];if(!row||row.until<=now)row=null;
+      return {climate:climate,name:WEATHER_HOLDS[climate],kind:row?row.kind:'',until:row?row.until:0,forced:!!(row&&row.forced)};
+    })};
+  }
+  function staffWeather(revision,climate,kind,minutes) {
+    var previousRevision=state.weatherRevision||0;
+    if(revision!==previousRevision||revision>=Number.MAX_SAFE_INTEGER||!Object.prototype.hasOwnProperty.call(WEATHER_HOLDS,climate))return false;
+    var prior=state.rolls[climate];
+    if(kind==='normal'){
+      if(!prior||prior.forced!==true)return false;
+      delete state.rolls[climate];
+    }else{
+      if(!['clear','cloudy','rain','snow'].includes(kind)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false;
+      var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
+      if(!pool.length)return false;
+      var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,hex:id.toString(16),until:Date.now()+minutes*60000,forced:true};
+    }
+    state.weatherRevision=previousRevision+1;
+    if(!saveState()){
+      if(prior)state.rolls[climate]=prior;else delete state.rolls[climate];state.weatherRevision=previousRevision;return false;
+    }
+    return true;
   }
 
   function ensureRoll(climate, now) {
@@ -20747,6 +20775,8 @@ log('gamemode loaded:',
       if(!saveState()){state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
+    staffWeather:staffWeather,
+    staffWeatherView:function(){return weatherView(Date.now());},
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
     // When the season at t gives way to the next one. Time before the first
@@ -89664,7 +89694,7 @@ function questItemBlocked(baseId) {
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
     if(!r.allowed)return r;
     if(tab==='announcements')r.history=announceHistory();
-    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[]};
+    if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null};
     if(tab==='economy'){
       var economy=g.__thornswoodEconomy;
       var raw=economy&&economy.snapshot?economy.snapshot():null;
@@ -89704,6 +89734,13 @@ function questItemBlocked(baseId) {
           if(!season||!season.epoch||!season.setEpoch||old!==season.epoch()||index<0)said='Season settings changed or were unavailable. Refresh first.';
           else if(season.setEpoch(Date.now()-index*season.WEEK)!==true)said='The season setting could not be saved.';
           else{staff.record('season',pid,name(actor),0,'',target,0,{from:'game',realm:realm()});said='Season saved as '+target+'.';}
+        }
+      }else if(tab==='time'&&action==='weather'){
+        if(!permit(pid,'admin'))said='Only an authorized admin may set the weather.';
+        else{
+          var sky=g.__thornswoodSeason,revision=Number(parts[3]),climate=String(parts[4]||''),kind=String(parts[5]||''),minutes=Number(parts[6]);
+          if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
+          else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
         }
       }else said='That action is unavailable.';
     }catch(error){log('Staff world action failed: '+error);said='The action could not complete.';}

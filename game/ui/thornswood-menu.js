@@ -2620,6 +2620,17 @@
     }else if(kind==='time'){
       var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
       if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
+      if(t.weatherRules){
+        var overrides=el('div','card');overrides.appendChild(el('div','name','Hold weather'));wrap.appendChild(overrides);
+        (t.weatherRules.rows||[]).forEach(function(r){
+          var line=el('div','card');overrides.appendChild(line);line.appendChild(el('div','name',r.name));field('Current sky',r.kind?cap(r.kind)+' · '+(r.forced?'Override':'Seasonal'):'Next seasonal roll',line);if(r.until)field('Until',new Date(r.until).toLocaleString(),line);
+          if(!d.admin)return;
+          var choose=el('select');choose.setAttribute('aria-label','Weather for '+r.name);[['clear','Clear'],['cloudy','Cloudy'],['rain','Rain'],['snow','Snow']].forEach(function(pair){var option=el('option','',pair[1]);option.value=pair[0];choose.appendChild(option);});choose.value=r.kind||'clear';line.appendChild(choose);
+          var duration=el('input');duration.type='number';duration.min='1';duration.max='1440';duration.step='1';duration.value='30';duration.setAttribute('aria-label','Weather minutes for '+r.name);line.appendChild(duration);
+          var save=el('button','tsbtn','Set weather');save.onclick=function(){var minutes=Number(duration.value);if(!Number.isInteger(minutes)||minutes<1||minutes>1440)return;confirmChoice('Set weather in '+r.name,'Apply this sky for '+minutes+' minutes?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' '+choose.value+' '+minutes);});};line.appendChild(save);
+          if(r.forced){var reset=el('button','tsbtn','Resume seasonal weather');reset.onclick=function(){confirmChoice('Resume weather in '+r.name,'End the current weather override?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' normal 0');});};line.appendChild(reset);}
+        });
+      }
       var weather=el('div','card');weather.appendChild(el('div','name','Current shared weather'));(t.weather||[]).forEach(function(row){field(row.climate,cap(row.kind)+' · until '+new Date(row.until).toLocaleTimeString(),weather);});if(!(t.weather||[]).length)weather.appendChild(el('div','desc','No current shared weather rolls.'));wrap.appendChild(weather);
     }else if(kind==='economy'){
       var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
