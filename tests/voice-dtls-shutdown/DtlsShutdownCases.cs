@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
@@ -204,6 +205,26 @@ namespace Thornswood
                         while (!before.Stopped.IsSet) { Thread.Sleep(10); double now = Ms(); gap = Math.Max(gap, now - last); last = now; }
                     }) { IsBackground = true };
                     beat.Start();
+                    // The same 100 ms wait three ways, to see which of them
+                    // the machine holds up (#9597).
+                    var late = new ConcurrentDictionary<string, double>();
+                    var kinds = new Dictionary<string, Action>
+                    {
+                        ["sleep"] = () => Thread.Sleep(100),
+                        ["semaphore"] = () => new SemaphoreSlim(0).Wait(100),
+                        ["semaphoreWithToken"] = () => { using (var c = new CancellationTokenSource()) new SemaphoreSlim(0).Wait(100, c.Token); },
+                        ["queue"] = () => { byte[] x; new BlockingCollection<byte[]>().TryTake(out x, 100); },
+                        ["monitor"] = () => { var o = new object(); lock (o) Monitor.Wait(o, 100); },
+                    };
+                    foreach (var kind in kinds)
+                        new Thread(() =>
+                        {
+                            while (!before.Stopped.IsSet)
+                            {
+                                double at = Ms(); kind.Value(); double over = Ms() - at - 100;
+                                late.AddOrUpdate(kind.Key, over, (k, v) => Math.Max(v, over));
+                            }
+                        }) { IsBackground = true }.Start();
                     before.Released = Ms();
                     before.Release.Set();
                     Check("the parked read returns within its original deadline", before.Stopped.Wait(3000));
@@ -212,6 +233,7 @@ namespace Thornswood
                     Console.WriteLine("PARKED_READ_PROCESS " + JsonSerializer.Serialize(new
                     {
                         largestBeatGap = Math.Round(gap, 1),
+                        mostLate = late.ToDictionary(k => k.Key, k => Math.Round(k.Value, 1)),
                         gcPause = Math.Round(GC.GetTotalPauseDuration().TotalMilliseconds - gcPause, 1)
                     }));
                     Check("BouncyCastle can read multiple datagrams inside one receive", barrier.Reads > 1);
