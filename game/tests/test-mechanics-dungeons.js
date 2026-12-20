@@ -527,6 +527,15 @@ if (r && r.D) {
     const back = rig(rt.files, rt.world, { copies: true });
     yes('T8 a restart reads both runs back, each with its own rooms', !!back.run(id) && !!back.run(id + '@tier2') &&
       back.run(id + '@tier2').definition.segments.every((x) => x.cell === COPY_CELL));
+    back.D.engine.runs.delete(id); back.D.engine.rebuildIndex();   // the place's own run is over; the copy's goes on
+    back.say(BUILDER, '/dungeons validate ' + id + ' ' + back.def(id).revision);
+    yes('T9 while only the copy runs, the dungeon is not walked again', /current run to end/.test(back.view(BUILDER).said) && !!back.run(id + '@tier2'));
+    const failed = back.run(id + '@tier2');
+    failed.status = 'faulted'; failed.error = 'test';
+    back.at(OTHER, OUTSIDE, [0, 0, 0]); back.at(BUILDER, OUTSIDE, [0, 0, 0]);
+    back.D.tick(now += 1000);
+    back.say(ADMIN, '/dungeons recover ' + id + ' ' + back.def(id).revision + ' yes');
+    yes('T10 an admin closes a failed run in a copy as in the place', !back.run(id + '@tier2') && !back.def(id).enabled);
     back.D.shutdown();
   }
 

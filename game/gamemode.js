@@ -41822,6 +41822,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var place = tierPlaceOf(def), have = place ? place.tiers.map(Number) : null;
     return offeredTiers(def).filter(function (t) { return !have || have.indexOf(t) >= 0; }).sort(function (a, b) { return a - b; });
   }
+  /* Every run of a dungeon: its own and each tier copy's. */
+  function runsOf(id) {
+    return Array.from(engine.runs.values()).filter(function (r) { return r.dungeonId === id || r.definition.copyOf === id; });
+  }
+  /* The run staff fill and clear act on: a dungeon's one tier's, else its lowest. */
+  function staffRunOf(d) { var t = entryTiers(d); return engine.runs.get(runKey(d, t.length === 1 ? t[0] : baseTier(d))); }
   function copyRefs() {
     if (typeof DUNGEON_COPY_REFS === 'undefined' || !DUNGEON_COPY_REFS) { throw new Error('The table of the dungeon copies is not loaded'); }
     return DUNGEON_COPY_REFS;
@@ -42355,7 +42361,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function checkRevision(d, rev) { if (String(d.revision) !== String(rev)) { throw new Error('The dungeon changed since the panel was drawn. Look again, then save.'); } }
   function requireDraft(d) {
     if (d.enabled) { throw new Error('Turn the dungeon off before changing its layout.'); }
-    if (engine.runs.has(d.id)) { throw new Error('Wait for its current run to end first.'); }
+    if (runsOf(d.id).length) { throw new Error('Wait for its current run to end first.'); }
   }
   function requireEmpty(d) {
     online().forEach(function (id) {
@@ -42381,7 +42387,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
   function staffPopulationRows(){
     return Array.from(engine.definitions.values()).map(function(d){
-      var run=engine.runs.get(d.id),definition=run?run.definition:d;
+      var run=staffRunOf(d),definition=run?run.definition:d;
       var ready=d.enabled&&d.verified&&!store.error,active=run&&['active','suspended'].includes(run.status);
       var alive=run?Object.values(run.slots).filter(s=>s.status==='alive').length:0;
       var required=definition.slots.filter(s=>s.required);
@@ -42401,7 +42407,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return 'Dungeon population settings saved for its next run.';
     }
     return mutate(function(){
-      var d=definitionOf(id),run=engine.runs.get(id);
+      var d=definitionOf(id),run=staffRunOf(d);
       checkRevision(d,revision);
       if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
       if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
@@ -42409,7 +42415,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(offeredTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(d,Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
@@ -42660,7 +42666,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       var d = definitionOf(id);
       if (!mayManage(pid, d)) { throw new Error('That dungeon is not yours to check.'); }
       checkRevision(d, rev);
-      var run = engine.runs.get(id);
+      var run = runsOf(id)[0];
       if (run) {
         throw new Error(recoveryReason(run) ? 'Its last run failed. An admin backs it up and closes it first; then walk it again.'
           : 'Wait for its current run to end before walking it again.');
@@ -42686,7 +42692,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         try {
           mutate(function () {
             var cur = engine.definitions.get(w.definition.id);
-            if (!cur || cur.revision !== w.definition.revision || engine.runs.has(cur.id)) { throw new Error('The dungeon changed during the walk'); }
+            if (!cur || cur.revision !== w.definition.revision || runsOf(cur.id).length) { throw new Error('The dungeon changed during the walk'); }
             commit([w.finish(now)]);
           });
           dlog('profile', pid, 'walked', w.definition.name, w.definition.id);
@@ -42702,7 +42708,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return mutate(function () {
       if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
       if (yes !== 'yes') { throw new Error('Closing a failed run resets its progress with no reward. Say yes to go on.'); }
-      var prev = definitionOf(id), run = engine.runs.get(id);
+      var prev = definitionOf(id), run = runsOf(id).filter(function (r) { return r.status === 'faulted'; })[0] || engine.runs.get(id);
       checkRevision(prev, rev);
       if (!run || run.status !== 'faulted' || run.grants.length || run.cooldownEndsAt) { throw new Error('Only a failed run with no rewards can be closed.'); }
       requireEmpty(prev); requireEmpty(run.definition);
@@ -42712,7 +42718,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       restore(run.definition);
       var next = clone(prev); next.enabled = false; next.revision++;
       commit([next]);
-      engine.retireFaultedRun(id);
+      engine.retireFaultedRun(run.dungeonId);
       dlog('profile', pid, 'closed the failed run', run.id, 'of', prev.name, 'backed up as', name);
       return name;
     });
