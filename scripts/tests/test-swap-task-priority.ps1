@@ -25,7 +25,12 @@
   where it must say nothing. NormalTask must be gone, and every
   Start-ScheduledTask in the block must come straight after a TaskShape.
 
-  Registers and removes one task named Thornswood swap priority harness <guid>
+  TaskShape reads the task through Schedule.Service, never Get-ScheduledTask,
+  and says its line every one of 100 times while 8 workers make and remove
+  tasks beside it, as other harnesses on a gate share do (#8273).
+
+  Registers and removes one task named Thornswood swap priority harness <guid>,
+  and for the churn up to 80 named Thornswood swap priority churn <guid> ...
   (not 'Thornswood Test...', which test-deploy-swaps and test-install-server
   clear away, #1135). Nothing is started.
 #>
@@ -67,6 +72,8 @@ $starts = @(); for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -like 'S
 Yes ('every start of the task comes straight after TaskShape (' + $starts.Count + ' start(s))') (
     $starts.Count -ge 2 -and @($starts | Where-Object { $_ -gt 0 -and $lines[$_ - 1] -eq 'TaskShape' }).Count -eq $starts.Count)
 if ($fn.Count -ne 1) { Done }
+$walks = @($fn[0].FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Get-ScheduledTask' }, $true))
+Yes ('TaskShape reads the task without Get-ScheduledTask, which walks every task and finds nothing when another is deleted during the walk (#8273, ' + $walks.Count + ' call(s))') ($walks.Count -eq 0)
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
@@ -95,6 +102,41 @@ try {
     Yes '  and names the command that registers it again, for the dev server here' (($said -join ' ') -match 'Publish-Server\.ps1 -TaskOnly -Channel dev')
     Yes '  and changes nothing: the priority and the action are as they were' (
         $after.Settings.Priority -eq 7 -and $after.Actions.Item(1).Arguments -eq $before.Actions.Item(1).Arguments -and $after.Settings.RestartCount -eq 999)
+
+    # Other harnesses beside this one on a gate share make and remove tasks
+    # of their own (#8273): TaskShape still reads this one every time.
+    $helper = Join-Path (Join-Path $Repo 'tests') 'ScratchTask.ps1'
+    $cmdExe = Get-WindowsPath 'System32\cmd.exe'
+    $worker = {
+        param([string]$helper, [string]$prefix, [string]$cmd, [int]$w, [int]$rounds)
+        . $helper
+        $a = New-ScheduledTaskAction -Execute $cmd -Argument '/c exit 0'
+        $p = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive
+        for ($r = 0; $r -lt $rounds; $r++) {
+            $name = '{0} w{1} r{2}' -f $prefix, $w, $r
+            try { Register-ScheduledTask -TaskName $name -Action $a -Principal $p -ErrorAction Stop | Out-Null } catch { continue }
+            Remove-ScratchTask $name 6>&1 | Out-Null
+            'MADE ' + $name
+        }
+    }
+    $looker = {
+        param([string]$shape, [string]$task, [int]$times)
+        $Task = $task; $Root = 'C:\Thornswood-Server-Dev'
+        $f = [scriptblock]::Create($shape + "`nTaskShape")
+        $quiet = 0
+        for ($i = 0; $i -lt $times; $i++) { if (-not (@(& $f) -join ' ' -match 'not the one the installer makes')) { $quiet++ } }
+        'QUIET ' + $quiet
+    }
+    $churn = 'Thornswood swap priority churn ' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $made = @()
+    try {
+        $jobs = @(for ($w = 0; $w -lt 8; $w++) { Start-ThreadJob -ScriptBlock $worker -ArgumentList $helper, $churn, $cmdExe, $w, 10 -ThrottleLimit 9 })
+        $lookJob = Start-ThreadJob -ScriptBlock $looker -ArgumentList $fn[0].Extent.Text, $Task, 100 -ThrottleLimit 9
+        $made = @($jobs | Wait-Job | Receive-Job | ForEach-Object { "$_" } | Where-Object { $_ -like 'MADE *' } | ForEach-Object { $_.Substring(5) })
+        $quiet = [string]($lookJob | Wait-Job | Receive-Job)
+        $jobs + $lookJob | Remove-Job -Force
+    } finally { Remove-ScratchTask $made }
+    Yes ('  and says so every one of 100 times while 8 workers make and remove ' + $made.Count + ' tasks beside it (' + $quiet + ')') ($quiet -eq 'QUIET 0' -and $made.Count -ge 40)
 
     # The installer's shape: priority 1 and node through start /high.
     Remove-ScratchTask $Task

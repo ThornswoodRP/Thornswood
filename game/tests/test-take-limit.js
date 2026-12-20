@@ -234,8 +234,8 @@ yes('the block publishes the take limit', !!(s.limit && typeof s.limit.take === 
   yes('T1 and the log says take refused, who, and why (got "' + l + '")',
       l.indexOf('take refused: profile 101 (Alice') === 0 && l.indexOf('the body of profile 202') !== -1 &&
       l.indexOf('(the limit of 3 takes)') !== -1);
-  yes('T1 and Alice\'s pack is sent back to her, so the refused item leaves it',
-      s.writes.some(function (x) { return x[0] === ALICE && x[1] === 'inventory'; }));
+  yes('T1 and the gamemode writes no pack of its own: the engine sends the refused taker theirs (#8300)',
+      !s.writes.some(function (x) { return x[1] === 'inventory'; }));
 }
 
 // T2: the count is per taker and per source.

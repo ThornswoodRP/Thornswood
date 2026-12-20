@@ -786,8 +786,25 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     copy_habitat_annotations(context, copies)
     rows = []
     targets = published_target_kinds()
+    village = {}
+    if 'Thornswood-Content.esp' in order:
+        village = {row['ref']: row for row in json.loads((QUEST_DATA / 'village-drivers.json').read_text(encoding='utf8'))['drivers']}
+        if not set(village).issubset(tables[b'ACHR']):
+            raise ValueError('Village drivers missing from authored content; rebuild content first')
     for ref, actor in sorted(tables[b'ACHR'].items()):
-        policy, actor = pick_draw(context, ref, actor, targets.get(ref))
+        if ref in village:
+            v = village[ref]
+            if (actor.get('base') != v['base'] or actor.get('cell') != v['cell'] or actor.get('world') != v['world'] or
+                    actor.get('deleted') or context.off(ref) or actor.get('pos') is None or
+                    any(abs(a-b) > 0.01 for a,b in zip(actor['pos'], v['pos']))):
+                raise ValueError('Village driver differs from approved placement: ' + ref)
+            mark = tables[b'REFR'].get(v['marker'])
+            if not mark or not mark.get('pos') or mark.get('world') != v['world'] or any(abs(a-b)>0.01 for a,b in zip(mark['pos'],v['pos'])):
+                raise ValueError('Village road marker changed: ' + v['marker'])
+            policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
+                          displayName='Village Coach Driver', reason='Authored standing village coach driver')
+        else:
+            policy, actor = pick_draw(context, ref, actor, targets.get(ref))
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.
         hold, via = context.place(dict(actor, pos=actor.get('pos', [])[:2]), actor.get('base'))
         cell = context.cells.get(actor.get('cell'), {})
@@ -801,6 +818,10 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
                    tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
                    boss=bool(actor.get('boss')))
+        if ref in village:
+            row['hold'] = {'whiterun':'Whiterun','solitude':'Haafingar','windhelm':'Eastmarch','riften':'the Rift',
+                           'markarth':'the Reach','morthal':'Hjaalmarch','dawnstar':'the Pale','falkreath':'Falkreath'}[village[ref]['hold']]
+            row['holdFrom'] = 'Authored carriage stop'
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
