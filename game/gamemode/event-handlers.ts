@@ -508,6 +508,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
+  try {
+    const economyDeath=globalThis.__thornswoodEconomy;
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
+  } catch(eRecord) { log('could not read death location for record:',eRecord); }
   // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
   const cairn = globalThis.__thornswoodSoulCairn;
   const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);

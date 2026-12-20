@@ -100,7 +100,7 @@ yes('T5 and what was measured there: the ground within the kind\'s flat, the sta
       const k = table.kinds[s.kind];
       return Array.isArray(s.groundUnder) && s.groundUnder[1] - s.groundUnder[0] <= k.flat + 0.2 &&
         Math.abs(s.pos[2] - s.groundUnder[0]) < 0.2 && (!s.nearest || s.nearest.units >= 30) &&
-        s.fromAnchor <= k.reach + 1;
+        s.fromAnchor <= ((s.widen && s.widen.reach) || k.reach) + 1;
     }));
 yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes nothing in the game',
     names.every((n) => {
@@ -212,6 +212,8 @@ if (lastMade.buf) {
   const doorEdits = doorReferenceOverrides(last);
   const floorOff = last.counts.floorItemsOff || 0;
   const holdOff = (last.holdOnly?.off || []).length;
+  // Elysium Estate's displays, switched off since #8759.
+  const elysiumOff = (last.elysiumEstate?.displaysOff || []).length;
   const oreSwaps = new Set([...(last.holdOnly?.swapped || []), ...(last.onePlace?.swapped || [])].map(row => row.ref));
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
   const extra = (last.hallDoors || []).length + (last.questSatchels || []).length +
@@ -219,7 +221,7 @@ if (lastMade.buf) {
     Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length;
   yes('B3 Last changes only the recorded placements',
       last.counts.gatesUnlocked === 3 &&
-      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + oreSwaps.size + newSeams.length + extra);
+      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + elysiumOff + oreSwaps.size + newSeams.length + extra);
 } else {
   console.log('SKIP  B3: ' + lastMade.why);
 }

@@ -861,8 +861,8 @@ $PRODUCER_TABLES = @(
 # of four descs with the gamemode line quoted in a comment beside each one. That
 # list is a copy, and a copy goes stale the first time somebody changes what a
 # verb hands over or what rank it hands it over at, with nothing anywhere to
-# say the table and the server now disagree. ReadStationVerbs below opens
-# game\gamemode.js, parses its ITEMS and RANK_LADDER lines, takes the body of
+# say the table and the server now disagree. ReadStationVerbs below builds
+# the gamemode from its parts, parses its ITEMS and RANK_LADDER lines, takes the body of
 # each function named here and reads the items out of the body itself. Change
 # mineSalt and the index changes with it; rename an item and the build fails
 # saying so rather than quietly dropping a producer.
@@ -928,10 +928,12 @@ $STATION_VERBS = @(
        What = 'the placed hive, dbf8b3:Thornswood-Content.esp, which is a farmer''s verb: classGate(actorId, ''farm''), one Honeycomb, no rank gate' }
 )
 
-# WHERE THE STATIONS ARE READ FROM. The shipped gamemode, in this folder, which
-# is the same file Deploy-Gamemode.ps1 sends to the server, so what the index
-# believes and what the server does are one file and not two.
-$GAMEMODE_JS = Join-Path $PSScriptRoot '..\..\game\gamemode.js'
+# WHERE THE STATIONS ARE READ FROM. What the parts in game\gamemode build, the
+# gamemode the server runs, made by scripts\dev\Build-Gamemode.js --built
+# rather than read from a built copy on disk (#5348), so what the index
+# believes and what the server does are one source and not two.
+$GAMEMODE_PARTS = Join-Path $PSScriptRoot '..\..\game\gamemode'
+$BUILD_GAMEMODE = Join-Path $PSScriptRoot 'Build-Gamemode.js'
 
 # LOWEST WINS IN THE REVERSE INDEX, and this is a judgement rather than an
 # obvious truth, so it is a knob with the argument written next to it.
@@ -2351,7 +2353,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 }
 
 
-# THE STATIONS, READ OUT OF game\gamemode.js. Argued for at STATION_VERBS: this
+# THE STATIONS, READ OUT OF THE GAMEMODE. Argued for at STATION_VERBS: this
 # is a reader and not a copy, so the index cannot drift from what the server
 # actually hands over without the build saying so.
 #
@@ -2361,21 +2363,29 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$path) {
+function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
 
-    if (-not (Test-Path -LiteralPath $path)) {
-        $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $path))
+    if (-not (Test-Path -LiteralPath $parts -PathType Container)) {
+        $bad.Add(("{0} is not in this folder, so nothing can say what the server's own stations hand over" -f $parts))
         return $res
     }
-    $text = Get-Content -LiteralPath $path -Raw
+    $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
+    try {
+        $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0) {
+            $bad.Add(("the gamemode in {0} did not build (exit {1}): {2}" -f $parts, $LASTEXITCODE, ($said -join ' ')))
+            return $res
+        }
+        $text = [IO.File]::ReadAllText($built)
+    } finally { Remove-Item -LiteralPath $built -Force -ErrorAction SilentlyContinue }
 
     # ITEMS is one generated line: every item gamemode.js names, key -> desc.
     $m = [regex]::Match($text, '(?m)^const ITEMS = (\{.*\});\s*$')
     if (-not $m.Success) {
-        $bad.Add('game\gamemode.js has no "const ITEMS = {...};" line, so no station item can be resolved to a record')
+        $bad.Add('the gamemode has no "const ITEMS = {...};" line, so no station item can be resolved to a record')
         return $res
     }
     $itemsJs = @{}
@@ -2388,7 +2398,7 @@ function ReadStationVerbs([string]$path) {
     # on the two lists being the same list.
     $m2 = [regex]::Match($text, '(?m)^const RANK_LADDER = \[(.*)\];\s*$')
     if (-not $m2.Success) {
-        $bad.Add('game\gamemode.js has no "const RANK_LADDER = [...];" line, so a rankStep index cannot be turned into a rank')
+        $bad.Add('the gamemode has no "const RANK_LADDER = [...];" line, so a rankStep index cannot be turned into a rank')
         return $res
     }
     $ladder = @()
@@ -2398,7 +2408,7 @@ function ReadStationVerbs([string]$path) {
     foreach ($v in $STATION_VERBS) {
         $at = $text.IndexOf('function ' + $v.Fn + '(')
         if ($at -lt 0) {
-            $bad.Add(("game\gamemode.js has no function {0}(), which STATION_VERBS names as a producer" -f $v.Fn))
+            $bad.Add(("the gamemode has no function {0}(), which STATION_VERBS names as a producer" -f $v.Fn))
             continue
         }
         $open = $text.IndexOf('{', $at)
@@ -4489,9 +4499,9 @@ foreach ($t in $PRODUCER_TABLES) {
 }
 
 # The stations this repository put in the world, which are in no json table at
-# all. Read out of game\gamemode.js by ReadStationVerbs above rather than
+# all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_JS
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above
@@ -4504,7 +4514,7 @@ if ($stationRead.Ladder.Count -gt 0) {
         }
     }
     if (-not $sameLadder) {
-        Bad ("game\gamemode.js RANK_LADDER is {0} and this script's RANKS is {1}. A rankStep index cannot be turned into a rank while those disagree, so nothing was read off the stations." -f `
+        Bad ("the gamemode's RANK_LADDER is {0} and this script's RANKS is {1}. A rankStep index cannot be turned into a rank while those disagree, so nothing was read off the stations." -f `
              ($stationRead.Ladder -join ', '), ($RANKS -join ', '))
         $stationRead.Rows.Clear()
     }
@@ -4522,7 +4532,7 @@ foreach ($s in $stationRead.Rows) {
     Note ("  {0}() gives {1} ({2}) to a {3} at {4}" -f $s.Fn, $nm, $s.Desc, $s.Who, $s.Rank)
 }
 if ($stationRead.Rows.Count -gt 0) {
-    Note ("the server's own stations: {0} item(s) read out of game\gamemode.js, {1} of them the first to name the item" -f `
+    Note ("the server's own stations: {0} item(s) read out of the gamemode, {1} of them the first to name the item" -f `
           $stationRead.Rows.Count, $stationAdded)
 } else {
     Loud 'nothing was read off the server''s own stations, so the salt quarry, the chopping blocks and the farmyard hand out items this table believes nobody produces'

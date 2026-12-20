@@ -82,6 +82,8 @@ const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem',
                 'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
+// onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
+const LOOT_EVENT = 'onLootTaken';
 // The Papyrus family: the engine calls mp['onPapyrusEvent:' + name] for each
 // of these. They are the server half of the fork's event list,
 // records\papyrus-events.json (issue #503), read out of every
@@ -144,7 +146,7 @@ yes('every one of them is built with guard() under its own name',
     }));
 yes('every one is an event the fork actually raises, so none of them is a handler that never fires',
     registered.every(function (h) {
-      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || isFamilyName(h.name);
+      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || h.name === LOOT_EVENT || isFamilyName(h.name);
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
@@ -190,7 +192,7 @@ if (handlersSrc !== null) {
 
 if (listSrc !== null) {
   yes('the list names all fixed events and the completed robbery notice',
-      EVENTS.concat(ROBBERY_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
+      EVENTS.concat(ROBBERY_EVENT, LOOT_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
   yes('the list names the Papyrus family by the name the engine looks up',
       listSrc.indexOf("mp['" + PAPYRUS_PREFIX + "<Name>']") !== -1);
   yes('the list names every Papyrus event the fork sends',

@@ -50,12 +50,6 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
-      "desc": "4c3c6:Skyrim.esm",
-      "name": "Inkwell",
-      "issue": "#8423",
-      "why": "Patrick, 26 Oct, A on #4672: a Mage writes a spell tome from paper, ink and a soul gem, and on #3179 anyone copies a book with paper and ink; nothing makes either yet."
-    },
-    {
       "desc": "2e4e4:Skyrim.esm",
       "name": "lesser soul gem",
       "issue": "#4673",
@@ -72,12 +66,6 @@
       "name": "long bow",
       "issue": "#4644",
       "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "33761:Skyrim.esm",
-      "name": "Roll of Paper",
-      "issue": "#8423",
-      "why": "Patrick, 26 Oct, A on #4672: a Mage writes a spell tome from paper, ink and a soul gem, and on #3179 anyone copies a book with paper and ink; nothing makes either yet."
     },
     {
       "desc": "7e647:Skyrim.esm",

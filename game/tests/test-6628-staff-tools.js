@@ -45,7 +45,11 @@ function setup() {
       },
       makeProperty: (name, spec) => { properties[name] = spec; },
       getIdFromDesc: () => 60,
-      getNeighborsByPosition: () => Array.from(rows.keys()),
+      // As the engine's binding (ScampServer::GetNeighborsByPosition): the
+      // first argument is the cell's desc, and anything else throws (#9000).
+      getNeighborsByPosition: desc => {
+        if (typeof desc !== 'string') throw new Error("Expected 'cellOrWorldDesc' to be string, but got '" + desc + "'");
+        return Array.from(rows.keys()); },
       getNpcAIState: id => rows.get(id).npc,
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
     }
@@ -207,6 +211,14 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   w.run('/killall');
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
   assert.equal(w.records[0][0], 'killall');
+});
+test('a failed tool says which modes it ended (#9000)', () => {
+  const w = setup();
+  w.run('/godmode', ['on']);
+  w.context.mp.getNeighborsByPosition = () => { throw new Error('nearby read failed'); };
+  w.run('/killall');
+  assert.equal(w.rows.get(10).isGodMode, false);
+  assert.ok(w.said.some(t => /could not complete\..*\/godmode is off now\./.test(t)), w.said.join(' | '));
 });
 test('killall processes at most forty eligible targets in deterministic range order', () => {
   const w = setup(); for(let i=0;i<45;i++) w.rows.set(100+i,npc([i+1,0,0]));

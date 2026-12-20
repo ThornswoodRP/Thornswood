@@ -101,7 +101,9 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter", "Writing desk": "ThornswoodCraftingWritingDesk"
+  "Smelter": "CraftingSmelter",
+  // The Mage's bench (#4672), named on the page since #9109.
+  "Writing desk": "ThornswoodCraftingWritingDesk"
 };
 yes("every bench on the page is named here", Object.keys(rows).length === Object.keys(PAGE).length &&
   Object.keys(rows).every(function (p) { return !!PAGE[p]; }));
