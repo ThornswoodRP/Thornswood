@@ -64,6 +64,16 @@ _MOD_DID = {
     # from there are the rows above, marked from the site.
     'message': 'sent a message to %s',
     'announce': 'announced to everybody in the world',
+    'announceschedule': 'scheduled an in-game announcement',
+    'announcecancel': 'cancelled a scheduled announcement',
+    'season': 'changed the seasonal calendar',
+    'weather': 'changed the hold weather',
+    'gameclock': 'changed the realm game clock',
+    'worldnpcrules': 'changed a World NPC rule',
+    'habitat': 'changed an outdoor habitat rule',
+    'merchantcontribution': 'submitted a funded merchant contribution',
+    'dungeonpopulation': 'changed a dungeon population',
+    'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.
@@ -109,6 +119,7 @@ _MOD_DID = {
     'worldpropose': 'proposed moving the world to %s',
     'worldconfirm': 'confirmed moving the world to %s',
     'worlddrop': 'dropped the proposal to move the world to %s',
+    'worldcatalogue': 'changed the world stage catalogue for %s',
     # The subject is the company's terms, and why describes the changes.
     'companypropose': 'proposed changes to %s',
     'companydrop': 'dropped proposed changes to %s',

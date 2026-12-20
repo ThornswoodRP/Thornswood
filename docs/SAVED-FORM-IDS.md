@@ -53,8 +53,10 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodPlayerBase` | character.ts | no form id; owner-only derived original and effective base values | state |
 | `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
 | `thornswoodCommittedActivity` | native inventory transactions | no form id | state |
+| `thornswoodBowReservation` | merchant-trading-bundle.ts | no form id (private native inventory receipt sequence) | state |
 | `thornswoodPersonalRecord` | character.ts | no form id, activity counts and hold identifiers | state |
 | `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
@@ -123,6 +125,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
+| `thornswoodAnnouncement` | staff-world.ts | no form id | view |
+| `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |
 | `thornswoodTakenBack` | take-back.ts | no form id | state |

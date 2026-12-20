@@ -233,6 +233,7 @@ Staff.
 | --- | --- |
 | `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
 | `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
+| `/staffworld <tab> <action>` | Opens the authorized Staff World panels. The season and announcement controls send their confirmed actions to the current realm. |
 
 ## Keeping order
 
@@ -321,7 +322,7 @@ The game server checks each one again: the rank the site read from Discord and t
 
 ## Restarts
 
-Not from the chat: `/restart` and `/shutdown` answer that restarts are not run from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
+The Council can request a Dev restart from Staff, World, Restart when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
 
 ## In Discord
 

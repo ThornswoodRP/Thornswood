@@ -194,16 +194,19 @@
       if (op) { people.push({ pid: op, name: nameOfActor(all[i]) }); }
     }
     people.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : a.pid - b.pid); });
-    var view = { people: people.slice(0, PEOPLE_MAX), them: null };
+    var policy=g.__thornswoodStaffPermissions;
+    var canProgression=!policy||policy.allows(pid,'progression','staff'),canItems=!policy||policy.allows(pid,'items','staff');
+    if(!canProgression&&!canItems)return null;
+    var view = { people: people.slice(0, PEOPLE_MAX), them: null, canProgression:canProgression,canItems:canItems };
     var picked = Number(state.picked[pid]) || 0;
     var actorId = picked ? actorOf(picked) : 0;
     if (!actorId) { return view; }
     var check = state.checks[pid];
     view.them = {
       pid: picked, name: nameOfActor(actorId), self: picked === pid,
-      ranks: ranksOf(r, actorId, r.C.stateOf(actorId)),
-      check: (check && check.pid === picked) ? checkOf(actorId, check.want) : null,
-      itemSearch:state.items[pid]&&state.items[pid].pid===picked?state.items[pid]:null
+      ranks: canProgression?ranksOf(r, actorId, r.C.stateOf(actorId)):[],
+      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null,
+      itemSearch:canItems&&state.items[pid]&&state.items[pid].pid===picked?state.items[pid]:null
     };
     return view;
   }

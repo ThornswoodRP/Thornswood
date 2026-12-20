@@ -393,6 +393,25 @@ if (r && r.D) {
     now = done.cooldownEndsAt + 3000;
   }
 
+  // The Staff World place list uses the same director and saved encounter.
+  {
+    const rr=rig(Object.assign({},r.files));const director=rr.D;const at=Date.now();director.tick(at);
+    Object.keys(ACTOR).forEach(pid=>rr.at(Number(pid),OUTSIDE,[0,0,0]));
+    const current=()=>director.staffPopulationRows().find(d=>d.id===id);
+    const edit=(pid,action,values)=>{var d=current();return director.staffPopulationChange(pid,id,d.revision,d.runId,d.runRevision,action,values);};
+    yes('staff population exposes actual cap and hunt targets',current().cap===rr.def(id).maxAlive&&current().required===2&&current().fill);
+    let denied=false;try{edit(STAFF,'fill');}catch(e){denied=/admin/.test(e.message);}yes('ordinary staff cannot fill a dungeon',denied&&!rr.run(id));
+    rr.at(OTHER,CAVE,[0,0,0]);denied=false;try{edit(ADMIN,'fill');}catch(e){denied=/leave/.test(e.message);}yes('occupied dungeon refuses fill',denied&&!rr.run(id));rr.at(OTHER,OUTSIDE,[0,0,0]);
+    edit(ADMIN,'fill');yes('empty verified dungeon queues normal fill after saving',rr.run(id).staffFillUntil>at&&rr.placed.length===0);
+    director.tick(at+1000);yes('fill uses normal director budget and cap',rr.placed.length===2&&current().alive===2&&rr.run(id).grants.length===0);
+    const run=rr.run(id),live=Object.values(run.slots).find(s=>s.status==='alive');rr.props[live.actorId+':percentages']={health:0.5,stamina:1,magicka:1};
+    rr.at(OTHER,CAVE,[0,0,0]);denied=false;try{edit(ADMIN,'clear');}catch(e){denied=/leave/.test(e.message);}yes('occupied dungeon refuses clear',denied&&current().alive===2);rr.at(OTHER,OUTSIDE,[0,0,0]);
+    const before=run.id;edit(ADMIN,'clear');yes('clear preserves current run, hunt targets, health and reward state',run.id===before&&current().alive===0&&current().defeated===0&&run.grants.length===0&&Object.values(run.slots).some(s=>s.healthRatio===0.5));
+    director.tick(at+2000);yes('clear cancels queued fill and empty run stays empty',current().alive===0&&!current().filling);
+    edit(ADMIN,'save',[1,90,120]);yes('population edit saves next-run cap and cooldown, preserving active snapshot',rr.def(id).maxAlive===1&&rr.def(id).cooldownMinSeconds===90&&run.definition.maxAlive!==1);
+    director.shutdown();
+  }
+
   // ------------------------------------------------------------ suspension, and P: a restart
   {
     r.at(OTHER, CAVE, [0, 0, 0]);
@@ -488,6 +507,14 @@ if (r && r.D) {
       (r5.say(BUILDER, '/dungeons'), r5.view(BUILDER).total === 1));
     r5.say(BUILDER, '/dungeons close');
     yes('E7 closing sends a closed view', r5.view(BUILDER).open === false);
+    r5.say(BUILDER,'/dungeons esc');yes('ordinary builder cannot open staff embedded catalog',!r5.view(BUILDER).open);
+    r5.say(STAFF,'/dungeons esc');yes('staff embedded catalog sees all real dungeons but cannot edit arbitrary ones',r5.view(STAFF).open&&r5.view(STAFF).embedded&&r5.view(STAFF).rows.length===3);
+    r5.say(STAFF,'/dungeons view '+did);yes('read-only nonowner staff detail exposes actual progress and permission',r5.view(STAFF).detail.id===did&&!r5.view(STAFF).detail.may&&r5.view(STAFF).detail.progress.total>0);
+    const stamp=r5.view(STAFF).at;r5.D.tick(t+=3000);yes('open embedded catalog receives fresh persisted dungeon progress',r5.view(STAFF).at>stamp&&r5.view(STAFF).detail.id===did);
+    r5.box.__thornswoodCommandRoles.staff=pid=>pid===ADMIN;r5.D.tick(t+=3000);yes('role loss closes embedded catalog and removes stale contents',!r5.view(STAFF).open&&r5.view(STAFF).embedded&&!r5.view(STAFF).detail);
+    r5.say(ADMIN,'/dungeons esc');r5.say(ADMIN,'/dungeons view '+did);yes('admin embedded detail retains existing settings writes',r5.view(ADMIN).detail.may&&r5.view(ADMIN).admin);
+    r5.say(ADMIN,'/dungeons escclose');const closed=r5.view(ADMIN).at;r5.D.tick(t+=3000);yes('closing embedded catalog ends live refresh',!r5.view(ADMIN).open&&r5.view(ADMIN).at===closed);
+
     r5.D.shutdown();
   }
 }

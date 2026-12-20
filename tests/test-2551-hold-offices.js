@@ -347,7 +347,7 @@ function siteWith(opts) {
       let sent = null;
       const S = siteWith({ members: null, linked: linked });
       const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor',
+        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
         'return (async function () {\n' + allowed + '\n})();');
       await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
         function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
@@ -357,7 +357,7 @@ function siteWith(opts) {
         function () { return (extra && extra.pk) || []; }, S.officesForDoor,
         require('../site/lib/characters'),
         // Each account's character slots for the starting purse (#8982).
-        function (st) { return st && st.name === 'Ann' ? 4 : 2; });
+        function (st) { return st && st.name === 'Ann' ? 4 : 2; }, function () { return []; });
       return sent;
     };
     const linked = { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] } };

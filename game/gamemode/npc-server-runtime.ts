@@ -886,6 +886,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
+    if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
     if(s.isStaggered) return;
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;

@@ -8457,15 +8457,23 @@
     } catch (e) { }
   }
 
-  // The quest marker is local to this game, has no fast-travel permission,
-  // and lasts only in the world/cell its actual board occupies.
+  /* Navigation lifecycle lifted out by game/tests/test-9285-destination.js */
+  // >>> quest destination: begin >>>
+  // Quest navigation lasts for the selected character; only its temporary
+  // local reference is removed on crossing a cell. Browser messages queue
+  // intent because the native map and Papyrus calls require the update tick.
   let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  let questPending=null, questMapPending=null, questOwner=0, questPlaced=false, questFailed=false;
+  function removeQuestReference(){
+    if(questMarker){
+      try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    }
+    questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+  }
   function clearQuestMarker(){
-    questBearing=null;
+    questBearing=null;questMapPending=null;removeQuestReference();
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
-    if(!questMarker)return;
-    try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
-    questMarker=null;questMarkerCell='';
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
   }
   function questWorld(){
     const pc=sp.Game.getPlayer();
@@ -8473,49 +8481,115 @@
     const c=pc&&pc.getParentCell();
     return mapDesc(w?w.getFormID():c?c.getFormID():0);
   }
-  function placeQuestMarker(raw){
-    if(raw==='clear'){clearQuestMarker();return;}
-    let row;
-    try{row=JSON.parse(raw);}catch(e){return;}
-    if(!row||typeof row.cell!=='string'||!Array.isArray(row.pos)||row.pos.length!==3||!row.pos.every(Number.isFinite))return;
-    if(questWorld()!==row.cell){note('This quest marker is in a different world or interior. Travel there first.');return;}
-    clearQuestMarker();
-    if(row.compass){questBearing=row;note('Quest bearing set.');return;}
-    try{
-      const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
-      if(!pc||!base)return;
-      questMarker=pc.placeAtMe(base,1,false,false);
-      if(!questMarker)return;
-      questMarkerCell=row.cell;
-      questMarker.setDisplayName(String(row.title||'Quest').slice(0,80),true);
-      const placed=questMarker;
-      Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
-        if(questMarker!==placed||questMarkerCell!==row.cell)return;
-        placed.addToMap(false);
-        note('Marker placed on your map.');
-        if(row.openMap){
-          const key=Number(sp.Input.getMappedKey('Map',0));
-          if(Number.isFinite(key)&&key>=0&&key<256)sp.Input.tapKey(key);
-        }
-      }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
-    }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
+  function questCoordinates(pos,count){
+    return Array.isArray(pos)&&pos.length===count&&pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7);
   }
-  sp.on('loadGame',guard('quest marker load',clearQuestMarker));
-  sp.on('update',guard('quest marker release',()=>{
+  function questDesc(desc){return typeof desc==='string'&&/^[a-f0-9]{1,6}:[^:\r\n]{1,128}$/i.test(desc);}
+  function placeQuestMarker(raw){
+    if(raw==='clear'){questPending={owner:PROFILE,clear:true};return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){log('Could not read quest marker',e);return;}
+    if(!row||!questDesc(row.cell)||!questCoordinates(row.pos,3)||!(PROFILE>0))return;
+    let map=row.map;
+    if(!map||!questDesc(map.world)||!questCoordinates(map.pos,3))map=null;
+    if(map){
+      map={world:map.world,pos:map.pos,name:String(map.name||map.world).slice(0,100),
+        entrance:String(map.entrance||'').slice(0,100),interior:!!map.interior,
+        landmarks:(Array.isArray(map.landmarks)?map.landmarks:[]).filter(m=>m&&questCoordinates(m.pos,2)).slice(0,80)
+          .map(m=>({name:String(m.name||'Entrance').slice(0,100),pos:m.pos}))};
+    }
+    questPending={owner:PROFILE,cell:row.cell,pos:row.pos,title:String(row.title||'Quest').slice(0,80),
+      compass:!!row.compass,openMap:!!row.openMap,map:map};
+  }
+  function destinationDiagram(row){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.showDestinationMap('+JSON.stringify(row)+')');
+  }
+  function tickQuestMap(now){
+    const work=questMapPending;if(!work)return;
+    if(work.owner!==PROFILE){questMapPending=null;return;}
+    if(anyClaim()||sp.browser.isFocused()){
+      if(now>work.until+5000){questMapPending=null;note('Open the destination map again when the other menu is closed.');}
+      return;
+    }
+    const target=work.row.map;
+    if(work.fallback){
+      if(sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Close the map and reopen the destination.');}return;}
+      if(busyMenuOpenNow()){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      questMapPending=null;destinationDiagram(work.row);return;
+    }
+    if(!target||target.interior||typeof sp.centerWorldMap!=='function'||questWorld().toLowerCase()!==target.world.toLowerCase()){
+      work.fallback=true;work.until=now+2500;return;
+    }
+    if(!work.tapped){
+      if(busyMenuOpenNow()&&!sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      const split=target.world.indexOf(':'), form=sp.Game.getFormFromFile(parseInt(target.world.slice(0,split),16),target.world.slice(split+1));
+      const key=Number(sp.Input.getMappedKey('Map',0));
+      if(!form||!Number.isFinite(key)||key<0||key>=256){work.fallback=true;work.until=now+2500;return;}
+      work.worldId=form.getFormID();work.tapped=true;work.until=now+2500;
+      if(!sp.Ui.isMenuOpen('MapMenu'))sp.Input.tapKey(key);
+    }
+    const result=sp.centerWorldMap(work.worldId,target.pos[0],target.pos[1]);
+    if(result==='centered'){questMapPending=null;return;}
+    if(result!=='pending'||now>work.until){
+      work.fallback=true;work.until=now+2500;
+      if(sp.Ui.isMenuOpen('MapMenu'))sp.TESModPlatform.closeMenu('MapMenu');
+    }
+  }
+  function tickQuestMarker(){
     const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
-    if(questMarker&&questWorld()!==questMarkerCell){clearQuestMarker();return;}
+    if(questOwner!==PROFILE){questOwner=PROFILE;clearQuestMarker();}
+    if(questPending){
+      const next=questPending;questPending=null;
+      if(next.owner===PROFILE){
+        clearQuestMarker();
+        if(!next.clear){questBearing=next;
+          if(next.openMap)questMapPending={owner:PROFILE,row:next,until:now+2500,tapped:false};
+          else note(next.compass?'Quest bearing set.':'Quest marker set.');
+        }
+      }
+    }
     if(!questBearing)return;
-    if(questWorld()!==questBearing.cell){clearQuestMarker();return;}
+    const world=questWorld();
+    if(!world)return;
+    if(questMarker&&world!==questMarkerCell)removeQuestReference();
+    if(!questBearing.compass&&world===questBearing.cell&&!questMarker){
+      try{
+        const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+        if(pc&&base){
+          questMarker=pc.placeAtMe(base,1,false,false);
+          if(questMarker){
+            questMarkerCell=world;questMarker.setDisplayName(questBearing.title,true);
+            const placed=questMarker;
+            Promise.resolve(placed.setPosition(...questBearing.pos)).then(function(){
+              if(questMarker===placed&&questMarkerCell===world)questPlaced=true;
+            }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)questFailed=true;});
+          }
+        }
+      }catch(e){log('Could not create quest marker',e);removeQuestReference();}
+    }
+    if(questFailed)removeQuestReference();
+    if(questPlaced&&questMarker){questPlaced=false;try{questMarker.addToMap(false);}catch(e){log('Could not show quest marker',e);removeQuestReference();}}
+    tickQuestMap(now);
     let label='';
     if(!busyMenuOpen()&&!sp.browser.isFocused()){
-      const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
-      const dz=questBearing.pos[2]-pc.getPositionZ();
-      const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
-      const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
-      label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+String(questBearing.title||'Quest').slice(0,80)+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      if(world!==questBearing.cell){label=questBearing.title+' · '+(questBearing.map?questBearing.map.name:questBearing.cell);}
+      else{
+        const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+        const dz=questBearing.pos[2]-pc.getPositionZ();
+        const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+        const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+        label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+questBearing.title+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      }
     }
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }
+  sp.on('loadGame',guard('quest marker load',()=>{
+    questBearing=null;questPending=null;questMapPending=null;questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
   }));
+  sp.on('update',guard('quest marker release',tickQuestMarker));
+  // <<< quest destination: end <<<
 
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
@@ -9723,8 +9797,8 @@
       return;
     }
     if (what === 'menu:settings') { settingsToPage(''); return; }
-    if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
-    if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
     if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
@@ -10311,7 +10385,9 @@
   let rideDriverNoneSaid = false;
 
   /*
-    THE RIDE PANEL WAITS FOR THE MOD'S CONVERSATION (#1635). The same E opens
+    THE RIDE PANEL REPLACES THE MOD'S CONVERSATION. Legacy views still wait;
+    a server-confirmed driver view closes that driver's vanilla Dialogue Menu.
+    The same E can open
     the carriage mod's own talk, the Dialogue Menu, and a panel that took the
     keyboard while that is up would leave the talk with no keys. So the
     panel is up only while no menu is. When the page says the server's view
@@ -10339,16 +10415,42 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideDriverServerId = 0;
+  let rideServerDriver = 0;
+  let rideResponseAt = 0;
   let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
+  // A kept placed NPC may be represented by a dynamic local actor. Use
+  // the verified press identity or the engine's extended remote reference.
+  function rideRef() {
+    if (!rideServerDriver) return sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+    const toServer = globalThis.thornswoodSocialServerId;
+    const toClient = globalThis.thornswoodSocialClientId;
+    const read = (id) => id ? sp.ObjectReference.from(sp.Game.getFormEx(id >>> 0)) : null;
+    const matches = (ref) => ref && typeof toServer === 'function' &&
+      (Number(toServer(ref.getFormID() >>> 0)) >>> 0) === rideServerDriver;
+    if (rideDriver && rideDriverServerId === rideServerDriver) {
+      const pressed = read(rideDriver);
+      if (matches(pressed)) return pressed;
+    }
+    const aim = sp.Game.getCurrentCrosshairRef();
+    if (matches(aim)) return aim;
+    if (typeof toClient === 'function' && rideServerDriver < 0xff000000) {
+      const adopted = read(toClient(rideServerDriver + 0x100000000));
+      if (matches(adopted)) return adopted;
+    }
+    const mapped = typeof toClient === 'function' ? read(toClient(rideServerDriver)) : null;
+    return matches(mapped) ? mapped : null;
+  }
+
   function rideInReach() {
     if (rideControl) return true;
-    if (!rideDriver) { return false; }
+    if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc || !ref) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
       const dy = pc.getPositionY() - ref.getPositionY();
@@ -10365,11 +10467,28 @@
   function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
+      // The server's actor mapping can reach the client a frame after the view.
+      if (rideServerDriver && Date.now() - rideResponseAt < 1000) {
+        try { if (!rideRef()) return; } catch (err) { return; }
+      }
       rideState = '';
-      say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
+      say('the ride panel is not opened: driver ' + (rideServerDriver || rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
     const busy = busyMenuOpenNow('');
+    if (busy === 'Dialogue Menu' && rideServerDriver) {
+      // A server-confirmed ride replaces only that NPC's obsolete dialogue.
+      let target = null;
+      try { target = sp.Game.getDialogueTarget(); } catch (err) { return; }
+      if (!target) return;
+      const mapped = rideRef();
+      if (!mapped || target.getFormID() !== mapped.getFormID()) return;
+      if (rideWaitSaid !== busy) {
+        rideWaitSaid = busy;
+        try { sp.TESModPlatform.closeMenu(busy); } catch (err) { rideWaitSaid = ''; }
+      }
+      return;
+    }
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -10380,10 +10499,10 @@
 
   // How far the driver pressed is, for the line above: a distance, or why none.
   function rideApart() {
-    if (!rideDriver) { return 'no driver kept'; }
+    if (!rideDriver && !rideServerDriver) { return 'no driver kept'; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc) { return 'no character'; }
       if (!ref) { return 'he is not loaded'; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -10434,9 +10553,10 @@
 
   function driverPress(e) {
     if (!e || e.userEventName !== 'Activate') { return false; }
-    if (claims.chat || busyMenuOpen()) { return false; }
+    if (claims.chat || busyMenuOpenNow('Dialogue Menu')) { return false; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (err) { ref = null; }
+    if (!ref) { try { ref = sp.Game.getDialogueTarget(); } catch (err) { ref = null; } }
     if (!ref || !isRideDriverRef(ref)) { return false; }
     let hex = '';
     let localId = 0;
@@ -10448,7 +10568,9 @@
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
     rideControl = false;
+    rideServerDriver = 0;
     rideDriver = localId;
+    rideDriverServerId = parseInt(hex,16) >>> 0;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
     return true;
@@ -11809,16 +11931,18 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants-control') { rideControl = true; rideState = 'waiting'; return; }
-    if (what === 'ride:wants') {
+    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
+    if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
       rideControl = false;
-      say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
+      rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
+      rideResponseAt = Date.now();
+      say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {
       T.claimFocus('ride', false);
-      if (rideState === 'up') { rideState = ''; }
+      if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
@@ -12289,6 +12413,70 @@
   /* lower case name -> { name, add, total }: what was added and what the base
      was left reading. See WHAT NATURAL IS above. */
   let treeMine = {};
+  // Server absolute bases are separate from the skill-tree / needs additions.
+  // A rule reset still carries the original record so it can remove a prior
+  // override, including zero regeneration, without undoing a filled node.
+  const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  const PLAYER_BASE_MOVEMENT = ['carryWeight', 'speedMult'];
+  let treeMovementDefaults = {};
+  let treeMovementRestore = {};
+  let treeBase = null;
+  let treeBaseSeen = null;
+  let treeBaseSig = '';
+  T.resetPlayerBase = function () {
+    treeBase = null;
+    treeBaseSeen = null;
+    treeBaseSig = '';
+    treeWant = null;
+    // The owner bootstrap replaces only the pools and their recovery. If
+    // the same native reference is still carrying our old movement value,
+    // remove it on the first safe update before applying the new rules.
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      const key = name.toLowerCase();
+      if (treeMine[key]) treeMovementRestore[key] = {
+        name, total: treeMine[key].total,
+        natural: typeof treeMovementDefaults[key] === 'number' ? treeMovementDefaults[key] : treeMine[key].natural
+      };
+    }
+    treeMovementDefaults = {};
+    treeMine = {};
+    treeSig = '';
+    treeDirty = Object.keys(treeMovementRestore).length > 0;
+  };
+  T.playerBaseBootstrapped = function () {
+    // CreateActor's native bases are applied after the owner property may
+    // already have been received. Use them as the new natural baseline.
+    for (const name of PLAYER_BASE_NAMES.concat(['healRateMult','magickaRateMult','staminaRateMult'])) {
+      delete treeMine[name.toLowerCase()];
+    }
+    treeDirty = true;
+  };
+  T.playerBase = function (values) {
+    if (values === treeBaseSeen || !values || !values.original || !values.value || !values.overrides) return;
+    treeBaseSeen = values;
+    const wanted = {};
+    for (const name of PLAYER_BASE_NAMES) {
+      const value = values.value[name];
+      const original = values.original[name];
+      if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
+      wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      // Older engines have no movement fields, so keep their existing tree
+      // behavior. A supported engine's null default means use the actual
+      // owner actor's unmodified game value instead of guessing a number.
+      if (!Object.prototype.hasOwnProperty.call(values.original, name)) continue;
+      const active = Object.prototype.hasOwnProperty.call(values.overrides, name);
+      const value = values.value[name];
+      if (active && (typeof value !== 'number' || !isFinite(value))) return;
+      wanted[name.toLowerCase()] = {name, value, original: values.original[name], active, localDefault: true};
+    }
+    const sig = JSON.stringify(wanted);
+    if (treeBaseSig === sig) return;
+    treeBase = wanted;
+    treeBaseSig = sig;
+    treeDirty = true;
+  };
 
   /*
     The wrapper the page runs. Idempotent: the flag it leaves means a second
@@ -12367,6 +12555,16 @@
 
   function treeApplyNow(pc) {
     const next = treeWant || {};
+    // A save/character may already have replaced the actor value. Only
+    // undo our exact old readback, and never touch a different local value.
+    for (const key in treeMovementRestore) {
+      const old = treeMovementRestore[key];
+      try {
+        const base = pc.getBaseActorValue(old.name);
+        if (Math.fround(base) === Math.fround(old.total)) pc.setActorValue(old.name, old.natural);
+      } catch (e) { log('tree: could not restore movement base', old.name, e); }
+    }
+    treeMovementRestore = {};
     const mine = {};
     const said = [];
     /* Every value this block last touched, so it can be taken back, and every
@@ -12374,10 +12572,15 @@
     const todo = {};
     for (const key in treeMine) { todo[key] = treeMine[key].name; }
     for (const k in next) { todo[k.toLowerCase()] = k; }
+    for (const key in treeBase || {}) {
+      if (treeBase[key].active || (treeMine[key] && treeMine[key].absolute)) todo[key] = treeBase[key].name;
+    }
 
     for (const key in todo) {
       const name = todo[key];
-      const add = Number(next[name] || 0) || 0;
+      const additionKey = Object.keys(next).find(k => k.toLowerCase() === key);
+      const add = Number(next[additionKey] || 0) || 0;
+      const absolute = treeBase && treeBase[key];
       const rec = treeMine[key];
       try {
         const base = Number(pc.getBaseActorValue(name));
@@ -12394,11 +12597,37 @@
            it is the float our total became, and the natural value is the one
            this record kept, not the readback less what we added. */
         const ours = rec && Math.fround(base) === Math.fround(rec.total);
-        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        const hasAbsolute = !!(absolute && absolute.active);
+        const hadAbsolute = !!(rec && rec.absolute);
+        if (absolute && absolute.localDefault) {
+          if (!ours || typeof treeMovementDefaults[key] !== 'number') {
+            treeMovementDefaults[key] = natural;
+          }
+          natural = hasAbsolute ? absolute.value : treeMovementDefaults[key];
+        } else if (hasAbsolute) natural = absolute.value;
+        else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
-        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
-        if (add) {
-          mine[key] = { name: name, add: add, total: want, natural: natural };
+        if (Math.fround(want) !== Math.fround(base)) {
+          const vital = key === 'health' || key === 'stamina' || key === 'magicka';
+          const ruleChanged = (hasAbsolute || hadAbsolute) && (!rec || natural !== rec.natural || hasAbsolute !== hadAbsolute);
+          const before = vital && ruleChanged ? pc.getActorValuePercentage(name) : NaN;
+          pc.setActorValue(name, want);
+          // Keep the fraction already left, including zero, when a staff rule
+          // changes the maximum. Gear and temporary modifiers remain intact.
+          if (isFinite(before) && before >= 0 && before <= 1 && !(key === 'health' && pc.isDead())) {
+            const after = pc.getActorValuePercentage(name);
+            const current = pc.getActorValue(name);
+            const maximum = after > 0 ? current / after : Math.max(want, 1);
+            const difference = (before - after) * maximum;
+            if (isFinite(difference) && Math.abs(difference) > 0.001) {
+              if (difference > 0) pc.restoreActorValue(name, difference);
+              else pc.damageActorValue(name, -difference);
+            }
+          }
+        }
+        if (add || hasAbsolute) {
+          mine[key] = { name: name, add: add, total: want, natural: natural, absolute: hasAbsolute };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -13012,8 +13241,8 @@
 
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
-    'skill-property','skill-guides','online','party','friends','inbox','journal','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
+    'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;

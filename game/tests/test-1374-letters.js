@@ -179,7 +179,8 @@ function boot(reg, w, opts) {
   opts = opts || {};
   const block = opts.seeding || seeding;
   const body = [
-    'var boxes = {};',
+    'var boxes = {}, dropbox = loadPart("dropbox", {});',
+    'function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}',
     'var funds = loadPart("funds", {});',
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',
@@ -188,7 +189,7 @@ function boot(reg, w, opts) {
     fees,
     block,
     'function isStaffHere(){return false;}function isCourtOf(){return false;}function isTradingCompany(){return true;}function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); return true; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); reg.dropbox=JSON.parse(JSON.stringify(dropbox)); return true; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -210,7 +211,7 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, ' +
+  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
             'boardsView: boardsView, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
@@ -271,6 +272,7 @@ function total(w, s) {
   [ALICE, BOB, LYDIA, CYRUS, TWIN].forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
+  for(const box of Object.values(s.dropbox()))for(const row of box.items||[])if(row.baseId===GOLD)n+=row.count;
   return n;
 }
 
@@ -349,7 +351,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     const s = boot({}, w);
     const said = s.letter(at, LYDIA, WORDS, 'ravenrock');
     yes('R1 a letter can be written at Raven Rock\'s board',
-        /on the board in ravenrock/.test(said) && w.gold(at) === 65 && s.funds().ravenrock === 35);
+        /on the board in ravenrock/.test(said) && w.gold(at) === 65 && s.funds().ravenrock === 15);
     w.move(at, '16a0e:Skyrim.esm', [-60, -150, 0]);
     yes('R2 the same coordinates in another interior are not Raven Rock\'s board',
         /Stand at a hold's notice board/.test(s.letter(at, LYDIA, 'hello', 'ravenrock')) && w.gold(at) === 65);
@@ -396,12 +398,12 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     said = s.letter(ALICE, LYDIA, WORDS);
     yes('P4 a letter goes up for 35, 20 for the board and 15 held for the courier',
         /That cost 35 gold: 20 for the board, and 15 held/.test(said) && w.gold(ALICE) === 165);
-    yes('P4 and all 35 is counted on the hold\'s ledger', s.funds().whiterun === 35);
+    yes('P4 only the courier\'s 15 is held on the ledger', s.funds().whiterun === 15);
     const n = s.notices().whiterun[0];
     yes('P4 it is a job with one character at the other end, by profile and by the name it has',
         n.job === true && n.letter === true && n.to === 'Lydia Stormblade' && n.toPid === LYDIA.pid &&
         n.pay === 15 && n.text === WORDS);
-    yes('P4 and the total of packs and ledger has not moved', total(w, s) === start);
+    yes('P4 only the 10 deleted fee leaves circulation', total(w, s) === start - 10);
 
     // The wall, on J and on the panel.
     const where = s.say(CYRUS, '/board');
@@ -444,7 +446,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     s = boot(reg, w);
     yes('T6 after a restart the letter is still carried and the 15 still held',
         s.notices().whiterun[0].taken === BOB.pid && s.notices().whiterun[0].pay === 15 &&
-        s.funds().whiterun === 35);
+        s.funds().whiterun === 15);
 
     // Delivering it.
     const LYD = LYDIA.actor.toString(16);
@@ -468,7 +470,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     said = s.say(BOB, '/deliver ' + TWIN.actor.toString(16));
     yes('D3 another Lydia Stormblade is not the one it is for: refused, nothing paid, the words unread',
         /A stranger is not who it is for/.test(said) && !s.notices().whiterun[0].down &&
-        w.gold(BOB) === 10 && s.funds().whiterun === 35 &&
+        w.gold(BOB) === 10 && s.funds().whiterun === 15 &&
         (s.told[TWIN.pid] || []).join(' ').indexOf('Drunken') === -1);
     yes('D3 and the typed name that finds two of them finds neither',
         /More than one person/.test(s.say(BOB, '/deliver Lydia')) && w.gold(BOB) === 10);
@@ -487,9 +489,9 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('D7 she is handed the words, who wrote them and who brought them',
         heard.indexOf(WORDS) !== -1 && heard.indexOf('from Alice') !== -1 && heard.indexOf('by Bob') !== -1);
     yes('D8 the courier is paid the 15 the sender put up', w.gold(BOB) === 25);
-    yes('D8 the ledger keeps the 20 fee and the 15 has left it', s.funds().whiterun === 20);
+    yes('D8 the court has its fee share and the held 15 has left the ledger', s.funds().whiterun === 0);
     yes('D8 the sender paid 35 and nothing more', w.gold(ALICE) === 165);
-    yes('D9 the 15 was moved, not made: packs plus ledger are what they were', total(w, s) === start);
+    yes('D9 courier pay moved, the 10 fee share stayed deleted', total(w, s) === start - 10);
     const done = s.notices().whiterun[0];
     yes('D10 the letter comes off the wall, delivered, and its pay is spent',
         !!done.down && !!done.delivered && done.deliveredTo === LYDIA.pid && done.pay === 0);
@@ -499,12 +501,12 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         w.gold(BOB) === 25);
     yes('D11 nor handed back, nor taken down for a refund',
         /not one of yours/.test(s.say(BOB, '/dropjob 1')) &&
-        /already down/.test(s.say(ALICE, '/unpin 1')) && w.gold(ALICE) === 165 && s.funds().whiterun === 20);
+        /already down/.test(s.say(ALICE, '/unpin 1')) && w.gold(ALICE) === 165 && s.funds().whiterun === 0);
     s.say(BOB, '/board whiterun');
     yes('D12 the courier\'s list is empty again', s.boardsView(BOB.pid).jobs.length === 0);
     s = boot(reg, w);
     yes('D13 after a restart the delivery and the ledger stand',
-        !!s.notices().whiterun[0].delivered && s.funds().whiterun === 20 && s.notices().whiterun[0].pay === 0);
+        !!s.notices().whiterun[0].delivered && s.funds().whiterun === 0 && s.notices().whiterun[0].pay === 0);
   });
 
   attempt('the sender takes it back down', function () {
@@ -521,7 +523,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('U1 the letter carries the whole name of the friend picked',
         s.notices().whiterun[0].to === 'Lydia Stormblade' && s.notices().whiterun[0].text === WORDS);
     yes('U2 there is no cooldown: a second letter goes straight up',
-        s.notices().whiterun.length === 2 && w.gold(ALICE) === 130 && s.funds().whiterun === 70);
+        s.notices().whiterun.length === 2 && w.gold(ALICE) === 130 && s.funds().whiterun === 30);
     s.say(BOB, '/take 1');
     const back = s.say(BOB, '/dropjob 1');
     yes('U3 /dropjob puts the letter back on the board',
@@ -529,12 +531,12 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('U4 only the sender takes it down', /not yours/.test(s.say(CYRUS, '/unpin 1')));
     const down = s.say(ALICE, '/unpin 1');
     yes('U5 /unpin before delivery returns the 15 and keeps the fee',
-        /The 15 gold for the courier comes back to you. The fee stays with whiterun/.test(down) &&
-        w.gold(ALICE) === 145 && s.funds().whiterun === 55);
+        /The 15 gold for the courier comes back to you. The fee is not refunded/.test(down) &&
+        w.gold(ALICE) === 145 && s.funds().whiterun === 15);
     yes('U5 and the letter is down with nothing left held', !!s.notices().whiterun[0].down &&
         s.notices().whiterun[0].pay === 0);
     yes('U6 a second /unpin pays nothing', /already down/.test(s.say(ALICE, '/unpin 1')) && w.gold(ALICE) === 145);
-    yes('U7 packs plus ledger are what they were', total(w, s) === start);
+    yes('U7 only the two deleted fee shares leave circulation', total(w, s) === start - 20);
     const away = s.letter(ALICE, { pid: 140 }, 'For when you are back.');
     yes('U7 a friend who is not in the world can be written to, under the name the friends list keeps',
         /Your letter for Brynjolf is on the board/.test(away) && s.notices().whiterun[2].toPid === 140 &&

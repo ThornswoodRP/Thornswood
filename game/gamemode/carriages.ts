@@ -15,8 +15,8 @@
   offers the map, and there is no word that skips the driver.
 
   THE PANEL, NOT A COMMAND (#1635; Patrick, 4 Oct: no chat commands for
-  what people do). E on a driver sends /ride e <id> from the front plugin.
-  The server answers by publishing that driver's stops and fares on
+  what people do). Native E activation opens the server panel; the front
+  plugin can also send /ride e <id> for compatibility. The server answers by publishing that driver's stops and fares on
   PANEL_PROPERTY, which game/ui/thornswood-ride.js draws, and each stop's
   Ride button sends /ride and the stop. Nobody is told to type either line,
   and no help names /ride. A refusal is said in the chat and drawn on the
@@ -362,6 +362,17 @@
     try { mp.writeFileWhole(rulesFile, JSON.stringify(next)); rideRules = next; return true; }
     catch (e) { plog('could not save ride rules:', e); return false; }
   }
+  function fareRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
+  function fareRuleRows(pid){
+    if(!fareRuleAllowed(pid)||rulesBroken||!rideRules)return null;
+    return Object.keys(DEFAULT_FARES).map(function(key){return {key:key,amount:rideRules.fares[key],shares:(rideRules.shares[key]||[33,33,34]).slice()};});
+  }
+  function setFareRule(pid,key,expected,amount,shares){
+    var rows=fareRuleRows(pid), row=rows&&rows.find(r=>r.key===key);
+    if(!row||!Array.isArray(expected)||JSON.stringify([row.amount].concat(row.shares))!==JSON.stringify(expected)||!Array.isArray(shares))return false;
+    var next=JSON.parse(JSON.stringify(rideRules));next.fares[key]=amount;next.shares[key]=shares.slice();
+    return saveRules(next);
+  }
   function fareKind(from,to) {
     if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
     if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
@@ -379,7 +390,7 @@
   }
   function farePanel(actorId,profileId,mode,hold,note) {
     var prop = g.__thornswoodProperty;
-    var staff = typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
+    var staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(profileId,'world','staff'):typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
     if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
     if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
     return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
@@ -454,9 +465,9 @@
   }
 
   /** Where something is: its cell or world and its point, or null. */
-  function placeOf(id) {
-    var cell = null, pos = null;
-    try { cell = mp.get(id, 'worldOrCellDesc'); } catch (e) { return null; }
+  function placeOf(id, knownCell) {
+    var cell = knownCell, pos = null;
+    if (cell === undefined) { try { cell = mp.get(id, 'worldOrCellDesc'); } catch (e) { return null; } }
     try { pos = mp.get(id, 'pos'); } catch (e) { return null; }
     if (typeof cell !== 'string' || !cell || !pos || pos.length !== 3) { return null; }
     var p = [Number(pos[0]), Number(pos[1]), Number(pos[2])];
@@ -501,9 +512,11 @@
     return p ? p.cell + ' ' + p.pos.map(Math.round).join(',') : 'nowhere the server can read';
   }
 
-  function pressDriver(actorId, driverId) {
-    var base = '', why = '';
-    try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+  function pressDriver(actorId, driverId, knownBase) {
+    var base = knownBase === undefined ? '' : String(knownBase || ''), why = '';
+    if (knownBase === undefined) {
+      try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
+    }
     var stop = stopByBase(base);
     if (stop && stop.marker && stop.ref) {
       var authored = 0;
@@ -634,6 +647,10 @@
   var shownAt = 0;
   function show(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
+    var pressed = pressedBy[actorId], stop = pressed && stopByKey(pressed.stop);
+    if (payload.open && !payload.mode && stop && stop.name === payload.from) {
+      payload.driverId = pressed.driver;
+    }
     shownAt = Math.max(Date.now(), shownAt + 1);
     payload.at = shownAt;
     try { mp.set(actorId, PANEL_PROPERTY, payload); } catch (e) {
@@ -693,6 +710,18 @@
   }
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
+  var FERRY_CABINS = {coast:'29000:Thornswood-Content.esp',honrich:'29001:Thornswood-Content.esp',
+    ilinalta:'29002:Thornswood-Content.esp',solstheim:'29003:Thornswood-Content.esp',maiden:'29004:Thornswood-Content.esp'};
+  function cabinFor(from) {
+    var desc=FERRY_CABINS[from.line];
+    if(!desc)return null;
+    try {
+      if(!('lookupEspmRecordById' in mp))return null;
+      var id=mp.getIdFromDesc(desc), found=id&&mp.lookupEspmRecordById(id);
+      return found&&found.record&&found.record.type==='CELL'?{world:desc,pos:[0,0,6],rot:0}:null;
+    }catch(e){plog('ferry cabin could not be checked:',e);return null;}
+  }
+  function inCabin(where, cabin) {return !!(where&&cabin&&String(where.cell).toLowerCase()===cabin.world.toLowerCase());}
   function ride(actorId, profileId, wanted) {
     var property = g.__thornswoodProperty;
     if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
@@ -721,9 +750,10 @@
     // A ferry starts on durable fare settlement. The server owns its
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
-      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
+      if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -771,6 +801,28 @@
     /ride                 the panel of the driver you are at
     Nobody is told to type any of them (#1635).
   */
+  // Engine activation and the legacy front command both converge here.
+  // A single press can arrive by both routes, so only publish its view once.
+  var driverOpened = {};
+  function openDriver(actorId, driverId, base, refused, source) {
+    var pressed = pressDriver(actorId, driverId, base);
+    if (!pressed) return false;
+    if (pressed.far) { refused('Walk up to ' + pressed.stop.driver + ' first.'); return true; }
+    var now = Date.now(), before = driverOpened[actorId];
+    if (before && before.driver === driverId && before.source !== source && now - before.at < 2500) {
+      delete driverOpened[actorId];
+      return true;
+    }
+    driverOpened[actorId] = {driver:driverId, at:now, source:source};
+    show(actorId, panelView(pressed.stop, '', actorId));
+    return true;
+  }
+  function activate(actorId, driverId, base, refused, source) {
+    if (!stopByBase(base)) return false;
+    var pid;
+    try { pid = Number(mp.get(actorId, 'profileId')); } catch (e) { return false; }
+    return pid > 0 && openDriver(actorId, driverId, base, refused, source || 'activation');
+  }
   function command(parts, actorId, profileId, toProfile) {
     if (!actorId) {
       toProfile(profileId, 'You are not in the world yet.');
@@ -779,14 +831,7 @@
     var first = String((parts && parts[1]) || '').toLowerCase();
     if (control(parts,actorId,profileId,toProfile)) return true;
     if (first === 'e' && parts.length === 3 && /^[0-9a-f]+$/i.test(String(parts[2]))) {
-      var pressed = pressDriver(actorId, parseInt(parts[2], 16) >>> 0);
-      // Not a driver: the press was for something else, so nothing to say.
-      if (!pressed) { return true; }
-      if (pressed.far) {
-        toProfile(profileId, 'Walk up to ' + pressed.stop.driver + ' first.');
-        return true;
-      }
-      show(actorId, panelView(pressed.stop, '', actorId));
+      openDriver(actorId, parseInt(parts[2], 16) >>> 0, undefined, function(line) { toProfile(profileId, line); }, 'command');
       return true;
     }
     var done = ride(actorId, profileId, (parts || []).slice(1).join(' ').trim());
@@ -808,7 +853,18 @@
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
-        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        if (!trip) {
+          if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
+          // Most connected characters are neither travelling nor in a cabin.
+          // A cell lookup is enough to exclude them before reading position.
+          var cell=mp.get(id,'worldOrCellDesc');
+          var line=typeof cell==='string'&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===cell.toLowerCase());
+          if(line&&placeOf(id,cell)&&!riderCheck(id,pid).line){
+            var safe=RIDE_STOPS.find(stop=>stop.line===line&&stop.driver);
+            if(safe){moveTo(id,safe);if(g.__thornswoodToProfile)g.__thornswoodToProfile(pid,'Your ferry journey ended. You have returned to a landing.');}
+          }
+          return;
+        }
         var state=mp.getNpcAIState(id);
         if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
           prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
@@ -817,16 +873,25 @@
         if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
         current[id]=trip.at;
         var where=placeOf(id);
+        var cabin=trip.kind==='ferry'&&trip.cabin===FERRY_CABINS[from.line]?cabinFor(from):null;
+        var aboard=inCabin(where,cabin);
         var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
-        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
-          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
-          return;
-        }
+        var atDeparture=where && where.cell===(trip.board ? trip.board.cell : from.world) &&
+          apart(where.pos,trip.board ? trip.board.pos : from.pos)<=RIDE_REACH*2;
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
           if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
           return;
+        }
+        if(!aboard&&!atDestination&&!atDeparture){
+          if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        if(cabin&&atDeparture&&!atDestination&&due>0){
+          moveTo(id,cabin);
+        }else if(aboard&&due>0&&(Math.abs(where.pos[0])>252||Math.abs(where.pos[1])>380||where.pos[2]<-80||where.pos[2]>300)){
+          moveTo(id,cabin);
         }
         if (due<=0) {
           var p=placeOf(id);
@@ -848,11 +913,12 @@
   }
 
   g.__thornswoodCarriages = {
+    fareRuleRows:fareRuleRows,setFareRule:setFareRule,
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
-    stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
+    stopHere: stopHere, pressDriver: pressDriver, activate: activate, panelView: panelView, ride: ride, command: command, voyageTick:voyageTick
   };
   plog('ready,', RIDE_STOPS.length, 'stops on', Object.keys(RIDE_LINES).length, 'lines');
 })();

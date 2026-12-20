@@ -41,6 +41,36 @@ function fixture() {
       credit:[{baseId:15,count:3}],expected:copy(inv),kind:'sell'})};
 }
 
+// Paid purchases must reserve native capacity with the same durable debit
+// receipt. Recovery completes that reservation without charging twice.
+{
+  const f=fixture(), store=f.states.get(1), item={baseId:100,count:1,name:'Tempered iron',health:0.7};
+  store.stock=[{baseId:100,count:1,name:'Iron Ingot',entry:item}];
+  const offer={merchantId:1,humanId:10,profileId:7,previous:f.purses.read(1),
+    next:{purse:253,stock:[],supply:{}},debit:{entries:[{baseId:15,count:37},copy(f.inv.entries[1])]},
+    credit:[item],expected:copy(f.inv),kind:'buy'};
+  let reservation=null, allow=false;
+  f.transfer.admit=()=>allow;
+  f.transfer.casBowReservation=(id,expected,receipt,next,sequence,human,debit)=>{
+    assert.equal(reservation,debit?null:sequence-1);
+    const ok=f.transfer.cas(id,expected,receipt,next,sequence,human.profileId);
+    if(ok)reservation=debit?sequence:null;
+    return ok;
+  };
+  let service=f.make();
+  assert.equal(service.begin(offer).accepted,false,'refused capacity costs no gold and creates no intent');
+  assert.equal(f.states.get(1).pending,undefined);
+  assert.equal(f.inv.entries[0].count,40);
+  allow=true;
+  assert.equal(service.begin(offer).accepted,true);
+  assert.equal(reservation,1);assert.equal(f.states.get(1).pending.reserveBow,true);
+  service.shutdown();f.save();service=f.make();service.tick();
+  assert.equal(reservation,null);assert.equal(f.inv.entries[0].count,37);
+  assert.equal(f.inv.entries[1].count,9);
+  f.save();service.tick();assert.equal(f.states.get(1).pending,null);
+  assert.deepEqual(f.calls,[1,2]);
+}
+
 // Exercise both a full saved debit and a compact credit after form IDs move.
 function remapBase(value, from, to) {
   return JSON.parse(JSON.stringify(value), (key, id) => key === 'baseId' && id === from ? to : id);
@@ -362,3 +392,26 @@ for(const phase of ['merchant','clear']) {
 }
 
 console.log('PASS merchant debit quarantine, exact saved receipts, restart, identity, cap, ledger failure and reload');
+
+// These distinct transfer kinds cannot introduce unpaid gold or stock changes.
+{
+  const f=fixture();const start=f.offer();start.kind='fund';start.next={purse:260,stock:[],supply:{}};start.credit=[];
+  start.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  assert.equal(f.make().begin(start).accepted,true);assert.equal(f.inv.entries[0].count,30);
+  f.save();let restored=f.make();restored.tick();assert.equal(f.states.get(1).purse,260);f.save();restored.tick();assert.equal(f.states.get(1).pending,null);
+}
+for(const tamper of ['inflation','mixedStock','refund','restockGold']){
+  const f=fixture(),offer=f.offer();offer.kind=tamper==='restockGold'?'restock':'fund';offer.credit=[];
+  if(offer.kind==='fund'){offer.next={purse:260,stock:[],supply:{}};offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};}
+  if(tamper==='inflation')offer.next.purse=270;
+  if(tamper==='mixedStock')offer.next.stock=[{baseId:100,count:1,name:'Iron Ingot'}];
+  if(tamper==='refund')offer.credit=[{baseId:15,count:10}];
+  assert.throws(()=>f.make().begin(offer),/conserv|goods/);assert.equal(f.states.get(1).pending,undefined);assert.equal(f.inv.entries[0].count,40);
+}
+console.log('PASS staff contributions conserve actual inventory, gold and stock across saved recovery');
+
+{
+  const f=fixture(),offer=f.offer();offer.kind='fund';offer.next={purse:260,stock:[],supply:{}};offer.credit=[];offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  const real=f.transfer.cas;f.transfer.cas=()=>false;assert.equal(f.make().begin(offer).accepted,false);assert.equal(f.states.get(1).purse,250);assert.equal(f.inv.entries[0].count,40);
+  f.transfer.cas=real;offer.previous=f.purses.read(1);assert.equal(f.make().begin(offer).accepted,true);assert.equal(f.inv.entries[0].count,30);
+}

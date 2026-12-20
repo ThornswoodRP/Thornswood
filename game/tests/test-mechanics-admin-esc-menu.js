@@ -61,7 +61,7 @@ const ADMIN = 1, STAFF = 2, NOBODY = 3, UNPROVEN = 4;
 const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
-function rig(files, journalSettings) {
+function rig(files, journalSettings, fishingSettings) {
   files = files || {};
   const props = {};
   const told = [];
@@ -76,6 +76,12 @@ function rig(files, journalSettings) {
   box.__thornswoodStaff = { record: function () { records.push(Array.prototype.slice.call(arguments)); } };
   box.__thornswoodSocial = { together: () => false };
   box.__thornswoodHurt = { HURT:{bleed:{open:2}}, EXPOSED:{food:{raw:.4}}, DISEASE:{food:{lasts:30}}, MEAL_GUARD:{cooked:{mult:.5,min:20}} };
+  if(fishingSettings){
+    box.__thornswoodFishingRules={cooldownMs:{novice:600000,advanced:1800000,expert:3600000,master:14400000},yieldByStep:[[1,1],[1,2],[1,3],[2,4]]};
+    box.__thornswoodHangingGameRules=JSON.parse(JSON.stringify(box.__thornswoodFishingRules));
+    box.__thornswoodMiningRules={depositSize:20,renew:{'iron ore':15}};
+    box.__thornswoodWoodcuttingRules={perSplit:2};
+  }
   if (journalSettings) box.__thornswoodSocial.SOCIAL = {mostJournals:12,mostPages:60,pageChars:4000};
   const fakeFs = {
     readFileSync: (f) => { if (!(f in files)) { const e = new Error('no file'); e.code = 'ENOENT'; throw e; } return files[f]; },
@@ -107,6 +113,57 @@ function rig(files, journalSettings) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
+{
+  const trade=rig({}), results=[];
+  let authorized=true, life='initial', callbacks=[];
+  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
+  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
+  trade.box.mp.getActorRuntimeIdentity=()=>life;
+  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
+  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
+  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
+  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
+  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
+  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
+  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
+  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
+  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
+  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
+}
+{
+  const r=rig(), P=r.P, M=r.M;
+  const before=P.creationPoints(P.fresh());
+  yes('Skill tree rules visible only to authorized admin',M.viewFor(ADMIN).tabs.some(t=>t.key==='treeRules')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='treeRules'));
+  M.command(['save','treeRules',M.state.session,'0','treeCreationPoints=8','treePointsPerRank=2','treePointsAtMaster=3','unlock.locks.cost=4','unlock.ride.enabled=1','treeFirstPaidChange=9','skillCap=6','effect.vitality.health=12'],ADMIN,ACTOR[ADMIN],'Admin');
+  const fresh=P.creationPoints(P.fresh());
+  yes('creation grant and unlock cost affect real future purchases without rewriting historical grants',fresh.points===8&&P.pointOrigins(before).creation===5&&P.pointOrigins(fresh).creation===8&&P.buyUnlock(fresh,'locks').state.points===4);
+  yes('staff cannot activate unsupported mount capability',!P.buyUnlock(fresh,'ride').ok);
+  yes('point effects, cap and paid change costs update actual gameplay tables',P.treeApplies({tree:{vitality:2}}).health===24&&P.TABLE.limits.skillCap===6&&P.changeCost({choiceChanges:{class:1}},'class')===9);
+  M.command(['save','treeRules',M.state.session,'1','unlock.locks.enabled=0'],ADMIN,ACTOR[ADMIN],'Admin');
+  yes('pausing purchases refuses new unlocks',!P.buyUnlock(fresh,'locks').ok);
+  const reload=rig(r.files);
+  yes('skill tuning survives reload and retains previous revision',reload.P.TUNING.treeCreationPoints===8&&reload.P.UNLOCKS.locks.staffDisabled&&reload.M.state.revision===2);
+  reload.M.command(['reset','treeRules',reload.M.state.session,'2'],ADMIN,ACTOR[ADMIN],'Admin');
+  yes('tree reset restores defaults without deleting held grants',reload.P.TUNING.treeCreationPoints===5&&reload.P.UNLOCKS.locks.cost===2&&P.pointOrigins(fresh).creation===8);
+}
+const fishingRig=rig({},false,true), fishMenu=fishingRig.M;
+yes('staff Fishing tab exposes the actual live resource tuning',fishMenu.tabsFor(STAFF).some(t=>t.key==='fishing'&&t.ready)&&
+  fishMenu.viewFor(STAFF).pages.fishing.fields.length===12&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
+fishMenu.command(['save','fishing',fishMenu.state.session,'0','renew.novice=90','yield.novice.max=3'],
+  STAFF,ACTOR[STAFF],'Name2');
+yes('fishing rules change the actual world cooldown and ordinary catch',fishingRig.box.__thornswoodFishingRules.cooldownMs.novice===90000&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][1]===3);
+fishMenu.command(['save','fishing',fishMenu.state.session,'1','yield.novice.min=4'],STAFF,ACTOR[STAFF],'Name2');
+yes('minimum catch cannot exceed the currently saved maximum',fishMenu.state.revision===1&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][0]===1);
+const fishReload=rig(fishingRig.files,false,true);
+yes('fishing rules persist across a server reload',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===90000);
+fishReload.M.command(['reset','fishing',fishReload.M.state.session,'1'],STAFF,ACTOR[STAFF],'Name2');
+yes('Reset restores the original fishing rules',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===600000);
+const craftRig=rig({},false,true), craftMenu=craftRig.M;
+yes('work rules expose farming and cooking settings backed by real tables',craftMenu.viewFor(STAFF).pages.craftwork.fields.some(f=>f.key==='farm.yield.novice')&&craftMenu.viewFor(STAFF).pages.craftwork.fields.some(f=>f.key==='cook.novice.burnt'));
+craftMenu.command(['save','craftwork',craftMenu.state.session,'0','farm.yield.novice=3','cook.novice.burnt=0.1','mine.deposit=25','wood.split=3','hunt.yield.novice.max=4'],STAFF,ACTOR[STAFF],'Name2');
+yes('work rules change actual farm yield and cooking quality',craftRig.P.TUNING.farming.yieldByRank[0]===3&&craftRig.N.NEEDS.cookQuality.odds.novice.burnt===0.1&&craftRig.box.__thornswoodMiningRules.depositSize===25&&craftRig.box.__thornswoodWoodcuttingRules.perSplit===3&&craftRig.box.__thornswoodHangingGameRules.yieldByStep[0][1]===4);
+craftMenu.command(['save','craftwork',craftMenu.state.session,'1','cook.novice.fine=1'],STAFF,ACTOR[STAFF],'Name2');
+yes('combined cooking probabilities cannot exceed one',craftMenu.state.revision===1);
 const journalRig = rig({},true);
 const jMenu = journalRig.M;
 yes('journal limits appear for authorized staff and are absent for ordinary characters',
@@ -172,8 +229,8 @@ if (r0 && r0.M) {
     yes('R5 nobody else gets any tab', M.tabsFor(NOBODY).length === 0 && M.tabsFor(UNPROVEN).length === 0);
     const staffTabs = M.tabsFor(STAFF).map((t) => t.key).join(',');
     const adminTabs = M.tabsFor(ADMIN).map((t) => t.key).join(',');
-    yes('R6 staff see XP, Rest and Fishing, admins all six (' + staffTabs + ' / ' + adminTabs + ')',
-      staffTabs === 'gameplay,exhaustion,fishing' && adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage');
+    yes('R6 staff see XP, Rest and Fishing, admins also the Skill tree (' + staffTabs + ' / ' + adminTabs + ')',
+      staffTabs === 'gameplay,exhaustion,fishing' && adminTabs === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules');
     const later = M.TABS.filter((t) => !t.ready).map((t) => t.key).join(',');
     yes('R7 fishing, recipes, weapon damage and spell damage are shown as not ready, saying why',
       later === 'fishing,crafting,equipment,spellDamage' &&
@@ -304,7 +361,7 @@ if (r0 && r0.M) {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   const bot = read('bot/bot_moderation.py');
   yes('W1 /menustaff is a staff word, so the staff block asks for staff, the proven chat and the join pass first',
-    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me\)/.test(staff));
+    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
   yes('W2 the chat block answers the word and never names it to anybody', /'\/menustaff',/.test(words) &&
     !/const PLAYER_WORDS = \[[^\]]*\/menustaff/.test(words));
   yes('W3 the server menu part loads after the staff blocks, progression and needs',
@@ -392,7 +449,7 @@ if (r0) {
   p.api.open();
   p.tab('crafting');
   yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
-    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage' &&
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules' &&
     /engine update/.test(p.doc.querySelector('.body').textContent));
 }
 

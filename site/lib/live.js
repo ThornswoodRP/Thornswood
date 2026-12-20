@@ -233,10 +233,10 @@ function askLive(ask, w, now) {
 }
 
 /* The asks on one server, newest first. A look's pack only for whoever asked it. */
-function liveAsksFor(server, w, now) {
+function liveAsksFor(server, w, now, all = true) {
   const s = servers[server];
   age(s, now);
-  return s.asks.slice().reverse().map((a) => {
+  return s.asks.filter((a)=>all || a.by===String(w.id || '')).slice().reverse().map((a) => {
     const out = { id: a.id, act: a.act, pid: a.pid, name: a.name, why: a.why, minutes: a.minutes, text: a.text,
                   item: a.item || '', count: a.count || 0, place: a.place || '', toPid: a.toPid || 0, toName: a.toName || '',
                   byName: a.byName, at: a.at, state: a.state, said: a.said, doneAt: a.doneAt || 0 };

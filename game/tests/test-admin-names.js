@@ -94,7 +94,7 @@ if (admin && recipes && names && itemsLine && lookups) {
   yes('/give takes up to a hundred thousand, /spawn still forty',
       /var most = \(word === '\/give'\) \? 100000 : 40;/.test(src));
   yes('and both stay behind the playtester gate',
-      /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(!isPlaytester\(profileId\)\) \{/.test(src));
+      /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(g\.__thornswoodStaffPermissions \? !g\.__thornswoodStaffPermissions\.allows\(profileId,g\.__thornswoodStaffPermissions\.forCommand\(word,parts\),'playtester'\) : !isPlaytester\(profileId\)\) \{/.test(src));
 }
 
 console.log('');
