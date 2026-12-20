@@ -114,14 +114,28 @@ print('err' * 30000, file=sys.stderr)
     Fixture 'helper.py' "raise RuntimeError('not a harness')"
     Yes 'the runner exists' (Test-Path -LiteralPath $runner)
     if (-not (Test-Path -LiteralPath $runner)) { throw 'runner missing (expected RED before implementation)' }
-    $firstResult = Run
+    # The runner publishes both Python pipes to its host output. Keep its
+    # native stderr separate so a marker on the wrong pipe is not a pass.
+    $runnerErrorPath = Join-Path $scratch 'first-runner-stderr.txt'
+    $runnerStdout = & (Get-Process -Id $PID).Path -NoProfile -File $runner -Root $scratch -Python $Python -TimeoutSeconds 20 2> $runnerErrorPath | Out-String
+    $firstResult = $LASTEXITCODE
+    $runnerStderr = [string](Get-Content -LiteralPath $runnerErrorPath -Raw)
     $firstPassed = $firstResult -eq 0 -and (Test-Path (Join-Path $scratch 'last-ran'))
     Yes 'sorted real harnesses pass; helper is not selected; private environment is supplied' $firstPassed
-    if (-not $firstPassed) {
-        Write-Host "First fixture run exited $firstResult"
-        $output -split '\r?\n' | Where-Object { $_ -match '^(?:::error|Traceback|AssertionError|Bot harnesses:)' } | Write-Host
+    $pythonStdoutSeen = $runnerStdout -cmatch 'first: ✓'
+    $pythonStderrSeen = $runnerStdout -cmatch 'stderr detail'
+    Yes 'the Python stdout checkmark reaches the runner job output' $pythonStdoutSeen
+    Yes 'the Python stderr detail reaches the runner job output' $pythonStderrSeen
+    if (-not ($firstPassed -and $pythonStdoutSeen -and $pythonStderrSeen)) {
+        # Report only lengths, marker presence and the checkmark position's
+        # code units, not the large fixture lines or arbitrary error text.
+        Write-Host ('    runner exit {0}; PowerShell {1}; console code page {2}' -f $firstResult, $PSVersionTable.PSVersion, [Console]::OutputEncoding.CodePage)
+        foreach ($pipe in @(@{ Name = 'stdout'; Text = $runnerStdout }, @{ Name = 'stderr'; Text = $runnerStderr })) {
+            $prefix = [regex]::Match($pipe.Text, '(?m)^first: ([^\r\n]{0,8})')
+            $units = if ($prefix.Success) { ($prefix.Groups[1].Value.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' } else { 'no prefix' }
+            Write-Host ('    runner {0}: {1} chars; fixture stdout suffix {2}; fixture stderr marker {3}' -f $pipe.Name, $pipe.Text.Length, $units, ($pipe.Text -cmatch 'stderr detail'))
+        }
     }
-    Yes 'stdout and stderr details survive the runner into the job log' ($output -match 'first: ✓' -and $output -match 'stderr detail')
     # Two virtual environments of the same Python give two distinct
     # executables of one name. The same folder twice on PATH is found once
     # on Windows, so it never tested a choice (#8059). A .pth file in the
