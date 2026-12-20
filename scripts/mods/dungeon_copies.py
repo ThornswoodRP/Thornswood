@@ -15,8 +15,9 @@ live only once somebody goes in. The place as Skyrim has it is its lowest tier.
 
 WHAT IS COPIED. game/data/dungeon-tiers.json names each place, the rooms it
 has (cells, the first being where its door from outside leads) and the tiers it
-offers. A place's rooms are every interior cell joined to the first by doors,
-and the build stops when the table's list is not that (a room added or lost in
+offers. A place's rooms are every interior cell joined by doors to a room the
+table names, so a place whose rooms meet only through the outdoors is still one
+place (#9587), and the build stops when the table's list is not that (a room added or lost in
 the masters is a new measurement, not a silent change). Of every room the
 winning record among the five masters is copied: the cell, its placed things
 (REFR), its actors (ACHR) and its navmeshes (NAVM). A placed thing or navmesh
@@ -701,8 +702,11 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     for place in table['places']:
         if len(place['tiers']) < 2:
             continue
+        # A place may be rooms joined only through the outdoors (#9587:
+        # Labyrinthian, Robber's Gorge, Fort Dunstad): each room the table
+        # names brings every room its doors join, and the table names them all.
         cells = [fid_of(c) for c in place['cells']]
-        found = w.rooms(cells[0])
+        found = sorted(set().union(*(w.rooms(c) for c in cells)))
         if sorted(cells) != found:
             raise ValueError('%s has the rooms %s, and the table names %s'
                              % (place['name'], ', '.join('%x' % c for c in found),

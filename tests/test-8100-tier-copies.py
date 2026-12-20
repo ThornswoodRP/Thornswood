@@ -236,6 +236,21 @@ class TheCopies(unittest.TestCase):
         door = [d for fid, _, _, d, _ in self.by[0x5200000][1] if fid == 0x5200003][0]
         self.assertEqual(dict(fields(door))[b'EDID'], b'DoorABTier2\x00')
 
+    def test_rooms_joined_only_through_the_outdoors_are_one_place(self):
+        # #9587: Labyrinthian's rooms have no door between them. Each room the
+        # table names brings the rooms its doors join, and all are copied.
+        t = table(cells=('100:Skyrim.esm', '101:Skyrim.esm', '500:Skyrim.esm'))
+        t['places'] = t['places'][:1]
+        cells, _, _ = build(t)
+        self.assertEqual(sorted(c[0] for c, _ in cells),
+                         [0x5200000, 0x5200001, 0x5200002, 0x5204000, 0x5204001, 0x5204002])
+
+    def test_a_group_the_table_names_only_part_of_stops_it(self):
+        t = table(cells=('101:Skyrim.esm', '500:Skyrim.esm'))
+        t['places'] = t['places'][:1]
+        with self.assertRaisesRegex(ValueError, 'has the rooms 100, 101, 500'):
+            build(t)
+
     def test_rooms_the_table_does_not_name_stop_it(self):
         with self.assertRaises(ValueError):
             build(table(cells=('100:Skyrim.esm',)))
