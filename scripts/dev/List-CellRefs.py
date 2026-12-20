@@ -43,7 +43,9 @@ disabled, or leaves it to the game on each machine. A fire that does not
 burn for anybody is told apart this way, from the plugins and not from
 memory: off from the start, waiting on a parent, or kept by the server.
 <world> may be an interior cell's id instead (#9624), for a room a tester
-names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn.
+names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn. A
+locked reference prints "lock" (its level and key) and an owned one
+"owner" (#9508), so the chests a tester found shut can be named.
 A reference a later plugin deletes bare, with no base or place of its own,
 keeps the ones the plugin before gave it, and "placedBy" names that plugin,
 so a deleted fire is listed as deleted instead of missing.
@@ -164,8 +166,9 @@ def main():
 
 
 def ref_record(pl, p, size, flags):
-    """NAME, DATA's position, XSCL and XESP (parent, opposite) of one REFR or ACHR."""
-    base, pos, scale, parent, opposite = None, None, 1.0, None, False
+    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock) and
+    XOWN (owner) of one REFR or ACHR."""
+    base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -176,7 +179,14 @@ def ref_record(pl, p, size, flags):
         elif t == b'XESP' and len(b) >= 8:
             parent = pl.key(struct.unpack_from('<I', b)[0])
             opposite = bool(struct.unpack_from('<I', b, 4)[0] & 1)
-    return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite, by=pl.name)
+        elif t == b'XLOC' and len(b) >= 8:
+            # The lock's level (0 novice to 255 needs a key) and its key.
+            key = struct.unpack_from('<I', b, 4)[0]
+            lock = dict(level=b[0], key=pl.key(key) if key else None)
+        elif t == b'XOWN' and len(b) >= 4:
+            owner = pl.key(struct.unpack_from('<I', b)[0])
+    return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
+                lock=lock, owner=owner, by=pl.name)
 
 
 def walk_refs(plugins, keep):
@@ -218,6 +228,13 @@ def describe(world, k, r):
         out['disabled'] = True
     if r.get('placedBy'):
         out['placedBy'] = r['placedBy']
+    # A locked reference says how hard its lock is and which key opens it,
+    # and an owned one whose it is (#9508: chests a tester found locked).
+    if r.get('lock'):
+        out['lock'] = {'level': r['lock']['level'],
+                       'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
+    if r.get('owner'):
+        out['owner'] = world.desc(r['owner'])
     return out
 
 

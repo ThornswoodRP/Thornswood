@@ -207,5 +207,26 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
 
+    # C2 (#9508): a locked, owned chest says its lock and its owner.
+    chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
+                                      (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                      (b'XLOC', bytes([50, 0, 0, 0]) + struct.pack('<I', 0x52) + bytes(12)),
+                                      (b'XOWN', struct.pack('<I', 0x53))])
+    path = os.path.join(tmp, 'C.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([chest], []))
+    got = CR.walk_refs([WB.Plugin(path, 'C.esm')], lambda k, w, r: True).get(('c.esm', 0x101), {})
+    yes('C2 the chest has its lock level and key (%s)' % got.get('lock'),
+        got.get('lock') == {'level': 50, 'key': ('c.esm', 0x52)})
+    yes('C2 the chest has its owner (%s)' % (got.get('owner'),), got.get('owner') == ('c.esm', 0x53))
+
+    class FakeWorld:
+        bases = {}
+        def desc(self, k):
+            return '%x:%s' % (k[1], k[0])
+    out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
+    yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
+        out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
+
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
