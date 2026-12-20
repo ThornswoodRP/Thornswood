@@ -76,13 +76,13 @@ yes('and the tickets are looked at every hour', constant('TICKET_KEEP_EVERY') ==
 # each, or off the old ones a server not built again still has: TICKET_NAMES,
 # made here the way bot.py makes it, from bot.py's own TICKET_DESKS.
 DESKS = constant('TICKET_DESKS') or []
-yes('bot.py names the five ticket channels', [d for d, _k in DESKS] == [
-    'get-help', 'report-someone', 'apply-to-playtest', 'apply-for-a-seat', 'apply-for-staff'])
+yes('bot.py names the three remaining application desks', [d for d, _k in DESKS] == [
+    'apply-to-playtest', 'apply-for-a-seat', 'apply-for-staff'])
 OLD = ['tickets-and-applications', 'applications']
 LOGGED = []
 space = {'datetime': datetime, 'TICKET_KEEP_DAYS': DAYS,
          'TICKETS': OLD,
-         'TICKET_NAMES': [d for d, _k in DESKS] + [n for n in OLD if n not in dict(DESKS)],
+         'TICKET_NAMES': ['tickets'] + [d for d, _k in DESKS] + [n for n in OLD if n not in dict(DESKS)],
          'log': lambda *a: LOGGED.append(' '.join(str(x) for x in a))}
 for name in ('ticket_past_keeping', 'age_closed_tickets'):
     code = lift(name)
@@ -153,7 +153,7 @@ other_old = Thread(201, NOW - 400 * DAY)
 general = Channel('general-chat', [other_old])
 locked_out = Channel('applications', [Thread(301, NOW - 400 * DAY)], refuse=True)
 help_old = Thread(401, NOW - 400 * DAY)
-desk = Channel('get-help', [help_old])
+desk = Channel('apply-to-playtest', [help_old])
 guild = Guild([locked_out, general, tickets, desk])
 
 deleted, failed = asyncio.run(age(guild, BOT, NOW))
@@ -169,7 +169,7 @@ yes('a thread off a channel that is not a ticket channel is never touched',
 yes('Discord is asked for the private closed threads closed before the cut, all of them',
     tickets.asked == [{'private': True, 'joined': False, 'limit': None,
                        'before': NOW - DAYS * DAY}])
-yes('a ticket off a desk channel (#get-help) is aged the same way', help_old.deleted)
+yes('a ticket off a desk channel (#apply-to-playtest) is aged the same way', help_old.deleted)
 yes('the counts say what happened: three deleted, one refused, one list unread',
     (deleted, failed) == (3, 2))
 yes('each deletion is a line with its id and the day it closed',
@@ -244,12 +244,15 @@ book = LogChannel('Ticket-Log', fallback + [closed_line, young_line, staff_said,
 old_book = Message(601, NOW - 800 * DAY)
 legacy = LogChannel('tickets', [old_book])
 panel = Message(701, NOW - 800 * DAY)
-desk_named = LogChannel('get-help', [panel])
+desk_named = LogChannel('apply-to-playtest', [panel])
+unified_panel = Message(702, NOW - 800 * DAY)
+unified = LogChannel('tickets', [unified_panel])
+unified.category = type('Category', (), {'name': 'Tickets'})()
 chat_old = Message(801, NOW - 800 * DAY)
 chat = LogChannel('general-chat', [chat_old])
 unread = LogChannel('tickets', [Message(901, NOW - 800 * DAY)], refuse=True)
 LOGGED[:] = []
-got = asyncio.run(age_log(Guild([unread, chat, desk_named, book, legacy]), BOT, NOW))
+got = asyncio.run(age_log(Guild([unread, chat, desk_named, unified, book, legacy]), BOT, NOW))
 yes('a whole ticket the bot put in the log 366 days ago is deleted, every part of it',
     all(m.deleted for m in fallback))
 yes('a Closed line 400 days old is deleted', closed_line.deleted)
@@ -259,7 +262,7 @@ yes('a message whose time is missing, or has no time zone, is kept',
     not no_when.deleted and not naive_when.deleted)
 yes('the old #tickets log is aged too', old_book.deleted)
 yes('a channel tickets open off is never touched, even if TICKET_LOG named it',
-    not panel.deleted and not desk_named.asked)
+    not panel.deleted and not desk_named.asked and not unified_panel.deleted and not unified.asked)
 yes('nor a channel that is not a log', not chat_old.deleted and not chat.asked)
 yes('Discord is asked for every message posted before the cut',
     book.asked == [{'limit': None, 'before': NOW - DAYS * DAY}])

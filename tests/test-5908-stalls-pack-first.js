@@ -68,7 +68,8 @@ const GOLD = 0xF;
 const SWORD = 0x12eb7;
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };   // keeps the stall
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };       // buys
-const PEOPLE = [ALICE, BOB];
+const STEWARD = { a: 0xff000505, pid: 505, name: 'Steward' };
+const PEOPLE = [ALICE, BOB, STEWARD];
 
 // ------------------------------------------------------------ the engine
 function engine() {
@@ -135,6 +136,7 @@ function mpOf(e) {
       return changed;
     },
     writeFileWhole: function (file, text) {
+      if(e.refuseBook && path.basename(file)==='market-stalls.json'){e.refuseBook=false;throw Error('stall register save refused');}
       fs.writeFileSync(file + '.tmp', text);
       fs.renameSync(file + '.tmp', file);
     },
@@ -150,7 +152,7 @@ function folder() {
   temps.push(dir);
   fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
   fs.mkdirSync(path.join(dir, 'private'));
-  fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {} }));
+  fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: { 'steward:whiterun': { ['p:' + STEWARD.pid]: { pid: STEWARD.pid, name: STEWARD.name, at: clock.t } } } }));
   fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: {}, boards: {}, funds: {}, notices: {} }));
   return dir;
 }
@@ -170,7 +172,8 @@ function boot(dir, e) {
     guard: function (n, f) { return f; },
     setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
-    __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
+    __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: Number(pid) === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
+    __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name.toLowerCase() === String(name).toLowerCase()); return person && { actorId: person.a, pid: person.pid }; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodToProfile: function () { }
@@ -191,6 +194,7 @@ function boot(dir, e) {
     stall: function (p, args) {
       inDir(dir, function () { box.__thornswoodStalls.command(['/stall'].concat(args), p.a, p.pid, '/stall ' + args.join(' ')); });
     },
+    sales:function(p) { return box.__thornswoodStalls.salesOf(p.a); },
     tick: function () { inDir(dir, function () { ticks.forEach(function (f) { f(); }); }); }
   };
 }
@@ -208,8 +212,9 @@ function owedTo(dir, p) {
 }
 function claimed(dir, e) {
   const W = boot(dir, e);
+  W.stall(STEWARD, ['open', 'whiterun-1']);
+  W.stall(STEWARD, ['give', ALICE.name]);
   W.stall(ALICE, ['open', 'whiterun-1']);
-  W.stall(ALICE, ['claim']);
   return W;
 }
 // The item a page sends back is its word by plugin (#6245).
@@ -272,6 +277,7 @@ function gold(e, p) { return e.count(p, GOLD); }
   const s = stocked(dir, e);
   s.W.stall(BOB, ['buy', s.line, '1']);
   const reserved = onStall(dir) === 1 && gold(e, BOB) === 70 && e.count(BOB, SWORD) === 1 && gold(e, ALICE) === 100 && owedTo(dir, ALICE) === 0;
+  yes('4 an unsaved sale has no character sale record',s.W.sales(ALICE).sold===0);
   e.restart();
   const W2 = boot(dir, e);
   W2.tick();
@@ -281,6 +287,7 @@ function gold(e, p) { return e.count(p, GOLD); }
       gold(e, BOB) + ' gold ' + e.count(BOB, SWORD) + ' sword, Alice ' + gold(e, ALICE) + ' and ' + owedTo(dir, ALICE) + ' owed, stall ' + onStall(dir) + ')',
       gold(e, BOB) === 100 && e.count(BOB, SWORD) === 0 && gold(e, ALICE) === 100 && owedTo(dir, ALICE) === 0 && onStall(dir) === 2 &&
       book(dir).debits.length === 0);
+  yes('4 a refused purchase never appears in either character record',W2.sales(ALICE).sold===0&&W2.sales(BOB).sold===0);
 }
 {
   const dir = folder(), e = engine();
@@ -291,6 +298,7 @@ function gold(e, p) { return e.count(p, GOLD); }
   const W2 = boot(dir, e);
   W2.tick();
   const owedThen = owedTo(dir, ALICE);
+  yes('5 a saved buyer records the absent keeper sale once and never assigns it to the buyer',W2.sales(ALICE).sold===1&&W2.sales(ALICE).gold===30&&W2.sales(BOB).sold===0);
   // Her pack is paid on a tick and that write is not saved: a second restart keeps it owed, never paid twice.
   e.restart();
   const W3 = boot(dir, e);
@@ -305,6 +313,7 @@ function gold(e, p) { return e.count(p, GOLD); }
   yes('5 a sale: across a second restart before her pack is saved, the price reaches her once (Alice ' + gold(e, ALICE) + ', owed ' +
       owedTo(dir, ALICE) + ', stall ' + onStall(dir) + ')', gold(e, ALICE) === 130 && owedTo(dir, ALICE) === 0 && onStall(dir) === 1 &&
       book(dir).debits.length === 0);
+  yes('5 another restart and payment retry preserve a single durable sale record',W4.sales(ALICE).sold===1&&W4.sales(ALICE).gold===30);
 }
 {
   const dir = folder(), e = engine();
@@ -325,6 +334,34 @@ function gold(e, p) { return e.count(p, GOLD); }
       gold(e, ALICE) === 130 && owedTo(dir, ALICE) === 0 && gold(e, BOB) === 70 && e.count(BOB, SWORD) === 1 && onStall(dir) === 1);
   yes('6 a sale: each pack was written once, with a receipt, never a plain write',
       e.writes[BOB.a] === 1 && e.writes[ALICE.a] === aliceWrites + 1 && e.plain === 0);
+}
+
+// A refusal writing the joint receipt and recorded sale retains the pending
+// buyer receipt and previous count, then can finish exactly once on retry.
+{
+  const dir=folder(),e=engine(),s=stocked(dir,e);
+  s.W.stall(BOB,['buy',s.line,'1']);e.savePack(BOB.a);e.refuseBook=true;
+  s.W.tick();
+  yes('sale book refusal preserves the pending receipt and published count',book(dir).debits.length===1&&s.W.sales(ALICE).sold===0);
+  e.restart();const W2=boot(dir,e);W2.tick();W2.tick();
+  yes('restarting after book refusal counts the successful receipt exactly once',W2.sales(ALICE).sold===1&&W2.sales(ALICE).gold===30);
+}
+
+// Verify durable owner-specific records and reset while a successful sale is
+// awaiting the buyer receipt. A reset must remove counters even after the
+// stall has been let go, and must not let a later recovery recreate them.
+{
+  const dir=folder(),e=engine(),bookApi=require('../game/market-stalls');
+  const s=stocked(dir,e);s.W.stall(BOB,['buy',s.line,'1']);e.savePack(BOB.a);
+  const pending=book(dir);
+  bookApi.recordSale(pending,{actor:BOB.a,profile:BOB.pid},2,17);
+  bookApi.recordSale(pending,{actor:ALICE.a,profile:ALICE.pid},3,12);
+  const released=bookApi.release(pending,{actor:id=>id===ALICE.a,profile:()=>false});
+  yes('7 a character reset clears its own record and retires its pending sale record',released.sales===2);
+  yes('7 another character record survives and a different actor with the same profile has no access',bookApi.salesOf(pending,{actor:BOB.a,profile:BOB.pid}).sold===2&&bookApi.salesOf(pending,{actor:ALICE.a+1,profile:ALICE.pid}).sold===0);
+  fs.writeFileSync(path.join(dir,'private','market-stalls.json'),bookApi.saveRegister(pending));
+  e.restart();const W2=boot(dir,e);W2.tick();
+  yes('7 saved sale acknowledgement after reset does not recreate deleted private records',W2.sales(ALICE).sold===0&&W2.sales(BOB).sold===2);
 }
 
 done();

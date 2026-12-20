@@ -48,6 +48,8 @@ function table(name) {
 }
 const BUILDING_BY_DOOR = table('BUILDING_BY_DOOR');
 const BUILDING_NAME = table('BUILDING_NAME');
+// The code a newer site's labels carry after its name (#8931).
+const BUILDING_CODE = table('BUILDING_CODE');
 const WAY_OUT = table('WAY_OUT');
 yes('U0 the door table, the names and the ways out are in the gamemode',
     !!BUILDING_BY_DOOR && !!BUILDING_NAME && !!WAY_OUT);
@@ -194,7 +196,7 @@ function boot() {
   const box = {
     console: { log: function () { } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, BUILDING_CODE: BUILDING_CODE, WAY_OUT: WAY_OUT,
     BENCH_BY_BASE: { [FORGE_BASE]: '88105:Skyrim.esm' },
     idOf: idOf, takeItem: takeItem, addItem: addItem,
     unfitToMake: function () { return ''; },

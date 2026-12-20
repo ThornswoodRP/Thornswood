@@ -133,24 +133,52 @@
       subject names what the controls are for: a trade, a trader's session,
       a journal page. When it changes, nothing typed for the last one may
       show for this one, so the markup goes in whole as new controls.
+
+      A PAGE THAT BUILDS ITS NODES (16 Dec 2026, Patrick: every menu redrawn
+      only where it changed). html may be a node instead of markup: a
+      detached element the page built its next draw into, with its handlers
+      set as properties (onclick, oninput and the rest). Its children are
+      laid over the host's the same way, and each node kept takes the new
+      node's handlers, so a press does what the latest draw says. A button
+      is only kept for a button with the same words, so the one the
+      keyboard is on never comes to mean something else. A box nobody has
+      typed in since the last draw takes the new draw's value; one somebody
+      has, keeps theirs. What it gives back finds, for a node the page made
+      for this draw, the node now on the page, for a page that holds on to
+      some of them to change later.
     */
     patch: function (host, html, subject) {
-      if (!host) return;
+      if (!host) return function (node) { return node; };
       var active = document.activeElement;
       var had = !!active && active !== host && host.contains(active);
       var about = subject == null ? '' : String(subject);
+      var built = !!html && typeof html === 'object' && html.nodeType === 1;
+      var kept = [];
       if (host.thornswoodSubject !== about) {
         host.thornswoodSubject = about;
-        host.innerHTML = html;
+        if (built) {
+          host.textContent = '';
+          Array.prototype.slice.call(html.childNodes).forEach(function (n) { host.appendChild(n); });
+        } else {
+          host.innerHTML = html;
+        }
       } else {
-        var model = document.createElement(host.tagName || 'div');
-        model.innerHTML = html;
-        patchChildren(host, model);
+        var model = html;
+        if (!built) {
+          model = document.createElement(host.tagName || 'div');
+          model.innerHTML = html;
+        }
+        patchChildren(host, model, built ? kept : null);
       }
-      if (!had || host.contains(active)) return;
-      var dialog = host.closest('[role="dialog"]');
-      var now = document.activeElement;
-      if (dialog && (!now || now === active || now === document.body || !now.parentNode)) focusDialog(dialog);
+      if (had && !host.contains(active)) {
+        var dialog = host.closest('[role="dialog"]');
+        var now = document.activeElement;
+        if (dialog && (!now || now === active || now === document.body || !now.parentNode)) focusDialog(dialog);
+      }
+      return function (node) {
+        for (var i = 0; i < kept.length; i += 2) if (kept[i] === node) return kept[i + 1];
+        return node;
+      };
     }
   };
 
@@ -188,8 +216,35 @@
     var old = was.getAttributeNames();
     for (i = 0; i < old.length; i++) if (!next.hasAttribute(old[i])) was.removeAttribute(old[i]);
   }
-  function patchChildren(host, model) {
-    var keyed = {}, keep = [], i, node;
+  // The handlers a built node carries as properties, handed to the node kept in its place.
+  var HANDLERS = ['onclick', 'ondblclick', 'oncontextmenu', 'onmousedown', 'onmouseup', 'onmouseenter', 'onmouseleave',
+    'onmouseover', 'onmouseout', 'onwheel', 'onkeydown', 'onkeyup', 'onkeypress', 'oninput', 'onchange', 'onfocus',
+    'onblur', 'onsubmit', 'onpointerdown', 'onpointerup', 'ondragstart', 'ondragover', 'ondrop', 'onscroll'];
+  function takeOver(was, next) {
+    if (typeof next.className === 'string' && was.className !== next.className) was.className = next.className;
+    for (var i = 0; i < HANDLERS.length; i++) {
+      var h = HANDLERS[i];
+      if (was[h] || next[h]) was[h] = next[h] || null;
+    }
+    if (was.tagName === 'INPUT' || was.tagName === 'TEXTAREA' || was.tagName === 'SELECT') {
+      // What the last draw put in, so a box somebody typed in since keeps their words.
+      var untouched = was.thornswoodDrawn === undefined || was.value === was.thornswoodDrawn;
+      if (was !== document.activeElement && untouched && was.value !== next.value) was.value = next.value;
+      if (was.type === 'checkbox' || was.type === 'radio') { if (was !== document.activeElement) was.checked = next.checked; }
+      was.thornswoodDrawn = was.value;
+    }
+  }
+  function sameWords(was, next) {
+    return was.tagName !== 'BUTTON' || (was.textContent || '') === (next.textContent || '');
+  }
+  // The nodes kept at one level, for a quick "is it kept": a Set where the page has one.
+  function keptList() {
+    if (typeof Set === 'function') { var set = new Set(); return { add: function (n) { set.add(n); }, has: function (n) { return set.has(n); } }; }
+    var list = [];
+    return { add: function (n) { list.push(n); }, has: function (n) { return list.indexOf(n) !== -1; } };
+  }
+  function patchChildren(host, model, kept) {
+    var keyed = {}, keep = keptList(), i, node;
     var kids = Array.prototype.slice.call(host.childNodes);
     for (i = 0; i < kids.length; i++) { var k = keyOf(kids[i]); if (k && !keyed[k]) keyed[k] = kids[i]; }
     var cursor = host.firstChild;
@@ -197,26 +252,30 @@
     for (i = 0; i < wanted.length; i++) {
       var next = wanted[i], key = keyOf(next), match = null;
       if (key) {
-        if (keyed[key] && alike(keyed[key], next)) match = keyed[key];
+        if (keyed[key] && alike(keyed[key], next) && (!kept || sameWords(keyed[key], next))) match = keyed[key];
         delete keyed[key];
       } else {
         for (node = cursor; node; node = node.nextSibling) {
-          if (!keyOf(node) && keep.indexOf(node) === -1 && alike(node, next)) { match = node; break; }
+          if (!keyOf(node) && !keep.has(node) && alike(node, next) && (!kept || sameWords(node, next))) { match = node; break; }
         }
       }
       if (match) {
         if (match === cursor) cursor = cursor.nextSibling;
         else host.insertBefore(match, cursor);
-        if (match.nodeType === 1) { patchAttributes(match, next); patchChildren(match, next); }
+        if (match.nodeType === 1) {
+          patchAttributes(match, next);
+          if (kept) { takeOver(match, next); kept.push(next, match); }
+          patchChildren(match, next, kept);
+        }
         else if (match.nodeValue !== next.nodeValue) match.nodeValue = next.nodeValue;
-        keep.push(match);
+        keep.add(match);
       } else {
         host.insertBefore(next, cursor);
-        keep.push(next);
+        keep.add(next);
       }
     }
     kids = Array.prototype.slice.call(host.childNodes);
-    for (i = 0; i < kids.length; i++) if (keep.indexOf(kids[i]) === -1) host.removeChild(kids[i]);
+    for (i = 0; i < kids.length; i++) if (!keep.has(kids[i])) host.removeChild(kids[i]);
   }
 
   var sp = (window.skyrimPlatform = window.skyrimPlatform || {});
@@ -240,6 +299,14 @@
   // The chat reads this global directly in getList. It has to exist before the
   // first render, not merely before the first message.
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
+  var allChatMessages = window.chatMessages.slice();
+  var currentChatTab = 'all';
+  var chatTabs = [['all','All'],['plain','Local'],['party','Party'],['faction','Faction'],['business','Business'],['staff','Staff']];
+  function visibleChatMessages() {
+    return allChatMessages.filter(function (m) {
+      return currentChatTab === 'all' || currentChatTab === m.category;
+    });
+  }
 
   // --------------------------------------------------------------- skymp ---
   // No window.skymp is made here, on purpose (#4768). The front calls it in
@@ -466,6 +533,7 @@
       return false;
     }
     window.thornswoodTyping = true;
+    drawChatTabs();
     openedAt = Date.now();
     lastKey = Date.now();
     unfade();
@@ -497,6 +565,7 @@
       }
     } catch (e) { }
     if (was) {
+      drawChatTabs();
       tell('typing-off');
       // Back on the newest line for whoever glances at the chat next.
       if (back) toNewest();
@@ -759,6 +828,11 @@
   css.textContent = [
     HIDE.join(',') + '{display:none !important}',
 
+    '#tw-chat-tabs{display:flex;gap:4px;position:absolute;top:-24px;left:8px;z-index:1}',
+    '#tw-chat-tabs button{border:1px solid #7c694a;background:rgba(12,10,8,.88);color:#d9cfb4;font:13px Georgia,serif;padding:3px 7px}',
+    '#tw-chat-tabs button[aria-selected=true]{color:#f6e9c8;border-color:#d8bd7e}',
+    '#tw-chat-tabs[hidden]{display:none!important}',
+
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
     // faded chat costs the compositor nothing. See fadeLater.
@@ -871,6 +945,41 @@
   var shown = false;
   var tries = 0;
 
+  // Tabs filter the retained history; sending still uses the existing
+  // explicit slash commands and never silently changes the destination.
+  function drawChatTabs() {
+    if (!document.querySelector) return;
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var tabs = document.getElementById('tw-chat-tabs');
+    if (!tabs || tabs.parentNode !== host) {
+      tabs = document.createElement('div');
+      tabs.id = 'tw-chat-tabs';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', 'Chat history');
+      chatTabs.forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('data-chat-tab', entry[0]);
+        button.textContent = entry[1];
+        button.onclick = function () {
+          currentChatTab = entry[0];
+          window.chatMessages = visibleChatMessages();
+          markBack(false);
+          draw();
+          if (window.thornswoodTyping && input()) input().focus();
+        };
+        tabs.appendChild(button);
+      });
+      host.appendChild(tabs);
+    }
+    tabs.hidden = !window.thornswoodTyping;
+    Array.prototype.forEach.call(tabs.children || [], function (button) {
+      button.setAttribute('aria-selected', String(button.getAttribute('data-chat-tab') === currentChatTab));
+    });
+  }
+
   function draw() {
     var w = widgets();
     if (!w) return false;
@@ -880,7 +989,8 @@
     setTimeout(function () {
       hideNonRp();
       keepSheet();
-      if (!window.thornswoodTyping) blurInput();
+      if (window.thornswoodTyping) drawChatTabs();
+      else blurInput();
     }, 0);
     return true;
   }
@@ -956,15 +1066,16 @@
       // Read back from the newest line, the view stays on what is being
       // read: the height of the lines that drop off the top comes off it.
       var list = back ? chatList() : null;
-      var drop = window.chatMessages.length + 1 - LINES_KEPT;
+      var drop = allChatMessages.length >= LINES_KEPT &&
+        (currentChatTab === 'all' || currentChatTab === allChatMessages[0].category) ? 1 : 0;
       var up = list && drop > 0 ? dropHeight(list, drop) : 0;
-      window.chatMessages.push({
+      allChatMessages.push({
         category: category || 'plain',
         opacity: 1,
         text: text
       });
-      while (window.chatMessages.length > LINES_KEPT) window.chatMessages.shift();
-
+      while (allChatMessages.length > LINES_KEPT) allChatMessages.shift();
+      window.chatMessages = visibleChatMessages();
       draw();
       if (list) {
         list.scrollTop = Math.max(0, list.scrollTop - up);
@@ -981,7 +1092,9 @@
     },
 
     clear: function () {
-      window.chatMessages.length = 0;
+      allChatMessages.length = 0;
+      currentChatTab = 'all';
+      window.chatMessages = [];
       draw();
       markBack(false);
     },
