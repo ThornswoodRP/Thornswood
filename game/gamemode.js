@@ -83994,6 +83994,19 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     return pending;
   }
+  function staffLedgerView(reference) {
+    assertOwner();
+    const identity=references.get(reference);
+    if(!identity||!identity.active)return null;
+    const state=ledger.entries[reference];if(!state)return {reference,purse:null,revision:null,pending:false,stock:[]};
+    const stock=state.stock.map(row=>{
+      let desc='';try{desc=String(api.getDescFromId(row.baseId)||'');}catch(error){}
+      const entry=row.entry||{};
+      return {desc,name:String(row.name||entry.name||desc||'Goods').slice(0,100),count:row.count,
+        named:typeof entry.name==='string'&&entry.name!==row.name,ageUnknown:row.ageUnknown===true};
+    });
+    return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -84134,7 +84147,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END
@@ -90128,7 +90141,7 @@ function questItemBlocked(baseId) {
     });
     return {rows:Array.from(groups.values()),runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
-  function describe(pid,tab,said){
+  function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
     if(!r.allowed)return r;
     if(tab==='announcements'){r.history=announceHistory();r.scheduled=announceView(pid);}
@@ -90138,13 +90151,19 @@ function questItemBlocked(baseId) {
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
       r.merchants=merchantRows();
+      var ledger=g.__thornswoodNpcMerchants;
+      if(select&&ledger&&ledger.staffLedgerView){
+        var details=ledger.staffLedgerView(select);if(details){var from=Math.max(0,Math.min(Number.isSafeInteger(offset)?offset:0,Math.max(0,details.stock.length-1)));
+          r.merchant={reference:details.reference,purse:details.purse,revision:details.revision,pending:details.pending,total:details.stock.length,offset:from,stock:details.stock.slice(from,from+100)};}
+      }
+
     }
     if(tab==='spawns')r.spawns=spawnRows();
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
   }
-  function show(actor,pid,tab,said){
-    try{mp.set(actor,VIEW,describe(pid,tab,said));}catch(error){log('Staff world view failed: '+error);}
+  function show(actor,pid,tab,said,select,offset){
+    try{mp.set(actor,VIEW,describe(pid,tab,said,select,offset));}catch(error){log('Staff world view failed: '+error);}
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
@@ -90157,6 +90176,7 @@ function questItemBlocked(baseId) {
     viewers[actor]={pid:pid,tab:tab,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):''};
     try{
       if(action==='view'){show(actor,pid,tab);return;}
+      if(tab==='economy'&&action==='merchant'){var selected=JSON.parse(parts.slice(3).join(' '));if(!Array.isArray(selected)||selected.length!==2||typeof selected[0]!=='string'||selected[0].length>160)return;show(actor,pid,tab,'',selected[0],selected[1]);return;}
       if(tab==='announcements'&&action==='send'){
         var text=parts.slice(3).join(' ').trim();
         if(!text||text.length>300||/[\u0000-\u001f\u007f]/.test(text)){said='Enter an announcement up to 300 characters.';}

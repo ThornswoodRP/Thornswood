@@ -2752,7 +2752,16 @@
     }else if(kind==='economy'){
       var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
       function renderEconomy(){rows.textContent='';var q=worldFilter.toLowerCase();if(worldGroup==='merchants'){
-        rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){field(row.name+' · '+(row.hold||row.cell)+' · '+row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',rows);});
+        rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){
+          var entry=el('div','card');rows.appendChild(entry);entry.appendChild(el('div','name',row.name+' · '+(row.hold||row.cell)));field(row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',entry);
+          var details=d.merchant&&d.merchant.reference===row.reference?d.merchant:null;
+          var inspect=el('button','tsbtn',details?'Refresh ledger':'Inspect stock');inspect.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details?details.offset:0]));};entry.appendChild(inspect);
+          if(details){field('Revision',details.revision===null?'Unavailable':String(details.revision),entry);field('Settlement',details.pending?'Pending':'No pending transfer',entry);field('Stock entries',String(details.total),entry);
+            (details.stock||[]).forEach(function(item){field(item.name+(item.desc?' · '+item.desc:'')+(item.ageUnknown?' · Age unavailable':''),String(item.count),entry);});
+            if(details.offset>0){var prev=el('button','tsbtn','Previous');prev.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,Math.max(0,details.offset-100)]));};entry.appendChild(prev);}
+            if(details.offset+100<details.total){var next=el('button','tsbtn','More');next.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details.offset+100]));};entry.appendChild(next);}
+          }
+        });
       }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
       ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
     }else if(kind==='npcs'){
