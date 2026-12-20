@@ -311,7 +311,8 @@ function Get-EnginePinValue($Object, [string]$Name) {
 # What engine-pin.yml does on this tick, from GitHub's answers through $Get
 # and the commit main pins ($Pin). One of:
 #   pinned     main pins the fork's head: nothing to do
-#   aside      another open pull request moves engine/skymp: it goes first
+#   aside      another open pull request moves engine/skymp past main's pin,
+#              or off its line: it goes first
 #   ready      engine-pin/next already pins the head and is not behind main
 #              (Pr says whether a pull request is open from it)
 #   building   the fork is still building the head, and no earlier head
@@ -399,7 +400,22 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
         $ref = [string](Get-EnginePinValue (Get-EnginePinValue $p 'head') 'ref')
         if ($ref -eq $EnginePinBranch) { $ours = $p; continue }
         $files = @(& $Get ("repos/{0}/pulls/{1}/files?per_page=100" -f $EnginePinThornswood, $p.number) | ForEach-Object { $_ })
-        if (@($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }).Count) {
+        $moves = @($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }) | Select-Object -First 1
+        if (-not $moves) { continue }
+        # The files list compares the pull request with the main it was made
+        # on, so a pull request that pinned a fork commit main has pinned
+        # since still lists engine/skymp. It no longer moves anything, and
+        # standing aside for it held every pin back for as long as it stayed
+        # open: on 20 Dec 2026 draft #9355 pinned 340b7e4d, main pinned the
+        # same commit at 5:37 PM UTC, and every look after said aside while
+        # the fork's fixes merged behind it. Its entry's sha is the commit the
+        # pull request pins; it goes first only when that is not main's pin
+        # and not behind it.
+        $to = ([string](Get-EnginePinValue $moves 'sha')).ToLowerInvariant()
+        $how = ''
+        if ($to -eq $Pin) { $how = 'identical' }
+        elseif ($to -match '^[0-9a-f]{40}$') { $how = [string](Get-EnginePinValue (& $Get ("repos/{0}/compare/{1}...{2}" -f $fork, $Pin, $to)) 'status') }
+        if ($how -ne 'identical' -and $how -ne 'behind') {
             $r.Pr = [int]$p.number
             return (Done 'aside' ("pull request #{0} ({1}) moves engine/skymp, so it goes first and this waits until it is merged or closed" -f $p.number, $p.html_url))
         }
