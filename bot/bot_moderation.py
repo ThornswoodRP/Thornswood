@@ -65,6 +65,7 @@ _MOD_DID = {
     'message': 'sent a message to %s',
     'announce': 'announced to everybody in the world',
     'season': 'changed the seasonal calendar',
+    'worldnpcrules': 'changed a World NPC rule',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.

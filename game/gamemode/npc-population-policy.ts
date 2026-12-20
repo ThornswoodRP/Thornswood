@@ -86,7 +86,7 @@ function worldNpcKind(row) {
       typeof row[12]!=='string' || !/^[a-z0-9-]{1,64}$/.test(row[12]))return null;
   return row[6]+':'+row[12];
 }
-function worldNpcRulesStore(api,settings,fs,path,log) {
+function createWorldNpcRulesStore(api,settings,fs,path,log) {
   const file=path.join(settings.privDir||'private','world-npc-rules.json');
   return {
     read(){try{return JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}
@@ -102,7 +102,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     throw new Error('NPC population catalogue does not match the installed load order');
   const allowed=new Map(),byBase=new Map(),configured=new Map(),counts=new Map();
   const kinds=new Map(),kindCounts=new Map(),appliedRules=new Map();
-  const ruleStore=options&&options.staffRules;
+  const ruleStore=options&&(options.staffRules||(options.staffSettings&&createWorldNpcRulesStore(api,options.staffSettings,require('fs'),require('path'),options.log)));
   let rules={version:1,revision:0,rows:{}},rulesBroken=false;
   const cleanValue=value=>{
     const whole=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
@@ -378,12 +378,12 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(api.setNpcDifficultyTier)call('setNpcDifficultyTier',id,value&&value.tier!==null?value.tier:rule.row[8]||0);
     if(api.setNpcCombatStats)call('setNpcCombatStats',id,value&&(value.healthMultiplier!==null||value.damageMultiplier!==null)?JSON.stringify({
       healthMultiplier:value.healthMultiplier===null?1:value.healthMultiplier,damageMultiplier:value.damageMultiplier===null?1:value.damageMultiplier}):null);
-    appliedRules.set(id,rules.revision);
+    appliedRules.set(id,value||null);
   }
   function worldNpcState(id,state,owner){
     return whileCurrent(owner,state,call=>{
       const entry=configured.get(id);if(!entry||!kindOf(entry.rule))return state;
-      if(state.isServerControlled===true&&appliedRules.get(id)!==rules.revision)applyWorldRules(id,entry.rule,call);
+      if(state.isServerControlled===true&&appliedRules.get(id)!==overrideOf(entry.rule))applyWorldRules(id,entry.rule,call);
       const value=overrideOf(entry.rule);
       if(value&&value.aggression!==null){state.aggression=value.aggression;if(state.aggression===0)state.aggroRadius=[0,0,0];}
       return state;
@@ -404,7 +404,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return whileCurrent(owner,undefined,(call,current)=>{
       if(!committed || closed) return;
       const entry=configured.get(id);
-      if(entry&&kindOf(entry.rule)&&api.getNpcAIState&&call('getNpcAIState',id).isServerControlled===true)applyWorldRules(id,entry.rule,call);
+      if(entry&&kindOf(entry.rule)&&api.getNpcAIState&&call('getNpcAIState',id)?.isServerControlled===true)applyWorldRules(id,entry.rule,call);
       if(entry&&merchants)merchants.prepare(id,current);
     });
   }

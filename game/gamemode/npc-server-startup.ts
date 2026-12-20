@@ -125,7 +125,7 @@ try {
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null,log,
-      staffRules:worldNpcRulesStore(mp,cfgNpc,require('fs'),require('path'),log)});
+      staffSettings:cfgNpc});
     current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
