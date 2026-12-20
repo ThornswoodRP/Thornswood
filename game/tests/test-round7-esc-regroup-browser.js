@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills','party','journal','help','settings','menu'].map(name => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + name + '.js')));
+const scripts = ['skills','party','journal','help','settings','dungeons','menu'].map(name => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + name + '.js')));
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (function (sources) {
@@ -22,6 +22,24 @@ const expression = C.readText + ';(' + (function (sources) {
     b.click();
   }
   var root = document.getElementById('ts-menu');
+  yes('ordinary character cannot see staff dungeons',!menu.availableTabs().some(t=>t.key==='staff-dungeons'));
+  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},dungeonStaff:true});
+  yes('server-authorized dungeon staff sees grouped tab',menu.availableTabs().some(t=>t.key==='staff-dungeons'&&t.group==='Staff'));
+  menu.openTab('staff-dungeons');
+  yes('one overlay mounts the existing dungeon editor and queries the server',!!root.querySelector('#ts-dungeons.esc-embedded')&&lines.includes('/dungeons esc'));
+  var dt={embedded:true,open:true,staff:true,admin:true,at:2,total:1,search:'',rows:[{id:'one',name:'Old hall',tier:1,points:2,chests:1,status:'cooldown',total:2,defeated:2,cooldownEndsAt:Date.now()+60000}],detail:{id:'one',revision:2,name:'Old hall',tier:1,may:true,enabled:true,verified:true,offeredTiers:[1],points:[],chests:[],monsters:[],settings:{tier:1},progress:{status:'cooldown',total:2,defeated:2,cooldownEndsAt:Date.now()+60000}},settings:[{key:'tier',label:'Tier',min:1,max:5,integer:true}]};
+  window.thornswoodDungeons.setData(dt);
+  yes('embedded detail has measured progress and cooldown and actual settings',root.querySelector('#ts-dungeons').textContent.includes('2 of 2 enemies down')&&root.querySelector('[data-dungeon-end]').textContent.includes('Opens again in')&&!!root.querySelector('[name=set-tier]'));
+  root.querySelector('[name=set-tier]').value='2';root.querySelector('#ts-dungeons [data-do=set]').click();
+  yes('staff saves using existing revision-aware settings command',lines.some(line=>line.startsWith('/dungeons set one 2 tier=2')));
+  menu.openTab('identity');
+  yes('leaving dungeon tab sends close and never claims a second overlay',!root.querySelector('#ts-dungeons')&&lines.includes('/dungeons escclose')&&!messages.some(m=>m[1]==='dungeons:opened'));
+  window.thornswoodDungeons.setData(dt);
+  yes('late embedded response never opens a standalone menu',!window.thornswoodDungeons.isOpen());
+  menu.openTab('staff-dungeons');window.thornswoodDungeons.setData({embedded:true,open:false,revoked:true});
+  yes('live server revocation immediately removes staff tab',!menu.availableTabs().some(t=>t.key==='staff-dungeons')&&!root.querySelector('#ts-dungeons'));
+  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41}});
+  yes('dungeon role removal removes the tab',!menu.availableTabs().some(t=>t.key==='staff-dungeons'));
   var worldCharacter={creating:false,identity:{name:'Ada',profile:41},staffWorld:true,staffWorldRules:true};menu.setCharacter(worldCharacter);
   yes('authenticated world panels are grouped in Staff',menu.availableTabs().filter(t=>['staff-time','staff-economy','staff-spawns','staff-announcements'].includes(t.key)).length===4);
   menu.openTab('staff-announcements');menu.setStaffWorld({profile:41,tab:'announcements',server:'dev',allowed:true,history:[{at:Date.now(),by:'Staff',text:'Previous news'}]});

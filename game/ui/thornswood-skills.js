@@ -511,7 +511,7 @@
   }
 
   var RANK_NAMES = { novice: 'Novice', advanced: 'Advanced', expert: 'Expert', master: 'Master' };
-  var CAP = 5;             // points that fill a skill; the server's LIMITS.skillCap, mirrored for the pips
+  function skillCap() {var cap=mine&&Number(mine.skillCap);return Number.isSafeInteger(cap)&&cap>=1&&cap<=15?cap:5;}
 
   /*
     THE PROFESSION GUIDES (#3165). What each profession makes, where its
@@ -1555,7 +1555,7 @@
     var n = Number(got[key]);
     if (!isFinite(n) || n <= 0) return 0;
     var have = Number((mine.tree || {})[key]) || 0;
-    return Math.min(Math.floor(n), have, CAP);
+    return Math.min(Math.floor(n), have);
   }
   /*
     WHAT A PICK WILL PLACE, BEFORE IT IS SENT (#7168). While creating, a class
@@ -1581,7 +1581,7 @@
         if (!Object.prototype.hasOwnProperty.call(pts, skill)) continue;
         var n = Math.floor(Number(pts[skill]) || 0);
         var was = (Number(tree[skill]) || 0) + (out[skill] || 0);
-        var room = Math.min(n, CAP - was);
+        var room = Math.min(n, skillCap() - was);
         if (room > 0) out[skill] = (out[skill] || 0) + room;
       }
     }
@@ -3493,14 +3493,16 @@
         var coming = pending[s.key] || 0;
         var have = (Number(tree[s.key]) || 0) + coming;
         var given = placedAt(s.key) + coming;
-        var full = have >= CAP;
+        var full = have >= skillCap();
         var row = el('div', 'skill' + (idx === rowAt ? ' at' : '') + (full ? ' full' : (have ? ' some' : '')));
         row.appendChild(el('div', 'sn', s.name));
+        var changes=mine&&mine.pointEffects&&mine.pointEffects[s.key];
+        if(changes)row.appendChild(el('div','sd',Object.keys(changes).map(function(k){return (changes[k]>=0?'+':'')+changes[k]+' '+k.replace(/([a-z])([A-Z])/g,'$1 $2');}).join(' · ')+' per point'));
         // The placed pips first and in green, which in this panel is what is
         // already yours; the ones over them are what was spent and keep the
         // colour the row has always given them.
         var pips = el('div', 'pips');
-        for (var i = 0; i < CAP; i++) {
+        for (var i = 0; i < Math.max(skillCap(),have); i++) {
           pips.appendChild(el('span', 'pip' + (i < have ? ' lit' : '') + (i < given ? ' given' : '')));
         }
         row.appendChild(pips);

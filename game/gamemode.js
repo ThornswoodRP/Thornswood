@@ -18347,6 +18347,12 @@ log('gamemode loaded:',
       person wants, which is what Patrick asked for on 20 September.
     */
     treePointsPerRank: 1,
+    treePointsAtMaster: 1,
+    treeCreationPoints: 5,
+    treeFreeClassChanges: 1,
+    treeFreeProfessionChanges: 1,
+    treeFirstPaidChange: 5,
+    treeLaterChangeIncrease: 5,
 
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
@@ -18781,10 +18787,13 @@ log('gamemode loaded:',
     return UNLOCKS[id].available;
   }
 
+  function creationGrant(s) {
+    return s.creationPointsGranted ? (Number.isSafeInteger(s.creationGrant) && s.creationGrant >= 0 ? s.creationGrant : 5) : 0;
+  }
   function pointOrigins(state) {
     var s=state||fresh(), total=Number(s.points)||0;
     var left=Number.isSafeInteger(s.creationLeft)?Math.max(0,Math.min(total,s.creationLeft)):0;
-    return {creation:s.creationPointsGranted?5:0,creationLeft:left,rankLeft:Math.max(0,total-left),
+    return {creation:creationGrant(s),creationLeft:left,rankLeft:Math.max(0,total-left),
       ranks:Number.isSafeInteger(s.rankPointsEarned)?s.rankPointsEarned:null};
   }
   function spendPool(s,cost,account) {
@@ -18801,14 +18810,14 @@ log('gamemode loaded:',
     var s=state||fresh();
     return Object.keys(UNLOCKS).map(function(id){
       var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
-      var available=unlockAvailable(s,id);
+      var available=unlockAvailable(s,id) && !u.staffDisabled;
       return {id:id,name:u.name,cost:u.cost,owned:owned,available:available,needs:u.needs||'',
-        reason:available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+        reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
     });
   }
   function buyUnlock(state,id) {
     var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
-    if (!u||!unlockAvailable(s,id)) return no(u?u.reason:'no such unlock');
+    if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
     if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
     if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
     if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
@@ -19120,7 +19129,11 @@ log('gamemode loaded:',
     var count = state && state.choiceChanges && state.choiceChanges[kind];
     return Number.isSafeInteger(count) && count >= 0 ? count : 0;
   }
-  function changeCost(state, kind) { return Math.min(1000000, changeCount(state,kind) * 5); }
+  function changeCost(state, kind) {
+    var free = kind === 'class' ? TUNING.treeFreeClassChanges : TUNING.treeFreeProfessionChanges;
+    var paid = changeCount(state,kind) - free;
+    return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
@@ -19404,8 +19417,9 @@ log('gamemode loaded:',
       game hands one out. One path in and one path out: everything that raises
       a rank comes through here, so nothing can raise one quietly.
     */
-    s.points = (s.points || 0) + TUNING.treePointsPerRank;
-    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += TUNING.treePointsPerRank;
+    var awarded = next === 'master' ? TUNING.treePointsAtMaster : TUNING.treePointsPerRank;
+    s.points = (s.points || 0) + awarded;
+    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += awarded;
 
     if (s.prof === 'mage' && mine && next === 'master') {
       s.spells.points += LIMITS.mageMasterSpells;
@@ -19623,8 +19637,9 @@ log('gamemode loaded:',
     if (state.creationPointsGranted) return state;
     var s = clone(state);
     s.creationPointsGranted = true;
-    s.creationLeft = 5;
-    s.points = (Number(s.points) || 0) + 5;
+    s.creationGrant = TUNING.treeCreationPoints;
+    s.creationLeft = s.creationGrant;
+    s.points = (Number(s.points) || 0) + s.creationGrant;
     return s;
   }
 
@@ -20298,7 +20313,7 @@ log('gamemode loaded:',
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
-    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock,
+    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -42087,9 +42102,10 @@ module.exports = {
     if (own(picking, pid) && isContainer(refrId)) {
       var pick = picking[pid];
       delete picking[pid];
+      if(focus[pid]&&focus[pid].embedded&&!isDungeonStaff(pid))return '';
       try { claimChest(pid, actorId, pick, refrId); tell(pid, 'That chest pays when the dungeon is cleared. Walk the dungeon again before turning it on.'); }
       catch (e) { tell(pid, String(e && e.message || e)); }
-      showTo(actorId, pid, '', true);
+      if(!focus[pid]||!focus[pid].embedded||focus[pid].open)showTo(actorId,pid,'',true);
       return 'held';
     }
     var desc = descOf(refrId);
@@ -42168,8 +42184,9 @@ module.exports = {
   g.__thornswoodDungeonFocus = focus;
   function row(d) {
     var run = engine.runs.get(d.id);
+    var required=d.slots.filter(function(slot){return slot.required;});
     return { id: d.id, name: d.name, kind: d.kind, kindWord: KIND_WORDS[d.kind] || d.kind, tier: d.tier, enabled: d.enabled, verified: d.verified,
-      owner: d.owner ? d.owner.name || '' : '', points: d.slots.length, chests: d.chests.length, status: run ? run.status : (d.enabled ? 'ready' : 'draft') };
+      owner: d.owner ? d.owner.name || '' : '', points: d.slots.length, chests: d.chests.length, status: run ? run.status : (d.enabled ? 'ready' : 'draft'), defeated:run?required.filter(function(slot){return run.slots[slot.id]&&run.slots[slot.id].status==='defeated';}).length:0, total:required.length,cooldownEndsAt:run?run.cooldownEndsAt:0 };
   }
   function detail(d, pid) {
     var run = engine.runs.get(d.id), w = walks.get(pid), t = themeOf(d);
@@ -42193,13 +42210,14 @@ module.exports = {
     var f = focus[pid] || {};
     var admin = isDungeonAdmin(pid);
     var needle = lower(f.search || '');
+    var staff = isDungeonStaff(pid), staffList=f.embedded===true&&staff;
     var all = Array.from(engine.definitions.values());
-    var list = all.filter(function (d) { return admin || (d.owner && d.owner.profile === pid); })
+    var list = all.filter(function (d) { return admin || staffList || (d.owner && d.owner.profile === pid); })
       .filter(function (d) { return !needle || lower(d.name + ' ' + d.id + ' ' + (d.owner ? d.owner.name : '')).indexOf(needle) >= 0; });
     var sel = f.id && engine.definitions.has(f.id) ? engine.definitions.get(f.id) : null;
-    if (sel && !admin && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
+    if (sel && !admin && !staffList && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
     shownAt = Math.max(Date.now(), shownAt + 1);
-    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
+    return { at: shownAt, open: true, embedded: f.embedded===true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
       search: f.search || '', total: list.length, rows: list.slice(0, 50).map(row), detail: sel ? detail(sel, pid) : null,
       kinds: KINDS.filter(function (k) { return k !== 'unknown'; }).map(function (k) { return { key: k, name: KIND_WORDS[k] }; }),
       themes: store.content.themes.map(function (t) { return { id: t.id, name: t.name, dwarvenOnly: t.dwarvenOnly, monsters: t.monsters.slice() }; }),
@@ -42212,7 +42230,9 @@ module.exports = {
   }
   function showTo(actorId, pid, said, ok) {
     if (!actorId) { return; }
-    try { mp.set(actorId, PANEL_PROPERTY, viewFor(pid, said, ok)); } catch (e) { dlog('could not send the panel to', Number(actorId).toString(16) + ':', e); }
+    var f=focus[pid];
+    if(f&&said!==undefined){f.said=said;f.ok=ok;}
+    try { mp.set(actorId, PANEL_PROPERTY, viewFor(pid, said===undefined&&f?f.said:said, ok===undefined&&f?f.ok:ok)); } catch (e) { dlog('could not send the panel to', Number(actorId).toString(16) + ':', e); }
   }
   /* Everybody looking at one dungeon sees its new revision. */
   function showWatchers(id, exceptActor) {
@@ -42231,12 +42251,21 @@ module.exports = {
     if (!actorId) { toProfile(pid, 'You are not in the world yet.'); return true; }
     var f = focus[pid] = focus[pid] || {};
     try {
-      if (verb === 'open' || verb === 'view') {
+      if(verb==='esc'&&typeof mp.getActorRuntimeIdentity==='function')f.runtime=mp.getActorRuntimeIdentity(actorId);
+      if (verb === 'open' || verb === 'view' || verb === 'esc') {
+        if(verb==='esc'&&!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
+        if(verb==='open'){f.embedded=false;delete picking[pid];}
+        if(verb==='esc'){f.embedded=true;delete picking[pid];}
+        if(f.embedded&&!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
         f.open = true;
         if (verb === 'view') { f.id = String(parts[2] || ''); f.search = parts.slice(3).join(' ').slice(0, 80); }
         say('', true); return true;
       }
-      if (verb === 'close') { f.open = false; delete picking[pid]; mp.set(actorId, PANEL_PROPERTY, { at: ++shownAt, open: false }); return true; }
+      if (verb === 'close' || verb==='escclose') {
+        if(verb==='escclose'&&!f.embedded)return true;
+        f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:f.embedded===true});f.embedded=false;return true;
+      }
+      if (f.embedded&&!isDungeonStaff(pid)){f.open=false;mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
       if (verb === 'create') {
         var d0 = create(pid, actorId, lower(parts[2]), parts.slice(3).join(' '));
         f.id = d0.id; say('Made ' + d0.name + '. Stand where an enemy should wait and add a point; press Add a chest, then E on a chest.', true); return true;
@@ -42248,6 +42277,7 @@ module.exports = {
         if (!mayManage(pid, dc)) { throw new Error('That dungeon is not yours to change.'); }
         checkRevision(dc, parts[3]); requireDraft(dc);
         picking[pid] = dc.id; f.id = dc.id;
+        if(f.embedded){f.open=false;mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,picking:true});toProfile(pid,'Press E on the chest or barrel that should pay.');return true;}
         say('Press E on the chest or barrel that should pay. Close the panel first.', true); return true;
       }
       if (verb === 'unchest') { var d3 = removeChest(pid, parts[2], parts[3], String(parts[4] || '')); say('Chest taken out.', true); showWatchers(d3.id, actorId); return true; }
@@ -42312,7 +42342,7 @@ module.exports = {
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
-  var alive = true;
+  var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
     now = now || Date.now();
@@ -42327,6 +42357,16 @@ module.exports = {
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    if(now>=nextPanelRefresh){
+      nextPanelRefresh=now+2000;
+      players.forEach(function(person){
+        var pid=profileOf(person.id),f=focus[pid];
+        if(!f||!f.open||!f.embedded)return;
+        if(f.runtime&&typeof mp.getActorRuntimeIdentity==='function'&&mp.getActorRuntimeIdentity(person.id)!==f.runtime){f.open=false;delete picking[pid];return;}
+        if(!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(person.id,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return;}
+        showTo(person.id,pid);
+      });
+    }
   }
   if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the last load\'s clock did not stop:', e); } }
   g.__thornswoodDungeonsTimer = setInterval(function () {
@@ -46989,6 +47029,30 @@ return module.exports;
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var PLAYER_BASE_PROPERTY = 'thornswoodPlayerBase';
+  // An owner-only derived view, separate from earned character knowledge.
+  // A staff rule edit must never rewrite the character's saved progression.
+  try {
+    mp.makeProperty(PLAYER_BASE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateNeighbor: ''
+    });
+  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+
+  function refreshPlayerBase(actorId) {
+    if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
+    try {
+      var values = mp.getPlayerBaseValues(actorId);
+      if (!values) return false;
+      var last = mp.get(actorId, PLAYER_BASE_PROPERTY);
+      if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
+      return true;
+    } catch (e) {
+      clog('could not send player base to', actorId.toString(16), e);
+      return false;
+    }
+  }
   var PLAYED_PROPERTY = 'thornswoodPlayTime';
   var RECORD_PROPERTY = 'thornswoodPersonalRecord';
   var COMMITTED_ACTIVITY_PROPERTY = 'thornswoodCommittedActivity';
@@ -47803,6 +47867,8 @@ return module.exports;
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
+      skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
+      pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
@@ -48227,6 +48293,8 @@ return module.exports;
         actor and the profile; it never asks stateOf, which from inside
         writeState would ask for itself. See officeView.
       */
+      var dungeonRoles=g.__thornswoodCommandRoles;
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
       view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
@@ -48352,6 +48420,7 @@ return module.exports;
         is written on every write, sent or not: a login, a restart and a
         character put on the actor all write the character.
       */
+      refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
@@ -49834,7 +49903,7 @@ return module.exports;
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,
@@ -51547,6 +51616,12 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   function engineMost(actorId, which) {
     var at = Object.prototype.hasOwnProperty.call(ENGINE_MOST, which) ? ENGINE_MOST[which] : null;
     if (!at) { return 0; }
+    if ('getPlayerBaseValues' in mp && typeof mp.getPlayerBaseValues === 'function') {
+      try {
+        var resolved = mp.getPlayerBaseValues(actorId);
+        if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
+      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+    }
     var raceId = 0, baseId = 0;
     try {
       var r = mp.callPapyrusFunction('method', 'Actor', 'GetRace', selfOf(actorId), []);
@@ -80841,7 +80916,7 @@ module.exports = {
       Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
       var creationRefund=0;
       Object.keys(s.creationSpent||{}).forEach(function(id){if(!/^change:/.test(id)) creationRefund+=Math.max(0,Number(s.creationSpent[id])||0);});
-      s.creationLeft=Math.min(5,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
+      s.creationLeft=Math.min(P.pointOrigins(s).creation,Number(s.points||0)+returned,(Number(s.creationLeft)||0)+creationRefund);
       s.creationSpent={};
       s.unlocks={};
       s.points=(Number(s.points)||0)+returned;
@@ -82507,9 +82582,39 @@ module.exports = {
     }
     return rows;
   }
+  function treeRuleFields() {
+    var P=prog(); if(!P||!P.TABLE||!P.TUNING)return [];
+    var rows=[], tuning=P.TUNING;
+    function field(key,label,group,unit,value,min,max,step,set) {
+      if(!Number.isFinite(value))return;
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set});
+    }
+    Object.keys(P.TABLE.tree||{}).forEach(function(branch){
+      var group=P.TABLE.tree[branch];
+      Object.keys(group.skills).forEach(function(skill){
+        var effects=tuning.perPoint[skill]||{};
+        Object.keys(effects).forEach(function(key){
+          var original=effects[key],max=key==='attackDamageMult'?1:100;
+          field('effect.'+skill+'.'+key,group.skills[skill].name+' · '+key.replace(/([a-z])([A-Z])/g,'$1 $2'),'Skills','per point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;});
+        });
+      });
+    });
+    Object.keys(P.UNLOCKS||{}).forEach(function(id){
+      var unlock=P.UNLOCKS[id];
+      field('unlock.'+id+'.cost',unlock.name+' cost','Unlocks','points',unlock.cost,1,100,1,v=>{unlock.cost=v;});
+      field('unlock.'+id+'.enabled',unlock.name+' purchases','Unlocks','0/1',unlock.staffDisabled?0:1,0,1,1,v=>{unlock.staffDisabled=!v;});
+    });
+    [['treeCreationPoints','Points at creation',0,100],['treePointsPerRank','Points per rank',0,100],['treePointsAtMaster','Points at Master',0,100],['treeFreeClassChanges','Free class changes',0,20],['treeFreeProfessionChanges','Free profession changes',0,20],['treeFirstPaidChange','First paid change',0,100],['treeLaterChangeIncrease','Each later change costs more by',0,100]].forEach(function(f){
+      field(f[0],f[1],'Points and changes','points',tuning[f[0]],f[2],f[3],1,v=>{tuning[f[0]]=v;});
+    });
+    var limits=P.TABLE.limits;
+    field('skillCap','Maximum points per skill','Points and changes','points',limits.skillCap,1,15,1,v=>{limits.skillCap=v;});
+    return rows;
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields(), treeRules:treeRuleFields() };
   if(FIELDS.craftwork.length&&typeof g.__thornswoodFishingRules!=='undefined'){PERMISSIONS['panel.craftwork']=ROLE_HIERARCHY.gamemaster;TABS.push({key:'craftwork',label:'Gathering and cooking',permission:'panel.craftwork',ready:true});}
+  if(FIELDS.treeRules.length){PERMISSIONS['panel.treeRules']=ROLE_HIERARCHY.admin;TABS.push({key:'treeRules',label:'Skill tree',permission:'panel.treeRules',ready:true});}
   if(FIELDS.fishing.length){var fishing=TABS.find(t=>t.key==='fishing');fishing.ready=true;fishing.needs='';}
   if (FIELDS.journals.length) {
     TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
@@ -82557,7 +82662,7 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{}, treeRules:{} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -82581,7 +82686,7 @@ module.exports = {
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork', 'treeRules'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -82608,7 +82713,7 @@ module.exports = {
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'];
+      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork', 'treeRules'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -82620,7 +82725,7 @@ module.exports = {
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{}, treeRules:doc.treeRules||{} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -82628,9 +82733,9 @@ module.exports = {
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork, treeRules:state.values.treeRules };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork, treeRules:next.treeRules,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -82656,6 +82761,10 @@ module.exports = {
     if(scope==='exhaustion') {
       var n=needs();
       if(n&&n.refreshEffects) online().forEach(function(actor){try{n.refreshEffects(actor);}catch(e){mlog('could not refresh needs effects:',e);}});
+    }
+    if(scope==='treeRules') {
+      var n=needs();
+      if(n&&n.refreshEffects)online().forEach(function(actor){try{n.refreshEffects(actor,true);}catch(e){mlog('could not refresh skill effects:',e);}});
     }
     return { ok: true };
   }

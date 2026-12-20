@@ -12363,6 +12363,44 @@
   /* lower case name -> { name, add, total }: what was added and what the base
      was left reading. See WHAT NATURAL IS above. */
   let treeMine = {};
+  // Server absolute bases are separate from the skill-tree / needs additions.
+  // A rule reset still carries the original record so it can remove a prior
+  // override, including zero regeneration, without undoing a filled node.
+  const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  let treeBase = null;
+  let treeBaseSeen = null;
+  let treeBaseSig = '';
+  T.resetPlayerBase = function () {
+    treeBase = null;
+    treeBaseSeen = null;
+    treeBaseSig = '';
+    treeWant = null;
+    treeMine = {};
+    treeSig = '';
+    treeDirty = false;
+  };
+  T.playerBaseBootstrapped = function () {
+    // CreateActor's native bases are applied after the owner property may
+    // already have been received. Use them as the new natural baseline.
+    treeMine = {};
+    treeDirty = true;
+  };
+  T.playerBase = function (values) {
+    if (values === treeBaseSeen || !values || !values.original || !values.value || !values.overrides) return;
+    treeBaseSeen = values;
+    const wanted = {};
+    for (const name of PLAYER_BASE_NAMES) {
+      const value = values.value[name];
+      const original = values.original[name];
+      if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
+      wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    const sig = JSON.stringify(wanted);
+    if (treeBaseSig === sig) return;
+    treeBase = wanted;
+    treeBaseSig = sig;
+    treeDirty = true;
+  };
 
   /*
     The wrapper the page runs. Idempotent: the flag it leaves means a second
@@ -12448,10 +12486,15 @@
     const todo = {};
     for (const key in treeMine) { todo[key] = treeMine[key].name; }
     for (const k in next) { todo[k.toLowerCase()] = k; }
+    for (const key in treeBase || {}) {
+      if (treeBase[key].active || (treeMine[key] && treeMine[key].absolute)) todo[key] = treeBase[key].name;
+    }
 
     for (const key in todo) {
       const name = todo[key];
-      const add = Number(next[name] || 0) || 0;
+      const additionKey = Object.keys(next).find(k => k.toLowerCase() === key);
+      const add = Number(next[additionKey] || 0) || 0;
+      const absolute = treeBase && treeBase[key];
       const rec = treeMine[key];
       try {
         const base = Number(pc.getBaseActorValue(name));
@@ -12468,11 +12511,32 @@
            it is the float our total became, and the natural value is the one
            this record kept, not the readback less what we added. */
         const ours = rec && Math.fround(base) === Math.fround(rec.total);
-        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        const hasAbsolute = !!(absolute && absolute.active);
+        const hadAbsolute = !!(rec && rec.absolute);
+        if (hasAbsolute) natural = absolute.value;
+        else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
-        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
-        if (add) {
-          mine[key] = { name: name, add: add, total: want, natural: natural };
+        if (Math.fround(want) !== Math.fround(base)) {
+          const vital = key === 'health' || key === 'stamina' || key === 'magicka';
+          const ruleChanged = (hasAbsolute || hadAbsolute) && (!rec || natural !== rec.natural || hasAbsolute !== hadAbsolute);
+          const before = vital && ruleChanged ? pc.getActorValuePercentage(name) : NaN;
+          pc.setActorValue(name, want);
+          // Keep the fraction already left, including zero, when a staff rule
+          // changes the maximum. Gear and temporary modifiers remain intact.
+          if (isFinite(before) && before >= 0 && before <= 1 && !(key === 'health' && pc.isDead())) {
+            const after = pc.getActorValuePercentage(name);
+            const current = pc.getActorValue(name);
+            const maximum = after > 0 ? current / after : Math.max(want, 1);
+            const difference = (before - after) * maximum;
+            if (isFinite(difference) && Math.abs(difference) > 0.001) {
+              if (difference > 0) pc.restoreActorValue(name, difference);
+              else pc.damageActorValue(name, -difference);
+            }
+          }
+        }
+        if (add || hasAbsolute) {
+          mine[key] = { name: name, add: add, total: want, natural: natural, absolute: hasAbsolute };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -13087,7 +13151,7 @@
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
     'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;

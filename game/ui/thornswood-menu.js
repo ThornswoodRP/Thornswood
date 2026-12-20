@@ -55,6 +55,7 @@
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
   var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
+  var treeRuleGroup = 'Skills';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -497,6 +498,7 @@
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
       add('events','Events','People','People','events','');
+      if(character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(events&&events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
@@ -662,17 +664,26 @@
     var resetAll = false;
     var boxes = [];
     var table = el('table');
+    var splitTreeRules=key==='treeRules'&&character&&!character.creating;
+    if(splitTreeRules){
+      var chips=el('div','row');chips.setAttribute('role','tablist');chips.setAttribute('aria-label','Skill tree settings');
+      ['Skills','Unlocks','Points and changes'].forEach(function(name){
+        var button=navButton(chips,name,treeRuleGroup===name,'data-tree-rule-page',function(){treeRuleGroup=name;draw(true);});button.classList.add('tsbtn');
+      });elBody.appendChild(chips);
+    }
     var group = null;
     (Array.isArray(page.fields) ? page.fields : []).forEach(function (f) {
       if (f.group !== group) {
         group = f.group;
         var hr = el('tr');
+        if(splitTreeRules&&group!==treeRuleGroup)hr.style.display='none';
         hr.appendChild(el('th', '', String(group || '')));
         hr.appendChild(el('th', '', 'Value'));
         hr.appendChild(el('th', '', 'Its own'));
         table.appendChild(hr);
       }
       var tr = el('tr');
+      if(splitTreeRules&&f.group!==treeRuleGroup)tr.style.display='none';
       tr.setAttribute('data-row-key', f.key);
       var name=el('td','',String(f.label));
       if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
@@ -707,7 +718,11 @@
         var why = (!raw || !isFinite(n)) ? String(f.label) + ' needs a number.'
           : (n < f.min || n > f.max) ? String(f.label) + ' is from ' + f.min + ' to ' + f.max + '.'
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
-        if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
+        if (why) {
+          status = why + ' Nothing was sent.'; statusKind = 'no';
+          if(splitTreeRules&&f.group!==treeRuleGroup){treeRuleGroup=f.group;draw(true);var input=elBody.querySelector('[data-row-key="'+f.key+'"] input');if(input)input.focus();}
+          else {drawFoot(); boxes[i].box.focus();}return;
+        }
         pairs.push(f.key + '=' + fmt(n));
       }
       var command=resetAll?'/menustaff reset '+key+' '+String(view.session)+' '+String(view.revision):'/menustaff save '+key+' '+String(view.session)+' '+String(view.revision)+' '+pairs.join(' ');
@@ -724,8 +739,8 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      resetAll=!!(character&&!character.creating);
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      resetAll=!!(character&&!character.creating&&!splitTreeRules);
+      boxes.forEach(function (b) { if(splitTreeRules&&b.f.group!==treeRuleGroup)return; b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
       updateDirty();
       status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
       drawFoot();
@@ -2243,7 +2258,7 @@
   }
   function embeddedApi(source) {
     var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
-                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+                 help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
   function detachEmbedded() {
@@ -3136,6 +3151,7 @@
     },
     firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    revokeDungeonStaff:function(){if(character){character.dungeonStaff=false;sayHas();if(shown)draw(true);}},
     requestClose: function () { requestClose(''); },
     setPortrait: function(profile,live){
       if(Number(profile)!==portraitWanted||!shown||tab!=='identity'||portraitLive===!!live)return;
