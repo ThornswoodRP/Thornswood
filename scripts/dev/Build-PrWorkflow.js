@@ -159,6 +159,11 @@ function build(src) {
     Main card for its head (#6392), judging by main's verb lists and
     records/remote-commands.json, so it checks those out at the queue's base
     with the script and Auto-Merge.js, whose rules it uses.
+
+    THE QUEUE'S MAP (#5961). It also waits for the job "map", whose result
+    it never reads: main's "tested" job takes only a run that has ended
+    and passed, and the queue lands its pull requests when this job passes,
+    so a run still keeping its map would cost main a whole build.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -168,7 +173,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, bot]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
@@ -252,9 +257,13 @@ function build(src) {
     in seconds. Any other answer from git (no network) is not a "gone": the
     job says so and goes on, because a build of a live group must not fail
     on this step. Nothing here waits or tries again.
+
+    The job "map" (#5961) keeps the queue's gate map, so it runs on queue
+    builds too and stops the same way: a map from a group the queue let go
+    would name a tree that never lands.
   */
   const stepsAt = body.split('\n    steps:\n').length - 1;
-  if (stepsAt !== 8) { fail('expected the eight jobs pick, bot, gate, gate-linux, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  if (stepsAt !== 9) { fail('expected the nine jobs pick, bot, gate, gate-linux, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
   body = body.split('\n    steps:\n').join('\n    steps:\n' + [
     '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
     '      - name: The merge queue still holds this group',

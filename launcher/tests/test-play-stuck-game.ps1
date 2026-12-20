@@ -96,9 +96,10 @@ namespace Thornswood
         public enum Icon { None, Error, Question, Warning, Info }
         public static bool Answer;
         public static List<string> Asked = new List<string>();
-        public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info) { Asked.Add(text); }
-        public static bool YesNo(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false)
-        { Asked.Add(text); return Answer; }
+        public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null) { Asked.Add(text); }
+        public static Task TellAsync(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null) { Asked.Add(text); return Task.CompletedTask; }
+        public static Task<bool> YesNoAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
+        { Asked.Add(text); return Task.FromResult(Answer); }
     }
     static class Checks
     {
@@ -189,7 +190,7 @@ __METHODS__
             Reset(); Checks.Other = true;
             Yes("another folder's Skyrim, asked and refused: stop, it is not closed", !ClearStuckGameNow(true) && Ask.Asked.Count == 1 && Checks.CloseCalls == 0);
             Reset(); Checks.Other = true; Ask.Answer = true;
-            Yes("another folder's Skyrim, asked and accepted: go on, still not closed", ClearStuckGameNow(true) && Checks.CloseCalls == 0);
+            Yes("another folder's Skyrim, asked and accepted but still open: stop, still not closed", !ClearStuckGameNow(true) && Checks.CloseCalls == 0);
             Reset(); Checks.Other = true;
             Yes("another folder's Skyrim with no asking: go on, never closed", ClearStuckGameNow(false) && Ask.Asked.Count == 0 && Checks.CloseCalls == 0);
 
@@ -245,14 +246,14 @@ __METHODS__
             Reset();
             Yes("remote server silent, refused: do not start", !EnsureServerNow() && Ask.Asked.Count == 1 && SkyMp.Starts == 0);
             Reset(); Ask.Answer = true;
-            Yes("remote server silent, accepted: start anyway, never start a server", EnsureServerNow() && SkyMp.Starts == 0);
-            Yes("and the question says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000"));
-            Reset(); SkyMp.NoName = true; Ask.Answer = true;
-            Yes("remote name not looked up: the question says so, not that the server is silent (#8908)",
-                EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the server's name.") &&
-                LoggedHas("This PC could not look up the-server") && LoggedHas("Starting anyway. This PC could not look up the server's name."));
+            Yes("remote server silent, acknowledged: stay blocked, never start a server", !EnsureServerNow() && SkyMp.Starts == 0);
+            Yes("and the box says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000"));
+            Reset(); SkyMp.NoName = true;
+            Yes("remote name not looked up: the box says so, not that the server is silent (#8908)",
+                !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the server's name.") &&
+                LoggedHas("This PC could not look up the server's name. This PC could not look up the-server"));
             Reset();
-            Yes("the check waits on the network off the window's thread", EnsureServerNow() == false && waits == 1);
+            Yes("the check and its try again wait on the network off the window's thread", EnsureServerNow() == false && waits == 2);
             Reset(); SkyMp.Local = true;
             Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 2 && LoggedHas("The server is up."));
             Reset(); SkyMp.Local = true; SkyMp.StartSays = "Node is missing.";

@@ -2086,6 +2086,10 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
+  // The cookpot's ale and white wine (#8422): their outputs carry Skyrim's
+  // MAG_FoodTypeAle and MAG_FoodTypeWine, which Build-RecipeTable.ps1 names
+  // families of their own. A drink is a meal's size.
+  'Ale': 'small', 'Wine': 'small',
   'Daggers': 'medium', 'Swords': 'medium', 'War axes': 'medium', 'Maces': 'medium', 'Bows': 'medium',
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',

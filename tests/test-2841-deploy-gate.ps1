@@ -260,6 +260,11 @@ Yes '  and without it, it names none and runs from main as it is' ($req.Ok -and 
 Yes '  -Commit is a full lower case commit, given once' ((Words "Get-Logs -Commit abc123") -eq 'REFUSED' -and (Words ("Get-Logs -Commit " + ('A' * 40))) -eq 'REFUSED' -and
     (Words "Get-Logs -Commit $sha -Commit $sha") -eq 'REFUSED' -and (Words 'Get-Logs -Commit') -eq 'REFUSED')
 Yes '  a live verb names its build with -Build, never -Commit' ((Words "Deploy-Server -FromStore -Build $sha -Commit $sha") -eq 'REFUSED' -and (Words "Deploy-Server -FromStore -Commit $sha") -eq 'REFUSED')
+# Each child the broker runs says in gate.log how long it took (#8859), named
+# without the box's folders.
+Yes 'a STEP line names a git step without its folders' ((Get-ThornswoodGateStepName 'C:\Program Files\Git\cmd\git.exe' @('-C', 'C:\Thornswood-Gate\repo', 'fetch', '--quiet', 'origin')) -ceq 'git fetch --quiet origin')
+Yes '  and a clone''s source and folder by their last parts' ((Get-ThornswoodGateStepName 'C:\Program Files\Git\cmd\git.exe' @('clone', '--quiet', 'file:///C:/Users/x/origin.git', 'C:\Thornswood-Gate\repo-read')) -ceq 'git clone --quiet origin.git repo-read')
+Yes '  and a verb by its script''s name' ((Get-ThornswoodGateStepName 'C:\Program Files\PowerShell\7\pwsh.exe' @('-NoProfile', '-File', 'C:\Thornswood-Gate\repo\scripts\vps\Get-Logs.ps1', '-Name', 'a')) -ceq 'pwsh -NoProfile -File Get-Logs.ps1 -Name a')
 Yes '  and a live verb''s named commit is its -Build' ((Get-ThornswoodGateNamedCommit (Test-ThornswoodGateRequest -Line ("Deploy-Server -GamemodeOnly -Build $sha") -Verbs $verbs)) -eq $sha)
 $own = @($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.params -and @($_.Value.params.PSObject.Properties.Name) -ccontains 'Commit' -or @($_.Value.params.PSObject.Properties.Name) -ccontains 'Build' } | ForEach-Object { $_.Name })
 Yes ('  and no verb takes a -Commit or -Build of its own, so the gate''s is never a script''s (' + ($own -join ', ') + ')') ($own.Count -eq 0)
@@ -485,15 +490,19 @@ Yes '  loads no module and writes through [Console] (#3059)' ($gateCode -notmatc
 # ---- 5. the broker -----------------------------------------------------------
 $broker = Text 'scripts/vps/gate/GateBroker.ps1'
 $brokerCode = ($broker -replace '(?s)<#.*?#>', '')
+$childFn = [regex]::Match($broker, '(?s)function Invoke-Child\(.*?\n\}').Value
+Yes 'every child the broker runs writes a STEP line with its exit code and time (#8859)' ($childFn.Contains('$clock = [Diagnostics.Stopwatch]::StartNew()') -and $childFn.Contains("Log ('STEP ' + (Get-ThornswoodGateStepName `$File `$Words) + ' ended ' + `$p.ExitCode + ' after ' + `$clock.ElapsedMilliseconds + ' ms')") -and $childFn.IndexOf('$clock = [Diagnostics.Stopwatch]') -lt $childFn.IndexOf('[Diagnostics.Process]::Start('))
 # The pipe keeps other machines out with PIPE_REJECT_REMOTE_CLIENTS and
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
 Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match '\(first \? FirstInstance : 0u\) \| Overlapped, RejectRemote, instances,')
-# Its callers in turn (#6242): the lane that takes them makes the next
-# instance before it hands one on; tests\test-6242-gate-turns.ps1 runs it.
-Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a time an instance for each caller in line, its first made first' (
-    $brokerCode.Contains('$pipe = New-GatePipe $PipeName') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
-    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$Shared.Line.Add('))
+# Its callers in turn (#6242), on both pipes since 13 Dec 2026: the lane
+# that takes them makes the next instance before it hands one on;
+# tests\test-6242-gate-turns.ps1 runs it.
+Yes '  each pipe has an instance for each caller in line, its first made first, the read lane''s too' (
+    $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
+    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$InLine.Add(') -and
+    $brokerCode.Contains("if (`$Lane -eq 'accept' -or `$Lane -eq 'readaccept')") -and -not $brokerCode.Contains('$pipe = New-GatePipe $PipeName'))
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
@@ -616,8 +625,13 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         # The fork moves (#5184): main's .gitmodules names its new address, and
         # sync points the fetched submodule there before it is moved.
         $moved = Join-Path $sm 'moved-fork'
+        # What the copy carried that git was holding, and what git was still
+        # running then, for the failure lines below (#5438).
+        $held = @(Get-ChildItem -LiteralPath $fork -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*.lock' -or $_.Name -eq 'gc.pid' } | ForEach-Object { $_.FullName.Substring($fork.Length) })
+        $running = @(Get-Process git -ErrorAction SilentlyContinue).Count
+        $copyNote = 'lock files ' + $(if ($held.Count) { $held -join ', ' } else { 'none' }) + '; git processes running ' + $running
         Copy-Item -LiteralPath $fork -Destination $moved -Recurse
-        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; [void](SmGit $moved commit -qam three)
+        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; $c3 = SmGit $moved commit -qam three
         $pinC = ((SmGit $moved rev-parse HEAD).Out -join '').Trim()
         [void](SmGit $up config -f .gitmodules submodule.engine/skymp.url $moved)
         [void](SmGit $up submodule sync -q); [void](SmGit (Join-Path $up 'engine/skymp') fetch -q origin); [void](SmGit (Join-Path $up 'engine/skymp') checkout -q $pinC)
@@ -627,7 +641,17 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         $r3 = SmGit $gate submodule update --checkout --force --depth 1
         $url = ((SmGit (Join-Path $gate 'engine/skymp') remote get-url origin).Out -join '').Trim()
         $at = ((SmGit (Join-Path $gate 'engine/skymp') rev-parse HEAD).Out -join '').Trim()
-        Yes '  a fork that moved is fetched from its new address, at the new pin' ($pinC -ne $pinB -and $sync.Code -eq 0 -and $r3.Code -eq 0 -and $url -eq $moved -and $at -eq $pinC)
+        $movedOk = ($pinC -ne $pinB -and $sync.Code -eq 0 -and $r3.Code -eq 0 -and $url -eq $moved -and $at -eq $pinC)
+        Yes '  a fork that moved is fetched from its new address, at the new pin' $movedOk
+        # It failed once on Windows (#5438) and said nothing of what it saw,
+        # so a failure prints each value the check folds into one line.
+        if (-not $movedOk) {
+            Write-Host ('      the moved fork''s commit: ' + $pinC + ' (the old pin ' + $pinB + '), its commit ended ' + $c3.Code + ': ' + ($c3.Out -join ' | '))
+            Write-Host ('      the copy: ' + $copyNote)
+            Write-Host ('      submodule sync ended ' + $sync.Code + ': ' + ($sync.Out -join ' | '))
+            Write-Host ('      submodule update ended ' + $r3.Code + ': ' + ($r3.Out -join ' | '))
+            Write-Host ('      the submodule''s origin: ' + $url + ' (wanted ' + $moved + '), at ' + $at + ' (wanted ' + $pinC + ')')
+        }
         $bare = Join-Path $sm 'gate2'
         [void](SmGit $sm clone -q --depth 1 --no-tags --branch main ('file://' + $up.Replace('\', '/')) $bare)
         $r2 = SmGit $bare submodule update --checkout --force --depth 1
@@ -662,7 +686,8 @@ Yes 'a run past its time is ended with everything it started' ($brokerCode.Conta
 Yes 'git reads with the deploy key and pinned host keys only' ($brokerCode.Contains('-F none -i') -and $brokerCode.Contains('StrictHostKeyChecking=yes') -and $brokerCode.Contains('github_known_hosts'))
 Yes 'every request is logged, refusals too' ($brokerCode.Contains("Log ('REFUSED [") -and $brokerCode.Contains("Log ('START ") -and $brokerCode.Contains("Log ('END "))
 # The two lanes (#6231).
-Yes 'the read lane has a pipe and a checkout of its own' ($brokerCode.Contains("'repo-read'") -and $brokerCode.Contains("'thornswood-gate-read'") -and $brokerCode.Contains('$pipe = New-GatePipe $PipeName'))
+Yes 'the read lane has a pipe and a checkout of its own, and takes its callers from its own line' ($brokerCode.Contains("'repo-read'") -and $brokerCode.Contains("'thornswood-gate-read'") -and $brokerCode.Contains('$Shared.ReadLine.TryTake([ref]$turn, 1000)') -and
+    $brokerCode.Contains(".AddParameter('Lane', 'readaccept')"))
 Yes '  and is started by the change lane in a runspace of its process, on this same file, with the pipe''s type made first' (
     $brokerCode.Contains(".AddCommand(`$PSCommandPath).AddParameter('Root', `$Root).AddParameter('Lane', 'read')") -and
     $brokerCode -match 'Add-Type -TypeDefinition \$GatePipeCode \}\r?\n\$readState')
@@ -671,7 +696,7 @@ Yes '  and runs only what main''s verbs.json marks onlyReads: anything else is h
     $handOn -gt $brokerCode.IndexOf('Test-ThornswoodGateRequest -Line $line') -and $handOn -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)') -and
     $brokerCode.Contains("Send ('@CHANGE ' + [string]`$Shared.Holds)"))
 Yes 'a ping says what the lane that runs one verb at a time runs, which that lane sets at its start and clears at its end' (
-    $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$shown") -and $brokerCode.Contains("`$Shared.Holds = ''"))
+    $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$holding }") -and $brokerCode.Contains("`$Shared.Holds = ''"))
 Yes 'both lanes write gate.log under one lock' ($brokerCode.Contains('[Threading.Monitor]::Enter($Shared.LogLock)') -and $brokerCode.Contains('[Threading.Monitor]::Exit($Shared.LogLock)'))
 Yes 'at a hand over the read lane opens its pipe no more and ends its read before the broker ends' (
     $brokerCode.IndexOf('$Shared.Stop = $true') -gt $brokerCode.IndexOf("Log ('BROKER handing over") -and

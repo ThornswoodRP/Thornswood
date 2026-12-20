@@ -32,9 +32,8 @@
 
   WHAT A REPORT IS WORTH, SAID PLAINLY. The profile id a chat line arrives
   under is a claim the client makes, not a fact (see /tp in handle()). The
-  record says so, so nobody reads it as more authoritative than it is. Nothing
-  here keeps any chat around the report: what somebody said stays wherever
-  the chat log already keeps it, and a moderator reads it there.
+  record says so, so nobody reads it as more authoritative than it is. The nearby context on an authenticated report comes only from recent text
+  the voice relay delivered to the reporting connection.
 
   /stuck, the escape hatch the issue also names, is the stuck block right
   after this one, built to Patrick's rules of 28 September.
@@ -316,7 +315,7 @@
     and with handle()'s own toProfile and staff test, so a reply goes out
     exactly the way every other command's does.
   */
-  function ask(kind, parts, profileId, actorId, toProfile, isStaff) {
+  function ask(kind, parts, profileId, actorId, toProfile, isStaff, reportChat) {
     var now = Date.now();
     var words = parts.slice(1).filter(Boolean);
     var people = everyone();
@@ -389,10 +388,10 @@
         var p = people[i];
         if (p.profileId === profileId) { continue; }
         var staff = false;
-        try { staff = !!isStaff(p.profileId); } catch (e) { staff = false; }
+        try { staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(p.profileId,'reports','staff'):!!isStaff(p.profileId); } catch (e) { staff = false; }
         if (!staff) { continue; }
         if (about && about.could.some(function (c) { return c.profileId === p.profileId; })) { keptOut++; continue; }
-        toProfile(p.profileId, line);
+        toProfile(p.profileId, line, 'staff');
         told++;
       }
     }
@@ -409,6 +408,12 @@
       at: now,
       staffTold: told
     };
+    if(kind==='report') {
+      row.aboutCandidates=about.could.map(function(person){return person.profileId;}).slice(0,100);
+      row.reportChat=(Array.isArray(reportChat)?reportChat:[]).filter(function(entry){return entry&&Number.isSafeInteger(entry.profile)&&entry.profile>0&&Number.isFinite(entry.at)&&entry.at>=now-125000&&entry.at<=now;}).slice(-20).map(function(entry){return {at:entry.at,profile:entry.profile,name:String(entry.name||'').slice(0,60),kind:String(entry.kind||'say').slice(0,20),text:String(entry.text||'').slice(0,400)};});
+      var peer=people.filter(function(person){return person.profileId===aboutPid;})[0];
+      if(peer){try{var where=mp.get(peer.actorId,'pos');if(Array.isArray(where)&&where.length>=3)row.targetPlace={cell:String(mp.get(peer.actorId,'worldOrCellDesc')||'').slice(0,120),pos:where.slice(0,3).map(round1)};}catch(e){/* target left */}}
+    }
     slog(kind === 'help' ? '/helpme' : '/' + kind, 'from profile', profileId,
          about ? 'about ' + (row.aboutProfileId || JSON.stringify(row.about)) : '',
          'at', cell, 'staff in the world told:', told);

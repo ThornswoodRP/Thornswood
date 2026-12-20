@@ -328,7 +328,7 @@ if (DATA_DIR && LIST && fs.existsSync(DATA_DIR) && fs.existsSync(LIST)) {
   const renamed = keys.filter(function (d) { return real.worlds[d] !== MEASURED[d]; });
   yes('and each is the record MEASURED names' + (renamed.length ? ' (not: ' + renamed.join(', ') + ')' : ''), renamed.length === 0);
 } else {
-  console.log('      not read again: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt');
+  console.log('SKIP  the worldspaces read again from a load order: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt (tests/README.md, Parts that need the game\'s own files)');
 }
 
 console.log('');

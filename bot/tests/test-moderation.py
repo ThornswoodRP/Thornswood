@@ -298,6 +298,9 @@ try:
     yes('M8 the staff watcher says the actions with their actor and details',
         confirmed_tick(ticks, ['**Staff on the live server:** Aela (profile 1001) ' + words
                                for _, _, _, _, words in cases]))
+    yes('M8 the event action keeps the staff actor and event title',
+        bot.moderation_text('live', json.loads(row('event', who='', why='approve: Whiterun gathering'))) ==
+        '**Staff on the live server:** Aela (profile 1001) managed a roleplay event: approve: Whiterun gathering')
     # The site is server.js over its modules in site/lib since #5357; the hub's
     # writes are in those modules.
     site_dir = os.path.join(HERE, '..', 'site')
@@ -341,6 +344,22 @@ try:
          'used /cleareffects: Alcohol and drug effects cleared.'),
         ('killall', 'Nearby hostile NPCs only.', 'used /killall: Nearby hostile NPCs only.'),
     )
+    # Asked on the site's live page (#9079): the game server did it and wrote
+    # the row, by 0 with from 'site', so it is said as that server's, from
+    # the site, by the staff member's Discord name with no profile.
+    site_rows = (
+        (dict(json.loads(row('kick', why='spawn camping')), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick removed Bjorn (profile 2002) from the world: spawn camping'),
+        (dict(json.loads(row('message', why='come to the gate')), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick sent a message to Bjorn (profile 2002): come to the gate'),
+        (dict(json.loads(row('announce', who='', why='restart at 9 PM')), by=0, who=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick announced to everybody in the world: restart at 9 PM'),
+        (dict(json.loads(row('silence', minutes=15)), by=0, byName='Patrick', **{'from': 'site'}),
+         '**Staff on the live server, from the site:** Patrick silenced Bjorn (profile 2002) for 15 minutes.'),
+    )
+    for record, expected in site_rows:
+        yes('9079 a live page %s is said as done from the site' % record['did'],
+            bot.moderation_text('live', record) == expected)
     for action, why, expected in scene_actions:
         record = json.loads(row(action, who='Aela', why=why))
         record['who'] = 1001
@@ -400,6 +419,37 @@ try:
     gold_ping = bot.moderation_text('dev', {'did': 'gold', 'why': '@everyone <@&111111111111111111>'})
     yes('M15 nothing in it pings anybody',
         '@everyone' not in gold_ping and '<@&111111111111111111>' not in gold_ping)
+
+    # M17: somebody refused a tester tool (#8232) says the server, the
+    # person, the tool and whether the chat line was proved, and pings nobody.
+    refused = bot.moderation_text('live', {
+        'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'who': 2002, 'whoName': 'Bjorn',
+        'why': '/give is a staff and named tester tool, and this profile is on neither list',
+        'tool': '/give', 'proven': True})
+    yes('M17 a refused tester tool says the server, the person, the tool and that the line was proved',
+        refused == '**Tester tool refused on the live server:** Bjorn (profile 2002) tried /give, which is '
+                   'for staff and named testers only. The line was proved to be theirs.')
+    unproved = bot.moderation_text('dev', {
+        'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'who': 2002, 'whoName': 'Bjorn',
+        'tool': '/tp', 'proven': False})
+    yes('M17 one whose line was not proved says it may name somebody who never typed it',
+        unproved == '**Tester tool refused on the dev server:** Bjorn (profile 2002) tried /tp, which is '
+                    'for staff and named testers only. The line was not proved to be theirs, so it may '
+                    'name somebody who never typed it.')
+    for odd in (None, 'true', 1, 'yes'):
+        row17 = {'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'tool': '/where'}
+        if odd is not None:
+            row17['proven'] = odd
+        yes('M17 a proven of %r is not proved' % (odd,),
+            'was not proved' in bot.moderation_text('live', row17))
+    pinged17 = bot.moderation_text('live', {'did': 'refusedtool', 'by': 5, 'byName': '@everyone',
+                                            'tool': '<@&111111111111111111>', 'proven': True})
+    yes('M17 nothing in it pings anybody',
+        '@everyone' not in pinged17 and '<@&111111111111111111>' not in pinged17)
+    yes('M17 a row with no tool still says what was refused',
+        'tried a tester tool,' in bot.moderation_text('dev', {'did': 'refusedtool', 'by': 3, 'byName': 'Aela'}))
+    yes('M17 no em dash and never the forbidden word',
+        all(chr(0x2014) not in t and ('pla' + 'yer') not in t.lower() for t in (refused, unproved)))
 
     # M16: an admin taking gold back from the hub (#6271), done by the game
     # server and written by the site.
@@ -494,12 +544,12 @@ try:
         and '<@&111111111111111111>' not in profession_escaped
         and '\\[x](http://e.invalid)' in profession_escaped and len(profession_escaped) <= 1900)
 
-    # M15: staff on the world's card, the Office page of K (#513, Patrick,
+    # M15: staff on the world's card, the Office tab of the Esc menu (#513, Patrick,
     # 17 Oct): each press comes through the staff block's record with the
     # stage as the who, and reads as who did what to the world.
     yes('M15 the world stage block records each staff press on the card, and each has a sentence here',
         all(("log.record('%s'" % d) in gm and d in bot._MOD_DID
-            for d in ('worldpropose', 'worldconfirm', 'worlddrop')))
+            for d in ('worldpropose', 'worldconfirm', 'worlddrop', 'worldcatalogue')))
     wp = bot.moderation_text('dev', {'did': 'worldpropose', 'by': 1001, 'byName': 'Aela', 'who': 0,
                                      'whoName': 'A landing', 'why': 'from peace to landing, force: remnant'})
     yes('M15 a proposal says who proposed which stage, and from where',
@@ -543,7 +593,7 @@ try:
         and '<@&111111111111111111>' not in repair_escaped
         and '\\[x](http://e.invalid)' in repair_escaped and len(repair_escaped) <= 1900)
 
-    # M16: staff on the crafting card, the Office page of K (#3167): each
+    # M16: staff on the crafting card, the Office tab of the Esc menu (#3167): each
     # press comes through the staff block's record, and reads as who did what
     # to whom, with the why the gamemode writes.
     yes('M16 the staff crafting block records each change on the card, and each has a sentence here',
