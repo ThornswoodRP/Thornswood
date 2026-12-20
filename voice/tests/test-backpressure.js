@@ -514,8 +514,10 @@ yes('only the roster is sent newest-only',
   const gotDuring = got.length - gotBefore;
   const hStuck = await health();
   await probed(1);
-  console.log('      the one who keeps up: ' + gotDuring + ' positions (' + (wholes - wholesBefore) + ' whole views) over ' +
-              (probes[probes.length - 1].ticks - ticksBefore) + ' ticks the service ran, ' + (fed - fedBefore) +
+  const ticksDuring = probes[probes.length - 1].ticks - ticksBefore;
+  const wholesDuring = wholes - wholesBefore;
+  console.log('      the one who keeps up: ' + gotDuring + ' positions (' + wholesDuring + ' whole views) over ' +
+              ticksDuring + ' ticks the service ran, ' + (fed - fedBefore) +
               ' feeds answered, ' + (hStuck.droppedPositions - droppedBefore) + ' positions dropped');
 
   const after = probes.filter((p) => p.at >= backedAt);
@@ -581,8 +583,19 @@ yes('only the roster is sent newest-only',
      passed. What this checks is that the drops are counted, not how soon. */
   yes('and counts the positions it was not sent',
       await until('a dropped position', async () => (await health()).droppedPositions > 0, BOUND_MS));
-  yes('somebody who keeps up is still sent positions every tick (' + gotDuring + ' in 6 s)',
-      gotDuring >= 20);
+  /*
+    Counted against the ticks the service ran, not the clock (#9162). It
+    used to want 20 positions in the six seconds, thirty ticks by the wall
+    clock, and on a starved Windows share the service ran a fraction of
+    them: 7 in 6 s there, and with every process stopped four tenths of
+    each half second here, 11 positions over the 13 ticks it ran, none
+    skipped. A tick sends this socket only what moved, and a tick that
+    skips it starts it again from the whole view (sendLossy), so no whole
+    view after its first is no tick skipped.
+  */
+  yes('somebody who keeps up is sent positions on the ticks the service ran and is never skipped (' +
+      gotDuring + ' over ' + ticksDuring + ' ticks, ' + wholesDuring + ' whole views)',
+      ticksDuring > 0 && gotDuring > 0 && wholesDuring === 0);
 
   /*
     A room filling and emptying at once, which is what a restart looks like
