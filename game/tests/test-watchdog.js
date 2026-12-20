@@ -79,7 +79,7 @@ function harness(server) {
   // RESOURCE_URL is the address the plugin makes from its settings (#1264);
   // HOST is kept for a copy of the plugin from before that.
   const fn = new Function('sp', 'HOST', 'RESOURCE_URL', 'guard', 'log', 'say', 'Date',
-    'let serverBasesAsked = 0; const serverBases = {};\n' + block +
+    block +
     '\nreturn {' +
     '  check: checkServer,' +
     '  strikes: function () { return strikes; },' +

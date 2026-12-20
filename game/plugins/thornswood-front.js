@@ -938,7 +938,7 @@
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
-    online.json, server-bases.json and the load order manifest. The rule is
+    online.json and the load order manifest. The rule is
     SkyMp.ResourcePortFor's: 3000 for the main server on 7777, the game port
     plus one for any other, so 7788 for the dev server on 7787.
 
