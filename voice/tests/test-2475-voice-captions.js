@@ -252,8 +252,8 @@ function words() {
 // ----------------------------------------------------------------- off ----
 async function off() {
   console.log('');
-  console.log('THORNSWOOD_CAPTIONS unset, which is how every service is left until #2475 is decided:');
-  const svc = await service(null);
+  console.log('THORNSWOOD_CAPTIONS=off:');
+  const svc = await service('off');
   try {
     const a = await join(svc, 101, 'Aela');
     await join(svc, 104, 'Dagny');

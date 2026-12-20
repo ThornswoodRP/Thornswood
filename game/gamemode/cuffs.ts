@@ -64,7 +64,7 @@
   world, and at no other time: they arrive (the per-session hook in the
   chargen tick, cameIn()), their join pass is shown (passShown(), for
   somebody who arrived still waiting on it), and they take a guard office on
-  the Office page of K (guardOffice()). Not a timer looking at everybody:
+  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
   nothing changes in between. Cuffing moves the pair to the prisoner and
   freeing gives it back, so the issue only covers a pair that went away, and
   a guard whose pair went away is issued the next one when they next arrive
@@ -385,7 +385,7 @@
     }
     return false;
   }
-  /* They took a guard office on the Office page of K (the property block's office hold). */
+  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
   function guardOffice(actorId) {
     return issue(actorId);
   }
@@ -677,6 +677,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   body or a container in a building another person holds.
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
+    onLootTaken    The server-only receipt after an accepted container transfer.
+                  Sends the owner the confirmed item count and the dungeon ledger.
     onRobberyCompleted The server has moved goods between two characters and
                   sends a private alert to the person who lost them. It
                   runs after the transfer and cannot be sent by a client.
@@ -991,6 +993,14 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   // on the dropped reference and gives it back on the pickup (#1719).
 });
 
+// The native server publishes this event only once a container move was completed.
+mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
+  if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const dungeons = globalThis.__thornswoodDungeons;
+  if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
+});
+
 mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
@@ -1015,6 +1025,7 @@ mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
 

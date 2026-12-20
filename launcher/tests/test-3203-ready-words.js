@@ -16,8 +16,9 @@
 //
 // THE FIX. Every row that can shut Play carries Check.Problem, its few words,
 // set in Checks.cs where the row is made and the specifics are known. The card
-// says the first failing row's words, in the order Diagnostics lists them, and
-// how many more there are; hovering lists every one.
+// now lists every failing row's words and its own action, in the order
+// Diagnostics lists them. The heading counts problems, and the hover lists
+// each one.
 //
 // What this checks:
 //   A. Checks.cs: class Check has Problem, and every row that can block sets it
@@ -102,9 +103,14 @@ for (const r of rows) {
 }
 const all = lift(checksCs, 'public static List<Check> All(Config cfg, int collectionRevision = -1)');
 yes('Checks.All still has nine rows', !!all && (all.match(/l\.Add\(/g) || []).length === 9);
+// The Script Extender row is made in ScriptExtenderRow, which reads its
+// version from the file (#6448), and Checks.All adds it.
+const sse = lift(checksCs, 'public static Check ScriptExtenderRow(string game)');
+yes('Checks.All adds the Script Extender row ScriptExtenderRow makes', !!all && all.includes('l.Add(ScriptExtenderRow(game));') && !!sse);
+const allRows = (all || '') + (sse || '');
 for (const w of ['"Wrong Skyrim build"', '"Skyrim not found"', '"Script Extender missing"', '"Multiplayer client missing"',
                  '"Another server\'s client found"', '"Steam not running"']) {
-  yes('Checks.All says ' + w, !!all && all.includes(w));
+  yes('Checks.All says ' + w, !!all && allRows.includes(w));
 }
 yes('the Client row reads its words only when it fails, so the files are not read again on a good pass',
     !!all && /Problem = client \? null : ClientProblem\(\)/.test(all));
@@ -132,8 +138,9 @@ yes('DrawStatus keeps the failing rows, not just a count', !!draw && /if \(c\.Bl
 yes('and hands them to UpdateReadySummary', !!draw && draw.includes('UpdateReadySummary(blocking);'));
 const summary = lift(shellCs, 'static void UpdateReadySummary(List<Check> blocking)');
 yes('UpdateReadySummary takes the failing rows', !!summary);
-yes('the card\'s words come from ReadyTitle', !!summary && summary.includes('string title = ReadyTitle(blocking);'));
+yes('the card\'s words come from ReadyTitle', !!summary && summary.includes(': ReadyTitle(blocking);'));
 yes('hovering it lists every problem when there is more than one', !!summary && summary.includes('blocking.Count > 1 ? ReadyList(blocking) : null'));
+yes('every problem, including the first, has its own words and action', !!summary && summary.includes('for (int i = 0; i < blocking.Count; i++)') && summary.includes('ProblemWords(check), CheckAction(check)'));
 const shellCode = shellCs.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
 yes('"Check Diagnostics" is not said anywhere in the launcher\'s code any more', !shellCode.includes('"Check Diagnostics"'));
 yes('the Diagnostics button beside the card still shows on a failure',
@@ -155,7 +162,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   const prog =
     'using System; using System.Collections.Generic;\n' +
     checkClass + '\n' +
-    'static class T {\n' + parts.join('\n') + '\n' +
+    'static class T {\n \n' + parts.join('\n') + '\n' +
     ' static Check Bad(string n, string p) { return new Check(n, false, "x") { Problem = p }; }\n' +
     ' static void Main() {\n' +
     '  Console.WriteLine("none=" + ReadyTitle(new List<Check>()));\n' +
@@ -163,7 +170,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
     '  var three = new List<Check> { Bad("Game build", "Wrong Skyrim build"), Bad("Mods", "3 mods missing"), Bad("Steam", "Steam not running") };\n' +
     '  Console.WriteLine("three=" + ReadyTitle(three));\n' +
     '  Console.WriteLine("list=" + ReadyList(three).Replace("\\n", "|"));\n' +
-    '  Console.WriteLine("bare=" + ReadyTitle(new List<Check> { new Check("Later row", false, "found this") }));\n' +
+    '  Console.WriteLine("bare=" + ProblemWords(new Check("Later row", false, "found this")));\n' +
     ' }\n}\n';
   let out = '';
   try {
@@ -173,8 +180,8 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   const has = function (line) { return out.split('\n').indexOf(line) >= 0; };
   yes('the lifted C# builds the way the launcher does, and runs', !/ERROR/.test(out));
   yes('nothing failing: "Everything checks out"', has('none=Everything checks out'));
-  yes('one failing row: its words alone, "Steam not running"', has('one=Steam not running'));
-  yes('three failing rows: the first and how many more, "Wrong Skyrim build and 2 more"', has('three=Wrong Skyrim build and 2 more'));
+  yes('one failing row: its heading counts the matching actionable row', has('one=1 problem'));
+  yes('three failing rows: the heading counts all three actionable rows', has('three=3 problems'));
   yes('the hover lists all three, in order', has('list=Wrong Skyrim build|3 mods missing|Steam not running'));
   yes('a row without words still says which row and what it found', has('bare=Later row: found this'));
   if (/ERROR/.test(out)) console.log(out);

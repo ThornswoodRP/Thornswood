@@ -79,8 +79,9 @@
         if (!Array.isArray(online) || online.indexOf(actor) < 0 ||
             Number(mp.get(actor, 'profileId')) !== row.pid || mp.get(actor, 'isDead') !== false ||
             mp.getActorRuntimeIdentity(actor) !== row.life ||
-            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || !roles.playtester(row.pid) ||
-            (row.godmode && mp.get(actor, 'isGodMode') !== true)) {
+            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || (!roles.playtester(row.pid)&&!(g.__thornswoodStaffPermissions&&(g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) ||
+            (row.godmode && mp.get(actor, 'isGodMode') !== true)||
+            (g.__thornswoodStaffPermissions && ((row.fly||row.godmode)&&!g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||row.invisible&&!g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) {
           revoke(actor, row, 'The staff session or its authority ended.'); return;
         }
         if (Number(current.x) !== row.until) { publish(actor,row); }
@@ -148,7 +149,12 @@
   function killall(pid, actor) {
     var here = place(actor), cell = mp.getIdFromDesc(here.desc);
     if (!Number.isInteger(cell) || cell <= 0) { throw new Error('cell identity is unavailable'); }
-    var nearby = mp.getNeighborsByPosition(cell, here.pos);
+    // The native takes the cell's desc, as mp.get answers worldOrCellDesc,
+    // never its number. Until 13 Dec 2026 this passed the number, so every
+    // /killall threw "Expected 'cellOrWorldDesc' to be string" and its
+    // failure ended the god mode of the staff who used it, in the middle of
+    // the fight they used it in (#9000).
+    var nearby = mp.getNeighborsByPosition(here.desc, here.pos);
     if (!Array.isArray(nearby)) { throw new Error('nearby actors are unavailable'); }
     var candidates = [], seen = {}, failed = [], killed = [];
     nearby.forEach(function (id) {
@@ -205,6 +211,15 @@
           modeNeeds.settle(actor);
           mp.set(actor,'isGodMode',on);
           if (!on) { row.speed = false; }
+          // Patrick, 13 Dec 2026 (#8995, answer A): god mode on somebody down
+          // stands them up the way a stabilize does. A body god mode keeps
+          // alive cannot have its down end in the death the clock waits for.
+          // The dead are refused above (permitted) and stay dead.
+          var hurt = g.__thornswoodHurt;
+          if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
+            var stood = hurt.standUp(actor, 'god mode');
+            if (stood) { tell(pid, stood); }
+          }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
         if (key === 'godmode') { modeNeeds.godmodeChanged(actor); }
@@ -240,11 +255,17 @@
       }
       killall(pid,actor); return true;
     } catch (e) {
+      // What the failure ended is said with it (#9000): a god mode ended in
+      // silence left staff fighting on as if still protected.
+      var ended = [];
       if (active[actor]) {
+        var was = active[actor];
+        ['fly','godmode','invisible'].forEach(function (m) { if (was[m]) { ended.push('/' + m); } });
         try { revoke(actor,active[actor],'The tool could not be applied.'); }
         catch (revokeError) { log('staff tools: could not revoke after tool failure: ' + revokeError); }
       }
-      tell(pid,'The staff tool could not complete. The server log says why.');
+      tell(pid,'The staff tool could not complete. The server log says why.' +
+        (ended.length ? ' ' + ended.join(', ') + (ended.length > 1 ? ' are' : ' is') + ' off now.' : ''));
       log('staff tools: ' + word + ' for profile ' + pid + ' failed: ' + e);
       return true;
     }

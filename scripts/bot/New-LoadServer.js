@@ -243,7 +243,7 @@ async function build(o) {
 // server's: its own port, its own voice service on 127.0.0.1, its own world
 // folder, and a pass key made here. Its world starts empty, as the runner's.
 const GAMEPLAY_KEYS = ['thornswoodCalendar', 'thornswoodPlotLine', 'thornswoodLook', 'thornswoodFurnitureLine',
-  'thornswoodDoorLine', 'thornswoodCatchFire', 'thornswoodTradeShips', 'thornswoodTradeCarts', 'thornswoodPreserveLine',
+  'thornswoodDoorLine', 'thornswoodCatchFire', 'thornswoodPreserveLine',
   'thornswoodPartyAt', 'thornswoodNear', 'thornswoodHurtCare', 'thornswoodHideAllNames', 'thornswoodBrokenLimbs',
   'thornswoodBodyReset', 'thornswoodLoadOrderRefuse'];
 const PROGRAM = ['dist_back', 'scam_native.node', 'package.json', 'gamemode.js', 'gamemode-tables'];

@@ -67,7 +67,7 @@ the cart stays where they left and can be raided there; that is
 
 ## Staff
 
-Cart stops and roads, on the Office page of K, opens the staff side. Open a
+Cart stops and roads, on the Office tab of the Esc menu, opens the staff side. Open a
 container at a stop, then that page within a minute, to make it a cart stop
 or move a stop's crate. Add a road between two stops with its least minutes;
 the way back is its own road. Every edit is a draft: the server says what
@@ -95,7 +95,7 @@ id and profile and never by name. The carts are on wherever the gamemode
 runs, with no setting to switch them off (#5558), and with no cart stop on
 the list nobody meets one. The panel is the trade
 ships' panel, `game/ui/thornswood-ship.js`. Raid cart is on P, and Cart
-stops and roads on the Office page of K for staff.
+stops and roads on the Office tab of the Esc menu for staff.
 
 A deleted, reset or wiped character comes off every line and every cart
 they drive, and every piece stays where it was (the part `carts` of the
