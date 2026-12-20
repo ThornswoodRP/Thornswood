@@ -69,18 +69,21 @@ namespace Thornswood.Tests
                     try
                     {
                         ((CheckBox)Field("chkOwn")).IsChecked = true;
+                        windowType.GetMethod("ShowReady", Instance).Invoke(window, null);
                         ((CheckBox)Field("chkAge")).IsChecked = true;
                         foreach (var box in (CheckBox[])Field("agree")) box.IsChecked = true;
                         var install = (Button)Field("btnGo");
                         Require(install.IsEffectivelyEnabled && install.IsEffectivelyVisible, "Install is not available");
                         var close = (Button)Field("btnClose");
+                        // The button is Stop for the whole install (#5272), so
+                        // the install has finished when it says Close.
                         close.PropertyChanged += (_, e) =>
                         {
-                            if (e.Property == Button.IsEnabledProperty && close.IsEnabled)
+                            if (e.Property == Button.ContentProperty && Equals(close.Content, "Close"))
                                 Dispatcher.UIThread.Post(VerifyAndClose);
                         };
                         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        Require(!close.IsEnabled && ((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker");
+                        Require(close.IsEnabled && Equals(close.Content, "Stop") && ((Button)Field("btnLog")).IsVisible && !((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker with Stop on and the log optional");
                     }
                     catch (Exception e) { fault = e; window.Close(); }
                 }
@@ -89,13 +92,13 @@ namespace Thornswood.Tests
                 {
                     try
                     {
-                        Require((bool)Field("finished"), "Close was enabled before the worker finished");
+                        Require((bool)Field("finished"), "Close showed before the worker finished");
                         Require(window.IsVisible && !done.IsCompleted && opens == 0, "setup did not wait for Close");
                         string body = ((TextBlock)Field("txtBody")).Text;
                         string log = ((TextBox)Field("txtLog")).Text;
                         if (success)
                         {
-                            Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
+                            Require(body == root && ((StackPanel)Field("followUp")).IsVisible && ((StackPanel)Field("followUp")).Children.Count >= 4 && !((TextBox)Field("txtLog")).IsVisible && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
                             Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");

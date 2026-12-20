@@ -6,7 +6,8 @@
 // install with the collection already deployed made Thornswood's own folder
 // by itself and restarted, and the start after that only scanned:
 // Thornswood-Last.esp and the other files made from the game, the light
-// plugin order and the Pandora and BodySlide build all waited for a press of
+// plugin order and (until 14 Dec 2026, #4571, when the launcher stopped
+// building them) the Pandora and BodySlide build all waited for a press of
 // Fix. The restart after the make is the launcher's own, not Velopack's, so
 // Velo.Restarted (which runs Fix after an update) never said it happened.
 //
@@ -92,8 +93,9 @@ yes('it waits for a folder being prepared and the folder\'s finish runs it',
   runFix.indexOf('if (ownGameBusy && afterMake) { fixWhenFolderReady = true; fixWhenFolderReadyAfterMake = true;') >= 0 &&
   runFix.indexOf('if (ownGameBusy && afterMake)') < runFix.indexOf('if (ownGameBusy) {') &&
   own.indexOf('else if (fixWhenFolderReadyAfterMake) { fixWhenFolderReadyAfterMake = false; RunFix(false, false, true); }') >= 0);
-yes('the log says what it is doing and that Pandora and BodySlide show their own windows',
-  /afterMake \? "Thornswood's own Skyrim folder is made\. Scanning everything[^"]*Pandora and BodySlide build in their own windows\."/.test(runFix));
+yes('the log says what it is doing, and names no build of Pandora or BodySlide (#4571)',
+  /afterMake \? "Thornswood's own Skyrim folder is made\. Scanning everything[^"]*the files made from your game and the plugin order\."/.test(runFix) &&
+  !/Pandora and BodySlide build/.test(runFix));
 yes('the rest is the Fix a press runs: the folder first, then FixRest',
   /StartOwnGame\(false, true, delegate \{ Begin\(FixRest\(afterUpdate, afterVortex\)\); \}, delegate \{ Begin\(FixRest\(afterUpdate, afterVortex\)\); \}\)/.test(runFix) &&
   /await FixRest\(afterUpdate, afterVortex\);\s*\}$/.test(runFix.trim()));
@@ -111,8 +113,8 @@ yes('and a Fix that put things right takes it after it has run, before its repor
   restFix.indexOf('MakeFixEnded();') < restFix.indexOf('FirstSetupRestart();'));
 yes('nothing else takes the note', ((own + sf).match(/OwnGame\.TakeFixAfterMake\(\)/g) || []).length === 1);
 const disk = code(body(upkeep, 'public static void FixOnDisk('));
-yes('and Fix writes the made files, builds the animation and body files and puts the plugin list in the server\'s order',
-  disk.indexOf('MadeFromGame.Ensure()') > 0 && disk.indexOf('GeneratedHere.Ensure(say)') > 0 && disk.indexOf('Verify.Fix(cfg, say, Updater.ReleaseCopy(cfg))') > 0);
+yes('and Fix writes the made files and puts the plugin list in the server\'s order, and builds nothing (#4571)',
+  disk.indexOf('MadeFromGame.Ensure()') > 0 && disk.indexOf('GeneratedHere.Ensure') < 0 && disk.indexOf('Verify.Fix(cfg, say, Updater.ReleaseCopy(cfg))') > 0);
 
 // 4. the scan before the folder
 const look = code(body(upkeep, 'public static List<Issue> Look(Config cfg, bool pressed)'));

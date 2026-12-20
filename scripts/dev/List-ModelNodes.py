@@ -32,9 +32,14 @@ What it prints, one JSON object a line:
    "inModel": [x, y, z], "scale": s, "hidden": bool, "particles": bool,
    "shader": n, "sphere": [x, y, z, r]}  for every node, shape and light
   {"block": n, "type": ..., "textures": [...]}  for every shader and texture set
+  {"block": n, "type": ..., "name": ..., "markers": [{"at": [x, y, z],
+   "heading": degrees, "animation": n, "entry": n}, ...]}  for every
+   furniture marker: where somebody sits, lies or stands to use it (#4672)
   {"block": n, "type": "bhk...", "bytes": n, "hex": ..., ...}  for every Havok
-   block: a collision object's "node", "nodeName" and "body"; a body's
-   "layer" and "layerName" (TRIGGER for a trigger volume) and "shape"; a
+   block. A collision object has "collision": true (a model with none can be
+   neither bumped into nor pointed at and pressed), "node", "nodeName" and
+   "body"; a body has "layer" and "layerName" (TRIGGER for a trigger
+   volume) and "shape"; a
    box's "halfExtents", a convex shape's "min" and "max", a compressed
    mesh's "min" and "max", in Skyrim's units (Havok's times 69.99). "hex"
    is the block's first 96 bytes, for a field this does not read (#9022:
@@ -49,6 +54,7 @@ radius in the model: how far a flame reaches is read there, not guessed
 import argparse
 import io
 import json
+import math
 import os
 import re
 import struct
@@ -74,6 +80,10 @@ PARTICLES = {'NiParticleSystem', 'NiMeshParticleSystem', 'BSStripParticleSystem'
 # The shapes that carry their bounding sphere (centre, radius) straight after
 # their NiAVObject part (nif.xml BSTriShape, stream 100).
 SPHERED = {'BSTriShape', 'BSSubIndexTriShape', 'BSMeshLODTriShape', 'BSLODTriShape', 'BSDynamicTriShape'}
+# A seat, bed or standing place: where somebody is put to use the furniture
+# (nif.xml BSFurnitureMarker, Skyrim: each position an offset, a heading in
+# radians, an animation type and its entry points, 20 bytes) (#4672).
+MARKERS = {'BSFurnitureMarker', 'BSFurnitureMarkerNode'}
 SHADERS = {'BSEffectShaderProperty', 'BSLightingShaderProperty', 'BSShaderTextureSet', 'BSWaterShaderProperty',
            'BSSkyShaderProperty'}
 
@@ -191,6 +201,17 @@ def nodes(b):
             rows.append(row)
         elif kind in SHADERS:
             rows.append({'block': i, 'type': kind, 'textures': textures_in(b, at, size)})
+        elif kind in MARKERS:
+            name_i, n = struct.unpack_from('<iI', b, at)
+            if size != 8 + 20 * n:
+                raise ValueError('block %d, a %s of %d bytes, is not %d positions of 20 bytes' % (i, kind, size, n))
+            marks = []
+            for k in range(n):
+                x, y, z, heading, anim, entry = struct.unpack_from('<4fHH', b, at + 8 + 20 * k)
+                marks.append({'at': [round(x, 1), round(y, 1), round(z, 1)],
+                              'heading': round(math.degrees(heading), 1), 'animation': anim, 'entry': entry})
+            rows.append({'block': i, 'type': kind,
+                         'name': strings[name_i] if 0 <= name_i < len(strings) else '', 'markers': marks})
     # The shader's own texture set (a lighting shader names it by reference).
     for row in rows:
         if row.get('type') == 'BSLightingShaderProperty' and not row['textures']:
@@ -249,8 +270,11 @@ def collision(b, blocks, names):
             continue
         row = {'block': i, 'type': kind, 'bytes': size, 'hex': b[at:at + min(size, 96)].hex()}
         try:
-            if kind in ('bhkCollisionObject', 'bhkBlendCollisionObject', 'bhkSPCollisionObject',
-                        'bhkPCollisionObject', 'bhkNPCollisionObject'):
+            if kind.endswith('CollisionObject'):
+                # Something to bump into and to point at: a model with none
+                # cannot be pressed, whatever it draws (#4672:
+                # WriteTableStanding).
+                row['collision'] = True
                 target, flags, body = struct.unpack_from('<iHi', b, at)
                 row.update({'node': target, 'nodeName': names.get(target, ''), 'flags': flags, 'body': body})
             elif kind in BODIES:

@@ -88,7 +88,7 @@ function arrayOf(name) {
 
 // The commands that stay, as Patrick decided them on 4 October, and /needs,
 // the needs bars as text, on 11 October (#2267).
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/roll', '/needs'];
+const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
 const PLAYER_WORDS = arrayOf('PLAYER_WORDS') || [];
 const WORDS = arrayOf('WORDS') || [];
 
@@ -125,14 +125,14 @@ attempt('A', function () {
     if (['HelpKey', 'VoicePort', 'Microphone'].indexOf(m[1]) === -1) { take(Number(m[2]), 'ini ' + m[1]); }
   }
   // Every row on Settings in the game, ours and the mods' (SkyUI's
-  // favourite groups are F1 to F4 there), and the mod settings window's F4.
+  // favourite groups are F1 to F4 there). The mod settings window has no
+  // key: no key opens it (#9209).
   let rows = 0;
   const rxOurs = /\{ ini: '(\w+)', def: (-?\d+),/g;
   while ((m = rxOurs.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'HelpKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   const modList = between(front, 'const MOD_KEYS = [', '];') || '';
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus. Skyrim's
   // controlmap.txt: F5, F9, F12, the console, Tab, Escape and the letters
   // and numbers it uses. RaceMenu: F5, F9, Tab, Enter, Shift, Alt, Space.
@@ -189,7 +189,7 @@ attempt('B', function () {
       'const STOP_KEY = iniNumber(ini, "StopKey", 49), VOICE_LOCK_KEY = iniNumber(ini, "VoiceLockKey", 24);\n' +
       'function deliverName() { return "E"; }\n';
     const api = new Function('T', 'claims', 'say', 'busyMenuOpen',
-      pieces.join('\n') + consts + 'return { press: helpKeyPressed, keys: helpKeys };')(
+      pieces.join('\n') + consts + require('./fixtures/look-actions')(front).bindings + 'return { press: helpKeyPressed, keys: helpKeys };')(
       { js: function (s) { w.js.push(s); }, hasFocus: function (who) { return !!w.claims[who]; } }, w.claims,
       function (t) { w.said.push(String(t)); }, function () { return w.busy; });
     w.api = api;
@@ -352,7 +352,7 @@ attempt('C', function () {
   const texts = {};
   nav.forEach(function (b) { b.onclick.call(b); texts[b.getAttribute('data-topic')] = body(); });
   yes('C3 a topic\'s button shows that topic',
-      /Office page on K/.test(texts.land) && /\/stuck/.test(texts.help) && /maneuvers open on 9/.test(texts.work));
+      /Office tab on the Esc menu, which Escape opens/.test(texts.land) && /\/stuck/.test(texts.help) && /maneuvers open on 9/.test(texts.work));
   allText = Object.keys(texts).map(function (t) { return texts[t]; }).join(' ');
   const currentTopic = nav.filter(function (b) { return b.getAttribute('aria-current') === 'page'; });
   yes('C3 and the one shown is marked visually and as current', currentTopic.length === 1 &&
@@ -387,7 +387,7 @@ attempt('C', function () {
   help.setKeys({ help: 'F9', skills: 'Q', lock: 'Z', nonsense: 'x' });
   help.open('land');
   yes('C7 a rebind is what it says: Q for K and Z for X',
-      /Office page on Q\./.test(body()) && /a line names Z:/.test(body()) && !/ on K\b/.test(body()));
+      /Q lists what you hold/.test(body()) && /a line names Z:/.test(body()) && !/ on K\b/.test(body()));
   yes('C7 and the foot names the help key as bound',
       root.querySelector('#ts-help-foot').textContent === 'Escape or F9 closes this.');
   help.setKeys({ stop: 'Z', voiceLock: 'M' });
@@ -532,12 +532,12 @@ attempt('E', function () {
     // refuseTool (#4267) answers the person as toProfile does, then writes the
     // staff log row; its own harness is test-4267-tester-tools-refused.js.
     new Function('cmd', 'word', 'profileId', 'actorId', 'toProfile', 'isPlaytester', 'refuseTool', 'needCharacter',
-      'mp', 'round1', 'log', where)(
+      'mp', 'round1', 'log', 'g', 'parts', where)(
       { profileId: 7 }, '/where', 7, 0xff000001, say, function () { return isTester; },
       function (c, p, w, t) { refused.push(w); say(p, t); },
       function () { asked = true; return true; },
       { get: function (id, k) { return k === 'pos' ? [1.04, 2, 3] : k === 'angle' ? [0, 0, 90] : 'WhiterunBanneredMare'; } },
-      function (v) { return Math.round(Number(v) * 10) / 10; }, function () { });
+      function (v) { return Math.round(Number(v) * 10) / 10; }, function () { }, {}, ['/where']);
     return { out: out, asked: asked, refused: refused };
   }
   const nobody = whereFor(false), them = whereFor(true);
