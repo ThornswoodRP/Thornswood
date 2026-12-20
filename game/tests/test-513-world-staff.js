@@ -404,8 +404,6 @@ attempt('the server', function () {
   s=boot(true);
   press(s,ALICE,added);
   yes('C12 unreadable catalogue is preserved and editing disabled', fs.readFileSync(catalogFile,'utf8')==='{' && !!view(s,ALICE).world.catalogueError);
-  fs.unlinkSync(catalogFile);
-  fs.unlinkSync(warFile);
 });
 
 /* ---------------------------------------------------------- the K panel */
