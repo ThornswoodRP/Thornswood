@@ -133,7 +133,9 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
-  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds'];
+  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // OwnerBinding (ThornswoodRP/skymp#369, Thornswood #9080): who owns a reference, as the gamemode says.
+  'owner'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -688,6 +690,8 @@ function world(opts) {
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
         // ValueAddsBinding (#8416): what was written, {} for none.
         case 'valueAdds': return copy(row.valueAdds || {});
+        // OwnerBinding::Get (#9080): what was set, null when nothing was.
+        case 'owner': return row.owner === undefined ? null : row.owner;
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
         default: return copy(row[k]);
       }
@@ -753,6 +757,14 @@ function world(opts) {
           row.valueAdds = out;
           return;
         }
+        case 'owner':
+          // OwnerBinding::Set (#9080): null or undefined gives the load
+          // order's owner back; anything else is read as a uint32
+          // (NapiHelper::ExtractUInt32), which refuses what is not a number.
+          if (v === null || v === undefined) { delete row.owner; return; }
+          if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 0xffffffff) { throw new Error('newValue must be a uint32 integer'); }
+          row.owner = v >>> 0;
+          return;
         case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
