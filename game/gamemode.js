@@ -30,7 +30,7 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
-"furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT is off until a dev check shows the server keeps a placed static.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":false}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
+"furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT supports the existing marker-staged furniture path.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"reach":400,"needLockpick":true,"everySeconds":30},
@@ -64177,7 +64177,54 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var carrying = {};
     var bedrollHours = Number(book.bedrollHours) > 0 ? Number(book.bedrollHours) : 8;
     var buildingCaps = book.buildingCaps && typeof book.buildingCaps === 'object' ? book.buildingCaps : {};
-    function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps }; }
+    var rooms = book.rooms && typeof book.rooms === 'object' ? book.rooms : {};
+    var retired = book.retired && typeof book.retired === 'object' ? book.retired : {};
+    var originals = book.originals && typeof book.originals === 'object' ? book.originals : {};
+
+    // Claim generation follows the property record. A new owner never inherits edit grants or history.
+    function roomOf(building) {
+      var held = api.holderOf(building);
+      if (!held) return null;
+      var generation = String(held.by) + ':' + String(held.at || 0);
+      var old = rooms[building];
+      if (old && old.generation === generation) return old;
+      return { generation: generation, grants: {}, layouts: {}, undo: [], redo: [] };
+    }
+    function saveRoom(building, room) {
+      var prior = rooms;
+      rooms = Object.assign({}, rooms);
+      rooms[building] = room;
+      if (!api.writePackRegister(payload(pieces, debits))) { rooms = prior; return false; }
+      return true;
+    }
+    function ownerOf(actorId, building) {
+      var held = api.holderOf(building);
+      return !!held && held.by === api.profileOf(actorId);
+    }
+    function copy(value) { return JSON.parse(JSON.stringify(value)); }
+    function distance(a, b) {
+      return a && b ? Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]) : Infinity;
+    }
+    function coordinates(actorId, values) {
+      if (!Array.isArray(values) || values.length !== 4 || values.some(function (v) { return !Number.isFinite(v); })) return null;
+      var pos = values.slice(0,3);
+      if (distance(api.posOf(actorId), pos) > 4096) return null;
+      return { pos: pos.map(function (v) { return Math.round(v * 10) / 10; }), angle: wrap(values[3]) };
+    }
+    function identity(p) { return p.designId || p.marker || ('legacy:' + hex(p.ref)); }
+    function transformOf(p) { return { pos: p.pos.slice(), angle: p.angle }; }
+    function sameTransform(p, t) { return distance(p.pos,t.pos) < .11 && Math.abs(((wrap(p.angle)-wrap(t.angle)+540)%360)-180) < .01; }
+    function roomPiece(building, id) { return piecesIn(building).find(function (p) { return identity(p) === id; }); }
+    function journal(room, operation, mode) {
+      if (!room) return null;
+      room = copy(room);
+      if (mode === 'undo') { room.undo.pop(); room.redo.push(operation); }
+      else if (mode === 'redo') { room.redo.pop(); room.undo.push(operation); }
+      else { room.undo.push(operation); room.redo = []; }
+      room.undo = room.undo.slice(-40); room.redo = room.redo.slice(-40);
+      return room;
+    }
+    function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps, rooms: rooms, originals: originals, retired: retired }; }
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
     /* A row that may be laid out of doors as well as set down in a building (#8129). */
@@ -64209,6 +64256,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     /* Pieces for that building still waiting on a pack's save to be set down, which the cap counts too. */
     function waitingIn(building) {
       return debits.filter(function (d) { return d && d.kind === 'piece' && d.data && d.data.building === building; }).length;
+    }
+    function layoutBusy(building) {
+      return debits.some(function(d){return d&&d.kind==='layout'&&d.data.building===building;});
     }
 
     /* The building the person stands in, when it is one the property block knows. */
@@ -64259,7 +64309,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (!building) { return 'Furniture is arranged inside a building somebody holds.'; }
       var held = api.holderOf(building);
       if (!held) { return 'Nobody holds ' + api.nameOf(building) + '. Claim it first.'; }
-      if (!api.mayArrange(actorId, building, held)) {
+      var room = roomOf(building);
+      if (!api.mayArrange(actorId, building, held) && !(room && own(room.grants, String(api.profileOf(actorId))))) {
         return api.nameOf(building) + ' is held by ' + held.name +
           '. Its furniture is for the holder, or whoever carries its deed or master key, to arrange.';
       }
@@ -64305,6 +64356,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return {
         b: building, n: n, may: may, a: may ? 'Arrange furniture in ' + n : '',
         p: may ? piecesIn(building).filter(function (x) { return !!x.ref; }).map(function (x) { return hex(x.ref); }) : [],
+        originals: Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}),
         c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
     }
@@ -64352,17 +64404,27 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var list = [];
       for (var k in rows) {
         if (!own(rows, k) || !typeOn(rows[k].type) || (road && !roadRow(rows[k]))) { continue; }
-        list.push({ key: k, name: rows[k].name, type: rows[k].type, carried: api.count(actorId, rows[k].itemDesc) });
+        list.push({ key: k, name: rows[k].name, base: rows[k].base, type: rows[k].type, carried: api.count(actorId, rows[k].itemDesc) });
       }
-      var here = building ? piecesIn(building).length : 0;
+      var here = building ? piecesIn(building).length + waitingIn(building) : 0;
+      var room = building && !why ? roomOf(building) : null;
+      var owner = !!room && ownerOf(actorId, building);
+      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameOfPerson(id)};}) : [];
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
                here: here, cap: building ? capOf(building) : 0, rows: list, staff: !!api.isStaff(actorId),
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
+               owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
+               generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
+               grants: owner ? room.grants : {}, nearby: nearby,
+               removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
+               layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,count:room.layouts[k].pieces.length};}) : [],
+               undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
+               origin: api.posOf(actorId), facing: (api.angleOf(actorId)||[0,0,0])[2],
                placed: placed.filter(function (p) { return !!p.ref; }).map(function (p) {
                  var row = rows[p.key] || {};
-                 return { ref: hex(p.ref), name: row.name || p.key, near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
+                 return { ref: hex(p.ref), id: identity(p), base: p.base, key: p.key, pos: p.pos, angle: p.angle, name: row.name || p.key, empty: row.type !== 'CONT' || api.containerEmpty(p.ref), near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
                }) };
     }
 
@@ -64371,11 +64433,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       api.moveNear(id, anchor, pos);
     }
 
-    function place(actorId, key) {
+    function place(actorId, key, target, history) {
       var building = buildingAt(actorId);
       if (!building) { return placeOnRoad(actorId, key); }
       var why = refusal(actorId, building);
       if (why) { return why; }
+      if (layoutBusy(building)) return 'The room layout is being saved.';
       var row = own(rows, key) ? rows[key] : null;
       if (!row || !typeOn(row.type)) { return 'That is not furniture that can be set down.'; }
       if (!api.placementReady()) { return 'Furniture placement is unavailable just now.'; }
@@ -64386,12 +64449,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       }
       var bad = api.baseRefusal(row);
       if (bad) { api.log('furniture: refused', row.key + ':', bad); return 'That piece cannot be set down on this server.'; }
-      var pos = inFront(actorId);
+      var pos = target ? target.pos : inFront(actorId);
       if (!pos) { return 'Could not tell where you stand. Try again.'; }
-      var angle = wrap(num(api.angleOf(actorId)[2], 0) + 180);
+      var angle = target ? target.angle : wrap(num(api.angleOf(actorId)[2], 0) + 180);
       // Set down only once the pack's take is saved (#4901): landPiece.
       var r = packs.begin(actorId, function (entries) { return api.cutOne(entries, row.itemDesc) || ('You carry no ' + row.name + '.'); },
-                          'piece', { key: row.key, building: building, angle: angle,
+                          'piece', { key: row.key, building: building, angle: angle, history: history || null, designId: history && history.operation ? history.operation.id : null,
                                      pos: pos.map(function (v) { return Math.round(v * 10) / 10; }), by: api.who(actorId) });
       if (r.why) { return r.why; }
       return r.line && r.line !== PIECE_DOWN ? r.line : '';
@@ -64440,7 +64503,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (!landed) {
         return { line: 'Your pack was not saved with the ' + name + ' out of it, so it was not set down.' };
       }
-      var piece = { ref: 0, marker: d.marker, key: w.key, base: row ? row.base : w.base, pos: w.pos, angle: w.angle };
+      var piece = { ref: 0, marker: d.marker, designId: w.designId || d.marker, key: w.key, base: row ? row.base : w.base, pos: w.pos, angle: w.angle };
       if (w.road) { piece.road = w.road; piece.owner = w.owner; piece.ownerName = w.ownerName; piece.expires = api.now() + bedrollHours * 3600000; } else { piece.building = w.building; }
       return { name: name, piece: piece };
     }
@@ -64493,23 +64556,41 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var result = land(row, paid);
       var next = Object.assign({}, pieces);
       var waiting = debits.filter(function (debit) { return debit !== row; });
+      var priorRooms = rooms;
+      var priorRetired = retired;
+      if (row.kind === 'layout') return commitLayout(row, paid, actor);
+      var building = row.data.building || (row.data.piece && row.data.piece.building);
+      var h = row.data.history;
+      if (paid && building && h) {
+        var room = roomOf(building);
+        if (room && room.generation === h.generation) {
+          var operation = h.operation || { type: row.kind === 'piece' ? 'place' : 'pick',
+            id: identity(result.piece), key: result.piece.key, target: transformOf(result.piece) };
+          // A redo of a placement or undo of a pickup receives a fresh native marker.
+          if (row.kind === 'piece') operation = Object.assign({}, operation, { id: identity(result.piece) });
+          rooms = Object.assign({}, rooms); rooms[building] = journal(room, operation, h.mode);
+        }
+      }
       if (row.kind === 'pickup') {
         // Not saved into the pack: the piece is the register's again, where it still stands.
         if (!paid) { next[row.data.k] = result.piece; }
-        if (!api.writePackRegister(payload(next, waiting))) { return ''; }
+        else { retired = Object.assign({}, retired); retired[row.data.k] = result.piece; }
+        if (!api.writePackRegister(payload(next, waiting))) { rooms = priorRooms; retired = priorRetired; return ''; }
         pieces = next;
         debits = waiting;
-        if (paid) { takeUp(result.piece, result.name, row.data.by); }
+        if (paid) { finishRetire(row.data.k, result.name, row.data.by); }
+        if (h && actor) showEditor(actor, result.line);
         lookAll(placeOf(result.piece));
         return result.line;
       }
       var k = 'w' + row.marker;
       if (paid) { next[k] = result.piece; }
-      if (!api.writePackRegister(payload(next, waiting))) { return ''; }
+      if (!api.writePackRegister(payload(next, waiting))) { rooms = priorRooms; return ''; }
       pieces = next;
       debits = waiting;
-      if (!paid) { return result.line; }
+      if (!paid) { if (h && actor) showEditor(actor, result.line); return result.line; }
       if (standPaidPiece(k, actor)) {
+        if (h && actor) showEditor(actor, PIECE_DOWN);
         if (row.data.road) {
           api.log('furniture:', row.data.by, 'laid a', result.name, 'down on the road at', row.data.pos.join(','), 'in', row.data.road);
           return ROLL_DOWN;
@@ -64517,12 +64598,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         api.log('furniture:', row.data.by, 'set down a', result.name, 'in', api.nameOf(row.data.building));
         return PIECE_DOWN;
       }
+      if (h && actor) showEditor(actor, 'Saved. The piece is waiting to stand.');
       return 'The ' + result.name + ' is kept in the register and will stand once it can be placed.';
     }
 
     var packs = api.packFirst(function () { return debits; }, function () {
       return api.writePackRegister(payload(pieces, debits));
-    }, { piece: landPiece, pickup: landPickup }, commitPackDebit);
+    }, { piece: landPiece, pickup: landPickup, layout: function() {return {}; } }, commitPackDebit);
 
     /* The piece under their crosshair, when they may touch it: { piece } or { why }. */
     function reachable(actorId, refHex) {
@@ -64540,6 +64622,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (building !== p.building) { return { why: 'That piece is in another building.' }; }
       var why = refusal(actorId, building);
       if (why) { return { why: why }; }
+      if (layoutBusy(building)) return {why:'The room layout is being saved.'};
       if (!near(actorId, p.ref)) { return { why: 'Get closer to it.' }; }
       return { piece: p };
     }
@@ -64569,7 +64652,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       } else {
         var building = buildingAt(actorId);
-        if (building !== p.building || refusal(actorId, building)) {
+        if (building !== p.building || refusal(actorId, building) || layoutBusy(building)) {
           delete carrying[actorId];
           look(actorId);
           return 'The piece stays in ' + api.nameOf(p.building) + '.';
@@ -64593,6 +64676,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var c = carryOf(actorId);
       if (!c) { look(actorId); return 'You are not carrying a piece.'; }
       var p = pieces[hex(c.ref)];
+      if (p.building && layoutBusy(p.building)) return 'The room layout is being saved.';
       var angle = wrap(p.angle + turnStep());
       try { stand(p.ref, p.base, p.ref, p.pos, angle); } catch (e) {
         api.log('furniture: could not turn', hex(p.ref) + ':', e);
@@ -64623,8 +64707,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       is the register's again, where it still stands, and nothing was handed
       over to take back.
     */
-    function pick(actorId, refHex, cmd) {
-      var r = reachable(actorId, refHex);
+    function pick(actorId, refHex, cmd, editor, history) {
+      var r = editor ? editorPiece(actorId, refHex) : reachable(actorId, refHex);
       if (r.why) { return r.why; }
       var p = r.piece;
       // Somebody else's bedroll on the road: a staff press, proved and logged (#8129).
@@ -64643,7 +64727,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       pieces = Object.assign({}, held);
       delete pieces[k];
       var b = packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc) || ('Your pack would not take the ' + row.name + ', so it stays where it is.'); },
-                          'pickup', { k: k, piece: p, by: api.who(actorId) });
+                          'pickup', { k: k, piece: p, by: api.who(actorId), history: history || null });
       if (b.why) { pieces = held; return b.why; }
       if (carrying[actorId] && carrying[actorId].ref === p.ref) { delete carrying[actorId]; }
       if (staffPick) { api.staffRecord(actorId, p, row.name); }
@@ -64663,13 +64747,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /* Out of the world, once nothing holds it but the pack it went into. */
-    function takeUp(p, name, by) {
-      try { api.remove(p.ref); } catch (e) {
-        api.log('furniture: the', name, hex(p.ref), 'is in', by + '\'s pack and off the register, and would not leave the world:', e);
-        return;
+    function finishRetire(key, name, by) {
+      var p=retired[key];
+      if(!p)return;
+      // Never delete a reference that has been reused for a different piece.
+      if(p.ref && api.refStands(p.ref,p.base) && (!p.marker || api.placementMarker(p.ref)===p.marker)) {
+        try { api.remove(p.ref); } catch(e) {api.log('furniture: retirement pending',key,e);return;}
       }
-      api.log('furniture:', by, 'picked up the', name, hex(p.ref), 'in', placeOf(p));
+      var prior=retired;retired=Object.assign({},retired);delete retired[key];
+      if(!api.writePackRegister(payload(pieces,debits)))retired=prior;
+      api.log('furniture:',by,'picked up the',name,hex(p.ref),'in',placeOf(p));
     }
+
+
 
     /*
       At start: every piece stood where the register says. One the server
@@ -64751,11 +64841,220 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       /furniture and the words after it, from the inventory key, the panel's
       buttons and the crosshair keys. Answers a sentence for the person, or ''.
     */
+    function editorPiece(actorId, id) {
+      var building = buildingAt(actorId), why = refusal(actorId, building);
+      if (why) return {why:why};
+      var p = roomPiece(building, id);
+      if (!p || !p.ref || distance(api.posOf(actorId), p.pos) > 4096 || carrierOf(p.ref)) return {why:'Choose an available piece in this room.'};
+      return {piece:p};
+    }
+    // Persist the intended transform before touching the reference. Restart and
+    // settlement recover that destination if movement, confirmation or streaming fails.
+    function changeTransforms(actorId, building, targets, room) {
+      var next = Object.assign({}, pieces), priorRooms = rooms;
+      for (var i=0; i<targets.length; i++) {
+        var action = targets[i], p = roomPiece(building,action.id);
+        if (!p || !p.ref || carrierOf(p.ref) || !sameTransform(p,action.from) || distance(api.posOf(actorId),p.pos)>4096 || distance(api.posOf(actorId),action.to.pos)>4096)
+          return 'The room has changed or a piece is out of reach. Refresh first.';
+        next[hex(p.ref)] = Object.assign({},p,action.to);
+      }
+      rooms = Object.assign({},rooms); rooms[building] = room;
+      if (!api.writePackRegister(payload(next,debits))) { rooms=priorRooms; return 'The room could not be saved.'; }
+      pieces=next;
+      targets.forEach(function(action){
+        var p=roomPiece(building,action.id);
+        try { stand(p.ref,p.base,actorId,p.pos,p.angle); } catch(e){ api.log('furniture: transform pending',action.id,e); }
+        pendingTransforms[hex(p.ref)] = true;
+      });
+      lookAll(building);
+      return '';
+    }
+    var pendingTransforms={};
+    var editors={};
+
+    function showEditor(actor,note) { if(editors[actor] && buildingAt(actor)===editors[actor]) api.show(actor,view(actor,note)); }
+    function original(actorId, building, desc) {
+      if(!api.originalInfo) return null;
+      var p=api.originalInfo(building,desc);
+      if(!p || distance(api.posOf(actorId),p.pos)>4096) return null;
+      return p;
+    }
+    function originalChange(actorId,building,room,op,mode) {
+      var hidden=mode==='undo'?!op.hidden:op.hidden;
+      var p=original(actorId,building,op.desc);
+      if(!p) return 'That built-in decoration is not available in this room.';
+      op=Object.assign({},op,{desc:p.desc});
+      var existing=(originals[building]||{})[op.desc];
+      if((existing&&existing.hidden===hidden)||(!existing&&!hidden)) return 'The decoration already has that state.';
+      var next=Object.assign({},originals), prior=originals, priorRooms=rooms;
+      next[building]=Object.assign({},originals[building]||{});
+      if(Object.keys(next[building]).length>=200&&!own(next[building],op.desc))return 'This room has reached its original decoration limit.';
+      next[building][op.desc]=Object.assign({},p,{hidden:hidden});
+      originals=next;rooms=Object.assign({},rooms);rooms[building]=journal(room,op,mode);
+      if(!api.writePackRegister(payload(pieces,debits))) {originals=prior;rooms=priorRooms;return 'The room could not be saved.';}
+      lookAll(building);
+      return '';
+    }
+    function snapshot(building) {
+      return piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};});
+    }
+
+    // A saved layout reconciles the pack and room in one receipt. Filled
+    // chests and out-of-reach pieces stay at their existing identities.
+    function layoutPlan(actorId, building, desired) {
+      var unused=piecesIn(building).filter(function(p){return !!p.ref;}), keep=[], add=[], remove=[], skipped=0;
+      var pool={};
+      desired.forEach(function(want){
+        var row=rows[want.key];
+        if(!row || !typeOn(row.type)){skipped++;return;}
+        var index=unused.findIndex(function(p){return identity(p)===want.id&&p.key===want.key;});
+        if(index<0)index=unused.findIndex(function(p){return p.key===want.key&&distance(api.posOf(actorId),p.pos)<=4096&&!carrierOf(p.ref);});
+        if(index<0){if(distance(api.posOf(actorId),want.target.pos)<=4096)add.push(want);else skipped++;return;}
+        var p=unused.splice(index,1)[0];
+        var safe=distance(api.posOf(actorId),p.pos)<=4096&&distance(api.posOf(actorId),want.target.pos)<=4096&&!carrierOf(p.ref);
+        keep.push({id:identity(p),key:p.key,target:safe?want.target:transformOf(p),ref:p.ref});
+        if(!safe&&!sameTransform(p,want.target))skipped++;
+      });
+      unused.forEach(function(p){
+        var row=rows[p.key];
+        if(!row||distance(api.posOf(actorId),p.pos)>4096||carrierOf(p.ref)||(row.type==='CONT'&&!api.containerEmpty(p.ref))){
+          keep.push({id:identity(p),key:p.key,target:transformOf(p),ref:p.ref});return;
+        }
+        remove.push(p);
+      });
+      remove.forEach(function(p){pool[p.key]=(pool[p.key]||0)+1;});
+      var additions=[];
+      add.forEach(function(want){
+        var row=rows[want.key];
+        if(!own(pool,want.key))pool[want.key]=0;
+        if(keep.length+additions.length>=capOf(building)||!api.placementReady()||api.baseRefusal(row)||pool[want.key]+api.count(actorId,row.itemDesc)<=0){skipped++;return;}
+        pool[want.key]--;
+        additions.push({id:want.id,key:want.key,target:want.target,marker:require('crypto').randomUUID()});
+      });
+      return {keep:keep,add:additions,remove:remove,skipped:skipped};
+    }
+
+    function commitLayout(row, paid, actor) {
+      var plan=row.data.plan, building=row.data.building, waiting=debits.filter(function(d){return d!==row;});
+      var next=Object.assign({},pieces), priorRooms=rooms, priorRetired=retired;
+      if(paid){
+        retired=Object.assign({},retired);
+        plan.remove.forEach(function(p){var key=hex(p.ref);delete next[key];retired[key]=p;});
+        plan.keep.forEach(function(p){var key=hex(p.ref);if(next[key])next[key]=Object.assign({},next[key],p.target);});
+        plan.add.forEach(function(p){var catalog=rows[p.key];next['w'+p.marker]={ref:0,marker:p.marker,designId:p.id,key:p.key,base:catalog.base,building:building,pos:p.target.pos,angle:p.target.angle};});
+        var room=roomOf(building);
+        if(room&&room.generation===row.data.generation){
+          var op=row.data.operation||{type:'layout',before:row.data.before,after:plan.keep.concat(plan.add).map(function(p){return {id:p.id,key:p.key,target:p.target};})};
+          rooms=Object.assign({},rooms);rooms[building]=journal(room,op,row.data.mode);
+        }
+      }
+      if(!api.writePackRegister(payload(next,waiting))){rooms=priorRooms;retired=priorRetired;return '';}
+      pieces=next;debits=waiting;
+      if(!paid){showEditor(actor,'Your pack was not saved. The layout was not changed.');return '';}
+      plan.remove.forEach(function(p){finishRetire(hex(p.ref),p.key,row.data.by);});
+      plan.keep.forEach(function(p){pendingTransforms[hex(p.ref)]=true;});
+      plan.add.forEach(function(p){standPaidPiece('w'+p.marker,actor);});
+      lookAll(building);
+      showEditor(actor,plan.skipped?'Layout saved; '+plan.skipped+' pieces could not be matched or placed.':'Layout saved.');
+      return '';
+    }
+
+    function loadLayout(actorId,building,room,desired,mode,operation) {
+      var plan=layoutPlan(actorId,building,desired);
+      if(!plan.remove.length&&!plan.add.length){
+        var changes=plan.keep.map(function(p){var old=pieces[hex(p.ref)];return {id:p.id,from:transformOf(old),to:p.target};}).filter(function(t){return !sameTransform(t.from,t.to);});
+        if(!changes.length)return plan.skipped?'Some pieces are missing or out of reach.':'The room already matches this layout.';
+        var op=operation||{type:'move',targets:changes};
+        return changeTransforms(actorId,building,changes,journal(room,op,mode));
+      }
+      var result=packs.begin(actorId,function(entries){
+        var taken=[];
+        for(var i=0;i<plan.remove.length;i++){
+          var credit=api.putOne(entries,rows[plan.remove[i].key].itemDesc);
+          if(!credit)return 'The pack could not take a removed piece.';
+          entries=credit.entries;
+        }
+        for(var j=0;j<plan.add.length;j++){
+          var debit=api.cutOne(entries,rows[plan.add[j].key].itemDesc);
+          if(!debit)return 'The pack no longer has the required furniture.';
+          entries=debit.entries;taken=taken.concat(debit.taken);
+        }
+        return {entries:entries,taken:taken};
+      },'layout',{building:building,generation:room.generation,plan:plan,before:snapshot(building),mode:mode,operation:operation,by:api.who(actorId)});
+      return result.why||result.line||'';
+    }
+
+    function edit(actorId, words, cmd) {
+      var action=String(words[1]||''), building=buildingAt(actorId), why=refusal(actorId,building);
+      if (why) return why;
+      var room=roomOf(building), was=room.generation;
+      if (String(words[2])!==was) return 'The claim changed. Refresh the room.';
+      if (debits.some(function(d){return d && d.data && (d.data.building===building || (d.data.piece&&d.data.piece.building===building));})) return 'Wait for the pack to be saved.';
+      var id=String(words[3]||''), target=coordinates(actorId,words.slice(4,8).map(Number));
+      var op, p, mode, list, history={generation:was};
+      if (action==='place') return target ? place(actorId,id,target,history) : 'Choose a valid position in this room.';
+      if (action==='pick') return pick(actorId,id,cmd,true,history);
+      if (action==='removeoriginal'||action==='restoreoriginal') {
+        return originalChange(actorId,building,room,{type:'original',desc:id,hidden:action==='removeoriginal'});
+      }
+      if (action==='move') {
+        var r=editorPiece(actorId,id); if(r.why) return r.why; p=r.piece;
+        if (!target) return 'Choose a valid position in this room.';
+        op={type:'move',targets:[{id:id,from:transformOf(p),to:target}]};
+        return changeTransforms(actorId,building,op.targets,journal(room,op));
+      }
+      if (action==='undo'||action==='redo') {
+        mode=action; list=room[mode]; op=list[list.length-1];
+        if(!op) return 'Nothing to '+mode+'.';
+        history.mode=mode; history.operation=op;
+        if(op.type==='original') return originalChange(actorId,building,room,op,mode);
+        if(op.type==='layout') return loadLayout(actorId,building,room,mode==='undo'?op.before:op.after,mode,op);
+        if(op.type==='move') {
+          var changes=op.targets.map(function(t){return action==='undo'?{id:t.id,from:t.to,to:t.from}:t;});
+          return changeTransforms(actorId,building,changes,journal(room,op,mode));
+        }
+        if((op.type==='place'&&mode==='undo')||(op.type==='pick'&&mode==='redo')) return pick(actorId,op.id,cmd,true,history);
+        if(roomPiece(building,op.id)) return 'That piece already exists.';
+        if(distance(api.posOf(actorId),op.target.pos)>4096) return 'Get closer to that position.';
+        return place(actorId,op.key,op.target,history);
+      }
+      if (!ownerOf(actorId,building)) return 'Only the holder manages grants and saved layouts.';
+      room=copy(room);
+      if(action==='grant'||action==='revoke') {
+        var pid=Number(id);
+        if(!Number.isSafeInteger(pid)||pid<1||pid===api.profileOf(actorId)) return 'Choose another character.';
+        if(action==='grant') {
+          var person=(api.online()||[]).find(function(a){return api.profileOf(a)===pid&&api.cellOf(a)===building;});
+          if(!person||distance(api.posOf(actorId),api.posOf(person))>4096) return 'Choose a character in this room.';
+          if(Object.keys(room.grants).length>=40&&!own(room.grants,id)) return 'The permission list is full.';
+          room.grants[id]=api.nameOfPerson(person);
+        } else delete room.grants[id];
+      } else if(action==='save') {
+        var name=words.slice(3).join(' ').trim();
+        if(!name||name.length>40||!/[a-zA-Z0-9]/.test(name)) return 'Enter a layout name of up to 40 characters.';
+        if(Object.keys(room.layouts).length>=12) return 'Remove a stored layout first.';
+        var key=String(api.now())+'-'+Object.keys(room.layouts).length;
+        while(own(room.layouts,key))key+='-1';
+        room.layouts[key]={name:name,pieces:piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};})};
+      } else if(action==='forget') {
+        if(!own(room.layouts,id)) return 'That layout is gone.';
+        delete room.layouts[id];
+      } else if(action==='load') {
+        var layout=room.layouts[id]; if(!layout) return 'That layout is gone.';
+        return loadLayout(actorId,building,room,layout.pieces);
+      } else return 'Unknown room action.';
+      if(!saveRoom(building,room)) return 'The room could not be saved.';
+      lookAll(building);
+      return '';
+    }
+
     function command(actorId, words, cmd) {
       var verb = String((words && words[0]) || 'open').toLowerCase();
       var said = '';
       if (verb === 'look') { look(actorId); return ''; }
-      if (verb === 'open') { api.show(actorId, view(actorId)); look(actorId); return ''; }
+      if (verb === 'open') { editors[actorId] = buildingAt(actorId); api.show(actorId, view(actorId)); look(actorId); return ''; }
+      if (verb === 'editclose') { delete editors[actorId]; return ''; }
+      if (verb === 'edit') { if (editors[actorId]!==buildingAt(actorId)) return 'Open this room first.'; said = edit(actorId, words, cmd); showEditor(actorId, said); return said; }
       if (verb === 'place') {
         said = place(actorId, String(words[1] || ''));
         // The page shuts itself on Place so the piece can be seen; it opens
@@ -64798,6 +65097,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       settle: function () {
         packs.settle();
         expireRoad();
+        Object.keys(retired).forEach(function(key){finishRetire(key,retired[key].key,'recovery');});
+        var online=api.online()||[];
+        Object.keys(editors).forEach(function(k){
+          var actor=Number(k), building=editors[k];
+          if(online.indexOf(actor)<0||buildingAt(actor)!==building||refusal(actor,building)) {
+            if(online.indexOf(actor)>=0)api.show(actor,{open:false});
+            delete editors[k];
+          }
+        });
+        for (var ref in pendingTransforms) {
+          var p=pieces[ref];
+          if(!p || api.refAt(p.ref,p.base,p.building,p.pos,p.angle)) {delete pendingTransforms[ref];continue;}
+          var anchor=api.cellOf(p.ref)===p.building?p.ref:api.anchorIn(p.building);
+          if(anchor) try {stand(p.ref,p.base,anchor,p.pos,p.angle);} catch(e) {api.log('furniture: retrying transform',ref,e);}
+        }
         for (var marker in pendingPaid) {
           var key = pendingPaid[marker];
           if (own(pieces, key)) { standPaidPiece(key, 0); }
@@ -64972,7 +65286,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         '    if (was && was.stamp === v.at) { return; }',
         '    globalThis.thornswoodFurnitureLine = { stamp: v.at, seen: Date.now(), may: !!v.may,',
         '      b: String(v.b || ""), n: String(v.n || ""), a: String(v.a || ""), c: String(v.c || ""),',
-        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [] };',
+        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [], originals: Array.isArray(v.originals) ? v.originals : [] };',
         '  } catch (e) { }',
         '})();'
       ].join('\n'),
@@ -64990,6 +65304,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         '    var st = ctx.state;',
         '    if (!st || st.thornswoodFurnitureAt === v.at) { return; }',
         '    st.thornswoodFurnitureAt = v.at;',
+        '    globalThis.thornswoodFurnitureView = v;',
         '    var src = "(function(){try{var d=" + JSON.stringify(v) + ";window.thornswoodFurnitureView=d;" +',
         '      "if(window.thornswoodFurniture&&window.thornswoodFurniture.setData){window.thornswoodFurniture.setData(d);}" +',
         '      "}catch(e){}})();";',
@@ -65339,6 +65654,27 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var n = 0;
       (entriesOf(actorId) || []).forEach(function (e) { if (e && (e.baseId >>> 0) === baseId) { n += Number(e.count) || 0; } });
       return n;
+    },
+    // Only unlinked, unowned Skyrim furniture/decorations with a known original
+    // interior cell may be hidden. No arbitrary form IDs or quest objects.
+    originalInfo: function(building,desc) {
+      if(typeof desc!=='string'||!/^([0-9a-f]{1,6}):Skyrim\.esm$/i.test(desc))return null;
+      try {
+        var id=idOf(desc)>>>0, found=mp.lookupEspmRecordById(id), rec=found.record;
+        if(!rec||rec.type!=='REFR'||rec.parentCellOrWorldId!==(idOf(building)>>>0)||(rec.flags&0x820))return null;
+        var fields=rec.fields||[];
+        if(fields.some(function(f){return ['VMAD','XTEL','XESP','XLKR','XOWN','XLCN','XLRL','XACT','XEMI','XMBR','XIS2','XTRI'].indexOf(f.type)>=0;}))return null;
+        var nameField=fields.find(function(f){return f.type==='NAME';}), posField=fields.find(function(f){return f.type==='DATA';});
+        if(!nameField||nameField.data.length<4||!posField||posField.data.length<24)return null;
+        var baseId=found.toGlobalRecordId(Buffer.from(nameField.data).readUInt32LE(0));
+        var base=(mp.lookupEspmRecordById(baseId)||{}).record;
+        if(!base||base.type!=='STAT'||(base.flags&0x20)||(base.fields||[]).some(function(f){return f.type==='VMAD';}))return null;
+        var row=doc.pieces.find(function(r){return r.type==='STAT'&&(idOf(r.base)>>>0)===baseId;});
+        if(!row)return null;
+        var raw=Buffer.from(posField.data), pos=[raw.readFloatLE(0),raw.readFloatLE(4),raw.readFloatLE(8)];
+        if(pos.some(function(n){return !Number.isFinite(n);}))return null;
+        return {desc:mp.getDescFromId(id),name:row.name,pos:pos,base:row.base};
+      }catch(e){return null;}
     },
     /*
       The base is there and of the kind its row says, and a container base
