@@ -15472,6 +15472,7 @@ log('gamemode loaded:',
   function validName(name) {return typeof name==='string' && /^(?!__proto__$|constructor$|prototype$)[^\u0000-\u001f]{1,100}$/.test(name);}
   function validate(saved) {
     return object(saved)&&saved.version===1&&Number.isSafeInteger(saved.revision)&&saved.revision>=0&&object(saved.overrides)&&
+      (!own(saved,'lastCopy')||(object(saved.lastCopy)&&typeof saved.lastCopy.id==='string'&&saved.lastCopy.ok===true&&Number.isSafeInteger(saved.lastCopy.revision)&&saved.lastCopy.revision<=saved.revision))&&
       Object.keys(saved.overrides).length<=100&&Object.keys(saved.overrides).every(function(name) {
         var row=saved.overrides[name];
         return validName(name)&&object(row)&&Object.keys(row).every(k=>own(known,k)&&typeof row[k]==='boolean');
@@ -15570,6 +15571,47 @@ log('gamemode loaded:',
     if(staff&&staff.record)changes.forEach(change=>{try{staff.record('settings',pid,staff.nameOf(staff.actorFor(pid)),0,'',change,0,{tab:'roles',revision:doc.revision});}catch(e){log('could not audit saved change',change,String(e));}});
     return {ok:true};
   }
+  function realm() {
+    try{return String((mp.getServerSettings()||{}).thornswoodServer||'main').toLowerCase();}
+    catch(e){return '';}
+  }
+  function accountCouncil(account) {
+    var facts=g.__thornswoodPermissionAccountFacts&&g.__thornswoodPermissionAccountFacts(account);
+    return !!(facts&&catalog().some(role=>role.council&&facts.roles.includes(role.name)));
+  }
+  function sameOverrides(a,b) {
+    var canon=value=>JSON.stringify(Object.keys(value).sort().map(name=>[name,Object.keys(value[name]).sort().map(key=>[key,value[name][key]])]));
+    return canon(a)===canon(b);
+  }
+  function copyFromDev(request) {
+    request=request||{};
+    var id=String(request.id||'');
+    var receipt=(ok,why)=>({id:id,ok:ok,revision:doc.revision,why:why||''});
+    if(realm()!=='main'||error||!catalog().length||!/^[a-zA-Z0-9_-]{8,100}$/.test(id))return receipt(false,'Main permission authority is unavailable.');
+    if(doc.lastCopy&&doc.lastCopy.id===id)return clone(doc.lastCopy);
+    if(!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=Date.now()||!Number.isSafeInteger(request.sourceRevision)||request.sourceRevision<0||
+      !Number.isSafeInteger(request.expectedRevision)||request.expectedRevision!==doc.revision||!/^\d{5,25}$/.test(String(request.byId||'')))return receipt(false,'The request expired or Main permissions changed.');
+    if(!accountCouncil(request.byId))return receipt(false,'The requester no longer has verified Council access.');
+    var next={version:1,revision:doc.revision,overrides:request.overrides};
+    if(!validate(next))return receipt(false,'The copied permissions are invalid.');
+    // The Council column is always immutable; a historic row for a removed
+    // role has no effect until the same configured role is present again.
+    if(catalog().some(role=>role.council&&own(next.overrides,role.name)))return receipt(false,'The request includes an immutable Council role.');
+    next.overrides=clone(next.overrides);
+    if(!sameOverrides(doc.overrides,next.overrides))next.revision++;
+    next.lastCopy={id:id,ok:true,revision:next.revision,why:''};
+    try{mp.writeFileWhole(path(),JSON.stringify(next,null,2));}
+    catch(e){log('copy write failed',String(e));return receipt(false,'The server could not persist the copy.');}
+    doc=next;
+    var staff=g.__thornswoodStaff;
+    if(staff&&staff.record)try{staff.record('settings',0,'Council',0,'','Copied Dev role permissions to Main',0,{byId:request.byId,sourceRevision:request.sourceRevision,revision:doc.revision,copyId:id});}
+    catch(e){log('could not audit permission copy',id,String(e));}
+    return clone(next.lastCopy);
+  }
+  function requestCopy(pid,body,done) {
+    if(realm()!=='dev'||!council(pid)||error||!g.__thornswoodAskSite)return done('Copy is unavailable.',null);
+    g.__thornswoodAskSite('/api/staff/game/role-policy-copy',Object.assign({byProfileId:pid},body),done);
+  }
   function forCommand(word,parts) {
     if(word==='/craftstaff')return ['items','give'].includes(String(parts[1]).toLowerCase())?'items':'progression';
     if(word==='/downstaff')return ['minutes','seconds'].includes(String(parts[1]).toLowerCase())?'rules':'progression';
@@ -15585,7 +15627,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults};
+  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -36851,6 +36893,18 @@ module.exports = {
   }
 
   /** A ride, and the move when it goes: the line to say back, the stop it was asked at, and whether it went. */
+  var FERRY_CABINS = {coast:'29000:Thornswood-Content.esp',honrich:'29001:Thornswood-Content.esp',
+    ilinalta:'29002:Thornswood-Content.esp',solstheim:'29003:Thornswood-Content.esp',maiden:'29004:Thornswood-Content.esp'};
+  function cabinFor(from) {
+    var desc=FERRY_CABINS[from.line];
+    if(!desc)return null;
+    try {
+      if(!('lookupEspmRecordById' in mp))return null;
+      var id=mp.getIdFromDesc(desc), found=id&&mp.lookupEspmRecordById(id);
+      return found&&found.record&&found.record.type==='CELL'?{world:desc,pos:[0,0,6],rot:0}:null;
+    }catch(e){plog('ferry cabin could not be checked:',e);return null;}
+  }
+  function inCabin(where, cabin) {return !!(where&&cabin&&String(where.cell).toLowerCase()===cabin.world.toLowerCase());}
   function ride(actorId, profileId, wanted) {
     var property = g.__thornswoodProperty;
     if (property && property.rideJourney && property.rideJourney(profileId)) return answer('You already have a journey in progress.', null);
@@ -36879,9 +36933,10 @@ module.exports = {
     // A ferry starts on durable fare settlement. The server owns its
     // crossing clock and arrival; reconnecting resumes the same journey.
     if (typeof prop.rideJourney === 'function') {
-      var ferry=RIDE_LINES[from.line].kind==='ferry';
+      var ferry=RIDE_LINES[from.line].kind==='ferry', cabin=ferry?cabinFor(from):null;
+      if(ferry&&('lookupEspmRecordById' in mp)&&!cabin)return answer('The passenger cabin is unavailable. Nothing was taken.',from);
       var ticket = prop.payFare(actorId,from.hold,price,from.name+' to '+to.name+' by '+(ferry?'ferry':'carriage'),rideRules.shares[fareKind(from,to)] || [33,33,34],to.hold,
-        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
+        { from:from.key,to:to.key,board:placeOf(actorId),kind:ferry?'ferry':'carriage',cabin:cabin?cabin.world:null,durationMs:ferry?ferryMinutes(from,to)*60000:departureWait() },
         { key: from.key, driver: from.driver, route: from.name + ' to ' + to.name });
       if (!ticket || ticket.why) return answer((ticket && ticket.why) || 'The fare could not be taken.',from);
       delete pressedBy[actorId];
@@ -36966,7 +37021,15 @@ module.exports = {
     online.forEach(function(id){
       try {
         var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
-        if (!trip) { if (voyageShown[id]) show(id,{open:false,voyageEnded:true}); return; }
+        if (!trip) {
+          if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
+          var missing=placeOf(id), line=missing&&Object.keys(FERRY_CABINS).find(k=>FERRY_CABINS[k].toLowerCase()===missing.cell.toLowerCase());
+          if(line&&!riderCheck(id,pid).line){
+            var safe=RIDE_STOPS.find(stop=>stop.line===line&&stop.driver);
+            if(safe){moveTo(id,safe);if(g.__thornswoodToProfile)g.__thornswoodToProfile(pid,'Your ferry journey ended. You have returned to a landing.');}
+          }
+          return;
+        }
         var state=mp.getNpcAIState(id);
         if (!state || state.lifeGeneration!==trip.life || mp.getDescFromId(id)!==trip.desc) {
           prop.finishRideJourney(pid,trip); show(id,{open:false,voyageEnded:true}); return;
@@ -36975,16 +37038,25 @@ module.exports = {
         if (!from || !to || !Number.isSafeInteger(trip.at) || !(trip.durationMs>0)) return;
         current[id]=trip.at;
         var where=placeOf(id);
+        var cabin=trip.kind==='ferry'&&trip.cabin===FERRY_CABINS[from.line]?cabinFor(from):null;
+        var aboard=inCabin(where,cabin);
         var atDestination=where && where.cell===to.world && apart(where.pos,to.pos)<=1;
-        if (!atDestination && (!where || where.cell!==(trip.board ? trip.board.cell : from.world) || apart(where.pos,trip.board ? trip.board.pos : from.pos)>RIDE_REACH*2)) {
-          if (prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
-          return;
-        }
+        var atDeparture=where && where.cell===(trip.board ? trip.board.cell : from.world) &&
+          apart(where.pos,trip.board ? trip.board.pos : from.pos)<=RIDE_REACH*2;
         var due=trip.at+trip.durationMs-Date.now();
         var rider=riderCheck(id,pid);
         if (rider.line) {
           if (state.isDead && prop.finishRideJourney(pid,trip)) show(id,{open:false,voyageEnded:true});
           return;
+        }
+        if(!aboard&&!atDestination&&!atDeparture){
+          if(prop.finishRideJourney(pid,trip))show(id,{open:false,voyageEnded:true,note:'You left the departure point.'});
+          return;
+        }
+        if(cabin&&atDeparture&&!atDestination&&due>0){
+          moveTo(id,cabin);
+        }else if(aboard&&due>0&&(Math.abs(where.pos[0])>252||Math.abs(where.pos[1])>380||where.pos[2]<-80||where.pos[2]>300)){
+          moveTo(id,cabin);
         }
         if (due<=0) {
           var p=placeOf(id);
@@ -81263,7 +81335,8 @@ module.exports = {
     var handing = state.answers.slice();
     state.asking = true;
     var policy=g.__thornswoodStaffPermissions;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{}),  function (why, doc) {
+    var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -81272,6 +81345,11 @@ module.exports = {
       }
       state.said = '';
       state.answers.splice(0, handing.length);
+      if(copyDone)state.copyDone=null;
+      if(doc&&doc.policyCopy&&policy&&policy.copyFromDev&&policy.realm()==='main'){
+        state.copyDone=policy.copyFromDev(doc.policyCopy);
+        if(state.copyDone.ok&&g.__thornswoodServerMenu&&g.__thornswoodServerMenu.rolesRead)g.__thornswoodServerMenu.rolesRead();
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -81285,7 +81363,7 @@ module.exports = {
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 
@@ -82600,6 +82678,7 @@ module.exports = {
     var rolesPage=policy&&policy.view(pid);
     var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
     if(restart)tabs=tabs.concat([{key:'staff-restart',label:'Restart',ready:true,via:'restart'}]);
+    if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -82619,7 +82698,7 @@ module.exports = {
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={};
+  var viewers={}, reportRequests={}, copyRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -82671,6 +82750,21 @@ module.exports = {
       try {result=api?api.queue(pid,actorId,cmd,Number(words[1]),decodeURIComponent(String(words[2]||''))):{ok:false,why:'Restart access unavailable.'};}
       catch(e){mlog('restart request failed',e);result={ok:false,why:'Invalid restart request.'};}
       show(actorId,pid,result.ok?'Request queued. Awaiting box receipt.':result.why,result.ok);
+      return true;
+    }
+    if(verb==='rolecopy') {
+      if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
+      var current=copyRequests[pid], status=words[1]==='status';
+      if(status&&(!current||!current.id)){show(actorId,pid,'No copy requested.',false);return true;}
+      if(!status&&Number(words[1])!==policy.view(pid).revision){show(actorId,pid,'Dev permissions changed. Refresh first.',false);return true;}
+      if(!status&&current&&current.state==='waiting'){show(actorId,pid,'A copy is already waiting for Main.',false);return true;}
+      var request=status?{id:current.id}:{revision:Number(words[1])};
+      policy.requestCopy(pid,request,function(why,doc){
+        if(g.__thornswoodServerMenu!==apiRef||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!policy.council(pid))return;
+        if(why||!doc||!doc.ok){show(actorId,pid,why||String(doc&&doc.error||'The copy was refused.'),false);return;}
+        copyRequests[pid]={id:doc.id,state:doc.state,mainRevision:doc.mainRevision,why:doc.why||''};
+        show(actorId,pid,doc.state==='waiting'?'Waiting for Main to apply the saved permissions.':doc.state==='done'?'Main permissions copied.':String(doc.why||'The copy did not complete.'),doc.state==='waiting'||doc.state==='done');
+      });
       return true;
     }
     if(verb==='roles') {
