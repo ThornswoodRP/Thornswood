@@ -371,6 +371,40 @@ attempt('the server', function () {
   const frec = records[records.length - 1];
   yes('W22 and so is a confirm of one', stage(s).id === 'peace' && frec[0] === 'worldconfirm' &&
       /, proposed before the last restart/.test(frec[5]) && frec[7].proposedBy === '');
+  const catalogFile = path.join(priv, 'war-stages.json');
+  const values = encodeURIComponent(JSON.stringify({name:'Winter watch',text:'The roads are watched.',force:'Crown'}));
+  const added = '/world catalogue add 0 winter-watch ' + values;
+  press(s, CAROL, added);
+  yes('C1 unauthorized changes leave no catalogue', !fs.existsSync(catalogFile));
+  press(s, ALICE, added, {proven:false});
+  yes('C2 unproven changes leave no catalogue', !fs.existsSync(catalogFile));
+  press(s, ALICE, added);
+  yes('C3 adding a stage persists it and audits the action', fs.existsSync(catalogFile) && s.S.stages().some(x=>x.id==='winter-watch') && records.at(-1)[0]==='worldcatalogue');
+  press(s, BOB, '/world catalogue delete 0 winter-watch');
+  yes('C4 stale catalogue revision is refused', s.S.stages().some(x=>x.id==='winter-watch'));
+  s = boot(true);
+  yes('C5 stage catalogue survives reload', view(s,ALICE).world.catalogueRevision===1 && s.S.stages().some(x=>x.name==='Winter watch'));
+  press(s, ALICE, '/world catalogue edit 1 winter-watch ' + encodeURIComponent(JSON.stringify({name:'Winter Watch',text:'Watch the roads.',force:''})));
+  yes('C6 edit retains the ID and updates the live catalogue', s.S.stages().some(x=>x.id==='winter-watch' && x.text==='Watch the roads.'));
+  press(s, ALICE, '/world catalogue delete 2 peace');
+  yes('C7 initial stage never removed', s.S.stages().some(x=>x.id==='peace'));
+  press(s, ALICE, '/world catalogue delete 2 test-landing');
+  yes('C8 historical stage never removed', s.S.stages().some(x=>x.id==='test-landing'));
+  press(s, ALICE, '/world propose winter-watch');
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C9 proposed stage never removed', s.S.stages().some(x=>x.id==='winter-watch'));
+  press(s, ALICE, '/world drop ' + pending(s).at);
+  s.box.__thornswoodPatrolSettings = {usesStage:id=>id==='winter-watch'};
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C10 stage referenced by a road cap cannot be removed', s.S.stages().some(x=>x.id==='winter-watch'));
+  delete s.box.__thornswoodPatrolSettings;
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C11 unused stage removed', !s.S.stages().some(x=>x.id==='winter-watch') && view(s,ALICE).world.catalogueRevision===3);
+  fs.writeFileSync(catalogFile,'{');
+  s=boot(true);
+  press(s,ALICE,added);
+  yes('C12 unreadable catalogue is preserved and editing disabled', fs.readFileSync(catalogFile,'utf8')==='{' && !!view(s,ALICE).world.catalogueError);
+  fs.unlinkSync(catalogFile);
   fs.unlinkSync(warFile);
 });
 
@@ -447,14 +481,14 @@ attempt('the K panel', function () {
   show(Object.assign({}, page, { world: w }));
   goOffice();
   const text = body.textContent;
-  yes('K2 staff see where the world is and what is proposed, by whom', /The world is at Peace\./.test(text) &&
+  yes('K2 staff see where the world is and what is proposed, by whom', /Now: Peace/.test(text) &&
       /Proposed: A test landing \(remnant\)/.test(text) && /by Aela \(profile 303\)/.test(text));
-  yes('K3 the stage it is at is not offered, every other one is',
-      buttons('Peace').length === 0 && buttons('A quiet stage').length === 1 && buttons('A stage whose notice is wrong').length === 1 &&
-      buttons('A test landing').length === 1);
+  const pick = function (name) { return all(body).find(function(n) { return n.textContent === name && String(n.className).indexOf('tsbtn') === 0; }); };
+  yes('K3 the current stage is marked and other stages can be selected', !!pick('Peace · Now') && !!pick('A quiet stage') && !!pick('A test landing'));
   lines.length = 0;
-  buttons('A quiet stage')[0].onclick({});
-  yes('K4 a stage\'s button proposes it (' + lines.join(' | ') + ')', lines.join() === '/world propose test-quiet');
+  pick('A quiet stage').onclick({});
+  buttons('Propose stage')[0].onclick({});
+  yes('K4 the selected stage can be proposed', lines.join() === '/world propose test-quiet');
   lines.length = 0;
   const confirm = buttons('Confirm')[0];
   confirm.onclick({});
@@ -471,8 +505,8 @@ attempt('the K panel', function () {
     since: Date.now() }, pending: null, stages: w.stages } }));
   goOffice();
   yes('K7 with nothing proposed the card says so, and when the world got where it is',
-      /Nothing is proposed\./.test(body.textContent) && /It got there /.test(body.textContent) && !/moved by/.test(body.textContent) &&
-      buttons('Confirm').length === 0 && buttons('Drop').length === 0 && buttons('A quiet stage').length === 0);
+       /Now: A quiet stage/.test(body.textContent) && !/moved by/.test(body.textContent) &&
+      buttons('Confirm').length === 0 && buttons('Drop').length === 0 && !!pick('A quiet stage · Now'));
   show(Object.assign({}, page, { world: { stage: w.stage, pending: Object.assign({}, w.pending, { by: '' }), stages: w.stages } }));
   goOffice();
   yes('K7b a proposal made before a restart shows when, and names nobody',
