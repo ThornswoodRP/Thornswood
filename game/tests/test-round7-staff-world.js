@@ -2,12 +2,12 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
-let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4,patrolRevision=2,habitatRevision=3,movement=true;
+let epoch=1000,admin=true,allowed=true,proof=true,save=true,weatherRevision=1,npcRevision=4,patrolRevision=2,habitatRevision=3,movement=true,rulesAllowed=true;
 const delivered=[],records=[],views=[],logs=[];let watch;
 const row=(key,kind,habitat)=>[key,'base','cell',[0,0,0],100,30,kind,habitat,1,4,'bucket'+key,0,'Species','Guild '+key];
 const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clearInterval:()=>{},log:s=>logs.push(s),
   mp:{getServerSettings:()=>({thornswoodServer:'dev'}),get:(id,key)=>id===0?[11,12,12]:id===11?101:102,getActorRuntimeIdentity:id=>String(id),makeProperty:()=>{},set:(...a)=>views.push(a)},
-  __thornswoodStaffPermissions:{allows:(_p,k,t)=>(k==='world'&&allowed&&(t!=='admin'||admin)||k==='movement'&&movement)},
+  __thornswoodStaffPermissions:{allows:(_p,k,t)=>((k==='world'&&allowed||k==='rules'&&rulesAllowed)&&(t!=='admin'||admin)||k==='movement'&&movement)},
   __thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell:(...a)=>delivered.push(a),nameOf:()=> 'Staff',record:(...a)=>records.push(a),goToHabitat:(_c,_p,_a,key)=>movement&&key==='buckettwo',recentRecord:()=>({rows:[{did:'announce',at:'2026-12-01',by:'Staff',why:'Existing note'},{did:'ban',why:'Private action'}]})},
   __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,setEpoch:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,outdoorShift:()=>-6,skyView:()=>[{climate:'RiftHoldLocation',kind:'rain',until:5000}],staffWeatherView:()=>({revision:weatherRevision,rows:[{climate:'RiftHoldLocation',name:'The Rift'}]}),staffWeather:(revision,climate,kind,minutes)=>{if(!save||revision!==weatherRevision||climate!=='RiftHoldLocation'||kind!=='rain'||minutes!==30)return false;weatherRevision++;return true;}},
   __thornswoodEconomy:{snapshot:()=>({days:{'2026-12-01':{rift:{bought:{x:2}}},'2026-12-02':{rift:{bought:{x:3}}}},names:{x:'Bread'}})},
@@ -51,5 +51,7 @@ call('spawns','query','["wildlife","Species",30]');yes('server search matches ac
 call('spawns','view');yes('refresh retains authorized bounded query',view().spawns.offset===30&&view().spawns.group==='wildlife');
 call('spawns','query','["wildlife","Species",300]');yes('out-of-range page clamps to actual last page',view().spawns.offset===60&&view().spawns.rows.length===5);
 call('spawns','query','["towns","missing",0]');yes('no match yields an empty view',view().spawns.total===0&&view().spawns.rows.length===0);
-allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
+allowed=false;call('npcs','view');yes('Rules-only delegation retains its own NPC view',view().allowed&&view().npcs.revision===5);
+rulesAllowed=false;watch();yes('Rules permission revocation clears NPC data',!view().allowed&&view().npcs===undefined);
+allowed=true;call('spawns','view');allowed=false;watch();yes('open world view is revoked when policy changes',!view().allowed&&view().spawns===undefined);
 console.log(count+' passed');

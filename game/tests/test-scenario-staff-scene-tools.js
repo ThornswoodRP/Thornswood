@@ -88,4 +88,12 @@ if(habitat){
   yes('authorized move uses exact recorded native position',destinationMatches()&&worldView().said.includes('Moved to'));
   function destinationMatches(){return w.row(ADMIN).pos.every((v,i)=>v===dest.pos[i]);}
 }
+// The registered command router and character view use independent delegated permissions.
+const realPolicy=w.box().__thornswoodStaffPermissions,policyBefore=realPolicy.allows;
+realPolicy.allows=(pid,key,tier)=>pid===103?key==='rules'&&tier==='staff':policyBefore(pid,key,tier);
+ask(TESTER,'/staffworld npcs view');const npcView=w.row(TESTER).thornswoodStaffWorld;
+yes('proved Rules-only account reaches real registered NPC route',npcView&&npcView.allowed&&npcView.tab==='npcs'&&!!npcView.npcs&&!npcView.admin);
+ask(TESTER,'/staffworld spawns view');yes('World route independently refuses Rules-only account',w.row(TESTER).thornswoodStaffWorld===npcView);
+ask(TESTER,'/staffworld npcs reset '+npcView.npcs.revision+' animal:fox');yes('Rules viewer without admin cannot edit',w.row(TESTER).thornswoodStaffWorld.said.includes('Only an authorized admin'));
+realPolicy.allows=policyBefore;
 t.done(w);

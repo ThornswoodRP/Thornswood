@@ -1283,7 +1283,8 @@
         writeState would ask for itself. See officeView.
       */
       var staffWorld=g.__thornswoodStaffWorld;
-      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
+      view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {

@@ -101,9 +101,9 @@
     if(row.done.length===row.targets.length||now-row.sentAt>30000)updateAnnouncement(id,rows=>{var r=rows.find(x=>x.id===id);r.status=r.done.length===r.targets.length?'sent':'partial';return true;});
   }
   loadAnnouncements();
-  function permit(pid,tier){
+  function permit(pid,tier,tab){
     var policy=g.__thornswoodStaffPermissions,roles=g.__thornswoodCommandRoles;
-    return policy?policy.allows(pid,'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
+    return policy?policy.allows(pid,tab==='npcs'?'rules':'world',tier):!!(roles&&roles[tier]&&roles[tier](pid));
   }
   function realm(){return String((mp.getServerSettings()||{}).thornswoodServer||'main').toLowerCase();}
   function name(actor){return g.__thornswoodStaff.nameOf(actor);}
@@ -144,7 +144,7 @@
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:matches.slice(offset,offset+size),group:group,query:query[1],offset:offset,total:matches.length,size:size,runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
   }
   function describe(pid,tab,said,select,offset){
-    var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff'),admin:permit(pid,'admin')};
+    var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said||'',allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
     if(tab==='announcements'){r.history=announceHistory();r.scheduled=announceView(pid);}
     if(tab==='time')r.time={real:now,season:season&&season.seasonAt?season.seasonAt(now):'',next:season&&season.turnsAt?season.turnsAt(now):0,epoch:season&&season.epoch?season.epoch():0,shift:season&&season.outdoorShift?season.outdoorShift(now):null,weather:season&&season.skyView?season.skyView():[],weatherRules:season&&season.staffWeatherView?season.staffWeatherView():null,clock:clockView()};
@@ -171,7 +171,7 @@
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
     if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
-    if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff')){
+    if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
     var action=String(parts[2]||'view'),said='';
@@ -203,7 +203,7 @@
         if(!cancelAnnouncement(pid,Number(parts[3]),String(parts[4]||'')))said='The scheduled announcement could not be cancelled. Refresh first.';
         else{staff.record('announcecancel',pid,name(actor),0,'',String(parts[4]),0,{from:'game',realm:realm()});said='Scheduled announcement cancelled.';}
       }else if(tab==='time'&&action==='season'){
-        if(!permit(pid,'admin'))said='Only an authorized admin may set the season.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set the season.';
         else{
           var season=g.__thornswoodSeason,old=Number(parts[3]),target=String(parts[4]||''),index=['spring','summer','autumn','winter'].indexOf(target);
           if(!season||!season.epoch||!season.setEpoch||old!==season.epoch()||index<0)said='Season settings changed or were unavailable. Refresh first.';
@@ -211,21 +211,21 @@
           else{staff.record('season',pid,name(actor),0,'',target,0,{from:'game',realm:realm()});said='Season saved as '+target+'.';}
         }
       }else if(tab==='time'&&action==='clock'){
-        if(!permit(pid,'admin'))said='Only an authorized admin may set game time.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set game time.';
         else{
           var change=String(parts[4]||''),value=String(parts[5]||'');
           if(!setClock(Number(parts[3]),change,value))said='The game clock could not be saved. Refresh first.';
           else{staff.record('gameclock',pid,name(actor),0,'',change+' '+value,0,{from:'game',realm:realm()});said='Game clock saved.';}
         }
       }else if(tab==='time'&&action==='weather'){
-        if(!permit(pid,'admin'))said='Only an authorized admin may set the weather.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may set the weather.';
         else{
           var sky=g.__thornswoodSeason,revision=Number(parts[3]),climate=String(parts[4]||''),kind=String(parts[5]||''),minutes=Number(parts[6]);
           if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
           else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
         }
       }else if(tab==='spawns'&&(action==='save'||action==='reset')){
-        if(!permit(pid,'admin'))said='Only an authorized admin may edit habitat settings.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit habitat settings.';
         else{
           var habitat=g.__thornswoodNpcPopulation,change=JSON.parse(parts.slice(4).join(' '));
           var key=change&&change[0],value=action==='reset'?null:change&&change[1];
@@ -237,14 +237,14 @@
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said='The habitat move was refused.';
         else said='Moved to the recorded habitat.';
       }else if(tab==='patrols'&&action==='save'){
-        if(!permit(pid,'admin'))said='Only an authorized admin may change patrol settings.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may change patrol settings.';
         else{
           var patrol=g.__thornswoodPatrolSettings,change=JSON.parse(parts.slice(4).join(' '));
           if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
-        if(!permit(pid,'admin'))said='Only an authorized admin may edit World NPC rules.';
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
         else{
           var npc=g.__thornswoodNpcPopulation,revision=Number(parts[3]),key=String(parts[4]||''),value=null;
           if(action==='save')value=JSON.parse(parts.slice(5).join(' '));
@@ -261,7 +261,7 @@
     Object.keys(viewers).forEach(function(key){var actor=Number(key),row=viewers[key];
       try{
         if(online.indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==row.pid||row.life&&mp.getActorRuntimeIdentity(actor)!==row.life){delete viewers[key];return;}
-        if(!permit(row.pid,'staff')){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');}
+        if(!permit(row.pid,'staff',row.tab)){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');}
       }catch(error){delete viewers[key];log('Staff world access check failed: '+error);}
     });
   }

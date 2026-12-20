@@ -22,7 +22,7 @@ const expression = C.readText + ';(' + (function (sources) {
     b.click();
   }
   var root = document.getElementById('ts-menu');
-  var worldCharacter={creating:false,identity:{name:'Ada',profile:41},staffWorld:true};menu.setCharacter(worldCharacter);
+  var worldCharacter={creating:false,identity:{name:'Ada',profile:41},staffWorld:true,staffWorldRules:true};menu.setCharacter(worldCharacter);
   yes('authenticated world panels are grouped in Staff',menu.availableTabs().filter(t=>['staff-time','staff-economy','staff-spawns','staff-announcements'].includes(t.key)).length===4);
   menu.openTab('staff-announcements');menu.setStaffWorld({profile:41,tab:'announcements',server:'dev',allowed:true,history:[{at:Date.now(),by:'Staff',text:'Previous news'}]});
   var announce=root.querySelector('textarea[aria-label="Announcement text"]');announce.value='New news';announce.dispatchEvent(new Event('input'));
@@ -61,7 +61,8 @@ const expression = C.readText + ';(' + (function (sources) {
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Go there').click();root.querySelector('.menu-leave .primary').click();yes('habitat movement sends only recorded key',lines.includes('/staffworld spawns goto "forest [one]"'));
   var habitatFilter=root.querySelector('[aria-label="Find a habitat"]');habitatFilter.value='fox';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Find').click();yes('habitat filtering is handled by the server',lines.includes('/staffworld spawns query ["wildlife","fox",0]'));
   habitatFilter.value='forest';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='More').click();yes('habitat pagination requests a bounded page',lines.includes('/staffworld spawns query ["wildlife","forest",30]'));
-  menu.setStaffWorld({profile:41,tab:'spawns',allowed:false});yes('revoked world view removes all four tabs',!menu.availableTabs().some(t=>t.key==='staff-spawns'));
+  menu.setStaffWorld({profile:41,tab:'spawns',allowed:false});yes('revoked World view removes World tabs but retains independently granted Rules',!menu.availableTabs().some(t=>t.key==='staff-spawns')&&menu.availableTabs().some(t=>t.key==='staff-npcs'));
+  menu.setStaffWorld({profile:41,tab:'npcs',allowed:false});yes('revoked Rules removes NPC editor independently',!menu.availableTabs().some(t=>t.key==='staff-npcs'));
   skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
 
   yes('opening Character requests its own local portrait',messages.some(function(m){return m[1]==='menu:portrait open 41';}));
