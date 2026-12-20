@@ -43,7 +43,7 @@
     store = next;
     return true;
   }
-  function isStaff(pid) { return !!(g.__thornswoodCommandRoles && g.__thornswoodCommandRoles.staff(pid)); }
+  function isStaff(pid) { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','staff'):!!(g.__thornswoodCommandRoles && g.__thornswoodCommandRoles.staff(pid)); }
   function canHost(pid) {
     if (isStaff(pid)) return true;
     var roles = g.__thornswoodBookRoles && g.__thornswoodBookRoles(pid);
@@ -55,11 +55,11 @@
   function actorName(actor) { return String(g.__thornswoodStaff.nameOf(actor) || 'Somebody').trim().slice(0,120) || 'Somebody'; }
   function me(actor, pid, cmd) {
     var staff = g.__thornswoodStaff, roles = g.__thornswoodCommandRoles;
-    return staff && roles && roles.playtester(pid) && !staff.unproven(cmd,pid) && validPid(pid) && pidOf(actor) === pid && (mp.get(0,'onlinePlayers') || []).indexOf(actor) >= 0;
+    return staff && (g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid)) && !staff.unproven(cmd,pid) && validPid(pid) && pidOf(actor) === pid && (mp.get(0,'onlinePlayers') || []).indexOf(actor) >= 0;
   }
   function makeView(pid) {
     var roles=g.__thornswoodCommandRoles;
-    var allowed=!!(roles&&roles.playtester(pid));
+    var allowed=!!(g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid));
     var staff=allowed&&isStaff(pid),host=allowed&&canHost(pid);
     var visible=store.events.filter(function(e){return allowed&&(e.state==='open'||staff||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
     var active=visible.filter(function(e){return e.state==='open'||e.state==='pending';});

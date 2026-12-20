@@ -1004,7 +1004,7 @@ function goldDescriptors(text) {
     yes('ADMIN_ACTORS is read by the /spawn index and nothing else',
         refs('ADMIN_ACTORS') > 0 && refs('ADMIN_ACTORS') === (beasts.match(/\bADMIN_ACTORS\b/g) || []).length);
     yes('and /give and /spawn still refuse anybody who is not a playtester',
-        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(!isPlaytester\(profileId\)\) \{/.test(src));
+        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(g\.__thornswoodStaffPermissions \? !g\.__thornswoodStaffPermissions\.allows\(profileId,g\.__thornswoodStaffPermissions\.forCommand\(word,parts\),'playtester'\) : !isPlaytester\(profileId\)\) \{/.test(src));
   }
 }
 

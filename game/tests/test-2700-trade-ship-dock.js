@@ -484,7 +484,7 @@ try {
   yes('R3 the word reaches the dock', /if \(word === '\/ship'\) \{[\s\S]{0,400}shipsApi\.command\(parts, actorId, profileId(?:,\s*cmd)?\)/.test(gm));
   const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
   yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /tool === 'ships'\) wrap\.appendChild\(officeShips\(\)\)/.test(skills) &&
-      /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: staff && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
+      /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
   yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) && /ship: 'thornswoodShip'/.test(front) &&
       /'ship:closed'\) \{ T\.claimFocus\('ship', false\)/.test(front));

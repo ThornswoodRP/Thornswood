@@ -250,8 +250,8 @@
 
   // ------------------------------------------------------------ who may --
   function commandRoles() { return g.__thornswoodCommandRoles || null; }
-  function isDungeonAdmin(pid) { var r = commandRoles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
-  function isDungeonStaff(pid) { var r = commandRoles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
+  function isDungeonAdmin(pid) { var r = commandRoles(); try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','admin'):!!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
+  function isDungeonStaff(pid) { var r = commandRoles(); try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):!!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
   /* A builder runs their own dungeon, an admin anybody's. */
   function mayManage(pid, d) { return !!d && !!pid && (isDungeonAdmin(pid) || (d.owner && d.owner.profile === pid)); }
 
