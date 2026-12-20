@@ -141,7 +141,8 @@
   /* The addendum's hasStaffCommandPermission: an unknown permission is refused, whoever asks. */
   function allows(pid, permission) {
     if (!own(PERMISSIONS, permission)) { return false; }
-    return roleLevel(pid) <= PERMISSIONS[permission];
+    var policy=g.__thornswoodStaffPermissions;
+    return policy?policy.allows(pid,'rules',PERMISSIONS[permission]===ROLE_HIERARCHY.admin?'admin':'staff'):roleLevel(pid) <= PERMISSIONS[permission];
   }
   function tabsFor(pid) {
     return TABS.filter(function (t) { return allows(pid, t.permission); });
@@ -325,8 +326,69 @@
         integer:true,def:social[f.field],set:function (v) { social[f.field] = v; }};
     });
   }
+  function fishingFields() {
+    var tuning=g.__thornswoodFishingRules;
+    if(!tuning)return [];
+    var rows=[];
+    ['novice','advanced','expert','master'].forEach(function(rank,index){
+      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
+        def:tuning.cooldownMs[rank]/1000,set:function(v){tuning.cooldownMs[rank]=v*1000;}});
+      ['min','max'].forEach(function(bound,side){
+        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Catch per cast',unit:'items',min:0,max:100,step:1,integer:true,
+          def:tuning.yieldByStep[index][side],set:function(v){tuning.yieldByStep[index][side]=v;}});
+      });
+    });
+    return rows;
+  }
+  function craftWorkFields() {
+    var rows=[], P=prog(), N=needs();
+    function value(key,label,group,unit,object,field,min,max,step) {
+      if(!object||!Number.isFinite(object[field]))return;
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,
+        def:object[field],set:function(v){object[field]=v;}});
+    }
+    var farm=P&&P.TUNING.farming;
+    if(farm){
+      ['novice','advanced','expert','master'].forEach(function(rank,index){
+        value('farm.grow.'+rank,RANK_WORDS[rank]+' growth time','Farming','multiplier',farm.growByRank,index,.1,10,.05);
+        value('farm.yield.'+rank,RANK_WORDS[rank]+' crop yield','Farming','items',farm.yieldByRank,index,1,100,1);
+      });
+      value('farm.seedAgain','Replacement seed wait','Farming','hours',farm,'seedAgainHours',1,168,1);
+      value('farm.compostGrow','Composted growth duration','Farming','multiplier',farm,'compostGrow',.1,1,.05);
+      value('farm.compostExtra','Composted extra yield','Farming','items',farm,'compostExtra',0,50,1);
+    }
+    var mine=g.__thornswoodMiningRules;
+    if(mine){
+      value('mine.deposit','New deposit capacity','Mining','ore',mine,'depositSize',1,1000,1);
+      Object.keys(mine.renew||{}).forEach(function(name){
+        value('mine.renew.'+name.replace(/ /g,'-'),name.charAt(0).toUpperCase()+name.slice(1)+' renewal','Mining','minutes',mine.renew,name,1,1440,1);
+      });
+    }
+    var wood=g.__thornswoodWoodcuttingRules;
+    value('wood.split','Firewood per split','Woodcutting','items',wood,'perSplit',1,20,1);
+    var hunt=g.__thornswoodHangingGameRules;
+    if(hunt){
+      ['novice','advanced','expert','master'].forEach(function(rank,index){
+        value('hunt.renew.'+rank,RANK_WORDS[rank]+' game renewal','Hunting','milliseconds',hunt.cooldownMs,rank,1000,86400000,1000);
+        ['min','max'].forEach(function(bound,side){
+          value('hunt.yield.'+rank+'.'+bound,RANK_WORDS[rank]+' game yield '+bound,'Hunting','items',hunt.yieldByStep[index],side,0,100,1);
+        });
+      });
+    }
+    var quality=N&&N.NEEDS.cookQuality;
+    if(quality&&quality.odds){
+      Object.keys(quality.odds).forEach(function(rank){
+        ['burnt','fine'].forEach(function(kind){
+          value('cook.'+rank+'.'+kind,RANK_WORDS[rank]+' '+kind+' chance','Cooking','fraction',quality.odds[rank],kind,0,1,.01);
+        });
+      });
+    }
+    return rows;
+  }
   /* The fields of each page, read from the tables as this load found them. */
-  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields() };
+  var FIELDS = { gameplay: gameplayFields(), exhaustion: exhaustionFields(), journals: journalFields(), fishing:fishingFields(), craftwork:craftWorkFields() };
+  if(FIELDS.craftwork.length&&typeof g.__thornswoodFishingRules!=='undefined'){PERMISSIONS['panel.craftwork']=ROLE_HIERARCHY.gamemaster;TABS.push({key:'craftwork',label:'Gathering and cooking',permission:'panel.craftwork',ready:true});}
+  if(FIELDS.fishing.length){var fishing=TABS.find(t=>t.key==='fishing');fishing.ready=true;fishing.needs='';}
   if (FIELDS.journals.length) {
     TABS.push({key:'journals',label:'Journals',permission:'panel.journals',ready:true});
     LEADS.journals = 'Journal and page limits.';
@@ -352,11 +414,28 @@
       var why = fieldError(f, value[k]);
       if (why) { return why; }
     }
+    if(scope==='craftwork'){
+      for(var rank of ['novice','advanced','expert','master']){
+        var min=fieldOf(scope,'hunt.yield.'+rank+'.min'),max=fieldOf(scope,'hunt.yield.'+rank+'.max');
+        if(min&&max&&(own(value,min.key)?value[min.key]:min.def)>(own(value,max.key)?value[max.key]:max.def))
+          return RANK_WORDS[rank]+' minimum game yield cannot exceed maximum.';
+        var burnt=fieldOf(scope,'cook.'+rank+'.burnt'),fine=fieldOf(scope,'cook.'+rank+'.fine');
+        if(burnt&&fine&&(own(value,burnt.key)?value[burnt.key]:burnt.def)+(own(value,fine.key)?value[fine.key]:fine.def)>1.000000001)
+          return RANK_WORDS[rank]+' burnt and fine chances must add to at most one.';
+      }
+    }
+    if(scope==='fishing'){
+      var valueOf=function(key){var f=fieldOf(scope,key);return own(value,key)?value[key]:f.def;};
+      for(var rank of ['novice','advanced','expert','master']){
+        if(!fieldOf(scope,'yield.'+rank+'.min'))continue;
+        if(valueOf('yield.'+rank+'.min')>valueOf('yield.'+rank+'.max'))return RANK_WORDS[rank]+' minimum catch cannot exceed maximum.';
+      }
+    }
     return '';
   }
 
   // ------------------------------------------------------------ the file --
-  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {} }, error: '', changed: null };
+  var state = { session: '', revision: 0, values: { gameplay: {}, exhaustion: {}, journals: {}, fishing:{}, craftwork:{} }, error: '', changed: null };
   state.session = (Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36)).slice(-12);
 
   function settingsFile() {
@@ -380,7 +459,7 @@
     return out;
   }
   function applyAll() {
-    ['gameplay', 'exhaustion', 'journals'].forEach(function (scope) {
+    ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'].forEach(function (scope) {
       var v = pageValues(scope);
       (FIELDS[scope] || []).forEach(function (f) {
         try { f.set(v[f.key]); } catch (e) { mlog('could not set', f.key + ':', e); }
@@ -407,7 +486,7 @@
     else if (doc.version !== 1) { why = 'its version is not 1'; }
     else if (typeof doc.revision !== 'number' || Math.floor(doc.revision) !== doc.revision || doc.revision < 0) { why = 'its revision is not a whole number'; }
     else {
-      var pages = ['gameplay', 'exhaustion', 'journals'];
+      var pages = ['gameplay', 'exhaustion', 'journals', 'fishing', 'craftwork'];
       for (var i = 0; i < pages.length && !why; i++) {
         if (doc[pages[i]] === undefined) { continue; }
         why = pageError(pages[i], doc[pages[i]]);
@@ -419,7 +498,7 @@
       mlog(file, 'is refused:', why + '. It is kept as it was, and the tables\' own numbers stand.');
       return;
     }
-    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {} };
+    state.values = { gameplay: doc.gameplay || {}, exhaustion: doc.exhaustion || {}, journals: doc.journals || {}, fishing:doc.fishing||{}, craftwork:doc.craftwork||{} };
     state.revision = doc.revision;
     state.changed = doc.changedAt ? { at: String(doc.changedAt), by: String(doc.changedBy || '') } : null;
     mlog('settings revision', state.revision, 'from', file);
@@ -427,9 +506,9 @@
 
   /* Writes the whole file with one page changed; false and the reason when it could not. */
   function save(scope, value, by, byPid) {
-    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals };
+    var next = { gameplay: state.values.gameplay, exhaustion: state.values.exhaustion, journals: state.values.journals, fishing:state.values.fishing, craftwork:state.values.craftwork };
     next[scope] = value;
-    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals,
+    var doc = { version: 1, revision: state.revision + 1, gameplay: next.gameplay, exhaustion: next.exhaustion, journals: next.journals, fishing:next.fishing, craftwork:next.craftwork,
                 changedBy: String(by || '').slice(0, 60), changedByProfile: Number(byPid) || 0,
                 changedAt: new Date().toISOString() };
     var file = settingsFile();
@@ -472,10 +551,10 @@
   }
   var shownAt = 0;
   function isCouncil(pid) {
-    try {return !!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
+    try {return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.council(pid):!!(g.__thornswoodIsCouncil&&g.__thornswoodIsCouncil(pid));}catch(e){return false;}
   }
   function healthView(pid) {
-    if(!isCouncil(pid))return null;
+    if(!isCouncil(pid)&&!(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.allows(pid,'health','council')))return null;
     var sample=g.__thornswoodHealthSample||null, list=online(), rows=[];
     list.forEach(function(actor){
       try{
@@ -492,9 +571,13 @@
   function viewFor(pid, said, ok, record, personalRecord, reports) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
-    var mayReadRecord=roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    var policy=g.__thornswoodStaffPermissions;
+    var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
+    var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
+    var rolesPage=policy&&policy.view(pid);
+    if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
-    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
+    if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -502,7 +585,7 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadRecord?(reports||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok, record, personalRecord, reports) {
@@ -517,11 +600,39 @@
     for (var i = 0; i < all.length; i++) {
       if (all[i] === exceptActor) { continue; }
       var pid = profileOf(all[i]);
-      if (pid && (tabsFor(pid).length||isCouncil(pid))) { viewers[pid]=true;show(all[i],pid,'',true); }
+      if (pid && (tabsFor(pid).length||isCouncil(pid)||(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.canStaff(pid)))) { viewers[pid]=true;show(all[i],pid,'',true); }
       else if(pid&&viewers[pid]){delete viewers[pid];show(all[i],pid,'',true);}
     }
   }
 
+  var permissionSignatures={};
+  function permissionSignature(pid) {
+    var policy=g.__thornswoodStaffPermissions;
+    if(!policy)return '';
+    return ['online','movement','visibility','kick','ban','items','claims','progression','reports','record','trade','rules','world','quests','health'].map(function(key){return Number(policy.allows(pid,key,'staff'))+''+Number(policy.allows(pid,key,'admin'));}).join('')+Number(policy.council(pid));
+  }
+  function refreshPermissions(exceptActor) {
+    showStaff(exceptActor||0);
+    var c=g.__thornswoodCharacter, social=g.__thornswoodSocial, events=g.__thornswoodEvents;
+    online().forEach(function(actor){
+      try {var pid=profileOf(actor);permissionSignatures[pid]=permissionSignature(pid);if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);if(social&&social.push)social.push(actor,true);}
+      catch(e){mlog('could not refresh staff authorization',e);}
+    });
+    if(events&&events.refresh)events.refresh();
+  }
+  if(typeof setInterval==='function')setInterval(function(){
+    if(g.__thornswoodServerMenu!==apiRef)return;
+    var c=g.__thornswoodCharacter,social=g.__thornswoodSocial,next={};
+    online().forEach(function(actor){
+      var pid=profileOf(actor);if(!pid)return;
+      var signature=permissionSignature(pid);next[pid]=signature;
+      if(permissionSignatures[pid]===undefined||permissionSignatures[pid]===signature)return;
+      show(actor,pid,'',true);
+      try{if(c&&c.writeState)c.writeState(actor,c.stateOf(actor),true);if(social&&social.push)social.push(actor,true);}catch(e){mlog('permission refresh failed',e);}
+      if(g.__thornswoodEvents&&g.__thornswoodEvents.refresh)g.__thornswoodEvents.refresh();
+    });
+    permissionSignatures=next;
+  },10000);
   // ------------------------------------------------------------ the lines --
   /*
     From the staff block's command, once it has said this is staff with the
@@ -529,8 +640,18 @@
   */
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
+    var policy=g.__thornswoodStaffPermissions;
+    if(verb==='roles') {
+      if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
+      var result;
+      try {if(words.length<3)throw Error('Invalid edit');result=policy.save(pid,Number(words[1]),JSON.parse(decodeURIComponent(words.slice(2).join(' '))));}
+      catch(e){result={ok:false,why:'Invalid permission changes.'};}
+      show(actorId,pid,result.ok?'Saved.':result.why,result.ok);
+      if(result.ok)refreshPermissions(actorId);
+      return true;
+    }
     if (verb === 'view') {
-      if (!tabsFor(pid).length&&!isCouncil(pid)) {
+      if (!tabsFor(pid).length&&!isCouncil(pid)&&!(policy&&policy.canStaff(pid))) {
         delete viewers[pid];show(actorId,pid,'',true);
         tell(pid, 'There is nothing on the Esc menu for you to change.');return true;
       }
@@ -540,7 +661,7 @@
     }
     if(verb==='characterrecord') {
       var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
-      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
+      if((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
       var want=String(words[1]||'');
       if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
       var found=st.find(want);
@@ -551,7 +672,7 @@
     }
     if(verb==='reports') {
       var staff=g.__thornswoodStaff;
-      if(roleLevel(pid)>ROLE_HIERARCHY.gamemaster||!staff||!staff.reportCall)return true;
+      if((policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!staff||!staff.reportCall)return true;
       var action=String(words[1]||'view'),id=String(words[2]||''),revision=Number(words[3])||0;
       if(['view','detail','claim','close','reply'].indexOf(action)<0||((action!=='view')&&!/^i[a-z0-9]{3,40}$/i.test(id)))return true;
       var request=(reportRequests[pid]||0)+1;reportRequests[pid]=request;
@@ -559,13 +680,13 @@
         // A successfully persisted reply still belongs to its reporting character,
         // even if this staff member refreshed the page before the response arrived.
         if(ok&&result.reply&&Number(result.reply.profile)>0){tell(result.reply.profile,'Staff replied to your report: '+String(result.reply.text||''));}
-        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||roleLevel(pid)>ROLE_HIERARCHY.gamemaster)return;
+        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||(policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster))return;
         if(!ok){show(actorId,pid,'',false,null,null,{error:String(result||'Could not read reports').slice(0,200)});return;}
         show(actorId,pid,'',true,null,null,{rows:result.rows});
       });return true;
     }
     if (verb === 'record') {
-      if (roleLevel(pid)>ROLE_HIERARCHY.gamemaster || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
+      if ((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster) || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
         show(actorId,pid,'',false);
         tell(pid,'You cannot read the staff record.');return true;
       }
@@ -604,7 +725,7 @@
       if (!m) { fail('The line from the page did not read.'); return true; }
       value[m[1]] = Number(m[2]);
     }
-    var why = pageError(scope, value);
+    var why = pageError(scope, Object.assign({},pageValues(scope),value));
     if (why) { fail(why); return true; }
     // Only what differs from the table's own number is kept, so a later change to a default reaches this server.
     var keep = {};
@@ -663,7 +784,7 @@
   var apiRef = g.__thornswoodServerMenu = {
     ROLE_HIERARCHY: ROLE_HIERARCHY, PERMISSIONS: PERMISSIONS, TABS: TABS,
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
-    command: command, rolesRead:function(){showStaff(0);}, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
+    command: command, rolesRead:refreshPermissions, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));

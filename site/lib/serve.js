@@ -76,6 +76,8 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
+const { requestCopy, copyTurn } = require('./staff-policy-copy');
+
 const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
@@ -1070,6 +1072,23 @@ async function handle(req, res) {
     with the asks it had; it gets what still waits for it and when to come
     back. What an ask did is recorded by the game server that did it.
   */
+  // Main policy copies originate only from an authenticated Dev game server.
+  // Resolve the actual Dev character and current Council membership here.
+  if (route === '/dev/api/staff/game/role-policy-copy' && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
+    let o;
+    try { o = await bodyObject(req, 4000); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    const pid = Number(o.byProfileId), id = accountOf(pid);
+    const character = (jsonFile(LINKED, {})[id]?.dev?.chars || []).find((c) => Number(c.id) === pid && Number(c.slot) > 0);
+    if (!Number.isSafeInteger(pid) || !id || !character || characterBar(pid, Date.now())) return sendJson(res, 403, { error: 'No eligible Dev Council character.' });
+    const w = await standing(id);
+    if (w.lookupFailed) return sendJson(res, 503, { error: 'Could not confirm Council membership.' });
+    const now = Date.now();
+    if (!w.devBuild || !staffPolicy.currentCouncil('dev',w,now)) return sendJson(res, 403, { error: 'Current Council membership is required.' });
+    const result = requestCopy(id, o, now);
+    return sendJson(res, result.code, result.body || { error: result.error });
+  }
   if ((route === '/api/live' || route === '/dev/api/live') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
@@ -1082,7 +1101,8 @@ async function handle(req, res) {
     const now = Date.now();
     const policyReady = staffPolicy.receivePolicy(srv, o, now);
     const turn = liveTurn(srv, o, now);
-    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next });
+    const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
+    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {

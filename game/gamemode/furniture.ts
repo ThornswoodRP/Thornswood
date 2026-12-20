@@ -1218,7 +1218,7 @@
       var f = g.__thornswoodIsStaff;
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      try { return pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { return false; }
+      try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'claims','staff'):pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { return false; }
     },
     /* '' when this press is a staff press the staff block takes, else why not (#8129). */
     staffMay: function (actorId, cmd) {
@@ -1226,7 +1226,7 @@
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
       var f = g.__thornswoodIsStaff;
       var staff = false;
-      try { staff = pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { staff = false; }
+      try { staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'claims','staff'):pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { staff = false; }
       if (!staff) { return 'That bedroll is somebody else\'s. Only its owner, or staff, may pick it up.'; }
       var st = g.__thornswoodStaff;
       if (!st || typeof st.unproven !== 'function' || typeof st.record !== 'function') {

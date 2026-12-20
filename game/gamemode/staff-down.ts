@@ -71,6 +71,7 @@
     return 0;
   }
   function isStaff(pid) {
+    if(g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'progression','staff');
     var f = g.__thornswoodIsStaff;
     try { return typeof f === 'function' && !!f(pid); } catch (e) { return false; }
   }
@@ -119,8 +120,11 @@
   function staffView(pid) {
     var H = hurt();
     if (!H) { return null; }
-    var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
-    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, seconds:Math.round(H.DOWN.minutes*60), leastSeconds:1, mostSeconds:H.DOWN_MOST*60, people: people };
+    var policy=g.__thornswoodStaffPermissions;
+    var canProgression=!policy||policy.allows(pid,'progression','staff'),canRules=!policy||policy.allows(pid,'rules','staff');
+    if(!canProgression&&!canRules)return null;
+    var people = (canProgression?downNow(H):[]).map(function (p) { p.self = p.pid === pid; return p; });
+    return { canProgression:canProgression,canRules:canRules,minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, seconds:Math.round(H.DOWN.minutes*60), leastSeconds:1, mostSeconds:H.DOWN_MOST*60, people: people };
   }
 
   /* The K panel of every staff member in the world again, so the list says what is true now. */

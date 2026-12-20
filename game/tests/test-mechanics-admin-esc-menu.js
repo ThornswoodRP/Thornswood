@@ -61,7 +61,7 @@ const ADMIN = 1, STAFF = 2, NOBODY = 3, UNPROVEN = 4;
 const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
-function rig(files, journalSettings) {
+function rig(files, journalSettings, fishingSettings) {
   files = files || {};
   const props = {};
   const told = [];
@@ -76,6 +76,12 @@ function rig(files, journalSettings) {
   box.__thornswoodStaff = { record: function () { records.push(Array.prototype.slice.call(arguments)); } };
   box.__thornswoodSocial = { together: () => false };
   box.__thornswoodHurt = { HURT:{bleed:{open:2}}, EXPOSED:{food:{raw:.4}}, DISEASE:{food:{lasts:30}}, MEAL_GUARD:{cooked:{mult:.5,min:20}} };
+  if(fishingSettings){
+    box.__thornswoodFishingRules={cooldownMs:{novice:600000,advanced:1800000,expert:3600000,master:14400000},yieldByStep:[[1,1],[1,2],[1,3],[2,4]]};
+    box.__thornswoodHangingGameRules=JSON.parse(JSON.stringify(box.__thornswoodFishingRules));
+    box.__thornswoodMiningRules={depositSize:20,renew:{'iron ore':15}};
+    box.__thornswoodWoodcuttingRules={perSplit:2};
+  }
   if (journalSettings) box.__thornswoodSocial.SOCIAL = {mostJournals:12,mostPages:60,pageChars:4000};
   const fakeFs = {
     readFileSync: (f) => { if (!(f in files)) { const e = new Error('no file'); e.code = 'ENOENT'; throw e; } return files[f]; },
@@ -107,6 +113,24 @@ function rig(files, journalSettings) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
+const fishingRig=rig({},false,true), fishMenu=fishingRig.M;
+yes('staff Fishing tab exposes the actual live resource tuning',fishMenu.tabsFor(STAFF).some(t=>t.key==='fishing'&&t.ready)&&
+  fishMenu.viewFor(STAFF).pages.fishing.fields.length===12&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
+fishMenu.command(['save','fishing',fishMenu.state.session,'0','renew.novice=90','yield.novice.max=3'],
+  STAFF,ACTOR[STAFF],'Name2');
+yes('fishing rules change the actual world cooldown and ordinary catch',fishingRig.box.__thornswoodFishingRules.cooldownMs.novice===90000&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][1]===3);
+fishMenu.command(['save','fishing',fishMenu.state.session,'1','yield.novice.min=4'],STAFF,ACTOR[STAFF],'Name2');
+yes('minimum catch cannot exceed the currently saved maximum',fishMenu.state.revision===1&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][0]===1);
+const fishReload=rig(fishingRig.files,false,true);
+yes('fishing rules persist across a server reload',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===90000);
+fishReload.M.command(['reset','fishing',fishReload.M.state.session,'1'],STAFF,ACTOR[STAFF],'Name2');
+yes('Reset restores the original fishing rules',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===600000);
+const craftRig=rig({},false,true), craftMenu=craftRig.M;
+yes('work rules expose farming and cooking settings backed by real tables',craftMenu.viewFor(STAFF).pages.craftwork.fields.some(f=>f.key==='farm.yield.novice')&&craftMenu.viewFor(STAFF).pages.craftwork.fields.some(f=>f.key==='cook.novice.burnt'));
+craftMenu.command(['save','craftwork',craftMenu.state.session,'0','farm.yield.novice=3','cook.novice.burnt=0.1','mine.deposit=25','wood.split=3','hunt.yield.novice.max=4'],STAFF,ACTOR[STAFF],'Name2');
+yes('work rules change actual farm yield and cooking quality',craftRig.P.TUNING.farming.yieldByRank[0]===3&&craftRig.N.NEEDS.cookQuality.odds.novice.burnt===0.1&&craftRig.box.__thornswoodMiningRules.depositSize===25&&craftRig.box.__thornswoodWoodcuttingRules.perSplit===3&&craftRig.box.__thornswoodHangingGameRules.yieldByStep[0][1]===4);
+craftMenu.command(['save','craftwork',craftMenu.state.session,'1','cook.novice.fine=1'],STAFF,ACTOR[STAFF],'Name2');
+yes('combined cooking probabilities cannot exceed one',craftMenu.state.revision===1);
 const journalRig = rig({},true);
 const jMenu = journalRig.M;
 yes('journal limits appear for authorized staff and are absent for ordinary characters',

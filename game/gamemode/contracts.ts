@@ -143,6 +143,7 @@
   }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
+    if(g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'record','staff');
     var f = g.__thornswoodIsStaff;
     try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
   }
