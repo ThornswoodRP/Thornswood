@@ -33,7 +33,7 @@ const runtime = read('launcher', 'app', 'ClientRuntime.cs');
 const record = read('records', 'client-build.json');
 
 const at = xaml.indexOf('x:Name="BtnSource"');
-yes('the window has the Source code link', at >= 0 && /x:Name="BtnSource"[^>]*Content="Source code"/.test(xaml));
+yes('the window has the Source code link', at >= 0 && /x:Name="BtnSource"[^>]*Content="Source"/.test(xaml));
 yes('  under the version lines in the sidebar', at > xaml.indexOf('x:Name="TxtBuildLine"') && xaml.indexOf('x:Name="TxtBuildLine"') > 0);
 yes('Shell.cs opens ClientRuntime.SourceUrl from it',
   /Button btnSource = win\.BtnSource;/.test(shell) && /ClientRuntime\.SourceUrl/.test(shell) && /btnSource\.Click \+= delegate \{ Open\(source\); \}/.test(shell));

@@ -114,6 +114,13 @@ namespace Thornswood
             [JsonPropertyName("files")] public GameFile[] Files { get; set; }
             /// <summary>game-files.json only: what the release no longer ships. Null in a setup list.</summary>
             [JsonPropertyName("gone")] public GoneFile[] Gone { get; set; }
+            /// <summary>
+            /// game-files.json only, since #4571: the files the package does
+            /// not carry, which only thornswood.net sends, to a launcher it
+            /// lets in (LockedFiles.cs). Null in a setup list and in a list
+            /// from before #4571.
+            /// </summary>
+            [JsonPropertyName("locked")] public GameFile[] Locked { get; set; }
         }
 
         /// <summary>
