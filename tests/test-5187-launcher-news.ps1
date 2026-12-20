@@ -363,7 +363,7 @@ function Run {
     Yes 'the update check fills the news on its own thread before the window is told' ($su -match '(?s)launcher = Updater\.CheckLauncher\(cfg\);.*?Updater\.FillNews\(cfg\);.*?Dispatcher\.UIThread\.Post\(delegate')
     $sn = Get-Content -LiteralPath (Join-Path $Src 'ShellNews.cs') -Raw
     Yes 'the tab no longer has a files list, which no Release carries' ($sn -notmatch 'n\.files' -and $null -eq $NewsType.GetField('files'))
-    Yes 'an empty tab says where the notes come from, not the update feed' ($sn -notmatch 'writes to the update feed' -and $sn -match 'once the dev server runs it' -and $sn -match 'once the live server runs it')
+    Yes 'an empty tab shows the concise empty state and filters Dev notes for Main' ($sn -notmatch 'writes to the update feed' -and $sn -match 'Nothing posted yet\.' -and $sn -match 'dev \|\| !n\.IsDev')
 }
 
 try {

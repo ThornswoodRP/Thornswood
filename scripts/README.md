@@ -95,7 +95,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Check-ActionPins.ps1](dev/Check-ActionPins.ps1) | Holds every action pin in .github\workflows to the commit its tag names in the action's own repository, read from GitHub each night (#4165). |
 | [dev/Check-Backdrop.ps1](dev/Check-Backdrop.ps1) | Read only. Says what the main menu backdrop is in a game folder: the two logo meshes (their hashes, how many shapes each carries, and whether logo01ae.nif's one shape is hidden, which decides whether a second plate draws and whether the game crashes at the main menu) and the wallpaper texture (size, mip levels, format), against what the repo carries in game\menu. |
 | [dev/Check-Balance.ps1](dev/Check-Balance.ps1) | Reads the four built ladder tables (game\data\ores.json, harvests.json, hunts.json and recipes.json) with food-groups.json beside them, and says whether the ladders line up. |
-| [dev/Check-Change.ps1](dev/Check-Change.ps1) | Runs, before a push, the gate harnesses this branch's change can reach, from main's nightly map, in a cloud container or on a PC (#5183). |
+| [dev/Check-Change.ps1](dev/Check-Change.ps1) | Runs, before a push, the gate harnesses this branch's change can reach, from main's newest gate map, in a cloud container or on a PC (#5183). |
 | [dev/Check-Outside.ps1](dev/Check-Outside.ps1) | Walks the path a first install takes through the things this project does not run itself, and says which of them is broken or has moved. |
 | [dev/Check-PackageNotices.ps1](dev/Check-PackageNotices.ps1) | Fails when a NuGet package Dependabot watches is named at another version in THIRD-PARTY.md, the credits page or installer\licences than its project gives it. |
 | [dev/Check-Parse.ps1](dev/Check-Parse.ps1) | Says whether every PowerShell script and every game script parses (#5291). |
@@ -112,7 +112,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Fix-Icons.ps1](dev/Fix-Icons.ps1) | Windows keeps the picture it once drew for a shortcut in a cache, and goes on showing it long after the icon inside the exe changed. |
 | [dev/GamemodeTables.ps1](dev/GamemodeTables.ps1) | Where a builder puts a table the gamemode reads (#5191). |
 | [dev/Gate-Harnesses.ps1](dev/Gate-Harnesses.ps1) | Prints the harnesses the build check runs on every pull request: every test-*.js and test-*.ps1 in tests\ and in a product's own tests folder (launcher\tests\) that tests\gate-excluded.txt does not name, one a line, in name order. |
-| [dev/Gate-Map.ps1](dev/Gate-Map.ps1) | Fetches the newest map of which gate harnesses a change can reach: the gate-map artifact of main's nightly trace on GitHub's runner (#5183, #4009). |
+| [dev/Gate-Map.ps1](dev/Gate-Map.ps1) | Fetches the newest map of which gate harnesses a change can reach: the gate-map artifact of the merge queue's newest build or of main's nightly trace, whichever is newer (#5961, #5183, #4009). |
 | [dev/Get-AppContainerStore.ps1](dev/Get-AppContainerStore.ps1) | Says whether this process runs inside an app package's container (#5197), by the one thing that breaks the real game run there: a folder made under %LOCALAPPDATA% lands in the package's own store, under %LOCALAPPDATA%\Packages\<package>\LocalCache\Local, and not in the real folder. |
 | [dev/Harness-Files.ps1](dev/Harness-Files.ps1) | Where the test harnesses are, and the name each one goes by. Dot-sourced by Gate-Harnesses.ps1 and Nightly-Harnesses.ps1, so the gate and the nightly can never disagree about which files are harnesses. |
 | [dev/Install-HarnessTools.ps1](dev/Install-HarnessTools.ps1) | What a few harnesses need on a CI runner that the runner does not have, put where they look for it, for every job that runs harnesses (#7114). |
@@ -149,6 +149,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [mods/Check-Manifest.ps1](mods/Check-Manifest.ps1) | Says what load order the game server is actually handing out, and how it compares to the one you play with. |
 | [mods/Check-Plugins.ps1](mods/Check-Plugins.ps1) | What is enabled that should not be, and what is missing that should be there. |
 | [mods/ContentPaths.ps1](mods/ContentPaths.ps1) | What a content build on the box reads and what it writes, worked out from scripts\mods\content-tables.json and the builders themselves (#5191). |
+| [mods/CreationPlugins.ps1](mods/CreationPlugins.ps1) | Reads records\creation-plugins.json, the Skyrim.ccc plugins the game loads straight after the five masters (docs\LOAD-ORDER-MOVE.md). |
 | [mods/Find-MissingMasters.ps1](mods/Find-MissingMasters.ps1) | Reads the TES4 header of every plugin in Data and reports any master that is no longer present. |
 | [mods/Generated.ps1](mods/Generated.ps1) | Thornswood's animation and body files, for a script: what they are, what they were built from, whether the ones in a game folder are current, and the build itself. Dot-sourced by Build-Generated.ps1 and Check-CoveredBodies.ps1 in scripts\mods, by the harness test-2180-release-records.ps1 in scripts\tests, and by the harnesses in tests. |
 | [mods/List-GameDataOnBox.ps1](mods/List-GameDataOnBox.ps1) | The deploy gate's List-GameData verb (#5736): runs one of the repository's read-only listers of Skyrim's own data on the box, where the masters are, and prints what it found. |
@@ -300,6 +301,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/Test-LauncherStarts.ps1](release/Test-LauncherStarts.ps1) | Starts a published Thornswood.exe for real and holds it to opening its window and staying up (#5524). |
 | [release/Test-SignPilot.ps1](release/Test-SignPilot.ps1) | Signs and verifies a throwaway TEST artifact only, to pilot the signed release design (issue #2163). Never touches a release or the feed. |
 | [release/Update-Checkout.ps1](release/Update-Checkout.ps1) | Moves a checkout that sits detached at origin/main, the shared clone on One, to the newest origin/main with engine\skymp at the commit it pins, or says why it cannot and moves nothing. |
+| [release/Update-EngineNotice.ps1](release/Update-EngineNotice.ps1) | Writes THIRD-PARTY.md's Main line from the engine of the Release Main runs, stages it, and writes the pull request's title and body. |
 | [release/Update-EnginePin.ps1](release/Update-EnginePin.ps1) | Moves the engine pin in this checkout to a fork commit engine.yml recorded: the pin, the records, the front, the notice lines, and the pull request's title and body. One command for what was six hand steps. |
 | [release/Update-ShipRoot.ps1](release/Update-ShipRoot.ps1) | Brings a ship root's game folder up to date with Vortex's deployment and puts the recorded client in it, or says why it cannot; Ship runs it before anything is packed. |
 | [release/Wait-Deployment.ps1](release/Wait-Deployment.ps1) | A release counts as shipped only when the box says it is running it. |
@@ -358,6 +360,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [vps/Read-Load.ps1](vps/Read-Load.ps1) | Says which service is using the box, from the record vps-load.ps1 keeps on it. |
 | [vps/Read-MiningLines.ps1](vps/Read-MiningLines.ps1) | Prints what thornswood-front.js wrote about mining in the sessions people really played. |
 | [vps/Read-Online.ps1](vps/Read-Online.ps1) | Says how many people are on each game server, live and dev, from the online.json each server announces on its resources port (3000 live, 7788 dev), the same file Restart-Server.ps1 and the launcher read. |
+| [vps/Read-PostFiles.ps1](vps/Read-PostFiles.ps1) | Brings down the pictures and files the Discord bot kept from the forum posts behind one issue. |
 | [vps/Read-RideLines.ps1](vps/Read-RideLines.ps1) | Prints what reached the box when people pressed E on a carriage or ferry driver in the games they really played. |
 | [vps/Read-ServerHolders.ps1](vps/Read-ServerHolders.ps1) | Says what has a game server's folder open right now, while the server runs, and every process of that server's task with it, so that what an install has to stop before it moves the folder aside is a measurement and not a guess. |
 | [vps/Read-SessionLogs.ps1](vps/Read-SessionLogs.ps1) | Brings down the log sets the launcher sent at game close for one session, or for every game one profile played on one day. |
