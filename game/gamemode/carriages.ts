@@ -51,30 +51,14 @@
   Rolf (KmodFerrymanDragonBridge, 2d4c09) is in KmodFerryRoute1Faction, the
   North Coast, and CrimeFactionHaafingar. Both rows below already said so.
 
-  THE STOPS NOBODY DRIVES FROM (11 Oct). The mod puts people down at
-  villages, the Hearthfire homes, the Thalmor Embassy and the small ferry
-  landings, where no driver stands (the homes are left out, below). Each lands on the mod's own marker, read
-  out of CFTO.esp: a carriage destination topic sets KmodCarriageDestination
-  and lands on KmodCarriage<place>Marker, and a ferry topic's script names
-  its DestinationMarker. The hold of a carriage stop is the mod's own: its
-  topics group the villages under the hold whose driver lists them as near
-  (KmodFastTravelCarriageReach and the rest), so a ride from that hold's
-  carriage to one is the 10 for a stop in the same hold. The water of a
-  ferry landing is the topic it sits under (KmodFastTravelFerryTopic to
-  Topic04). Icewater Jetty is not here: the mod sends a ferry there only by a
-  persuasion line to Castle Volkihar. Nobody rides from these stops, because
-  no driver stands at them; a ride back starts at a driver.
-
-  NO HEARTHFIRE HOME IS A STOP (#8983). The mod also lists the three
-  Hearthfire homes, Windstad Manor (by carriage and on the North Coast),
-  Lakeview Manor (by carriage and on Lake Ilinalta) and Heljarchen Hall.
-  Each is an empty plot until a character builds the house there, and
-  nobody builds one on this server: a house is a place already standing
-  (docs/systems/cut-items.md), and the 487 building recipes are never
-  handed out. So a ride there put people down on bare ground under a
-  manor's name, which a tester took on 13 Dec 2026 ("boat man offers to
-  take to winstad manor, but i didnt see it when i arrived"). The five
-  rows are gone, and the panel offers only places that stand for everyone.
+  THE VILLAGE STOPS (#9248). Each of the 19 CFTO carriage road markers has
+  a standing driver authored in Thornswood-Content.esp, including the roads
+  near the three manor plots. game/data/village-drivers.json records the
+  exact marker, the exterior cell, the NPC base and the new placement id.
+  A return ride starts at that driver. The five small ferry landings still
+  have no driver and retain their existing arrival markers.
+  Icewater Jetty is not a route because CFTO only offers it after a special
+  conversation.
 
   THE HOLD IS THE STOP'S, written on the row. It is never worked out from
   where the person came from, so Solitude's carriage is Solitude's whoever
@@ -212,55 +196,64 @@
     { key: 'maiden:ravenrock', line: 'maiden', name: 'Raven Rock', hold: 'ravenrock', driver: 'Gjalund Salt-Sage',
       ref: '2582c:Dragonborn.esm', base: '2582b:Dragonborn.esm', world: '800:Dragonborn.esm',
       pos: [28928.7, 33144.2, 309.9], rot: 73.1 },
-    // Where the carriage puts you down and nobody drives from (#1394).
-    { key: 'carriage:darkwatercrossing', line: 'carriage', name: 'Darkwater Crossing', hold: 'windhelm',
-      marker: 'b6e4b:CFTO.esp', world: '3c:Skyrim.esm',
+    // Villages with authored standing drivers at CFTO road markers (#9248).
+    { key: "carriage:darkwatercrossing", line: 'carriage', name: "Darkwater Crossing", hold: "windhelm", driver: "Annekke Crag-Jumper",
+      ref: "28000:Thornswood-Content.esp", base: "13666:Skyrim.esm", marker: "b6e4b:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [120550.3, -34049.0, -9731.4], rot: 108.9 },
-    { key: 'carriage:kynesgrove', line: 'carriage', name: 'Kynesgrove', hold: 'windhelm',
-      marker: 'b6e4c:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:kynesgrove", line: 'carriage', name: "Kynesgrove", hold: "windhelm", driver: "Roggi Knot-Beard",
+      ref: "28001:Thornswood-Content.esp", base: "1403f:Skyrim.esm", marker: "b6e4c:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [134183.8, 11545.6, -12425.2], rot: 91.7 },
-    { key: 'carriage:mixwatermill', line: 'carriage', name: 'Mixwater Mill', hold: 'windhelm',
-      marker: 'b6e4d:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:mixwatermill", line: 'carriage', name: "Mixwater Mill", hold: "windhelm", driver: "Gilfre",
+      ref: "28002:Thornswood-Content.esp", base: "1367a:Skyrim.esm", marker: "b6e4d:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [107035.5, -6730.4, -12931.2], rot: 51.6 },
-    { key: 'carriage:karthwasten', line: 'carriage', name: 'Karthwasten', hold: 'markarth',
-      marker: 'b6e50:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:karthwasten", line: 'carriage', name: "Karthwasten", hold: "markarth", driver: "Ainethach",
+      ref: "28003:Thornswood-Content.esp", base: "13b69:Skyrim.esm", marker: "b6e50:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-130993.1, 39383.7, -6394.7], rot: 268.3 },
-    { key: 'carriage:oldhroldan', line: 'carriage', name: 'Old Hroldan', hold: 'markarth',
-      marker: 'b6e52:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:oldhroldan", line: 'carriage', name: "Old Hroldan", hold: "markarth", driver: "Eydis",
+      ref: "28004:Thornswood-Content.esp", base: "13b77:Skyrim.esm", marker: "b6e52:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-109633.1, -13019.9, -5908.6], rot: 308.4 },
-    { key: 'carriage:soljundssinkhole', line: 'carriage', name: "Soljund's Sinkhole", hold: 'markarth',
-      marker: 'b6e51:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:soljundssinkhole", line: 'carriage', name: "Soljund's Sinkhole", hold: "markarth", driver: "Perth",
+      ref: "28005:Thornswood-Content.esp", base: "1996c:Skyrim.esm", marker: "b6e51:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-115870.9, 5902.0, -5229.6], rot: 308.4 },
-    { key: 'carriage:dragonbridge', line: 'carriage', name: 'Dragon Bridge', hold: 'solitude',
-      marker: 'b6e53:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:dragonbridge", line: 'carriage', name: "Dragon Bridge", hold: "solitude", driver: "Faida",
+      ref: "28006:Thornswood-Content.esp", base: "19a28:Skyrim.esm", marker: "b6e53:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-100960.0, 81165.4, -12555.3], rot: 337.1 },
-    { key: 'carriage:thalmorembassy', line: 'carriage', name: 'Thalmor Embassy', hold: 'solitude',
-      marker: 'b6e54:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:thalmorembassy", line: 'carriage', name: "Thalmor Embassy", hold: "solitude", driver: "Ondolemar",
+      ref: "28007:Thornswood-Content.esp", base: "133af:Skyrim.esm", marker: "b6e54:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-78863.2, 110918.8, -2576.0], rot: 337.1 },
-    { key: 'carriage:rorikstead', line: 'carriage', name: 'Rorikstead', hold: 'whiterun',
-      marker: 'b6e55:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:rorikstead", line: 'carriage', name: "Rorikstead", hold: "whiterun", driver: "Erik",
+      ref: "28008:Thornswood-Content.esp", base: "350a7:Skyrim.esm", marker: "b6e55:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-82477.9, 5177.2, -4608.1], rot: 314.2 },
-    { key: 'carriage:riverwood', line: 'carriage', name: 'Riverwood', hold: 'whiterun',
-      marker: 'b6e4e:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:riverwood", line: 'carriage', name: "Riverwood", hold: "whiterun", driver: "Alvor",
+      ref: "28009:Thornswood-Content.esp", base: "13475:Skyrim.esm", marker: "b6e4e:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [23877.3, -42735.3, -25.0], rot: 212.0 },
-    { key: 'carriage:ivarstead', line: 'carriage', name: 'Ivarstead', hold: 'riften',
-      marker: 'b6e56:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:ivarstead", line: 'carriage', name: "Ivarstead", hold: "riften", driver: "Wilhelm",
+      ref: "2800a:Thornswood-Content.esp", base: "136bb:Skyrim.esm", marker: "b6e56:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [75864.0, -60417.1, 10514.4], rot: 180.0 },
-    { key: 'carriage:shorsstone', line: 'carriage', name: "Shor's Stone", hold: 'riften',
-      marker: 'b6e57:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:shorsstone", line: 'carriage', name: "Shor's Stone", hold: "riften", driver: "Filnjar",
+      ref: "2800b:Thornswood-Content.esp", base: "136c3:Skyrim.esm", marker: "b6e57:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [163069.5, -62681.1, 7520.0], rot: 22.9 },
-    { key: 'carriage:heartwoodmill', line: 'carriage', name: 'Heartwood Mill', hold: 'riften',
-      marker: 'b6e58:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:heartwoodmill", line: 'carriage', name: "Heartwood Mill", hold: "riften", driver: "Grosta",
+      ref: "2800c:Thornswood-Content.esp", base: "19c00:Skyrim.esm", marker: "b6e58:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [130433.1, -95544.9, 10899.3], rot: 67.8 },
-    { key: 'carriage:nightgateinn', line: 'carriage', name: 'Nightgate Inn', hold: 'dawnstar',
-      marker: 'b6e59:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:nightgateinn", line: 'carriage', name: "Nightgate Inn", hold: "dawnstar", driver: "Hadring",
+      ref: "2800d:Thornswood-Content.esp", base: "13627:Skyrim.esm", marker: "b6e59:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [72671.6, 49446.2, -6221.8], rot: 149.0 },
-    { key: 'carriage:stonehills', line: 'carriage', name: 'Stonehills', hold: 'morthal',
-      marker: 'b6e5a:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:heljarchenhall", line: 'carriage', name: "Heljarchen Hall", hold: "dawnstar", driver: "Torsten Cruel-Sea",
+      ref: "2800e:Thornswood-Content.esp", base: "14136:Skyrim.esm", marker: "cb328:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [31136.9, 36138.5, -6951.1], rot: 0.0 },
+    { key: "carriage:stonehills", line: 'carriage', name: "Stonehills", hold: "morthal", driver: "Talib",
+      ref: "2800f:Thornswood-Content.esp", base: "13609:Skyrim.esm", marker: "b6e5a:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-8570.0, 64733.7, -11604.0], rot: 114.6 },
-    { key: 'carriage:halfmoonmill', line: 'carriage', name: 'Half-Moon Mill', hold: 'falkreath',
-      marker: 'b6e4f:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:windstadmanor", line: 'carriage', name: "Windstad Manor", hold: "morthal", driver: "Bralsa Drel",
+      ref: "28010:Thornswood-Content.esp", base: "18f15:Dragonborn.esm", marker: "cb327:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [-25235.4, 97694.7, -13407.7], rot: 34.4 },
+    { key: "carriage:halfmoonmill", line: 'carriage', name: "Half-Moon Mill", hold: "falkreath", driver: "Hert",
+      ref: "28011:Thornswood-Content.esp", base: "1367c:Skyrim.esm", marker: "b6e4f:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-42393.2, -60582.3, 877.0], rot: 314.2 },
+    { key: "carriage:lakeviewmanor", line: 'carriage', name: "Lakeview Manor", hold: "falkreath", driver: "Mathies",
+      ref: "28012:Thornswood-Content.esp", base: "1364e:Skyrim.esm", marker: "cb326:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [-9304.6, -71435.0, 2435.8], rot: 348.0 },
     // Where a ferry puts you down and nobody drives from (#1394).
     { key: 'coast:frostflowlighthouse', line: 'coast', name: 'Frostflow Lighthouse', hold: 'winterhold',
       marker: '38411:CFTO.esp', world: '3c:Skyrim.esm',
@@ -512,6 +505,11 @@
     var base = '', why = '';
     try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
     var stop = stopByBase(base);
+    if (stop && stop.marker && stop.ref) {
+      var authored = 0;
+      try { authored = Number(mp.getIdFromDesc(stop.ref)) || 0; } catch (e) { plog('village driver unavailable:',e); }
+      if (authored !== driverId) stop = null;
+    }
     if (!stop) {
       pressSaid(driverId, actorId, 'no driver, its base is ' + (base || 'unreadable' + (why ? ' (' + why + ')' : '')));
       return null;
@@ -538,7 +536,7 @@
       var base = '';
       try { base = String(mp.get(p.driver, 'baseDesc') || ''); } catch (e) { base = ''; }
       if (s && them && stopByBase(base) === s && them.cell === me.cell &&
-          apart(me.pos, them.pos) <= RIDE_REACH) {
+          apart(me.pos, them.pos) <= RIDE_REACH && (!s.marker || !s.ref || driverNow(s))) {
         return s;
       }
       delete pressedBy[actorId];

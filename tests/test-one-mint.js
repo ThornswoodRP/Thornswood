@@ -295,17 +295,26 @@ function accountsOver(store, kin, slots) {
     __thornswoodAccountSlots: function (pid) { const a = acctOf(pid); return (a && slots && slots[a] > 0) ? slots[a] : null; }
   };
 }
-function spoilsOver(store, kin, said, slots) {
+function spoilsOver(store, kin, said, slots, removed) {
   try {
     const fn = new Function(
-      'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
+      'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout', 'require',
       spoils + '\nreturn globalThis.__thornswoodSpoils;');
     const actorsOf = function (pid) {
       return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
     };
     const api = fn(accountsOver(store, kin || {}, slots || {}), fakeMp(store, { getActorsByProfileId: actorsOf }),
                    { log: function () { if (said) said.push([].slice.call(arguments).join(' ')); } },
-                   function () { return 0; }, {}, function () { });
+                   function () { return 0; }, {}, function () { }, function (name) {
+                     if (name === 'path') return path;
+                     if (name === 'fs') return {
+                       readFileSync: function (file) {
+                         if (file === 'server-settings.json') return '{}';
+                         return JSON.stringify(removed || []);
+                       }
+                     };
+                     throw new Error('unexpected require ' + name);
+                   });
     return (api && typeof api.purse === 'function') ? api : null;
   } catch (e) {
     return null;
@@ -343,6 +352,11 @@ if (first !== null) {
   packs[C] = { inventory: { entries: [] }, profileId: 503 };
   yes('FORGET AND REMAKE: an account whose one slot was paid hands its next character nothing (#4670)',
       first.purse(C) === false && goldIn(packs[C].inventory) === 0);
+
+  const replaced = { [C]: { inventory: { entries: [] }, profileId: 503 } };
+  const afterDelete = spoilsOver(replaced, KIN, null, SLOTS, [501]);
+  yes('permanent deletion cannot reset the starter purse allowance',
+      afterDelete !== null && afterDelete.purse(C) === false && goldIn(replaced[C].inventory) === 0);
 
   // #8982, Patrick's B: each character gets forty while fewer of the
   // account's characters were paid than it has slots.
@@ -494,8 +508,9 @@ for (const at of Object.keys(WRITERS)) {
     calls.length === 2 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
     /mp\.compareAndSetInventory\(id, expected, receipt, next, sequence, profile\)/.test(code) &&
     /mp\.compareAndSetInventory\(s.actor, s.inventory, s.receipt, next, s.sequence, s.profile\)/.test(code) &&
-    markedCalls.length === packFirstBlocks + 1 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
-    /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code));
+    markedCalls.length === packFirstBlocks + 2 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
+    /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code) &&
+    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:property,expected:before==null\?null:before,replacement:record,/.test(code));
   yes('the mold writer adds only one named mold after selecting a blank, and refunds its original snapshot',
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
     /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
@@ -568,10 +583,12 @@ for (const at of Object.keys(WRITERS)) {
   }
   naming.sort();
   // Payouts write no pack since #4258: they are owed, and packFirst pays them (above).
+  // moveById checks the existing offer for gold solely to select which
+  // successful atomic sale counts in the private record. Its inventory math is unchanged.
   // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
-  yes('of the writers, only purse and a company sale name gold' +
+  yes('of the writers, only purse and the two trade paths name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'spoils/purse,trade/saleById');
+      naming.join(',') === 'spoils/purse,trade/moveById,trade/saleById');
 }
 
 {

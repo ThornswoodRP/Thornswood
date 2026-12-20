@@ -850,7 +850,7 @@
     }
     if (!landed) { gone.push({ baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
-    return bothPacks(sellerActor, gone, workerActor, paid);
+    return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
 
   /*
@@ -874,9 +874,9 @@
     }
     return true;
   }
-  function bothPacks(firstActor, first, secondActor, second) {
+  function bothPacks(firstActor, first, secondActor, second, saleKind) {
     try {
-      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }) === true;
+      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }, saleKind || 0) === true;
     } catch (e) {
       // Nothing was set; the refusal is in the server log for staff.
       tlog('PACKS NOT SET:', nameOf(firstActor), 'and', nameOf(secondActor) + ':', String((e && e.message) || e));
@@ -970,7 +970,13 @@
     for (k = 0; k < there.moving.length; k++) { land(here.keep, there.moving[k]); }
     for (k = 0; k < here.moving.length; k++) { land(there.keep, here.moving[k]); }
     if (!whole(there.keep) || !whole(here.keep)) { refusal = FULL; return false; }
-    return bothPacks(fromActor, there.keep, toActor, here.keep);
+    // A sale has goods on one side and only gold on the other; barter,
+    // gifts and gold going both ways do not count as sales.
+    var gold = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0xf;
+    var goodsOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] !== gold;});};
+    var goldOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] === gold;});};
+    var saleKind = goodsOnly(pairs) && goldOnly(back) ? 1 : goodsOnly(back) && goldOnly(pairs) ? 2 : 0;
+    return bothPacks(fromActor, there.keep, toActor, here.keep, saleKind);
   }
 
   /* A pack's entries less the pairs: what stays, and the pieces taken, or null when they are not all there. */

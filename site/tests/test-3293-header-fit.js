@@ -12,7 +12,7 @@
 // ship and holds:
 //
 //   1. .mark never shrinks, so the name is never narrower than its text;
-//   2. the menu folds at one width, 1320, in every home.css rule that moves
+//   2. the menu folds at one width, 1440, in every home.css rule that moves
 //      the nav, the burger or the narrow Download button, and home.js
 //      narrow() asks the same width, so the burger and the stylesheet agree;
 //   3. no rule for the header still folds at the old 900.
@@ -31,7 +31,7 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const FOLD = 1320;
+const FOLD = 1440;
 const css = read('home.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const js = read('home.js');
 

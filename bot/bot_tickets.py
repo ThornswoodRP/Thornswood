@@ -1435,7 +1435,9 @@ async def age_closed_tickets(guild, bot_id, now):
     cut = now - datetime.timedelta(days=TICKET_KEEP_DAYS)
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
-        if (getattr(ch, 'name', '') or '').lower() not in TICKET_NAMES:
+        name = (getattr(ch, 'name', '') or '').lower()
+        if name not in TICKET_NAMES or (name == 'tickets' and
+                getattr(getattr(ch, 'category', None), 'name', '') != 'Tickets'):
             continue
         due = []
         try:
@@ -1495,7 +1497,8 @@ async def age_ticket_log(guild, bot_id, now):
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
         name = (getattr(ch, 'name', '') or '').lower()
-        if name not in TICKET_LOG or name in TICKET_NAMES:
+        if name not in TICKET_LOG or (name in TICKET_NAMES and (name != 'tickets' or
+                getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets')):
             continue
         due = []
         try:

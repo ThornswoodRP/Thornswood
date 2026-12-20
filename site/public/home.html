@@ -56,7 +56,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:image" content="https://thornswood.net/og.png">
-<meta name="theme-color" content="#0B0E0A">
+<meta name="theme-color" content="#0C140F">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
@@ -82,10 +82,11 @@
   <div class="wrap bar">
     <!-- alt="" because the link says Thornswood in words beside it, and a
          screen reader read the name twice (#3218). -->
-    <a class="mark" href="/"><img src="/logo-28.webp" srcset="/logo-28.webp 1x, /logo-56.webp 2x, /logo-84.webp 3x" width="28" height="28" alt="">Thornswood</a>
+    <a class="mark" href="/"><img src="/logo-28.webp" srcset="/logo-28.webp 1x, /logo-56.webp 2x, /logo-84.webp 3x" width="36" height="36" alt="">Thornswood</a>
     <a class="mobile-cta" href="/downloads">Download</a>
     <button class="burger" id="burger" aria-label="Open menu" aria-controls="nav" aria-expanded="false">&#9776;</button>
     <nav class="top" id="nav" aria-label="Main navigation">
+      <a href="/world">The World</a>
       <a href="/rules">Rules</a>
       <a href="/classes">Professions</a>
       <a href="/known">Known issues</a>
@@ -99,7 +100,7 @@
            stranger came for. It was Admin login, a door only staff can use;
            that link is in the footer now. It stays last, where the narrow
            screen rule for .enter sets it apart from the list. -->
-      <div class="nav-account" id="navAccount"><a id="navSignIn" href="/auth/discord?back=/">Sign in</a></div>
+      <div class="nav-account" id="navAccount"><a id="navHub" href="/hub" hidden>Hub</a><a id="navSignIn" href="/auth/discord?back=/">Sign in</a></div>
       <a class="enter" href="/downloads">Download</a>
     </nav>
   </div>
@@ -202,7 +203,7 @@
     <p class="pitch">Skyrim in the aftermath of the Civil War and the Dragon Crisis.</p>
     <div class="acts">
       <a class="btn first" href="/downloads">Download</a>
-      <a class="btn ghost" href="#world">Read the world</a>
+      <a class="btn ghost" href="/world">Read the world</a>
     </div>
     <div class="live" id="live"><span class="dot" id="dot"></span><span id="livetext">Checking the server</span></div>
     <button class="hero-motion" type="button" id="bannerMotion" hidden>Play background animation</button>

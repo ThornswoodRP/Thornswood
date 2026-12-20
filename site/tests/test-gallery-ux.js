@@ -28,7 +28,7 @@ function pageOf(html, css, js) {
 const home = pageOf(path.basename(HOME), 'home.css', 'home.js');
 const hub = pageOf(path.basename(HUB), 'hub.css', 'hub.js');
 const launcherWindow = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'MainWindow.axaml'), 'utf8');
-const launcherShell = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'Shell.cs'), 'utf8');
+const galleryPicture = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'GalleryPicture.cs'), 'utf8');
 
 // By its opening: #1585 gave the bar an aria-label.
 const barA = home.indexOf('<nav class="top" id="nav"');
@@ -42,9 +42,11 @@ yes('footer Community links to /gallery',
 yes('home has gallery slideshow shell', /id="galleryShow"/.test(home));
 yes('the homepage slideshow fits the entire picture inside its frame',
     /\.gal-show img\{[^}]*object-fit:contain/.test(home));
-yes('the launcher backdrop fills the picture over the whole Play page',
-    /<Image\b[^>]*x:Name="GalleryImage"[^>]*\bStretch="UniformToFill"/.test(launcherWindow) &&
-    !/\bgalleryImage\.Stretch\s*=/.test(launcherShell));
+yes('the launcher displays the whole sharp picture over a blurred fill on Play',
+    /<tw:GalleryPicture\b[^>]*x:Name="GalleryImage"/.test(launcherWindow) &&
+    /<tw:GalleryPicture\b[^>]*x:Name="GalleryImageNext"/.test(launcherWindow) &&
+    /backdrop = new Image[\s\S]*Stretch = Stretch\.UniformToFill,[\s\S]*Effect = new BlurEffect/.test(galleryPicture) &&
+    /picture = new Image \{ Stretch = Stretch\.Uniform \}/.test(galleryPicture));
 yes('home has See the gallery link', /See the gallery/.test(home));
 yes('landing build starts a rotating slideshow',
     /setInterval\(function \(\) \{ go\(\(i \+ 1\) % shots\.length\); \}, 5000\)/.test(home) &&
@@ -80,9 +82,9 @@ yes('slideshow pauses on hover and arrow use',
 yes('slideshow fills wrap width without max-height shrink',
     /aspect-ratio:16\/9;width:100%/.test(home) &&
     !/gal-show\{[^}]*max-height:480px/.test(home));
-yes('site wraps are wider and centered',
+yes('the wider outer wrap and approved editorial page are centered',
     /\.wrap\{width:min\(1480px/.test(home) &&
-    /\.page \.wrap\{width:min\(1120px/.test(home) &&
+    /\.page \.wrap\{width:min\(1040px/.test(home) &&
     /margin-inline:auto/.test(home));
 
 yes('gal-box uses stone panel, not iron slab',

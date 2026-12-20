@@ -158,6 +158,16 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
   menu.openTab('server-health');
   yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
+  menu.openTab('events');yes('People events opens and requests actual owner view',lines.includes('/event-v1 ["view"]'));
+  var eventRow={id:'e123456789012345678901234',title:'Whiterun gathering',host:'Brenna',place:'At the gate',details:'Meet for a story',state:'open',count:1,revision:2,when:Date.now()+60000,mine:false,joined:false};
+  menu.setEvents({profile:41,staff:false,canHost:false,at:1,rows:[eventRow]});
+  var joinEvent=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Sign up');joinEvent.click();
+  yes('event signup sends the exact event identity and revision',lines.includes('/event-v1 '+JSON.stringify(['signup',eventRow.id,2])));
+  menu.setEvents({profile:41,staff:true,canHost:true,at:2,rows:[Object.assign({},eventRow,{state:'pending'})]});menu.openTab('staff-events');
+  var approveEvent=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Approve');approveEvent.click();yes('approved staff can publish a pending event',lines.includes('/event-v1 '+JSON.stringify(['approve',eventRow.id,2])));
+  menu.setEvents({profile:41,staff:true,canHost:true,at:3,rows:[Object.assign({},eventRow,{state:'closed',when:Date.now()-1000,members:[{pid:43,name:'Bjorn'}]})]});
+  yes('staff events renders the authenticated signup list with reward controls',root.textContent.includes('Bjorn #43')&&Array.from(root.querySelectorAll('button')).some(b=>b.textContent==='Reward'));
+  menu.setEvents({profile:41,staff:false,canHost:false,at:4,rows:[eventRow]});yes('role revocation removes staff Event page and signup identities',!root.querySelector('[data-tab=staff-events]')&&!root.textContent.includes('Bjorn #43'));
   var recordTabs=[{key:'staff-record',label:'Record',ready:true,via:'record'}];
   menu.setData({at:10.1,tabs:recordTabs});menu.openTab('staff-record');
   yes('staff record requests the selected period',lines.includes('/menustaff record 7'));
@@ -168,8 +178,10 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('changing the period requests retained server records',lines.includes('/menustaff record 30'));
   var recordPid=root.querySelector('input[aria-label="Online character record number"]');recordPid.value='43';Array.from(root.querySelectorAll('button')).find(x=>x.textContent==='Read').click();
   yes('staff requests an exact online character number for personal records',lines.includes('/menustaff characterrecord #43'));
-  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,deaths:1,holds:{riften:7200000}}}});
+  menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,potions:2,sold:5,saleGold:30,stallSold:8,stallGold:60,deaths:1,holds:{riften:7200000}}}});
   yes('staff sees owner gameplay counters only when server responds',root.textContent.includes('Bjorn #43')&&root.textContent.includes('45'));
+  yes('the actual native counters show private sales and potion output',root.textContent.includes('Things sold directly')&&root.textContent.includes('30 gold received')&&root.textContent.includes('Potions and poisons made'));
+  yes('private stall sale earnings remain independently labelled',root.textContent.includes('Things sold from stalls')&&root.textContent.includes('60 gold earned'));
   var reportsTab=[{key:'staff-reports',label:'Reports',ready:true,via:'reports'}];menu.setData({at:10.4,tabs:reportsTab});menu.openTab('staff-reports');yes('Staff Reports requests private authorized case view',lines.includes('/menustaff reports view'));
   menu.setData({at:10.5,tabs:reportsTab,reports:{rows:[{id:'ireport',kind:'report',state:'new',name:'Brenna',profile:43,title:'Agreed test report',target:'Bjorn',targetProfile:99,cell:'Riften',pos:[1,2,3],at:Date.now(),revision:0,nearbyChat:[{at:Date.now(),name:'Bjorn',profile:99,text:'Evidence from relay'}]}]}});
   root.querySelectorAll('button').forEach(btn=>{if(btn.textContent==='Take it')btn.click();});yes('taking a report sends exact id and revision',lines.includes('/menustaff reports claim ireport 0')&&root.textContent.includes('Evidence from relay'));

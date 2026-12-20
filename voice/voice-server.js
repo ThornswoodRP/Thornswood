@@ -720,6 +720,7 @@ function commandLogText(me, text, press) {
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
+  if (/^\/event-v1(?:\s|$)/i.test(text)) return '/event-v1 [private event action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';

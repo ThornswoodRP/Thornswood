@@ -38,7 +38,7 @@ if (bannerVideo && bannerMotion) {
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1320px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:1440px)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -78,8 +78,9 @@ var AGE_PAGES = { '/downloads': 1, '/join': 1 };
   fetch('/api/hello', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (me) {
     if (!me.name) return;
     link.textContent = me.name;
-    if (me.admin || me.dev) link.href = '/hub';
-    else link.removeAttribute('href');
+    var hub = document.getElementById('navHub');
+    if (hub) hub.hidden = !(me.admin || me.dev);
+    link.removeAttribute('href');
     var out = document.createElement('button');
     out.className = 'nav-sign-out';
     out.type = 'button';

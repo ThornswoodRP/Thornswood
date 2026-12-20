@@ -1185,6 +1185,13 @@
       return false;
     }
 
+    if (word === '/event-v1') {
+      if (!needCharacter()) return;
+      var events = g.__thornswoodEvents;
+      if (events) events.command(actorId, profileId, cmd);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;

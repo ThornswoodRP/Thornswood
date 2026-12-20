@@ -58,11 +58,11 @@
   src: url(/spectral-400-italic.woff2) format('woff2');
 }
 :root{
-  --ink:#0B0E0A; --panel:#14180F; --raised:#1D2318; --line:#2B3323; --line2:#3D4733;
+  --ink:#0C140F; --panel:#111C15; --raised:#17261C; --line:#344337; --line2:#645742;
   /* --faint is small print (labels, counts, the sign in's way back) and must
      read at 4.5 to 1 on every ground it sits on, up to .card.lead's lightest
      stop #242A1D. #616B53 was 3.45 to 1 on --ink (#3290). */
-  --text:#E4E7DA; --dim:#96A084; --faint:#88927A;
+  --text:#F3F1E6; --dim:#B6BFB0; --faint:#A4AE9D;
   --gold:#C9A24B; --gold-dim:#8A6F33;
   /* --pass, --fail and --skip colour small print (the pills, the inbox kind,
      the sign in's error) and must read at 4.5 to 1 on every ground they sit
@@ -73,7 +73,7 @@
   --pass:#82B36C; --fail:#E08478; --skip:#9AA1AD; --blurple:#5865F2;
   --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --carve:Cinzel,Spectral,Georgia,serif;
+  --carve:"Palatino Linotype","Book Antiqua",Spectral,Georgia,serif;
 }
 *{box-sizing:border-box}
 /* Without this, hiding anything that sets its own display (the Discord button
@@ -121,17 +121,17 @@ a{color:var(--gold)}
   phone's single column and the desktop's density at once. So the column
   breaks on width alone and nothing keys off orientation.
 */
-#shell{display:none;height:100%;grid-template-columns:238px minmax(0,1fr)}
-nav{background:var(--panel);border-right:1px solid var(--line);padding:22px 0 18px;
+#shell{display:none;height:100%;grid-template-columns:236px minmax(0,1fr)}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:18px 0 16px;
   display:flex;flex-direction:column;overflow-y:auto;gap:2px}
 nav .brand{display:flex;align-items:center;gap:9px;font:600 17px/1 var(--carve);
   color:var(--text);padding:0 20px 16px;letter-spacing:.13em;text-transform:uppercase;
   white-space:nowrap;text-decoration:none}
 nav .brand img{border-radius:5px}
 nav a.tab{display:flex;align-items:center;gap:8px;padding:11px 20px;margin:0 10px;color:var(--dim);
-  text-decoration:none;font-size:14px;border-left:2px solid transparent;border-radius:8px;white-space:nowrap}
+  text-decoration:none;font-size:14px;border-left:2px solid transparent;border-radius:2px;white-space:nowrap}
 nav a.tab:hover{color:var(--text);background:var(--raised)}
-nav a.tab.on{color:var(--text);border-left-color:var(--gold);background:var(--raised);font-weight:600}
+nav a.tab.on{color:var(--text);border-left-color:var(--gold);background:rgba(201,162,75,.12);font-weight:600}
 nav a.tab .key{margin-left:auto;font:600 9px var(--sans);letter-spacing:.1em;color:var(--gold);
   border:1px solid var(--gold-dim);border-radius:3px;padding:1px 4px}
 nav .group{font:600 10px var(--sans);letter-spacing:.16em;text-transform:uppercase;
@@ -151,7 +151,7 @@ nav .out{font-size:12px;color:var(--faint);cursor:pointer;background:none;border
   display:inline-flex;align-items:center;min-height:24px;min-width:24px}
 nav .out:hover{color:var(--text)}
 
-main{overflow-y:auto;padding:34px 40px 90px;min-width:0}
+main{overflow-y:auto;padding:28px 32px 72px;min-width:0}
 main:focus{outline:none}
 /* Skip link (#4368): the first thing Tab reaches in the hub, off screen until
    then, the same as the public site's. Above the sticky nav of a narrow
@@ -163,10 +163,10 @@ main:focus{outline:none}
   white-space:nowrap}
 .skip:focus,.skip:focus-visible{clip:auto;clip-path:none;width:auto;height:auto;overflow:visible;
   outline:2px solid var(--gold-dim);outline-offset:3px}
-.wrap{max-width:860px;margin:0 auto}
+.wrap{max-width:1120px;margin:0 auto}
 
 @media(min-width:1500px){
-  .wrap{max-width:920px}
+  .wrap{max-width:1200px}
   main{padding:44px 56px 110px}
   nav{width:266px}
   #shell{grid-template-columns:266px minmax(0,1fr)}
@@ -198,8 +198,8 @@ main:focus{outline:none}
   #tabs{order:4;flex:1 0 100%;display:flex;overflow-x:auto;
     scrollbar-width:none;-webkit-overflow-scrolling:touch;
     border-top:1px solid var(--line);
-    background:linear-gradient(to right,var(--panel) 30%,rgba(20,24,15,0)) left center/40px 100% no-repeat local,
-      linear-gradient(to left,var(--panel) 30%,rgba(20,24,15,0)) right center/40px 100% no-repeat local,
+    background:linear-gradient(to right,var(--panel) 30%,rgba(17,28,21,0)) left center/40px 100% no-repeat local,
+      linear-gradient(to left,var(--panel) 30%,rgba(17,28,21,0)) right center/40px 100% no-repeat local,
       radial-gradient(farthest-side at 0 50%,rgba(201,162,75,.45),rgba(201,162,75,0)) left center/14px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%,rgba(201,162,75,.45),rgba(201,162,75,0)) right center/14px 100% no-repeat scroll,
       var(--panel)}
@@ -217,7 +217,7 @@ main:focus{outline:none}
 /* ---------------------------------------------------------------- home -- */
 .hero{display:flex;align-items:center;gap:20px;margin-bottom:6px}
 .hero img{width:74px;height:74px;border-radius:16px;flex:0 0 auto}
-.hero h1{font:600 40px/1.05 Spectral,Georgia,serif;margin:0;color:var(--text);text-wrap:balance}
+.hero h1{font:400 36px/1.15 var(--carve);margin:0;color:var(--text);text-wrap:balance}
 .hero .sub{color:var(--dim);font-size:15px;margin-top:6px;max-width:52ch}
 @media(max-width:560px){
   .hero{gap:14px}
@@ -227,22 +227,22 @@ main:focus{outline:none}
 .rule{height:1px;background:var(--line);margin:26px 0 24px}
 .cards{display:grid;gap:13px;grid-template-columns:repeat(auto-fill,minmax(244px,1fr))}
 .card{display:block;text-decoration:none;color:inherit;background:var(--panel);
-  border:1px solid var(--line);border-radius:11px;padding:17px 17px 15px;
+  border:1px solid var(--line);border-radius:3px;padding:17px 17px 15px;
   transition:border-color .12s,transform .12s}
 .card:hover{border-color:var(--gold-dim);transform:translateY(-1px)}
-.card .t{font:600 17px var(--carve);letter-spacing:.02em;color:var(--text);display:flex;align-items:baseline;gap:8px;
+.card .t{font:400 19px var(--carve);letter-spacing:.02em;color:var(--text);display:flex;align-items:baseline;gap:8px;
   flex-wrap:wrap}
 .card .t .mark{font:600 10px var(--sans);letter-spacing:.09em;text-transform:uppercase;
   color:var(--gold);border:1px solid var(--gold-dim);border-radius:3px;padding:1px 5px}
 .card .d{color:var(--dim);font-size:13.5px;margin-top:5px;line-height:1.55}
 .card .n{margin-top:12px;font:600 12px var(--sans);letter-spacing:.05em;color:var(--faint);
   text-transform:uppercase}
-.card.lead{background:linear-gradient(160deg,#242A1D,#1B1F17);border-color:var(--gold-dim)}
+.card.lead{background:linear-gradient(160deg,#1F3023,#111C15);border-color:var(--gold-dim)}
 .card.lead .t{color:var(--gold)}
 .section-label{font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;
   color:var(--faint);margin:30px 0 12px}
 .latest{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--gold);
-  border-radius:9px;padding:15px 17px;margin-bottom:22px}
+  border-radius:3px;padding:15px 17px;margin-bottom:22px}
 .latest .when{font:600 11px var(--sans);letter-spacing:.09em;text-transform:uppercase;
   color:var(--faint)}
 .latest .what{font:600 16px var(--sans);margin-top:3px}

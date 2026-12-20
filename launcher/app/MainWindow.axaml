@@ -697,7 +697,8 @@
            brush, so the two line up. Then each approved gallery picture is
            faded in over it in turn, full size, and back to the banner
            (StartGallery, ShowNextShot, GalleryDecide in Shell.cs): two
-           picture layers, so one picture fades into the next.
+           picture layers, showing each entire screenshot over a blurred
+           copy, so one picture fades into the next.
 
            On every page but Play the picture is blurred and darkened under
            the cards (Shell.BackdropDecide). The pattern under it all is what
@@ -709,20 +710,16 @@
         <Grid x:Name="HeaderArt" IsVisible="False">
           <Border x:Name="HeaderArtPicture"/>
           <Border x:Name="HeaderArtVideo" IsVisible="False" ClipToBounds="True"/>
-          <Image x:Name="GalleryImage" Stretch="UniformToFill" Opacity="0"
-                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                 RenderOptions.BitmapInterpolationMode="HighQuality">
-            <Image.Transitions>
+          <tw:GalleryPicture x:Name="GalleryImage" Opacity="0">
+            <tw:GalleryPicture.Transitions>
               <Transitions><DoubleTransition Property="Opacity" Duration="0:0:1.8"/></Transitions>
-            </Image.Transitions>
-          </Image>
-          <Image x:Name="GalleryImageNext" Stretch="UniformToFill" Opacity="0"
-                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                 RenderOptions.BitmapInterpolationMode="HighQuality">
-            <Image.Transitions>
+            </tw:GalleryPicture.Transitions>
+          </tw:GalleryPicture>
+          <tw:GalleryPicture x:Name="GalleryImageNext" Opacity="0">
+            <tw:GalleryPicture.Transitions>
               <Transitions><DoubleTransition Property="Opacity" Duration="0:0:1.8"/></Transitions>
-            </Image.Transitions>
-          </Image>
+            </tw:GalleryPicture.Transitions>
+          </tw:GalleryPicture>
         </Grid>
         <!-- The rail's side and the foot, where the cards and Play sit, are
              shaded so their words read on any picture. -->
@@ -979,9 +976,9 @@
               </Border>
             </StackPanel>
 
-            <!-- The credit for the gallery picture that is up: back, pause,
-                 next, and who sent it. Shown only while a gallery picture is
-                 the backdrop, never over the banner. The rotation also holds
+            <!-- The backdrop controls: back, pause, next, and picture credit.
+                 A single Pause controls both pictures and the moving banner.
+                 The rotation also holds
                  while the pointer is on it or focus is inside it (#4133,
                  ShellPlayPause.cs); the transparent background makes the whole
                  strip count as under the pointer. -->
@@ -992,7 +989,7 @@
                   <Button x:Name="BtnGalleryPrev" Theme="{StaticResource Round}" Content="&#x2039;"
                           AutomationProperties.Name="The picture before"/>
                   <Button x:Name="BtnGalleryPause" Theme="{StaticResource Round}" Content="Pause"
-                          AutomationProperties.Name="Pause the pictures"/>
+                          AutomationProperties.Name="Pause the backdrop"/>
                   <Button x:Name="BtnGalleryNext" Theme="{StaticResource Round}" Content="&#x203A;"
                           AutomationProperties.Name="The next picture"/>
                   <!-- Who sent it. Report, Delete, Accept and upload live on
@@ -1094,12 +1091,6 @@
                          TextAlignment="Center" TextWrapping="Wrap" IsVisible="False" Margin="6,0"/>
               <Button x:Name="BtnReviewTerms" Theme="{StaticResource Ghost}" Content="Review terms" HorizontalAlignment="Center" IsVisible="False"/>
               <Button x:Name="BtnQuitGame" Theme="{StaticResource Ghost}" Content="Quit Skyrim" HorizontalAlignment="Center" IsVisible="False"/>
-              <!-- The moving picture loops for as long as Play is up, so it
-                   can be paused (#4133, WCAG 2.2.2): Pause, which reads Play
-                   while paused and leaves the frame it stopped on. Shown only
-                   while the banner moves (ShellPlayPause.cs). -->
-              <Button x:Name="BtnHeaderVideoPause" Theme="{StaticResource Link}" Content="Pause" IsVisible="False"
-                      AutomationProperties.Name="Pause the moving picture" HorizontalAlignment="Right"/>
             </StackPanel>
           </Grid>
 

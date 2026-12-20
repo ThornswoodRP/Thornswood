@@ -101,7 +101,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         !Number.isInteger(row[5]) || row[5]<=0 || row[5]>1440 || !(row[4]>0))
       throw new Error('Invalid NPC catalogue placement');
     if((row[6]==='transport' || row[13]!==undefined) &&
-        !(row[6]==='transport' && ['Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
+        !(row[6]==='transport' && ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
         !(row[6]==='trader' && ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
           data.merchantRoles && Object.prototype.hasOwnProperty.call(data.merchantRoles,row[0]) &&
           data.merchantRoles[row[0]]===row[13]))
@@ -277,6 +277,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
     if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
       const seats=options && typeof options.seats==='function' ? options.seats() : null;
       const seat=seats && seats[rule.row[0]];

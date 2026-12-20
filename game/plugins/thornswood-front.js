@@ -10232,7 +10232,14 @@
     ['CFTO.esp', 0xaa09], ['CFTO.esp', 0xfb28], ['CFTO.esp', 0xfb24],
     ['CFTO.esp', 0x14c52], ['CFTO.esp', 0x2e1e6], ['CFTO.esp', 0x332f5],
     ['CFTO.esp', 0x332ed], ['CFTO.esp', 0x14c6e], ['CFTO.esp', 0x14c78],
-    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b]
+    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b],
+    ['Skyrim.esm', 0x13666], ['Skyrim.esm', 0x1403f], ['Skyrim.esm', 0x1367a],
+    ['Skyrim.esm', 0x13b69], ['Skyrim.esm', 0x13b77], ['Skyrim.esm', 0x1996c],
+    ['Skyrim.esm', 0x19a28], ['Skyrim.esm', 0x133af], ['Skyrim.esm', 0x350a7],
+    ['Skyrim.esm', 0x13475], ['Skyrim.esm', 0x136bb], ['Skyrim.esm', 0x136c3],
+    ['Skyrim.esm', 0x19c00], ['Skyrim.esm', 0x13627], ['Skyrim.esm', 0x14136],
+    ['Skyrim.esm', 0x13609], ['Dragonborn.esm', 0x18f15], ['Skyrim.esm', 0x1367c],
+    ['Skyrim.esm', 0x1364e]
   ];
   let rideDriverIds = null;
   let rideDriverNoneSaid = false;
@@ -11476,9 +11483,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -11489,12 +11495,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*

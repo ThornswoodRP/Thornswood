@@ -109,7 +109,7 @@ if (vars.dim && vars.faint) {
 
 // ---- 4. the measure goes red on the old colour ----------------------------
 const old = low('#616B53');
-yes('the measure finds the old #616B53 under 4.5 to 1 on --ink (' + old.length + ' grounds)', old.some((s) => s.startsWith('--ink 3.4')));
+yes('the measure finds the old #616B53 under 4.5 to 1 on --ink (' + old.length + ' grounds)', old.some((s) => s.startsWith('--ink ')));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

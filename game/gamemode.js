@@ -15324,6 +15324,8 @@ log('gamemode loaded:',
             }
             var menu=globalThis.__thornswoodServerMenu;
             if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
+            var events=globalThis.__thornswoodEvents;
+            if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -21631,7 +21633,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -36019,30 +36021,14 @@ module.exports = {
   Rolf (KmodFerrymanDragonBridge, 2d4c09) is in KmodFerryRoute1Faction, the
   North Coast, and CrimeFactionHaafingar. Both rows below already said so.
 
-  THE STOPS NOBODY DRIVES FROM (11 Oct). The mod puts people down at
-  villages, the Hearthfire homes, the Thalmor Embassy and the small ferry
-  landings, where no driver stands (the homes are left out, below). Each lands on the mod's own marker, read
-  out of CFTO.esp: a carriage destination topic sets KmodCarriageDestination
-  and lands on KmodCarriage<place>Marker, and a ferry topic's script names
-  its DestinationMarker. The hold of a carriage stop is the mod's own: its
-  topics group the villages under the hold whose driver lists them as near
-  (KmodFastTravelCarriageReach and the rest), so a ride from that hold's
-  carriage to one is the 10 for a stop in the same hold. The water of a
-  ferry landing is the topic it sits under (KmodFastTravelFerryTopic to
-  Topic04). Icewater Jetty is not here: the mod sends a ferry there only by a
-  persuasion line to Castle Volkihar. Nobody rides from these stops, because
-  no driver stands at them; a ride back starts at a driver.
-
-  NO HEARTHFIRE HOME IS A STOP (#8983). The mod also lists the three
-  Hearthfire homes, Windstad Manor (by carriage and on the North Coast),
-  Lakeview Manor (by carriage and on Lake Ilinalta) and Heljarchen Hall.
-  Each is an empty plot until a character builds the house there, and
-  nobody builds one on this server: a house is a place already standing
-  (docs/systems/cut-items.md), and the 487 building recipes are never
-  handed out. So a ride there put people down on bare ground under a
-  manor's name, which a tester took on 13 Dec 2026 ("boat man offers to
-  take to winstad manor, but i didnt see it when i arrived"). The five
-  rows are gone, and the panel offers only places that stand for everyone.
+  THE VILLAGE STOPS (#9248). Each of the 19 CFTO carriage road markers has
+  a standing driver authored in Thornswood-Content.esp, including the roads
+  near the three manor plots. game/data/village-drivers.json records the
+  exact marker, the exterior cell, the NPC base and the new placement id.
+  A return ride starts at that driver. The five small ferry landings still
+  have no driver and retain their existing arrival markers.
+  Icewater Jetty is not a route because CFTO only offers it after a special
+  conversation.
 
   THE HOLD IS THE STOP'S, written on the row. It is never worked out from
   where the person came from, so Solitude's carriage is Solitude's whoever
@@ -36180,55 +36166,64 @@ module.exports = {
     { key: 'maiden:ravenrock', line: 'maiden', name: 'Raven Rock', hold: 'ravenrock', driver: 'Gjalund Salt-Sage',
       ref: '2582c:Dragonborn.esm', base: '2582b:Dragonborn.esm', world: '800:Dragonborn.esm',
       pos: [28928.7, 33144.2, 309.9], rot: 73.1 },
-    // Where the carriage puts you down and nobody drives from (#1394).
-    { key: 'carriage:darkwatercrossing', line: 'carriage', name: 'Darkwater Crossing', hold: 'windhelm',
-      marker: 'b6e4b:CFTO.esp', world: '3c:Skyrim.esm',
+    // Villages with authored standing drivers at CFTO road markers (#9248).
+    { key: "carriage:darkwatercrossing", line: 'carriage', name: "Darkwater Crossing", hold: "windhelm", driver: "Annekke Crag-Jumper",
+      ref: "28000:Thornswood-Content.esp", base: "13666:Skyrim.esm", marker: "b6e4b:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [120550.3, -34049.0, -9731.4], rot: 108.9 },
-    { key: 'carriage:kynesgrove', line: 'carriage', name: 'Kynesgrove', hold: 'windhelm',
-      marker: 'b6e4c:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:kynesgrove", line: 'carriage', name: "Kynesgrove", hold: "windhelm", driver: "Roggi Knot-Beard",
+      ref: "28001:Thornswood-Content.esp", base: "1403f:Skyrim.esm", marker: "b6e4c:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [134183.8, 11545.6, -12425.2], rot: 91.7 },
-    { key: 'carriage:mixwatermill', line: 'carriage', name: 'Mixwater Mill', hold: 'windhelm',
-      marker: 'b6e4d:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:mixwatermill", line: 'carriage', name: "Mixwater Mill", hold: "windhelm", driver: "Gilfre",
+      ref: "28002:Thornswood-Content.esp", base: "1367a:Skyrim.esm", marker: "b6e4d:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [107035.5, -6730.4, -12931.2], rot: 51.6 },
-    { key: 'carriage:karthwasten', line: 'carriage', name: 'Karthwasten', hold: 'markarth',
-      marker: 'b6e50:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:karthwasten", line: 'carriage', name: "Karthwasten", hold: "markarth", driver: "Ainethach",
+      ref: "28003:Thornswood-Content.esp", base: "13b69:Skyrim.esm", marker: "b6e50:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-130993.1, 39383.7, -6394.7], rot: 268.3 },
-    { key: 'carriage:oldhroldan', line: 'carriage', name: 'Old Hroldan', hold: 'markarth',
-      marker: 'b6e52:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:oldhroldan", line: 'carriage', name: "Old Hroldan", hold: "markarth", driver: "Eydis",
+      ref: "28004:Thornswood-Content.esp", base: "13b77:Skyrim.esm", marker: "b6e52:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-109633.1, -13019.9, -5908.6], rot: 308.4 },
-    { key: 'carriage:soljundssinkhole', line: 'carriage', name: "Soljund's Sinkhole", hold: 'markarth',
-      marker: 'b6e51:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:soljundssinkhole", line: 'carriage', name: "Soljund's Sinkhole", hold: "markarth", driver: "Perth",
+      ref: "28005:Thornswood-Content.esp", base: "1996c:Skyrim.esm", marker: "b6e51:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-115870.9, 5902.0, -5229.6], rot: 308.4 },
-    { key: 'carriage:dragonbridge', line: 'carriage', name: 'Dragon Bridge', hold: 'solitude',
-      marker: 'b6e53:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:dragonbridge", line: 'carriage', name: "Dragon Bridge", hold: "solitude", driver: "Faida",
+      ref: "28006:Thornswood-Content.esp", base: "19a28:Skyrim.esm", marker: "b6e53:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-100960.0, 81165.4, -12555.3], rot: 337.1 },
-    { key: 'carriage:thalmorembassy', line: 'carriage', name: 'Thalmor Embassy', hold: 'solitude',
-      marker: 'b6e54:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:thalmorembassy", line: 'carriage', name: "Thalmor Embassy", hold: "solitude", driver: "Ondolemar",
+      ref: "28007:Thornswood-Content.esp", base: "133af:Skyrim.esm", marker: "b6e54:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-78863.2, 110918.8, -2576.0], rot: 337.1 },
-    { key: 'carriage:rorikstead', line: 'carriage', name: 'Rorikstead', hold: 'whiterun',
-      marker: 'b6e55:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:rorikstead", line: 'carriage', name: "Rorikstead", hold: "whiterun", driver: "Erik",
+      ref: "28008:Thornswood-Content.esp", base: "350a7:Skyrim.esm", marker: "b6e55:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-82477.9, 5177.2, -4608.1], rot: 314.2 },
-    { key: 'carriage:riverwood', line: 'carriage', name: 'Riverwood', hold: 'whiterun',
-      marker: 'b6e4e:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:riverwood", line: 'carriage', name: "Riverwood", hold: "whiterun", driver: "Alvor",
+      ref: "28009:Thornswood-Content.esp", base: "13475:Skyrim.esm", marker: "b6e4e:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [23877.3, -42735.3, -25.0], rot: 212.0 },
-    { key: 'carriage:ivarstead', line: 'carriage', name: 'Ivarstead', hold: 'riften',
-      marker: 'b6e56:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:ivarstead", line: 'carriage', name: "Ivarstead", hold: "riften", driver: "Wilhelm",
+      ref: "2800a:Thornswood-Content.esp", base: "136bb:Skyrim.esm", marker: "b6e56:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [75864.0, -60417.1, 10514.4], rot: 180.0 },
-    { key: 'carriage:shorsstone', line: 'carriage', name: "Shor's Stone", hold: 'riften',
-      marker: 'b6e57:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:shorsstone", line: 'carriage', name: "Shor's Stone", hold: "riften", driver: "Filnjar",
+      ref: "2800b:Thornswood-Content.esp", base: "136c3:Skyrim.esm", marker: "b6e57:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [163069.5, -62681.1, 7520.0], rot: 22.9 },
-    { key: 'carriage:heartwoodmill', line: 'carriage', name: 'Heartwood Mill', hold: 'riften',
-      marker: 'b6e58:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:heartwoodmill", line: 'carriage', name: "Heartwood Mill", hold: "riften", driver: "Grosta",
+      ref: "2800c:Thornswood-Content.esp", base: "19c00:Skyrim.esm", marker: "b6e58:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [130433.1, -95544.9, 10899.3], rot: 67.8 },
-    { key: 'carriage:nightgateinn', line: 'carriage', name: 'Nightgate Inn', hold: 'dawnstar',
-      marker: 'b6e59:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:nightgateinn", line: 'carriage', name: "Nightgate Inn", hold: "dawnstar", driver: "Hadring",
+      ref: "2800d:Thornswood-Content.esp", base: "13627:Skyrim.esm", marker: "b6e59:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [72671.6, 49446.2, -6221.8], rot: 149.0 },
-    { key: 'carriage:stonehills', line: 'carriage', name: 'Stonehills', hold: 'morthal',
-      marker: 'b6e5a:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:heljarchenhall", line: 'carriage', name: "Heljarchen Hall", hold: "dawnstar", driver: "Torsten Cruel-Sea",
+      ref: "2800e:Thornswood-Content.esp", base: "14136:Skyrim.esm", marker: "cb328:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [31136.9, 36138.5, -6951.1], rot: 0.0 },
+    { key: "carriage:stonehills", line: 'carriage', name: "Stonehills", hold: "morthal", driver: "Talib",
+      ref: "2800f:Thornswood-Content.esp", base: "13609:Skyrim.esm", marker: "b6e5a:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-8570.0, 64733.7, -11604.0], rot: 114.6 },
-    { key: 'carriage:halfmoonmill', line: 'carriage', name: 'Half-Moon Mill', hold: 'falkreath',
-      marker: 'b6e4f:CFTO.esp', world: '3c:Skyrim.esm',
+    { key: "carriage:windstadmanor", line: 'carriage', name: "Windstad Manor", hold: "morthal", driver: "Bralsa Drel",
+      ref: "28010:Thornswood-Content.esp", base: "18f15:Dragonborn.esm", marker: "cb327:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [-25235.4, 97694.7, -13407.7], rot: 34.4 },
+    { key: "carriage:halfmoonmill", line: 'carriage', name: "Half-Moon Mill", hold: "falkreath", driver: "Hert",
+      ref: "28011:Thornswood-Content.esp", base: "1367c:Skyrim.esm", marker: "b6e4f:CFTO.esp", world: "3c:Skyrim.esm",
       pos: [-42393.2, -60582.3, 877.0], rot: 314.2 },
+    { key: "carriage:lakeviewmanor", line: 'carriage', name: "Lakeview Manor", hold: "falkreath", driver: "Mathies",
+      ref: "28012:Thornswood-Content.esp", base: "1364e:Skyrim.esm", marker: "cb326:CFTO.esp", world: "3c:Skyrim.esm",
+      pos: [-9304.6, -71435.0, 2435.8], rot: 348.0 },
     // Where a ferry puts you down and nobody drives from (#1394).
     { key: 'coast:frostflowlighthouse', line: 'coast', name: 'Frostflow Lighthouse', hold: 'winterhold',
       marker: '38411:CFTO.esp', world: '3c:Skyrim.esm',
@@ -36480,6 +36475,11 @@ module.exports = {
     var base = '', why = '';
     try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
     var stop = stopByBase(base);
+    if (stop && stop.marker && stop.ref) {
+      var authored = 0;
+      try { authored = Number(mp.getIdFromDesc(stop.ref)) || 0; } catch (e) { plog('village driver unavailable:',e); }
+      if (authored !== driverId) stop = null;
+    }
     if (!stop) {
       pressSaid(driverId, actorId, 'no driver, its base is ' + (base || 'unreadable' + (why ? ' (' + why + ')' : '')));
       return null;
@@ -36506,7 +36506,7 @@ module.exports = {
       var base = '';
       try { base = String(mp.get(p.driver, 'baseDesc') || ''); } catch (e) { base = ''; }
       if (s && them && stopByBase(base) === s && them.cell === me.cell &&
-          apart(me.pos, them.pos) <= RIDE_REACH) {
+          apart(me.pos, them.pos) <= RIDE_REACH && (!s.marker || !s.ref || driverNow(s))) {
         return s;
       }
       delete pressedBy[actorId];
@@ -37013,6 +37013,26 @@ module.exports = {
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
+  // Permanent deletion removes the character's saved purse mark. The
+  // offline release worker keeps paid profile numbers, without names or
+  // other character data, so retiring/remaking cannot mint the purse again.
+  var removedPurses;
+  function removedPurseMarks() {
+    if (removedPurses !== undefined) return removedPurses;
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) return null;
+      removedPurses = new Set(marks);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') removedPurses = new Set();
+      else return null;
+    }
+    return removedPurses;
+  }
+
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
   // null when that cannot be told, which is treated as yes. why says which.
@@ -37032,10 +37052,13 @@ module.exports = {
     try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
     if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
     var had = [];
+    var removed = removedPurseMarks();
+    if (!removed) return { paid: null, why: 'the deleted purse marks could not be read' };
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
       try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!actors.length && removed.has(Number(kin[k]))) had.push(String(kin[k]));
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
         try {
@@ -44463,7 +44486,22 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [] }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], sales: {} }; }
+
+function saleKey(who) { return party(who) ? String(who.actor)+':'+String(who.profile) : ''; }
+function saleValue(n) { return Number.isSafeInteger(n) && n>=0; }
+function salesOf(state,who) {
+  var key=saleKey(who);
+  return key && state && state.sales && state.sales[key] ? copy(state.sales[key]) : {sold:0,gold:0};
+}
+function recordSale(state,who,count,gold) {
+  var key=saleKey(who);
+  if(!key || !saleValue(count) || count<1 || !saleValue(gold))throw new Error('Stall sale cannot be verified.');
+  var row=salesOf(state,who);
+  row.sold+=Math.min(count,Number.MAX_SAFE_INTEGER-row.sold);
+  row.gold+=Math.min(gold,Number.MAX_SAFE_INTEGER-row.gold);
+  state.sales[key]=row;
+}
 
 var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed', 'rent'];
 var UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -44498,6 +44536,16 @@ function openRegister(text) {
   if (has(s, 'rentOut')) {
     if (!Array.isArray(s.rentOut) || s.rentOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt); })) { throw new Error('Stall rent payments do not read.'); }
     out.rentOut = copy(s.rentOut);
+  }
+  if(has(s,'sales')) {
+    if(!isObj(s.sales))throw new Error('Stall sales do not read.');
+    Object.keys(s.sales).forEach(function(key){
+      var match=/^([1-9][0-9]*):([1-9][0-9]*)$/.exec(key),row=s.sales[key];
+      if(!match || !party({actor:Number(match[1]),profile:Number(match[2])}) ||
+          !isObj(row) || Object.keys(row).length!==2 || !saleValue(row.sold) || !saleValue(row.gold))
+        throw new Error('A stall sale total does not read.');
+      out.sales[key]=copy(row);
+    });
   }
   Object.keys(s.stalls).forEach(function (id) {
     var r = s.stalls[id];
@@ -44767,6 +44815,17 @@ function release(state, who) {
   var owed = state.owed.length;
   state.owed = state.owed.filter(function (o) { return !character(o.to); });
   counts.owed = owed - state.owed.length;
+  Object.keys(state.sales || {}).forEach(function(key){
+    var ids=key.split(':').map(Number);
+    if(character({actor:ids[0],profile:ids[1]})) { delete state.sales[key];counts.sales=(counts.sales||0)+1; }
+  });
+  // A buyer may still have a saved sale awaiting acknowledgement when its
+  // keeper is reset. Never recreate that keeper's private sale record.
+  state.debits.forEach(function(row){
+    if(row.kind==='buy' && character(row.data.keeper) && row.data.recordRetired!==true) {
+      row.data.recordRetired=true;counts.sales=(counts.sales||0)+1;
+    }
+  });
   return counts;
 }
 
@@ -44888,7 +44947,7 @@ module.exports = {
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
   takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
-  release: release, countsOf: countsOf, parse: parse, stallView: stallView
+  release: release, countsOf: countsOf, parse: parse, stallView: stallView, recordSale:recordSale, salesOf:salesOf
 };
 return module.exports;
 })();
@@ -45317,7 +45376,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     if (unreadable || !state) { return { counts: { stalls: 0, pieces: 0 }, saved: false }; }
     var next = copy(state);
     var c = BOOK.release(next, who);
-    if (!c.stalls && !c.pieces && !c.owed) { return { counts: c, saved: true }; }
+    if (!c.stalls && !c.pieces && !c.owed && !c.sales) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('stalls', release); }
@@ -45416,6 +45475,12 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
     BOOK.owePrice(next, newId(), d.keeper, row.taken, '');
+    if(d.recordRetired!==true) {
+      // The landed buyer receipt owns this sale; compute its exact saved price
+      // and goods from the durable intent, not the seller's current pack.
+      var priceGold=row.taken.reduce(function(total,item){return total+(item.baseId===BOOK.GOLD_BASE?item.count:0);},0);
+      BOOK.recordSale(next,d.keeper,d.count,priceGold);
+    }
     var r = next.stalls[d.id];
     if (r && BOOK.same(r.keeper, d.keeper) && d.buyer) {
       r.activity = (r.activity || []).concat([{ at: Date.now(), who: d.buyer, text: d.keeperNote }]).slice(-80);
@@ -45806,6 +45871,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     counts: function () { return BOOK.countsOf(state); },
     table: function () { return copy(stalls); },
     keeperHere: keeperHere,
+    salesOf:function(actorId){
+      return BOOK.salesOf(state,partyOf(actorId));
+    },
     ownerClaims:function(actorId,pid){
       return Object.keys(stalls).map(function(id){
         var k=BOOK.keeperOf(state,id), row=state.stalls[id],st=stalls[id];
@@ -46621,7 +46689,10 @@ return module.exports;
   var CHAR_PROPERTY = 'thornswoodCharacter';
   var PLAYED_PROPERTY = 'thornswoodPlayTime';
   var RECORD_PROPERTY = 'thornswoodPersonalRecord';
+  var COMMITTED_ACTIVITY_PROPERTY = 'thornswoodCommittedActivity';
   var RECORD_KEYS = ['fish','ore','crops','carcasses','deaths'];
+  var ACTIVITY_KEYS = ['potions','sold','saleGold'];
+  try { mp.makeProperty(COMMITTED_ACTIVITY_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var RECORD_HOLDS = ['falkreath','solitude','morthal','windhelm','whiterun','winterhold','dawnstar','markarth','riften','ravenrock','elsewhere'];
   try { mp.makeProperty(RECORD_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
@@ -47711,6 +47782,12 @@ return module.exports;
   function recordsFor(actorId){
     var doc=recordValue(actorId),session=playedSessions.get(actorId);
     if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
+    ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
+    var stalls=g.__thornswoodStalls;
+    if(stalls && typeof stalls.salesOf==='function') {
+      var market=stalls.salesOf(actorId);doc.stallSold=market.sold;doc.stallGold=market.gold;
+    }
     return doc;
   }
   function flushPlayed(actorId, session) {
@@ -55557,7 +55634,7 @@ function thornswoodBooks(env) {
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -57018,6 +57095,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         'The server cannot find your character right now. Give it a moment and ' +
         'try again; if it keeps saying that, say so and what you were doing.');
       return false;
+    }
+
+    if (word === '/event-v1') {
+      if (!needCharacter()) return;
+      var events = g.__thornswoodEvents;
+      if (events) events.command(actorId, profileId, cmd);
+      return;
     }
 
     if (word === '/party-action-v1') {
@@ -76160,7 +76244,7 @@ module.exports = {
     }
     if (!landed) { gone.push({ baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
-    return bothPacks(sellerActor, gone, workerActor, paid);
+    return bothPacks(sellerActor, gone, workerActor, paid, 3);
   }
 
   /*
@@ -76184,9 +76268,9 @@ module.exports = {
     }
     return true;
   }
-  function bothPacks(firstActor, first, secondActor, second) {
+  function bothPacks(firstActor, first, secondActor, second, saleKind) {
     try {
-      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }) === true;
+      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }, saleKind || 0) === true;
     } catch (e) {
       // Nothing was set; the refusal is in the server log for staff.
       tlog('PACKS NOT SET:', nameOf(firstActor), 'and', nameOf(secondActor) + ':', String((e && e.message) || e));
@@ -76280,7 +76364,13 @@ module.exports = {
     for (k = 0; k < there.moving.length; k++) { land(here.keep, there.moving[k]); }
     for (k = 0; k < here.moving.length; k++) { land(there.keep, here.moving[k]); }
     if (!whole(there.keep) || !whole(here.keep)) { refusal = FULL; return false; }
-    return bothPacks(fromActor, there.keep, toActor, here.keep);
+    // A sale has goods on one side and only gold on the other; barter,
+    // gifts and gold going both ways do not count as sales.
+    var gold = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0xf;
+    var goodsOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] !== gold;});};
+    var goldOnly = function (offer) {return offer.length && offer.every(function (row) {return row[0] === gold;});};
+    var saleKind = goodsOnly(pairs) && goldOnly(back) ? 1 : goodsOnly(back) && goldOnly(pairs) ? 2 : 0;
+    return bothPacks(fromActor, there.keep, toActor, here.keep, saleKind);
   }
 
   /* A pack's entries less the pairs: what stays, and the pieces taken, or null when they are not all there. */
@@ -83862,7 +83952,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         !Number.isInteger(row[5]) || row[5]<=0 || row[5]>1440 || !(row[4]>0))
       throw new Error('Invalid NPC catalogue placement');
     if((row[6]==='transport' || row[13]!==undefined) &&
-        !(row[6]==='transport' && ['Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
+        !(row[6]==='transport' && ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
         !(row[6]==='trader' && ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
           data.merchantRoles && Object.prototype.hasOwnProperty.call(data.merchantRoles,row[0]) &&
           data.merchantRoles[row[0]]===row[13]))
@@ -84038,6 +84128,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
     if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
       const seats=options && typeof options.seats==='function' ? options.seats() : null;
       const seat=seats && seats[rule.row[0]];
@@ -84839,6 +84930,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           seated.add(id);
           continue;
         }
+        if(policies.get(id)?.stand) {
+          // Village coach drivers stay by their authored road stop; they do not roam or join combat.
+          nativeCall('updateNpcMovement',id,policies.get(id).home.slice(),state.rot.slice(),0);
+          continue;
+        }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
         const bank=ensureBank(state.cellOrWorld,state.pos);
@@ -85545,7 +85641,9 @@ function merchantSnapshot(value, compact, extended) {
   }
   return snapshot;
 }
-function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,pending.version===4);}
+function hasCommissions(pending) {return pending.version===4 || pending.version===6;}
+function recordsSale(pending) {return pending.version===5 || pending.version===6;}
+function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,hasCommissions(pending));}
 // A refusal is a sentence written for the person trading, and the panel says
 // it as it is (#4781). Every other error is the server's own: it is logged
 // with its cause, and the person reads one plain sentence instead.
@@ -85805,17 +85903,21 @@ function createSettlement(deps) {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
       var terms=pending.terms;
-      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+      var tracked=recordsSale(pending), extended=hasCommissions(pending);
+      if(!terms || terms.version!==(extended?2:1)+(tracked?2:0) || terms.kind!==pending.kind || Object.keys(terms).length!==(extended?8:7)+(tracked?2:0) ||
           !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
           ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
         throw new Error('Merchant compact terms cannot be verified.');
+      if(tracked && (!Number.isSafeInteger(terms.units) || terms.units<1 ||
+          terms.saleProof!==digest([terms.goods,terms.units,terms.gold])))
+        throw new Error('Merchant sale terms cannot be verified.');
       var held=function(h) {
         return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
           (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
       };
       var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
       if(!by) throw new Error('Merchant compact terms cannot be verified.');
-      if(pending.version===4) {
+      if(hasCommissions(pending)) {
         if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
         commissionTransition(pending,previous,next,null,terms.gold);
       }
@@ -85837,10 +85939,16 @@ function createSettlement(deps) {
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
-    if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
+    if(hasCommissions(pending))commissionTransition(pending,previous,next,moved,gold);
     var summaryBy=function(h) {
-      var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
-      if(pending.version===4)summary.previousCommissions=h.digest(previous.commissions);
+      var tracked=recordsSale(pending);
+      var summary={version:(hasCommissions(pending)?2:1)+(tracked?2:0),kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(hasCommissions(pending))summary.previousCommissions=h.digest(previous.commissions);
+      if(tracked) {
+        summary.units=moved.reduce(function(total,row){return total+row.entry.count;},0);
+        if(!Number.isSafeInteger(summary.units) || summary.units<1)throw new Error('Merchant sale count cannot be verified.');
+        summary.saleProof=digest([summary.goods,summary.units,gold]);
+      }
       return summary;
     };
     var summary=summaryBy(keptHashes);
@@ -85880,7 +85988,7 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
+        if(!hasCommissions(pending)&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
         conservation(pending);
@@ -85924,10 +86032,10 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
+    return state && pending && ([3,4,5,6].indexOf(pending.version)>=0) && (!recordsSale(pending) || pending.kind==='sell') && pending.terms!==undefined && pending.world === world &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
-      (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
+      (['buy','sell','supply'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
       (pending.phase === 'debit' || pending.phase === 'credit') &&
       Number.isSafeInteger(pending.sequence) && pending.sequence > 0 && pending.sequence < Number.MAX_SAFE_INTEGER &&
       pending.debitReceipt === receiptAt(pending.human, pending.sequence) &&
@@ -85950,7 +86058,7 @@ function createSettlement(deps) {
     delete next.pending.debit;
     delete next.pending.expectedReceipt;
     next.pending.previous = {supply:copy(next.pending.previous.supply || {}),
-      ...(state.pending.version===4?{commissions:copy(state.pending.previous.commissions)}:{})};
+      ...(hasCommissions(state.pending)?{commissions:copy(state.pending.previous.commissions)}:{})};
     return next;
   }
   function pruneSupplyHistory(id, state, wait) {
@@ -86054,8 +86162,14 @@ function createSettlement(deps) {
     if (!active) return false;
     var currentHumanId=identity(pending);
     if (!active || currentHumanId!==humanId) return false;
-    transfer.cas(humanId, pending.creditAttempt.expected, pending.debitReceipt,
-      pending.creditAttempt.replacement, pending.sequence + 1, pending.human.profileId);
+    // Count only with the final credit's atomic inventory receipt. A saved
+    // debit, process restart or repeated credit cannot count another sale.
+    if(recordsSale(pending)) {
+      if(typeof transfer.casSale!=='function')return false;
+      transfer.casSale(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,pending.terms);
+    } else transfer.cas(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+      pending.creditAttempt.replacement,pending.sequence+1,pending.human.profileId);
     // A notification may throw after CAS changed inventory. The saved intent
     // and final receipt, rather than this return value, determine completion.
     if (!active || transfer.receipt(humanId) !== pending.finalReceipt || transfer.saved(humanId) !== pending.finalReceipt) return false;
@@ -86070,8 +86184,10 @@ function createSettlement(deps) {
           !equal(state, offer.previous) || !admitted(human, state.reference))
         return {accepted:false,done:false,reason:'A transfer is waiting.'};
       var previous;
-      var version=state.commissions!==undefined?4:3;
-      try {previous=merchantSnapshot(state,false,version===4);merchantSnapshot(offer.next,false,version===4);}
+      var extended=state.commissions!==undefined;
+      var tracked=offer.kind==='sell' && typeof transfer.casSale==='function';
+      var version=(extended?4:3)+(tracked?2:0);
+      try {previous=merchantSnapshot(state,false,extended);merchantSnapshot(offer.next,false,extended);}
       catch(error) {active=false;throw error;}
       if (offer.kind === 'supply') {
         var key = changedSupplyKey(state, offer.next), owner;
@@ -86725,7 +86841,7 @@ function actorIdentity(mp,actor) {
   } catch(error) { return null; }
 }
 function createQuestTransactions(deps) {
-  var mp=deps.mp,active=true,property='thornswoodQuests';
+  var mp=deps.mp,active=true,property=deps.property || 'thornswoodQuests';
   var log=deps.log || function(){};
   function report(message,error) {try{log(message+String(error));}catch(ignored){}}
   function available() {
@@ -87404,7 +87520,10 @@ function createQuestSources(mp,input,contract) {
  for(const row of byId.values()) {
   if(!source(row))fail();
  }
- return Object.freeze({contains:desc=>byDesc.has(desc),verify(actor,ref) {
+ return Object.freeze({contains:desc=>byDesc.has(desc),locations() {
+  return Array.from(byId.values()).filter(row=>{try{return source(row);}catch(error){return false;}})
+   .map(row=>({reference:row.reference,cell:row.world,position:row.position.slice()}));
+ },verify(actor,ref) {
   try {
    const row=byId.get(ref);if(!row||!source(row))return false;
    const actorLoc=call('get',actor,'locationalData'),loc=call('get',ref,'locationalData');
@@ -87531,7 +87650,10 @@ function createQuestMammothSources(mp,population) {
    return {ref:row[0],life:ai.lifeGeneration,body:ai.runtimeLifeIdentity};
   }catch(error){return null;}
  }
- return Object.freeze({contains:ref=>refs.includes(ref),read,verify(actor,id,expected) {
+ return Object.freeze({contains:ref=>refs.includes(ref),locations() {
+  return Array.from(byId.entries()).filter(([id,row])=>{try{return placement(id,row);}catch(error){return false;}})
+   .map(([,row])=>({reference:row[0],cell:row[2],position:row[3].slice()}));
+ },read,verify(actor,id,expected) {
   const body=read(actor,id);return !!body&&!!expected&&body.ref===expected.ref&&body.life===expected.life&&body.body===expected.body;
  }});
 }
@@ -87905,7 +88027,7 @@ function createRolePermissions(places, tables) {
 }
 
 function createNativeMerchantTransfer(mp) {
-  return {
+  var transfer = {
     available: function () {
       return !!mp && ['validateInventoryTransaction','compareAndSetInventory','getInventoryReceipt','getSavedInventoryReceipt',
         'getNpcAIState','getDescFromId','getIdFromDesc','get'].every(function (key) { return typeof mp[key] === 'function'; });
@@ -87924,6 +88046,29 @@ function createNativeMerchantTransfer(mp) {
       return mp.compareAndSetInventory(id, expected, receipt, next, sequence, profile);
     }
   };
+  if(mp && typeof mp.compareAndSetInventoryAndProperty==='function' && typeof mp.getActorRuntimeIdentity==='function') {
+    transfer.casSale=function(id,expected,receipt,next,sequence,human,terms) {
+      var token=QUEST_TRANSFER.actorIdentity(mp,id);
+      if(!token)return false;
+      var owner=JSON.parse(token);
+      if(owner.desc!==human.desc || owner.profileId!==human.profileId)return false;
+      var property='thornswoodCommittedActivity';
+      var before=mp.get(id,property);
+      var record=before && typeof before==='object' && !Array.isArray(before)?Object.assign({},before):{};
+      function increase(key,amount) {
+        var old=record[key];
+        if(!Number.isSafeInteger(old) || old<0)old=0;
+        record[key]=old+Math.min(amount,Number.MAX_SAFE_INTEGER-old);
+      }
+      increase('sold',terms.units);
+      increase('saleGold',terms.gold);
+      if(QUEST_TRANSFER.actorIdentity(mp,id)!==token)return false;
+      return mp.compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,human.profileId,
+        {name:property,expected:before==null?null:before,replacement:record,
+          expectedLifeGeneration:owner.life,expectedRuntimeIdentity:owner.runtime});
+    };
+  }
+  return transfer;
 }
 
 // A proposed ledger value only; the caller commits stock and clock together.
@@ -89369,6 +89514,200 @@ function questItemBlocked(baseId) {
   });
 })();
 // ==== end thornswood staff scene tools ====
+/* Durable, server-local roleplay events. Only the approved public event fields
+   leave the register; signup identities and reward decisions are private to staff. */
+// ==== thornswood events register ====
+(function () {
+  'use strict';
+  var g = globalThis, fs = require('fs'), path = require('path'), crypto = require('crypto');
+  var settings = mp.getServerSettings() || {};
+  var file = path.join(settings.privDir || 'private', 'events.json');
+  var RECEIPT = 'thornswoodEventRewards', VIEW = 'thornswoodEventsView';
+  var store = { version: 1, events: [] }, error = '', stamp = Date.now();
+  var viewers = Object.create(null);
+  function copy(value) { return JSON.parse(JSON.stringify(value)); }
+  function own(row, key) { return Object.prototype.hasOwnProperty.call(row, key); }
+  function pidOf(actor) { return Number(mp.get(actor, 'profileId')); }
+  function validPid(pid) { return Number.isInteger(pid) && pid > 0 && pid <= 2147483647; }
+  function str(value, max) { return typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value); }
+  function validId(value) { return typeof value === 'string' && /^e[0-9a-f]{24}$/.test(value); }
+  function validDate(value) { return Number.isSafeInteger(value) && value > 0; }
+  function validReward(row) {
+    return row === null || row && str(row.desc, 160) && str(row.name, 160) && Number.isInteger(row.count) && row.count > 0 && row.count <= 1000 && (row.by===0||validPid(row.by)) && ['pending', 'paid'].includes(row.state);
+  }
+  function validEvent(row) {
+    return row && validId(row.id) && validPid(row.owner) && str(row.host, 120) && str(row.title, 70) && str(row.place, 100) && str(row.details, 340) && validDate(row.when) &&
+      Number.isSafeInteger(row.revision) && row.revision >= 0 && ['pending', 'open', 'closed', 'cancelled'].includes(row.state) && Array.isArray(row.members) && row.members.length <= 80 &&
+      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length;
+  }
+  function load() {
+    try {
+      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      if (!data || data.version !== 1 || !Array.isArray(data.events) || !data.events.every(validEvent) || new Set(data.events.map(function (e) {return e.id;})).size !== data.events.length) throw Error('Invalid event register');
+      store = data;
+    } catch (e) { if (e.code !== 'ENOENT') {error = 'The event register cannot be read.'; log('events: ' + e);} }
+  }
+  function save(next) {
+    if (error) return false;
+    var text = JSON.stringify(next, null, 2);
+    try { fs.mkdirSync(path.dirname(file), {recursive:true}); mp.writeFileWhole(file, text); }
+    catch (e) {
+      // A thrown publication may have written. Verify before allowing any new edit.
+      try { if (fs.readFileSync(file, 'utf8') !== text) throw e; }
+      catch (readError) { error = 'The event register could not save. Contact staff.'; log('events: ' + readError); return false; }
+    }
+    store = next;
+    return true;
+  }
+  function isStaff(pid) { return !!(g.__thornswoodCommandRoles && g.__thornswoodCommandRoles.staff(pid)); }
+  function canHost(pid) {
+    if (isStaff(pid)) return true;
+    var roles = g.__thornswoodBookRoles && g.__thornswoodBookRoles(pid);
+    if (!roles) return false;
+    if (roles.leads && roles.leads.length) return true;
+    var books = g.__thornswoodBooks;
+    return !!(roles.business && books && books.books && books.books().some(function (b) { return b.kind === 'business' && b.account === roles.account; }));
+  }
+  function actorName(actor) { return String(g.__thornswoodStaff.nameOf(actor) || 'Somebody').trim().slice(0,120) || 'Somebody'; }
+  function me(actor, pid, cmd) {
+    var staff = g.__thornswoodStaff, roles = g.__thornswoodCommandRoles;
+    return staff && roles && roles.playtester(pid) && !staff.unproven(cmd,pid) && validPid(pid) && pidOf(actor) === pid && (mp.get(0,'onlinePlayers') || []).indexOf(actor) >= 0;
+  }
+  function makeView(pid) {
+    var roles=g.__thornswoodCommandRoles;
+    var allowed=!!(roles&&roles.playtester(pid));
+    var staff=allowed&&isStaff(pid),host=allowed&&canHost(pid);
+    var visible=store.events.filter(function(e){return allowed&&(e.state==='open'||staff||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
+    var active=visible.filter(function(e){return e.state==='open'||e.state==='pending';});
+    var previous=visible.filter(function(e){return e.state==='closed'||e.state==='cancelled';});
+    return { at: ++stamp, profile:pid, staff: staff, canHost: host, error: error, rows:active.concat(previous.slice(-30)).slice(0,100).map(function (e) {
+      var member = e.members.find(function(m){return m.pid===pid;});
+      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.owner===pid,joined:!!member,count:e.members.length};
+      if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' × ' + member.reward.count : 'Awaiting reward';
+      if (staff) row.members = e.members.map(function(m){return {pid:m.pid,name:m.name,reward:m.reward&&{name:m.reward.name,count:m.reward.count,state:m.reward.state}};});
+      return row;
+    }) };
+  }
+  function show(actor,pid) {
+    try { mp.set(actor,VIEW,makeView(pid)); } catch (e) { log('events: could not send view: ' + e); }
+  }
+  function refresh() {
+    var active=Object.create(null);
+    (mp.get(0,'onlinePlayers') || []).forEach(function (actor) {
+      var pid=pidOf(actor);
+      if (viewers[actor]===pid) {active[actor]=pid;show(actor,pid);}
+    });
+    viewers=active;
+  }
+  function tell(pid,text) { if (g.__thornswoodToProfile) g.__thornswoodToProfile(pid,text); }
+  function audit(verb,pid,actor,e,who,name,detail) {
+    g.__thornswoodStaff.record('event',pid,actorName(actor),who||0,name||'',verb + ': ' + e.title,0,Object.assign({event:e.id,revision:e.revision},detail||{}));
+  }
+  var transfers = MERCHANT_TRADING.createQuestTransactions({mp:mp,property:RECEIPT,log:log,withInventoryMutation:function(actor,change){
+    var merchant = g.__thornswoodMerchantTrade;
+    return merchant ? merchant.withQuestInventoryMutation(actor,change) : {ok:false,why:'unavailable'};
+  }});
+  function rewardItem(query) {
+    var look = g.__thornswoodLookups;
+    if (!look || !look.searchThings) return null;
+    var hit = look.searchThings(query).find(function (r) {return r.desc === query;});
+    if (!hit) return null;
+    var base = mp.getIdFromDesc(hit.desc), record = mp.lookupEspmRecordById(base);
+    // Explicit reward grants use authored item records, avoiding a new gold source.
+    if (!base || base === 15 || !record || !record.record || !['ALCH','AMMO','ARMO','BOOK','INGR','KEYM','LIGH','MISC','SCRL','SLGM','WEAP'].includes(String(record.record.type))) return null;
+    return hit;
+  }
+  function reward(actor,pid,cmd,e,member,query,count) {
+    if (!member || (e.state !== 'closed' && e.state !== 'open') || e.when>Date.now()) return 'That signup cannot receive a reward.';
+    if (member.reward && member.reward.state === 'paid') return 'This event reward was already given.';
+    if(pid===member.pid)return 'Another staff member must give your reward.';
+    var found=g.__thornswoodStaff.find('#'+member.pid);
+    var target=found&&found.actorId;
+    if (!target || pidOf(target)!==member.pid) return 'The signed-up character must be online to receive their item.';
+    if (!member.reward) {
+      var item = rewardItem(query);
+      if (!item || !Number.isInteger(count) || count<1 || count>1000) return 'Choose an exact item and a whole count from 1 to 1000.';
+      member.reward={desc:item.desc,name:item.name,count:count,by:pid,state:'pending'};
+      e.revision++;
+      var draft=copy(store); draft.events[draft.events.findIndex(function(x){return x.id===e.id;})]=e;
+      if (!save(draft)) return error;
+    }
+    var row=member.reward, prior=mp.get(target,RECEIPT);
+    if (prior != null && (!Array.isArray(prior) || prior.some(function(id){return !validId(id);}) || new Set(prior).size!==prior.length)) return 'The character reward history cannot be verified.';
+    var previous=prior || [];
+    if (mp.getSavedInventoryReceipt(target)!==mp.getInventoryReceipt(target)) return 'The character pack is still saving. Try again.';
+    if (!previous.includes(e.id)) {
+      if (previous.length >= 480) return 'The character reward history is full. Contact staff.';
+      var result=transfers.commit(target,prior==null?null:prior,previous.concat([e.id]),[{item:row.desc,count:row.count}],function(){return me(actor,pid,cmd)&&isStaff(pid)&&pidOf(target)===member.pid;});
+      if (!result.ok) return 'The reward could not be confirmed. Try again when the pack has saved.';
+      // A successful live change must get its save receipt before the register
+      // acknowledges it. On retry, the hidden per-character receipt is authoritative.
+      if (mp.getSavedInventoryReceipt(target)!==mp.getInventoryReceipt(target)) return 'The reward is saving. Press again after the pack is saved.';
+    }
+    row.state='paid'; e.revision++;
+    var next=copy(store);next.events[next.events.findIndex(function(x){return x.id===e.id;})]=e;
+    if (!save(next)) return error;
+    audit('reward',pid,actor,e,member.pid,member.name,{item:row.desc,count:row.count,approvedBy:row.by});
+    tell(member.pid,'Staff awarded your event reward: '+row.name+' × '+row.count+'.');
+    return 'The event reward has been recorded.';
+  }
+  function command(actor,pid,cmd) {
+    if (!me(actor,pid,cmd)) return;
+    viewers[actor]=pid;
+    var line=String(cmd.text||'');
+    if (line.length>4000 || line.indexOf('/event-v1 ')!==0) return;
+    var payload;
+    try { payload=JSON.parse(line.slice(10)); }catch(e){return;}
+    if (!Array.isArray(payload) || typeof payload[0]!=='string') return;
+    var verb=payload[0], staff=isStaff(pid), next=copy(store), e=null, answer='';
+    if (verb==='view') {viewers[actor]=pid;show(actor,pid);return;}
+    if (error) {tell(pid,error);show(actor,pid);return;}
+    if (verb==='create') {
+      var title=payload[1],place=payload[2],details=payload[3],when=payload[4];
+      if (!canHost(pid)||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
+      if(next.events.some(function(row){return row.owner===pid&&row.title===title&&row.place===place&&row.details===details&&row.when===when&&['open','pending'].includes(row.state);}))return tell(pid,'That event has already been submitted.');
+      if (next.events.filter(function(row){return row.owner===pid&&['pending','open'].includes(row.state);}).length>=10 || next.events.length>=5000) return tell(pid,'The event register has no room for another event.');
+      e={id:'e'+crypto.randomBytes(12).toString('hex'),owner:pid,host:actorName(actor),title:title,place:place,details:details,when:when,revision:0,state:staff?'open':'pending',members:[]};
+      next.events.push(e); answer=staff?'Event published.':'Event sent for staff approval.';
+    } else {
+      e=next.events.find(function(row){return row.id===payload[1];});
+      if (!e || !Number.isSafeInteger(payload[2]) || e.revision!==payload[2]) {tell(pid,'The event has changed. Refresh and try again.');show(actor,pid);return;}
+      var member=e.members.find(function(m){return m.pid===pid;});
+      if (verb==='signup' && e.state==='open' && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
+      else if (verb==='withdraw' && e.state==='open' && member && !member.reward) {e.members=e.members.filter(function(m){return m.pid!==pid;});answer='You withdrew from the event.';}
+      else if (verb==='approve' && staff && e.state==='pending' && e.when>Date.now()) {e.state='open';answer='Event approved and published.';}
+      else if (verb==='cancel' && (staff || (e.owner===pid&&canHost(pid))) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
+      else if (verb==='close' && staff && e.state==='open') {e.state='closed';answer='Event closed.';}
+      else if (verb==='items' && staff) { var look=g.__thornswoodLookups;var v=makeView(pid);v.items=look&&look.searchThings?look.searchThings(String(payload[3]||'').slice(0,80)).filter(function(row){return !!rewardItem(row.desc);}):[];mp.set(actor,VIEW,v);return; }
+      else if (verb==='reward' && staff) {answer=reward(actor,pid,cmd,e,e.members.find(function(m){return m.pid===payload[3];}),payload[4],payload[5]);tell(pid,answer);refresh();return;}
+      else {tell(pid,'That event action is unavailable.');show(actor,pid);return;}
+      e.revision++;
+    }
+    if (!save(next)) answer=error;
+    else if (staff && !['signup','withdraw'].includes(verb)) audit(verb,pid,actor,e);
+    tell(pid,answer);refresh();
+  }
+  try { mp.makeProperty(RECEIPT,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); }catch(e){log('events: hidden reward property: '+e);}
+  try { mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:
+    '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodEventsAt===d.at)return;st.thornswoodEventsAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setEvents("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Event view delivery failed: "+e);}})();',updateNeighbor:''}); }catch(e){log('events: view property: '+e);}
+  if (g.__thornswoodEvents && g.__thornswoodEvents.shutdown) g.__thornswoodEvents.shutdown();
+  load();
+  if (typeof g.__thornswoodRelease==='function') g.__thornswoodRelease('events',function(who){
+    if(error)return {saved:false,counts:{}};
+    var next=copy(store),counts={events:0,signups:0,attributions:0};
+    next.events=next.events.filter(function(e){
+      if(who.profile(e.owner)){counts.events++;return false;}
+      var before=e.members.length;e.members=e.members.filter(function(m){return !who.profile(m.pid);});
+      counts.signups+=before-e.members.length;
+      if(before!==e.members.length)e.revision++;
+      e.members.forEach(function(m){if(m.reward&&who.profile(m.reward.by)){m.reward.by=0;counts.attributions++;e.revision++;}});
+      return true;
+    });
+    return {saved:JSON.stringify(next)===JSON.stringify(store)||save(next),counts:counts};
+  });
+  g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,shutdown:function(){transfers.shutdown();}};
+})();
+// ==== end thornswood events register ====
 // NPC SERVER STARTUP BEGIN
 (function () {
 const owner={};
@@ -90568,6 +90907,37 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
+    function markerFor(actor,row,open,source,retrieval) {
+      if(!open)return null;
+      var known={longfin:deps.longfinSources,pearl:deps.fishingSources,crimson:deps.harvestSources,
+        geode:deps.geodeSources,orchard:deps.orchardSources,mammoth:deps.mammothSources};
+      var service=row.kind==='retrieval'?deps.retrievalSources:known[row.id];
+      var targets=service&&service.locations?service.locations():[];
+      if(retrieval)targets=targets.filter(target=>target.reference===retrieval.reference);
+      if(source&&source.position)targets=[{position:source.position,cell:source.world}];
+      var place=places[row.id];
+      if(!targets.length && place && (row.gems||['ebony','stalhrim','heartstone'].includes(row.id)) && deps.entrancesOf) {
+        targets=deps.entrancesOf(row.gems?place.cells&&place.cells[open.gem]:place.cell);
+      }
+      if(!targets.length && (row.kind==='lesson'||row.kind==='bakery') && deps.locationOf) {
+        var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
+        if(target)targets=[target];
+      }
+      var here=deps.locationOfActor&&deps.locationOfActor(actor);
+      if(here&&deps.entrancesOf) {
+        var entrances=Object.create(null);
+        targets=targets.flatMap(target=>{
+          if(target.cell===here.cell)return [target];
+          if(!own(entrances,target.cell))entrances[target.cell]=deps.entrancesOf(target.cell);
+          return [target].concat(entrances[target.cell]);
+        });
+        targets.sort((a,b)=>{
+          var distance=target=>target.cell===here.cell?Math.hypot(...target.position.map((v,i)=>v-here.position[i])):Infinity;
+          return distance(a)-distance(b)||0;
+        });
+      }
+      return targets[0]||null;
+    }
     function activeView(actor){
       var held=questsOf(actor),others=othersOf(actor);
       if(!held||!others)return [];
@@ -90580,7 +90950,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
         var mine=mineNames[id], retrieval=retrievalByQuest[id];
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
-        var marker=source&&source.position?{position:source.position,cell:source.world}:retrieval&&retrieval.position?{position:retrieval.position,cell:retrieval.world||retrieval.cell}:null;
+        var marker=markerFor(actor,row,open,source,retrieval);
         var drawn=open?Number(open.drawn)||0:0;
         return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
@@ -90871,8 +91241,40 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       } catch(error) {
         if(error.code!=='ENOENT'){questRules.error=true;log('Guild quest settings failed to read: '+error);}
       }
+      function questLocation(id) {
+        try {
+          var loc=mp.get(id,'locationalData');
+          if(!loc||typeof loc.cellOrWorldDesc!=='string'||!loc.cellOrWorldDesc||!Array.isArray(loc.pos)||loc.pos.length!==3||!loc.pos.every(Number.isFinite))return null;
+          return {cell:loc.cellOrWorldDesc,position:loc.pos.slice()};
+        }catch(error){return null;}
+      }
+      function locationOf(ref) {
+        try {
+          var id=mp.getIdFromDesc(ref);
+          if(!Number.isInteger(id)||id<=0||id>=0xff000000||mp.getDescFromId(id)!==ref||mp.get(id,'isDisabled')!==false)return null;
+          return questLocation(id);
+        }catch(error){return null;}
+      }
+      var entranceRefs=Object.create(null);
+      if(typeof BUILDING_BY_DOOR!=='undefined'&&typeof WAY_OUT!=='undefined') {
+        for(var ref of Object.keys(BUILDING_BY_DOOR)) {
+          if(!WAY_OUT[ref]) (entranceRefs[BUILDING_BY_DOOR[ref]] ||= []).push(ref);
+        }
+      }
+      function entrancesOf(cell) {
+        var candidates=[];
+        for(var ref of entranceRefs[cell]||[]) {
+          var location=locationOf(ref);
+          if(!location||location.cell===cell)continue;
+          try {
+            var id=mp.getIdFromDesc(location.cell),record=mp.lookupEspmRecordById(id);
+            if(record&&record.record&&record.record.type==='WRLD')candidates.push(location);
+          }catch(error){log('quest entrance world could not be read:',ref,String(error));}
+        }
+        return candidates;
+      }
       globalThis.__thornswoodQuests = createCustomQuests({
-        questRules:questRules,
+        questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
           bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&

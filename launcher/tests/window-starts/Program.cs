@@ -94,7 +94,7 @@ namespace Thornswood.Tests
                 return SetupLog.Run();
             }
 
-            bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
+            bool pictures = argv.Length > 1 && (argv[1] == "news-pictures" || argv[1] == "gallery-pictures");
             var builder = AppBuilder.Configure<App>();
             if (pictures) builder.UseSkia();
             builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !pictures })
@@ -102,7 +102,8 @@ namespace Thornswood.Tests
 
             if (pictures)
             {
-                NewsPictureChecks.Run(Check);
+                if (argv[1] == "gallery-pictures") GalleryPictureChecks.Run(Check);
+                else NewsPictureChecks.Run(Check);
                 return fails == 0 ? 0 : 1;
             }
 

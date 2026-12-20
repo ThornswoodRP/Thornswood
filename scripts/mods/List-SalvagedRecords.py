@@ -50,8 +50,8 @@ WHAT CAN STILL CHANGE (#4354)
 Everything the history gives is fixed at SALVAGED_THROUGH: which records were
 salvaged, every version's hash, what each override did, what was remade and
 what names it. One thing moves after #2553, which salvaged cell or worldspace
-a station Thornswood places stands in (game\\data\\station-sites.json): one a
-station stands in stays as Bethesda's, and one no station stands in is
+a station or village driver Thornswood places stands in (game\\data\\station-sites.json
+and game\\data\\village-drivers.json): an occupied cell stays as Bethesda's, and an unused one is
 dropped. The study desk in the Hall of the Elements (#1387) was the first
 station to stand in a cell the list had dropped.
 
@@ -133,6 +133,7 @@ STATIONS = {0x5042E69: 'alchemy lab', 0x501547E: 'charcoal kiln', 0x5DBF8B3: 'be
             0x5DDE4EF: 'salt quarry'}
 STATION_COUNTS = {'alchemy lab': 25, 'charcoal kiln': 8, 'beehive': 13, 'salt quarry': 11}
 STATION_SITES = os.path.join(ROOT, 'game', 'data', 'station-sites.json')
+VILLAGE_DRIVERS = os.path.join(ROOT, 'game', 'data', 'village-drivers.json')
 PLUGIN_FILE = os.path.join(ROOT, 'game', 'content', PLUGIN)
 
 COMPRESSED = 0x00040000
@@ -152,11 +153,24 @@ def station_cells():
     return out
 
 
-def world_rule(held):
+def village_cells():
+    """The original master cells and world of authored village coach drivers."""
+    out = set()
+    for row in json.load(open(VILLAGE_DRIVERS, encoding='utf-8'))['drivers']:
+        for field in ('cell', 'world'):
+            obj, owner = row[field].split(':', 1)
+            out.add((int(obj, 16), owner.lower()))
+    return out
+
+
+def world_rule(held, village_only=False):
     """What becomes of a salvaged cell or worldspace (#2553): it stays as
     Bethesda's while a station Thornswood places stands in it, and is dropped
     once none does. The history build and update() both say it here."""
     if held:
+        if village_only:
+            return ("Bethesda's", 'an authored village coach driver stands in it (game/data/village-drivers.json), so '
+                                  'it stays, written by the tool from the winning master\'s own record')
         return ("Bethesda's", 'a station Thornswood places stands in it (game/data/station-sites.json), so '
                               'it stays, written by the tool from the winning master\'s own record')
     return ('dropped', 'nothing of Thornswood\'s is placed in it once the placements above go')
@@ -345,7 +359,8 @@ def build(masters_dir):
         if base in STATIONS and not fl & 0x800:
             stations.add(f)
     low = [n.lower() for n in names]
-    cells = station_cells()
+    stations_held = station_cells()
+    cells = stations_held | village_cells()
     holders = {f for (t, fl, f, d, w, c) in last
                if t in ('CELL', 'WRLD') and f in salvaged_ids and f >> 24 < len(low) and
                (f & 0xFFFFFF, low[f >> 24]) in cells}
@@ -390,7 +405,7 @@ def build(masters_dir):
                 else:
                     row['why'] = 'an object of Skyrim\'s placed where the other server chose; no Thornswood design asks for it'
         elif t in ('CELL', 'WRLD'):
-            row['disposition'], row['why'] = world_rule(f in holders)
+            row['disposition'], row['why'] = world_rule(f in holders, f in holders and (f & 0xFFFFFF, low[f >> 24]) not in stations_held)
         elif f in REMADE:
             row['disposition'] = 'remade'
             row['why'] = REMADE[f]
@@ -455,16 +470,18 @@ def update(masters_dir):
         raise SystemExit('STOP. %s is not here, and only --history on a full clone can write it from '
                          'nothing.' % OUT)
     reg = json.load(open(OUT, encoding='utf-8'))
-    cells = station_cells()
+    stations_held = station_cells()
+    cells = stations_held | village_cells()
     rows, new = [], []
     for r in reg['records']:
         if r['type'] not in ('CELL', 'WRLD') or r['disposition'] == 'gone before #2553':
             rows.append(r)
             continue
         obj, owner = r['formId'].split(':', 1)
-        held = (int(obj, 16), owner.lower()) in cells
+        place = (int(obj, 16), owner.lower())
+        held = place in cells
         row = {'formId': r['formId'], 'type': r['type'], 'editorId': r['editorId']}
-        row['disposition'], row['why'] = world_rule(held)
+        row['disposition'], row['why'] = world_rule(held, place not in stations_held)
         row['dataSha256'] = r['dataSha256']
         if held and r.get('bethesdaSha256') and r['disposition'] == "Bethesda's":
             row['bethesdaSha256'] = r['bethesdaSha256']

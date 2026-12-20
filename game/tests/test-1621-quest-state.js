@@ -1081,6 +1081,34 @@ for(const [index,school] of schools.entries()) {
   yes(school+': learned mapped Master spell and standing permit panel and direct acceptance',
     w.svc.describe(actor,9000).find(row=>row.id==='wolf').canTake && w.svc.offer(actor,'wolf',{traderRef:9000}).ok===true);
 }
+{
+  const actor=389,cell='15224:Skyrim.esm',outside='3c:Skyrim.esm';
+  const entrance='15e79:Skyrim.esm',door=98001,world=98002;
+  const navigate=boot(undefined,undefined,[],ctx=>{
+    ctx.BUILDING_BY_DOOR={[entrance]:cell};ctx.WAY_OUT={};
+    const get=ctx.mp.get,id=ctx.mp.getIdFromDesc,desc=ctx.mp.getDescFromId;
+    ctx.mp.getIdFromDesc=ref=>ref===entrance?door:ref===outside?world:id(ref);
+    ctx.mp.getDescFromId=n=>n===door?entrance:desc(n);
+    ctx.mp.lookupEspmRecordById=n=>n===world?{record:{type:'WRLD'}}:null;
+    ctx.mp.get=(n,key)=>n===door&&key==='isDisabled'?false:n===door&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[11,22,33]}:n===actor&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[0,0,0]}:get(n,key);
+  });
+  // Existing saved quests use the same verified entrance projection as new ones.
+  ranks[actor+':miner']='master';
+  yes('closed quests do not publish marker coordinates',!navigate.svc.activeView(actor).length);
+  // Runtime validated entrance is exposed for the selected rare gem, not an arbitrary destination.
+  forms[actor]={inv:{},props:{[PROP]:{v:1,open:{gem:{drawn:0,gem:'Ruby'}},cool:{}}}};
+  // The Ruby mine is a different cell, so the unrelated entrance must not become its target.
+  const rejected=navigate.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('an unrelated door is never used for the saved rare quest',rejected&&!rejected.position);
+  // Restart with the exact Ruby entrance instead.
+  const repaired=boot(undefined,undefined,[],ctx=>{
+    const p=navigate.ctx.mp;
+    ctx.BUILDING_BY_DOOR={[entrance]:RUBY_CELL};ctx.WAY_OUT={};
+    Object.assign(ctx.mp,{get:p.get,getIdFromDesc:p.getIdFromDesc,getDescFromId:p.getDescFromId,lookupEspmRecordById:p.lookupEspmRecordById});
+  });
+  const found=repaired.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('a saved rare quest maps to its verified exterior entrance',found&&found.cell===outside&&JSON.stringify(found.position)==='[11,22,33]');
+}
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
