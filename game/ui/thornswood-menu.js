@@ -158,6 +158,8 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .tsinput{box-sizing:border-box;width:min(65%,580px);padding:8px;border:1px solid var(--menu-edge,#8e7952);background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4);font:14px Segoe UI,sans-serif;border-radius:4px}',
+    '#' + ID + ' textarea.tsinput{min-height:80px;resize:vertical}',
     '#' + ID + ' .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:18px;align-items:start}',
     '#' + ID + ' .role-grid{width:100%;font-size:13px;border-collapse:collapse}',
     '#' + ID + ' .role-grid th{text-align:left;font-size:12px;letter-spacing:.03em}',
@@ -2139,40 +2141,70 @@
     everybody. Everything here is the server's, under officePage.world, and
     the server checks staff again on every line.
   */
+  var warSelection = '';
+  var warDraft = null;
   function officeWorld(w) {
     var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The world'));
+    card.appendChild(el('div', 'name', 'War stages'));
     var st = (w && w.stage) || {};
-    var name = String(st.name || st.id || 'the start');
-    card.appendChild(el('div', 'desc', 'The world is at ' + name + '.' +
-      (st.force ? ' Behind it: ' + String(st.force) + '.' : '') +
-      (Number(st.since) > 0
-        ? ' It got there ' + whenOpens(Number(st.since)) + '.'
-        : ' It has been there from the start.') +
-      (st.text ? ' ' + String(st.text) : '')));
+    var revision = w && w.catalogueRevision;
+    var rows = w && Array.isArray(w.stages) ? w.stages : [];
+    var selected = rows.find(function (row) { return row.id === warSelection; }) || rows.find(function (row) { return row.id === st.id; });
+    card.appendChild(el('div', 'desc', 'Now: ' + String(st.name || st.id || '-') + (st.since ? ' · ' + whenOpens(Number(st.since)) : '')));
+    if (w && w.catalogueError) card.appendChild(el('div', 'desc', w.catalogueError));
+    var controls = el('div', 'row');
+    rows.forEach(function (row) {
+      var pick = el('button', 'tsbtn' + (selected && selected.id === row.id ? ' primary' : ''), row.name + (row.id === st.id ? ' · Now' : ''));
+      pick.onclick = function () { whenLeave(function () { warSelection = row.id; warDraft = null; draw(true); }); };
+      controls.appendChild(pick);
+    });
+    var canEdit = Number.isSafeInteger(revision) && !w.catalogueError;
+    var add = el('button', 'tsbtn', 'Add a stage');
+    add.disabled = !canEdit || !!warDraft;
+    add.onclick = function () { warDraft = { revision:revision, action:'add', id:'', name:'', text:'', force:'' }; draw(true); };
+    controls.appendChild(add); card.appendChild(controls);
+    if (selected) {
+      card.appendChild(el('div', 'name', selected.name));
+      card.appendChild(el('div', 'desc', selected.text || ''));
+      if (selected.force) officeRow(card, 'Force', selected.force, []);
+      var edit = el('button', 'tsbtn', 'Edit'); edit.disabled = !canEdit || !!warDraft;
+      edit.onclick = function () { warDraft = {revision:revision, action:'edit', id:selected.id, name:selected.name, text:selected.text || '', force:selected.force || ''}; draw(true); };
+      var actions = [edit];
+      if (selected.id !== st.id) actions.unshift(officeButton('Propose stage', '/world propose ' + selected.id));
+      var remove = officeButton('Delete', '/world catalogue delete ' + revision + ' ' + selected.id, 'Confirm delete');
+      remove.disabled = !canEdit || !selected.removable || !!warDraft;
+      actions.push(remove); officeRow(card, '', '', actions);
+    }
+    if (warDraft) {
+      var d = warDraft;
+      if (d.revision !== revision) {
+        warDraft = null;
+        card.appendChild(el('div', 'desc', 'Stage list changed. Open the editor again.'));
+      } else {
+        [['id','ID',32],['name','Name',60],['text','Text',300],['force','Force',80]].forEach(function (spec) {
+          var input = el(spec[0] === 'text' ? 'textarea' : 'input', 'tsinput');
+          input.value = d[spec[0]]; input.maxLength = spec[2]; input.disabled = spec[0] === 'id' && d.action === 'edit';
+          input.setAttribute('aria-label',spec[1]); input.oninput = function () { d[spec[0]] = input.value; };
+          officeRow(card,spec[1],'',[input]);
+        });
+        var save = el('button','tsbtn primary','Save');
+        save.onclick = function () {
+          if (!/^[a-z0-9-]{1,32}$/.test(d.id) || !d.name.trim() || !d.text.trim()) { status = 'Enter an ID, name and text.'; drawFoot(); return; }
+          officeSay('/world catalogue ' + d.action + ' ' + d.revision + ' ' + d.id + ' ' + encodeURIComponent(JSON.stringify({name:d.name,text:d.text,force:d.force})));
+          warSelection = d.id; warDraft = null;
+        };
+        var cancel = el('button','tsbtn','Cancel'); cancel.onclick = function () { warDraft = null; draw(true); };
+        officeRow(card,'','',[save,cancel]);
+      }
+    }
     var p = w && w.pending;
     if (p) {
       var pname = String(p.name || p.id);
-      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''),
-        (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-          officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0),
-            'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
-          officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
-        ]);
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
+      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''), (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
+        officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0), 'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
+        officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
+      ]);
     }
-    var others = (w && Array.isArray(w.stages) ? w.stages : []).filter(function (s) { return s && s.id !== st.id; });
-    if (others.length) {
-      var row = officeRow(card, 'Propose', '', []);
-      others.forEach(function (s) {
-        row.appendChild(officeButton(String(s.name || s.id), '/world propose ' + String(s.id)));
-      });
-    } else {
-      card.appendChild(el('div', 'desc', 'There is no other stage in the list to propose.'));
-    }
-    card.appendChild(el('div', 'desc', 'The world moves only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name.'));
     return card;
   }
 
@@ -2330,7 +2362,7 @@
   function whenLeave(run) {
     if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
     if (!character || character.creating || !(typed[tab] && Object.keys(typed[tab]).length ||
-        enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
+        warDraft || enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
     cancelLeave();
     leaveChoice = el('div','menu-leave');
     var card = el('div','card');
@@ -2341,7 +2373,7 @@
     var leaving = tab;
     discard.onclick = function () {
       if (tab !== leaving) { cancelLeave(); return; }
-      typed[leaving] = {}; cancelLeave(); run();
+      typed[leaving] = {}; warDraft = null; cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); keep.focus();
@@ -2989,7 +3021,7 @@
     if (!shown) {closeDestinationMap();return;}
     var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
-    boardPlacement=null;shown = false;syncPortrait();
+    boardPlacement=null;warDraft=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
