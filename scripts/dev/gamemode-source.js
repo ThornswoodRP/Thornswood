@@ -83,9 +83,17 @@ function strip(name, text) {
   catch (e) { throw new Error(name + ': ' + String(e.message).split('\n')[0]); }
 }
 
+// Each part as the build has it, types stripped, in order: { name, text }.
+// A tool that reports where a line is names the part and its line, which
+// are the built file's line (#5348: tools read the source, not the built
+// file, so git can stop holding it).
+function builtParts(dir) {
+  return readParts(dir || SOURCE).map((p) => ({ name: p.name, text: strip(p.name, p.text) }));
+}
+
 // The text of game/gamemode.js, built from the parts in memory.
 function build(dir) {
-  return readParts(dir || SOURCE).map((p) => strip(p.name, p.text)).join('');
+  return builtParts(dir).map((p) => p.text).join('');
 }
 
 // Writes game/gamemode.js from the parts. Returns true when it changed.
@@ -153,4 +161,4 @@ function where(dir, n) {
   return null;
 }
 
-module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, build, writeBuilt, joined, split, read, write, where };
+module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, builtParts, build, writeBuilt, joined, split, read, write, where };

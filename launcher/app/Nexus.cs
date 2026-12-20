@@ -29,6 +29,17 @@
 // before it takes the name, as ModlistFetch.ByAddress does. Every request
 // names the launcher and its version, as Nexus's API rules ask.
 //
+// THE NEXUS REVIEW BUILD. Nexus registers an app only once its staff have
+// tried "a testing build of your application which can be used with a
+// personal API key" (Nexus's API Acceptable Use Policy, Registration
+// process), and the same policy forbids a public app from taking people's
+// personal API keys. So the launcher everybody runs signs in with OAuth only,
+// and one build of its own, built with -p:NexusReview=true by
+// .github/workflows/nexus-review.yml and handed to Nexus's staff, also takes
+// a personal API key (UseKey): Nexus's validate.json says whose key it is and
+// whether the account is Premium, and every API call sends it as the apikey
+// header, as Nexus's API reference says. The key is kept as the tokens are.
+//
 // tests\test-6244-nexus.ps1 holds it against a stand-in for Nexus on
 // 127.0.0.1.
 
@@ -61,7 +72,19 @@ namespace Thornswood
             public DateTime Ends;
             public string Name;
             public bool Premium;
+            public string Key;
         }
+
+        /// <summary>
+        /// True only in the Nexus review build (THE NEXUS REVIEW BUILD,
+        /// above), the one build that takes a personal API key. Not readonly,
+        /// so a harness can try both; nothing in the launcher writes it.
+        /// </summary>
+#if NEXUS_REVIEW
+        internal static bool ReviewBuild = true;
+#else
+        internal static bool ReviewBuild = false;
+#endif
 
         // Where Nexus is. Not readonly, so a harness can point them at its
         // own stand-in; nothing in the launcher writes them.
@@ -102,7 +125,40 @@ namespace Thornswood
             }
         }
 
-        /// <summary>Forgets the account's tokens.</summary>
+        /// <summary>
+        /// Signs in with a personal API key, in the Nexus review build only:
+        /// Nexus says whose key it is and whether the account is Premium, and
+        /// the key is kept, sealed, for the downloads. Throws ModlistStop with
+        /// the reason, keeping nothing.
+        /// </summary>
+        public static Account UseKey(string key)
+        {
+            if (!ReviewBuild) throw new ModlistStop("This launcher signs in to Nexus in your browser only. A personal API key is taken only by the build made for Nexus Mods' review.");
+            key = (key ?? "").Trim();
+            if (key.Length == 0) throw new ModlistStop("Paste your personal API key from the API Access page of your Nexus Mods account first.");
+            foreach (char ch in key)
+                if (ch <= ' ' || ch > '~') throw new ModlistStop("That is not a Nexus API key: a key is one line of letters, digits and signs, with no spaces.");
+            var k = new Kept { Key = key, Ends = DateTime.MaxValue };
+            HttpRequestMessage req = Request(HttpMethod.Get, Api + "/users/validate.json");
+            req.Headers.TryAddWithoutValidation("apikey", key);
+            try
+            {
+                using (JsonDocument d = Json(req, "the API key"))
+                {
+                    JsonElement r = d.RootElement;
+                    k.Name = Str(r, "name") ?? "";
+                    k.Premium = r.ValueKind == JsonValueKind.Object && r.TryGetProperty("is_premium", out JsonElement p) && p.ValueKind == JsonValueKind.True;
+                }
+            }
+            // What Json and Http.Send throw: Nexus's refusal, no answer in
+            // time, a broken connection, an answer that is not JSON.
+            catch (Exception ex) when (ex is NexusRefused || ex is HttpRequestException || ex is TimeoutException || ex is OperationCanceledException || ex is IOException || ex is JsonException)
+            { throw new ModlistStop("Nexus did not take that API key: " + Failure.Why("Nexus.UseKey", ex) + "."); }
+            Write(k);
+            return new Account { Name = k.Name, Premium = k.Premium };
+        }
+
+        /// <summary>Forgets the account's tokens, or its API key.</summary>
         public static void SignOut()
         {
             lock (gate)
@@ -364,9 +420,13 @@ namespace Thornswood
             using (var w = new Utf8JsonWriter(ms))
             {
                 w.WriteStartObject();
-                w.WriteString("access", k.Access);
-                if (k.Refresh != null) w.WriteString("refresh", k.Refresh);
-                w.WriteString("ends", k.Ends.ToString("o"));
+                if (k.Key != null) w.WriteString("key", k.Key);
+                else
+                {
+                    w.WriteString("access", k.Access);
+                    if (k.Refresh != null) w.WriteString("refresh", k.Refresh);
+                    w.WriteString("ends", k.Ends.ToString("o"));
+                }
                 w.WriteString("name", k.Name ?? "");
                 w.WriteBoolean("premium", k.Premium);
                 w.WriteEndObject();
@@ -402,6 +462,17 @@ namespace Thornswood
                 using (JsonDocument d = JsonDocument.Parse(text))
                 {
                     JsonElement r = d.RootElement;
+                    // A key is the review build's alone; any other build
+                    // reads it as nobody signed in.
+                    string key = Str(r, "key");
+                    if (!string.IsNullOrEmpty(key))
+                        return ReviewBuild ? new Kept
+                        {
+                            Key = key,
+                            Ends = DateTime.MaxValue,
+                            Name = Str(r, "name") ?? "",
+                            Premium = r.TryGetProperty("premium", out JsonElement kp) && kp.ValueKind == JsonValueKind.True,
+                        } : null;
                     DateTime ends;
                     if (string.IsNullOrEmpty(Str(r, "access")) || !DateTime.TryParse(Str(r, "ends"), null, System.Globalization.DateTimeStyles.RoundtripKind, out ends)) return null;
                     return new Kept
@@ -430,6 +501,7 @@ namespace Thornswood
         {
             Kept k = Read();
             if (k == null) throw new ModlistStop("Nobody is signed in to Nexus here. Press Sign in to Nexus.");
+            if (k.Key != null) throw new ModlistStop("Nexus is signed in here with a personal API key, which has no token.");
             if (k.Ends > DateTime.UtcNow.AddMinutes(1)) return k.Access;
             if (string.IsNullOrEmpty(k.Refresh)) throw new ModlistStop("The Nexus sign in has run out. Press Sign in to Nexus again.");
             Kept n = Trade(new[] { "grant_type", "refresh_token", "client_id", ClientId, "refresh_token", k.Refresh }, k,
@@ -449,12 +521,13 @@ namespace Thornswood
         public static void Download(ModlistArchive a, string downloads, Action<long> onBytes)
         {
             if (a == null || a.Kind != "nexus") throw new ModlistStop("Only a Nexus file of the modlist is downloaded from Nexus.");
-            Account who = Who;
+            Kept who = Read();
             if (who == null) throw new ModlistStop("Nobody is signed in to Nexus here. Press Sign in to Nexus, or download " + a.Say() + " with Manual Download.");
             if (!who.Premium) throw new ModlistStop("Nexus gives files straight to a Premium account only, so " + a.Say() + " is downloaded with Manual Download.");
             string link;
             HttpRequestMessage req = Request(HttpMethod.Get, Api + "/games/skyrimspecialedition/mods/" + a.ModId + "/files/" + a.FileId + "/download_link.json");
-            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token());
+            if (who.Key != null) req.Headers.TryAddWithoutValidation("apikey", who.Key);
+            else req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token());
             try
             {
                 using (JsonDocument d = Json(req, "the link for " + a.Say()))

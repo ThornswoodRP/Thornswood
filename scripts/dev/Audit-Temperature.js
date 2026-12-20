@@ -1,7 +1,7 @@
 // Audit-Temperature.js
 //
 // What every input to the temperature is actually worth, run through the real
-// needs block out of gamemode.js with the real tables installed in it.
+// needs block out of the gamemode (what game/gamemode builds) with the real tables installed in it.
 //
 // Patrick, 23 September, after an evening of it: "This temperature shit is not
 // working like at all with clothes, fire, water, wind, snow, indoors, nothing
@@ -18,16 +18,18 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
+// The gamemode as the server runs it: what the parts in game/gamemode build,
+// made in memory (#5348), or the one file GM names.
 const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+const src = (process.env.GM ? fs.readFileSync(process.env.GM, 'utf8')
+  : require('./gamemode-source.js').build(path.join(__dirname, '..', '..', 'game', 'gamemode'))).split(CR).join('');
 
 const A = '// ==== thornswood needs: hunger, thirst and exhaustion ====';
 const B = '// ==== end thornswood needs ====';
 const a = src.indexOf(A);
 const b = src.indexOf(B);
 if (a < 0 || b < 0) {
-  console.error('the needs block is not in gamemode.js');
+  console.error('the needs block is not in the gamemode');
   process.exitCode = 1;
   return;
 }
@@ -62,6 +64,16 @@ const clock = { now: 1700000000000 };
 const store = {};
 const worn = {};
 const cells = {};
+const pos = {};
+/*
+  THE ROOM IS THE CELL AND THE HEIGHT IS THE POSITION (#8321, #9037). The
+  block takes indoors from the cell the server has somebody in, against the
+  load order's worldspaces, and the height from where they stand; the
+  client's roof and height fields are not read. So each scenario stands in a
+  cell of its own, a room when it has a roof and a worldspace when it does
+  not, at the height it names, the way game\tests\test-temp.js's rig does.
+*/
+const WORLDSPACES = new Set();
 const ids = {};
 let nextId = 0x10;
 function idOf(desc) {
@@ -76,9 +88,9 @@ const mp = {
     return '';
   },
   get: (id, key) => {
-    if (key === 'worldOrCellDesc') { return cells[id] || 'cell:X.esm'; }
+    if (key === 'worldOrCellDesc') { return cells[id] || ''; }
     if (key === 'inventory') { return { entries: worn[id] || [] }; }
-    if (key === 'pos') { return [0, 0, 0]; }
+    if (key === 'pos') { return pos[id] || [0, 0, 0]; }
     if (key === 'equipment') { return { inv: { entries: worn[id] || [] } }; }
     return store[id] ? store[id].v : undefined;
   },
@@ -91,12 +103,12 @@ const block = src.slice(a, b);
 const fn = new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
+  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
   block + '\nreturn globalThis.__thornswoodNeeds;');
 const g = {};
 const api = fn(g, mp, fakeDate, { log: () => {} }, () => 0, () => {},
                (n, f) => f, () => {}, () => {}, Math, Number, String, Object,
-               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS);
+               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS, WORLDSPACES);
 
 // ------------------------------------------------------------- the scenarios
 /*
@@ -111,13 +123,13 @@ function run(what, place, opts) {
   api.view(id);                       // make a state at comfort
   const o = opts || {};
   worn[id] = (o.wear || EVERYDAY).map((d) => ({ baseId: idOf(d), worn: true }));
-  if (o.cell) { cells[id] = o.cell; }
+  cells[id] = (o.roof ? 'room' : 'open') + id + ':X.esm';
+  if (!o.roof) { WORLDSPACES.add(cells[id]); }
+  pos[id] = [0, 0, o.high || 0];
   if (o.fire !== undefined) {
-    cells[id] = 'audit' + id + ':X.esm';
-    FIRE_SPOTS.items[cells[id]] = [[o.fire, 0, 0, 1, 0]];
+    FIRE_SPOTS.items[cells[id]] = [[o.fire, 0, o.high || 0, 1, 0]];
   }
-  api.place(id, place, o.sky || '-', o.night ? '1' : '0', o.roof ? '1' : '0',
-            String(o.high || 0));
+  api.place(id, place, o.sky || '-', o.night ? '1' : '0');
   const v0 = api.view(id);
   // The clock is this file's own, the way the harness drives it: move it and
   // ask again, so every number below is the shipped settle curve.
@@ -194,7 +206,8 @@ rows.push(run('high up, 12,000 units', 'outdoors', { sky: sky('clear'), high: 12
 rows.push(run('wading, shallow water', 'shallow', { sky: sky('clear') }));
 rows.push(run('swimming', 'water', { sky: sky('clear') }));
 rows.push(run('swimming at night in snow', 'water', { sky: sky('snow'), night: true }));
-rows.push(run('at a forge', 'fire', { roof: true }));
+// A forge is a fire at their feet, in a room (#4940, #8321).
+rows.push(run('at a forge', 'indoors', { roof: true, fire: 0 }));
 if (furBody && furFeet) {
   rows.push(run('snow, nothing on', 'snow', { sky: sky('snow'), wear: [] }));
   rows.push(run('snow, fur body and boots', 'snow', { sky: sky('snow'), wear: [furBody, furFeet] }));
@@ -202,7 +215,7 @@ if (furBody && furFeet) {
     const furs = [furBody, furFeet, furHead, furHands];
     rows.push(run('snow, fur head to toe', 'snow', { sky: sky('snow'), wear: furs }));
     rows.push(run('indoors, fur head to toe', 'indoors', { roof: true, wear: furs }));
-    rows.push(run('at a forge, fur head to toe', 'fire', { roof: true, wear: furs }));
+    rows.push(run('at a forge, fur head to toe', 'indoors', { roof: true, fire: 0, wear: furs }));
   }
 }
 if (steelBody && steelFeet) {
@@ -231,7 +244,7 @@ console.log('');
 
 // What the tables actually hold, since a table that resolved nothing looks
 // exactly like every input being worth zero.
-console.log('the tables inside gamemode.js:');
+console.log('the tables the gamemode reads:');
 console.log('  warmth  ' + Object.keys(WARMTH.items || {}).length + ' wearables');
 console.log('  weather ' + Object.keys(WEATHER.items || {}).length + ' records, ' +
             'middle wind ' + WEATHER.mid + ', windiest ' + WEATHER.most);

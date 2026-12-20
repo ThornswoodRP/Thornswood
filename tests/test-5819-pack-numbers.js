@@ -96,7 +96,9 @@ yes('D  setInventoriesTogether refuses a count of 0, with neither pack set', tog
   JSON.stringify(mp.get(ONE, 'inventory')) === before && JSON.stringify(mp.get(TWO, 'inventory')) === beforeTwo);
 
 fs.rmSync(dir, { recursive: true, force: true });
-if (w.dir) { fs.rmSync(w.dir, { recursive: true, force: true }); }
+// done() leaves the world's folder before it removes it: the world works
+// from inside it, and Windows will not remove the folder a process is in.
+w.done();
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

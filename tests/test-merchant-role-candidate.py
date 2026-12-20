@@ -36,6 +36,26 @@ class CandidateTrustTests(unittest.TestCase):
             self.assertEqual(check.call_args.args[1], root / candidate.CATALOGUE)
             sources.assert_called_once()
 
+    def test_a_build_this_checkout_does_not_hold_is_refused_by_name(self):
+        # #7799: a build of a later main stopped Tree checks with a bare
+        # CalledProcessError; it now says which build and what to do.
+        def git(*args):
+            if args[:2] == ('merge-base', '--is-ancestor'):
+                raise candidate.subprocess.CalledProcessError(1, ['git', *args])
+            return b'unchanged'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'temp').mkdir()
+            (root / 'temp/content-laid.json').write_text(json.dumps({'server': 'dev', 'commit': 'b' * 40}))
+            with mock.patch.object(candidate, 'ROOT', root), \
+                    mock.patch.object(candidate, 'assert_unchanged'), \
+                    mock.patch.object(candidate, 'git', side_effect=git), \
+                    mock.patch.object(candidate, 'module_at'), \
+                    mock.patch.object(candidate, 'pr_sources') as sources:
+                with self.assertRaisesRegex(ValueError, 'build is of ' + 'b' * 40 + ', which this checkout does not hold.*merge main into the branch'):
+                    candidate.check(allow_candidate=True)
+            sources.assert_not_called()
+
     def test_changed_builder_only_derives_when_the_verified_exact_tables_differ(self):
         for error, expected_derive in (
             (None, False),

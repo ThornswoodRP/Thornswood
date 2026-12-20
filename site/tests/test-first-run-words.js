@@ -51,10 +51,10 @@ const RULE_NOT_OWN = 'not your own';
 // so the StackPanel has to survive whatever happens to the words inside it.
 // Found by its name alone: the tag has since gained a Margin, and whatever
 // else it gains is not what this is about.
-const a = xaml.search(/<StackPanel x:Name="FirstRunCard"[\s>]/);
+const a = xaml.search(/<Border x:Name="FirstRunCard"[\s>]/);
 const b = a < 0 ? -1 : xaml.indexOf('</Border>', a);
 const card = (a >= 0 && b > a) ? xaml.slice(a, b) : '';
-yes('the window still has the FirstRunCard StackPanel', card !== '');
+yes('the window still has the FirstRunCard', card !== '');
 yes('Shell.cs still finds the card by that name',
     shell.indexOf('firstRunCard = win.FirstRunCard;') >= 0);
 
