@@ -453,6 +453,12 @@ async function on() {
     // The rest of /ooc lives here too: the game server never sees it
     // (#4238), so its alias, usage line, cut, nobody-near line and silence
     // are this service's to prove.
+    //
+    // Every line that goes by range is placed right before it, as everywhere
+    // else in this file. The service counts a position for three seconds
+    // (STALE_MS), the gamemode posts five times a second, and these lines
+    // take 350 ms each at the least: placed once, the last of them went
+    // past three seconds on a slow Windows share and reached Aela alone.
     await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, b, '/o fine', ['Aela', 'Brand', 'Dagny']);
     yes('ON /o is /ooc', heardBy(heard, ['Aela', 'Brand', 'Dagny']) &&
@@ -465,11 +471,13 @@ async function on() {
         !!noteOf(a) && noteOf(a).text === 'Say /ooc and then whatever you meant to say.');
     yes('ON and is not queued', (await queued(svc)).length === 0);
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc ' + 'a'.repeat(400), ['Aela', 'Brand', 'Dagny']);
     const cutLine = lineOf(b);
     yes('ON an /ooc over 300 characters is cut to 300',
         heardBy(heard, ['Aela', 'Brand', 'Dagny']) && !!cutLine && cutLine.text === 'a'.repeat(300));
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, c, '/ooc anyone?', ['Cass']);
     yes('ON an /ooc nobody is near enough for goes back to the sender alone', heardBy(heard, ['Cass']));
     yes('ON and they are told nobody heard it',
@@ -490,6 +498,7 @@ async function on() {
     await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
     });
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
     yes('ON and once it is lifted she is heard again', heardBy(heard, ['Aela', 'Brand', 'Dagny']));
 
@@ -582,6 +591,7 @@ async function twice() {
 
     await place(svc,rows(['Aela','Brand','Cass']).map(row=>Object.assign(row,{actor:0xff000000+row.profileId})));
     await say(svc,a,'Evidence near the reporter',['Aela','Aela, voice page','Brand']);
+    await place(svc,rows(['Aela','Brand','Cass']).map(row=>Object.assign(row,{actor:0xff000000+row.profileId})));
     await say(svc,c,'Private distant conversation',['Cass']);
     b.ws.send(JSON.stringify({t:'chat',text:'/report #101 report test'}));
     let report;
