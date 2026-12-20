@@ -56,6 +56,8 @@
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
   var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
+  var portraitWanted = 0, portraitLive = false, portraitAngle = Math.PI;
+  var portraitDrag = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -226,7 +228,21 @@
     '#' + ID + '.grouped .esc-embedded .panel h3,#' + ID + '.grouped .esc-embedded .colhead,#' + ID + '.grouped .esc-embedded .group{color:var(--menu-acc,#d9b25f)}',
     '#' + ID + '.grouped .tab-search input,#' + ID + '.grouped .tab-search-results{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
     '#' + ID + '.grouped .esc-embedded input,#' + ID + '.grouped .esc-embedded textarea,#' + ID + '.grouped .esc-embedded select{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
-    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
+    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}',
+    '#' + ID + '.portrait-live{background:rgba(0,0,0,.16)}',
+    '#' + ID + '.portrait-live>.panel{background:transparent;box-shadow:none}',
+    '#' + ID + '.portrait-live>.panel>h2,#' + ID + '.portrait-live>.panel>.nav,#' + ID + '.portrait-live>.panel>.group-nav,#' + ID + '.portrait-live>.panel>.section-nav,#' + ID + '.portrait-live>.panel>.foot{background:var(--menu-bg1,#1b1712)}',
+    '#' + ID + ' .identity-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;height:100%;min-height:0}',
+    '#' + ID + ' .identity-picture{display:none;min-height:240px;cursor:grab;border:1px solid var(--menu-edge,#906839);border-radius:var(--menu-round,12px);touch-action:none;user-select:none}',
+    '#' + ID + ' .identity-picture:active{cursor:grabbing}',
+    '#' + ID + ' .identity-picture:focus-visible{outline:2px solid var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.portrait-live .identity-layout{grid-template-columns:minmax(0,40%) minmax(0,1fr)}',
+    '#' + ID + '.portrait-live .identity-picture{display:block}',
+    '#' + ID + ' .identity-facts{overflow:auto;min-height:0;padding:14px;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b))}',
+    '#' + ID + ' .identity-facts>.name{color:var(--menu-bright,#fbf0d4);font:26px Georgia,serif}',
+    '#' + ID + ' .identity-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}',
+    '#' + ID + ' .identity-tiles .card{min-height:55px;overflow-wrap:anywhere}',
+    '@media(max-width:790px){#' + ID + ' .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}'
   ].join('\n');
 
   // Theme rules for the three engine-backed panel editors.
@@ -2586,26 +2602,57 @@
     });
     if(!rows.length)elBody.appendChild(el('p','lead',events?'No events listed.':'Loading events.'));
   }
+  function syncPortrait() {
+    var wanted = shown && tab === 'identity' && character && !character.creating && character.identity ? Number(character.identity.profile) : 0;
+    if (!(Number.isSafeInteger(wanted) && wanted > 0)) wanted = 0;
+    if (wanted === portraitWanted) return;
+    if (portraitWanted) tell('portrait close');
+    portraitWanted = wanted; portraitLive = false; portraitAngle = Math.PI; portraitDrag = null;
+    if (wanted) tell('portrait open ' + wanted);
+  }
+  function rotatePortrait(delta) {
+    if (!portraitLive || !Number.isFinite(delta)) return;
+    portraitAngle = ((portraitAngle + delta + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI;
+    tell('portrait turn ' + portraitWanted + ' ' + portraitAngle.toFixed(5));
+  }
   function identityView() {
-    var id = character.identity || {};
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', id.name || 'Character'));
-    if (id.profile) card.appendChild(el('div', 'desc', '#' + id.profile));
-    [['Race',id.race],['Profession',character.profession],['Speciality',character.half],['Class',character['class']],
-      ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
-      if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
-    });
-    if(Number.isFinite(id.created)&&id.created>0) officeRow(card,'Days since creation',String(Math.max(0,Math.floor((Date.now()-id.created)/86400000))),[]);
-    if(Number.isFinite(id.trackedMs)) officeRow(card,'Time played (since tracking began)',(id.trackedMs/3600000).toFixed(1)+' h',[]);
-    (id.memberships||[]).forEach(function(row){officeRow(card,row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank,[]);});
-    if(Array.isArray(id.offices)&&id.offices.length)officeRow(card,'Offices',id.offices.join(', '),[]);
-    if(id.discord){officeRow(card,'Discord roles',(id.discord.roles||[]).join(', ')||'None',[]);officeRow(card,'Patron tier',id.discord.patron||'None',[]);}
-    if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
-      var row=officeRow(card,'Hair',id.hair.current.name,[]);
-      var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
-      swatch.style.width='23px'; swatch.style.height='18px'; row.appendChild(swatch);
+    var id = character.identity || {}, layout = el('div','identity-layout');
+    var picture=el('div','identity-picture');picture.tabIndex=portraitLive?0:-1;
+    picture.setAttribute('aria-label','Character portrait. Drag or use the left and right arrow keys to turn.');
+    picture.onpointerdown=function(ev){
+      if(!portraitLive||ev.button!==0)return;
+      portraitDrag={x:ev.clientX,id:ev.pointerId};
+      if(picture.setPointerCapture)picture.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    };
+    picture.onpointermove=function(ev){
+      if(!portraitDrag||portraitDrag.id!==ev.pointerId)return;
+      var dx=ev.clientX-portraitDrag.x;portraitDrag.x=ev.clientX;rotatePortrait(dx*0.012);
+    };
+    picture.onpointerup=picture.onpointercancel=picture.onlostpointercapture=function(){
+      if(!portraitDrag)return;portraitDrag=null;if(shown&&tab==='identity')draw(false);
+    };
+    picture.onkeydown=function(ev){if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){rotatePortrait(ev.key==='ArrowLeft'?-0.18:0.18);ev.preventDefault();}};
+    layout.appendChild(picture);
+    var facts=el('div','identity-facts');facts.appendChild(el('div','name',id.name||'Character'));
+    var details=[];if(id.profile)details.push('#'+id.profile);if(id.race)details.push(id.race);
+    if(Number.isFinite(id.created)&&id.created>0)details.push(Math.max(0,Math.floor((Date.now()-id.created)/86400000))+' days since creation');
+    if(Number.isFinite(id.trackedMs))details.push((id.trackedMs/3600000).toFixed(1)+' h played since tracking began');
+    if(details.length)facts.appendChild(el('div','desc',details.join(' · ')));
+    var tiles=el('div','identity-tiles');
+    function tile(label,value){
+      if(value===undefined||value===null||value==='')return;
+      var card=el('div','card');card.appendChild(el('div','desc',label));card.appendChild(el('div','name',String(value)));tiles.appendChild(card);return card;
     }
-    elBody.appendChild(card);
+    (id.memberships||[]).forEach(function(row){tile(row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank);});
+    if(Array.isArray(id.offices)&&id.offices.length)tile('Offices',id.offices.join(', '));
+    if(id.discord){tile('Discord roles',(id.discord.roles||[]).join(', ')||'None');tile('Patron tier',id.discord.patron||'None');}
+    tile('Gold carried',id.gold);tile('Class',character['class']);tile('Profession',character.profession);
+    tile('Speciality',character.half);tile('Skill points',character.points);
+    if(id.hair&&id.hair.current&&/^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')){
+      var hair=tile('Hair',id.hair.current.name),swatch=el('span','tag','');swatch.style.background=id.hair.current.colour;swatch.style.width='23px';swatch.style.height='18px';hair.appendChild(swatch);
+    }
+    facts.appendChild(tiles);layout.appendChild(facts);elBody.appendChild(layout);
   }
   function draw(force) {
     if (!root) return;
@@ -2616,7 +2663,8 @@
     }
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
-    root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    syncPortrait();
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') + (portraitWanted&&portraitLive?' portrait-live':'') : '';
     var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
@@ -2648,7 +2696,7 @@
       else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
     });
     elNav.style.display = grouped && list.length === 1 ? 'none' : '';
-    if (!force && key === drawnKey) { drawFoot(); return; }
+    if (!force && (key === drawnKey || portraitDrag && tab==='identity')) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
     if (api && api.attachEsc) {
@@ -2729,7 +2777,7 @@
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) return;
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
-    boardPlacement=null;shown = false;
+    boardPlacement=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
@@ -2778,6 +2826,11 @@
     firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
     requestClose: function () { requestClose(''); },
+    setPortrait: function(profile,live){
+      if(Number(profile)!==portraitWanted||!shown||tab!=='identity'||portraitLive===!!live)return;
+      portraitLive=!!live;portraitDrag=null;
+      if(root){root.classList.toggle('portrait-live',portraitLive);var picture=root.querySelector('.identity-picture');if(picture)picture.tabIndex=portraitLive?0:-1;}
+    },
     setCharacter: function (c) {
       var had = character && !character.creating;
       character = c && typeof c === 'object' ? c : null;

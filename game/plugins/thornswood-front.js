@@ -9616,6 +9616,72 @@
     This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
     which runs it against a pretend game. Moving the markers moves the test.
   */
+  /* The portrait bridge is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> character portrait: begin >>>
+  // The browser asks only for its own authenticated Character tab. Native
+  // work happens in update, where game calls are available, and keeps a
+  // reversible camera lease. No network movement or actor rotation is sent.
+  let portraitProfile = 0;
+  let portraitAngle = Math.PI;
+  let portraitNative = false;
+  let portraitStatus = '';
+  function portraitPanel(profile, live) {
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
+  }
+  function stopPortrait() {
+    if (portraitProfile) portraitPanel(portraitProfile,false);
+    portraitProfile=0; portraitStatus='';
+  }
+  function portraitMessage(what) {
+    if (what==='menu:portrait close' || what==='menu:closed' || what==='bridge is up') {
+      stopPortrait(); return;
+    }
+    const bits=what.split(' ');
+    if(bits[0]!=='menu:portrait')return;
+    const profile=Number(bits[2]);
+    if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
+    if(bits[1]==='open' && bits.length===3) {
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;}
+    } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
+      const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    }
+  }
+  sp.on('browserMessage',guard('portrait message',(event)=>{
+    const args=event&&event.arguments;
+    if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
+  }));
+  sp.on('update',guard('portrait camera',()=>{
+    if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
+      !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
+      // menu:opened and the initial portrait open are delivered in one page turn;
+      // focus has a frame of latency. Wait until it is acquired before starting.
+      if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
+      else return;
+    }
+    if(typeof sp.setCharacterPortraitCamera!=='function'){
+      if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
+      return;
+    }
+    if(!portraitProfile){
+      if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
+      return;
+    }
+    if(portraitStatus==='unavailable')return;
+    let state;
+    try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
+    if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+  }));
+  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  sp.on('loadGame',guard('portrait after load',stopPortrait));
+  sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
+  // <<< character portrait: end <<<
+
+  /* The Esc menu block is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
   // >>> esc menu: begin >>>
   const ESC_PASS_MS = 5000;
   let escMenuIn = false;     // the menu page said ready
