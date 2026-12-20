@@ -106,6 +106,16 @@ ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, res
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
+// A dungeon rests on its own clock (#9570), which test-9570-dungeon-rest.js
+// drives over this same world. This scenario is the loot of active places
+// over hours, so after each boot the rest block is stopped, as a reload
+// stops it.
+function stopRest() {
+  const rest = w.box().__thornswoodDungeonRest;
+  if (rest && rest.shutdown) rest.shutdown();
+  return !!(rest && rest.shutdown);
+}
+yes('P1 the dungeon rest block loaded, and is stopped for this scenario', stopRest());
 ALL.forEach(w.arrive);
 w.run(30000);
 
@@ -236,6 +246,7 @@ yes('F0 the tier 1 chest was opened again before the restart', open(C1, BOB).gol
 const kept = JSON.stringify(ledger());
 const r = w.restart();
 yes('F1 the server restarts', r.loaded);
+stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 yes('F1 the ledger is as it was', JSON.stringify(ledger()) === kept);
@@ -300,6 +311,7 @@ const g7 = open(B2, CARA);
 yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 70);
 w.dice(null);
 w.restart();
+stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 stand(CARA, CAVE, [40, -40, 0]);

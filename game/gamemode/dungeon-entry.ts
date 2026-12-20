@@ -403,6 +403,9 @@
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
+    // A resting dungeon is a plain cave: its door opens as any door does (#9570).
+    var resting = g.__thornswoodDungeonRest;
+    if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));

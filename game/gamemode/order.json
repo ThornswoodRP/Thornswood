@@ -37,6 +37,7 @@
     "spoils.ts",
     "dungeon-loot.ts",
     "dungeon-entry.ts",
+    "dungeon-rest.ts",
     "dungeon-puzzles.ts",
     "pressure-plates.ts",
     "start-poses.ts",

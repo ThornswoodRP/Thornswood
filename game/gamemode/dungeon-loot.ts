@@ -872,6 +872,9 @@
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
@@ -916,7 +919,7 @@
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
-    next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
+    next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,cell:cell.toLowerCase()};
     if (run) keepRun(next, actorId, runPlace, run, now, reference);
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
@@ -924,6 +927,8 @@
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     if (!give(actorId, rolled)) return null;
+    // The end chest paid: a dungeon with no enemy standing now rests (#9570).
+    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     // The chest at the end says so, apart from every other chest there (#8606).
     var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
     if (line) {
@@ -1223,6 +1228,26 @@
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
+  /*
+    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
+    in its rooms are forgotten, so each pays again. A chest's record says
+    its room since #9570; one from before that waits out its rest as it did.
+  */
+  function forgetChests(rooms) {
+    if (!active || !ledger || !rooms) return false;
+    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    Object.keys(next.entries).forEach(function (key) {
+      var e = next.entries[key];
+      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+    });
+    if (!gone) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  /* Every room with a tier, lower case: the cell table and the tier copies. */
+  function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
@@ -1232,6 +1257,8 @@
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    forgetChests: forgetChests,
+    tieredCells: tieredCells,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,

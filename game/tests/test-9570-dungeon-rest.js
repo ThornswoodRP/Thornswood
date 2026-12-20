@@ -1,0 +1,201 @@
+'use strict';
+/*
+  test-9570-dungeon-rest.js
+
+  #9570. Patrick, 20 Dec 2026: a dungeon is active for a while, then rests
+  as a plain cave: no enemies, empty chests and no door panel. The clock to
+  resting stands still while people are inside; it rests once cleared, or a
+  few minutes after the last one leaves with things left behind; its enemies
+  and loot come back when it turns active again.
+
+  The WHOLE of game/gamemode.js over the stand-in server
+  (tests/stand-in-server.js), with the placed cast of the real catalogue. The
+  room is a tier 4 room of Dragonborn.esm with twenty draugr the catalogue
+  keeps; its door is one of the real door table's.
+
+    A  The block loads with the staff settings (60, 30 and 5 minutes) and
+       finds the room's place within a tick; it starts active, with no more
+       than its 60 minutes on the clock, and its door asks.
+    B  Bob inside for three hours: it stays active and its clock stands still.
+       A chest there pays him, and the ledger says the room.
+    C  Bob leaves: it rests once its clock runs out or 5 minutes pass,
+       whichever is first, and not before. Every
+       enemy the catalogue keeps there is off, each marked with how it was.
+    D  Resting: the door opens as any door (no panel), a chest pays nothing.
+    E  Resting with Bob inside past its 30 minutes, it waits; once he is out
+       it is active again: every enemy as it was before, a dead one alive
+       where the catalogue puts it, the marks gone, the chest's record gone
+       so it pays again, and the door asks. He leaves again: with a full
+       clock it rests 5 minutes later, and is active 30 minutes on.
+    F  Cleared: every enemy dead and the end chest paid, it rests at once.
+    G  A restart: it is still resting, and wakes on its clock.
+    H  Nobody goes: every place found rests when its own clock runs out, not
+       all at once, and is active again 30 minutes on.
+    Z  Nothing threw.
+
+  Read only, apart from its temp folders, which it removes.
+
+      node game\tests\test-9570-dungeon-rest.js
+*/
+const standIn = require('../../tests/stand-in-server.js');
+const t = standIn.checks();
+const yes = t.yes;
+
+const w = standIn.world({ name: 'dungeon-rest' });
+const MIN = 60 * 1000;
+
+function cont(desc, edid) {
+  w.record(desc, 'CONT', { editorId: edid, fields: [{ type: 'EDID', data: Array.from(Buffer.from(edid + '\0', 'latin1')) }] });
+  return desc;
+}
+const CHEST = cont('20671:Skyrim.esm', 'TreasDraugrChest');
+const BOSS = cont('3ac15:Skyrim.esm', 'TreasDraugrBossChest');
+
+const ROOM = '142ef:Dragonborn.esm';      // tier 4, twenty draugr kept
+const DOOR = '173b0:Dragonborn.esm';      // a door into it from outside, by the door table
+const OUTSIDE = '3c:Skyrim.esm';
+const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0, 0, 0] });
+const END = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BOSS, cell: ROOM, pos: [0, 60, 0] });
+const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+
+const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
+w.row(BOB).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
+
+yes('A0 the whole gamemode loads over the stand-in', w.boot());
+if (!w.loaded()) { t.done(w); }
+w.arrive(BOB);
+w.run(30000);
+
+const R = () => w.box().__thornswoodDungeonRest;
+const E = () => w.box().__thornswoodDungeonEntry;
+const GOLD = w.idOf('f:Skyrim.esm');
+function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
+function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
+function open(ref, a) {
+  if (w.row(ref).isOpen) { w.activate(ref, a); }
+  const before = { gold: w.count(a, GOLD), size: packSize(a) };
+  w.activate(ref, a);
+  w.activate(ref, a);
+  return { gold: w.count(a, GOLD) - before.gold, got: packSize(a) - before.size };
+}
+function inside() { w.moveTo(BOB, ROOM, [40, 0, 0]); }
+function out() { w.moveTo(BOB, OUTSIDE, [5040, 5000, 0]); }
+const state = () => R().state(ROOM);
+const enemies = require('../gamemode-tables/NPC_POPULATION_DATA.json').keep
+  .filter(function (r) { return r[6] === 'enemy' && r[2].toLowerCase() === ROOM.toLowerCase(); })
+  .map(function (r) { return { id: w.idOf(r[0]), pos: r[3] }; });
+const MARK = 'private.thornswoodDungeonRested';
+
+// ----------------------------------------------------------------- A --
+const S = R() && R().SETTINGS;
+yes('A1 the rest block loaded with the staff settings: 60, 30 and 5 minutes',
+    !!S && S.activeMs === 60 * MIN && S.restMs === 30 * MIN && S.leftMs === 5 * MIN);
+yes('A2 the room is a place of its own here, named by its room', !!R().placeFor(ROOM) && R().placeFor(ROOM).key === ROOM.toLowerCase());
+yes('A3 it starts active, with no more than its 60 minutes on the clock (' + JSON.stringify(state()) + ')',
+    state().active === true && state().left > 0 && state().left <= 60 * MIN);
+yes('A4 the catalogue keeps enemies there (' + enemies.length + ')', enemies.length >= 10);
+
+yes('A5 active, its door asks', E().pressed(BOB, DOOR_REF, DOOR) === 'asked');
+w.run(30000);
+
+// ----------------------------------------------------------------- B --
+inside();
+w.run(30000);
+const leftIn = state().left;
+w.run(3 * 60 * MIN);
+yes('B1 three hours with Bob inside: still active, its clock where it was (' + leftIn + ', ' + state().left + ')',
+    state().active === true && state().left === leftIn && state().visited === true);
+w.dice(0.5);
+w.moveTo(BOB, ROOM, [10, 0, 0]);
+const b2 = open(C1, BOB);
+yes('B2 a chest there pays him (' + b2.gold + ' gold)', b2.gold > 0);
+const paid = ledger().entries['3a100:Skyrim.esm'];
+yes('B3 the ledger says the chest\'s room', !!paid && paid.cell === ROOM.toLowerCase());
+w.die(enemies[0].id, BOB, null);
+yes('B4 one draugr killed: it is dead', w.row(enemies[0].id).isDead === true);
+
+// ----------------------------------------------------------------- C --
+// Whichever comes first: what is left on its clock, or 5 minutes.
+const firstRest = Math.min(leftIn, 5 * MIN);
+out();
+w.run(firstRest - 20000);
+yes('C1 just short of ' + Math.round(firstRest / 1000) + ' seconds after he left (its clock or 5 minutes, whichever is first): still active',
+    state().active === true);
+w.run(40000);
+yes('C2 past it: it rests (' + JSON.stringify(state()) + ')', state().active === false);
+yes('C3 every enemy kept there is off, and marked with how it was',
+    enemies.every(function (e) { return w.row(e.id).isDisabled === true && w.row(e.id)[MARK] && w.row(e.id)[MARK].off === false; }));
+
+// ----------------------------------------------------------------- D --
+yes('D1 resting, its door opens as any door: no panel', E().pressed(BOB, DOOR_REF, DOOR) === '');
+w.moveTo(BOB, ROOM, [10, 0, 0]);
+const d2 = open(END, BOB);
+yes('D2 resting, a chest pays nothing', d2.gold === 0 && d2.got === 0 && !ledger().entries['3a101:Skyrim.esm']);
+
+// ----------------------------------------------------------------- E --
+w.run(40 * MIN);
+yes('E1 past its 30 minutes with Bob inside, it waits', state().active === false);
+out();
+w.run(30000);
+yes('E2 Bob out: it is active again with a full clock', state().active === true && state().left >= 59 * MIN);
+yes('E3 every enemy is on again and unmarked', enemies.every(function (e) { return w.row(e.id).isDisabled === false && !w.row(e.id)[MARK]; }));
+const back = w.row(enemies[0].id);
+yes('E4 the dead draugr stands again where the catalogue puts it',
+    back.isDead === false && back.worldOrCellDesc === ROOM && back.pos.every(function (v, i) { return Math.abs(v - enemies[0].pos[i]) < 0.01; }));
+yes('E5 the chest\'s record is gone', !ledger().entries['3a100:Skyrim.esm']);
+yes('E6 the door asks again', E().pressed(BOB, DOOR_REF, DOOR) === 'asked');
+w.moveTo(BOB, ROOM, [10, 0, 0]);
+yes('E7 and the chest pays again', open(C1, BOB).gold > 0);
+w.run(30000);
+out();
+w.run(4 * MIN);
+yes('E8 with a full clock, four minutes after he left: still active', state().active === true);
+w.run(90 * 1000);
+yes('E9 past five it rests: things were left behind', state().active === false);
+w.run(31 * MIN);
+yes('E10 and is active again 30 minutes on', state().active === true);
+w.moveTo(BOB, ROOM, [10, 0, 0]);
+w.run(30000);
+
+// ----------------------------------------------------------------- F --
+enemies.forEach(function (e) { if (!w.row(e.id).isDead) { w.die(e.id, BOB, null); } });
+yes('F1 every draugr dead and the end chest not opened: still active', state().active === true);
+const f2 = open(END, BOB);
+yes('F2 the end chest pays', f2.gold > 0);
+yes('F3 and the place rests at once, Bob still inside', state().active === false);
+
+// ----------------------------------------------------------------- G --
+const until = state().until;
+const r = w.restart();
+yes('G1 the server restarts', r.loaded);
+w.arrive(BOB);
+out();
+w.run(30000);
+yes('G2 it is still resting, on the same clock', state().active === false && state().until === until);
+w.run(31 * MIN);
+yes('G3 and is active again when its rest is over', state().active === true);
+
+// ----------------------------------------------------------------- H --
+const found = Object.keys(w.readPrivate('dungeon-rest.json').places);
+yes('H1 the places with a tier are found a few a tick (' + found.length + ' so far)', found.length >= 20);
+const restedAt = {};
+for (let m = 0; m < 70; m++) {
+  w.run(MIN);
+  const places = w.readPrivate('dungeon-rest.json').places;
+  Object.keys(places).forEach(function (k) { if (!places[k].active && !restedAt[k]) restedAt[k] = m + 1; });
+}
+const minutes = Object.keys(restedAt).map(function (k) { return restedAt[k]; });
+yes('H2 within its 60 minutes each place nobody visits rests on its own clock (' + minutes.length + ' rested)',
+    minutes.length >= found.length - 2);
+yes('H3 not all at once (' + new Set(minutes).size + ' different minutes)', new Set(minutes).size >= 10);
+w.run(35 * MIN);
+const after = w.readPrivate('dungeon-rest.json').places;
+const firstRested = Object.keys(restedAt).filter(function (k) { return restedAt[k] <= 30; });
+yes('H4 and each is active again once its 30 minutes are over (' + firstRested.length + ' checked)',
+    firstRested.length > 0 && firstRested.every(function (k) { return after[k].active === true || after[k].until > w.now(); }));
+
+// ----------------------------------------------------------------- Z --
+yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
+yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
+yes('Z the rest block logged no fault', w.logged(/\[dungeon rest\] (could not|tick threw)/).length === 0);
+t.done(w);

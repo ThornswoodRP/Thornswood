@@ -16,6 +16,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [What opens](#what-opens)
@@ -47,6 +48,31 @@ the same thing. The enemies there have that tier too:
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
 | 5 | two and a half times | half again |
+
+## Active and resting
+
+A dungeon is active for a while, then rests as a plain cave (Patrick,
+20 December 2026, #9570). While it is active it has its enemies and its
+chests pay, and the door asks first. While it rests there is nobody in
+it to fight and its chests are empty. Its ore and plants are there as
+always, and its door opens like any other door, with no panel.
+
+- A dungeon stays active for an hour. The hour only counts down while
+  nobody is inside, so it never runs out on the people in it. Each
+  dungeon starts at its own point of the hour, so they do not all rest
+  at once.
+- It rests at once when it is cleared: every enemy in it is dead and its
+  end chest has paid.
+- When people leave without clearing it, it rests five minutes after the
+  last one leaves.
+- It rests for half an hour. Then, once nobody is inside, it is active
+  again: its enemies are back where they stood, and its chests are full,
+  ready to pay again.
+
+All of a place's rooms rest together, its tier copies too. A dungeon an
+admin built and turned on keeps its own cooldown. The hour, the half
+hour and the five minutes are staff settings, "rest" in
+game/data/dungeon-tiers.json.
 
 ## A pick of tiers
 

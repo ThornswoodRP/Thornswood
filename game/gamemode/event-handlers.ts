@@ -350,6 +350,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    try {
+      var dungeonRest = globalThis.__thornswoodDungeonRest;
+      if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
+    } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {
