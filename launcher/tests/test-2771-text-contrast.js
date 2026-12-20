@@ -179,7 +179,7 @@ for (const f of fs.readdirSync(appDir)) {
   const t = code(read('launcher', 'app', f));
   while ((c = re.exec(t))) others.add(c[1]);
 }
-others.delete('Theme'); others.delete('Themes');
+others.delete('Theme'); others.delete('Themes'); others.delete('Look'); // AskBox.Look is unrelated to the derived theme method.
 const themesCode = code(themes);
 const leans = Array.from(others).filter((n) => new RegExp('(?<![.\\w])' + n + '\\b').test(themesCode));
 yes('Themes.cs uses nothing else from launcher\\app' + (leans.length ? ' (it names ' + leans.join(', ') + ')' : ''),
@@ -198,8 +198,10 @@ const bRe = /\bB\((?:[^;]*?)\)/g;
 while ((u = bRe.exec(boot))) (u[0].match(/"(\w+)"/g) || []).forEach((q) => used.add(q.replace(/"/g, '')));
 const cRe = /colour = "(\w+)"/g;
 while ((u = cRe.exec(place))) used.add(u[1]);
-const unknown = Array.from(used).filter((n) => !NAMES.includes(n));
-yes('every colour it names is one of the sixteen in Themes.cs (' + used.size + ' used)' + (unknown.length ? ' (not: ' + unknown.join(', ') + ')' : ''),
+const recipes = /LookRecipes = new string\[\] \{([\s\S]*?)\};/.exec(themes)?.[1] || "";
+const derived = [...recipes.matchAll(/^\s*"(\w+)",/gm)].map(m => m[1]);
+const unknown = Array.from(used).filter((n) => !NAMES.includes(n) && !derived.includes(n));
+yes('every colour it names is a base or derived brush in Themes.cs (' + used.size + ' used)' + (unknown.length ? ' (not: ' + unknown.join(', ') + ')' : ''),
   used.size >= 10 && unknown.length === 0);
 yes('the old tan for a close fit and a missing Skyrim is Warn now',
   /colour = "Warn";\s*return Gb\(free\) \+ " free, and this needs about "/.test(place) &&

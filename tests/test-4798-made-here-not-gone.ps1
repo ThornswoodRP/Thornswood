@@ -3,10 +3,12 @@
 
       pwsh -NoProfile -File .\tests\test-4798-made-here-not-gone.ps1
 
-  Issue #4798. The launcher makes or builds some files on every install before
-  every Play: the menus from the game and from the collection's mods,
-  Thornswood-Last.esp from the recipe, and the animation and body files from
-  Pandora and BodySlide. A release that lists one of them as gone has the
+  Issue #4798. The launcher makes some files on every install before every
+  Play: the menus from the game and from the collection's mods, and
+  Thornswood-Last.esp from the recipe. (Until 14 Dec 2026 it built the
+  animation and body files from Pandora and BodySlide too; since #4571 the
+  machine that ships builds them and every release carries them, so a release
+  that drops one lists it as gone like any file of ours.) A release that lists one of them as gone has the
   launcher delete it at the update, by name or by its sha256, and the next
   Play make it again. Publish-Update.ps1 kept Bethesda's files, one machine's,
   backups, the built files and Thornswood-Last.esp off its #1261 loop, but not
@@ -48,16 +50,12 @@ function Say($m, $c = 'Gray') { $script:said += [string]$m }
 . ([IO.Path]::Combine($Repo, 'scripts', 'release', 'Ship-Rules.ps1'))
 
 # ---- 1. Test-ShipMadeHere ---------------------------------------------------------
-$made = @($ShipMadeFromGame) + @($ShipMadeFromMods) + @($ShipMadeFromRecipe) + @(
-    'Data\meshes\actors\character\behaviors\0_master.hkx',
-    'Data\meshes\animationdatasinglefile.txt',
-    'Data\Scripts\FNIS.pex'
-)
+$made = @($ShipMadeFromGame) + @($ShipMadeFromMods) + @($ShipMadeFromRecipe)
 $no = @($made | Where-Object { -not (Test-ShipMadeHere $_) })
-Yes ("1. every file the launcher makes or builds on each computer is made here ({0} named)" -f $made.Count) ($made.Count -ge 15 -and -not $no.Count)
+Yes ("1. every file the launcher makes on each computer is made here ({0} named)" -f $made.Count) ($made.Count -ge 12 -and -not $no.Count)
 if ($no.Count) { Write-Host ('      not: ' + ($no -join ', ')) }
 Yes '   in forward slashes and any case too' (@($made | Where-Object { (Test-ShipMadeHere $_.Replace('\', '/').ToUpperInvariant()) }).Count -eq $made.Count)
-Yes '   each a body built here by the generated list' (@(@($ShipGeneratedBodyFiles) | Where-Object { -not (Test-ShipMadeHere $_) }).Count -eq 0)
+Yes '   and no built body, behavior file or outfit, which ship now (#4571)' (@(@($ShipGeneratedBodyFiles) + @('Data\meshes\actors\character\behaviors\0_master.hkx', 'Data\meshes\animationdatasinglefile.txt', 'Data\Scripts\FNIS.pex') + @($ShipGeneratedOutfitFiles | Select-Object -First 5) | Where-Object { Test-ShipMadeHere $_ }).Count -eq 0)
 foreach ($k in 'Data\Thornswood.esp', 'Data\Interface\vr\racesex_menu.swf', 'Data\Scripts\MCM.pex', 'Data\Thornswood-Last.recipe', '') {
     Yes "   and not $(if ($k) { $k } else { 'an empty path' })" (-not (Test-ShipMadeHere $k))
 }
@@ -97,8 +95,8 @@ if ($block) {
     $script:said = @()
     Invoke-Expression $block
     Yes '   it takes every file made here off the list, by sha256 or by name' (@($gone.Keys | Where-Object { Test-ShipMadeHere $_ }).Count -eq 0)
-    Yes '   and leaves the rest as they were' ($gone.Count -eq 3 -and $gone['Data\Scripts\MCM.pex'] -eq $sha -and $gone['Data\meshes\old.nif'] -eq 'removed' -and $gone['Data\Scripts\IED.pex'] -eq 'always')
-    Yes '   saying each one it took off' ($script:said.Count -eq 5 -and @($script:said | Where-Object { $_ -match 'skyui\\config\.txt is made on each computer' }).Count -eq 1)
+    Yes '   and leaves the rest as they were, a built behavior file among them' ($gone.Count -eq 4 -and $gone['Data\Scripts\MCM.pex'] -eq $sha -and $gone['Data\meshes\old.nif'] -eq 'removed' -and $gone['Data\Scripts\IED.pex'] -eq 'always' -and $gone['Data\meshes\actors\character\behaviors\0_master.hkx'] -eq $sha)
+    Yes '   saying each one it took off' ($script:said.Count -eq 4 -and @($script:said | Where-Object { $_ -match 'skyui\\config\.txt is made on each computer' }).Count -eq 1)
 }
 
 # ---- 4. after the shipped-not-ours block ------------------------------------------
