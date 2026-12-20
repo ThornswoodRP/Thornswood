@@ -102,6 +102,7 @@ function whole(l) {
     .filter((c) => c.slot !== 0);
   l.spare = num(l.spare);
   l.retired = (Array.isArray(l.retired) ? l.retired : []).map(num).filter((n) => n > 0);
+  l.deleting = (Array.isArray(l.deleting) ? l.deleting : []).map(num).filter((n) => l.retired.includes(n));
   // Each wipe of this server and the ids it took off the list (#7498).
   l.wiped = (Array.isArray(l.wiped) ? l.wiped : []).filter((w) => w && typeof w === 'object' && !Array.isArray(w));
   return l;
@@ -253,9 +254,10 @@ function doorIds(row, srv) {
 /*
   The ids one server's list has forgotten (#4670). Never let in and never
   minted again, but each is a character that still stands in that server's
-  world with what it was handed, so the game reads them to pay the starting
-  purse once per account: forgetting a character and making the next one
-  does not pay it again.
+  world with what it was handed, so the game counts them for the starting
+  purse, paid to as many of an account's characters as it has slots
+  (#8982): forgetting a character and making the next one does not pay it
+  again.
 */
 function retiredIds(row, srv) {
   const r = (row && typeof row === 'object') ? row : {};
@@ -325,7 +327,8 @@ function choose(linked, d, srv, pid, now) {
   // A character of a world a wipe set aside (#7498), on this server or the other.
   if (wipedIds(list).has(id) || wipedIds(other).has(id)) return 'that character went with a wipe of its server\'s world';
   if (onList(other, id)) return 'that character is on the other server';
-  if (id !== list.spare && (serverKey(srv) === 'dev' || row.profiles.map(num).indexOf(id) < 0)) {
+  if (id !== list.spare && (serverKey(srv) === 'dev' || row.profiles.map(num).indexOf(id) < 0 ||
+      Object.keys(linked).some((d) => retiredIds(linked[d], srv).includes(id)))) {
     return 'that character is not this account\'s';
   }
   list.chars.push({ id, slot: nextSlot(list.chars), played: now, seconds: 0 });
@@ -360,6 +363,47 @@ function forget(linked, d, srv, pid) {
   list.chars.splice(at, 1);
   if (list.retired.indexOf(id) < 0) list.retired.push(id);
   return null;
+}
+
+/*
+  A permanent deletion is a distinct, owner-authenticated request. The
+  game server consumes it offline using the existing register release.
+*/
+function requestDeletion(linked, d, srv, pid, typed, name) {
+  const list = listOf(rowOf(linked, d), srv);
+  const id = num(pid);
+  if (list.deleting.includes(id)) return null;
+  if (!list.chars.some((c) => c.id === id)) return 'that character is not this account’s';
+  // Older accounts may contain overlapping profile numbers. Deletion must
+  // never clear another account's character even if the caller holds it too.
+  if (Object.keys(linked).some((k) => k !== accountKey(d) && doorIds(linked[k], srv).includes(id)))
+    return 'staff must resolve the conflicting character ownership first';
+  if (typeof name !== 'string') return 'the server could not confirm the character’s name yet';
+  if (typeof typed !== 'string' || typed !== (name || 'Unnamed character')) return 'type the character’s exact name to confirm';
+  const refused = forget(linked, d, srv, id);
+  if (refused) return refused;
+  list.deleting.push(id);
+  return null;
+}
+
+/* The door has already retired these ids; only the named world can clear
+   requests after its offline save and register release are complete. */
+function deletionQueue(linked, srv, finished) {
+  const done = new Set(finished);
+  const pending = new Set();
+  let changed = false;
+  for (const d of Object.keys(linked)) {
+    if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object') continue;
+    const row = linked[d];
+    const list = serverKey(srv) === 'dev' ? row.dev : row;
+    if (!list || !Array.isArray(list.deleting)) continue;
+    const left = list.deleting.filter((n) => !done.has(n));
+    if (left.length !== list.deleting.length) { list.deleting = left; changed = true; }
+    for (const id of left) {
+      if (num(id) && Array.isArray(list.retired) && list.retired.includes(id)) pending.add(id);
+    }
+  }
+  return { changed, pending: Array.from(pending) };
 }
 
 /*
@@ -416,6 +460,7 @@ function wipe(linked, srv, stamp, at) {
     list.wiped.push({ stamp, at, ids: ids.filter((n, i) => ids.indexOf(n) === i) });
     list.chars = list.chars.filter((c) => c.played > at);
     list.retired = [];
+    list.deleting = [];
     list.spare = 0;
     out.accounts++;
     out.characters += gone.length;
@@ -432,4 +477,4 @@ function answer(linked, d, srv, slots) {
            chars: live.concat(dead).map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })) };
 }
 
-module.exports = { accountKey, answer, choose, DEAD, doorIds, forget, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots, wipe, wipedIds };
+module.exports = { accountKey, answer, choose, deletionQueue, requestDeletion, DEAD, doorIds, forget, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots, wipe, wipedIds };

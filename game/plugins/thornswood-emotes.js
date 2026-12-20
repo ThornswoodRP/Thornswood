@@ -21,7 +21,7 @@
 // What this file sends, and who reads it (#4547):
 //   animation  The event, through that hook. The engine keeps it as the
 //              character's lastAnimEvent, and the gamemode reads some of the
-//              wheel's by name: the bard emotes Lute, Flute, Drum and Sing
+//              wheel's by name: the bard emotes Lute, Flute, Drum, Horn and Sing
 //              (needs.ts, BARD_PLAYS) and Sit (property.ts, GROUND_SIT).
 //              Renaming one of those events is a server change too; the note
 //              above EMOTES says what each is for.
@@ -149,7 +149,7 @@ const STOP = 'IdleForceDefaultState';
 /*
  * One list, not categories.
  *
- * The wheel's middle is eight quick slots. Click a slot, or press 1 to 8
+ * The wheel has sixteen quick slots. Click a slot, or press 1 to 8 or Shift and a number
  * while the wheel is open. The full list sits on the right of the wheel, with
  * a search, in alphabetical order. Tab moves to that search.
  *
@@ -164,7 +164,7 @@ const STOP = 'IdleForceDefaultState';
  * the list is ours; the string in `event` is the game's. Chop wood, Drink, Eat, Hoe and Drink
  * potion are the animation only. They do not perform the class verb.
  *
- * Lute, Flute, Drum and Sing are the bard (#1631). The server reads the last
+ * Lute, Flute, Drum, Horn and Sing are the bard (#1631). The server reads the last
  * animation it was sent for this character, and the instrument in the pack,
  * and counts somebody playing one of them as a bard for the people resting
  * in the same place: the needs block's BARD_PLAYS. Skyrim has no singing
@@ -243,9 +243,9 @@ const EMOTES = [
   { name: 'Write', event: 'IdleWriteTableStandingEnter' },
 ];
 
-const SLOT_COUNT = 8;
+const SLOT_COUNT = 16;
 const SLOT_FILE = 'Data/Platform/thornswood-emote-slots.json';
-const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink'];
+const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink', 'Sit', 'Salute', 'Cheer', 'Kneel', 'Read', 'Eat', 'Sing', 'Applaud'];
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
  * getFormFromFile so it does not depend on a load order position. */
@@ -269,7 +269,7 @@ function readSlots() {
     const raw = fsm ? fsm.readFileSync(SLOT_FILE, 'utf8') : '';
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && Array.isArray(parsed)) {
-      for (let i = 0; i < SLOT_COUNT; i++) {
+      for (let i = 0; i < Math.min(SLOT_COUNT, parsed.length); i++) {
         const item = emoteByName(parsed[i]);
         out[i] = item ? item.name : '';
       }
@@ -575,6 +575,15 @@ const queued = [];
 let permit = '';
 let inFlight = null;
 let consumeUntil = 0;
+let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
+function showBard(next) {
+  if (bardEvent === next) return;
+  bardEvent = next;
+  bardPosition = null;
+  bardCheckAt = 0;
+  bardDirty = true;
+}
 
 function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
@@ -610,6 +619,7 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
     } else {
@@ -654,6 +664,7 @@ function drain() {
 
   if (!request.resetDone) {
     try {
+      showBard('');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -714,6 +725,7 @@ try {
         inFlight.accepted = !!ctx.animationSucceeded;
         permit = '';
       }
+      if (ctx.animationSucceeded && bardEvent && /^(idle|attack|jump|sprint|block|ragdoll|move|walk|run)/i.test(ctx.animEventName) && String(ctx.animEventName).toLowerCase() !== bardEvent.toLowerCase()) showBard('');
       if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
         consumeUntil = 0;
       }
@@ -734,6 +746,7 @@ sp.on('update', guard('hold', () => {
     if (consumed.anim === 'IdleDrinkPotion' || consumed.anim === 'idleEatingStandingStart' ||
         consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
   }
+  if (!T.ready || gameIsBusy()) { showBard(''); }
   if (!T.ready) { consumeUntil = 0; }
   if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
     consumeUntil = 0;
@@ -741,6 +754,19 @@ sp.on('update', guard('hold', () => {
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
   }
   drain();
+  if (bardEvent && Date.now() >= bardCheckAt) {
+    bardCheckAt = Date.now() + 250;
+    const pc = player();
+    if (pc && pc.getPositionX && pc.getPositionY && pc.getPositionZ) {
+      const point = [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()];
+      if (!bardPosition) bardPosition = point;
+      else if (Math.hypot(point[0] - bardPosition[0], point[1] - bardPosition[1], point[2] - bardPosition[2]) > 24) showBard('');
+    }
+  }
+  if (bardDirty) {
+    bardDirty = false;
+    js('window.thornswoodEmotes&&window.thornswoodEmotes.bard(' + JSON.stringify(!!bardEvent) + ')');
+  }
   if (open && gameIsBusy()) { setOpen(false); }
 }));
 

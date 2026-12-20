@@ -333,6 +333,17 @@ const SHIFT = CHARGEN.shift;
  * the shift. See dressForRace, beside giveShift. */
 const RIEKLING_SHIFT = CHARGEN.rieklingShift || [];
 
+function startingProvisions() {
+  return [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+}
+
+// The same plain outfit and provisions granted by beginAppearance and giveShift.
+function startingBasics(actorId) {
+  const race = typeof raceOf === 'function' ? raceOf(actorId) : '';
+  const clothes = race.includes('riekling') && RIEKLING_SHIFT.length ? RIEKLING_SHIFT : SHIFT;
+  return clothes.map(([item, count]) => ({ item, count })).concat(startingProvisions());
+}
+
 /* Nine towns, each with the inn a new arrival wakes up in. The one table left
  * of the sixteen trades and their kits. The class, the profession and the
  * half are the character block's (progression, further down), and nothing is
@@ -415,6 +426,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+
+  The first doors (#8016) took the walk away and pushed the panel open on
+  Review with the door's hold in it, so the move waited on a Confirm. The
+  13 Dec Main playtest read that as the hold menu coming back after Choose at
+  a door, at every door pressed, and as "went to the Choose Whiterun door and
+  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
+  PM and the panel they were put back in sent Dawnstar six seconds later.
+
+  So the press keeps the walk and only redraws: the view carries the door's
+  hold and a new choice number while walking stays true, so the client's
+  script does not open the panel, and the page sends what Review would have
+  sent, the marked picks and then that hold (applyHallDoorView in
+  thornswood-skills.js). arriveAt is still the one way out of the hall, by
+  the same pick a Confirm sends, so the checks on it are the same. K or
+  Escape still returns to the panel, which is what the walk's line says.
+*/
 function activateHallDoor(refrId, actorId, baseDesc) {
   const door = hallDoorForms().doors.get(refrId);
   if (!door) return false;
@@ -425,10 +454,10 @@ function activateHallDoor(refrId, actorId, baseDesc) {
     const b = mp.get(refrId, 'pos');
     if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
       const state = chargenOf(actorId);
-      delete state.doorWalkSession;
       state.doorTown = door.town;
       state.doorChoice = (state.doorChoice || 0) + 1;
       setChargen(actorId, state);
+      // A redraw while walking: the page is handed the choice, not opened.
       openCreation(actorId);
     }
   }
@@ -907,6 +936,7 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
   activateHallDoor: activateHallDoor,
@@ -1289,7 +1319,7 @@ function beginAppearance(actorId) {
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
   try {
-    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    const provisions = startingProvisions();
     if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
   } catch (err) {
     log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
@@ -1330,6 +1360,9 @@ function chargenTick() {
   const character = globalThis.__thornswoodCharacter;
   if (character && character.skirmishTick) {
     try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
+  }
+  if (character && character.playedTick) {
+    try { character.playedTick(here, now); } catch(e) { log('character play time:',e); }
   }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {

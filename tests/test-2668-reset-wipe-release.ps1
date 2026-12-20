@@ -113,7 +113,7 @@ $WipeRequestText = if ($wr.Count -eq 1) { [string](& ([scriptblock]::Create($wr[
 # since mod-settings.json stays too. Nor 'social' (#7835), whose records are
 # on the characters in the world the wipe sets aside: it keeps no register
 # file, runs on the fresh world and finds nothing.
-$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' })
+$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -ne 'events' })
 Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + ($WipeDone -join ', ') + ')') (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
@@ -488,10 +488,10 @@ try {
             $G.resetFresh -and -not $G.resetFresh.unread -and (@($G.resetFresh.seen) -join ',') -eq 'True,False,False')
         Yes ('G2b a reset''s list with no profile has every part but the saves waiting on it, the saves being done already (' + (@($G.resetFresh.waiting) -join ', ') + ')') (
             $G.resetFresh -and (@($G.resetFresh.waiting) -join ',') -eq (@($others | Where-Object { $_ -ne 'saves' }) -join ','))
-        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints and merchants parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
-            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,merchants')
-        Yes ('G4 a wipe''s list with no profile has only the social, restraints and merchants parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
-            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,merchants')
+        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, merchants and events parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
+            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,merchants,events')
+        Yes ('G4 a wipe''s list with no profile has only the social, restraints, merchants and events parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
+            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,merchants,events')
     }
 }
 catch {
