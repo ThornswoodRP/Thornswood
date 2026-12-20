@@ -474,7 +474,10 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'water buckets'),
+    # The well bucket and the water bucket are both buckets, and the town
+    # passages are passages: shorter words, because the description has 512
+    # bytes and bone meal and dwarven oil (#4675) ran it over by 9.
+    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
     # The study desks, the writing desk and the tomes written at it (#4672) are
     # one row, because the description has 512 bytes.
     (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
@@ -498,6 +501,9 @@ CONTENTS = (
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
     (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
+    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
+    # under the materials group (#8465).
+    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
@@ -514,7 +520,7 @@ CONTENTS = (
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
     (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
+    (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
      'bows, arrows and bolts to the woodworking bench'),
@@ -1663,6 +1669,37 @@ HORN = 0x000200B6         # Skyrim's Nord War Horn (MISC)
 HORKER_TUSK = 0x0003AD68  # Skyrim's Horker Tusk (MISC), a hunter's
 RECIPE_HORN = 0x501B00C
 
+# BONE MEAL AND DWARVEN OIL (#4675). Six Bonemold recipes and the Riekling
+# bone club ask for bone meal, and the Hearthcook's Dwemer Fire Paste asks for
+# dwarven oil, and nothing made either. Patrick, 26 Oct 2026, A on his report
+# page (#3132): a Hunter grinds bone meal from bones at the grain mill, and a
+# Smith draws dwarven oil from dwarven scrap at the smelter.
+#
+# The bones are the sabre cat's teeth. Measured in game/data/hunts.json on
+# 7 Dec 2026: the bone parts a hunt gives are Sabre Cat Tooth (14 bodies,
+# novice, advanced and expert), Horker Tusk (5, advanced), Bear Claws (15,
+# expert and master), Mammoth Tusk (5, master) and Skull (only Karhu, who is
+# not in the world). The tooth is the one a novice takes and every rank keeps
+# taking, so one tooth grinds into BONE_MEAL_MADE. The row is the Hunter's
+# class work and not a profession's: records/recipe-owners.json names it under
+# "class", and the craft gate asks the class (the-benches.ts craftAnswer).
+#
+# The scrap is Large Dwemer Plate Metal, the one scrap the smelter already
+# takes for a Dwarven Metal Ingot (DWARVEN_SCRAP_HIDDEN keeps the other five
+# off its menu), so the smelter asks for one kind of scrap and not two. The row
+# is the Smith's, named in records/recipe-owners.json as the ingot smelts are.
+# Nothing hands out the scrap yet (#8415), which Check-Makers.waiting.json says.
+# Form ids follow the five bow and staff blank recipes (#4644), 0x501B00D to
+# 0x501B011, which come after the horn.
+BONE_MEAL = 0x00034CDD            # Skyrim's Bone Meal (INGR)
+DWARVEN_OIL = 0x000F11C0          # Skyrim's Dwarven Oil (INGR)
+DWEMER_PLATE_LARGE = 0x000C8864   # Skyrim's Large Dwemer Plate Metal (MISC)
+GRAIN_MILL_KEYWORD = 0x0009C6DE   # isGrainMill, the BNAM of the flour recipe
+SMELTER_KEYWORD = 0x000A5CCE      # CraftingSmelter, the BNAM of every ingot smelt
+RECIPE_BONE_MEAL = 0x501B012
+RECIPE_DWARVEN_OIL = 0x501B013
+BONE_MEAL_MADE = 2
+
 # THE STATIONS.
 #
 # The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
@@ -2362,6 +2399,11 @@ def thornswood_records(clam, scrap):
         # Skyrim's own lockpick (#4646), THE LOCKPICK above.
         cobj(RECIPE_LOCKPICK, 'ThornswoodRecipeLockpick', [(IRON_INGOT, 1)], LOCKPICK, FORGE_KEYWORD,
              makes=LOCKPICKS_MADE),
+        # Bone meal and dwarven oil (#4675), BONE MEAL AND DWARVEN OIL above.
+        cobj(RECIPE_BONE_MEAL, 'ThornswoodRecipeBoneMeal', [(SABRE_CAT_TOOTH, 1)], BONE_MEAL,
+             GRAIN_MILL_KEYWORD, makes=BONE_MEAL_MADE),
+        cobj(RECIPE_DWARVEN_OIL, 'ThornswoodRecipeDwarvenOil', [(DWEMER_PLATE_LARGE, 1)], DWARVEN_OIL,
+             SMELTER_KEYWORD),
     ]
 
     def catch(fid, edid, name, produce):

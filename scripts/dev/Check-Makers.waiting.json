@@ -8,12 +8,6 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
-      "desc": "34cdd:Skyrim.esm",
-      "name": "bone meal",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
-    },
-    {
       "desc": "2e4e6:Skyrim.esm",
       "name": "common soul gem",
       "issue": "#4673",
@@ -24,12 +18,6 @@
       "name": "diamond",
       "issue": "#4674",
       "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "f11c0:Skyrim.esm",
-      "name": "Dwarven Oil",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
     },
     {
       "desc": "6851f:Skyrim.esm",
@@ -60,6 +48,12 @@
       "name": "greater soul gem",
       "issue": "#4673",
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
+    },
+    {
+      "desc": "c8864:Skyrim.esm",
+      "name": "Large Dwemer Plate Metal",
+      "issue": "#8415",
+      "why": "the Smith draws dwarven oil from it at the smelter (#4675), and nothing hands out any Dwemer scrap yet."
     },
     {
       "desc": "2e4e4:Skyrim.esm",

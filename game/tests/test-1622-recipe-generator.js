@@ -153,11 +153,13 @@ const NAMED = JSON.parse(read("records/recipe-owners.json"));
 const OWNER = NAMED.owner || {};
 const RANK = NAMED.rank || {};
 // Every smelt row a half owns, and the tanning rows that make leather, that
-// the cut file did not cut.
+// the cut file did not cut. Not the dwarven oil the Smith draws at the smelter
+// (#4675): it is stock off scrap and not an ingot, and test-4675-bone-meal-oil.js
+// holds it.
 const keptHere = Object.keys(recipes.recipes).filter(function (k) {
   const r = recipes.recipes[k];
   if (r.book === "cut") { return false; }
-  if (r.benchName === "CraftingSmelter") { return true; }
+  if (r.benchName === "CraftingSmelter") { return r.editorId !== "ThornswoodRecipeDwarvenOil"; }
   return r.benchName === "CraftingTanningRack" && (r.name === "Leather" || r.name === "Leather Strips");
 });
 yes("recipes.json keeps 13 of them: one smelt row per ingot and two leather rows (" + keptHere.length + ")", keptHere.length === 13);
