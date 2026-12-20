@@ -6,6 +6,8 @@ coverage for every class and profession, and Master work for every half and
 magic school. [Six trades in each hold](merchant-expansion.md) records that
 contract and the implementation order. The tables below describe the older
 authored work; they are no longer a restriction against adding quests.
+
+Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Admins can set each kill reward for new takers or current takers through Staff Rules, Quests. New payments are minted when work is verified, within the existing shared account allowance for expanded work.
 The expanded roster and quest catalogue are not released yet.
 
 Quests this server runs. Papyrus quests do not run, so a vanilla

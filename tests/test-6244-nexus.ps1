@@ -23,6 +23,10 @@
        answered and ignored, and the sign in goes on to the real one; a
        refusal from Nexus stops it, saying what Nexus said; a launcher with no
        client id says it is not registered, without opening anything;
+    K  only the Nexus review build takes a personal API key: Nexus's
+       validate.json says whose it is and whether it is Premium, it is kept
+       sealed, and downloads ask for the link with it as the apikey header;
+       the launcher everybody runs refuses one and reads a kept one as nobody;
     T  a token that ends within a minute is renewed with the refresh token
        and kept; one Nexus will not renew asks for a sign in again; sign out
        forgets it;
@@ -88,6 +92,10 @@ public class TsNexusStandIn
     public long ExpiresIn = 21600;
     public bool Premium = true;
     public string RefuseToken = "";
+    // A personal API key the stand-in takes (the review build), and the
+    // apikey header of every request, in order.
+    public string ApiKey = "";
+    public readonly List<string> Keys = new List<string>();
     public int Issued;
     public readonly Dictionary<string, byte[]> Files = new Dictionary<string, byte[]>();
     // GitHub's API, for the whole install: each path answers with its bytes.
@@ -95,7 +103,8 @@ public class TsNexusStandIn
     public readonly List<string> Seen = new List<string>();
 
     public string[] Asked() { lock (Seen) return Seen.ToArray(); }
-    public void Clear() { lock (Seen) Seen.Clear(); }
+    public void Clear() { lock (Seen) { Seen.Clear(); Keys.Clear(); } }
+    public string[] KeysSent() { lock (Seen) return Keys.ToArray(); }
 
     public void Start()
     {
@@ -141,6 +150,14 @@ public class TsNexusStandIn
         string body = new StreamReader(c.Request.InputStream).ReadToEnd();
         lock (Seen) Seen.Add(c.Request.HttpMethod + " " + path + " name=" + c.Request.Headers["Application-Name"] + " version=" + c.Request.Headers["Application-Version"] + (body.Length > 0 ? " " + body : ""));
         string bearer = c.Request.Headers["Authorization"] ?? "";
+        string apikey = c.Request.Headers["apikey"] ?? "";
+        lock (Seen) Keys.Add(apikey);
+        bool byKey = ApiKey.Length > 0 && apikey == ApiKey;
+        if (path == "/v1/users/validate.json")
+        {
+            if (!byKey) { Json(c, 401, "{\"message\":\"Please provide a valid API Key\"}"); return; }
+            Json(c, 200, "{\"user_id\":8,\"key\":\"" + ApiKey + "\",\"name\":\"Bea\",\"is_premium?\":" + (Premium ? "true" : "false") + ",\"is_supporter?\":false,\"email\":\"bea@example.invalid\",\"profile_url\":\"\",\"is_supporter\":false,\"is_premium\":" + (Premium ? "true" : "false") + "}"); return;
+        }
         if (path == "/oauth/token" && c.Request.HttpMethod == "POST")
         {
             var f = new Dictionary<string, string>();
@@ -174,7 +191,7 @@ public class TsNexusStandIn
             if (Files.TryGetValue(path.Substring(5), out b)) { Send(c, 200, "application/octet-stream", b); return; }
             Json(c, 404, "{\"message\":\"No such file.\"}"); return;
         }
-        if (bearer != "Bearer " + Access) { Json(c, 401, "{\"message\":\"Token is not valid.\"}"); return; }
+        if (!byKey && bearer != "Bearer " + Access) { Json(c, 401, "{\"message\":\"Token is not valid.\"}"); return; }
         if (path == "/oauth/userinfo") { Json(c, 200, "{\"sub\":\"7\",\"name\":\"Ada\",\"membership_roles\":[\"member\"" + (Premium ? ",\"premium\"" : "") + "]}"); return; }
         if (path.StartsWith("/v1/games/skyrimspecialedition/mods/") && path.EndsWith("/download_link.json"))
         {
@@ -342,6 +359,47 @@ try {
     $srv.Premium = $false; [void](Sign-In); $srv.Clear()
     $why = Stop-Of { Down }
     Yes 'D6 a free account is told to use Manual Download, without asking Nexus' ($why.Contains('Premium account only') -and $srv.Asked().Count -eq 0) $why
+
+    # ------------------------------------------------------------------ K ----
+    # The Nexus review build's personal API key (Nexus.cs, THE NEXUS REVIEW
+    # BUILD): only that build takes one, Nexus says whose it is, and every
+    # API call sends it as the apikey header.
+    $useKey = $N.GetMethod('UseKey', $flags)
+    $review = $N.GetField('ReviewBuild', $flags)
+    function Use-Key([string]$k) { return $useKey.Invoke($null, [object[]]@($k)) }
+    Yes 'K0 a build without -p:NexusReview=true is not the review build' ($review.GetValue($null) -eq $false)
+    [void]$N.GetMethod('SignOut', $flags).Invoke($null, @())
+    $srv.Premium = $true; $srv.ApiKey = 'key-for-review-123'; $srv.Clear()
+    $review.SetValue($null, $false)
+    $why = Stop-Of { Use-Key 'key-for-review-123' }
+    Yes 'K1 the launcher everybody runs takes no API key, and asks Nexus nothing' ($why.Contains('only by the build made for Nexus Mods'' review') -and $srv.Asked().Count -eq 0 -and -not (Test-Path -LiteralPath $kept)) $why
+    $review.SetValue($null, $true)
+    $why = Stop-Of { Use-Key 'key with space' }
+    Yes 'K2 the review build refuses what is not one line of key, without asking Nexus' ($why.Contains('not a Nexus API key') -and $srv.Asked().Count -eq 0) $why
+    $why = Stop-Of { Use-Key 'not-the-key' }
+    Yes 'K3 a key Nexus refuses stops, saying what Nexus said, and nothing is kept' ($why.Contains('Nexus did not take that API key') -and $why.Contains('Please provide a valid API Key') -and -not (Test-Path -LiteralPath $kept)) $why
+    $srv.Clear()
+    $acct = Use-Key ' key-for-review-123 '
+    $text = [IO.File]::ReadAllText($kept)
+    Yes 'K4 the review build asks validate.json with the key as the apikey header, and says whose it is and that it is Premium' (
+        $acct.Name -eq 'Bea' -and $acct.Premium -and @($srv.Asked() | Where-Object { $_.StartsWith('GET /v1/users/validate.json') }).Count -eq 1 -and
+        @($srv.KeysSent()) -contains 'key-for-review-123') ($srv.Asked() -join ' | ')
+    Yes 'K5 the key is kept sealed, and read back' ($text.StartsWith('sealed:') -and $text.Contains('"key":"key-for-review-123"') -and -not $text.Contains('"access"') -and $who.GetValue($null).Name -eq 'Bea')
+    $why = Stop-Of { $tokenM.Invoke($null, @()) }
+    Yes 'K6 a key is not taken for a token' ($why.Contains('personal API key, which has no token')) $why
+    $srv.Clear(); $srv.Files['4000'] = $fileB
+    $why = Stop-Of { Down }
+    Yes 'K7 a Premium key''s download asks for the link with the apikey header, and the file arrives' (
+        $why -eq '' -and (Test-Path -LiteralPath $mine) -and @($srv.Asked() | Where-Object { $_.StartsWith('GET /v1/games/skyrimspecialedition/mods/400/files/4000/download_link.json') }).Count -eq 1 -and
+        @($srv.KeysSent())[0] -eq 'key-for-review-123') ($why + ' | ' + ($srv.Asked() -join ' | '))
+    Remove-Item -LiteralPath $mine
+    $named = @($srv.Asked() | Where-Object { -not $_.Contains("name=Thornswood version=$version") })
+    Yes 'K8 every request with a key names the launcher and its version' ($srv.Asked().Count -ge 2 -and $named.Count -eq 0) ($named -join ' | ')
+    $review.SetValue($null, $false)
+    Yes 'K9 a kept key reads as nobody signed in in any other build' ($null -eq $who.GetValue($null))
+    # Back to how D6 left it: a free account signed in in the browser.
+    [void]$N.GetMethod('SignOut', $flags).Invoke($null, @())
+    $srv.ApiKey = ''; $srv.Premium = $false; [void](Sign-In); $srv.Clear()
 
     # ------------------------------------------------------------------ R ----
     # The whole install, ModlistSetup.Run: 7-Zip and Mod Organizer 2 from

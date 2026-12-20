@@ -65,7 +65,7 @@ function Stop([string]$why) {
 # and the names the site keeps (SLOG_NAMES there). A set is a file from
 # outside, so a name that is not one of these is never made into a path.
 $KeyRule = '^[A-Za-z0-9-]{8,64}$'
-$Names = @('launcher.log', 'crash.log', 'thornswood-front.log', 'thornswood-voice.log',
+$Names = @('launcher.log', 'crash.log', 'thornswood-outfit.log', 'thornswood-front.log', 'thornswood-voice.log',
     'thornswood-emotes.log', 'thornswood-input.log', 'thornswood-loadorder.txt',
     'thornswood-plugins-light.txt', 'thornswood-load.log', 'skyrim-platform.log')
 

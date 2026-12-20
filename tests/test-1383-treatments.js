@@ -783,6 +783,7 @@ yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H
       const FRIEND_NAME = 'Y', TRADE_NAME = 'H', MUTE_NAME = 'B', PARTY_NAME = 'P';
       const CONTRACT_NAME = 'K', TREAT_NAME = 'X';
       const escapeHtml = (value) => value;
+      const lookActionShown = ()=>true, lookKey = id=>id==='Treat'?'X':id;
       const deliverName = () => 'E';
       const busyMenuOpenNow = () => false;
       const say = () => {};
@@ -809,15 +810,15 @@ yes('the inventory line is up only while there is something to tend, and its key
     /function treatSelfPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?if \(!hurtCare\(\)\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/treat'\)/.test(front));
 {
   const keys = front.indexOf('if (e.code === LOCK_KEY && lockPress()) { return; }');
-  const treat = front.indexOf('if (e.code === TREAT_KEY && treatPress()) { return; }');
+  const treat = front.indexOf("if (lookMatches('Treat',e) && treatPress()) return true;");
   const self = front.indexOf('if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }');
   const social = front.indexOf('if (e.code === FRIEND_KEY || e.code === TRADE_KEY || e.code === MUTE_KEY ||');
   yes('the lock key asks its door first; both treat keys are asked before the social keys refuse a key over the inventory',
-      keys > 0 && treat > keys && self > treat && social > self);
+      treat > 0 && keys > treat && self > keys && social > self);
 }
 yes('the server tells the look prompt t for somebody with a wound to tend',
     /if \(them\.care\) \{ w\[them\.id\.toString\(16\)\]\.t = 1; \}/.test(src) &&
-    /care = !!\(g\.__thornswoodHurt && g\.__thornswoodHurt\.careOf && g\.__thornswoodHurt\.careOf\(id\)\)/.test(src));
+    /g\.__thornswoodHurt\.lookOf\(id\)[\s\S]{0,80}care = !!look\.care;/.test(src));
 {
   const wordsLine = /^const WORDS = (\[[\s\S]*?\]);$/m.exec(src);
   const playerLine = /^const PLAYER_WORDS = (\[[\s\S]*?\]);$/m.exec(src);
@@ -836,8 +837,8 @@ yes('the server tells the look prompt t for somebody with a wound to tend',
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
   const ini = read('launcher', 'Thornswood.ini');
   yes('Settings in the game and the shipped ini say what X and H do for wounds',
-      /\{ ini: 'LockKey', def: 45,[^}]*Looking at somebody with a wound to tend, opens the panel that tends it\.' \}/.test(settingsPage) &&
-      /\{ ini: 'TradeWithKey', def: 35,[^}]*In your inventory, while you have a wound to tend, the same key opens the panel that tends it\.' \}/.test(settingsPage) &&
+      /\['Treat','Tend their wounds',45\]/.test(settingsPage) &&
+      /\{ ini: 'TradeWithKey', def: 35,[^}]*In your inventory, opens treatment for your own wounds\./.test(settingsPage) &&
       /wound to tend[\s\S]{0,120}\nTradeWithKey = 35/.test(ini) && /wound to tend[\s\S]{0,140}\nLockKey = 45/.test(ini));
 }
 yes('the injury page no longer lists the treatments or the blows as not in',

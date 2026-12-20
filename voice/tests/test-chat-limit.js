@@ -386,7 +386,7 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
   yes('a completed socket write is accepted',
       accepted.status === 200 && (await accepted.json()).result === 'accepted');
   const gameSource = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8');
-  const targetedHelper = /^function sayTargeted\(actorId, text\) \{[\s\S]*?^\}/m.exec(gameSource);
+  const targetedHelper = /^function sayTargeted\(actorId, text, notice\) \{[\s\S]*?^\}/m.exec(gameSource);
   const fakeGame = { get: (actorId, field) => field === 'profileId' ? actorId : 0 };
   const makeSender = new Function('mp', 'voicePort', 'require',
     targetedHelper[0] + '\nreturn sayTargeted;');
@@ -397,6 +397,36 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
       await gameSender(11, 'receipt fixture write failure') === 'send_failed');
   yes('the game receives successful handoff from the relay',
       await gameSender(12, 'game fixture received') === 'accepted');
+
+  // A notice with its place in the caller's record (#8797): asked again after
+  // a lost reply, one the relay already wrote is accepted and not written twice.
+  const result = async (body) => {
+    const r = await privateNotice(endpoint, body);
+    return r.status === 200 ? (await r.json()).result : r.status;
+  };
+  const three = { stream: 'cart fixture', seq: 3 };
+  yes('a notice is written and accepted', await result({ profileId: 12, text: 'notice fixture three', notice: three }) === 'accepted');
+  yes('  asked again, as after a lost reply, it is accepted', await result({ profileId: 12, text: 'notice fixture three', notice: three }) === 'accepted');
+  yes('  and an older one of the same stream is accepted too', await result({ profileId: 12, text: 'notice fixture two', notice: { stream: 'cart fixture', seq: 2 } }) === 'accepted');
+  yes('a newer notice of the stream is written', await result({ profileId: 12, text: 'notice fixture four', notice: { stream: 'cart fixture', seq: 4 } }) === 'accepted');
+  const both = await Promise.all([0, 1].map(() => result({ profileId: 12, text: 'notice fixture five', notice: { stream: 'cart fixture', seq: 5 } })));
+  yes('the same notice asked twice at once is written once and both are accepted', both.join() === 'accepted,accepted');
+  yes('the game sends a notice with its place, and one already written is accepted',
+      await gameSender(12, 'notice fixture four from the game', { stream: 'cart fixture', seq: 4 }) === 'accepted');
+  const failing = { stream: 'cart fixture', seq: 1 };
+  yes('a notice whose write failed is not taken as written',
+      await result({ profileId: 11, text: 'receipt fixture write failure, notice', notice: failing }) === 'send_failed' &&
+      await result({ profileId: 11, text: 'receipt fixture write failure, notice', notice: failing }) === 'send_failed');
+  yes('a notice with nobody to take it says so', await result({ profileId: 99, text: 'notice fixture offline', notice: three }) === 'no_matching_connection');
+  yes('a notice must be a stream and a whole seq',
+      await result({ profileId: 12, text: 'notice fixture bad', notice: { stream: '', seq: 1 } }) === 400 &&
+      await result({ profileId: 12, text: 'notice fixture bad', notice: { stream: 'cart fixture', seq: -1 } }) === 400 &&
+      await result({ profileId: 12, text: 'notice fixture bad', notice: { stream: 'cart fixture', seq: 1.5 } }) === 400 &&
+      await result({ profileId: 12, text: 'notice fixture bad', notice: 'cart fixture' }) === 400);
+  let toldFile = null;
+  try { toldFile = JSON.parse(fs.readFileSync(path.join(CHAT_DIR, 'notices-told.json'), 'utf8')); } catch (e) { }
+  yes('the newest written notice of each stream is kept in the chat folder',
+      !!toldFile && JSON.stringify(toldFile) === JSON.stringify({ 12: { 'cart fixture': 5 } }));
   const mockRelay = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => {
@@ -419,7 +449,7 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
   const forLoud = targetedMessages(loud);
   const forQuiet = targetedMessages(quiet);
   yes('targeted messages go only to the matching profile (' + JSON.stringify({ forLoud, forQuiet }) + ')',
-      forLoud.length === 0 && forQuiet.join() === 'receipt fixture accepted,game fixture received');
+      forLoud.length === 0 && forQuiet.join() === 'receipt fixture accepted,game fixture received,notice fixture three,notice fixture four,notice fixture five');
 
   // Once the service has answered both closes, not 200 ms after them.
   await shut(loud);
@@ -439,6 +469,14 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
       await gameSender(11, 'game fixture relay unavailable') === 'unconfirmed');
   yes('the service log says who was slowed, once each time (' + (log.match(/slowed peer/g) || []).length + ')',
       (log.match(/slowed peer/g) || []).length === 2);
+
+  // A restart between the write and the caller's next pass (#8797): the
+  // service started again on the same chat folder still knows it wrote it.
+  await ready();
+  yes('after a restart, a notice written before it is accepted and not written again',
+      await gameSender(12, 'notice fixture five after restart', { stream: 'cart fixture', seq: 5 }) === 'accepted');
+  srv.kill();
+  await srvClosed;
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

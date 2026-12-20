@@ -418,6 +418,25 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods, read from its state.v2
+        /// (VortexProfileState.Nexus, #8936): Unknown when there is no state
+        /// to read or it did not read. open and version as there.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open, out string version)
+        {
+            open = false; version = "";
+            try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
+            // What the reader throws: a file it could not open or read, or
+            // bytes that are not the LevelDB it expects.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false; version = "";
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
+        }
+
+        /// <summary>
         /// The command Windows runs for an nxm link, from the classes the
         /// signed-in account sees (HKEY_CLASSES_ROOT, which is the account's
         /// own over the machine's). Empty when nothing handles them.
@@ -771,7 +790,10 @@ namespace Thornswood
                 {
                     string n = raw.Trim();
                     if (n.Length == 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (wanted.Contains(n) || l.Contains(n)) continue;
+                    // A paid one is stray even when a list names it: only the
+                    // four free ones are allowed (LoadOrder.FreeCreation).
+                    bool paid = LoadOrder.IsCreation(n) && !LoadOrder.IsFreeCreation(n);
+                    if ((wanted.Contains(n) && !paid) || l.Contains(n)) continue;
                     if (!File.Exists(Path.Combine(data, n))) continue;
                     if (TakesNoPlace(n) && (!lightCounts || theirs.Contains(n))) continue;
                     l.Add(n);

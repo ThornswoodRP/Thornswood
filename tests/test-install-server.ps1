@@ -967,8 +967,12 @@ try {
     $failed = $script:fail
     Yes 'a root that cannot be moved aside is INSTALL REFUSED' (($out -contains 'INSTALL REFUSED') -and $script:lastCode -ne 0)
     # Tried once, saying the Windows error and what holds it (#2928): this
-    # harness, which has the file open.
-    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
+    # harness, which has the file open. The refusal names each process
+    # started in the 2 minutes before with its command line as it is, line
+    # breaks kept (#3214), and a harness beside this one can start one that
+    # holds one (Publish-Update's -Notes, test-2308), so the match crosses
+    # lines with (?s), as test-2928-stop-and-move's do since #4961.
+    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('(?s)could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
     Yes '  and the root is as it was, with no stage left' (((Tree $root) -eq $before) -and @(Beside '.stage-*').Count -eq 0)
     Yes '  and the old server was started again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
@@ -1063,13 +1067,59 @@ try {
         Put (Join-Path $box 'Thornswood-Docs\server.js') '// the site'
         $deploys = Join-Path $box 'Thornswood-Deploys'
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
-        # The gamemode artifact this checkout makes, which Publish-Server
+        # The checkout the publishes below run from (#8879): this one's
+        # scripts, records and gamemode, committed in a scratch repository,
+        # with the content build laid over this checkout laid over it as the
+        # dev build of that commit's own inputs, the way
+        # test-459-publish-dist.ps1 lays one. Publish-Server takes only a
+        # build of its commit's inputs, and the gate lays the newest build the
+        # box kept, which is of older inputs whenever a change to them has
+        # not been built yet. Run from this checkout then, the publish went
+        # to GitHub's Releases for a build of these inputs, which a harness
+        # has no token for and the install it tests does not need.
+        $pubRepo = Join-Path $work 'checkout'
+        $laidHere = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            $at = Get-ThornswoodLaidBuildFile $Here
+            if (-not (Test-Path -LiteralPath $at -PathType Leaf)) { throw "no content build is laid over $Here (there is no temp\content-laid.json); pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays the newest the box kept" }
+            , [string[]]@(([IO.File]::ReadAllText($at) | ConvertFrom-Json -AsHashtable).files.Keys)
+        }
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
+        foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
+        foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        $laidThere = [ordered]@{}
+        foreach ($n in $laidHere) {
+            $from = Join-Path $Here $n
+            if (-not (Test-Path -LiteralPath $from -PathType Leaf)) { throw "the content build laid over $Here names $n, which is not there; pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays it again" }
+            $to = Join-Path $pubRepo $n
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+            Copy-Item -LiteralPath $from -Destination $to -Force
+            $laidThere[$n] = (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $null = & git -C $pubRepo init -q 2>&1
+            $null = & git -C $pubRepo -c core.autocrlf=false add -A 2>&1
+            $null = & git -C $pubRepo -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -q -m 'the publishes'' checkout' 2>&1
+            $committed = ($LASTEXITCODE -eq 0)
+        } finally { $ErrorActionPreference = $eap }
+        if (-not $committed) { throw "the publishes' checkout at $pubRepo could not be committed" }
+        $pubLaid = & {
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            $head = (& git -C $pubRepo rev-parse HEAD) -join ''
+            $key = (Get-ThornswoodContentKey -Repo $pubRepo -Commit $head -Server dev -Paths (Get-ThornswoodContentPaths -Repo $pubRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths).Key
+            Save-ThornswoodLaidBuild -Repo $pubRepo -Server dev -Key $key -Commit $head -From 'the harness' -Files $laidThere
+            Get-ThornswoodLaidBuild -Repo $pubRepo -Server dev
+        }
+        Yes ('the publishes run from a committed copy of this checkout, the content build laid over it as its own ({0} files, #8879)' -f $laidThere.Count) (
+            $laidThere.Count -gt 0 -and $pubLaid.Files.Count -eq $laidThere.Count -and -not @(& git -C $pubRepo ls-files -- game/gamemode-tables).Count)
+        $publish = [IO.Path]::GetFullPath((Join-Path $pubRepo 'scripts\release\Publish-Server.ps1'))
+        # The gamemode artifact that checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
         $art = & {
-            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
-            . (Join-Path $Here 'scripts/deploy/Artifact.ps1')
-            $null = Use-ThornswoodContentBuild -Repo $Here -Server dev
-            New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $pubRepo 'scripts/deploy/Artifact.ps1')
+            New-ThornswoodArtifact -Component gamemode -RepoDir $pubRepo -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
         }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm

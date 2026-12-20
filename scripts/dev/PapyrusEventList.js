@@ -15,9 +15,12 @@
 //   that one machine, and nobody else sees what it does.
 //
 //   THE SERVER. The server's own Papyrus machine is sent the names every
-//   SendPapyrusEvent call in skymp5-server\cpp spells out, but it attaches a
-//   script only to a placed reference, from that reference's record and its
-//   base record, and only when its script storage has the script:
+//   SendPapyrusEvent call in skymp5-server\cpp spells out. It attaches a
+//   script to a placed reference, from that reference's record and its base
+//   record, and since fork #282 (issues #8191, #8192) to a quest, its aliases
+//   and a magic effect on an actor, each sent the events its own code names
+//   and an alias or effect also the events of what it is on. It attaches a
+//   script only when its script storage has it:
 //   ScriptStorageFactory.cpp builds that storage from the built in scripts
 //   (skymp5-server\standard_scripts, compiled into the binary), the data\scripts
 //   folder (the fork's skymp5-scripts\pex, which the server build copies there)
@@ -59,6 +62,9 @@ const FILES = {
   serverCmake: 'skymp5-server/CMakeLists.txt',
   refr: 'skymp5-server/cpp/server_guest_lib/MpObjectReference.cpp',
   worldState: 'skymp5-server/cpp/server_guest_lib/WorldState.h',
+  worldStateCpp: 'skymp5-server/cpp/server_guest_lib/WorldState.cpp',
+  quests: 'skymp5-server/cpp/server_guest_lib/Quests.cpp',
+  effects: 'skymp5-server/cpp/server_guest_lib/MagicEffectScripts.cpp',
 };
 const STANDARD_DIR = 'skymp5-server/standard_scripts';
 const DATA_PEX_DIR = 'skymp5-scripts/pex';
@@ -67,7 +73,7 @@ const SERVER_CPP = 'skymp5-server/cpp';
 const SEARCHES = [
   ['blockPapyrusEvents(false)', 'skymp5-client/src'],
   ['SendPapyrusEvent', SERVER_CPP],
-  ['GetPapyrusVm().AddObject', SERVER_CPP],
+  ['AddObject(', SERVER_CPP],
   ['disableVanillaScriptsInExterior', 'skymp5-server'],
 ];
 
@@ -400,10 +406,37 @@ function readServer(src) {
   if (!/for\s*\(\s*auto\s+record\s*:\s*\{\s*base\.rec\s*,\s*refr\.rec\s*\}\s*\)/.test(init)) {
     throw new Error(FILES.refr + ': InitScripts no longer reads a reference\'s own record and its base record');
   }
-  const attachers = src.grepFiles('GetPapyrusVm().AddObject', SERVER_CPP);
-  if (attachers.length !== 1 || attachers[0] !== FILES.refr) {
-    throw new Error('scripts are attached somewhere other than InitScripts: ' + attachers.join(', '));
+  // Every place that hands the machine an object to attach scripts to, and
+  // what each one attaches them to. A placed reference (InitScripts), and
+  // since fork #282 (issues #8191 and #8192) a quest and its aliases
+  // (Quests.cpp) and a magic effect on an actor (MagicEffectScripts.cpp).
+  // Any other place is a shape this does not know.
+  const ATTACHERS = {};
+  ATTACHERS[FILES.refr] = { kinds: ['references'], functions: ['void MpObjectReference::InitScripts()'] };
+  ATTACHERS[FILES.quests] = {
+    kinds: ['aliases', 'quests'],
+    functions: ['void QuestGameObject::AttachQuestScripts()',
+                'void QuestGameObject::AttachAliasScripts('],
+  };
+  ATTACHERS[FILES.effects] = {
+    kinds: ['magicEffects'],
+    functions: ['void MagicEffectScripts::OnEffectApplied('],
+  };
+  const attachers = src.grepFiles('AddObject(', SERVER_CPP).filter(function (f) { return /\.cpp$/.test(f); });
+  const unknown = attachers.filter(function (f) { return !has(ATTACHERS, f); });
+  if (unknown.length || attachers.indexOf(FILES.refr) < 0) {
+    throw new Error('scripts are attached somewhere this does not know: ' + attachers.join(', '));
   }
+  const attachesTo = [];
+  let attachCode = init;
+  attachers.sort().forEach(function (file) {
+    ATTACHERS[file].kinds.forEach(function (k) { attachesTo.push(k); });
+    if (file === FILES.refr) { return; }
+    const code = stripComments(src.show(file));
+    ATTACHERS[file].functions.forEach(function (sig) {
+      attachCode += '\n' + functionBody(code, sig, file);
+    });
+  });
   const drops = [];
   const dn = /stricmp\(\s*val\.data\(\)\s*,\s*"([^"]+)"\s*\)/g;
   while ((m = dn.exec(init)) !== null) { drops.push(m[1]); }
@@ -430,14 +463,46 @@ function readServer(src) {
     };
   }
 
+  // What each script object other than a reference is sent. Quests and their
+  // aliases get the events Quests.cpp sends them by name (OnInit, OnUpdate),
+  // a magic effect the ones MagicEffectScripts.cpp sends (OnEffectStart,
+  // OnEffectFinish, OnUpdate). WorldState::SendPapyrusEvent passes a
+  // reference's events on to the aliases that hold it and an actor's to the
+  // effects on it, all but the names it keeps back.
+  const objectSends = {};
+  const OWN_SENDERS = { quests: FILES.quests, aliases: FILES.quests, magicEffects: FILES.effects };
+  sortedUnique(attachesTo).forEach(function (kind) {
+    if (!has(OWN_SENDERS, kind)) { return; }
+    const code = stripComments(src.show(OWN_SENDERS[kind]));
+    const names = [];
+    const re = /SendEvent\([^;]*?"(On[A-Za-z]+)"/g;
+    let n;
+    while ((n = re.exec(code)) !== null) { names.push(n[1]); }
+    if (!names.length) { throw new Error(OWN_SENDERS[kind] + ': no event sent by name to ' + kind); }
+    objectSends[kind] = sortedUnique(names);
+  });
+  const forwards = { to: [], except: [] };
+  let forwardCode = '';
+  if (Object.keys(objectSends).length) {
+    const wsCpp = stripComments(src.show(FILES.worldStateCpp));
+    forwardCode = functionBody(wsCpp, 'void WorldState::SendPapyrusEvent(', FILES.worldStateCpp);
+    if (/AliasesHolding\(/.test(forwardCode)) { forwards.to.push('aliases'); }
+    if (/EffectsOn\(/.test(forwardCode)) { forwards.to.push('magicEffects'); }
+    const kept = /stricmp\(\s*eventName\s*,\s*"([A-Za-z]+)"\s*\)/g;
+    while ((m = kept.exec(forwardCode)) !== null) { forwards.except.push(m[1]); }
+    forwards.except = sortedUnique(forwards.except);
+  }
+
   return {
     sends: sortedUnique(sends),
-    attachesTo: 'references',
+    attachesTo: sortedUnique(attachesTo),
+    objectSends: objectSends,
+    forwards: forwards,
     dropsByName: sortedUnique(drops),
     exterior: exterior,
     loads: { builtIn: builtIn, dataScripts: dataScripts, foldersSetting: foldersSetting },
     storageFingerprint: fingerprint(storage),
-    attachFingerprint: fingerprint(init),
+    attachFingerprint: fingerprint(attachCode + '\n' + forwardCode),
   };
 }
 
@@ -496,7 +561,8 @@ function forkPart(rec) {
       blockerFingerprint: c.blockerFingerprint, serviceFingerprint: c.serviceFingerprint,
     },
     server: {
-      sends: s.sends, attachesTo: s.attachesTo, dropsByName: s.dropsByName, exterior: s.exterior,
+      sends: s.sends, attachesTo: s.attachesTo, objectSends: s.objectSends, forwards: s.forwards,
+      dropsByName: s.dropsByName, exterior: s.exterior,
       loads: {
         builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts,
         foldersSetting: (s.loads || {}).foldersSetting,
@@ -538,8 +604,10 @@ const NOTE = 'The fork\'s Papyrus event list, both halves, read out of the fork\
   'scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. ' +
   'client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each ' +
   'person\'s machine, where a script that runs is seen by that one machine only. server: the event names ' +
-  'the server\'s own Papyrus machine is sent, and which scripts it can load and attach (only to placed ' +
-  'references). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
+  'the server\'s own Papyrus machine is sent, and which scripts it can load and what it attaches them to ' +
+  '(attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; ' +
+  'objectSends: the events each of those is sent by name; forwards: the kinds a reference\'s or an actor\'s ' +
+  'events are passed on to, all but the names in except). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
   'loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork\'s: they are ' +
   'the "archives" and "scriptFolders" settings Thornswood writes. exterior.on false with nothing else: the ' +
   'fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. ' +

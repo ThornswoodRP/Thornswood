@@ -82,9 +82,7 @@ const KNOWN = {
   '.pf .lab': '--panel', '.person .chev': '--panel', '.keptBy': '--panel', '.prov b': '--panel',
   '.logf .sz': '--panel', '.logf .chev': '--panel', '.crumb': '--ink',
   'input[type=search]::placeholder,input[type=text]::placeholder': '--panel',
-  '.sechead .count': '--ink', '.empty-note': '--raised', 'table.board th .x': '--raised',
-  'table.board tr.done .cell': '--panel', '.issues .ihead': '--panel', '.issues .i .d': '--panel',
-  'td.rowacts button': '--panel', 'tr.adder input::placeholder': '--panel', 'tr.adder .plus': '--panel',
+  '.issues .ihead': '--panel', '.issues .i .d': '--panel',
   'table.board td[data-label]::before': '--panel', '.res .when': '--panel', '.form label': '--panel',
   '.entry .when': '--panel', '.entry details ul': '--panel', '.note .m': '--panel',
 };
