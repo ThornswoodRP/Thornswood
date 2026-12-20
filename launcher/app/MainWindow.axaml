@@ -942,8 +942,6 @@
                   <!-- Kept hidden; Shell still looks it up. -->
                   <TextBlock x:Name="TxtReadyNote" IsVisible="False"/>
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,10,0,0">
-                    <!-- Shown while Steam is not running (#3204). -->
-                    <Button x:Name="BtnOpenSteam" Theme="{StaticResource Ghost}" Content="Open Steam" Padding="10,5" IsVisible="False"/>
                     <Button x:Name="BtnCheckDiagnostics" Theme="{StaticResource Ghost}" Content="Open Diagnostics" Padding="10,5" IsVisible="False"/>
                   </StackPanel>
                 </StackPanel>
@@ -1133,7 +1131,7 @@
                     <StackPanel Grid.Column="1">
                       <TextBlock Text="Scan and Fix" Theme="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
                       <TextBlock x:Name="TxtVerifyTitle" Theme="{StaticResource H2}" Text="Not checked yet"/>
-                      <TextBlock x:Name="TxtVerifyNote" Theme="{StaticResource Small}" Margin="0,4,0,0"/>
+                      <StackPanel x:Name="VerifyRows" Margin="0,6,0,0" Spacing="5"/>
                       <Button x:Name="BtnVerifyMore" AutomationProperties.Name="Show remaining checks" Theme="{StaticResource Ghost}" Margin="0,6,0,0" HorizontalAlignment="Left" IsVisible="False" Padding="8,3"/>
                       <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
                         <Ellipse x:Name="DotIcon" Width="8" Height="8" Fill="{DynamicResource Faint}" VerticalAlignment="Center" Margin="0,0,7,0"/>

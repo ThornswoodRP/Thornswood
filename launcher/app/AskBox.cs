@@ -132,7 +132,8 @@ namespace Thornswood
         static async Task<int> Show(Ask.Box box)
         {
             if (host == null || layer == null) return -1;
-            if (!Dispatcher.UIThread.CheckAccess()) return -1;
+            if (!Dispatcher.UIThread.CheckAccess())
+                return await Dispatcher.UIThread.InvokeAsync(() => Show(box));
             if (!host.IsVisible) return -1;
             // Information arriving during a confirmation waits for that overlay.
             // A second confirmation is declined unless it carries a pending receipt.
@@ -143,7 +144,9 @@ namespace Thornswood
                 await overlayClosed.Task;
                 if (!ReferenceEquals(host, requestedHost) || !host.IsVisible) return box.Escape;
             }
-            // Minimised (the game is up, most often): Windows' own box shows\r\n            // on its own, where a box drawn in the window would not be seen.\r\n            if (host.WindowState == WindowState.Minimized) return -1;
+            // While the window is minimized during play, an overlay cannot
+            // appear without covering the game. Use the native fallback then.
+            if (host.WindowState == WindowState.Minimized) return -1;
 
             string head, body, more;
             Split(box, out head, out body, out more);

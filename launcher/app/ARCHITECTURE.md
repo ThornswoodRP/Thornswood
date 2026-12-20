@@ -116,11 +116,11 @@ has been drawn, and `StateChanged`. So:
   config save path. It does not replace a running audio worker. The choice
   applies after restarting the launcher.
 
-Message boxes are Windows' own, through Ask.cs (MessageBoxW): Avalonia has
-none, and every caller waits for the answer on its next line. They work
-before Avalonia has started, which the second copy check in Main and its
-"could not start" box need, and once the window has drawn they take it as
-their owner (`Ask.Owner`, row 24 below).
+Message boxes use the active launcher's or installer's themed overlay in
+`AskBox.cs`. `Ask.cs` awaits the response for confirmations, and dialog calls
+from worker threads marshal to the window's dispatcher. Windows' own
+message box is available while no visible overlay host exists, including
+startup failure and a minimized launcher during a game.
 
 ### The startup order
 

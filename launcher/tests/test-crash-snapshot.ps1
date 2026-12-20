@@ -181,6 +181,8 @@ try {
     $ask = [regex]::Match($shell, '(?s)static async void AskKeepSnapshot\(string snapshot, string keptIn\)\s*\{(.*?)\n        \}\r?\n')
     $askBody = $ask.Groups[1].Value
     $askCs = Read 'launcher\app\Ask.cs'
+    $askBoxCs = Read 'launcher\app\AskBox.cs'
+    Yes 'normal worker-thread messages are marshaled to the custom dialog on the UI thread' ($askBoxCs -match 'return await Dispatcher\.UIThread\.InvokeAsync\(\(\) => Show\(box\)\);' -and $askBoxCs -match 'if \(!host\.IsVisible\) return -1;' -and $askBoxCs -match 'if \(host\.WindowState == WindowState\.Minimized\) return -1;')
     Yes 'and asks about a saved snapshot back on the window''s thread, in a box over the launcher''s window' ($shell -match '(?s)Dispatcher\.UIThread\.Post\(new Action\(delegate\s*\{[^{}]*if \(snapshot != null\) AskKeepSnapshot\(snapshot, keptIn\);' -and $askBody -match 'bool r = await Ask\.YesNoAsync\(' -and $askCs -match 'int r = MessageBoxW\(Owner,' -and $askCs -match 'int got = await painted\(box\);' -and $askBody -match 'waitForOverlay: true' -and (Read 'launcher\app\AskBox.cs') -match '!box\.WaitForOverlay')
     Yes 'Apply remembers what it wrote at Play' ($src -match 'AppliedAtPlay = Wanted\(cfg\);')
     Yes 'asking: Yes keeps it and only then tidies older ones, No deletes it' ($ask.Success -and $askBody -match '(?s)if \(r\)\s*\{.*?int gone = CrashDump\.Tidy\(keptIn, out looked\);.*?return;' -and $askBody.IndexOf('File.Delete(snapshot);') -gt $askBody.IndexOf('CrashDump.Tidy(keptIn'))
