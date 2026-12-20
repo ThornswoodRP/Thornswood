@@ -549,7 +549,8 @@
     },
     destroy: function (id, instance, expected) {
       if (!id || !matches(id, instance, expected)) { return; }
-      if (typeof removeSpawned === 'function') { removeSpawned(id); } else { try { mp.destroyActor(id); } catch (e) { dlog('could not take away the dungeon enemy', Number(id).toString(16) + ':', e); } }
+      if (typeof removeSpawned === 'function') { return removeSpawned(id) !== false; }
+      try { mp.destroyActor(id); return true; } catch (e) { dlog('could not take away the dungeon enemy', Number(id).toString(16) + ':', e); return false; }
     }
   };
 
@@ -741,6 +742,7 @@
     this.runs.forEach(function (run) {
       Object.keys(run.slots).forEach(function (slotId) {
         var st = run.slots[slotId];
+        if(st.status==='suspended'&&st.actorId&&st.instance)return;
         if (st.status !== 'alive') { return; }
         var actor = st.actorId && st.instance ? sp.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId }) : undefined;
         if (actor && actor.dead) { st.status = 'defeated'; }
@@ -881,6 +883,11 @@
           var changed = false, healthChanged = false;
           Object.keys(run.slots).forEach(function (slotId) {
             var st = run.slots[slotId];
+            if(st.status==='suspended'&&st.actorId&&st.instance){
+              var pending={runId:run.id,slotId:slotId},existing=self.spawner.inspect(st.actorId,st.instance,pending);
+              if(existing&&self.spawner.destroy(st.actorId,st.instance,pending)===false)throw Error('Dungeon suspension could not finish');
+              delete st.actorId;delete st.instance;changed=true;
+            }
             if (st.status !== 'alive') { return; }
             var a = self.spawner.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId });
             if ((a && a.dead) || deaths.has(st.actorId + '|' + st.instance)) { st.status = 'defeated'; st.healthRatio = 0; changed = true; }
@@ -921,10 +928,12 @@
             continue;
           }
           if (occupants.length) {
+            if(run.staffFillUntil){delete run.staffFillUntil;this.save(run);}
             run.lastOccupiedAt = now;
             if (run.status === 'suspended') { run.status = 'active'; this.save(run); }
           }
           var active = new Set(activeBy.get(id) || []);
+          if(!occupants.length&&run.staffFillUntil>now)run.definition.segments.forEach(s=>active.add(s.id));
           var immediate = new Set(active);
           run.definition.segments.forEach(function (s) { if (immediate.has(s.id)) { s.neighbors.forEach(function (n) { active.add(n); }); } });
           active.forEach(function (sid) { self.lastActive.set(run.id + ':' + sid, now); });
@@ -1107,6 +1116,74 @@
       if (d.segments.some(function (s) {
         return s.cell === cell && pos && (s.interior !== false || dist2(s.center, pos) <= Math.pow(s.radius + d.activationDistance, 2));
       })) { throw new Error('The dungeon must be empty. Everybody leaves before it is turned on.'); }
+    });
+  }
+  function emptyForStaff(d) {
+    var actors=mp.get(0,'onlinePlayers');
+    if(!Array.isArray(actors))throw Error('Cannot confirm the dungeon is empty');
+    var occupied=actors.some(function(id){
+      var cell=cellOf(id),pos=posOf(id);
+      if(!cell||!pos)throw Error('Cannot confirm all character locations');
+      return d.segments.some(s=>s.cell===cell&&(s.interior!==false||dist2(s.center,pos)<=Math.pow(s.radius+d.activationDistance,2)));
+    });
+    if(occupied)throw Error('Everybody must leave the dungeon first');
+  }
+  function staffPopulationDestination(id){
+    var d=engine.definitions.get(id),s=d&&d.verified&&d.segments[0];
+    return s?{desc:s.cell,pos:s.center.slice(),rot:[0,0,0]}:null;
+  }
+  function staffPopulationRows(){
+    return Array.from(engine.definitions.values()).map(function(d){
+      var run=engine.runs.get(d.id),definition=run?run.definition:d;
+      var ready=d.enabled&&d.verified&&!store.error,active=run&&['active','suspended'].includes(run.status);
+      var alive=run?Object.values(run.slots).filter(s=>s.status==='alive').length:0;
+      var required=definition.slots.filter(s=>s.required);
+      return {id:d.id,name:d.name,kind:d.kind,revision:d.revision,runId:run?run.id:'',runRevision:run?run.revision:0,
+        cap:definition.maxAlive,backMin:d.cooldownMinSeconds,backMax:d.cooldownMaxSeconds,alive:alive,tier:definition.tier,
+        required:required.length,defeated:run?required.filter(s=>run.slots[s.id].status==='defeated').length:0,
+        status:run?run.status:d.enabled?'ready':'draft',cooldownEndsAt:run?run.cooldownEndsAt:0,
+        fill:ready&&(active||!run&&offeredTiers(d).length===1),clear:!!(ready&&active&&(alive||run.staffFillUntil>Date.now())),
+        canEdit:ready,canGo:!!(d.verified&&d.segments.length),filling:!!(active&&run.staffFillUntil>Date.now())};
+    });
+  }
+  function staffPopulationChange(pid,id,revision,runId,runRevision,action,values){
+    if(!isDungeonAdmin(pid))throw Error('Only an authorized admin may change dungeon population');
+    if(action==='save'){
+      if(!values||values.length!==3||!values.every(Number.isInteger))throw Error('Invalid dungeon population settings');
+      const d=saveSettings(pid,id,revision,['maxAlive='+values[0],'cooldownMinSeconds='+values[1],'cooldownMaxSeconds='+values[2]]);
+      return 'Dungeon population settings saved for its next run.';
+    }
+    return mutate(function(){
+      var d=definitionOf(id),run=engine.runs.get(id);
+      checkRevision(d,revision);
+      if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
+      if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
+      assertSources(run?run.definition:d);
+      emptyForStaff(run?run.definition:d);
+      if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
+      if(action==='fill'){
+        if(!run){if(offeredTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(d,Date.now());}
+        if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
+        var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
+        try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
+        return 'Population fill queued within the normal dungeon cap. It stops on player entry.';
+      }
+      if(action!=='clear'||!run)throw Error('No active dungeon population to suspend');
+      if(run.staffFillUntil){var oldFill=run.staffFillUntil;delete run.staffFillUntil;try{engine.save(run);}catch(e){run.staffFillUntil=oldFill;throw e;}}
+      var count=0;
+      Object.keys(run.slots).forEach(function(slotId){
+        var st=run.slots[slotId];if(st.status!=='alive'&&!(st.status==='suspended'&&st.actorId&&st.instance))return;
+        var identity={runId:run.id,slotId:slotId};var found=engine.spawner.inspect(st.actorId,st.instance,identity);
+        if(!found||found.dead){if(st.status==='suspended'){delete st.actorId;delete st.instance;engine.save(run);}return;} // leave actual deaths to the ordinary director
+        var before=clone(st);
+        st.status='suspended';st.healthRatio=found.healthRatio;
+        // Persist the suspension intent before destruction. An instance that
+        // survives an interrupted removal is reconciled by the next pass.
+        try{engine.save(run);}catch(e){Object.assign(st,before);throw e;}
+        if(engine.spawner.destroy(st.actorId,st.instance,identity)===false)throw Error('A suspended enemy could not be removed; refresh before retry');
+        delete st.actorId;delete st.instance;engine.save(run);count++;
+      });
+      return 'Suspended '+count+' dungeon enemies. Their defeat progress and rewards were preserved.';
     });
   }
   function where(actorId) {
@@ -1839,7 +1916,7 @@
       var run = engine.runs.get(def.id);
       return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
     },
-    selectEntryTier:selectEntryTier,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,

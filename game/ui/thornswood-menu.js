@@ -3120,6 +3120,22 @@
         (v.rows||[]).forEach(function(r){
           var item=el('div','card'),setting=r.setting;rows.appendChild(item);
           field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind+((r.species||[]).length?' · '+r.species.join(', '):''),(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
+          if(r.dungeon){
+            var dungeon=r.dungeon;
+            item.textContent='';field(dungeon.name+' / '+cap(dungeon.status),'Tier '+dungeon.tier+' / '+dungeon.alive+' of '+dungeon.cap+' alive / '+dungeon.defeated+' of '+dungeon.required+' hunt targets defeated',item);
+            if(dungeon.cooldownEndsAt)item.appendChild(el('div','desc','Returns '+new Date(dungeon.cooldownEndsAt).toLocaleString()));
+            if(d.canGo&&dungeon.canGo){var go=el('button','tsbtn','Go to it');go.onclick=function(){confirmChoice('Go to '+dungeon.name,'Move to the recorded dungeon point?',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
+            if(!d.admin)return;
+            function request(action,values){net('/staffworld spawns dungeon '+JSON.stringify([dungeon.id,dungeon.revision,dungeon.runId,dungeon.runRevision,action,values||null]));}
+            if(dungeon.canEdit){
+              function num(label,value,min,max){var line=el('label','row'),input=el('input');input.type='number';input.min=min;input.max=max;input.step=1;input.value=String(value);input.setAttribute('aria-label',label+' for '+dungeon.name);line.appendChild(el('span','desc',label));line.appendChild(input);item.appendChild(line);return input;}
+              var limit=num('Cap',dungeon.cap,1,24),min=num('Return minimum seconds',dungeon.backMin,0,86400),max=num('Return maximum seconds',dungeon.backMax,0,86400);
+              var save=el('button','tsbtn','Save dungeon limits');save.onclick=function(){var values=[Number(limit.value),Number(min.value),Number(max.value)];if(!values.every(Number.isInteger)||values[0]<1||values[0]>24||values[1]<0||values[2]>86400||values[2]<values[1])return;confirmChoice('Save dungeon limits','Apply these limits to the next run?',function(){request('save',values);});};item.appendChild(save);
+            }
+            if(dungeon.fill){var fill=el('button','tsbtn','Fill it now');fill.disabled=dungeon.filling;fill.onclick=function(){confirmChoice('Fill '+dungeon.name,'Queue the existing encounter within its cap. Everybody must be outside.',function(){request('fill');});};item.appendChild(fill);}
+            if(dungeon.clear){var clear=el('button','tsbtn','Clear it');clear.onclick=function(){confirmChoice('Clear '+dungeon.name,'Suspend its live enemies while empty, preserving hunt targets and reward state?',function(){request('clear');});};item.appendChild(clear);}
+            return;
+          }
           if(!setting)return;
           field('Admitted',String(setting.admitted)+' including authored placements',item);
           if(d.canGo&&setting.canGo){var go=el('button','tsbtn','Go there');go.onclick=function(){confirmChoice('Go to '+r.key,'Move to the recorded outdoor location? Hostile creatures may be present.',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}

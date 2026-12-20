@@ -1175,6 +1175,8 @@
     if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
     var population=g.__thornswoodNpcPopulation;
     var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    var dungeons=g.__thornswoodDungeons;
+    if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
     if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
     if(!canMoveSelf(pid,actorId))return false;
     var me=nameOf(actorId);

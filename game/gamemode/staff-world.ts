@@ -135,10 +135,12 @@
     var settings=npc.staffHabitatView?npc.staffHabitatView():null;
     var byKey=new Map((settings&&settings.rows||[]).map(row=>[row.key,row]));
     groups.forEach(row=>{row.setting=byKey.get(row.key)||null;});
+    var dungeons=g.__thornswoodDungeons;
+    if(dungeons&&dungeons.staffPopulationRows)dungeons.staffPopulationRows().forEach(d=>groups.set('dungeon:'+d.id,{key:'dungeon:'+d.id,cell:'',habitat:'dungeon',kind:d.kind,cap:d.cap,placed:d.required,loadedAlive:d.alive,protected:0,species:[],returnMinutes:Math.round(d.backMax/60),dungeon:d}));
     query=query||['all','',0];
     var group=query[0],q=query[1].toLowerCase(),matches=Array.from(groups.values()).filter(r=>{
       var dungeon=['dungeon','cave','sewer'].includes(r.habitat);
-      return (group==='all'||(group==='dungeons'?dungeon:group==='towns'?r.habitat==='city':!dungeon&&r.habitat!=='city'))&&(!q||String(r.key+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind+' '+r.species.join(' ')).toLowerCase().includes(q));
+      return (group==='all'||(group==='dungeons'?dungeon:group==='towns'?r.habitat==='city':!dungeon&&r.habitat!=='city'))&&(!q||String(r.key+' '+(r.dungeon?r.dungeon.name:'')+' '+r.cell+' '+(r.hold||'')+' '+r.habitat+' '+r.kind+' '+r.species.join(' ')).toLowerCase().includes(q));
     });
     var size=30,offset=Math.min(query[2],Math.max(0,Math.floor((matches.length-1)/size)*size));
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),rows:matches.slice(offset,offset+size),group:group,query:query[1],offset:offset,total:matches.length,size:size,runtime:runtime.getStatus(),commanded:npc.spawned?npc.spawned().length:0};
@@ -270,6 +272,10 @@
           if(!sky||!sky.staffWeather||!sky.staffWeather(revision,climate,kind,minutes))said='The weather setting could not be saved. Refresh first.';
           else{staff.record('weather',pid,name(actor),0,'',climate+' '+kind+(kind==='normal'?'':' '+minutes+' minutes'),0,{from:'game',realm:realm()});said='Weather setting saved.';}
         }
+      }else if(tab==='spawns'&&action==='dungeon'){
+        var request=JSON.parse(parts.slice(3).join(' ')),dungeon=g.__thornswoodDungeons;
+        if(!permit(pid,'admin',tab)||!Array.isArray(request)||request.length!==6||typeof request[0]!=='string'||!dungeon||!dungeon.staffPopulationChange)said='Dungeon population operation unavailable.';
+        else{try{said=dungeon.staffPopulationChange(pid,request[0],request[1],request[2],request[3],request[4],request[5]);staff.record('dungeonpopulation',pid,name(actor),0,'',request[4]+' '+request[0],0,{from:'game',realm:realm()});}catch(error){said=String(error.message||error).slice(0,200);}}
       }else if(tab==='spawns'&&(action==='save'||action==='reset')){
         if(!permit(pid,'admin',tab))said='Only an authorized admin may edit habitat settings.';
         else{
