@@ -46,7 +46,7 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
-  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null;
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null,relayIntent=null;
   var announcementShown='',announcementLayer=null,announcementHide=0;
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
@@ -3060,23 +3060,51 @@
       }
 
       if(d.discord){
-        var discordCard=el('div','card');discordCard.appendChild(el('div','name',d.server==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
+        var destination=d.discord.target||d.server;
+        var discordCard=el('div','card');discordCard.appendChild(el('div','name',destination==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
         if(!d.discord.available)discordCard.appendChild(el('div','desc',d.discord.error||'Discord scheduling is unavailable.'));
         else{
+          if((d.discord.targets||[]).length>1){
+            var chooseRealm=el('select');chooseRealm.setAttribute('aria-label','Discord destination');
+            d.discord.targets.forEach(function(target){var option=el('option','',target==='main'?'Main announcements':'Dev staff updates');option.value=target;option.selected=target===destination;chooseRealm.appendChild(option);});
+            chooseRealm.disabled=!!discordIntent;chooseRealm.onchange=function(){net('/staffworld announcements discord-view '+chooseRealm.value);};discordCard.appendChild(chooseRealm);
+          }
           var discordMessage=el('textarea');discordMessage.setAttribute('aria-label','Discord announcement text');discordMessage.maxLength=300;discordMessage.value=discordText;discordMessage.oninput=function(){discordText=discordMessage.value;};discordCard.appendChild(discordMessage);
           var discordDate=el('input');discordDate.type='datetime-local';discordDate.setAttribute('aria-label','Discord announcement local date and time');discordDate.value=discordWhen;discordDate.oninput=function(){discordWhen=discordDate.value;};discordCard.appendChild(discordDate);
           function sendDiscord(when){
             var message=discordText.trim().replace(/[\r\n]/g,' ');if(!message||!Number.isSafeInteger(when))return;
-            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message)&&when!==0&&when<Date.now()+10000)return;
-            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message)){status='Refresh or retry the pending Discord announcement before changing it.';statusKind='no';drawFoot();return;}
-            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message};}
+            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)&&when!==0&&when<Date.now()+10000)return;
+            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)){status='Refresh or retry the pending Discord announcement before changing it.';statusKind='no';drawFoot();return;}
+            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message,target:destination};}
             var intent=discordIntent;
-            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(d.server==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.id+' '+intent.when+' '+intent.text);});
+            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(intent.target==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.target+' '+intent.id+' '+intent.when+' '+intent.text);});
           }
           var sendDiscordNow=el('button','tsbtn','Send Discord now');sendDiscordNow.onclick=function(){sendDiscord(0);};discordCard.appendChild(sendDiscordNow);
           var discordLater=el('button','tsbtn','Schedule Discord');discordLater.onclick=function(){sendDiscord(new Date(discordWhen).getTime());};discordCard.appendChild(discordLater);
-          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
-          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement?',function(){net('/staffworld announcements discord-cancel '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
+          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){if(discordIntent.target!==destination){net('/staffworld announcements discord-view '+discordIntent.target);return;}discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
+          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement for '+(destination==='dev'?'Dev staff updates':'Main announcements')+'?',function(){net('/staffworld announcements discord-cancel '+destination+' '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
+        }
+      }
+      if(d.relay){
+        var relayCard=el('div','card');relayCard.appendChild(el('div','name','Game announcement destinations'));wrap.appendChild(relayCard);
+        if(!d.relay.available)relayCard.appendChild(el('p','desc','The game announcement relay is unavailable.'));
+        else{
+          var target=d.relay.target,choose=el('select');choose.setAttribute('aria-label','Game announcement destination');
+          (d.relay.targets||[]).forEach(function(value){var option=el('option','',value==='main'?'Main game':'Dev game');option.value=value;option.selected=target===value;choose.appendChild(option);});
+          choose.disabled=!!relayIntent;choose.onchange=function(){net('/staffworld announcements relay-view '+choose.value);};relayCard.appendChild(choose);
+          var text=el('textarea');text.setAttribute('aria-label','Relay announcement text');text.maxLength=300;text.value=relayIntent?relayIntent.text:'';relayCard.appendChild(text);
+          var date=el('input');date.type='datetime-local';date.setAttribute('aria-label','Relay announcement local date and time');relayCard.appendChild(date);
+          var bannerChoice=el('label','row'),bannerCheck=el('input');bannerCheck.type='checkbox';bannerCheck.checked=relayIntent?relayIntent.banner:true;bannerChoice.appendChild(bannerCheck);bannerChoice.appendChild(el('span','desc','In-game banner'));relayCard.appendChild(bannerChoice);
+          function sendRelay(when){
+            var message=text.value.trim().replace(/[\r\n]/g,' '),intent=relayIntent;
+            if(intent){if(intent.target!==target){net('/staffworld announcements relay-view '+intent.target);return;}}
+            else{if(!message||!Number.isSafeInteger(when)||when&&when<Date.now()+10000)return;var bytes=new Uint32Array(4);if(!window.crypto||!window.crypto.getRandomValues)return;window.crypto.getRandomValues(bytes);intent={id:Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),text:message,target:target,when:when,banner:bannerCheck.checked};}
+            confirmChoice('Game announcement','Send to '+(intent.target==='main'?'Main game':'Dev game')+(intent.when?' at '+new Date(intent.when).toLocaleString():' now')+'?',function(){relayIntent=intent;net('/staffworld announcements relay-send '+intent.target+' '+intent.id+' '+intent.when+' '+(intent.banner?'banner':'notice')+' '+intent.text);});
+          }
+          var nowButton=el('button','tsbtn','Send to selected game');nowButton.onclick=function(){sendRelay(0);};relayCard.appendChild(nowButton);
+          var laterButton=el('button','tsbtn','Schedule for selected game');laterButton.onclick=function(){sendRelay(new Date(date.value).getTime());};relayCard.appendChild(laterButton);
+          if(relayIntent)relayCard.appendChild(el('p','desc','Retried requests keep the same event and destination.'));
+          (d.relay.rows||[]).forEach(function(row){var item=el('div','card');item.appendChild(el('div','name',row.text));item.appendChild(el('div','desc',new Date(row.when).toLocaleString()+' / '+cap(row.state)+' / '+row.dispatched+' of '+row.targeted+' published'));if(row.canCancel){var cancel=el('button','tsbtn','Cancel game announcement');cancel.onclick=function(){confirmChoice('Cancel game announcement','Cancel the selected event?',function(){net('/staffworld announcements relay-cancel '+target+' '+row.id);});};item.appendChild(cancel);}relayCard.appendChild(item);});
         }
       }
       var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
@@ -3529,10 +3557,10 @@
     setCharacter: function (c) {
       var had = character && !character.creating;
       var previousProfile=character&&character.identity&&character.identity.profile;
-      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;typed['staff-npcs']={};}
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;typed['staff-npcs']={};}
       if(c&&staffWorldData&&(staffWorldData.tab==='npcs'?(c.staffWorldRules===undefined?!c.staffWorld:!c.staffWorldRules):!c.staffWorld)){staffWorldData=null;}
       if(c&&!(c.staffWorldRules===undefined?c.staffWorld:c.staffWorldRules))typed['staff-npcs']={};
-      if(c&&!c.staffWorld){announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}
+      if(c&&!c.staffWorld){announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||!character.identity||Number(character.identity.profile)!==Number(previousProfile)){
         if(view)view.tradeLog=null;tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};
@@ -3548,12 +3576,14 @@
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
-      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}staffWorldData=null;sayHas();if(shown)draw(true);return;}
+      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;}staffWorldData=null;sayHas();if(shown)draw(true);return;}
       if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
       if(v.tab==='announcements'&&discordIntent&&String(v.said||'').indexOf('Discord request refused. ')===0)discordIntent=null;
-      if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&v.discord.rows.some(r=>r.id===discordIntent.id))){
+      if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&(v.discord.target||v.server)===discordIntent.target&&v.discord.rows.some(r=>r.id===discordIntent.id))){
         discordText='';discordWhen='';discordIntent=null;
       }
+      if(v.tab==='announcements'&&relayIntent&&v.relay&&v.relay.target===relayIntent.target&&Array.isArray(v.relay.rows)&&v.relay.rows.some(r=>r.id===relayIntent.id))relayIntent=null;
+      if(v.tab==='announcements'&&relayIntent&&String(v.said||'').indexOf('Game announcement refused. ')===0)relayIntent=null;
       if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
       staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
     },
