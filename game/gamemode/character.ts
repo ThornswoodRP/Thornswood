@@ -1233,6 +1233,14 @@
     s.v = 1;
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
+    // A pre-upgrade merchant purchase may still be waiting for its credit.
+    // New purchases use the native capacity reservation; install the bow gate
+    // only after all older pending work for this character has settled.
+    if (typeof mp.validateInventoryAdmission === 'function' && s.bowPolicy !== 1) {
+      var merchantTrade = g.__thornswoodMerchantTrade;
+      try { if (merchantTrade && merchantTrade.questReady(actorId)) s.bowPolicy = 1; }
+      catch (eBow) { /* Old pending purchases must finish before opt-in. */ }
+    }
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
