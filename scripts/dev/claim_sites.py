@@ -19,12 +19,15 @@ TOWNS = {
 }
 
 
-def site_name(name, site):
-    # A key or mold uses the name as its identity. The code must not change
-    # if another gate with the same name is added to the collection.
-    code = hashlib.sha256(site.casefold().encode('utf-8')).hexdigest()[:10].upper()
-    suffix = ', site ' + code
-    return name if name.endswith(suffix) else name + suffix
+def site_code(site):
+    # A key or mold uses its label as its identity (#3899), so a site issued
+    # after the frozen set carries a code of its own on that label. The code
+    # must not change if another gate with the same name is added to the
+    # collection, so it is the site's own identity, hashed. It goes on the
+    # label only (placeOf in the gamemode, from BUILDING_CODE): the name is
+    # what people read, on the claim prompt and everywhere else, and until
+    # #8931 it carried the code too ("Claim A gate, site 68BC83C4AF").
+    return hashlib.sha256(site.casefold().encode('utf-8')).hexdigest()[:10].upper()
 
 
 def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()):
@@ -112,16 +115,17 @@ def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()
             scopes[site] = []
         if site not in buildings and ref not in scopes[site]:
             scopes[site].append(ref)
-    new_names = set()
+    codes = {}
     for site in served:
         # Pairing can promote a newly admitted CELL into the builder's initial
         # name table. Its issued identity, not that incidental route, decides
         # whether the site code is needed.
-        if site.casefold() not in issued and site not in TOWNS:
-            names[site] = site_name(names[site], site)
-            if names[site] in new_names:
-                raise ValueError('new claim site label is not unique: %s' % names[site])
-            new_names.add(names[site])
         sites.setdefault(site, {'kind': 'interior', 'name': names[site]})
         sites[site]['name'] = names[site]
+        if site.casefold() not in issued and site not in TOWNS:
+            code = site_code(site)
+            if code in codes:
+                raise ValueError('two new claim sites have one code: %s and %s' % (codes[code], site))
+            codes[code] = site
+            sites[site]['code'] = code
     return by_door, names, way_out, scopes, sites, added

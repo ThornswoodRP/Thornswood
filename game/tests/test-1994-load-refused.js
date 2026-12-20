@@ -54,6 +54,7 @@ function game(flag) {
   const g = { logs: [], js: [], net: { up: true, destroyed: 0, created: 0 } };
   const box = {
     Date: Date, String: String,
+    maneuverRows: [], maneuversToPage: function () {},
     PROFILE: 4242, chooseAtMenu: true, menuChosenId: 4242, menuAgain: null,
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false, relogAt: 5,
     globalThis: { __thornswoodLoadRefused: flag },

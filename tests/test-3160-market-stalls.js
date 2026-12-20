@@ -60,7 +60,8 @@ const DAY = 86400000;
   ]);
   const A = { actor: 0xff000303, profile: 303 }, B = { actor: 0xff000404, profile: 404 };
   const s = BOOK.emptyState();
-  BOOK.claim(s, T['whiterun-1'], A, 1000);
+  BOOK.claim(s, T['whiterun-1'], A, 1000,'The Steward');
+  yes('the actual giver persists through the stall register',BOOK.openRegister(BOOK.saveRegister(s)).stalls['whiterun-1'].givenBy==='The Steward');
   yes('B1 a free stall is claimed by the first who asks, for nothing', BOOK.keeps(s, 'whiterun-1', A));
   yes('  and nobody else can claim it while it is kept', throws(function () { BOOK.claim(s, T['whiterun-1'], B, 1001); }, /already keeps/));
   const n = BOOK.lay(s, 'whiterun-1', A, { baseId: SWORD, count: 2 }, { gold: 30 });
@@ -204,6 +205,7 @@ function makeWorld(releaseWho) {
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     __thornswoodIsStaff: function (pid) { return pid === SAM.pid; },
     __thornswoodStaff: {
+      find: function (name) { const p = PEOPLE.find(x => x.name === name); return p ? { actorId: p.a, pid: p.pid } : null; },
       unproven: function () { return ''; },
       record: function () { staffLog.push(Array.prototype.slice.call(arguments)); }
     },
@@ -244,14 +246,28 @@ let r = stall(ALICE, ['open', 'whiterun-1']);
 yes('S1 away from the stall, the lock key opens nothing', /Stand at the stall/.test(r.line) && !shown[ALICE.a]);
 standAt(ALICE, 'stall');
 r = stall(ALICE, ['open', 'whiterun-1']);
-yes('S2 at the stall, a free stall offers Claim', r.view.open && r.view.free && !r.view.mine && r.view.place === 'Whiterun market');
-r = stall(ALICE, ['claim']);
-yes('S3 Claim makes it hers, for nothing', r.view.mine && !r.view.free && /The stall is yours/.test(r.view.said) &&
+yes('S2 at the stall, a free stall is allocated by the Steward', r.view.open && r.view.free && !r.view.mine && r.view.place === 'Whiterun market');
+stall(ALICE, ['claim']);
+yes('S3 a person cannot claim the stall', /Steward/.test(shown[ALICE.a].said));
+function giveAlice() { stall(STEWARD, ['open','whiterun-1']); stall(STEWARD, ['give','Alice']); return stall(ALICE, ['open','whiterun-1']); }
+r = giveAlice();
+yes('S3 the Steward gives it to Alice, for nothing', r.view.mine && !r.view.free &&
     count(ALICE, GOLD) === 100 && bookFile().stalls['whiterun-1'].keeper.profile === ALICE.pid);
 stall(BOB, ['open', 'whiterun-1']);
 r = stall(BOB, ['claim']);
-yes('  and Bob cannot claim it while she keeps it', /already keeps/.test(r.view.said) && !r.view.mine);
+yes('  and Bob cannot claim it while she keeps it', /Steward/.test(r.view.said) && !r.view.mine);
 yes('  Bob is never told who keeps it', JSON.stringify(r.view).indexOf('Alice') < 0);
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  the periodic update is marked as a refresh', shown[BOB.a].refresh === true && shown[BOB.a].id === 'whiterun-1');
+standAt(BOB, 'away');
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  leaving reach closes the stall session during its next update', shown[BOB.a].open === false);
+standAt(BOB, 'stall');
+stall(BOB, ['open', 'whiterun-1']);
+refs[BOB.a].profileId = ALICE.pid;
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  a reused actor cannot inherit another character’s stall session', shown[BOB.a].open === false);
+refs[BOB.a].profileId = BOB.pid;
 
 // ----------------------------------------------------------------- laying out
 r = stall(ALICE, ['open', 'whiterun-1']);
@@ -304,13 +320,12 @@ refs[BOB.a].inventory.entries = refs[BOB.a].inventory.entries.map(function (e) {
 standAt(ALICE, 'away');
 r = stall(BOB, ['open', 'whiterun-1']);
 yes('S12 with Alice walked away, Bob sees the keeper is away', r.view.keeperHere === false);
-r = stall(BOB, ['buy', String(swordLine.n), '1']);
-yes('  and nothing is sold, and nothing moves', /keeper is not at the stall/.test(r.view.said) && count(BOB, GOLD) === 70 &&
-    count(BOB, SWORD) === 1);
+r = stall(BOB, ['buy', String(saltLine.n), '1']);
+yes('  the away keeper is not required; an unaffordable goods price is still refused', /do not carry/.test(r.view.said) && count(BOB, GOLD) === 70 && count(BOB, SWORD) === 1);
 standAt(ALICE, 'stall');
 online = online.filter(function (a) { return a !== ALICE.a; });
-r = stall(BOB, ['buy', String(swordLine.n), '1']);
-yes('  nor when she is out of the world, even standing there', /keeper is not at the stall/.test(r.view.said) && count(BOB, SWORD) === 1);
+r = stall(BOB, ['buy', String(saltLine.n), '1']);
+yes('  when she is offline an unaffordable price is still refused', /do not carry/.test(r.view.said) && count(BOB, SWORD) === 1);
 online.push(ALICE.a);
 r = stall(ALICE, ['buy', String(swordLine.n), '1']);
 yes('  and she cannot buy from her own stall', /your own stall/.test(r.view.said));
@@ -337,7 +352,7 @@ function drawn(view) {
                 getElementById: function () { return null; }, addEventListener: function () { } };
   const sent = [];
   const win = { skyrimPlatform: { sendMessage: function () { } }, thornswoodNet: { say: function (l) { sent.push(l); } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, JSON: JSON, Date: Date });
+  vm.runInNewContext(page, { window: win, document: doc, console: console, JSON: JSON, Date: Date, setInterval: function(){return 1;}, clearInterval: function(){} });
   win.thornswoodStall.setData(view);
   const p = doc.body.children[0];
   return { html: p ? p.querySelector('.body').innerHTML : '', title: p ? p.querySelector('h2').innerHTML : '', win: win, sent: sent };
@@ -351,13 +366,13 @@ yes('  Bob\'s has the wares and Buy, and nothing of hers to change', /data-do="b
     !/data-do="end"/.test(pb.html) && /its keeper is here/.test(pb.title));
 standAt(ALICE, 'away');
 const pa = drawn(stall(BOB, ['open', 'whiterun-1']).view);
-yes('  and with her away, Buy is greyed and the panel says why', /disabled/.test(pa.html) && /nothing is sold until they are/.test(pa.html));
+yes('  and with her away, Buy remains available', /data-do="buy"/.test(pa.html) && !/disabled/.test(pa.html));
 standAt(ALICE, 'stall');
 const ps = drawn(stall(STEWARD, ['open', 'whiterun-1']).view);
 yes('  Whiterun\'s steward gets End this claim', /data-do="end"/.test(ps.html));
 standAt(STEWARD, 'riften');
 const pr = drawn(stall(STEWARD, ['open', 'riften-1']).view);
-yes('  a free stall offers Claim', /data-do="claim"/.test(pr.html) && /nobody keeps it/.test(pr.title));
+yes('  a free stall is allocated by the Steward', /Given by the Steward/.test(pr.html) && !/data-do="claim"/.test(pr.html) && /nobody keeps it/.test(pr.title));
 standAt(STEWARD, 'stall');
 pk.win.thornswoodStall.close();
 yes('  closing the panel tells the server', pk.sent.indexOf('/stall close') >= 0 && !pk.win.thornswoodStall.isOpen());
@@ -387,7 +402,7 @@ yes('  and the box keeps the receipt, so the same piece never goes in twice',
 
 // ------------------------------------------------ a steward, staff, and letting go
 stall(ALICE, ['open', 'whiterun-1']);
-stall(ALICE, ['claim']);
+giveAlice();
 stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 r = stall(BOB, ['end']);
 yes('S18 Bob cannot end her keeping', /Only this hold's steward, or staff/.test(r.view.said) && !r.view.free);
@@ -397,19 +412,19 @@ yes('S19 Whiterun\'s steward ends it: the stall is free and the sword is in the 
     r.view.free === true && W.__thornswoodProperty.dropbox().whiterun.items.some(function (it) { return it.baseId === SWORD && it.by === ALICE.pid; }) &&
     staffLog.length === 0);
 stall(ALICE, ['open', 'whiterun-1']);
-stall(ALICE, ['claim']);
+giveAlice();
 stall(SAM, ['open', 'whiterun-1']);
 r = stall(SAM, ['end']);
 yes('S20 staff end it too, and the press is in the staff log as an eviction, with the stall',
     r.view.free === true && staffLog.length === 1 && staffLog[0][0] === 'evict' && staffLog[0][3] === ALICE.pid &&
     /market stall Whiterun market/.test(staffLog[0][5]));
 stall(ALICE, ['open', 'whiterun-1']);
-stall(ALICE, ['claim']);
+giveAlice();
 r = stall(ALICE, ['letgo']);
 yes('S21 she lets it go, and it is free', r.view.free === true && /You let the stall go/.test(r.view.said));
 
 // ------------------------------------------------ a pack that will not take it
-stall(ALICE, ['claim']);
+giveAlice();
 stall(ALICE, ['lay', w(SALT), '0', '1', 'gold', '5']);
 const line5 = bookFile().stalls['whiterun-1'].lines[0].n;
 const g0 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), salt: count(BOB, SALT) };
@@ -433,8 +448,35 @@ yes('  and the next tick pays it into her pack, once', count(ALICE, GOLD) === g0
     bookFile().debits.length === 0);
 stall(ALICE, ['letgo']);
 
+// An offline sale credits the keeper once the character returns.
+giveAlice();
+refs[ALICE.a].inventory.entries.push({baseId: SWORD, count: 1});
+stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
+const offlineLine = bookFile().stalls['whiterun-1'].lines[0].n;
+const oldGold = count(ALICE, GOLD);
+online = online.filter(a => a !== ALICE.a);
+stall(BOB, ['open', 'whiterun-1']);
+r = stall(BOB, ['buy', String(offlineLine), '1']);
+yes('an offline stall sale goes through and the price remains durably owed', /Bought/.test(r.view.said) && count(ALICE, GOLD) === oldGold && bookFile().owed.length === 1);
+online.push(ALICE.a);
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('the offline sale price is delivered once on return', count(ALICE, GOLD) === oldGold + 5 && bookFile().owed.length === 0);
+stall(STEWARD, ['open','whiterun-1']);
+stall(STEWARD, ['rent','4']);
+clock.t += 7 * DAY + 1;
+stall(ALICE, ['open','whiterun-1']);
+const rentGold = count(ALICE, GOLD);
+r = stall(ALICE, ['payrent']);
+yes('rent is paid from the real pack and advances a week', count(ALICE, GOLD) === rentGold - 4 && r.view.due > clock.t && bookFile().rentOut.length === 0);
+const rentItems = W.__thornswoodProperty.dropbox().whiterun.items.filter(x => x.kind === 'stall-rent');
+yes('rent arrives at the hold box exactly once', rentItems.length === 1 && rentItems[0].count === 4);
+stall(ALICE, ['payrent']);
+yes('rent cannot be paid twice before due', count(ALICE, GOLD) === rentGold - 4);
+stall(ALICE, ['letgo']);
+
 // --------------------------------------------------------------- the release
-stall(ALICE, ['claim']);
+giveAlice();
+refs[ALICE.a].inventory.entries = [{baseId:SWORD,count:1},{baseId:GOLD,count:100}];
 stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 const boxBefore = W.__thornswoodProperty.dropbox().whiterun.items.length;
 W = makeWorld({ actor: function (x) { return x === ALICE.a; }, profile: function (x) { return x === ALICE.pid; } });
@@ -442,6 +484,7 @@ yes('S22 when she is deleted her stall ends at the next start, and the sword is 
     !!released && released.saved && released.counts.stalls === 1 && !bookFile().stalls['whiterun-1'] &&
     W.__thornswoodProperty.dropbox().whiterun.items.length === boxBefore + 1 &&
     W.__thornswoodProperty.dropbox().whiterun.items.slice(-1)[0].by === 0);
+
 
 // ------------------------------------------------------- a book that does not read
 fs.writeFileSync(path.join(dir, 'private', 'market-stalls.json'), '{"version":1,"state":{"stalls":{"x":7},"out":[],"next":1}}');

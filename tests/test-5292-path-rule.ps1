@@ -103,11 +103,13 @@ $code = ($checks -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
 Yes '  and none of its steps needs Windows: no Windows PowerShell, no MSBuild, no backslash path handed to node' ($code -notmatch 'shell: powershell|Find-MSBuild|\bmsbuild\b|node\s+\S*\\|Scripts\\python\.exe')
 Yes 'the pick runs Launcher-Reach.ps1 with the base, and hands on launcher=' ($pick -match '(?m)^      launcher: \$\{\{ steps\.reach\.outputs\.launcher \}\}$' -and $pick -match '(?m)^          ./scripts/dev/Launcher-Reach\.ps1 -Base \$env:BASE$' -and $pick -match '(?m)^          BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$')
 $prResult = Get-Job $pr 'result'
-Yes 'Build check result needs the pick, the tree checks, the launcher build and the gate on both platforms' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot\]$')
+Yes 'Build check result needs the pick, the tree checks, the launcher build and the gate on both platforms, and waits for the queue''s map (#5961)' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot, map\]$')
 
 # ---- 2. Build check result's script, run --------------------------------------
 $script = ''
-$m = [regex]::Match($prResult, '(?ms)^        run: \|\n(.*)\z')
+# The step that judges the results, by name: on a merge queue run every job
+# first asks whether its group is still there (#8906), in a run block of its own.
+$m = [regex]::Match($prResult, '(?ms)^      - name: The tree checks, bot harnesses, launcher build and gate passed\n.*?^        run: \|\n(.*)\z')
 if ($m.Success) { $script = (($m.Groups[1].Value -split "`n") | ForEach-Object { $_ -replace '^          ', '' }) -join "`n" }
 $bash = Get-Command 'C:\Program Files\Git\bin\bash.exe' -ErrorAction SilentlyContinue
 if (-not $bash) { $bash = Get-Command bash -ErrorAction SilentlyContinue }

@@ -105,3 +105,7 @@ while the person who wrote it is online. A journal survives a
 restart. It is not a quest. The group tab is on the same panel. A price list is left from the
 notice board's panel, while you are standing at it, and the list
 stays in the book.
+
+### Shared access
+
+The share selector offers Read, Read and write, Read, write and share, and Write only. A Write only reader can add an entry without seeing the existing page. Read and write can edit a shared page or add a page to a whole shared journal. Read, write and share can also grant a friend access. A business or faction office appears in the recipient selector when you belong to it. Access follows its current membership. The owner must be in the world for a shared journal to be available.

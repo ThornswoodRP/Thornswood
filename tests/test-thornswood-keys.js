@@ -122,7 +122,7 @@ Object.keys(launcherRows).forEach(function (k) {
   yes('the launcher reads ' + k + ' with the template\'s value, ' + launcherRows[k],
       Object.prototype.hasOwnProperty.call(template, k) && template[k] === launcherRows[k]);
 });
-yes('the launcher reads the six keys it names (' + Object.keys(launcherRows).length + ')', Object.keys(launcherRows).length === 6);
+yes('the launcher reads the seven keys it names (' + Object.keys(launcherRows).length + ')', Object.keys(launcherRows).length === 7);
 
 // Every key a plugin reads is in the template, at the same value.
 Object.keys(plugins).forEach(function (k) {

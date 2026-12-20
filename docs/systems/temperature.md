@@ -183,8 +183,10 @@ and `SkyrimStormSnow` are storms, and `SkyrimOvercastRain` and
 `SkyrimOvercastSnow` are not. Of the skies the season rolls, the
 storms are Cathedral's storm rain and its three storm snows, so about
 half of rain and over half of snow is a storm. The Body page on K says
-so when you are in one. The slowdown is on the person: a horse keeps
-its own pace, because nothing in the server sets a horse's speed yet.
+so when you are in one. The slowdown is on the person, and that covers
+all travel there is: nobody can ride a horse here (a press on a horse
+goes to the server, which answers it with nothing), so you cross a
+storm on foot.
 
 ## The season and the sky
 

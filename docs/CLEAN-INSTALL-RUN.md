@@ -202,7 +202,7 @@ Start menu.
 | 16 | Run it. Write down every Windows prompt word for word, what had to be pressed to get past each one, and the publisher Windows names: the setup program is signed, so it should not read Unknown publisher. Then write down what Velopack's setup showed while it put the launcher down, and when the Thornswood Setup window opened. | | | |
 | 17 | Read the Thornswood Setup window before pressing anything. Write down the folder it offers under Install to, the drive buttons with their free space, and the lines under them about Skyrim's drive and the room. Also copy what it says about the Steam copy with the box for Thornswood's own Skyrim folder left ticked, as it starts: it does not install into the Skyrim you already have on Steam, and that copy is left as it is. | | | |
 | 18 | Leave the folder at `C:\Thornswood` and the own folder box ticked. Tick the age box and the three boxes for the Terms and Conditions, the Privacy Policy and the Rules, and write down what each Read link opened and whether Install stayed off until all four were ticked. Then press Install. | | | |
-| 19 | Write down when the install's lines started under the window and how long the bar ran, with the count of files and MB it says it is copying. | | | |
+| 19 | On Installing, open Show the log. Write down when the install's lines started and how long the bar ran, with the count of files and MB it says it is copying. | | | |
 | 20 | Write down the window's first lines, up to the heading The base game, including whether it says Thornswood installs into this copy. If it says this Skyrim is not build 1.6.1170, write down what it says to do: open the launcher and press Downgrade, so Steam downloads 1.6.1170's files and Thornswood makes its own game folder from them, while the Steam copy stays on the build it is on. Do not change anything in Steam. | | | |
 | 21 | Once the window prints Checking, copy every line marked ok, next or MISS, from the window or from `C:\Thornswood\Profile\setup-log.txt`. | | | |
 | 22 | Write down how the install ended: whether the launcher's own window opened by itself, or the setup window stopped with a reason and a Close button, and its last lines. | | | |
@@ -410,21 +410,21 @@ tester confused by a list that no longer matches.
 | --- | --- | --- |
 | 3 | `Anniversary Edition is not required` | `site\data\site\join.md` |
 | 3 | `Thornswood writes nothing of its own into the Skyrim you already have on Steam, so that copy stays yours to play and mod however you like` | `site\data\site\join.md` |
-| 17 | `This puts Thornswood's own content on your PC.` | `launcher\app\InstallWindow.cs` |
-| 17 | `that copy is left as it is, for you to play and mod however you like.` | `launcher\app\InstallWindow.cs` |
+| 17 | `Thornswood will install its content on your PC.` | `launcher\app\InstallWindow.cs` |
+| 17 | `Nothing is written into your Steam copy of Skyrim.` | `launcher\app\InstallPlace.cs` |
 | 17 | `C:\Thornswood` | `launcher\app\InstallPlace.cs` |
 | 17 | `Give Thornswood a Skyrim folder of its own` | `launcher\app\InstallWindow.cs` |
 | 18 | `I am 18 or over. Thornswood is an adult server.` | `launcher\app\InstallAgreements.cs` |
 | 18 | `I have read and accept the Terms and Conditions` | `launcher\app\InstallAgreements.cs` |
 | 18 | `I have read and accept the Privacy Policy` | `launcher\app\InstallAgreements.cs` |
 | 18 | `I have read and agree to the Rules` | `launcher\app\InstallAgreements.cs` |
-| 19 | `Installing. You can follow the progress below.` | `launcher\app\InstallWindow.cs` |
+| 19 | `Installing` | `launcher\app\InstallWindow.cs` |
 | 20 | `Thornswood installs into this copy.` | `launcher\app\InstallSteps.cs` |
 | 20 | `This Skyrim is not build 1.6.1170, which is the one the server runs.` | `launcher\app\InstallSteps.cs` |
 | 20 | `Thornswood installs anyway. Open Thornswood and press Downgrade:` | `launcher\app\InstallSteps.cs` |
 | 20 | `Your Steam copy stays on the build it is on.` | `launcher\app\InstallSteps.cs` |
 | 21 | `the collection installs this` | `launcher\app\InstallSteps.cs` |
-| 22 | `failed. Send staff a screenshot of this window in the Discord.` | `launcher\app\InstallSteps.cs` |
+| 22 | `failed. Send staff a screenshot of this window in` | `launcher\app\InstallSteps.cs` |
 | 22 | `Opening Thornswood now.` | `launcher\app\InstallSteps.cs` |
 | 22 | `Next, in Thornswood:` | `launcher\app\InstallSteps.cs` |
 | 22 | `. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.` | `launcher\app\InstallSteps.cs` |

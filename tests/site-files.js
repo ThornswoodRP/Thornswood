@@ -107,7 +107,14 @@ function copy(dir, p, patch) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
   }
+  // The worker that draws a gallery picture's smaller copies and its codecs
+  // (#5279): run by path, not required, so files() does not find them, and
+  // left out of source(), since the codecs are 1.2 MB of base64.
+  for (const rel of DRAWN_BY) {
+    if (fs.existsSync(path.join(w.app, rel))) fs.copyFileSync(path.join(w.app, rel), path.join(dir, rel));
+  }
 }
+const DRAWN_BY = ['lib/picture-maker.js', 'lib/picture-codecs.js'];
 
 // The port in a copy's "[thornswood-docs] listening on <address>:<port>"
 // line, 0 while it has not said one.

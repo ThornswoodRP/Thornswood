@@ -102,6 +102,7 @@ function game(opts) {
     HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     note: function (t) { g.notes.push(t); },
@@ -322,8 +323,8 @@ yes('the choice after a change lights the character just left and fills in its n
 yes('with no sentence over the slots and no place in line', !!where && !/switched[\s\S]{0,200}list\.away/.test(where.slice(where.indexOf('menuAgain.switched'), where.indexOf('menuAgain.switched') + 260)));
 yes('the front tells the other plugins who it is now (Thornswood.profile)', /T\.profile = function \(\) \{ return PROFILE; \};/.test(front));
 yes('voice asks the front who it is, and the settings file only when the front cannot say',
-    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs,/.test(voice));
-yes('and tells its page again once the front is somebody else', /if \(phase === 2 && currentProfile\(\) !== configuredAs\) \{/.test(voice));
+    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs \}/.test(voice));
+yes('and tells its page again once the front is somebody else', /if \(currentProfile\(\) !== configuredAs\) \{/.test(voice));
 yes('the K panel\'s message reaches the change character block', /if \(what === 'skills:switch'\) \{ switchAsked = true; return; \}/.test(front));
 
 // ================================================== the button and the words

@@ -1,6 +1,11 @@
 <#
   test-secrets-off-command-lines.ps1
 
+  NIGHTLY CLOCK: 450 seconds. The complete 412-script AST scan ran in 191.1
+  seconds on the earlier hosted content shard, and another occupied shard
+  reached the 300-second clock during the same scan (run 50598738956). Give
+  the existing security checks time to complete without skipping any cases.
+
   No script sends a secret to the VPS on a command line (issue #451).
 
       pwsh -NoProfile -File .\scripts\tests\test-secrets-off-command-lines.ps1
