@@ -16,8 +16,9 @@
        changed the launcher's sources, year.monthday.hourminute;
     2. Markdown under launcher\ and files outside the list do not move it;
        records\client-build.json, records\skyrim-files.json,
-       records\ui-gone.json, records\generated.json and
-       scripts\release\Build-Launcher.ps1 do;
+       records\ui-gone.json and scripts\release\Build-Launcher.ps1 do;
+       records\generated.json does not since 14 Dec 2026 (#4571), when
+       the launcher stopped carrying it;
     3. two changes inside one minute: the later takes the minute after;
     4. any commit after a change keeps that change's number, and an older
        commit has its own;
@@ -196,13 +197,17 @@ try {
         'records/client-build.json'          = @('2026-11-01T19:00:00Z', '2026.1101.1900')
         'records/skyrim-files.json'          = @('2026-11-01T19:05:00Z', '2026.1101.1905')
         'records/ui-gone.json'               = @('2026-11-01T19:10:00Z', '2026.1101.1910')
-        'records/generated.json'             = @('2026-11-01T19:20:00Z', '2026.1101.1920')
         'scripts/release/Build-Launcher.ps1' = @('2026-11-01T19:30:00Z', '2026.1101.1930')
         'launcher/app.ico'                   = @('2026-11-01T19:40:00Z', '2026.1101.1940')
     }
     foreach ($f in $at.Keys) {
         $null = Change $f $at[$f][0]
         Yes ("$f moves it, to " + (Number)) ((Number) -eq $at[$f][1])
+        if ($f -eq 'records/ui-gone.json') {
+            # The build list is the ship root's since #4571; no launcher reads it.
+            $null = Change 'records/generated.json' '2026-11-01T19:20:00Z'
+            Yes 'records/generated.json does not move it, now the launcher does not carry it' ((Number) -eq '2026.1101.1910')
+        }
     }
 
     # ---- 3. the same minute ----------------------------------------------------------

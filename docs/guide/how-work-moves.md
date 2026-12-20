@@ -280,6 +280,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check every Discord doc has its change line
   - Check the killmove idle reader
   - Check the armour material reader
+  - Check the armour material keywords Thornswood-Last.esp gives
   - Check the attack timing reader
   - Check the cell flag reader
   - Check the model node reader
@@ -340,7 +341,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293).
+  (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
+  so the run has ended when main's build looks for the map, but that job
+  never fails it (#5961).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and
   nothing builds on the VPS any more: no fallback job and no `BUILD_RUNNER`
   switch (#4983). A push

@@ -77,8 +77,8 @@ class Eligibility(unittest.TestCase):
     def test_standalone_exterior_gate_is_claimable(self):
         self.assertIn('103:Skyrim.esm', self.mapped())
         name = self.tables['BUILDING_NAME'][self.mapped()['103:Skyrim.esm']]
-        code = hashlib.sha256(b'103:skyrim.esm').hexdigest()[:10].upper()
-        self.assertEqual(name, 'Gate at Room 100, site ' + code)
+        # The name is the words alone (#8931); the code is BUILDING_CODE's.
+        self.assertEqual(name, 'Gate at Room 100')
 
     def test_exterior_pairs_share_one_site_each_without_claiming_public_cell(self):
         m = self.mapped()
@@ -86,16 +86,17 @@ class Eligibility(unittest.TestCase):
         self.assertEqual(m.get('102:Skyrim.esm'), m.get('202:Skyrim.esm'))
         self.assertIsNotNone(m.get('101:Skyrim.esm'))
         self.assertNotEqual(m.get('101:Skyrim.esm'), m.get('102:Skyrim.esm'))
-        names = self.tables['BUILDING_NAME']
-        self.assertNotEqual(names[m['101:Skyrim.esm']], names[m['102:Skyrim.esm']])
+        codes = self.tables['BUILDING_CODE']
+        self.assertNotEqual(codes[m['101:Skyrim.esm']], codes[m['102:Skyrim.esm']])
         self.assertNotIn('100:Skyrim.esm', (m.get('101:Skyrim.esm'), m.get('103:Skyrim.esm')))
 
     def test_new_interior_without_teleport_ingress_is_claimable(self):
         self.assertEqual(self.mapped().get('601:Skyrim.esm'), '600:Skyrim.esm')
-        self.assertRegex(self.tables['BUILDING_NAME']['600:Skyrim.esm'], r'^Room 600, site [0-9A-F]{10}$')
+        self.assertEqual(self.tables['BUILDING_NAME']['600:Skyrim.esm'], 'Room 600')
+        self.assertRegex(self.tables['BUILDING_CODE']['600:Skyrim.esm'], r'^[0-9A-F]{10}$')
 
     def test_new_interior_label_survives_later_paired_ingress(self):
-        label = self.tables['BUILDING_NAME']['600:Skyrim.esm']
+        label = self.tables['BUILDING_NAME']['600:Skyrim.esm'], self.tables['BUILDING_CODE']['600:Skyrim.esm']
         plugin = self.path / 'Skyrim.esm'
         before = plugin.read_bytes()
         try:
@@ -103,7 +104,8 @@ class Eligibility(unittest.TestCase):
             self.run_builder()
             self.assertEqual(self.mapped()['105:Skyrim.esm'], '600:Skyrim.esm')
             self.assertEqual(self.mapped()['601:Skyrim.esm'], '600:Skyrim.esm')
-            self.assertEqual(self.tables['BUILDING_NAME']['600:Skyrim.esm'], label)
+            self.assertEqual((self.tables['BUILDING_NAME']['600:Skyrim.esm'],
+                              self.tables['BUILDING_CODE']['600:Skyrim.esm']), label)
             self.assertEqual(self.tables['BUILDING_NAME']['300:Skyrim.esm'], 'Room 300')
         finally:
             plugin.write_bytes(before)
@@ -126,9 +128,9 @@ class Eligibility(unittest.TestCase):
                         ['300:Skyrim.esm', '300:skyrim.esm']):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 module.expand({}, {}, {}, {}, {}, {}, {'authoredDoorDefaults': {'historicPropertySites': invalid}})
-        name = module.site_name('Room 600', '600:Skyrim.esm')
-        self.assertEqual(module.site_name(name, '600:Skyrim.esm'), name)
-        self.assertEqual(module.site_name('Room 600', '600:skyrim.esm'), name)
+        code = module.site_code('600:Skyrim.esm')
+        self.assertRegex(code, r'^[0-9A-F]{10}$')
+        self.assertEqual(module.site_code('600:skyrim.esm'), code)
 
     def test_existing_home_identity_and_egress_are_preserved(self):
         m, out = self.mapped(), self.tables['WAY_OUT']
@@ -163,17 +165,18 @@ class Eligibility(unittest.TestCase):
         self.assertNotIn('702:Skyrim.esm', self.mapped())
         self.assertIn('302:Skyrim.esm', self.mapped())
 
-    def test_each_coded_site_serves_its_code_on_its_own(self):
-        # #8931: the server puts the code on a key's label from this table.
+    def test_each_coded_site_serves_its_code_and_a_name_in_words(self):
+        # #8931: the claim prompt said "Claim A gate, site 68BC83C4AF". The
+        # server puts the code on a key's label from BUILDING_CODE; the name
+        # people read carries none.
         names, codes = self.tables['BUILDING_NAME'], self.tables['BUILDING_CODE']
         self.assertEqual(codes['103:Skyrim.esm'], hashlib.sha256(b'103:skyrim.esm').hexdigest()[:10].upper())
         self.assertIn('600:Skyrim.esm', codes)
         self.assertNotIn('300:Skyrim.esm', codes)
-        for site, code in codes.items():
-            self.assertTrue(names[site].endswith(', site ' + code), site)
+        self.assertEqual(set(codes) - set(names), set())
+        self.assertEqual(len(set(codes.values())), len(codes))
         for site, name in names.items():
-            if ', site ' in name:
-                self.assertIn(site, codes)
+            self.assertNotRegex(name, r'site [0-9A-F]{10}', site)
         self.assertEqual(self.doc['sites']['103:Skyrim.esm'].get('code'), codes['103:Skyrim.esm'])
 
     def test_declared_sites_and_served_names_have_identical_scope(self):

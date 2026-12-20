@@ -124,9 +124,6 @@ throws('a continuation with nothing to continue is refused', () => new ws.Reader
 yes('the handshake answer is the one RFC 6455 gives for its own example key', ws.accept('dGhlIHNhbXBsZSBub25jZQ==') === 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=');
 
 // ---- helpers -----------------------------------------------------------------
-function freePort() {
-  return new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-}
 function waitFor(fn, ms) {
   return new Promise((resolve) => {
     const until = Date.now() + ms;
@@ -173,11 +170,13 @@ function runClient(env, input, waitMs) {
   const echo = net.createServer((s) => { s.on('error', () => {}); s.pipe(s); });
   await new Promise((r) => echo.listen(0, '127.0.0.1', r));
   const echoPort = echo.address().port;
-  const port = await freePort();
+  // The bridge on port 0, read back from its own line, so nothing else can
+  // take its port before it holds it (#1703, #9106).
+  let port = 0;
   let log = '';
   const bridge = spawn(process.execPath, [path.join(DIR, 'bridge.js')], {
     env: Object.assign({}, process.env, {
-      THORNSWOOD_BRIDGE_PORT: String(port),
+      THORNSWOOD_BRIDGE_PORT: '0',
       THORNSWOOD_BRIDGE_TOKENS: tokens,
       THORNSWOOD_BRIDGE_TARGET: '127.0.0.1:' + echoPort,
       THORNSWOOD_BRIDGE_RESUME_MS: '2000',
@@ -213,6 +212,8 @@ function runClient(env, input, waitMs) {
 
   try {
     yes('the bridge starts on loopback and says where it joins to', await waitFor(() => /listening on 127\.0\.0\.1:\d+, joining to 127\.0\.0\.1:\d+/.test(log), 5000));
+    port = Number((/listening on 127\.0\.0\.1:(\d+),/.exec(log) || [])[1] || 0);
+    yes('  on a port the system picked for it (' + port + ')', port > 0);
 
     // ---- 2. the bridge -----------------------------------------------------
     const plain = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/' }, (res) => { let b = ''; res.setEncoding('utf8'); res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ code: res.statusCode, body: b.trim() })); }).on('error', () => resolve({ code: 0, body: '' })));
@@ -294,20 +295,50 @@ function runClient(env, input, waitMs) {
       const env = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN });
       delete env.HTTPS_PROXY; delete env.https_proxy;
       env.HTTPS_PROXY = proxyUrl;
+      // Pause the carrier after forwarding its first input. The final packet
+      // remains unread when the wrapper is killed, even on an idle runner.
+      const stall = path.join(tmp, 'pause-carrier.cjs');
+      fs.writeFileSync(stall, `
+        if (process.argv.includes('--carrier')) {
+          const stdin = process.stdin;
+          const add = stdin.on;
+          stdin.on = function (event, listener) {
+            if (event !== 'data') return add.call(this, event, listener);
+            let first = true;
+            return add.call(this, event, function (chunk) {
+              listener.call(this, chunk);
+              if (first) {
+                first = false;
+                stdin.pause();
+                setTimeout(() => stdin.resume(), 750);
+              }
+            });
+          };
+        }
+      `);
+      env.NODE_OPTIONS = [env.NODE_OPTIONS, '--require "' + stall.split(path.sep).join('/') + '"'].filter(Boolean).join(' ');
       const ended = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env });
       const last = Buffer.from('ssh\'s last packet, still in the pipe when ssh ends this');
       let back = Buffer.alloc(0);
+      let finishing = false;
+      let killedAfterWrite = false;
       ended.stdin.on('error', () => {});
       ended.stdout.on('data', (d) => {
         back = Buffer.concat([back, d]);
-        if (back.length >= small.length && !ended.stdin.writableEnded) {
-          ended.stdin.write(last);
-          ended.stdin.end();
-          ended.kill('SIGKILL');
+        if (back.length >= small.length && !finishing) {
+          finishing = true;
+          // A Writable can queue a write in Node without completing the pipe
+          // write. Windows ssh terminates its proxy after writing the packet.
+          // Kill abruptly only once the pipe write completes, before EOF.
+          ended.stdin.write(last, (error) => {
+            if (!error) killedAfterWrite = ended.kill('SIGKILL');
+            ended.stdin.end();
+          });
         }
       });
       ended.stdin.write(small);
-      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 3000);
+      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 5000);
+      yes('the last packet was written to the pipe before SIGKILL', killedAfterWrite);
       yes('ended outright the moment its last bytes are written, as Windows\' ssh ends it, the bridge still gets a close frame, so the slot goes at once', gotEnd);
       const line = (log.match(/ended: the far end closed it, \d+ s, \d+ bytes in[^\n]*/g) || []).slice(-1)[0] || '';
       const inBytes = Number((/, (\d+) bytes in/.exec(line) || [])[1]);

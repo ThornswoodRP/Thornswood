@@ -4,29 +4,27 @@
       pwsh -NoProfile -File .\launcher\tests\test-5696-generated-here.ps1
 
   Issue #5696, part of #4351. launcher\app\GeneratedHere.cs runs before every
-  Play and from Fix, and decides whether the animation and body files are
-  built on this computer. test-covered-bodies.ps1 read it as text, and the
+  Play and from Scan. test-covered-bodies.ps1 read it as text, and the
   compiled harnesses built GeneratedBuild.cs and Generated.cs, never this.
 
-  This builds the launcher with a driver and runs the shipped
-  GeneratedHere.Ensure and GeneratedHere.Problem on scratch folders:
+  Since 14 Dec 2026 (#4571) no launcher builds the animation, body and
+  outfit files: the machine that ships builds them once and every release
+  carries them. GeneratedHere keeps one question, Problem: is a body in
+  Thornswood's own folder nude or unreadable, so the game must not start
+  (#405)? This builds the launcher with a driver and runs the shipped
+  GeneratedHere.Problem on scratch folders:
 
-    1. the launcher carries its build list (records\generated.json), and
-       GeneratedHere reads it with no error;
-    2. a game that is not Thornswood's own folder: nothing to build, Ensure
-       says nothing and returns nothing, Problem is quiet, nothing written;
-    3. own folder, files current against the build list: nothing to build,
-       Ensure says nothing and returns nothing, Problem is quiet;
-    4. own folder, a built file changed since: a build is needed, Problem
-       names the file, and Ensure says why before it builds;
-    5. own folder, never built: a build is needed, and with no Skyrim in the
-       folder the build fails, Ensure throws GeneratedStop with the build's
-       reason, so Play does not start, and Problem still says so.
+    1. GeneratedHere builds nothing: it has no Ensure, State or List;
+    2. a game that is not Thornswood's own folder: Problem is quiet, even
+       with a nude body in it, and nothing is written;
+    3. own folder with no body loose in Data (the game's archive has them,
+       with underwear): Problem is quiet;
+    4. own folder, covered bodies (as the release ships them): quiet;
+    5. own folder, a nude body: Problem names it and says the game does not
+       start, and reads without writing;
+    6. own folder, a body that is not a mesh: Problem says it cannot be read.
 
-  A build that succeeds needs Pandora and BodySlide, which
-  tests\test-build-generated.ps1 stands in for on Windows, where it runs the
-  same GeneratedBuild. Reads the repository; writes only its own folder under
-  the temp folder.
+  Reads the repository; writes only its own folder under the temp folder.
 #>
 [CmdletBinding()]
 param([string]$Scratch)
@@ -55,6 +53,7 @@ $driver = @'
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 
 namespace Thornswood
 {
@@ -81,7 +80,7 @@ namespace Thornswood
             Paths.Personal = Path.Combine(root, "Your Mods");
             Paths.Collection = false;
             Paths.Game = own ? Path.Combine(root, "Game") : Path.Combine(root, "Steam copy");
-            Directory.CreateDirectory(Paths.Game);
+            Directory.CreateDirectory(Path.Combine(Paths.Game, "Data"));
             Directory.CreateDirectory(Path.Combine(root, "Game"));
             if (own)
             {
@@ -96,17 +95,38 @@ namespace Thornswood
             return root;
         }
 
-        // Files as a build would leave them, with the record of that build.
-        static string Built(string root)
+        // A nif with these shapes, in the shape CoveredBodies reads.
+        static void Nif(string path, params string[] shapes)
         {
-            string game = Generated.Under(root, "Game");
-            string rel = "Data\\meshes\\actors\\character\\behaviors\\0_master.hkx";
-            string p = Generated.Under(game, rel);
-            Directory.CreateDirectory(Path.GetDirectoryName(p));
-            File.WriteAllText(p, "built");
-            var files = new List<GeneratedFile> { new GeneratedFile { Rel = rel, Sha = Generated.FileSha(p) } };
-            GeneratedRecord.Write(Generated.RecordPath(root), game, Generated.Inputs(root, GeneratedHere.List), files);
-            return p;
+            var names = new List<string> { "Scene Root" };
+            names.AddRange(shapes);
+            int longest = 0;
+            foreach (string n in names) longest = Math.Max(longest, n.Length);
+            using (var ms = new MemoryStream())
+            using (var w = new BinaryWriter(ms))
+            {
+                w.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
+                w.Write((uint)0x14020007); w.Write((byte)1); w.Write((uint)12);
+                w.Write((uint)names.Count); w.Write((uint)100);
+                for (int k = 0; k < 3; k++) { w.Write((byte)1); w.Write((byte)0); }
+                string[] types = { "NiNode", "BSTriShape" };
+                w.Write((ushort)types.Length);
+                foreach (string t in types) { w.Write((uint)t.Length); w.Write(Encoding.ASCII.GetBytes(t)); }
+                for (int i = 0; i < names.Count; i++) w.Write((ushort)(i == 0 ? 0 : 1));
+                for (int i = 0; i < names.Count; i++) w.Write((uint)12);
+                w.Write((uint)names.Count); w.Write((uint)longest);
+                foreach (string n in names) { w.Write((uint)n.Length); w.Write(Encoding.ASCII.GetBytes(n)); }
+                w.Write((uint)0);
+                for (int k = 0; k < names.Count; k++) { w.Write((int)k); w.Write((ulong)0); }
+                w.Flush();
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, ms.ToArray());
+            }
+        }
+
+        static string Body(string name)
+        {
+            return Path.Combine(Paths.Game, "Data", "meshes", "actors", "character", "character assets", name);
         }
 
         static int Count(string dir)
@@ -118,57 +138,44 @@ namespace Thornswood
         {
             string work = args[0];
 
-            // 1. the list
-            Yes("1. the launcher carries its build list and reads it with no error",
-                GeneratedHere.List != null && GeneratedHere.ListError == null && GeneratedHere.List.Text.Length > 0);
+            // 1. nothing that builds
+            var members = new List<string>();
+            foreach (var m in typeof(GeneratedHere).GetMembers(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                members.Add(m.Name);
+            Yes("1. GeneratedHere builds nothing: no Ensure, State or List (" + string.Join(", ", members.ToArray()) + ")",
+                members.Contains("Problem") && !members.Contains("Ensure") && !members.Contains("State") && !members.Contains("List"));
 
             // 2. not the own folder
             string root = Install(Path.Combine(work, "steam"), false);
+            Nif(Body("femalebody_0.nif"), "3BA", "3BA_Vagina");
             int before = Count(root);
-            var said = new List<string>();
-            string r = GeneratedHere.Ensure(delegate(string m) { said.Add(m); });
-            Yes("2. not Thornswood's own folder: Ensure builds nothing, says nothing, returns nothing", r == null && said.Count == 0);
-            Yes("   Problem is quiet, and nothing was written", GeneratedHere.Problem() == null && Count(root) == before);
+            Yes("2. not Thornswood's own folder: Problem is quiet, even on a nude body, and writes nothing", GeneratedHere.Problem() == null && Count(root) == before);
 
-            // 3. own folder, current
-            root = Install(Path.Combine(work, "current"), true);
-            string built = Built(root);
-            string why;
-            GeneratedState st = GeneratedHere.State(out why);
-            Yes("3. own folder with the files as built: State is current", st != null && st.Current && why == null);
-            said.Clear();
+            // 3. own folder, no body loose
+            root = Install(Path.Combine(work, "vanilla"), true);
+            Yes("3. own folder with no body loose in Data: Problem is quiet", GeneratedHere.Problem() == null);
+
+            // 4. covered
+            root = Install(Path.Combine(work, "covered"), true);
+            Nif(Body("femalebody_0.nif"), "3BA", "3BA_Vagina", "Bra", "Panty");
+            Nif(Body("femalebody_1.nif"), "3BA", "3BA_Vagina", "Bra", "Panty");
+            Nif(Body("malebody_0.nif"), "HIMBO - Body", "HIMBO - Boxers");
+            Yes("4. own folder with covered bodies, as the release ships them: Problem is quiet", GeneratedHere.Problem() == null);
+
+            // 5. nude
+            Nif(Body("femalebody_1.nif"), "3BA", "3BA_Vagina", "3BA_Anus");
             before = Count(root);
-            r = GeneratedHere.Ensure(delegate(string m) { said.Add(m); });
-            Yes("   Ensure builds nothing, says nothing, returns nothing", r == null && said.Count == 0 && Count(root) == before);
-            Yes("   and Problem is quiet", GeneratedHere.Problem() == null);
-
-            // 4. a built file changed
-            File.WriteAllText(built, "changed by hand");
-            string p4 = GeneratedHere.Problem();
-            Console.WriteLine("      " + p4);
-            Yes("4. a built file changed: Problem says a build is needed and names the file",
-                p4 != null && p4.StartsWith("Thornswood's animation and body files are not built") && p4.Contains("0_master.hkx is not as built") &&
-                p4.Contains("the game does not start"));
-            said.Clear();
-            Exception e4 = null;
-            try { GeneratedHere.Ensure(delegate(string m) { said.Add(m); }); } catch (Exception ex) { e4 = ex; }
-            Yes("   Ensure starts a build and first says why", said.Count > 0 && said[0].StartsWith("Building Thornswood's animation and body files") &&
-                said[0].Contains("0_master.hkx is not as built"));
-            Yes("   and with no Skyrim in the folder it stops with GeneratedStop", e4 is GeneratedStop && e4.Message.StartsWith("There is no Skyrim in"));
-
-            // 5. never built
-            root = Install(Path.Combine(work, "never"), true);
             string p5 = GeneratedHere.Problem();
-            Yes("5. never built: Problem says they have never been built here", p5 != null && p5.Contains("they have never been built in"));
-            said.Clear();
-            Exception e5 = null;
-            string r5 = "not returned";
-            try { r5 = GeneratedHere.Ensure(delegate(string m) { said.Add(m); }); } catch (Exception ex) { e5 = ex; }
-            Console.WriteLine("      " + (e5 == null ? "(nothing thrown)" : e5.Message));
-            Yes("   Ensure says why, then the failed build throws GeneratedStop with its reason, so Play does not start",
-                said.Count > 0 && said[0].Contains("they have never been built") && e5 is GeneratedStop && r5 == "not returned" &&
-                e5.Message.Contains(Path.Combine(root, "Game")));
-            Yes("   and the build wrote no record, so Problem still says so", File.Exists(Generated.RecordPath(root)) == false && GeneratedHere.Problem() != null);
+            Console.WriteLine("      " + p5);
+            Yes("5. a nude body: Problem names it and says the game does not start",
+                p5 != null && p5.StartsWith("A body in Thornswood's game folder is nude") && p5.Contains("(femalebody_1.nif)") && p5.Contains("the game does not start"));
+            Yes("   and says the covered bodies come with each release, and builds nothing", p5 != null && p5.Contains("come with each release") && Count(root) == before);
+
+            // 6. unreadable
+            File.WriteAllText(Body("femalebody_1.nif"), "not a mesh");
+            string p6 = GeneratedHere.Problem();
+            Console.WriteLine("      " + p6);
+            Yes("6. a body that is not a mesh: Problem says it cannot be read, and names it", p6 != null && p6.Contains("cannot be read (femalebody_1.nif)"));
 
             return fail == 0 ? 0 : 1;
         }
