@@ -87,6 +87,8 @@
     for (var m = 0; m < marks.length; m++) {
       if (marks[m] && marks[m].id === id) { return { id: id, ok: true, took: Number(marks[m].took) || 0, why: 'already done' }; }
     }
+    var policy=g.__thornswoodStaffPermissions;
+    if(policy&&policy.siteActive()&&!policy.siteAllows(String(ask.byId||''),'trade','admin'))return {id:id,ok:false,took:0,why:'Staff authorization changed before delivery.'};
     var baseId = 0;
     try { baseId = Number(mp.getIdFromDesc(String(ask.record || ''))) || 0; } catch (e) { baseId = 0; }
     if (!baseId) { return { id: id, ok: false, took: 0, why: 'this server does not know the record ' + ask.record }; }

@@ -504,13 +504,14 @@ for (const at of Object.keys(WRITERS)) {
   // One packFirst per block that takes through it: property, furniture, the cargo loads (#5908), and any later one.
   const packFirstBlocks = (src.match(/\/\/ -- pack first \(#4901\), begin --/g) || []).length;
   const packDebit = /mp\.compareAndSetInventoryAndProperty\(actorId, \{ entries: before \}, receipt, \{ entries: out\.entries \},\s*sequence, who\.profileId, \{ name: markerField, expected: previousMarker, replacement: marker,/g;
-  yes('merchant and mold CAS writers remain profile-bound and both pack debit writers save a private operation marker',
+  yes('merchant and mold CAS writers remain profile-bound and pack debit/reservation writers save private operation markers',
     calls.length === 2 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
     /mp\.compareAndSetInventory\(id, expected, receipt, next, sequence, profile\)/.test(code) &&
     /mp\.compareAndSetInventory\(s.actor, s.inventory, s.receipt, next, s.sequence, s.profile\)/.test(code) &&
-    markedCalls.length === packFirstBlocks + 2 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
+    markedCalls.length === packFirstBlocks + 3 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
     /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code) &&
-    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:property,expected:before==null\?null:before,replacement:record,/.test(code));
+    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:property,expected:before==null\?null:before,replacement:record,/.test(code) &&
+    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:\x27thornswoodBowReservation\x27,expected:debit\?null:sequence-1,replacement:debit\?sequence:null,\s*expectedLifeGeneration:owner\.life,expectedRuntimeIdentity:owner\.runtime\}/.test(code));
   yes('the mold writer adds only one named mold after selecting a blank, and refunds its original snapshot',
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
     /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
@@ -1003,7 +1004,7 @@ function goldDescriptors(text) {
     yes('ADMIN_ACTORS is read by the /spawn index and nothing else',
         refs('ADMIN_ACTORS') > 0 && refs('ADMIN_ACTORS') === (beasts.match(/\bADMIN_ACTORS\b/g) || []).length);
     yes('and /give and /spawn still refuse anybody who is not a playtester',
-        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(!isPlaytester\(profileId\)\) \{/.test(src));
+        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(g\.__thornswoodStaffPermissions \? !g\.__thornswoodStaffPermissions\.allows\(profileId,g\.__thornswoodStaffPermissions\.forCommand\(word,parts\),'playtester'\) : !isPlaytester\(profileId\)\) \{/.test(src));
   }
 }
 

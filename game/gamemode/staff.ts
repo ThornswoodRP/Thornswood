@@ -467,7 +467,9 @@
     if (proof) { return proof; }
     try {
       var roles = g.__thornswoodCommandRoles;
-      if (!roles || typeof roles[tier] !== 'function' || !roles[tier](pid)) { return REFUSED; }
+      var policy=g.__thornswoodStaffPermissions;
+      var parts=String(cmd.text||'').trim().split(/\s+/), key=policy&&policy.forCommand(String(parts[0]).toLowerCase(),parts);
+      if (key ? !policy.allows(pid,key,tier) : !roles || typeof roles[tier] !== 'function' || !roles[tier](pid)) { return REFUSED; }
       if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(actorId) || actorId <= 0 ||
           online().indexOf(actorId) === -1 || Number(mp.get(actorId,'profileId')) !== pid) {
         return 'The command needs your own current character in the world.';
@@ -714,7 +716,9 @@
     var reason = oneLine(ask.why, 300);
     var text = oneLine(ask.text, 500);
     var more = Object.prototype.hasOwnProperty.call(SITE_RANK, act);
-    if (more) {
+    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world'}[act];
+    if(policy&&policy.siteActive()&&key&&!policy.siteAllows(extra.byId,key,SITE_RANK[act]||'staff'))return {ok:false,said:REFUSED};
+    if (more && !(policy&&policy.siteActive())) {
       var rankWhy = siteRankWhy(ask, SITE_RANK[act]);
       if (rankWhy) { return { ok: false, said: rankWhy }; }
     }
@@ -1534,7 +1538,7 @@
   function unpk(words, pid, me) {
     var adm = g.__thornswoodIsAdmin;
     var isAdm = true;
-    try { if (typeof adm === 'function') { isAdm = !!adm(pid); } } catch (e) { isAdm = false; }
+    try { if(g.__thornswoodStaffPermissions)isAdm=g.__thornswoodStaffPermissions.allows(pid,'ban','admin');else if (typeof adm === 'function') { isAdm = !!adm(pid); } } catch (e) { isAdm = false; }
     if (!isAdm) {
       tell(pid, ONLY_ADMIN);
       log('staff: /unpk refused profile ' + pid + ', who is staff but not an admin');
@@ -1605,8 +1609,10 @@
     if (!isAimed && WORDS_STAFF.indexOf(word) === -1) { return false; }
 
     var staff = false;
-    try { staff = !!isStaff(pid); } catch (e) { staff = false; }
+    var policy=g.__thornswoodStaffPermissions, permission=policy&&policy.forCommand(word,parts);
+    try { staff = permission?policy.allows(pid,permission,'staff'):!!isStaff(pid); } catch (e) { staff = false; }
     var words = parts.slice(1);
+    if(policy&&word==='/craftstaff'&&String(words[0]).toLowerCase()==='pick')staff=policy.allows(pid,'progression','staff')||policy.allows(pid,'items','staff');
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
     if (isAimed) {
@@ -1622,6 +1628,7 @@
       }
       var am = aimed(word, words);
       if (!am) { return false; }
+      if(permission&&!policy.allows(pid,permission,'staff')){tell(pid,REFUSED);return true;}
       var whyA = unproven(cmd, pid);
       if (whyA) {
         tell(pid, whyA);
@@ -1644,9 +1651,9 @@
       }
     }
 
-    if (!staff && word === '/menustaff' && words[0] === 'view') {
+    if (!staff && word === '/menustaff') {
       var menu=g.__thornswoodServerMenu;
-      if(menu&&menu.isCouncil&&menu.isCouncil(pid)&&!unproven(cmd,pid))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
     }
     if (!staff) {
       tell(pid, REFUSED);

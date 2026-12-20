@@ -428,6 +428,7 @@
   }
 
   var staffFilter = '';
+  function staffActionAllowed(key) {return data.staffPermissions?!!data.staffPermissions[key]:!(/Admin$/.test(key))||!!data.staffAdmin;}
   function drawStaffOnline(body) {
     var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
     var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Character, Discord name or account" value="' + esc(staffFilter) + '">';
@@ -439,20 +440,18 @@
         (r.tags||[]).map(function(t){return ' <span class="tag">'+esc(t)+'</span>';}).join('') +
         (r.account?' <small>Discord: '+esc(r.discordName||'')+' · '+esc(r.account)+'</small>':'')+'</span>';
       if (!r.me) {
-        html += '<span class="tools"><button data-staff="goto" data-pid="' + r.p + '">Go to</button>' +
-          '<button data-staff="bring" data-pid="' + r.p + '">Bring</button>' +
-          '<button data-staff="kick" data-pid="' + r.p + '">Kick</button>'+
-          '<button data-staff="'+(r.frozen?'unfreeze':'freeze')+'" data-pid="'+r.p+'">'+(r.frozen?'Release':'Freeze')+'</button>'+
-          '<button data-staff="'+(r.silenced?'unsilence':'silence')+'" data-pid="'+r.p+'">'+(r.silenced?'Unsilence':'Silence')+'</button>'+
-          '<button data-staff="warn" data-pid="'+r.p+'">Warn</button>'+
-          '<button data-staff="ban" data-pid="'+r.p+'">Ban</button>'+
-          (r.down?'<button data-staff="stand" data-pid="'+r.p+'">Stand up</button>':'');
-        if (data.staffAdmin) html += '<button data-staff="heal" data-pid="' + r.p + '">Heal</button>' +
-          '<button data-staff="repair" data-pid="' + r.p + '">Repair gear</button>' +
-          '<button data-staff="pk" data-pid="' + r.p + '">PK</button>' +
-          '<button data-staff="resettree" data-pid="' + r.p + '">Reset tree</button>' +
-          '<button data-staff="resetclass" data-pid="' + r.p + '">Restore class change</button>' +
-          '<button data-staff="resetprofession" data-pid="' + r.p + '">Restore profession change</button>';
+        html += '<span class="tools">';
+        var actions=[['goto','Go to','movement'],['bring','Bring','movement'],['kick','Kick','kick'],
+          [r.frozen?'unfreeze':'freeze',r.frozen?'Release':'Freeze','movement'],
+          [r.silenced?'unsilence':'silence',r.silenced?'Unsilence':'Silence','reports'],
+          ['warn','Warn','reports'],['ban','Ban','ban']];
+        if(r.down)actions.push(['stand','Stand up','progression']);
+        actions.push(['heal','Heal','progressionAdmin'],['repair','Repair gear','progressionAdmin'],
+          ['pk','PK','banAdmin'],['resettree','Reset tree','progressionAdmin'],
+          ['resetclass','Restore class change','progressionAdmin'],['resetprofession','Restore profession change','progressionAdmin']);
+        actions.forEach(function(a){
+          if(staffActionAllowed(a[2]))html+='<button data-staff="'+a[0]+'" data-pid="'+r.p+'">'+a[1]+'</button>';
+        });
         html += '</span>';
       }
       html += '</div>';
@@ -473,8 +472,8 @@
         if (!row || !Number.isSafeInteger(pid)) return;
         if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
         else if (action === 'heal' || action === 'repair') {
-          if (data.staffAdmin) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
-        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && data.staffAdmin) {
+          if (staffActionAllowed('progressionAdmin')) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
+        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && staffActionAllowed('progressionAdmin')) {
           var kind = action.slice(5);
           window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
             net('/resetprogression ' + kind + ' #' + pid);
@@ -485,7 +484,7 @@
           window.thornswoodMenu.reasonAction((action==='stand'?'Stand up ':action==='warn'?'Warn ':'Freeze ')+row.name,function(reason){net(action==='stand'?'/downstaff up '+pid+' '+reason:'/'+action+' #'+pid+' '+reason);});
         } else if(action==='unsilence'||action==='unfreeze'){
           window.thornswoodMenu.confirmChoice('Confirm '+action,'Apply this action to '+row.name+'?',function(){net('/'+action+' #'+pid);});
-        } else if (action === 'kick' || (action === 'pk' && data.staffAdmin)) {
+        } else if (action === 'kick' || (action === 'pk' && staffActionAllowed('banAdmin'))) {
           window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
             net('/' + action + ' #' + pid + ' ' + reason);
           });

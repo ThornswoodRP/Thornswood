@@ -106,6 +106,14 @@ Every rank after that gives 1 free point. It goes in any sub-skill that
 is not full. Rank comes from work, not from gold and not from being here
 a long time. See [Professions](professions.md) for how a rank is earned.
 
+The Unlocks tab spends the same free points. Carry a second bow costs one.
+The server counts bows and crossbows in the character's pack, including
+distinct named or enchanted pieces. Without the unlock, the pack can take
+one. With it, the pack can take two. An older character with more than the
+current limit can keep or store the extra gear until it is back within the
+limit. Acquiring a further bow through loot, crafting or trading is refused
+before the items or payment move.
+
 Above the tree on K, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a

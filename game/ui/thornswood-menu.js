@@ -52,6 +52,7 @@
   var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
+  var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
@@ -155,6 +156,16 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:18px;align-items:start}',
+    '#' + ID + ' .role-grid{width:100%;font-size:13px;border-collapse:collapse}',
+    '#' + ID + ' .role-grid th{text-align:left;font-size:12px;letter-spacing:.03em}',
+    '#' + ID + ' .role-grid td{text-align:center;font-size:13px}',
+    '#' + ID + ' .role-cell{min-width:42px;font:inherit;color:var(--menu-muted,#b5a48b);border:1px solid var(--menu-edge,#5b4c34);background:transparent;padding:4px 7px;cursor:pointer}',
+    '#' + ID + ' .role-cell.allowed{color:var(--menu-acc,#d9b25f);background:rgba(199,170,109,.10)}',
+    '#' + ID + ' .role-cell.changed{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + ' .role-always{color:#a7ce98;font-size:12px}',
+    '#' + ID + ' .role-ranks td{font-size:13px}',
+    '@media(max-width:850px){#' + ID + ' .role-layout{grid-template-columns:minmax(0,1fr)}}',
     '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
@@ -489,8 +500,8 @@
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
         add('journal','Journal','People','People','journal','journal');
-        if (character.activeQuests) add('boards','Quests','People','People','quests','');
-        else if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (character.activeQuests) add('quests','Quests','People','People','quests','');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
         if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
       }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
@@ -513,12 +524,12 @@
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
-          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+          if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -551,6 +562,78 @@
 
   // ------------------------------------------------------------ settings --
   function fmt(n) { n = Number(n); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; }
+  function rolesView() {
+    var page=view&&view.roles;
+    if(!page)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed.roles||(typed.roles={});
+    if(rolePendingRevision!==null&&page.revision>rolePendingRevision&&view.ok!==false){
+      typed.roles=mine={};rolePendingRevision=roleDraftRevision=null;
+    }else if(view.ok===false||rolePendingAt&&Date.now()-rolePendingAt>15000){rolePendingRevision=null;}
+    var stale=roleDraftRevision!==null&&roleDraftRevision!==page.revision;
+    var row=el('div','row'), count=Object.keys(mine).length;
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo');
+    var reset=el('button','tsbtn','Reset to defaults'), refresh=el('button','tsbtn','Refresh');
+    save.disabled=!count||stale||!!page.error||rolePendingRevision!==null;
+    undo.disabled=!count||rolePendingRevision!==null;
+    reset.disabled=!!page.error||rolePendingRevision!==null;
+    refresh.onclick=function(){rolePendingRevision=null;net('/menustaff view');};
+    function change(role,key,value){
+      if(roleDraftRevision===null)roleDraftRevision=page.revision;
+      var id=JSON.stringify([role,key]);
+      var previous=own(page.overrides[role],key)?page.overrides[role][key]:null;
+      if(previous===value)delete mine[id];else mine[id]=value;
+      if(!Object.keys(mine).length)roleDraftRevision=null;
+    }
+    undo.onclick=function(){typed.roles={};roleDraftRevision=rolePendingRevision=null;draw(true);};
+    reset.onclick=function(){
+      page.roles.filter(function(r){return !r.council;}).forEach(function(r){
+        page.fields.forEach(function(f){change(r.name,f.key,null);});
+      });
+      draw(true);
+    };
+    save.onclick=function(){
+      var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
+      var line='/menustaff roles '+roleDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
+      if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
+      if(net(line)){rolePendingRevision=roleDraftRevision;rolePendingAt=Date.now();draw(true);}
+      else {status='Could not send permissions. Try again.';statusKind='no';drawFoot();}
+    };
+    row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
+    row.appendChild(undo);row.appendChild(refresh);row.appendChild(save);row.appendChild(reset);
+    elBody.appendChild(row);
+    var layout=el('div','role-layout'), box=el('div');box.style.overflowX='auto';
+    var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
+    var header=el('tr');header.appendChild(el('th','','Permission'));
+    page.roles.forEach(function(r){header.appendChild(el('th','',r.name));});table.appendChild(header);
+    page.fields.forEach(function(f){
+      var tr=el('tr');tr.appendChild(el('th','',f.label));
+      page.roles.forEach(function(r){
+        var td=el('td'), id=JSON.stringify([r.name,f.key]);
+        if(r.council){td.appendChild(el('span','role-always','always'));tr.appendChild(td);return;}
+        var stored=own(page.overrides[r.name],f.key)?page.overrides[r.name][f.key]:null;
+        var v=own(mine,id)?mine[id]:stored;
+        var allowed=v===null?page.defaults[r.name][f.key]:v;
+        var button=el('button','role-cell'+(allowed?' allowed':'')+(own(mine,id)?' changed':''),allowed?'yes':'no');
+        button.setAttribute('aria-label',r.name+' — '+f.label);
+        button.setAttribute('aria-pressed',String(allowed));
+        button.title=(v===null?'Default: ':'Override: ')+(allowed?'allowed':'denied');
+        button.disabled=stale||!!page.error||rolePendingRevision!==null;
+        button.onclick=function(){change(r.name,f.key,!allowed);draw(true);};
+        td.appendChild(button);tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    box.appendChild(table);layout.appendChild(box);
+    var ranks=el('div'), ranking=el('table','role-ranks');
+    ranks.appendChild(el('div','name','Discord roles to ranks'));
+    var head=el('tr');head.appendChild(el('th','','Discord role'));head.appendChild(el('th','','Rank'));ranking.appendChild(head);
+    page.roles.forEach(function(role){
+      var line=el('tr');line.appendChild(el('td','',role.name));line.appendChild(el('td','',role.council?'Council':cap(role.tier)));ranking.appendChild(line);
+    });
+    ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
+  }
   function drawSettings(key) {
     var page = view && view.pages && view.pages[key];
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
@@ -1660,6 +1743,7 @@
   if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
 
   function officeDown(wrap, d) {
+    if(d.canProgression!==false){
     var card = el('div', 'card');
     card.appendChild(el('div', 'name', 'Who is down'));
     card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
@@ -1702,6 +1786,8 @@
     countDownClocks();
     wrap.appendChild(card);
 
+    }
+    if(d.canRules===false)return;
     var mc = el('div', 'card');
     if (Number.isFinite(d.seconds)) {
       var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
@@ -1784,6 +1870,7 @@
       [officeButton('Pick somebody else', '/craftstaff pick -')]);
     wrap.appendChild(card);
 
+    if(c.canProgression!==false){
     // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
     var ranks = el('div', 'card');
     ranks.appendChild(el('div', 'name', 'Ranks'));
@@ -1849,8 +1936,9 @@
     }
     wrap.appendChild(rc);
 
+    }
     // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
+    if (them.self||c.canItems===false) return;
     var gb = el('div', 'card');
     gb.appendChild(el('div', 'name', 'Give back'));
     gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
@@ -2378,12 +2466,55 @@
     }
     questCompass.style.display='block';questCompass.textContent=String(label);
   }
+  var destinationPanel=null;
+  function closeDestinationMap(){
+    if(!destinationPanel)return;
+    destinationPanel.remove();destinationPanel=null;tell('map closed');
+  }
+  function showDestinationMap(row){
+    closeDestinationMap();
+    if(!row||!Array.isArray(row.pos))return;
+    var target=row.map||{world:row.cell,name:row.cell,pos:row.pos,landmarks:[],interior:true};
+    var layer=el('div','destination-map');destinationPanel=layer;
+    layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.60);font:16px Georgia,serif;color:#f2e4c5;';
+    var panel=el('section');panel.style.cssText='width:min(720px,88vw);padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Destination map');
+    var heading=el('h2','',row.title||'Destination');heading.style.cssText='font-size:24px;margin:0 0 6px;';panel.appendChild(heading);
+    var location=el('div','',String(target.name||target.world));location.style.cssText='color:#c6aa6d;margin-bottom:8px;';panel.appendChild(location);
+    panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':'Location map · recorded landmarks'));
+    var grid=el('div');grid.style.cssText='position:relative;height:min(380px,46vh);margin:16px 0;overflow:hidden;border:1px solid #8d7955;background:repeating-linear-gradient(0deg,transparent 0 39px,#87765344 40px),repeating-linear-gradient(90deg,#16140e 0 39px,#87765344 40px);';
+    panel.appendChild(grid);
+    var marks=(target.landmarks||[]).filter(function(m){return m&&Array.isArray(m.pos)&&m.pos.length===2&&m.pos.every(Number.isFinite);});
+    var radius=marks.reduce(function(max,m){return Math.max(max,Math.abs(m.pos[0]-target.pos[0]),Math.abs(m.pos[1]-target.pos[1]));},2800)*1.18;
+    var scale=1;
+    function addPoint(name,x,y,chosen){
+      if(x<5||x>95||y<5||y>95)return;
+      var d=el('div','',chosen?'◆ '+name:'• '+name);d.style.cssText='position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);white-space:nowrap;font-size:14px;color:'+(chosen?'#f4cf83':'#c1b9a3')+';text-shadow:0 1px 4px #000;';grid.appendChild(d);
+    }
+    function drawMap(){
+      grid.textContent='';
+      var north=el('div','','↑ N');north.style.cssText='position:absolute;top:8px;right:10px;color:#c6aa6d;';grid.appendChild(north);
+      var width=grid.clientWidth||640,height=grid.clientHeight||380,ratio=height/width;
+      function project(pos){return [50+(pos[0]-target.pos[0])*42*ratio*scale/radius,50-(pos[1]-target.pos[1])*42*scale/radius];}
+      marks.forEach(function(m){var pt=project(m.pos);addPoint(m.name,pt[0],pt[1],false);});
+      var pt=project(target.pos);addPoint(target.entrance||row.title||'Destination',pt[0],pt[1],true);
+    }
+    function action(label,run){var button=el('button','',label);button.style.cssText='margin:4px 8px 0 0;padding:8px 14px;background:#33291b;color:#f3e4c1;border:1px solid #b49b66;font:16px Georgia,serif;cursor:pointer;';button.onclick=run;panel.appendChild(button);return button;}
+    action('−',function(){scale=Math.max(.5,scale/1.5);drawMap();});
+    action('+',function(){scale=Math.min(8,scale*1.5);drawMap();});
+    action('Center',function(){scale=1;drawMap();});
+    action('Clear marker',function(){tell('quest-marker clear');closeDestinationMap();});
+    var closeButton=action('Close',closeDestinationMap);
+    layer.appendChild(panel);document.body.appendChild(layer);drawMap();
+    if(closeButton.focus)closeButton.focus();
+    tell('map opened');
+  }
   function questsView(){
     var data=character.activeQuests||{}, wrap=el('div','cards'), chips=el('div','row');
     ['All','Board','Guild'].forEach(function(kind){var b=el('button','tsbtn '+(kind===questFilter?'primary':''),kind);b.onclick=function(){questFilter=kind;draw(true);};chips.appendChild(b);});
     var clear=el('button','tsbtn','Clear marker');clear.onclick=function(){tell('quest-marker clear');};chips.appendChild(clear);
     wrap.appendChild(chips);
-    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell};});
+    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell,map:r.map};});
     var rows=board.concat(data.guild||[]).filter(function(r){return questFilter==='All'||r.source===questFilter;});
     var clocks=[];
     rows.forEach(function(r){
@@ -2403,7 +2534,7 @@
         var button=el('button','tsbtn',label);
         button.disabled=!Array.isArray(r.position)||!r.cell;
         if(button.disabled)button.title='This work has no verified marker location.';
-        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,compass:label==='Compass',openMap:label==='Map'}));});};
+        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,map:r.map,compass:label==='Compass',openMap:label==='Map'}));});};
         card.appendChild(button);
       });
       wrap.appendChild(card);
@@ -2722,6 +2853,7 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'roles') rolesView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
@@ -2776,7 +2908,7 @@
   function close(how) {
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
-    if (!shown) return;
+    if (!shown) {closeDestinationMap();return;}
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
     boardPlacement=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
@@ -2790,6 +2922,7 @@
   function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
+    if(destinationPanel&&ev.key==='Escape'){ev.preventDefault();closeDestinationMap();return;}
     if (!shown || ev.defaultPrevented || ev.repeat) return;
     if(boardPlacement&&!leaveChoice&&(!ev.target||!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName))){
       var key=String(ev.key||'').toLowerCase();
@@ -2821,6 +2954,8 @@
       return true;
     },
     setQuestBearing:setQuestBearing,
+    showDestinationMap:showDestinationMap,
+    closeDestinationMap:closeDestinationMap,
     firstStepsState: function () {
       return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
     },
@@ -2843,7 +2978,7 @@
     },
     close: function () { close(''); },
     toggle: function () { if (shown) requestClose(''); else open(); },
-    isOpen: function () { return shown; },
+    isOpen: function () { return shown||!!destinationPanel; },
     has: function () { return tabs().length > 0; },
     setEvents:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
@@ -2855,6 +2990,7 @@
       view = (v && typeof v === 'object') ? v : null;
       if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
       if(!view||!Array.isArray(view.tabs)||!view.tabs.some(function(t){return t.key==='staff-reports';}))selectedReport='';
+      if(!view||!view.roles){delete typed.roles;roleDraftRevision=rolePendingRevision=null;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
