@@ -350,7 +350,11 @@ try {
     state: globalThis.__thornswoodCarcassState,
     stock: function () { return globalThis.__thornswoodResourceStock || null; },
     hunts: HUNTS_BY_BASE, foods: (typeof FOODS !== 'undefined' && FOODS && FOODS.items) || {},
-    gate: huntGate, idOf: idOf, give: addItemsAtomic, gathered: economyGathered,
+    gate: huntGate, idOf: idOf,
+    // A part's goods in one inventory write, as every gathering pays, and
+    // counted for the hold's economy.
+    give: function carcassPart(actorId, goods) { return addItemsAtomic(actorId, goods); },
+    gathered: function (actorId, item, count) { economyGathered(actorId, item, count); },
     credit: function (actorId) { return creditWork(actorId, 'loot'); },
     activity: function (actorId) { globalThis.__thornswoodCharacter?.recordActivity?.(actorId, 'carcasses', 1); },
     rankStep: function (actorId) { return rankStep(actorId, 'hunter'); },
