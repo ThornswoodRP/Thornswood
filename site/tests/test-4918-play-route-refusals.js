@@ -96,7 +96,7 @@ async function ask(route, o) {
     jsonFile: (f, fallback) => {
       if (f === 'linked.json') return clone(o.linked || {});
       if (f === 'pk.json') return clone(o.pk || {});
-      if (f === 'roster.json') return { who: {} };
+      if (f === 'roster.json') return clone(o.roster || { who: {} });
       return fallback;
     },
     LINKED: 'linked.json', PK: 'pk.json', ROSTER: 'roster.json', ROSTER_HELD_FRESH_MS: 60000,
@@ -165,6 +165,11 @@ const said = (r, code, ok, why) => r.code === code && r.obj.ok === ok && (why ==
   yes('a PK an admin undid is on the revived list', !!revived && revived.indexOf(701) >= 0, r);
   yes('a PK that still holds is not', !!revived && revived.indexOf(700) < 0, r);
   yes('nor a character with no PK', !!revived && revived.indexOf(702) < 0, r);
+  const privateBook = {books:{main:{700:{name:'Mine',preview:'own-main'},800:{name:'Other',preview:'other-main'}},dev:{700:{name:'Mine',preview:'own-dev'}}}};
+  r = await ask('roster', {body:{ticket:'111',channel:'main'},linked,roster:privateBook});
+  yes('the preview is returned only for the account’s character and requested realm',r.obj.rows['700'].preview==='own-main' && !r.obj.rows['800'],r);
+  r = await ask('roster', {body:{ticket:'111',channel:'dev'},linked,roster:privateBook});
+  yes('a different realm cannot return the Main preview',!r.obj.rows || !Object.values(r.obj.rows).some(row=>row.preview==='own-main'),r);
 
   // ------------------------------------------------------------ /api/play/join
   console.log('\n/api/play/join:');

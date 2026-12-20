@@ -1280,6 +1280,9 @@
     // First, so nothing that throws further down can leave it held.
     T.claimFocus('select', choiceUp());
 
+    if (globalThis.__thornswoodPreviewDeferredPick && !globalThis.__thornswoodSelectionBusy) {
+      const id = globalThis.__thornswoodPreviewDeferredPick; globalThis.__thornswoodPreviewDeferredPick = 0; menuChose(id);
+    }
     // The game refused to build the save for the pick (#1994): the choice comes back.
     if (loadRefused()) { return; }
 
@@ -1454,6 +1457,7 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
+    if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -10947,10 +10951,10 @@
   sp.on('loadGame', guard('world load', () => {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    if (!here) { loadedOutOfWorld = Date.now(); }
+    if (!here && !globalThis.__thornswoodSelectionStage) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!relogAt) { return false; }
+    if (!relogAt || globalThis.__thornswoodSelectionStage) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) { return false; }
@@ -10978,6 +10982,7 @@
     // rebuilding it around every load screen. Loading a page into that is how
     // you get a wheel painted over the loading screen.
     if (phase === 0) {
+      if (globalThis.__thornswoodSelectionStage) return;
       let pc = null;
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       if (gameMenuOpen() || !pc) return;

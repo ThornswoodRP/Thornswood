@@ -13830,6 +13830,34 @@ log('gamemode loaded:',
   if (globalThis.__thornswoodRoster) {
     try { clearInterval(globalThis.__thornswoodRoster); } catch (e) { }
   }
+  // Only renderable appearance and worn basic items leave the realm. Store
+  // plugin descriptors so a collection revision cannot reinterpret a form ID.
+  function previewOf(id, look) {
+    if (!look || !look.raceId || !Array.isArray(look.headpartIds)) return '';
+    function desc(form) {
+      if (!Number.isSafeInteger(form) || form <= 0 || form >= 0xff000000) throw Error('preview form');
+      var name = String(mp.getDescFromId(form));
+      if (!/^[0-9a-f]{1,6}:[^\\/:]{1,120}$/i.test(name)) throw Error('preview descriptor');
+      return name;
+    }
+    try {
+      var a = { race:desc(look.raceId), female:!!look.isFemale,
+        weight:Number(look.weight), skin:Number(look.skinColor), hair:Number(look.hairColor),
+        head:look.headpartIds.slice(0,32).map(desc), texture:look.headTextureSetId?desc(look.headTextureSetId):'',
+        options:(look.options||[]).slice(0,19).map(Number), presets:(look.presets||[]).slice(0,4).map(Number),
+        tints:(look.tints||[]).slice(0,32).map(function(t){return {texturePath:String(t.texturePath||'').slice(0,200),argb:Number(t.argb),type:Number(t.type)};}) };
+      var eq=mp.get(id,'equipment');
+      var worn=eq&&eq.inv&&Array.isArray(eq.inv.entries)?eq.inv.entries:[];
+      a.worn=[];
+      worn.filter(function(e){return e&&e.count>0&&(e.worn||e.wornLeft)&&e.baseId<0xff000000;}).slice(0,32).forEach(function(e){
+        var form=desc(e.baseId);
+        if(e.worn)a.worn.push({form:form,count:1,worn:true,wornLeft:false});
+        if(e.wornLeft)a.worn.push({form:form,count:1,worn:false,wornLeft:true});
+      });
+      var json=JSON.stringify(a);
+      return json.length<=10000?json:'';
+    } catch(e) { return ''; }
+  }
   function refresh() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -13862,6 +13890,7 @@ log('gamemode loaded:',
           // only person who ever reads this is looking at a launcher with the
           // game shut, and "last seen in" is the whole point of it.
           where: where,
+          preview: previewOf(id, look),
           at: Date.now()
         };
 
@@ -13872,7 +13901,7 @@ log('gamemode loaded:',
         // is churn nobody asked for.
         if (!was || was.name !== row.name || was.race !== row.race ||
             was.female !== row.female || was.trade !== row.trade ||
-            was.town !== row.town || was.where !== row.where) {
+            was.town !== row.town || was.where !== row.where || was.preview !== row.preview) {
           book[String(pid)] = row;
           dirty = true;
         }
