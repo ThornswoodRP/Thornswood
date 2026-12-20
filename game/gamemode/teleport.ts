@@ -1494,7 +1494,7 @@
       // base table is unavailable or the driver appearance has changed.
       if (actorId && parts.length === 3 && String(parts[1]).toLowerCase() === 'e' && /^[0-9a-f]+$/i.test(String(parts[2]))) {
         var target = parseInt(parts[2], 16) >>> 0, driverBase = '';
-        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { }
+        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { log('NPC press target could not be read:', String(e)); }
         var drivers = globalThis.__thornswoodCarriages;
         if (drivers && drivers.activate && drivers.activate(actorId, target, driverBase, function(line) { toProfile(profileId, line); }, 'command')) return true;
       }
