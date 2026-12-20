@@ -182,8 +182,8 @@ if (block) {
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
       v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
-  yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
-      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
+  yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
+      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now.');
   // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
   // in a few runs in a hundred, so it is left out, and an id is looked for as
   // a whole number, never inside a longer one.
@@ -247,7 +247,7 @@ if (block) {
   W.actors[STRANGER].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   const last = W.views(ME)[W.views(ME).length - 1].v;
-  yes('A24 with only the party inside it says so', last.inside === '1 other person is inside now, from your party.');
+  yes('A24 with one person inside it shows the count', last.inside === '1 other person is inside now.');
   W.actors[FRIEND].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A25 and with nobody inside it says that', W.views(ME)[W.views(ME).length - 1].v.inside === 'Nobody else is inside now.');
@@ -255,6 +255,23 @@ if (block) {
   const reads = W.reads;
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
+
+  W.actors[FRIEND].pos = [140, 0, 0];
+  W.actors[ME].pos = [130, 0, 0];
+  W.actors[ME].cell = WORLD;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  api.command(['/dungeon','ready'], ME, 100, function () {});
+  const beforeReady = W.calls.length;
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('party cannot enter until both nearby members ready', W.calls.length === beforeReady);
+  api.command(['/dungeon','ready'], FRIEND, 101, function () {});
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('a ready member walking away blocks group entry until back in reach', W.calls.length === beforeReady);
+  W.actors[FRIEND].pos = [140, 0, 0];
+  api.command(['/dungeon','enter'], ME, 100, function () {});
+  yes('every ready member enters by their own previously authorized door', W.calls.length === beforeReady + 2);
 
   yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
@@ -269,57 +286,66 @@ if (block) {
   W.actors[FRIEND].cell = MINE3;
   const asked = api.pressed(ME, 0xd6, DOOR_MINE);
   const v = (W.views(ME)[0] || {}).v || {};
-  const ch = v.choices || [];
+  const offered = (v.offered || []).map(function (c) { return c.tier; });
   yes('F1 E on a way in of the tier table asks, and names the place as the table does',
       asked === 'asked' && v.open === true && v.name === 'Redbelly Mine');
-  yes('F2 it offers every tier the place has, the lowest first, each with its own words',
-      ch.length === 3 && ch.map(function (c) { return c.tier; }).join() === '1,2,3' &&
-      ch[0].enemies === api.ENEMIES[1] && ch[2].enemies === api.ENEMIES[3] && /25 to 70 gold/.test(ch[2].chests));
-  yes('F2b each tier says who stands in it, and a tier with a boss who guards its end chest and that chest\'s lock',
-      ch[0].foes === 'Skeevers stand here.' &&
-      ch[1].foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
-        'The end chest has a Novice lock, so bring a lockpick.' &&
-      ch[2].foes === 'Frostbite spiders, skeevers and bandits stand here.');
-  yes('F3 each tier counts who is inside its own rooms: the original, then each copy',
-      ch[0].people === 0 && ch[1].people === 1 && ch[1].party === 0 && ch[2].people === 1 && ch[2].party === 1);
-  yes('F4 the top of the view is the lowest tier, as a one-tier door has it', v.tier === 1 && v.inside === ch[0].inside);
+  yes('F2 it offers every tier the place has, the lowest first, and the lowest is picked',
+      offered.join() === '1,2,3' && v.tier === 1 && v.enemies === api.ENEMIES[1]);
+  yes('F3 the lowest tier counts who is inside its own rooms, the original', v.people === 0);
+  const picked = function (t) {
+    api.command(['/dungeon', 'tier', String(t)], ME, 100, function () { });
+    const all = W.views(ME);
+    return all.length ? all[all.length - 1].v : null;
+  };
+  yes('F2b the lowest tier says who stands in it', v.foes === 'Skeevers stand here.');
+  const t3 = picked(3);
+  yes('F4 picking tier 3 shows its words and who is inside its copy',
+      t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /25 to 70 gold/.test(t3.chests) && t3.people === 1);
+  yes('F2c tier 3 says who stands in it, and no boss', t3.foes === 'Frostbite spiders, skeevers and bandits stand here.');
+  const t2 = picked(2);
+  yes('F2d tier 2 says who stands in it, who guards its end chest and that chest\'s lock',
+      t2.foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
+        'The end chest has a Novice lock, so bring a lockpick.');
+  yes('F4b and tier 2 counts its own copy', t2.tier === 2 && t2.people === 1);
   const said = [];
   W.sets.length = 0;
-  api.command(['/dungeon', 'enter', '2'], ME, 100, function (p, line) { said.push(line); });
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
   const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
   const to = (moved[0] || {}).v || {};
-  yes('F5 Enter tier 2 puts them in the tier 2 copy of the room, where the door puts people in the original',
+  yes('F5 Enter with tier 2 picked puts them in the tier 2 copy of the room, where the door puts people in the original',
       moved.length === 1 && to.cellOrWorldDesc === MINE2 && to.pos.join() === '1521.5,-340.5,217.75' && W.calls.length === 0);
   yes('F6 with the door\'s turn in degrees, as the server takes it', Math.abs(to.rot[2] + 90) < 1e-9 && to.rot[0] === 0);
   yes('F7 the panel closes and nothing is said', said.length === 0 && W.views(ME)[W.views(ME).length - 1].v.open === false);
   W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
-  api.command(['/dungeon', 'enter', '1'], ME, 100, function () { });
-  yes('F8 Enter tier 1 presses the door itself, the place as Skyrim has it',
+  picked(1);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('F8 Enter with tier 1 picked presses the door itself, the place as Skyrim has it',
       W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE && W.calls[0].letThrough === true);
   W.calls.length = 0;
   W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
   W.sets.length = 0;
-  const odd = [];
-  api.command(['/dungeon', 'enter', '4'], ME, 100, function (p, line) { odd.push(line); });
-  yes('F9 a tier the door does not offer goes nowhere and says so',
-      W.calls.length === 0 && !W.sets.some(function (x) { return x.name === 'locationalData'; }) &&
-      odd.length === 1 && /does not offer that tier/.test(odd[0]));
+  const odd = picked(4);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('F9 a tier the door does not offer is not picked and draws nothing: Enter goes in at the lowest',
+      odd === null && W.calls.length === 1 && !W.sets.some(function (x) { return x.name === 'locationalData'; }));
+  W.calls.length = 0;
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
+  picked(3);
   W.actors[ME].pos = [0, 0, 0];
   const far = [];
-  api.command(['/dungeon', 'enter', '3'], ME, 100, function (p, line) { far.push(line); });
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { far.push(line); });
   yes('F10 a higher tier after walking away from the door goes nowhere',
       !W.sets.some(function (x) { return x.name === 'locationalData'; }) && /no longer at the door/.test(far[0] || ''));
   W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
   api.command(['/dungeon', 'enter'], ME, 100, function () { });
-  yes('F11 Enter with no tier named is the lowest', W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE);
-  W.actors[ME].cell = MINE3;
+  yes('F11 Enter with nothing picked is the lowest', W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE);
   yes('F12 a door that is not a way in asks with its one tier, as before',
       (function () { W.actors[ME].cell = WORLD; W.actors[ME].pos = [130, 0, 0]; api.pressed(ME, 0xd1, DOOR_IN);
-        const t = W.views(ME)[W.views(ME).length - 1].v; return t.choices.length === 1 && t.choices[0].tier === 2; })());
+        const t = W.views(ME)[W.views(ME).length - 1].v; return t.offered.length === 1 && t.offered[0].tier === 2 && t.tier === 2; })());
 }
 
 // ===================================================================== B. where onActivate asks
@@ -403,8 +429,7 @@ if (block) {
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
   yes('D4 it says who stands there, what the tier means and who is inside',
-      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) &&
-      /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
@@ -412,7 +437,7 @@ if (block) {
   yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
       /Turn back/.test(back.textContent + back._html));
   enter.click();
-  yes('D7 Enter sends /dungeon enter with its tier, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter 2' &&
+  yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
       enter.disabled && back.disabled && api.isOpen());
   enter.click();
   yes('D8 a second press sends nothing', p.sent.length === 1);
@@ -427,18 +452,16 @@ if (block) {
   yes('D12 Escape does the same', !api.isOpen() && p.sent[p.sent.length - 1] === '/dungeon back' &&
       p.sent.filter(function (l) { return l === '/dungeon back'; }).length === 2);
   yes('D13 the page\'s words are clean', clean(page) && clean(all));
-  const picks = Object.assign({}, view, { at: 5, tier: 1, choices: [1, 2, 3].map(function (t) {
-    return { tier: t, tierWord: 'Tier ' + t, enemies: 'Enemies ' + t + '.', chests: 'Chests ' + t + '.', inside: 'Inside ' + t + '.' };
-  }) });
+  const picks = Object.assign({}, view, { at: 5, tier: 3, tierWord: 'Tier 3', enemies: 'Enemies 3.',
+    offered: [1, 2, 3].map(function (t) { return { tier: t }; }) });
   api.setData(picks);
   const more = root.innerHTML;
-  const enters = p.doc.querySelectorAll('[data-do="enter"]');
-  yes('D14 a pick of tiers shows each tier with its own words and its own Enter',
-      enters.length === 3 && /Enemies 3\./.test(more) && /Inside 2\./.test(more) && /Enter Tier 3/.test(more) &&
-      (more.match(/class="pip on"/g) || []).length === 6);
-  enters[2].click();
-  yes('D15 Enter on tier 3 sends /dungeon enter 3, once', p.sent[p.sent.length - 1] === '/dungeon enter 3' &&
-      p.doc.querySelectorAll('[data-do="enter"]')[0].disabled);
+  const buttons = p.doc.querySelectorAll('[data-tier]');
+  yes('D14 a pick of tiers shows a button for each tier, the picked one pressed, and its words',
+      buttons.length === 3 && /Enemies 3\./.test(more) && /aria-pressed="true"[^>]*><b>Tier 3/.test(more) &&
+      p.doc.querySelectorAll('[data-do="enter"]').length === 1);
+  buttons[1].click();
+  yes('D15 a tier button sends /dungeon tier 2, and the server sends the view back', p.sent[p.sent.length - 1] === '/dungeon tier 2');
   api.setData({ open: false, at: 6 });
 }
 

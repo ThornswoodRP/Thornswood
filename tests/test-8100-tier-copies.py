@@ -669,7 +669,7 @@ class TheWriter(unittest.TestCase):
             keys += ['%s ' % tag.decode() for _, tag, _, _, _ in kids]
         words, unnamed = CONTENT.description_of(keys)
         self.assertEqual(unnamed, [])
-        self.assertIn(b'dungeon tiers', words)
+        self.assertIn(b'dungeons', words)
 
     def test_the_description_with_every_row_fits_its_512(self):
         own = [w for _, whose, w in CONTENT.CONTENTS if whose == 'own' and w]

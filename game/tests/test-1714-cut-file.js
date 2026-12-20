@@ -157,6 +157,27 @@ try {
   yes("new rows with no cut-kept.json to tell them apart stop (exit 1) and write nothing",
     rb.code === 1 && /STOP\. There is no game\/data\/cut-kept\.json/.test(rb.out) && readOut(blind, "cut-items.json") === CUT_JSON && readOut(blind, "cut-kept.json") === null);
 
+  // ---- spell tomes at the writing desk (#8968) -----------------------------
+  // The name rules cut Spell Tome: Dragonhide and Spell Tome: Expel Daedra,
+  // which the Mage writes at the writing desk (#4672), so the makers check
+  // found nobody making them and every content build of 14 Dec stopped. A
+  // tome is named for its spell; the same name at another bench is still cut.
+  const tomes = JSON.parse(TABLE);
+  tomes.recipes["911:New.esp"] = newRow({ name: "Spell Tome: Dragonhide", out: "a11:New.esp", benchName: "ThornswoodCraftingWritingDesk" });
+  tomes.recipes["912:New.esp"] = newRow({ name: "Spell Tome: Expel Daedra", out: "a12:New.esp", benchName: "ThornswoodCraftingWritingDesk" });
+  tomes.recipes["913:New.esp"] = newRow({ name: "Dragonhide Cuirass", out: "a13:New.esp" });
+  const t = box(JSON.stringify(tomes), CUT_JSON, CUT_MD, KEPT_JSON);
+  const rt = run(t);
+  let tCut = null, tKept = null;
+  try { tCut = JSON.parse(readOut(t, "cut-items.json")); tKept = JSON.parse(readOut(t, "cut-kept.json")); } catch (e) { tCut = null; }
+  const tDisp = {};
+  ((tCut && tCut.items) || []).forEach(function (i) { tDisp[i.id] = i; });
+  yes("the two spell tomes at the writing desk stay in the open book and go in cut-kept.json",
+    rt.code === 0 && !tDisp["911:New.esp"] && !tDisp["912:New.esp"] && !!tKept &&
+    tKept.ids.indexOf("911:New.esp") >= 0 && tKept.ids.indexOf("912:New.esp") >= 0);
+  yes("a Dragonhide piece at another bench is still cut by its name",
+    !!tDisp["913:New.esp"] && tDisp["913:New.esp"].disposition === "cut" && /^Dragon, Daedric, or Aetherium/.test(tDisp["913:New.esp"].why));
+
   // ---- a cut table with no cut file ---------------------------------------
   const lost = box(TABLE, null, null);
   const r3 = run(lost);

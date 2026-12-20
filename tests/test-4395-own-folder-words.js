@@ -66,14 +66,9 @@ yes('and nothing unticks it before Install', !/chkOwn\.IsChecked = (?:false|null
 /* ---- the window's own words ---------------------------------------------- */
 const place = read('launcher', 'app', 'InstallPlace.cs');
 yes('the line under the box no longer says the folder is off for now', !/Off for now/i.test(place));
-const body = /txtBody = new TextBlock[\s\S]*?\n            \};/.exec(win);
-const bodyText = body ? body[0].replace(/"\s*\+\s*"/g, '') : '';
-yes('the window\'s opening text is there', bodyText.length > 0);
-yes('  it says the own folder box starts ticked', /left ticked, as it starts/.test(bodyText));
-yes('  it says what unticked does to the Steam copy', /Unticked, Thornswood's own content goes into that copy/.test(bodyText));
-yes('  and not the old line about turning the folder on in the launcher (#5798)',
-  bodyText.indexOf('until you turn the folder on in the launcher') < 0 && bodyText.indexOf('Thornswood runs from its own game folder.') < 0);
-
+yes('the choice shows current own-folder consequences', /txtOwn\.Text = InstallPlace\.SayOwnGame/.test(win));
+yes('  ticking leaves the Steam copy untouched and the launcher builds the folder', /Nothing is written into your Steam copy/.test(place) && /The launcher makes/.test(place));
+yes('  unticking puts the content into the Steam copy', /Off\. Thornswood's own files go into your Steam copy/.test(place));
 /* ---- the texts ------------------------------------------------------------- */
 // The Downloads page is written by site\lib\downloads.js out of joined string
 // pieces, so the pieces are put back together before it is read.

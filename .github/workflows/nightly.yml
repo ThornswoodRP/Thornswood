@@ -157,6 +157,11 @@ jobs:
           if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           node scripts\tests\test-3078-containers-empty.js
           if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          # #6065: the source offer's licences and file to folder pairs, read
+          # off the fork at the recorded commits, which every build runner
+          # skips for want of the fork. Its own process: it ends with exit.
+          pwsh -NoProfile -File tests\test-source-offer.ps1
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           git -c core.longpaths=true submodule deinit -q -f engine/skymp
           if ($code -eq 0 -and -not $fetched) { $code = 1 }
           exit $code

@@ -111,11 +111,12 @@ function post(port, where, obj, headers) {
 
     console.log('\nC. a report from the game:');
     r = await post(port, '/api/report/game', { kind: 'report', profileId: 7, name: 'Aela\nthe\u200bHuntress',
-      about: '\u202eBrynjolf\nof Riften', said: 'stole from my stall', cell: 'Riften' }, { 'x-thornswood-key': KEY });
+      about: '\u202eBrynjolf\nof Riften', said: 'stole from my stall', cell: 'Riften', targetPlace:{cell:'Windhelm',pos:[20,30,40]}, reportChat:[{at:Date.now()-500,profile:19,name:'Aela',kind:'say',text:'Heard nearby'},{at:Date.now()-200000,profile:20,name:'Old',text:'Too old'}] }, { 'x-thornswood-key': KEY });
     row = inbox()[0] || {};
     yes('it is taken (' + r.status + ')', r.status === 200, r.text);
     yes('its name and Who are one line, with nothing hidden (' + JSON.stringify([row.by, row.about]) + ')',
         row.by === 'Aela theHuntress' && row.about === 'Brynjolf of Riften');
+    yes('the private keyed row preserves only recent evidence and measured target location',row.nearbyChat.length===1&&row.nearbyChat[0].text==='Heard nearby'&&row.targetPlace.cell==='Windhelm');
 
     console.log('\nD. what is kept as typed:');
     r = await post(port, '/api/report', { kind: 'idea', by: 'Zo\u00eb', title: 'Caf\u00e9 benches by the forge \u2728' }, from());

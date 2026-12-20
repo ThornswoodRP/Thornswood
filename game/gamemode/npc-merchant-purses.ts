@@ -67,10 +67,16 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     requireMerchantEvidence();
     if(typeof durableWriter==='function') save(doc);
     // This marker distinguishes a first deployment from a deleted ledger.
-    if(name!=='merchant' && !fs.existsSync(marker)) {
-      fs.writeFileSync(marker,'1');
-      const fd=fs.openSync(marker,'r+');
-      try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    // Made with 'wx', so the file system says whether it was there: no look
+    // first and write after, which another start could slip between
+    // (CodeQL js/file-system-race, alerts 190 and 191).
+    if(name!=='merchant') {
+      let fd=-1;
+      try {fd=fs.openSync(marker,'wx');}
+      catch(e) {if(!e || e.code!=='EEXIST') throw e;}
+      if(fd>=0) {
+        try {fs.writeSync(fd,'1'); fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+      }
     }
     return doc;
   }
@@ -296,6 +302,19 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     return pending;
   }
+  function staffLedgerView(reference) {
+    assertOwner();
+    const identity=references.get(reference);
+    if(!identity||!identity.active)return null;
+    const state=ledger.entries[reference];if(!state)return {reference,purse:null,revision:null,pending:false,stock:[]};
+    const stock=state.stock.map(row=>{
+      const desc=typeof api.getDescFromId==='function'?String(api.getDescFromId(row.baseId)||''):'';
+      const entry=row.entry||{};
+      return {desc,name:String(row.name||entry.name||desc||'Goods').slice(0,100),count:row.count,
+        named:typeof entry.name==='string'&&entry.name!==row.name,ageUnknown:row.ageUnknown===true};
+    });
+    return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -436,7 +455,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END

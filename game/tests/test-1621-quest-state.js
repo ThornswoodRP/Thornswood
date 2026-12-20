@@ -130,7 +130,8 @@ function boot(into, source, expanded, beforeStartup) {
     },
     getDescFromId: function (id) { return npcStates[id] ? npcStates[id].ref : 'human:'+id; },
     getIdFromDesc: function(ref){return npcIds[ref];},
-    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));}
+    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));},
+    getServerSettings:()=>({privDir:'fixture-private'})
   };
   ctx.addItem = function (a, item, n) {
     if (fault.throwAdd.indexOf(item) >= 0) throw new Error('native inventory write failed');
@@ -179,6 +180,7 @@ function boot(into, source, expanded, beforeStartup) {
     questRole:function(){return '';},
     questAdmission:function(){return ()=>true;},
     questHold:function(id){return id===9000?'Whiterun':id===9001?'Eastmarch':'';}};
+  ctx.require = name => name==='fs'?{readFileSync(){return JSON.stringify({leaveSeconds:0,pay:{},revision:0});}}:require(name);
   ctx.globalThis = ctx;
   ctx.__thornswoodCharacter = { PROPERTY: 'thornswoodCharacter' };
   ctx.__thornswoodDungeonLoot = { GOLD_DESC: 'f:Skyrim.esm' };
@@ -448,6 +450,7 @@ w.svc.walkAway(3, 'gem');
 // -------------------------------------------------------- scene quests ---
 w.svc.bindPlace('camp', { cell: 'camp-1' });
 yes('anyone takes the camp', w.svc.offer(4, 'camp',{traderRef:9000}).ok === true);
+yes('another character can hand back their own guild job through the journal',w.svc.offer(6,'camp',{traderRef:9000}).ok && w.svc.abandonFromJournal(6,'camp','').ok && !w.svc.activeView(6).some(row=>row.id==='camp'));
 const names = { 31: 'Bandit', 32: 'Bandit Outlaw', 33: 'Bandit' };
 function bandit(id) { npcStates[id].isDead=true;return id; }
 // creatureName is the server's own, which reads the record; give the deaths a name by a stub over it.
@@ -455,6 +458,9 @@ function kill(svc, killer, id) { return svc.noteKill(killer, bandit(id)); }
 w.ctx.mp.lookupEspmRecordById = function () { return null; };
 kill(w.svc, 4, 31); kill(w.svc, 4, 32);
 yes('two of three bandits are counted on the character', forms[4].props[PROP].open.camp.kills === 2);
+const campView=w.svc.activeView(4).find(row=>row.id==='camp');
+yes('the active quest journal reads exact kill progress and verified coordinates',campView && campView.progress==='2 / 3' && campView.gold===45 && campView.active && campView.cell==='3c:Skyrim.esm' && campView.position.length===3);
+yes('another character cannot cancel this active quest',!w.svc.abandonFromJournal(5,'camp','').ok);
 w = restart();
 w.svc.bindPlace('camp', { cell: 'camp-1' });
 w.ctx.mp.lookupEspmRecordById = function () { return null; };
@@ -1074,6 +1080,34 @@ for(const [index,school] of schools.entries()) {
   state=valid;
   yes(school+': learned mapped Master spell and standing permit panel and direct acceptance',
     w.svc.describe(actor,9000).find(row=>row.id==='wolf').canTake && w.svc.offer(actor,'wolf',{traderRef:9000}).ok===true);
+}
+{
+  const actor=389,cell='15224:Skyrim.esm',outside='3c:Skyrim.esm';
+  const entrance='15e79:Skyrim.esm',door=98001,world=98002;
+  const navigate=boot(undefined,undefined,[],ctx=>{
+    ctx.BUILDING_BY_DOOR={[entrance]:cell};ctx.WAY_OUT={};
+    const get=ctx.mp.get,id=ctx.mp.getIdFromDesc,desc=ctx.mp.getDescFromId;
+    ctx.mp.getIdFromDesc=ref=>ref===entrance?door:ref===outside?world:id(ref);
+    ctx.mp.getDescFromId=n=>n===door?entrance:desc(n);
+    ctx.mp.lookupEspmRecordById=n=>n===world?{record:{type:'WRLD'}}:null;
+    ctx.mp.get=(n,key)=>n===door&&key==='isDisabled'?false:n===door&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[11,22,33]}:n===actor&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[0,0,0]}:get(n,key);
+  });
+  // Existing saved quests use the same verified entrance projection as new ones.
+  ranks[actor+':miner']='master';
+  yes('closed quests do not publish marker coordinates',!navigate.svc.activeView(actor).length);
+  // Runtime validated entrance is exposed for the selected rare gem, not an arbitrary destination.
+  forms[actor]={inv:{},props:{[PROP]:{v:1,open:{gem:{drawn:0,gem:'Ruby'}},cool:{}}}};
+  // The Ruby mine is a different cell, so the unrelated entrance must not become its target.
+  const rejected=navigate.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('an unrelated door is never used for the saved rare quest',rejected&&!rejected.position);
+  // Restart with the exact Ruby entrance instead.
+  const repaired=boot(undefined,undefined,[],ctx=>{
+    const p=navigate.ctx.mp;
+    ctx.BUILDING_BY_DOOR={[entrance]:RUBY_CELL};ctx.WAY_OUT={};
+    Object.assign(ctx.mp,{get:p.get,getIdFromDesc:p.getIdFromDesc,getDescFromId:p.getDescFromId,lookupEspmRecordById:p.lookupEspmRecordById});
+  });
+  const found=repaired.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('a saved rare quest maps to its verified exterior entrance',found&&found.cell===outside&&JSON.stringify(found.position)==='[11,22,33]');
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
