@@ -46,6 +46,7 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='';
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
@@ -506,6 +507,7 @@
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
@@ -2335,11 +2337,13 @@
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     whenLeave(function () {
       if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
+      var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
       boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
       var selected=tabOf(tab);if(selected&&selected.source==='quests')net('/myquests');
       if(tab==='events'||tab==='staff-events')eventSend(['view']);
+      if(selected&&selected.source==='staff-world'){worldFilter='';worldGroup='';staffWorldData=null;draw(true);net('/staffworld '+selected.sub+' view');}
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2713,6 +2717,37 @@
       net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
     }
   }
+  function staffWorldView(kind){
+    var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null,wrap=el('div','cards');
+    var tools=el('div','row'),refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/staffworld '+kind+' view');};tools.appendChild(refresh);wrap.appendChild(tools);
+    if(!d){wrap.appendChild(el('p','desc','Loading the server view.'));elBody.appendChild(wrap);return;}
+    if(d.said)wrap.appendChild(el('p','desc',d.said));
+    if(!d.allowed){wrap.appendChild(el('p','desc','World access is unavailable.'));elBody.appendChild(wrap);return;}
+    var card=el('div','card');card.appendChild(el('div','name',d.server==='dev'?'Dev server':'Main server'));wrap.appendChild(card);
+    function field(label,value,parent){var row=el('div','row');row.appendChild(el('span','desc',label));row.appendChild(el('span','',value));(parent||card).appendChild(row);}
+    function search(label,render){var input=el('input');input.setAttribute('aria-label',label);input.setAttribute('placeholder',label);input.value=worldFilter;input.oninput=function(){worldFilter=input.value;render();};tools.appendChild(input);}
+    if(kind==='announcements'){
+      var message=el('textarea');message.setAttribute('aria-label','Announcement text');message.maxLength=300;message.value=announcementText;message.oninput=function(){announcementText=message.value;};card.appendChild(message);
+      var send=el('button','tsbtn primary','Send now');send.onclick=function(){var value=announcementText.trim();if(!value)return;confirmChoice('Send to '+d.server,'Send this announcement to everyone currently online on this server?',function(){net('/staffworld announcements send '+value.replace(/[\r\n]/g,' '));});};card.appendChild(send);
+      card.appendChild(el('div','desc','Current game realm only.'));
+      var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
+    }else if(kind==='time'){
+      var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
+      if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
+      var weather=el('div','card');weather.appendChild(el('div','name','Current shared weather'));(t.weather||[]).forEach(function(row){field(row.climate,cap(row.kind)+' · until '+new Date(row.until).toLocaleTimeString(),weather);});if(!(t.weather||[]).length)weather.appendChild(el('div','desc','No current shared weather rolls.'));wrap.appendChild(weather);
+    }else if(kind==='economy'){
+      var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
+      function renderEconomy(){rows.textContent='';var q=worldFilter.toLowerCase();if(worldGroup==='merchants'){
+        rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){field(row.name+' · '+(row.hold||row.cell)+' · '+row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',rows);});
+      }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
+      ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
+    }else if(kind==='spawns'){
+      var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
+      var chips=el('div','row');card.appendChild(chips);function renderSpawns(){rows.textContent='';var q=worldFilter.toLowerCase();if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}(v.rows||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||(worldGroup==='dungeons'?['dungeon','cave','sewer'].includes(r.habitat):worldGroup==='towns'?r.habitat==='city':!['city','dungeon','cave','sewer'].includes(r.habitat)))&&(!q||String(r.key+' '+r.cell+' '+r.habitat+' '+r.kind).toLowerCase().includes(q));}).slice(0,200).forEach(function(r){field(r.key+' · '+r.habitat+' · '+r.kind,(r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+r.returnMinutes+' min'+(r.protected?' · '+r.protected+' protected':''),rows);});}
+      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderSpawns();};chips.appendChild(b);});search('Find a habitat',renderSpawns);renderSpawns();
+    }
+    elBody.appendChild(wrap);
+  }
   function eventSend(row){return net('/event-v1 '+JSON.stringify(row));}
   function eventsView(staff){
     var data=events||{},rows=Array.isArray(data.rows)?data.rows:[];
@@ -2885,6 +2920,7 @@
     else if (t.via === 'reports') reportsView();
     else if (t.source === 'identity') identityView();
     else if(t.source==='events'||t.source==='staff-events')eventsView(t.source==='staff-events');
+    else if(t.source==='staff-world')staffWorldView(t.sub);
     else if (t.source === 'records') personalRecordView();
     else if(t.source==='purse')purseView();
     else if (t.source === 'health') healthView();
@@ -2914,6 +2950,7 @@
       eventSend(['view']);
       if(tab==='staff-record')requestRecord();
       else if(tab==='staff-reports')requestReports();
+      else if(tabOf(tab)&&tabOf(tab).source==='staff-world')net('/staffworld '+tabOf(tab).sub+' view');
       else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -2935,6 +2972,7 @@
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     if (!shown) {closeDestinationMap();return;}
+    var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
     boardPlacement=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
@@ -2995,6 +3033,7 @@
     },
     setCharacter: function (c) {
       var had = character && !character.creating;
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld){staffWorldData=null;announcementText='';}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
@@ -3005,6 +3044,12 @@
     toggle: function () { if (shown) requestClose(''); else open(); },
     isOpen: function () { return shown||!!destinationPanel; },
     has: function () { return tabs().length > 0; },
+    setStaffWorld:function(v){
+      if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
+      if(!v.allowed){character.staffWorld=false;staffWorldData=null;announcementText='';sayHas();if(shown)draw(true);return;}
+      if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'))announcementText='';
+      staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
+    },
     setEvents:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
       events=v; if(!events.staff){eventPerson='';eventItem='';}
