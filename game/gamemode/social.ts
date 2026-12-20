@@ -1542,6 +1542,12 @@
     rather than papered over: a page a friend shared last week is theirs to
     show you again when they are here.
   */
+  function shownJournalPin(pin){
+    if(!pin||typeof pin.cell!=='string'||!Array.isArray(pin.pos)||pin.pos.length!==3||!pin.pos.every(Number.isFinite))return null;
+    var value={cell:pin.cell,pos:pin.pos.slice()};
+    if(g.__thornswoodMapLocation)value.map=g.__thornswoodMapLocation(pin.cell,pin.pos);
+    return value;
+  }
   function sharedWithMe(actorId) {
     var mine = profileOf(actorId);
     var out = [], offices=journalOffices(mine);
@@ -1561,7 +1567,7 @@
           if(access) {
             var row={id:page.id,title:access==='write'?'Write an entry':page.title};
             if(access!=='write')row.at=page.at;
-            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=page.pin;}
+            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=shownJournalPin(page.pin);}
             if(access!=='read')row.access=access;
             pages.push(row);
           }
@@ -1639,7 +1645,7 @@
     var s = stateOf(actorId);
     var save = journalSaveState(actorId, false);
     return {
-      journals: s.journals,
+      journals: s.journals.map(function(book){return Object.assign({},book,{pages:book.pages.map(function(page){return page.pin?Object.assign({},page,{pin:shownJournalPin(page.pin)}):page;})});}),
       myLocation:whereIs(actorId),
       offices: journalOffices(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
@@ -1676,10 +1682,12 @@
         me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
-    var staffOnline = null, staffAdmin = false;
+    var staffOnline = null, staffAdmin = false, staffPermissions=null;
+    var policy=g.__thornswoodStaffPermissions;
     try {
-      if (roles && roles.staff && roles.staff(mine)) {
+      if (policy?policy.allows(mine,'online','staff'):roles&&roles.staff&&roles.staff(mine)) {
         staffAdmin = !!(roles.admin && roles.admin(mine));
+        if(policy)staffPermissions=Object.fromEntries([['movement','staff'],['kick','staff'],['ban','staff'],['reports','staff'],['progression','staff'],['progressionAdmin','admin'],['banAdmin','admin'],['visibility','staff']].map(function(pair){return [pair[0],policy.allows(mine,pair[0].replace(/Admin$/,''),pair[1])];}));
         staffOnline = all.map(function (id) {
           var pid = profileOf(id);
           var info = g.__thornswoodStaffRoleFacts && g.__thornswoodStaffRoleFacts(mine,pid);
@@ -1821,7 +1829,7 @@
       })(),
       online: world,
       staffOnline: staffOnline,
-      staffAdmin: staffAdmin,
+      staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),

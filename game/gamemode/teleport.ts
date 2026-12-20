@@ -1185,6 +1185,13 @@
       return false;
     }
 
+    if (word === '/event-v1') {
+      if (!needCharacter()) return;
+      var events = g.__thornswoodEvents;
+      if (events) events.command(actorId, profileId, cmd);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;
@@ -1483,6 +1490,14 @@
       Refuse send them, so they are in WORDS and not in PLAYER_WORDS.
     */
     if (word === '/merchant') {
+      // The generic NPC press is also a fallback when the client's driver
+      // base table is unavailable or the driver appearance has changed.
+      if (actorId && parts.length === 3 && String(parts[1]).toLowerCase() === 'e' && /^[0-9a-f]+$/i.test(String(parts[2]))) {
+        var target = parseInt(parts[2], 16) >>> 0, driverBase = '';
+        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { log('NPC press target could not be read:', String(e)); }
+        var drivers = globalThis.__thornswoodCarriages;
+        if (drivers && drivers.activate && drivers.activate(actorId, target, driverBase, function(line) { toProfile(profileId, line); }, 'command')) return true;
+      }
       /*
         E on a person is also the first errand's Cook (#3166), whether or not
         trading is running: the first steps block answers the Cook's words
@@ -2099,7 +2114,7 @@
     if (word === '/where') {
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
-      if (!isPlaytester(profileId)) {
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
         refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
@@ -2177,7 +2192,7 @@
         character across Skyrim. It stays until a login hands out a token the
         page has to present.
       */
-      if (!isPlaytester(profileId)) {
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
         /*
           Which list they are not on, because "not yours to run" told nobody
           anything and the answer was always the same whoever asked.
@@ -2317,7 +2332,7 @@
       is reached by its form id: /spawn 23aba, /give 12eb7:Skyrim.esm.
     */
     if (word === '/give' || word === '/spawn') {
-      if (!isPlaytester(profileId)) {
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
         refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }

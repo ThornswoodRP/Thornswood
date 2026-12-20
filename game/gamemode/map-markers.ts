@@ -59,6 +59,46 @@
     try { return String(mp.getDescFromId(Number(id) || 0) || ''); } catch (e) { return ''; }
   }
 
+  // A destination diagram reads only actual server-record coordinates. A
+  // verified exterior entrance is used for an indoor pin. Worlds measured
+  // by the wake-table builder to share Tamriel's coordinates use its map;
+  // other worlds keep their own frame. No arbitrary nearest capital.
+  var mapEntrances;
+  function mapLocation(cell,pos) {
+    if(typeof DATA==='undefined'||typeof WORLDSPACES==='undefined'||typeof cell!=='string'||
+      !Array.isArray(pos)||pos.length!==3||!pos.every(Number.isFinite))return null;
+    var point=pos.slice(),entrance='';
+    if(!WORLDSPACES.has(cell)) {
+      if(!mapEntrances){
+        mapEntrances={};
+        if(typeof BUILDING_BY_DOOR!=='undefined'&&typeof WAY_OUT!=='undefined')Object.keys(BUILDING_BY_DOOR).forEach(function(ref){
+          if(!WAY_OUT[ref]){var key=BUILDING_BY_DOOR[ref];(mapEntrances[key]||(mapEntrances[key]=[])).push(ref);}
+        });
+      }
+      var choices=(mapEntrances[cell]||[]).map(function(ref){
+        try{
+          var id=idOfDesc(ref),at=mp.get(id,'locationalData');
+          if(!id||descOf(id)!==ref||mp.get(id,'isDisabled')!==false||!at||!WORLDSPACES.has(at.cellOrWorldDesc)||
+             !Array.isArray(at.pos)||at.pos.length!==3||!at.pos.every(Number.isFinite))return null;
+          return {cell:at.cellOrWorldDesc,pos:at.pos};
+        }catch(error){return null; /* an unloaded reference is not a verified entrance */}
+      }).filter(Boolean);
+      if(!choices.length)return {world:cell,pos:point,name:typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[cell]||cell,landmarks:[],interior:true};
+      entrance=typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[cell]||'Exterior entrance';
+      cell=choices[0].cell;point=choices[0].pos.slice();
+    }
+    var separate=typeof ownWorldOf==='function'?ownWorldOf(cell):null,world=separate?cell:'3c:Skyrim.esm';
+    var marks=[];
+    if(separate)separate.forEach(function(row){
+      if(Array.isArray(row.door)&&row.door.length===2&&row.door.every(Number.isFinite))marks.push({name:String(typeof BUILDING_NAME!=='undefined'&&BUILDING_NAME[row.desc]||row.cell||row.kind||'Entrance'),pos:row.door.slice()});
+    });
+    else Object.keys(DATA.capitals||{}).forEach(function(key){var row=DATA.capitals[key];if(Array.isArray(row.pos)&&row.pos.length===2&&row.pos.every(Number.isFinite))marks.push({name:String(row.town||key),pos:row.pos.slice()});});
+    var name=world==='3c:Skyrim.esm'?'Skyrim':world.toLowerCase()==='800:dragonborn.esm'?'Solstheim':world;
+    return {world:world,pos:point,name:name,entrance:entrance,landmarks:marks.slice(0,80),interior:false};
+  }
+  g.__thornswoodMapLocation=mapLocation;
+
+
   // ------------------------------------------------------- the records --
   function fieldOf(rec, type) {
     var fields = (rec && rec.fields) || [];

@@ -295,17 +295,26 @@ function accountsOver(store, kin, slots) {
     __thornswoodAccountSlots: function (pid) { const a = acctOf(pid); return (a && slots && slots[a] > 0) ? slots[a] : null; }
   };
 }
-function spoilsOver(store, kin, said, slots) {
+function spoilsOver(store, kin, said, slots, removed) {
   try {
     const fn = new Function(
-      'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
+      'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout', 'require',
       spoils + '\nreturn globalThis.__thornswoodSpoils;');
     const actorsOf = function (pid) {
       return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
     };
     const api = fn(accountsOver(store, kin || {}, slots || {}), fakeMp(store, { getActorsByProfileId: actorsOf }),
                    { log: function () { if (said) said.push([].slice.call(arguments).join(' ')); } },
-                   function () { return 0; }, {}, function () { });
+                   function () { return 0; }, {}, function () { }, function (name) {
+                     if (name === 'path') return path;
+                     if (name === 'fs') return {
+                       readFileSync: function (file) {
+                         if (file === 'server-settings.json') return '{}';
+                         return JSON.stringify(removed || []);
+                       }
+                     };
+                     throw new Error('unexpected require ' + name);
+                   });
     return (api && typeof api.purse === 'function') ? api : null;
   } catch (e) {
     return null;
@@ -343,6 +352,11 @@ if (first !== null) {
   packs[C] = { inventory: { entries: [] }, profileId: 503 };
   yes('FORGET AND REMAKE: an account whose one slot was paid hands its next character nothing (#4670)',
       first.purse(C) === false && goldIn(packs[C].inventory) === 0);
+
+  const replaced = { [C]: { inventory: { entries: [] }, profileId: 503 } };
+  const afterDelete = spoilsOver(replaced, KIN, null, SLOTS, [501]);
+  yes('permanent deletion cannot reset the starter purse allowance',
+      afterDelete !== null && afterDelete.purse(C) === false && goldIn(replaced[C].inventory) === 0);
 
   // #8982, Patrick's B: each character gets forty while fewer of the
   // account's characters were paid than it has slots.
@@ -490,12 +504,14 @@ for (const at of Object.keys(WRITERS)) {
   // One packFirst per block that takes through it: property, furniture, the cargo loads (#5908), and any later one.
   const packFirstBlocks = (src.match(/\/\/ -- pack first \(#4901\), begin --/g) || []).length;
   const packDebit = /mp\.compareAndSetInventoryAndProperty\(actorId, \{ entries: before \}, receipt, \{ entries: out\.entries \},\s*sequence, who\.profileId, \{ name: markerField, expected: previousMarker, replacement: marker,/g;
-  yes('merchant and mold CAS writers remain profile-bound and both pack debit writers save a private operation marker',
+  yes('merchant and mold CAS writers remain profile-bound and pack debit/reservation writers save private operation markers',
     calls.length === 2 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
     /mp\.compareAndSetInventory\(id, expected, receipt, next, sequence, profile\)/.test(code) &&
     /mp\.compareAndSetInventory\(s.actor, s.inventory, s.receipt, next, s.sequence, s.profile\)/.test(code) &&
-    markedCalls.length === packFirstBlocks + 1 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
-    /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code));
+    markedCalls.length === packFirstBlocks + 3 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
+    /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code) &&
+    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:property,expected:before==null\?null:before,replacement:record,/.test(code) &&
+    /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:\x27thornswoodBowReservation\x27,expected:debit\?null:sequence-1,replacement:debit\?sequence:null,\s*expectedLifeGeneration:owner\.life,expectedRuntimeIdentity:owner\.runtime\}/.test(code));
   yes('the mold writer adds only one named mold after selecting a blank, and refunds its original snapshot',
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
     /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
@@ -528,12 +544,12 @@ for (const at of Object.keys(WRITERS)) {
     /var list = owing\[keys\[k\]\];/.test(payOwed) && /packs\.begin\(to, giveCut\(rows\), 'owed'/.test(payOwed) &&
     /if \(!landed\) \{ return ''; \}/.test(landOwed) && /return !paid\[r\.id\];/.test(landOwed));
   const putOne = lift('  function putOne(entries, itemDesc) {', '\n  }\n') || '';
-  const pickFn = lift('    function pick(actorId, refHex, cmd) {', '\n    }\n') || '';
+  const pickFn = lift('    function pick(actorId, refHex, cmd, editor, history) {', '\n    }\n') || '';
   yes('furniture\'s putOne adds one item and refuses gold, and pick hands it to packFirst after taking the piece off the register',
     /baseId === 0xF\) \{ return null; \}/.test(putOne) && (putOne.match(/\+ 1|\.push\(/g) || []).length === 2 &&
     /count: 1 \}\);/.test(putOne) && /taken: \[\]/.test(putOne) &&
     pickFn.indexOf('delete pieces[k];') > 0 && pickFn.indexOf('delete pieces[k];') < pickFn.indexOf("packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc)") &&
-    (code.match(/api\.putOne\(/g) || []).length === 1);
+    (code.match(/api\.putOne\(/g) || []).length === 2 && /function loadLayout[\s\S]*?packs\.begin\(actorId[\s\S]*?api\.putOne\(entries,rows\[plan\.remove\[i\]\.key\]\.itemDesc\)/.test(code));
   const hand = lift('  function handParcel(', '\n  }\n') || '';
   const handLand = lift('  function landParcelHand(row, landed) {', '\n  }\n') || '';
   const parcelLand = lift('  function landParcel(row, landed) {', '\n  }\n') || '';
@@ -568,10 +584,12 @@ for (const at of Object.keys(WRITERS)) {
   }
   naming.sort();
   // Payouts write no pack since #4258: they are owed, and packFirst pays them (above).
+  // moveById checks the existing offer for gold solely to select which
+  // successful atomic sale counts in the private record. Its inventory math is unchanged.
   // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
-  yes('of the writers, only purse and a company sale name gold' +
+  yes('of the writers, only purse and the two trade paths name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'spoils/purse,trade/saleById');
+      naming.join(',') === 'spoils/purse,trade/moveById,trade/saleById');
 }
 
 {
@@ -986,7 +1004,7 @@ function goldDescriptors(text) {
     yes('ADMIN_ACTORS is read by the /spawn index and nothing else',
         refs('ADMIN_ACTORS') > 0 && refs('ADMIN_ACTORS') === (beasts.match(/\bADMIN_ACTORS\b/g) || []).length);
     yes('and /give and /spawn still refuse anybody who is not a playtester',
-        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(!isPlaytester\(profileId\)\) \{/.test(src));
+        /if \(word === '\/give' \|\| word === '\/spawn'\) \{\s*if \(g\.__thornswoodStaffPermissions \? !g\.__thornswoodStaffPermissions\.allows\(profileId,g\.__thornswoodStaffPermissions\.forCommand\(word,parts\),'playtester'\) : !isPlaytester\(profileId\)\) \{/.test(src));
   }
 }
 

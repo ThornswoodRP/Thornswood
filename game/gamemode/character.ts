@@ -44,9 +44,36 @@
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var PLAYER_BASE_PROPERTY = 'thornswoodPlayerBase';
+  // An owner-only derived view, separate from earned character knowledge.
+  // A staff rule edit must never rewrite the character's saved progression.
+  try {
+    mp.makeProperty(PLAYER_BASE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateNeighbor: ''
+    });
+  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+
+  function refreshPlayerBase(actorId) {
+    if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
+    try {
+      var values = mp.getPlayerBaseValues(actorId);
+      if (!values) return false;
+      var last = mp.get(actorId, PLAYER_BASE_PROPERTY);
+      if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
+      return true;
+    } catch (e) {
+      clog('could not send player base to', actorId.toString(16), e);
+      return false;
+    }
+  }
   var PLAYED_PROPERTY = 'thornswoodPlayTime';
   var RECORD_PROPERTY = 'thornswoodPersonalRecord';
+  var COMMITTED_ACTIVITY_PROPERTY = 'thornswoodCommittedActivity';
   var RECORD_KEYS = ['fish','ore','crops','carcasses','deaths'];
+  var ACTIVITY_KEYS = ['potions','sold','saleGold'];
+  try { mp.makeProperty(COMMITTED_ACTIVITY_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var RECORD_HOLDS = ['falkreath','solitude','morthal','windhelm','whiterun','winterhold','dawnstar','markarth','riften','ravenrock','elsewhere'];
   try { mp.makeProperty(RECORD_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
@@ -855,6 +882,8 @@
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
+      skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
+      pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
@@ -1136,6 +1165,12 @@
   function recordsFor(actorId){
     var doc=recordValue(actorId),session=playedSessions.get(actorId);
     if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
+    ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
+    var stalls=g.__thornswoodStalls;
+    if(stalls && typeof stalls.salesOf==='function') {
+      var market=stalls.salesOf(actorId);doc.stallSold=market.sold;doc.stallGold=market.gold;
+    }
     return doc;
   }
   function flushPlayed(actorId, session) {
@@ -1199,6 +1234,35 @@
     };
   }
 
+  // Permanent purchases are available on Dev with the matching native engine.
+  // The realm setting can disable them without removing earned unlocks.
+  // The separate scoped test mode does not spend or grant permanent points.
+  function mountedPolicy(actorId, s) {
+    s.mountPolicy = 0;
+    s.mountPurchases = 0;
+    delete s.mountTest;
+    if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
+    try {
+      var settings = mp.getServerSettings() || {};
+      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
+      if (settings.thornswoodMountedSkillsEnabled !== false) {
+        s.mountPolicy = 1;
+        s.mountPurchases = 1;
+      }
+      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
+        var desc = mp.getDescFromId(actorId);
+        var profile = Number(mp.get(actorId,'profileId'));
+        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
+          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
+        });
+        if (test) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:test.saddle===true};
+        }
+      }
+    } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
+  }
+
   function writeState(actorId, s, redraw, nativeTome) {
     var expected = null;
     writeResults[actorId] = false;
@@ -1224,6 +1288,22 @@
     s.v = 1;
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
+    // A pre-upgrade merchant purchase may still be waiting for its credit.
+    // New purchases use the native capacity reservation; install the bow gate
+    // only after all older pending work for this character has settled.
+    if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function' && s.bowPolicy !== 1) {
+      var merchantTrade = g.__thornswoodMerchantTrade;
+      try { if (merchantTrade && merchantTrade.questReady(actorId)) s.bowPolicy = 1; }
+      catch (eBow) { /* Old pending purchases must finish before opt-in. */ }
+    }
+    // The native server owns water geometry and worn heavy armour. Old
+    // engines keep the option unavailable and do not charge skill points.
+    s.swimPolicy = 0;
+    if ('supportsHeavyArmourSwimming' in mp && typeof mp.supportsHeavyArmourSwimming === 'function') {
+      try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
+      catch (eSwim) { /* Capability must be positively confirmed. */ }
+    }
+    mountedPolicy(actorId, s);
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1258,12 +1338,17 @@
         actor and the profile; it never asks stateOf, which from inside
         writeState would ask for itself. See officeView.
       */
+      var dungeonRoles=g.__thornswoodCommandRoles;
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
+      var staffWorld=g.__thornswoodStaffWorld;
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
+      view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
         var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
         try {
-          if (desk.staff && role && role.admin && role.admin(pid) && questRules && questRules.staffSettings) {
+          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
             desk.quests=questRules.staffSettings();
           }
         } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
@@ -1380,6 +1465,7 @@
         is written on every write, sent or not: a login, a restart and a
         character put on the actor all write the character.
       */
+      refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
@@ -2557,7 +2643,9 @@
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
       } else if (what === 'unlock') {
         about = 'spend';
-        r = P.buyUnlock(s,String(parts[2]||'').toLowerCase());
+        var unlock = String(parts[2]||'').toLowerCase();
+        if (unlock === 'ride' || unlock === 'saddle') mountedPolicy(actorId, s);
+        r = P.buyUnlock(s, unlock);
       } else if (what === 'refund') {
         about = 'spend';
         r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
@@ -2862,7 +2950,7 @@
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,

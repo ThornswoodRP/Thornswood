@@ -69,7 +69,7 @@ yes('CAP_CLOSES.furniture is thornswoodFurniture', !!closes && closes.furniture 
 yes('the furniture page assigns window.thornswoodFurniture with a close', /window\.thornswoodFurniture = \{[\s\S]*?close: close,/.test(page) &&
     /function close\(\) \{/.test(page));
 yes('  and its close says furniture:closed', /function close\(\) \{[\s\S]*?tell\('closed'\);/.test(page));
-yes('  which the plugin answers by releasing the claim', front.includes("if (what === 'furniture:closed') { T.claimFocus('furniture', false); return; }"));
+yes('  which the plugin answers by releasing the claim', front.includes("if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }"));
 
 // ---- 3. the cap, run --------------------------------------------------------------------
 const capStart = front.indexOf('    for (const who in claimedAt) {');

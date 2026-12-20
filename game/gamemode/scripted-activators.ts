@@ -200,6 +200,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+// The staff rule page edits the same live tuning used by catches and traps.
+globalThis.__thornswoodFishingRules = FISH_TUNING;
+
 /** True when this base is one of the water records in the generated table
  *  above. Never a bare lookup, for the reason own() in the progression block
  *  was written: the descriptor names a record in the world, and '__proto__'
@@ -306,6 +309,7 @@ const GAME_TUNING = {
   },
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
+globalThis.__thornswoodHangingGameRules=GAME_TUNING;
 
 /** True when this base is one of the hanging game records in the generated
  *  table above. Never a bare lookup, for the reason own() in the progression
@@ -2935,9 +2939,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // everybody else and for a dead cow, so loot() and the fall through stay
     // exactly as they were for those presses.
     /*
-      E ON A GUILD TRADER OPENS THE PANEL. /merchant with the id still works.
+      E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    const rides = globalThis.__thornswoodCarriages;
+    if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
+      notify(casterRefrId, line);
+      say(casterRefrId, line);
+    })) return false;
     const merchants = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMerchantTrade;
     if (merchants && merchants.activate) {
       let opened = null;

@@ -175,7 +175,9 @@ function merchantSnapshot(value, compact, extended) {
   }
   return snapshot;
 }
-function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,pending.version===4);}
+function hasCommissions(pending) {return pending.version===4 || pending.version===6;}
+function recordsSale(pending) {return pending.version===5 || pending.version===6;}
+function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,hasCommissions(pending));}
 // A refusal is a sentence written for the person trading, and the panel says
 // it as it is (#4781). Every other error is the server's own: it is logged
 // with its cause, and the person reads one plain sentence instead.
@@ -435,17 +437,22 @@ function createSettlement(deps) {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
       var terms=pending.terms;
-      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+      var tracked=recordsSale(pending), extended=hasCommissions(pending);
+      if(!terms || terms.version!==(extended?2:1)+(tracked?2:0) || terms.kind!==pending.kind || Object.keys(terms).length!==(extended?8:7)+(tracked?2:0) ||
           !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
           ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
         throw new Error('Merchant compact terms cannot be verified.');
+      if((pending.kind==='fund'||pending.kind==='restock')&&credit.length!==0)throw new Error('Merchant contribution cannot return payment.');
+      if(tracked && (!Number.isSafeInteger(terms.units) || terms.units<1 ||
+          terms.saleProof!==digest([terms.goods,terms.units,terms.gold])))
+        throw new Error('Merchant sale terms cannot be verified.');
       var held=function(h) {
         return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
-          (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
+          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit));
       };
       var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
       if(!by) throw new Error('Merchant compact terms cannot be verified.');
-      if(pending.version===4) {
+      if(hasCommissions(pending)) {
         if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
         commissionTransition(pending,previous,next,null,terms.gold);
       }
@@ -456,21 +463,29 @@ function createSettlement(deps) {
     var removed=difference(nativeRows(pending.expected),nativeRows(pending.debit),false);
     var moved=pending.kind==='buy'?difference(stockRows(previous.stock),stockRows(next.stock),true):
       difference(stockRows(next.stock),stockRows(previous.stock),true);
-    if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
+    if(pending.kind!=='fund'&&(!moved.length || moved.some(function(row) {return row.entry.baseId===15;}))) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
     // was, and the person is paid the promise's gold.
-    var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
+    var gold=pending.kind==='buy'||pending.kind==='fund'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
     if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
+    if(pending.kind==='fund'){
+      if(gold<=0||gold>MAX_COUNT||moved.length||credit.length||goldCount(removed)!==gold)throw new Error('Merchant funding does not conserve gold.');
+    }else if((pending.kind==='restock'&&(gold!==0||credit.length!==0))||gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
-    if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
+    if(hasCommissions(pending))commissionTransition(pending,previous,next,moved,gold);
     var summaryBy=function(h) {
-      var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
-      if(pending.version===4)summary.previousCommissions=h.digest(previous.commissions);
+      var tracked=recordsSale(pending);
+      var summary={version:(hasCommissions(pending)?2:1)+(tracked?2:0),kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(hasCommissions(pending))summary.previousCommissions=h.digest(previous.commissions);
+      if(tracked) {
+        summary.units=moved.reduce(function(total,row){return total+row.entry.count;},0);
+        if(!Number.isSafeInteger(summary.units) || summary.units<1)throw new Error('Merchant sale count cannot be verified.');
+        summary.saleProof=digest([summary.goods,summary.units,gold]);
+      }
       return summary;
     };
     var summary=summaryBy(keptHashes);
@@ -481,7 +496,7 @@ function createSettlement(deps) {
   function commissionTransition(pending,previous,next,moved,gold) {
     if(pending.kind!=='commission') {
       if(!equal(canonical(previous.commissions),canonical(next.commissions)))throw new Error('Commission promises cannot change in an ordinary trade.');
-      if(previous.purse!==undefined&&pending.kind!=='buy'&&gold>COMMISSION_STATE.spendable(previous))
+      if(previous.purse!==undefined&&pending.kind!=='buy'&&pending.kind!=='fund'&&gold>COMMISSION_STATE.spendable(previous))
         throw new Error('The merchant gold is reserved for commissions.');
       return;
     }
@@ -510,7 +525,7 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
+        if(!hasCommissions(pending)&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
         conservation(pending);
@@ -554,10 +569,11 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
+    return state && pending && ([3,4,5,6].indexOf(pending.version)>=0) && (!recordsSale(pending) || pending.kind==='sell') && pending.terms!==undefined && pending.world === world &&
+      (pending.reserveBow===undefined || pending.reserveBow===true && pending.kind==='buy') &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
-      (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
+      (['buy','sell','supply','restock','fund'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
       (pending.phase === 'debit' || pending.phase === 'credit') &&
       Number.isSafeInteger(pending.sequence) && pending.sequence > 0 && pending.sequence < Number.MAX_SAFE_INTEGER &&
       pending.debitReceipt === receiptAt(pending.human, pending.sequence) &&
@@ -580,7 +596,7 @@ function createSettlement(deps) {
     delete next.pending.debit;
     delete next.pending.expectedReceipt;
     next.pending.previous = {supply:copy(next.pending.previous.supply || {}),
-      ...(state.pending.version===4?{commissions:copy(state.pending.previous.commissions)}:{})};
+      ...(hasCommissions(state.pending)?{commissions:copy(state.pending.previous.commissions)}:{})};
     return next;
   }
   function pruneSupplyHistory(id, state, wait) {
@@ -652,7 +668,10 @@ function createSettlement(deps) {
         if (!active) return false;
         var currentHumanId=identity(pending);
         if (!active || currentHumanId!==humanId) return false;
-        var changed = transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
+        if (pending.reserveBow && typeof transfer.casBowReservation !== 'function') return false;
+        var changed = pending.reserveBow ? transfer.casBowReservation(humanId,pending.expected,pending.expectedReceipt,
+          pending.debit,pending.sequence,pending.human,true) :
+          transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
         if (!active) return false;
         live = transfer.receipt(humanId); saved = transfer.saved(humanId);
         if (changed === false && live === pending.expectedReceipt)
@@ -684,8 +703,19 @@ function createSettlement(deps) {
     if (!active) return false;
     var currentHumanId=identity(pending);
     if (!active || currentHumanId!==humanId) return false;
-    transfer.cas(humanId, pending.creditAttempt.expected, pending.debitReceipt,
-      pending.creditAttempt.replacement, pending.sequence + 1, pending.human.profileId);
+    // Count only with the final credit's atomic inventory receipt. A saved
+    // debit, process restart or repeated credit cannot count another sale.
+    if(recordsSale(pending)) {
+      if(typeof transfer.casSale!=='function')return false;
+      transfer.casSale(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,pending.terms);
+    } else if (pending.reserveBow) {
+      if (typeof transfer.casBowReservation !== 'function') return false;
+      transfer.casBowReservation(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,false);
+    }
+    else transfer.cas(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+      pending.creditAttempt.replacement,pending.sequence+1,pending.human.profileId);
     // A notification may throw after CAS changed inventory. The saved intent
     // and final receipt, rather than this return value, determine completion.
     if (!active || transfer.receipt(humanId) !== pending.finalReceipt || transfer.saved(humanId) !== pending.finalReceipt) return false;
@@ -700,8 +730,10 @@ function createSettlement(deps) {
           !equal(state, offer.previous) || !admitted(human, state.reference))
         return {accepted:false,done:false,reason:'A transfer is waiting.'};
       var previous;
-      var version=state.commissions!==undefined?4:3;
-      try {previous=merchantSnapshot(state,false,version===4);merchantSnapshot(offer.next,false,version===4);}
+      var extended=state.commissions!==undefined;
+      var tracked=offer.kind==='sell' && typeof transfer.casSale==='function';
+      var version=(extended?4:3)+(tracked?2:0);
+      try {previous=merchantSnapshot(state,false,extended);merchantSnapshot(offer.next,false,extended);}
       catch(error) {active=false;throw error;}
       if (offer.kind === 'supply') {
         var key = changedSupplyKey(state, offer.next), owner;
@@ -726,6 +758,11 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
+      if (offer.kind==='buy' && typeof transfer.admit==='function' && typeof transfer.casBowReservation==='function') {
+        if (!transfer.admit(offer.humanId,addEntries(pending.debit,pending.credit)))
+          return {accepted:false,done:false,reason:'Your pack changed. Choose the trade again.'};
+        pending.reserveBow=true;
+      }
       pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
@@ -1355,7 +1392,7 @@ function actorIdentity(mp,actor) {
   } catch(error) { return null; }
 }
 function createQuestTransactions(deps) {
-  var mp=deps.mp,active=true,property='thornswoodQuests';
+  var mp=deps.mp,active=true,property=deps.property || 'thornswoodQuests';
   var log=deps.log || function(){};
   function report(message,error) {try{log(message+String(error));}catch(ignored){}}
   function available() {
@@ -2034,7 +2071,10 @@ function createQuestSources(mp,input,contract) {
  for(const row of byId.values()) {
   if(!source(row))fail();
  }
- return Object.freeze({contains:desc=>byDesc.has(desc),verify(actor,ref) {
+ return Object.freeze({contains:desc=>byDesc.has(desc),locations() {
+  return Array.from(byId.values()).filter(row=>{try{return source(row);}catch(error){return false;}})
+   .map(row=>({reference:row.reference,cell:row.world,position:row.position.slice()}));
+ },verify(actor,ref) {
   try {
    const row=byId.get(ref);if(!row||!source(row))return false;
    const actorLoc=call('get',actor,'locationalData'),loc=call('get',ref,'locationalData');
@@ -2161,7 +2201,10 @@ function createQuestMammothSources(mp,population) {
    return {ref:row[0],life:ai.lifeGeneration,body:ai.runtimeLifeIdentity};
   }catch(error){return null;}
  }
- return Object.freeze({contains:ref=>refs.includes(ref),read,verify(actor,id,expected) {
+ return Object.freeze({contains:ref=>refs.includes(ref),locations() {
+  return Array.from(byId.entries()).filter(([id,row])=>{try{return placement(id,row);}catch(error){return false;}})
+   .map(([,row])=>({reference:row[0],cell:row[2],position:row[3].slice()}));
+ },read,verify(actor,id,expected) {
   const body=read(actor,id);return !!body&&!!expected&&body.ref===expected.ref&&body.life===expected.life&&body.body===expected.body;
  }});
 }
@@ -2535,7 +2578,7 @@ function createRolePermissions(places, tables) {
 }
 
 function createNativeMerchantTransfer(mp) {
-  return {
+  var transfer = {
     available: function () {
       return !!mp && ['validateInventoryTransaction','compareAndSetInventory','getInventoryReceipt','getSavedInventoryReceipt',
         'getNpcAIState','getDescFromId','getIdFromDesc','get'].every(function (key) { return typeof mp[key] === 'function'; });
@@ -2554,6 +2597,44 @@ function createNativeMerchantTransfer(mp) {
       return mp.compareAndSetInventory(id, expected, receipt, next, sequence, profile);
     }
   };
+  if(mp && typeof mp.compareAndSetInventoryAndProperty==='function' && typeof mp.getActorRuntimeIdentity==='function') {
+    if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
+      transfer.admit = function(id, next) {
+        try { return mp.validateInventoryAdmission(id, next) === true; }
+        catch (error) { throw SETTLEMENT.refusal(String(error.message || error)); }
+      };
+      transfer.casBowReservation = function(id, expected, receipt, next, sequence, human, debit) {
+        var token=QUEST_TRANSFER.actorIdentity(mp,id);
+        if(!token)return false;
+        var owner=JSON.parse(token);
+        if(owner.desc!==human.desc || owner.profileId!==human.profileId)return false;
+        return mp.compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,human.profileId,
+          {name:'thornswoodBowReservation',expected:debit?null:sequence-1,replacement:debit?sequence:null,
+            expectedLifeGeneration:owner.life,expectedRuntimeIdentity:owner.runtime});
+      };
+    }
+    transfer.casSale=function(id,expected,receipt,next,sequence,human,terms) {
+      var token=QUEST_TRANSFER.actorIdentity(mp,id);
+      if(!token)return false;
+      var owner=JSON.parse(token);
+      if(owner.desc!==human.desc || owner.profileId!==human.profileId)return false;
+      var property='thornswoodCommittedActivity';
+      var before=mp.get(id,property);
+      var record=before && typeof before==='object' && !Array.isArray(before)?Object.assign({},before):{};
+      function increase(key,amount) {
+        var old=record[key];
+        if(!Number.isSafeInteger(old) || old<0)old=0;
+        record[key]=old+Math.min(amount,Number.MAX_SAFE_INTEGER-old);
+      }
+      increase('sold',terms.units);
+      increase('saleGold',terms.gold);
+      if(QUEST_TRANSFER.actorIdentity(mp,id)!==token)return false;
+      return mp.compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,human.profileId,
+        {name:property,expected:before==null?null:before,replacement:record,
+          expectedLifeGeneration:owner.life,expectedRuntimeIdentity:owner.runtime});
+    };
+  }
+  return transfer;
 }
 
 // A proposed ledger value only; the caller commits stock and clock together.
@@ -3341,6 +3422,37 @@ function createMerchantTrading(deps) {
     return response(tradeSaid(row, gold, current.purse),current);
   }
 
+  // Staff contributions are funded from one current character inventory. The
+  // existing durable settlement receipts enforce the same recovery fence as trade.
+  function contribute(actorId,profileId,merchantId,reference,revision,kind,count,item,caller) {
+    if(!active||!settlement.available()||!['fund','restock'].includes(kind)||!Number.isInteger(count)||count<1||count>100000||typeof caller!=='function'||caller()!==true)
+      return {accepted:false,reason:'Contribution authority is unavailable.'};
+    try {
+      var reach=inReach(actorId,merchantId),identity=sessionIdentity(world.actor(actorId));
+      var guard=function(){var human=world.actor(actorId);return active&&caller()===true&&sessionIdentity(human)===identity&&human.isDead===false&&human.isDisabled===false&&inReach(actorId,merchantId).ok;};
+      if(!reach.ok||!identity||reach.human.isDead!==false||reach.human.isDisabled!==false||reach.human.profileId!==profileId||!guard())return {accepted:false,reason:'Stand near the selected trader with your current character.'};
+      var state=purses.read(merchantId);
+      if(!state||state.reference!==reference||state.pending||(state.revision||0)!==revision||!placeOf(reference)||!placeOf(reference).bookHold||typeof deps.isTrader==='function'&&!deps.isTrader(merchantId))
+        return {accepted:false,reason:'The trader ledger changed or is unavailable. Refresh first.'};
+      var expected=SETTLEMENT.inventory(transfer.inventory(actorId)),next={purse:state.purse,stock:stockCopy(state.stock),supply:JSON.parse(JSON.stringify(state.supply||{}))};
+      if(state.commissions!==undefined)next.commissions=JSON.parse(JSON.stringify(state.commissions));
+      var baseId=GOLD_BASE,label='Gold';
+      if(kind==='restock'){
+        var resolved=deps.resolve&&deps.resolve(item);
+        if(!resolved||resolved.error||!resolved.baseId||resolved.baseId===GOLD_BASE||!permits(reference,'sell',resolved.baseId))
+          return {accepted:false,reason:'This trader cannot stock that item.'};
+        baseId=resolved.baseId;label=resolved.name||item;
+        var price=prices.quote(placeOf(reference).bookHold,label);
+        if(!price||!Number.isInteger(price.sell)||price.sell<0||price.sell>MAX_GOLD)return {accepted:false,reason:'That item has no current shelf price.'};
+      }
+      var outgoing=SETTLEMENT.takeEntries(expected,baseId,count,kind==='fund'?minted:offShelf,kind==='restock'?deps.baseDish:undefined);
+      if(kind==='fund'){next.purse+=count;if(next.purse>MAX_GOLD)return {accepted:false,reason:'The trader purse is full.'};}
+      else next.stock=addStock(next.stock,outgoing.entries,label);
+      var moved=settlement.begin({merchantId:merchantId,humanId:actorId,profileId:profileId,caller:guard,previous:state,expected:expected,debit:outgoing.inventory,credit:[],kind:kind,next:next});
+      return Object.assign({label:label,count:count},moved);
+    }catch(error){return {accepted:false,reason:settlement.available()?said(error,'The contribution could not be completed. Refresh the ledger.','staff contribution'): 'The contribution is awaiting saved recovery.'};}
+  }
+
   function activate(actorId, merchantId) {
     if (!active) return fail('Trading is unavailable.');
     if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId)) return null;
@@ -3365,6 +3477,7 @@ function createMerchantTrading(deps) {
       });
     },
     command: command,
+    contribute:contribute,
     activate: activate,
     recover: recover,
     start: function () {
@@ -3415,6 +3528,10 @@ function installMerchantTrading(env) {
   var fs = require('fs');
   var path = require('path');
   var root = typeof __dirname === 'string' ? __dirname : path.dirname(__filename);
+  if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
+    try { mp.makeProperty('thornswoodBowReservation', { isVisibleByOwner:false, isVisibleByNeighbors:false, updateOwner:'', updateNeighbor:'' }); }
+    catch (error) { /* This hidden property may have been registered by an earlier gamemode load. */ }
+  }
   var file = path.join(root, 'data', 'merchant-traders.json');
   var doc = env.catalog || JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   var traderIds = new Set();

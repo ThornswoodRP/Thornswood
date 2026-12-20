@@ -182,7 +182,9 @@ function boot(dir, eng) {
     'function isGuard() { return false; }',
     'function isStaffHere() { return false; }',
     'function boardFee(hold, type, fallback) { return fallback; }',
-    'var boardFees = {};',
+    'var boardFees = {}, boardFeeShares={};',
+    prop.slice(prop.indexOf('  var BOARD_FEE_KINDS='),prop.indexOf('  function boardRuleAllowed(')),
+    'function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}',
     'function isJarlOf() { return false; }',
     'function isStewardOf() { return false; }',
     'var boxes = loadPart(\'boxes\', {});',
@@ -257,7 +259,7 @@ try {
       yes('U1 a notice goes up and says what it cost',
           said.indexOf(NOTICE_FEE + ' gold') !== -1);
       yes('U1 the coin was taken from the pack', eng.gold(ALICE) === 200 - NOTICE_FEE);
-      yes('U1 and the fee went to the hold', s1.funds().whiterun === NOTICE_FEE);
+      yes('U1 and only held rewards are counted in the ledger', s1.funds().whiterun === 0);
       yes('U1 and the poster\'s board panel is drawn again', s1.pushed.indexOf(ALICE.actor) !== -1);
 
       const s2 = boot(dir, eng);
@@ -265,7 +267,7 @@ try {
       yes('U1 after a restart the notice is still on the board',
           !!row(read, 1) && row(read, 1).name === 'Alice' && !row(read, 1).job &&
           row(read, 1).title === 'Room to let at the Bannered Mare' && row(read, 1).text === 'Ask Hulda.');
-      yes('U1 and the hold still has the fee', s2.funds().whiterun === NOTICE_FEE);
+      yes('U1 and the ledger still holds no reward', s2.funds().whiterun === 0);
       yes('U1 and the coin stayed taken', eng.gold(ALICE) === 200 - NOTICE_FEE);
     }
 
@@ -301,7 +303,7 @@ try {
       yes('U4 a job handed back can be taken down by its poster',
           !!s.notices().whiterun[1].down);
       yes('U4 and it says the fee stays with the hold',
-          said.indexOf('fee stays') !== -1);
+          said.indexOf('fee is not refunded') !== -1);
       // The fee is never refunded; the reward was only held, and comes back (#2554).
       yes('U4 with no refund of the fee, and the 10 reward back in the pack',
           eng.gold(ALICE) === aliceGold + 10 && said.indexOf('The 10 gold reward comes back to you.') !== -1);

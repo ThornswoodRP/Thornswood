@@ -295,20 +295,50 @@ function runClient(env, input, waitMs) {
       const env = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN });
       delete env.HTTPS_PROXY; delete env.https_proxy;
       env.HTTPS_PROXY = proxyUrl;
+      // Pause the carrier after forwarding its first input. The final packet
+      // remains unread when the wrapper is killed, even on an idle runner.
+      const stall = path.join(tmp, 'pause-carrier.cjs');
+      fs.writeFileSync(stall, `
+        if (process.argv.includes('--carrier')) {
+          const stdin = process.stdin;
+          const add = stdin.on;
+          stdin.on = function (event, listener) {
+            if (event !== 'data') return add.call(this, event, listener);
+            let first = true;
+            return add.call(this, event, function (chunk) {
+              listener.call(this, chunk);
+              if (first) {
+                first = false;
+                stdin.pause();
+                setTimeout(() => stdin.resume(), 750);
+              }
+            });
+          };
+        }
+      `);
+      env.NODE_OPTIONS = [env.NODE_OPTIONS, '--require "' + stall.split(path.sep).join('/') + '"'].filter(Boolean).join(' ');
       const ended = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env });
       const last = Buffer.from('ssh\'s last packet, still in the pipe when ssh ends this');
       let back = Buffer.alloc(0);
+      let finishing = false;
+      let killedAfterWrite = false;
       ended.stdin.on('error', () => {});
       ended.stdout.on('data', (d) => {
         back = Buffer.concat([back, d]);
-        if (back.length >= small.length && !ended.stdin.writableEnded) {
-          ended.stdin.write(last);
-          ended.stdin.end();
-          ended.kill('SIGKILL');
+        if (back.length >= small.length && !finishing) {
+          finishing = true;
+          // A Writable can queue a write in Node without completing the pipe
+          // write. Windows ssh terminates its proxy after writing the packet.
+          // Kill abruptly only once the pipe write completes, before EOF.
+          ended.stdin.write(last, (error) => {
+            if (!error) killedAfterWrite = ended.kill('SIGKILL');
+            ended.stdin.end();
+          });
         }
       });
       ended.stdin.write(small);
-      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 3000);
+      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 5000);
+      yes('the last packet was written to the pipe before SIGKILL', killedAfterWrite);
       yes('ended outright the moment its last bytes are written, as Windows\' ssh ends it, the bridge still gets a close frame, so the slot goes at once', gotEnd);
       const line = (log.match(/ended: the far end closed it, \d+ s, \d+ bytes in[^\n]*/g) || []).slice(-1)[0] || '';
       const inBytes = Number((/, (\d+) bytes in/.exec(line) || [])[1]);

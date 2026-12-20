@@ -1280,6 +1280,9 @@
     // First, so nothing that throws further down can leave it held.
     T.claimFocus('select', choiceUp());
 
+    if (globalThis.__thornswoodPreviewDeferredPick && !globalThis.__thornswoodSelectionBusy) {
+      const id = globalThis.__thornswoodPreviewDeferredPick; globalThis.__thornswoodPreviewDeferredPick = 0; menuChose(id);
+    }
     // The game refused to build the save for the pick (#1994): the choice comes back.
     if (loadRefused()) { return; }
 
@@ -1454,6 +1457,7 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
+    if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -7982,6 +7986,100 @@
     each time the inventory opens, so a building you just claimed shows the
     line on the next open.
   */
+  // The browser owns its controls. Native camera/scene calls run only in
+  // the update context; a stale page cannot renew or replace the lease.
+  let designer = null;
+  let designerEnd = '';
+  let designerPreview = null;
+  let designerPreviewInFlight = false;
+  function designerPage(method, args) {
+    T.js('if(window.thornswoodFurniture){window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}');
+  }
+  function stopDesigner(token) {
+    if (!designer || (token && token !== designer.token)) return;
+    designerEnd = designer.token;
+    designer = null;
+    designerPreview = null;
+  }
+  function designerMessage(what) {
+    const m = /^furniture:(cameraStart|cameraEnd|cameraInput|preview) (.+)$/.exec(what);
+    if (!m) return false;
+    let d;
+    try { d = JSON.parse(m[2]); } catch(e) { return true; }
+    if (!d || typeof d.token!=='string' || !/^room-[0-9]+$/.test(d.token)) return true;
+    if (m[1]==='cameraStart') {
+      if (!claims.furniture || designer) return true;
+      designer={token:d.token, cell:cellNow(), yaw:(Number(d.facing)||0)*Math.PI/180,pitch:.2,offset:[0,0,100],keys:[],live:false,last:Date.now(),markerAt:0};
+      return true;
+    }
+    if (!designer || designer.token!==d.token) return true;
+    if (m[1]==='cameraEnd') stopDesigner(d.token);
+    else if (m[1]==='cameraInput') {
+      designer.yaw=(designer.yaw+(Math.max(-300,Math.min(300,Number(d.dx)||0))*.004)+Math.PI*2)%(Math.PI*2);
+      designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
+      designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
+      designer.last=Date.now();
+      // A living, focused room editor may take longer than the stuck-focus cap.
+      if(claims.furniture && designer.live) claimedAt.furniture=designer.last;
+    } else if (m[1]==='preview') {
+      if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
+    }
+    return true;
+  }
+  function designerBase(desc) {
+    const m=/^([0-9a-f]+):([^:]+)$/i.exec(desc);
+    if(!m)return 0;
+    const form=sp.Game.getFormFromFile(parseInt(m[1],16),m[2]);
+    return form ? form.getFormID()>>>0 : 0;
+  }
+  sp.on('update', guard('furniture designer camera', () => {
+    if (designerEnd) {
+      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) { log('designer camera close:', e); }
+      designerEnd='';
+    }
+    const d=designer;
+    if(!d)return;
+    if(!claims.furniture||cellNow()!==d.cell||Date.now()-d.last>1500||!T.ready) { stopDesigner(); designerPage('close',[]); return; }
+    if (typeof sp.setExperimentalRoomCamera!=='function' || typeof sp.updateRoomPreview!=='function') {
+      designerPage('preview',[{token:d.token,status:'unavailable'}]); stopDesigner();return;
+    }
+    const forward=(d.keys.includes('w')?1:0)-(d.keys.includes('s')?1:0), side=(d.keys.includes('d')?1:0)-(d.keys.includes('a')?1:0);
+    d.offset[0]+=Math.sin(d.yaw)*forward*6+Math.cos(d.yaw)*side*6;
+    d.offset[1]+=Math.cos(d.yaw)*forward*6-Math.sin(d.yaw)*side*6;
+    const length=Math.hypot(...d.offset);if(length>3900)d.offset=d.offset.map(n=>n*3900/length);
+    const result=sp.setExperimentalRoomCamera(d.token,d.live?'frame':'begin',...d.offset,d.yaw,d.pitch);
+    if (result!=='live') { designerPage('preview',[{token:d.token,status:'unavailable'}]);stopDesigner();return; }
+    d.live=true;
+    if (designerPreview && !designerPreviewInFlight) {
+      const req=designerPreview; designerPreview=null;
+      let base=0;
+      try { base=designerBase(req.base); } catch(e) { base=0; }
+      if(req.action!=='clear'&&!(req.action==='ray'&&!req.base)&&!base) {designerPage('preview',[{token:d.token,status:'model-unavailable'}]);return;}
+      designerPreviewInFlight=true;
+      const finish=value=>{ if(designer===d) { if(value.target) value.desc=mapDesc(value.target); designerPage('preview',[Object.assign({token:d.token,revision:req.revision},value)]); }designerPreviewInFlight=false;};
+      try {
+        sp.updateRoomPreview(d.token,req.action,base,req.screen[0],req.screen[1],req.pos,req.angle).then(value=>{
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid))value.position=value.position.map((n,i)=>i===2?n:Math.round(n/req.grid)*req.grid);
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid)&&!designerPreview){
+            designerPreview=Object.assign({},req,{action:'preview',pos:value.position});
+            designerPreviewInFlight=false;return;
+          }
+          finish(value);
+        },()=>finish({status:'unavailable'}));
+      } catch(e) {finish({status:'unavailable'});}
+    }
+    if(Date.now()-d.markerAt>=200) {
+      d.markerAt=Date.now();
+      const view=globalThis.thornswoodFurnitureView;
+      const pieces=view&&Array.isArray(view.placed)?view.placed.filter(p=>Array.isArray(p.pos)):[];
+      if(pieces.length) {
+        try {
+          const points=sp.worldPointToScreenPoint(...pieces.map(p=>[p.pos[0],p.pos[1],p.pos[2]+30]));
+          designerPage('markers',[d.token,points.map((p,i)=>({id:pieces[i].id,x:p[0],y:1-p[1],z:p[2]})).filter(p=>p.z>0&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)]);
+        }catch(e){ designerPage('markers',[d.token,[]]); }
+      } else designerPage('markers',[d.token,[]]);
+    }
+  }));
   const FURNITURE_CSS = REPAIR_CSS.replace('bottom:12%', 'bottom:22%');
   const PIECE_CSS = LOCK_CSS.replace('top:67%', 'top:72%');
   const FURNITURE_ASK_MS = 1500;
@@ -7992,6 +8090,28 @@
   let pieceAt = 0;
   let pieceSentFor = '';
   let pieceSentAt = 0;
+  let projectedRoom = -1;
+  let projectedOriginals = new Map();
+  function applyFurnitureOriginals(cell, view) {
+    if(cell!==projectedRoom) { projectedRoom=cell;projectedOriginals.clear(); }
+    if(!view||!Array.isArray(view.originals))return;
+    // The owner's replicated line contains only same-room approved static
+    // overrides. Check the local room and base again before any visual change.
+    const pc=sp.Game.getPlayer(), parent=pc&&pc.getParentCell();
+    if(!parent||mapDesc(parent.getFormID()).toLowerCase()!==String(view.b).toLowerCase())return;
+    view.originals.forEach(o=>{
+      if(!o||typeof o.desc!=='string'||typeof o.base!=='string')return;
+      const m=/^([0-9a-f]+):([^:]+)$/i.exec(o.desc); if(!m)return;
+      const ref=sp.ObjectReference.from(sp.Game.getFormFromFile(parseInt(m[1],16),m[2]));
+      if(!ref||!ref.getParentCell()||ref.getParentCell().getFormID()!==cell)return;
+      const base=ref.getBaseObject();if(!base||mapDesc(base.getFormID()).toLowerCase()!==o.base.toLowerCase())return;
+      const disabled=ref.isDisabled();
+      if(disabled===!!o.hidden){projectedOriginals.set(o.desc,!!o.hidden);return;}
+      if(projectedOriginals.get(o.desc)==='pending')return;
+      projectedOriginals.set(o.desc,'pending');
+      Promise.resolve(o.hidden?ref.disable(false):ref.enable(false)).then(()=>projectedOriginals.set(o.desc,!!o.hidden),()=>projectedOriginals.delete(o.desc));
+    });
+  }
 
   function furnitureLine() {
     let v = null;
@@ -8136,6 +8256,7 @@
     if (!T.ready) { pieceShown = ''; arrangeShown = false; return; }
     const cell = cellNow();
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
+    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) { log('designer original projection:',e); }
     if (inventoryOpen()) {
       const v = furnitureLine();
       drawArrangeLine(!!(v && v.a));
@@ -8457,15 +8578,23 @@
     } catch (e) { }
   }
 
-  // The quest marker is local to this game, has no fast-travel permission,
-  // and lasts only in the world/cell its actual board occupies.
+  /* Navigation lifecycle lifted out by game/tests/test-9285-destination.js */
+  // >>> quest destination: begin >>>
+  // Quest navigation lasts for the selected character; only its temporary
+  // local reference is removed on crossing a cell. Browser messages queue
+  // intent because the native map and Papyrus calls require the update tick.
   let questMarker=null, questMarkerCell='', questBearing=null, questBearingAt=0;
+  let questPending=null, questMapPending=null, questOwner=0, questPlaced=false, questFailed=false;
+  function removeQuestReference(){
+    if(questMarker){
+      try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
+    }
+    questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+  }
   function clearQuestMarker(){
-    questBearing=null;
+    questBearing=null;questMapPending=null;removeQuestReference();
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
-    if(!questMarker)return;
-    try{questMarker.disable(false);questMarker.delete();}catch(e){log('Could not clear quest marker',e);}
-    questMarker=null;questMarkerCell='';
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
   }
   function questWorld(){
     const pc=sp.Game.getPlayer();
@@ -8473,49 +8602,115 @@
     const c=pc&&pc.getParentCell();
     return mapDesc(w?w.getFormID():c?c.getFormID():0);
   }
-  function placeQuestMarker(raw){
-    if(raw==='clear'){clearQuestMarker();return;}
-    let row;
-    try{row=JSON.parse(raw);}catch(e){return;}
-    if(!row||typeof row.cell!=='string'||!Array.isArray(row.pos)||row.pos.length!==3||!row.pos.every(Number.isFinite))return;
-    if(questWorld()!==row.cell){note('This quest marker is in a different world or interior. Travel there first.');return;}
-    clearQuestMarker();
-    if(row.compass){questBearing=row;note('Quest bearing set.');return;}
-    try{
-      const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
-      if(!pc||!base)return;
-      questMarker=pc.placeAtMe(base,1,false,false);
-      if(!questMarker)return;
-      questMarkerCell=row.cell;
-      questMarker.setDisplayName(String(row.title||'Quest').slice(0,80),true);
-      const placed=questMarker;
-      Promise.resolve(placed.setPosition(row.pos[0],row.pos[1],row.pos[2])).then(function(){
-        if(questMarker!==placed||questMarkerCell!==row.cell)return;
-        placed.addToMap(false);
-        note('Marker placed on your map.');
-        if(row.openMap){
-          const key=Number(sp.Input.getMappedKey('Map',0));
-          if(Number.isFinite(key)&&key>=0&&key<256)sp.Input.tapKey(key);
-        }
-      }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)clearQuestMarker();});
-    }catch(e){log('Could not create quest marker',e);clearQuestMarker();}
+  function questCoordinates(pos,count){
+    return Array.isArray(pos)&&pos.length===count&&pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7);
   }
-  sp.on('loadGame',guard('quest marker load',clearQuestMarker));
-  sp.on('update',guard('quest marker release',()=>{
+  function questDesc(desc){return typeof desc==='string'&&/^[a-f0-9]{1,6}:[^:\r\n]{1,128}$/i.test(desc);}
+  function placeQuestMarker(raw){
+    if(raw==='clear'){questPending={owner:PROFILE,clear:true};return;}
+    let row;
+    try{row=JSON.parse(raw);}catch(e){log('Could not read quest marker',e);return;}
+    if(!row||!questDesc(row.cell)||!questCoordinates(row.pos,3)||!(PROFILE>0))return;
+    let map=row.map;
+    if(!map||!questDesc(map.world)||!questCoordinates(map.pos,3))map=null;
+    if(map){
+      map={world:map.world,pos:map.pos,name:String(map.name||map.world).slice(0,100),
+        entrance:String(map.entrance||'').slice(0,100),interior:!!map.interior,
+        landmarks:(Array.isArray(map.landmarks)?map.landmarks:[]).filter(m=>m&&questCoordinates(m.pos,2)).slice(0,80)
+          .map(m=>({name:String(m.name||'Entrance').slice(0,100),pos:m.pos}))};
+    }
+    questPending={owner:PROFILE,cell:row.cell,pos:row.pos,title:String(row.title||'Quest').slice(0,80),
+      compass:!!row.compass,openMap:!!row.openMap,map:map};
+  }
+  function destinationDiagram(row){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.showDestinationMap('+JSON.stringify(row)+')');
+  }
+  function tickQuestMap(now){
+    const work=questMapPending;if(!work)return;
+    if(work.owner!==PROFILE){questMapPending=null;return;}
+    if(anyClaim()||sp.browser.isFocused()){
+      if(now>work.until+5000){questMapPending=null;note('Open the destination map again when the other menu is closed.');}
+      return;
+    }
+    const target=work.row.map;
+    if(work.fallback){
+      if(sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Close the map and reopen the destination.');}return;}
+      if(busyMenuOpenNow()){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      questMapPending=null;destinationDiagram(work.row);return;
+    }
+    if(!target||target.interior||typeof sp.centerWorldMap!=='function'||questWorld().toLowerCase()!==target.world.toLowerCase()){
+      work.fallback=true;work.until=now+2500;return;
+    }
+    if(!work.tapped){
+      if(busyMenuOpenNow()&&!sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      const split=target.world.indexOf(':'), form=sp.Game.getFormFromFile(parseInt(target.world.slice(0,split),16),target.world.slice(split+1));
+      const key=Number(sp.Input.getMappedKey('Map',0));
+      if(!form||!Number.isFinite(key)||key<0||key>=256){work.fallback=true;work.until=now+2500;return;}
+      work.worldId=form.getFormID();work.tapped=true;work.until=now+2500;
+      if(!sp.Ui.isMenuOpen('MapMenu'))sp.Input.tapKey(key);
+    }
+    const result=sp.centerWorldMap(work.worldId,target.pos[0],target.pos[1]);
+    if(result==='centered'){questMapPending=null;return;}
+    if(result!=='pending'||now>work.until){
+      work.fallback=true;work.until=now+2500;
+      if(sp.Ui.isMenuOpen('MapMenu'))sp.TESModPlatform.closeMenu('MapMenu');
+    }
+  }
+  function tickQuestMarker(){
     const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
-    if(questMarker&&questWorld()!==questMarkerCell){clearQuestMarker();return;}
+    if(questOwner!==PROFILE){questOwner=PROFILE;clearQuestMarker();}
+    if(questPending){
+      const next=questPending;questPending=null;
+      if(next.owner===PROFILE){
+        clearQuestMarker();
+        if(!next.clear){questBearing=next;
+          if(next.openMap)questMapPending={owner:PROFILE,row:next,until:now+2500,tapped:false};
+          else note(next.compass?'Quest bearing set.':'Quest marker set.');
+        }
+      }
+    }
     if(!questBearing)return;
-    if(questWorld()!==questBearing.cell){clearQuestMarker();return;}
+    const world=questWorld();
+    if(!world)return;
+    if(questMarker&&world!==questMarkerCell)removeQuestReference();
+    if(!questBearing.compass&&world===questBearing.cell&&!questMarker){
+      try{
+        const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+        if(pc&&base){
+          questMarker=pc.placeAtMe(base,1,false,false);
+          if(questMarker){
+            questMarkerCell=world;questMarker.setDisplayName(questBearing.title,true);
+            const placed=questMarker;
+            Promise.resolve(placed.setPosition(...questBearing.pos)).then(function(){
+              if(questMarker===placed&&questMarkerCell===world)questPlaced=true;
+            }).catch(function(e){log('Could not place quest marker',e);if(questMarker===placed)questFailed=true;});
+          }
+        }
+      }catch(e){log('Could not create quest marker',e);removeQuestReference();}
+    }
+    if(questFailed)removeQuestReference();
+    if(questPlaced&&questMarker){questPlaced=false;try{questMarker.addToMap(false);}catch(e){log('Could not show quest marker',e);removeQuestReference();}}
+    tickQuestMap(now);
     let label='';
     if(!busyMenuOpen()&&!sp.browser.isFocused()){
-      const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
-      const dz=questBearing.pos[2]-pc.getPositionZ();
-      const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
-      const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
-      label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+String(questBearing.title||'Quest').slice(0,80)+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      if(world!==questBearing.cell){label=questBearing.title+' · '+(questBearing.map?questBearing.map.name:questBearing.cell);}
+      else{
+        const pc=sp.Game.getPlayer(),dx=questBearing.pos[0]-pc.getPositionX(),dy=questBearing.pos[1]-pc.getPositionY();
+        const dz=questBearing.pos[2]-pc.getPositionZ();
+        const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+        const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+        label=arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+questBearing.title+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+      }
     }
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(label)+')');
+  }
+  sp.on('loadGame',guard('quest marker load',()=>{
+    questBearing=null;questPending=null;questMapPending=null;questMarker=null;questMarkerCell='';questPlaced=false;questFailed=false;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
   }));
+  sp.on('update',guard('quest marker release',tickQuestMarker));
+  // <<< quest destination: end <<<
 
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
@@ -9616,6 +9811,72 @@
     This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
     which runs it against a pretend game. Moving the markers moves the test.
   */
+  /* The portrait bridge is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> character portrait: begin >>>
+  // The browser asks only for its own authenticated Character tab. Native
+  // work happens in update, where game calls are available, and keeps a
+  // reversible camera lease. No network movement or actor rotation is sent.
+  let portraitProfile = 0;
+  let portraitAngle = Math.PI;
+  let portraitNative = false;
+  let portraitStatus = '';
+  function portraitPanel(profile, live) {
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
+  }
+  function stopPortrait() {
+    if (portraitProfile) portraitPanel(portraitProfile,false);
+    portraitProfile=0; portraitStatus='';
+  }
+  function portraitMessage(what) {
+    if (what==='menu:portrait close' || what==='menu:closed' || what==='bridge is up') {
+      stopPortrait(); return;
+    }
+    const bits=what.split(' ');
+    if(bits[0]!=='menu:portrait')return;
+    const profile=Number(bits[2]);
+    if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
+    if(bits[1]==='open' && bits.length===3) {
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;}
+    } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
+      const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    }
+  }
+  sp.on('browserMessage',guard('portrait message',(event)=>{
+    const args=event&&event.arguments;
+    if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
+  }));
+  sp.on('update',guard('portrait camera',()=>{
+    if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
+      !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
+      // menu:opened and the initial portrait open are delivered in one page turn;
+      // focus has a frame of latency. Wait until it is acquired before starting.
+      if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
+      else return;
+    }
+    if(typeof sp.setCharacterPortraitCamera!=='function'){
+      if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
+      return;
+    }
+    if(!portraitProfile){
+      if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
+      return;
+    }
+    if(portraitStatus==='unavailable')return;
+    let state;
+    try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
+    if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+  }));
+  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  sp.on('loadGame',guard('portrait after load',stopPortrait));
+  sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
+  // <<< character portrait: end <<<
+
+  /* The Esc menu block is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
   // >>> esc menu: begin >>>
   const ESC_PASS_MS = 5000;
   let escMenuIn = false;     // the menu page said ready
@@ -9657,8 +9918,8 @@
       return;
     }
     if (what === 'menu:settings') { settingsToPage(''); return; }
-    if (what === 'menu:opened') { T.claimFocus('menu', true); return; }
-    if (what === 'menu:closed') { T.claimFocus('menu', false); return; }
+    if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
     if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
@@ -10232,13 +10493,22 @@
     ['CFTO.esp', 0xaa09], ['CFTO.esp', 0xfb28], ['CFTO.esp', 0xfb24],
     ['CFTO.esp', 0x14c52], ['CFTO.esp', 0x2e1e6], ['CFTO.esp', 0x332f5],
     ['CFTO.esp', 0x332ed], ['CFTO.esp', 0x14c6e], ['CFTO.esp', 0x14c78],
-    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b]
+    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b],
+    ['Skyrim.esm', 0x13666], ['Skyrim.esm', 0x1403f], ['Skyrim.esm', 0x1367a],
+    ['Skyrim.esm', 0x13b69], ['Skyrim.esm', 0x13b77], ['Skyrim.esm', 0x1996c],
+    ['Skyrim.esm', 0x19a28], ['Skyrim.esm', 0x133af], ['Skyrim.esm', 0x350a7],
+    ['Skyrim.esm', 0x13475], ['Skyrim.esm', 0x136bb], ['Skyrim.esm', 0x136c3],
+    ['Skyrim.esm', 0x19c00], ['Skyrim.esm', 0x13627], ['Skyrim.esm', 0x14136],
+    ['Skyrim.esm', 0x13609], ['Dragonborn.esm', 0x18f15], ['Skyrim.esm', 0x1367c],
+    ['Skyrim.esm', 0x1364e]
   ];
   let rideDriverIds = null;
   let rideDriverNoneSaid = false;
 
   /*
-    THE RIDE PANEL WAITS FOR THE MOD'S CONVERSATION (#1635). The same E opens
+    THE RIDE PANEL REPLACES THE MOD'S CONVERSATION. Legacy views still wait;
+    a server-confirmed driver view closes that driver's vanilla Dialogue Menu.
+    The same E can open
     the carriage mod's own talk, the Dialogue Menu, and a panel that took the
     keyboard while that is up would leave the talk with no keys. So the
     panel is up only while no menu is. When the page says the server's view
@@ -10266,16 +10536,42 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideDriverServerId = 0;
+  let rideServerDriver = 0;
+  let rideResponseAt = 0;
   let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
+  // A kept placed NPC may be represented by a dynamic local actor. Use
+  // the verified press identity or the engine's extended remote reference.
+  function rideRef() {
+    if (!rideServerDriver) return sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+    const toServer = globalThis.thornswoodSocialServerId;
+    const toClient = globalThis.thornswoodSocialClientId;
+    const read = (id) => id ? sp.ObjectReference.from(sp.Game.getFormEx(id >>> 0)) : null;
+    const matches = (ref) => ref && typeof toServer === 'function' &&
+      (Number(toServer(ref.getFormID() >>> 0)) >>> 0) === rideServerDriver;
+    if (rideDriver && rideDriverServerId === rideServerDriver) {
+      const pressed = read(rideDriver);
+      if (matches(pressed)) return pressed;
+    }
+    const aim = sp.Game.getCurrentCrosshairRef();
+    if (matches(aim)) return aim;
+    if (typeof toClient === 'function' && rideServerDriver < 0xff000000) {
+      const adopted = read(toClient(rideServerDriver + 0x100000000));
+      if (matches(adopted)) return adopted;
+    }
+    const mapped = typeof toClient === 'function' ? read(toClient(rideServerDriver)) : null;
+    return matches(mapped) ? mapped : null;
+  }
+
   function rideInReach() {
     if (rideControl) return true;
-    if (!rideDriver) { return false; }
+    if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc || !ref) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
       const dy = pc.getPositionY() - ref.getPositionY();
@@ -10292,11 +10588,28 @@
   function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
+      // The server's actor mapping can reach the client a frame after the view.
+      if (rideServerDriver && Date.now() - rideResponseAt < 1000) {
+        try { if (!rideRef()) return; } catch (err) { return; }
+      }
       rideState = '';
-      say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
+      say('the ride panel is not opened: driver ' + (rideServerDriver || rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
     const busy = busyMenuOpenNow('');
+    if (busy === 'Dialogue Menu' && rideServerDriver) {
+      // A server-confirmed ride replaces only that NPC's obsolete dialogue.
+      let target = null;
+      try { target = sp.Game.getDialogueTarget(); } catch (err) { return; }
+      if (!target) return;
+      const mapped = rideRef();
+      if (!mapped || target.getFormID() !== mapped.getFormID()) return;
+      if (rideWaitSaid !== busy) {
+        rideWaitSaid = busy;
+        try { sp.TESModPlatform.closeMenu(busy); } catch (err) { rideWaitSaid = ''; }
+      }
+      return;
+    }
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -10307,10 +10620,10 @@
 
   // How far the driver pressed is, for the line above: a distance, or why none.
   function rideApart() {
-    if (!rideDriver) { return 'no driver kept'; }
+    if (!rideDriver && !rideServerDriver) { return 'no driver kept'; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc) { return 'no character'; }
       if (!ref) { return 'he is not loaded'; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -10361,9 +10674,10 @@
 
   function driverPress(e) {
     if (!e || e.userEventName !== 'Activate') { return false; }
-    if (claims.chat || busyMenuOpen()) { return false; }
+    if (claims.chat || busyMenuOpenNow('Dialogue Menu')) { return false; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (err) { ref = null; }
+    if (!ref) { try { ref = sp.Game.getDialogueTarget(); } catch (err) { ref = null; } }
     if (!ref || !isRideDriverRef(ref)) { return false; }
     let hex = '';
     let localId = 0;
@@ -10375,7 +10689,9 @@
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
     rideControl = false;
+    rideServerDriver = 0;
     rideDriver = localId;
+    rideDriverServerId = parseInt(hex,16) >>> 0;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
     return true;
@@ -10750,10 +11066,10 @@
   sp.on('loadGame', guard('world load', () => {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    if (!here) { loadedOutOfWorld = Date.now(); }
+    if (!here && !globalThis.__thornswoodSelectionStage) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!relogAt) { return false; }
+    if (!relogAt || globalThis.__thornswoodSelectionStage) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) { return false; }
@@ -10781,6 +11097,7 @@
     // rebuilding it around every load screen. Loading a page into that is how
     // you get a wheel painted over the loading screen.
     if (phase === 0) {
+      if (globalThis.__thornswoodSelectionStage) return;
       let pc = null;
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       if (gameMenuOpen() || !pc) return;
@@ -11476,9 +11793,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -11489,12 +11805,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*
@@ -11724,7 +12041,8 @@
     if (what === 'preserve:closed') { T.claimFocus('preserve', false); return; }
     if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
-    if (what === 'furniture:closed') { T.claimFocus('furniture', false); return; }
+    if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
+    if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
     if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }
@@ -11736,16 +12054,18 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants-control') { rideControl = true; rideState = 'waiting'; return; }
-    if (what === 'ride:wants') {
+    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
+    if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
       rideControl = false;
-      say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
+      rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
+      rideResponseAt = Date.now();
+      say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {
       T.claimFocus('ride', false);
-      if (rideState === 'up') { rideState = ''; }
+      if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
@@ -12216,6 +12536,70 @@
   /* lower case name -> { name, add, total }: what was added and what the base
      was left reading. See WHAT NATURAL IS above. */
   let treeMine = {};
+  // Server absolute bases are separate from the skill-tree / needs additions.
+  // A rule reset still carries the original record so it can remove a prior
+  // override, including zero regeneration, without undoing a filled node.
+  const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  const PLAYER_BASE_MOVEMENT = ['carryWeight', 'speedMult'];
+  let treeMovementDefaults = {};
+  let treeMovementRestore = {};
+  let treeBase = null;
+  let treeBaseSeen = null;
+  let treeBaseSig = '';
+  T.resetPlayerBase = function () {
+    treeBase = null;
+    treeBaseSeen = null;
+    treeBaseSig = '';
+    treeWant = null;
+    // The owner bootstrap replaces only the pools and their recovery. If
+    // the same native reference is still carrying our old movement value,
+    // remove it on the first safe update before applying the new rules.
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      const key = name.toLowerCase();
+      if (treeMine[key]) treeMovementRestore[key] = {
+        name, total: treeMine[key].total,
+        natural: typeof treeMovementDefaults[key] === 'number' ? treeMovementDefaults[key] : treeMine[key].natural
+      };
+    }
+    treeMovementDefaults = {};
+    treeMine = {};
+    treeSig = '';
+    treeDirty = Object.keys(treeMovementRestore).length > 0;
+  };
+  T.playerBaseBootstrapped = function () {
+    // CreateActor's native bases are applied after the owner property may
+    // already have been received. Use them as the new natural baseline.
+    for (const name of PLAYER_BASE_NAMES.concat(['healRateMult','magickaRateMult','staminaRateMult'])) {
+      delete treeMine[name.toLowerCase()];
+    }
+    treeDirty = true;
+  };
+  T.playerBase = function (values) {
+    if (values === treeBaseSeen || !values || !values.original || !values.value || !values.overrides) return;
+    treeBaseSeen = values;
+    const wanted = {};
+    for (const name of PLAYER_BASE_NAMES) {
+      const value = values.value[name];
+      const original = values.original[name];
+      if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
+      wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      // Older engines have no movement fields, so keep their existing tree
+      // behavior. A supported engine's null default means use the actual
+      // owner actor's unmodified game value instead of guessing a number.
+      if (!Object.prototype.hasOwnProperty.call(values.original, name)) continue;
+      const active = Object.prototype.hasOwnProperty.call(values.overrides, name);
+      const value = values.value[name];
+      if (active && (typeof value !== 'number' || !isFinite(value))) return;
+      wanted[name.toLowerCase()] = {name, value, original: values.original[name], active, localDefault: true};
+    }
+    const sig = JSON.stringify(wanted);
+    if (treeBaseSig === sig) return;
+    treeBase = wanted;
+    treeBaseSig = sig;
+    treeDirty = true;
+  };
 
   /*
     The wrapper the page runs. Idempotent: the flag it leaves means a second
@@ -12294,6 +12678,16 @@
 
   function treeApplyNow(pc) {
     const next = treeWant || {};
+    // A save/character may already have replaced the actor value. Only
+    // undo our exact old readback, and never touch a different local value.
+    for (const key in treeMovementRestore) {
+      const old = treeMovementRestore[key];
+      try {
+        const base = pc.getBaseActorValue(old.name);
+        if (Math.fround(base) === Math.fround(old.total)) pc.setActorValue(old.name, old.natural);
+      } catch (e) { log('tree: could not restore movement base', old.name, e); }
+    }
+    treeMovementRestore = {};
     const mine = {};
     const said = [];
     /* Every value this block last touched, so it can be taken back, and every
@@ -12301,10 +12695,15 @@
     const todo = {};
     for (const key in treeMine) { todo[key] = treeMine[key].name; }
     for (const k in next) { todo[k.toLowerCase()] = k; }
+    for (const key in treeBase || {}) {
+      if (treeBase[key].active || (treeMine[key] && treeMine[key].absolute)) todo[key] = treeBase[key].name;
+    }
 
     for (const key in todo) {
       const name = todo[key];
-      const add = Number(next[name] || 0) || 0;
+      const additionKey = Object.keys(next).find(k => k.toLowerCase() === key);
+      const add = Number(next[additionKey] || 0) || 0;
+      const absolute = treeBase && treeBase[key];
       const rec = treeMine[key];
       try {
         const base = Number(pc.getBaseActorValue(name));
@@ -12321,11 +12720,37 @@
            it is the float our total became, and the natural value is the one
            this record kept, not the readback less what we added. */
         const ours = rec && Math.fround(base) === Math.fround(rec.total);
-        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        const hasAbsolute = !!(absolute && absolute.active);
+        const hadAbsolute = !!(rec && rec.absolute);
+        if (absolute && absolute.localDefault) {
+          if (!ours || typeof treeMovementDefaults[key] !== 'number') {
+            treeMovementDefaults[key] = natural;
+          }
+          natural = hasAbsolute ? absolute.value : treeMovementDefaults[key];
+        } else if (hasAbsolute) natural = absolute.value;
+        else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
-        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
-        if (add) {
-          mine[key] = { name: name, add: add, total: want, natural: natural };
+        if (Math.fround(want) !== Math.fround(base)) {
+          const vital = key === 'health' || key === 'stamina' || key === 'magicka';
+          const ruleChanged = (hasAbsolute || hadAbsolute) && (!rec || natural !== rec.natural || hasAbsolute !== hadAbsolute);
+          const before = vital && ruleChanged ? pc.getActorValuePercentage(name) : NaN;
+          pc.setActorValue(name, want);
+          // Keep the fraction already left, including zero, when a staff rule
+          // changes the maximum. Gear and temporary modifiers remain intact.
+          if (isFinite(before) && before >= 0 && before <= 1 && !(key === 'health' && pc.isDead())) {
+            const after = pc.getActorValuePercentage(name);
+            const current = pc.getActorValue(name);
+            const maximum = after > 0 ? current / after : Math.max(want, 1);
+            const difference = (before - after) * maximum;
+            if (isFinite(difference) && Math.abs(difference) > 0.001) {
+              if (difference > 0) pc.restoreActorValue(name, difference);
+              else pc.damageActorValue(name, -difference);
+            }
+          }
+        }
+        if (add || hasAbsolute) {
+          mine[key] = { name: name, add: add, total: want, natural: natural, absolute: hasAbsolute };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -12939,8 +13364,8 @@
 
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
-    'skill-property','skill-guides','online','party','friends','inbox','journal','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts',
+    'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
+    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;

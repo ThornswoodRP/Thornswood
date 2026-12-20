@@ -247,7 +247,7 @@
             if (pp) {
               accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp);
               if (Array.isArray(person.roles)) ownerFacts[pp] = { name: typeof person.name==='string' ? person.name.slice(0,100) : '', roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
-                patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '' };
+                patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '', roleCheckedAt:Number(person.roleCheckedAt)||0 };
             }
           }
           var gone = Array.isArray(person.retired) ? person.retired : [];
@@ -275,7 +275,8 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -334,9 +335,22 @@
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
   };
+  globalThis.__thornswoodRoleCatalog = function () {var l=load();return l?l.roleCatalog.map(r=>({...r})):[];};
+  function freshPermissionFacts(l,pid) {
+    var row=l&&l.ownerFacts[pid];
+    if(!row||!l.ids[pid]||Object.prototype.hasOwnProperty.call(l.barred,pid)||!Number.isSafeInteger(row.roleCheckedAt)||row.roleCheckedAt<=0||Date.now()-row.roleCheckedAt>600000||row.roleCheckedAt>Date.now())return null;
+    return {roles:row.roles.slice()};
+  }
+  globalThis.__thornswoodPermissionRoleFacts = function(pid) {return passProved(pid)?freshPermissionFacts(load(),Number(pid)):null;};
+  globalThis.__thornswoodPermissionAccountFacts = function(account) {
+    var l=load(),id=String(account||'');
+    if(!l||!Object.prototype.hasOwnProperty.call(l.kin,id))return null;
+    for(var pid of l.kin[id]){var facts=freshPermissionFacts(l,pid);if(facts)return facts;}
+    return null;
+  };
   globalThis.__thornswoodStaffRoleFacts = function (viewer, target) {
     var role=globalThis.__thornswoodCommandRoles;
-    if(!role||!role.staff||!role.staff(viewer)||!passProved(viewer))return null;
+    if(!passProved(viewer)||!(globalThis.__thornswoodStaffPermissions?globalThis.__thornswoodStaffPermissions.allows(viewer,'online','staff'):role&&role.staff&&role.staff(viewer)))return null;
     var row=globalThis.__thornswoodOwnRoleFacts(target), l=load();
     if(!row||!l)return null;
     return {roles:row.roles,patron:row.patron,account:l.accounts[target]||'',discordName:l.ownerFacts[target].name||''};
@@ -1060,6 +1074,7 @@
               jarlClash: Array.isArray(doc.jarlClash) ? doc.jarlClash : [],
               // The Discord staff roles themselves, for the staff seats (#481).
               staffRoleProfiles: Array.isArray(doc.staffRoleProfiles) ? doc.staffRoleProfiles : [],
+              staffRoleNames: Array.isArray(doc.staffRoleNames) ? doc.staffRoleNames : [],
               businessOwnerProfiles: Array.isArray(doc.businessOwnerProfiles) ? doc.businessOwnerProfiles : [],
               // Each faction's Leader role, by name, and the profiles of the
               // account that holds it: that faction's book is theirs (#3317).
@@ -1104,6 +1119,8 @@
             }
             var menu=globalThis.__thornswoodServerMenu;
             if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
+            var events=globalThis.__thornswoodEvents;
+            if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);

@@ -101,7 +101,7 @@ let g0 = gold(LYDIA), f0 = fund('falkreath');
 say(LYDIA, '/haul 80 dawnstar a crate of salt');
 yes('A1 an 80 gold haul to Dawnstar takes 110 from Lydia\'s pack (' + last(LYDIA) + ')',
     gold(LYDIA) === g0 - 110 && /^Your haul to dawnstar is on the board in falkreath, number 1\. That cost 110 gold: 30 for the board, and the 80 pay/.test(last(LYDIA)));
-yes('A1 both onto Falkreath\'s ledger', fund('falkreath') === f0 + 110);
+yes('A1 only the held pay enters Falkreath’s ledger', fund('falkreath') === f0 + 80);
 yes('A1 and the wall shows it, with its pay and its town', haul(1).haul === true && haul(1).dest === 'dawnstar' && haul(1).pay === 80 && haul(1).text === 'a crate of salt');
 g0 = gold(LYDIA);
 yes('A2 one she cannot cover takes nothing (' + say(LYDIA, '/haul 500 dawnstar a cart of ore') + ')',
@@ -129,7 +129,7 @@ say(LYDIA, '/haul done falkreath 1');
 yes('C1 Lydia confirms at Dawnstar: Faendal is paid 72 and the company keeps 8 (' + last(LYDIA) + ')',
     gold(FAENDAL) === g0 + 72 && /Faendal is paid 72 gold out of falkreath's ledger, and the company keeps 8\./.test(last(LYDIA)) &&
     w.heardSince(FAENDAL, heardAt).indexOf('Your haul to dawnstar is confirmed. 72 gold is in your pack. The company kept 8.') >= 0);
-yes('C2 Falkreath\'s ledger keeps 38 of the 110: the fee and the tenth', fund('falkreath') === f0 - 72 && fund('falkreath') === 38);
+yes('C2 Falkreath’s ledger retains the company tenth after payout', fund('falkreath') === f0 - 72 && fund('falkreath') === 8);
 yes('C3 and the haul is down', !!haul(1).down && haul(1).paid === 72 && haul(1).kept === 8);
 
 // --------------------------------------------------------- D. coming down --

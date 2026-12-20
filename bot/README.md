@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |
@@ -703,11 +703,12 @@ makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
 account: the one the Jarl named there, or the one its holder chooses on the
-Office tab of the Esc menu.
+Office page of K.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
+panel: Add and Remove beside the Court, the Steward and the Guard. An attached
+roster lists actual Discord role holders and refreshes when office membership
+or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
 who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is

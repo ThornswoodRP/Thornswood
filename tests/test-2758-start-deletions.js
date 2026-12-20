@@ -75,6 +75,48 @@ try {
   yes('server-log.js\'s RELEASE_PARTS is the gamemode\'s PARTS, saves first',
       !!m && JSON.stringify(JSON.parse(m[1].replace(/'/g, '"'))) === JSON.stringify(SL.RELEASE_PARTS) && SL.RELEASE_PARTS[0] === 'saves');
 
+  // Self-service requests are prepared before the ordinary release worker,
+  // with a durable receipt and starter-purse tombstone.
+  const self = path.join(scratch, 'self-deletion');
+  const priv = path.join(self, 'private');
+  const forms = path.join(self, 'world', 'changeForms');
+  put(path.join(self, 'server-settings.json'), { privDir: 'private', databaseDriver: 'file' });
+  put(path.join(priv, 'door.json'), { site: 'https://example.invalid/dev', key: 'fake' });
+  put(path.join(forms, 'a.json'), { profileId: P1, formDesc: 'a', dynamicFields: { thornswoodPurse: 100 } });
+  put(path.join(forms, 'b.json'), { profileId: PY, formDesc: 'b', dynamicFields: { thornswoodPurse: 200 } });
+  const receipt = path.join(priv, 'self-character-deletion.json');
+  const taken = path.join(priv, 'deleted-characters.taken.json');
+  const taking = path.join(priv, 'deleted-characters.taking.json');
+  const marks = path.join(priv, 'deleted-purse-marks.json');
+  let asks = [];
+  const ask = async (url, key, payload) => {
+    asks.push({ url: String(url), key, payload });
+    return { ok: true, pending: payload.finished.length ? [] : [P1] };
+  };
+  await SL.takeCharacterDeletions(self, ask);
+  yes('self deletion queries the correct realm and carries only an authenticated receipt',
+    asks[0].url === 'https://example.invalid/dev/api/character-deletions' && !asks[0].payload.finished.length);
+  yes('self deletion identifies only owned forms and preserves paid purse marks',
+    J(taking).profiles.join() === String(P1) && J(taking).actors.join() === String(0xff00000a) &&
+    J(marks).join() === String(P1) && J(receipt).submitted);
+  const unmarked = J(receipt);
+  unmarked.submitted = false;
+  put(receipt, unmarked);
+  await SL.takeCharacterDeletions(self, async () => { throw new Error('website unavailable'); });
+  yes('interrupted preparation recovers locally without requiring the site', J(receipt).submitted);
+  SL.startDeletions(self, Date.now());
+  yes('ordinary release deletes the desired save and leaves the other world form untouched',
+    !fs.existsSync(path.join(forms, 'a.json')) && J(path.join(forms, 'b.json')).profileId === PY && J(taken).done.saves);
+  await SL.takeCharacterDeletions(self, ask);
+  yes('pending register release is not acknowledged early', !asks[1].payload.finished.length);
+  fs.unlinkSync(taken);
+  await SL.takeCharacterDeletions(self, ask);
+  yes('completed register release sends the receipt once and removes it',
+    asks[2].payload.finished.join() === String(P1) && !fs.existsSync(receipt));
+  put(path.join(forms, '.pending-batch'), {});
+  await SL.takeCharacterDeletions(self, ask);
+  yes('an unfinished world save defers new self-deletion', !fs.existsSync(taking) && !fs.existsSync(receipt));
+
   // ---- a game server
   const G = path.join(scratch, 'server');
   function game(list) {

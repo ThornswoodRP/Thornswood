@@ -79,7 +79,9 @@
   Lines from a person's game (the front plugin, the K panel, the chat) reach
   the gamemode the way they reach the real one: posted to the voice service,
   which the gamemode polls (GET /commands), and what it says goes back to the
-  voice service (POST /say). say() and heard() are those two. Whatever else
+  voice service (POST /say). say() and heard() are those two; a private notice
+  to one person (POST /say-targeted) is heard the same way and answered as the
+  relay answers it. Whatever else
   the gamemode posts the voice service (the text mutes, the staff silences)
   is kept in w.toVoice.
 
@@ -247,7 +249,7 @@ function world(opts) {
     missing: {},     // names asked of the server object that the engine does not have, with counts
     threw: [],       // what a timer threw
     did: [],         // [time, actor, kind, what, value]
-    said: [],        // POST /say bodies
+    said: [],        // POST /say bodies, and the /say-targeted lines a connection took
     toVoice: [],     // every other POST to the voice service: { path, body, at }, e.g. /textmute and /silenced
     notified: [],    // Debug.Notification texts
     log: [],         // the gamemode's console
@@ -1172,6 +1174,36 @@ function world(opts) {
   }
 
   // ---------------------------------------------- the voice service --
+  /*
+    POST /say-targeted, as voice-server.js answers it (#8797): the line goes
+    to the chat of every connection of that profile, here someone in the
+    world, and is heard; accepted once written, no_matching_connection when
+    the profile has none. A notice ({ stream, seq }) at or below the newest
+    seq accepted for that profile and stream is answered accepted and not
+    written again.
+  */
+  const noticesTold = new Map();
+  function targeted(body) {
+    let b;
+    try { b = JSON.parse(body); } catch (e) { return 'unconfirmed'; }
+    const pid = Number(b.profileId);
+    const n = b.notice && typeof b.notice.stream === 'string' && Number.isSafeInteger(b.notice.seq) ? b.notice : null;
+    const key = n ? pid + '\n' + n.stream : '';
+    if (n && noticesTold.has(key) && noticesTold.get(key) >= n.seq) { return 'accepted'; }
+    const connected = online.some(function (a) { const row = store.get(a >>> 0); return !!row && row.profileId === pid; });
+    if (!connected) { return 'no_matching_connection'; }
+    w.said.push({ profileId: pid, text: String(b.text) });
+    if (n) { noticesTold.set(key, n.seq); }
+    return 'accepted';
+  }
+  function answer(cb, result) {
+    if (typeof cb !== 'function') { return; }
+    const h = {};
+    const res = { statusCode: 200, headers: {}, on: function (ev, fn) { h[ev] = fn; return res; }, setEncoding: function () { }, resume: function () { } };
+    cb(res);
+    if (h.data) { h.data(JSON.stringify({ result: result })); }
+    if (h.end) { h.end(); }
+  }
   function fakeHttp() {
     function request(o, cb) {
       if (typeof o === 'string') { o = new URL(o); }
@@ -1180,6 +1212,7 @@ function world(opts) {
         end: function (body) {
           const where = String((o && o.path) || (o && o.pathname) || '');
           if (where === '/say' && body) { try { w.said.push(JSON.parse(body)); } catch (e) { } }
+          else if (where === '/say-targeted' && body) { answer(cb, targeted(body)); }
           else if (body && String((o && o.method) || '').toUpperCase() === 'POST') {
             try { w.toVoice.push({ path: where, body: JSON.parse(body), at: clock }); } catch (e) { }
           }

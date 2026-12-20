@@ -116,11 +116,11 @@ has been drawn, and `StateChanged`. So:
   config save path. It does not replace a running audio worker. The choice
   applies after restarting the launcher.
 
-Message boxes are Windows' own, through Ask.cs (MessageBoxW): Avalonia has
-none, and every caller waits for the answer on its next line. They work
-before Avalonia has started, which the second copy check in Main and its
-"could not start" box need, and once the window has drawn they take it as
-their owner (`Ask.Owner`, row 24 below).
+Message boxes use the active launcher's or installer's themed overlay in
+`AskBox.cs`. `Ask.cs` awaits the response for confirmations, and dialog calls
+from worker threads marshal to the window's dispatcher. Windows' own
+message box is available while no visible overlay host exists, including
+startup failure and a minimized launcher during a game.
 
 ### The startup order
 
@@ -249,7 +249,9 @@ record, which is an install made before the lock, and writes that file only
 after all three are ticked. After that `Recheck()` asks again only when a
 page's text has changed since it was accepted, shows only the changed pages,
 and writes their new hash beside the others' stored ones (#2616, Patrick,
-16 Oct 2026). Nothing changed asks nothing.
+16 Oct 2026). Nothing changed asks nothing. The launcher has no age box, so
+`Write()` carries the setup's age statement over from the record already
+there (`AgeOf()`, #4417), and a record it writes from nothing has none.
 
 **Config** (Config.cs). `<Root>\config.json`, read by `Config.cs:356 Load()`
 and written by Save, which locks the file to this Windows account. The

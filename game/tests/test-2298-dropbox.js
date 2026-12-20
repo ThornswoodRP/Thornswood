@@ -12,7 +12,7 @@
     - A person sees only what they put in, gold too, never the box's total;
       only officers see everything, and only they get Records.
     - Carriage and ferry fares go in as real gold, by themselves.
-    - Notice and job fees never go in: they stay a record.
+    - Notice and job fees credit the court share to the box and remove the rest.
     - Every deposit and take is recorded with the character's name.
     - A Trading Company drop off left for somebody away is handed out by a
       steward.
@@ -217,11 +217,12 @@ yes('  a share that is not a whole number is refused, and nothing moves', /whole
 r = box(ALICE, ['gold', '500']);
 yes('  and more than she carries is refused', /do not have 500 gold/.test(r.view.said) && gold(ALICE) === 60);
 
-// --------------------------------------------------------------- fees never go in
+// --------------------------------------------------------------- court fee share
 // A post has a title and a body (#2554): the title, ::, then the body.
 inDir(function () { W.command('/notice', ['/notice', 'Lost', 'cat', '::', 'Grey,', 'answers', 'to', 'Tib.'], ALICE.a, ALICE.pid, function () { }); });
-yes('D2 a notice fee is taken and kept as a record (funds), not put in the box', gold(ALICE) === 40 &&
-    W.funds().whiterun === 20 && W.dropbox().whiterun.items.length === 1);
+const boardFeeRow = W.dropbox().whiterun.items.find(x => x.kind === 'board-fee');
+yes('D2 a notice fee takes 20 and credits only the 10 gold court share', gold(ALICE) === 40 &&
+    !W.funds().whiterun && W.dropbox().whiterun.items.length === 2 && boardFeeRow && boardFeeRow.count === 10);
 
 // ---------------------------------------------------------------- the fare
 // The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
@@ -231,12 +232,13 @@ yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the
     !!fared && !fared.why && gold(RIDER) === 80);
 r = box(STEWARD, ['open']);
 const fareRow = rowOf(r.view, function (x) { return x.kind === 'fare'; });
-yes('  Whiterun\'s Steward sees the fare and whole gold in the box (40 and 20)', !!fareRow && fareRow.count === 20 &&
-    r.view.allGold === 60 && r.view.officer === true);
+yes('  Whiterun\'s Steward sees the fare and whole gold in the box (40, 10 and 20)', !!fareRow && fareRow.count === 20 &&
+    r.view.allGold === 70 && r.view.officer === true);
 r = box(ALICE, ['open']);
 yes('  Alice does not: she sees only her 40', r.view.rows.length === 1 && r.view.mineGold === 40 &&
     !rowOf(r.view, function (x) { return x.kind === 'fare'; }));
-yes('  and the fare is no fee: the fee record is still 20', W.funds().whiterun === 20);
+yes('  and the fare leaves the court fee share and reserved reward ledger intact', !W.funds().whiterun &&
+    W.dropbox().whiterun.items.find(x => x.kind === 'board-fee').count === 10);
 yes('  a fare of nothing is refused, and more than the rider carries is refused, with nothing taken',
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 0, 'x').why; }) &&
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 500, 'x').why; }) && gold(RIDER) === 80);

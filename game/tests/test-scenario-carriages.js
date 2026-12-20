@@ -48,6 +48,8 @@ const t = standIn.checks();
 const yes = t.yes;
 
 const w = standIn.world({ name: 'carriages', settings: { thornswoodAdmins: [1001] } });
+// The generated content plugin owns these five passenger cabin CELLs.
+for(let i=0;i<5;i++)w.record((0x29000+i).toString(16)+':Thornswood-Content.esp','CELL');
 const GOLD = 0xf;
 const TAMRIEL = '3c:Skyrim.esm';
 
@@ -138,6 +140,17 @@ yes('A2 and no stop his carriage does not go to: no ferry landing, not Whiterun 
     v.stops.every(function (s) { return C.STOPS.some(function (x) { return x.line === 'carriage' && x.name === s.name; }) && s.name !== 'Whiterun'; }) &&
     fareOf(v, 'Raven Rock') === 0);
 
+// Direct engine activation must open the same authoritative panel even if
+// the client did not classify the NPC or send the compatibility command.
+const nativePress = w.activate(BJORLAM,BRENNA);
+yes('native E on carriage blocks vanilla and sends exact driver identity', nativePress.allowed===false && view(BRENNA).driverId===BJORLAM && view(BRENNA).open===true);
+const nativeFerry = w.activate(GJALUND,CORVIN);
+yes('native E on ferry opens its own route and exact driver identity',nativeFerry.allowed===false && view(CORVIN).driverId===GJALUND && view(CORVIN).ferry===true);
+const sameAt=view(CORVIN).at; press(CORVIN,GJALUND);
+yes('native plus compatibility command for one press publishes once',view(CORVIN).at===sameAt);
+w.run(3000); w.say(CORVIN,'/merchant e '+GJALUND.toString(16));
+yes('generic NPC press recovers a ferry missed by client classification',view(CORVIN).at>sameAt&&view(CORVIN).driverId===GJALUND&&view(CORVIN).ferry===true);
+
 // --------------------------------------------------------- B. short --
 press(ALDIS, BJORLAM);
 v = ride(ALDIS, 'Solitude');
@@ -169,9 +182,9 @@ ride(BRENNA, 'Rorikstead');
 finishJourney(BRENNA);
 yes('D1 she rides there: 20 more, into Solitude\'s box (' + last(BRENNA) + ')',
     gold(BRENNA) === 60 && atStop(BRENNA, stop('carriage:rorikstead')) && fares('solitude') === 14);
-ride(BRENNA, 'Whiterun');
-yes('D2 nobody drives from Rorikstead, so no ride starts there (' + last(BRENNA) + ')',
-    last(BRENNA) === 'Walk up to a carriage or ferry driver first.' && gold(BRENNA) === 60);
+const ERIK = driverOf(stop('carriage:rorikstead'), w.idOf(stop('carriage:rorikstead').ref));
+v = press(BRENNA, ERIK);
+yes('D2 Erik drives from Rorikstead to Whiterun for ten gold', v.driver === 'Erik' && fareOf(v, 'Whiterun') === 10 && gold(BRENNA) === 60);
 
 // --------------------------------------------------- E. refusals --
 w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));

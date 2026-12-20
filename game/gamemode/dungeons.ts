@@ -250,8 +250,8 @@
 
   // ------------------------------------------------------------ who may --
   function commandRoles() { return g.__thornswoodCommandRoles || null; }
-  function isDungeonAdmin(pid) { var r = commandRoles(); try { return !!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
-  function isDungeonStaff(pid) { var r = commandRoles(); try { return !!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
+  function isDungeonAdmin(pid) { var r = commandRoles(); try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','admin'):!!(pid && r && r.admin && r.admin(pid)); } catch (e) { return false; } }
+  function isDungeonStaff(pid) { var r = commandRoles(); try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):!!(pid && r && r.staff && r.staff(pid)); } catch (e) { return false; } }
   /* A builder runs their own dungeon, an admin anybody's. */
   function mayManage(pid, d) { return !!d && !!pid && (isDungeonAdmin(pid) || (d.owner && d.owner.profile === pid)); }
 
@@ -549,7 +549,8 @@
     },
     destroy: function (id, instance, expected) {
       if (!id || !matches(id, instance, expected)) { return; }
-      if (typeof removeSpawned === 'function') { removeSpawned(id); } else { try { mp.destroyActor(id); } catch (e) { dlog('could not take away the dungeon enemy', Number(id).toString(16) + ':', e); } }
+      if (typeof removeSpawned === 'function') { return removeSpawned(id) !== false; }
+      try { mp.destroyActor(id); return true; } catch (e) { dlog('could not take away the dungeon enemy', Number(id).toString(16) + ':', e); return false; }
     }
   };
 
@@ -741,6 +742,7 @@
     this.runs.forEach(function (run) {
       Object.keys(run.slots).forEach(function (slotId) {
         var st = run.slots[slotId];
+        if(st.status==='suspended'&&st.actorId&&st.instance)return;
         if (st.status !== 'alive') { return; }
         var actor = st.actorId && st.instance ? sp.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId }) : undefined;
         if (actor && actor.dead) { st.status = 'defeated'; }
@@ -881,6 +883,11 @@
           var changed = false, healthChanged = false;
           Object.keys(run.slots).forEach(function (slotId) {
             var st = run.slots[slotId];
+            if(st.status==='suspended'&&st.actorId&&st.instance){
+              var pending={runId:run.id,slotId:slotId},existing=self.spawner.inspect(st.actorId,st.instance,pending);
+              if(existing&&self.spawner.destroy(st.actorId,st.instance,pending)===false)throw Error('Dungeon suspension could not finish');
+              delete st.actorId;delete st.instance;changed=true;
+            }
             if (st.status !== 'alive') { return; }
             var a = self.spawner.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId });
             if ((a && a.dead) || deaths.has(st.actorId + '|' + st.instance)) { st.status = 'defeated'; st.healthRatio = 0; changed = true; }
@@ -921,10 +928,12 @@
             continue;
           }
           if (occupants.length) {
+            if(run.staffFillUntil){delete run.staffFillUntil;this.save(run);}
             run.lastOccupiedAt = now;
             if (run.status === 'suspended') { run.status = 'active'; this.save(run); }
           }
           var active = new Set(activeBy.get(id) || []);
+          if(!occupants.length&&run.staffFillUntil>now)run.definition.segments.forEach(s=>active.add(s.id));
           var immediate = new Set(active);
           run.definition.segments.forEach(function (s) { if (immediate.has(s.id)) { s.neighbors.forEach(function (n) { active.add(n); }); } });
           active.forEach(function (sid) { self.lastActive.set(run.id + ':' + sid, now); });
@@ -1107,6 +1116,74 @@
       if (d.segments.some(function (s) {
         return s.cell === cell && pos && (s.interior !== false || dist2(s.center, pos) <= Math.pow(s.radius + d.activationDistance, 2));
       })) { throw new Error('The dungeon must be empty. Everybody leaves before it is turned on.'); }
+    });
+  }
+  function emptyForStaff(d) {
+    var actors=mp.get(0,'onlinePlayers');
+    if(!Array.isArray(actors))throw Error('Cannot confirm the dungeon is empty');
+    var occupied=actors.some(function(id){
+      var cell=cellOf(id),pos=posOf(id);
+      if(!cell||!pos)throw Error('Cannot confirm all character locations');
+      return d.segments.some(s=>s.cell===cell&&(s.interior!==false||dist2(s.center,pos)<=Math.pow(s.radius+d.activationDistance,2)));
+    });
+    if(occupied)throw Error('Everybody must leave the dungeon first');
+  }
+  function staffPopulationDestination(id){
+    var d=engine.definitions.get(id),s=d&&d.verified&&d.segments[0];
+    return s?{desc:s.cell,pos:s.center.slice(),rot:[0,0,0]}:null;
+  }
+  function staffPopulationRows(){
+    return Array.from(engine.definitions.values()).map(function(d){
+      var run=engine.runs.get(d.id),definition=run?run.definition:d;
+      var ready=d.enabled&&d.verified&&!store.error,active=run&&['active','suspended'].includes(run.status);
+      var alive=run?Object.values(run.slots).filter(s=>s.status==='alive').length:0;
+      var required=definition.slots.filter(s=>s.required);
+      return {id:d.id,name:d.name,kind:d.kind,revision:d.revision,runId:run?run.id:'',runRevision:run?run.revision:0,
+        cap:definition.maxAlive,backMin:d.cooldownMinSeconds,backMax:d.cooldownMaxSeconds,alive:alive,tier:definition.tier,
+        required:required.length,defeated:run?required.filter(s=>run.slots[s.id].status==='defeated').length:0,
+        status:run?run.status:d.enabled?'ready':'draft',cooldownEndsAt:run?run.cooldownEndsAt:0,
+        fill:ready&&(active||!run&&offeredTiers(d).length===1),clear:!!(ready&&active&&(alive||run.staffFillUntil>Date.now())),
+        canEdit:ready,canGo:!!(d.verified&&d.segments.length),filling:!!(active&&run.staffFillUntil>Date.now())};
+    });
+  }
+  function staffPopulationChange(pid,id,revision,runId,runRevision,action,values){
+    if(!isDungeonAdmin(pid))throw Error('Only an authorized admin may change dungeon population');
+    if(action==='save'){
+      if(!values||values.length!==3||!values.every(Number.isInteger))throw Error('Invalid dungeon population settings');
+      const d=saveSettings(pid,id,revision,['maxAlive='+values[0],'cooldownMinSeconds='+values[1],'cooldownMaxSeconds='+values[2]]);
+      return 'Dungeon population settings saved for its next run.';
+    }
+    return mutate(function(){
+      var d=definitionOf(id),run=engine.runs.get(id);
+      checkRevision(d,revision);
+      if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
+      if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
+      assertSources(run?run.definition:d);
+      emptyForStaff(run?run.definition:d);
+      if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
+      if(action==='fill'){
+        if(!run){if(offeredTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(d,Date.now());}
+        if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
+        var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
+        try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
+        return 'Population fill queued within the normal dungeon cap. It stops on player entry.';
+      }
+      if(action!=='clear'||!run)throw Error('No active dungeon population to suspend');
+      if(run.staffFillUntil){var oldFill=run.staffFillUntil;delete run.staffFillUntil;try{engine.save(run);}catch(e){run.staffFillUntil=oldFill;throw e;}}
+      var count=0;
+      Object.keys(run.slots).forEach(function(slotId){
+        var st=run.slots[slotId];if(st.status!=='alive'&&!(st.status==='suspended'&&st.actorId&&st.instance))return;
+        var identity={runId:run.id,slotId:slotId};var found=engine.spawner.inspect(st.actorId,st.instance,identity);
+        if(!found||found.dead){if(st.status==='suspended'){delete st.actorId;delete st.instance;engine.save(run);}return;} // leave actual deaths to the ordinary director
+        var before=clone(st);
+        st.status='suspended';st.healthRatio=found.healthRatio;
+        // Persist the suspension intent before destruction. An instance that
+        // survives an interrupted removal is reconciled by the next pass.
+        try{engine.save(run);}catch(e){Object.assign(st,before);throw e;}
+        if(engine.spawner.destroy(st.actorId,st.instance,identity)===false)throw Error('A suspended enemy could not be removed; refresh before retry');
+        delete st.actorId;delete st.instance;engine.save(run);count++;
+      });
+      return 'Suspended '+count+' dungeon enemies. Their defeat progress and rewards were preserved.';
     });
   }
   function where(actorId) {
@@ -1547,9 +1624,10 @@
     if (own(picking, pid) && isContainer(refrId)) {
       var pick = picking[pid];
       delete picking[pid];
+      if(focus[pid]&&focus[pid].embedded&&!isDungeonStaff(pid))return '';
       try { claimChest(pid, actorId, pick, refrId); tell(pid, 'That chest pays when the dungeon is cleared. Walk the dungeon again before turning it on.'); }
       catch (e) { tell(pid, String(e && e.message || e)); }
-      showTo(actorId, pid, '', true);
+      if(!focus[pid]||!focus[pid].embedded||focus[pid].open)showTo(actorId,pid,'',true);
       return 'held';
     }
     var desc = descOf(refrId);
@@ -1628,8 +1706,9 @@
   g.__thornswoodDungeonFocus = focus;
   function row(d) {
     var run = engine.runs.get(d.id);
+    var required=d.slots.filter(function(slot){return slot.required;});
     return { id: d.id, name: d.name, kind: d.kind, kindWord: KIND_WORDS[d.kind] || d.kind, tier: d.tier, enabled: d.enabled, verified: d.verified,
-      owner: d.owner ? d.owner.name || '' : '', points: d.slots.length, chests: d.chests.length, status: run ? run.status : (d.enabled ? 'ready' : 'draft') };
+      owner: d.owner ? d.owner.name || '' : '', points: d.slots.length, chests: d.chests.length, status: run ? run.status : (d.enabled ? 'ready' : 'draft'), defeated:run?required.filter(function(slot){return run.slots[slot.id]&&run.slots[slot.id].status==='defeated';}).length:0, total:required.length,cooldownEndsAt:run?run.cooldownEndsAt:0 };
   }
   function detail(d, pid) {
     var run = engine.runs.get(d.id), w = walks.get(pid), t = themeOf(d);
@@ -1653,13 +1732,14 @@
     var f = focus[pid] || {};
     var admin = isDungeonAdmin(pid);
     var needle = lower(f.search || '');
+    var staff = isDungeonStaff(pid), staffList=f.embedded===true&&staff;
     var all = Array.from(engine.definitions.values());
-    var list = all.filter(function (d) { return admin || (d.owner && d.owner.profile === pid); })
+    var list = all.filter(function (d) { return admin || staffList || (d.owner && d.owner.profile === pid); })
       .filter(function (d) { return !needle || lower(d.name + ' ' + d.id + ' ' + (d.owner ? d.owner.name : '')).indexOf(needle) >= 0; });
     var sel = f.id && engine.definitions.has(f.id) ? engine.definitions.get(f.id) : null;
-    if (sel && !admin && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
+    if (sel && !admin && !staffList && !(sel.owner && sel.owner.profile === pid)) { sel = null; }
     shownAt = Math.max(Date.now(), shownAt + 1);
-    return { at: shownAt, open: true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
+    return { at: shownAt, open: true, embedded: f.embedded===true, said: said || '', ok: ok !== false, error: store.error, admin: admin, staff: isDungeonStaff(pid),
       search: f.search || '', total: list.length, rows: list.slice(0, 50).map(row), detail: sel ? detail(sel, pid) : null,
       kinds: KINDS.filter(function (k) { return k !== 'unknown'; }).map(function (k) { return { key: k, name: KIND_WORDS[k] }; }),
       themes: store.content.themes.map(function (t) { return { id: t.id, name: t.name, dwarvenOnly: t.dwarvenOnly, monsters: t.monsters.slice() }; }),
@@ -1672,7 +1752,9 @@
   }
   function showTo(actorId, pid, said, ok) {
     if (!actorId) { return; }
-    try { mp.set(actorId, PANEL_PROPERTY, viewFor(pid, said, ok)); } catch (e) { dlog('could not send the panel to', Number(actorId).toString(16) + ':', e); }
+    var f=focus[pid];
+    if(f&&said!==undefined){f.said=said;f.ok=ok;}
+    try { mp.set(actorId, PANEL_PROPERTY, viewFor(pid, said===undefined&&f?f.said:said, ok===undefined&&f?f.ok:ok)); } catch (e) { dlog('could not send the panel to', Number(actorId).toString(16) + ':', e); }
   }
   /* Everybody looking at one dungeon sees its new revision. */
   function showWatchers(id, exceptActor) {
@@ -1691,12 +1773,21 @@
     if (!actorId) { toProfile(pid, 'You are not in the world yet.'); return true; }
     var f = focus[pid] = focus[pid] || {};
     try {
-      if (verb === 'open' || verb === 'view') {
+      if(verb==='esc'&&typeof mp.getActorRuntimeIdentity==='function')f.runtime=mp.getActorRuntimeIdentity(actorId);
+      if (verb === 'open' || verb === 'view' || verb === 'esc') {
+        if(verb==='esc'&&!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
+        if(verb==='open'){f.embedded=false;delete picking[pid];}
+        if(verb==='esc'){f.embedded=true;delete picking[pid];}
+        if(f.embedded&&!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
         f.open = true;
         if (verb === 'view') { f.id = String(parts[2] || ''); f.search = parts.slice(3).join(' ').slice(0, 80); }
         say('', true); return true;
       }
-      if (verb === 'close') { f.open = false; delete picking[pid]; mp.set(actorId, PANEL_PROPERTY, { at: ++shownAt, open: false }); return true; }
+      if (verb === 'close' || verb==='escclose') {
+        if(verb==='escclose'&&!f.embedded)return true;
+        f.open=false;delete picking[pid];mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:f.embedded===true});f.embedded=false;return true;
+      }
+      if (f.embedded&&!isDungeonStaff(pid)){f.open=false;mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return true;}
       if (verb === 'create') {
         var d0 = create(pid, actorId, lower(parts[2]), parts.slice(3).join(' '));
         f.id = d0.id; say('Made ' + d0.name + '. Stand where an enemy should wait and add a point; press Add a chest, then E on a chest.', true); return true;
@@ -1708,6 +1799,7 @@
         if (!mayManage(pid, dc)) { throw new Error('That dungeon is not yours to change.'); }
         checkRevision(dc, parts[3]); requireDraft(dc);
         picking[pid] = dc.id; f.id = dc.id;
+        if(f.embedded){f.open=false;mp.set(actorId,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,picking:true});toProfile(pid,'Press E on the chest or barrel that should pay.');return true;}
         say('Press E on the chest or barrel that should pay. Close the panel first.', true); return true;
       }
       if (verb === 'unchest') { var d3 = removeChest(pid, parts[2], parts[3], String(parts[4] || '')); say('Chest taken out.', true); showWatchers(d3.id, actorId); return true; }
@@ -1772,7 +1864,7 @@
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
-  var alive = true;
+  var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
     now = now || Date.now();
@@ -1787,6 +1879,16 @@
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    if(now>=nextPanelRefresh){
+      nextPanelRefresh=now+2000;
+      players.forEach(function(person){
+        var pid=profileOf(person.id),f=focus[pid];
+        if(!f||!f.open||!f.embedded)return;
+        if(f.runtime&&typeof mp.getActorRuntimeIdentity==='function'&&mp.getActorRuntimeIdentity(person.id)!==f.runtime){f.open=false;delete picking[pid];return;}
+        if(!isDungeonStaff(pid)){f.open=false;delete picking[pid];mp.set(person.id,PANEL_PROPERTY,{at:++shownAt,open:false,embedded:true,revoked:true});return;}
+        showTo(person.id,pid);
+      });
+    }
   }
   if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the last load\'s clock did not stop:', e); } }
   g.__thornswoodDungeonsTimer = setInterval(function () {
@@ -1814,7 +1916,7 @@
       var run = engine.runs.get(def.id);
       return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
     },
-    selectEntryTier:selectEntryTier,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,

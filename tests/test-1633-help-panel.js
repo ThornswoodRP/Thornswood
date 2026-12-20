@@ -532,12 +532,12 @@ attempt('E', function () {
     // refuseTool (#4267) answers the person as toProfile does, then writes the
     // staff log row; its own harness is test-4267-tester-tools-refused.js.
     new Function('cmd', 'word', 'profileId', 'actorId', 'toProfile', 'isPlaytester', 'refuseTool', 'needCharacter',
-      'mp', 'round1', 'log', where)(
+      'mp', 'round1', 'log', 'g', 'parts', where)(
       { profileId: 7 }, '/where', 7, 0xff000001, say, function () { return isTester; },
       function (c, p, w, t) { refused.push(w); say(p, t); },
       function () { asked = true; return true; },
       { get: function (id, k) { return k === 'pos' ? [1.04, 2, 3] : k === 'angle' ? [0, 0, 90] : 'WhiterunBanneredMare'; } },
-      function (v) { return Math.round(Number(v) * 10) / 10; }, function () { });
+      function (v) { return Math.round(Number(v) * 10) / 10; }, function () { }, {}, ['/where']);
     return { out: out, asked: asked, refused: refused };
   }
   const nobody = whereFor(false), them = whereFor(true);

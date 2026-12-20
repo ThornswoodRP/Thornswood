@@ -754,10 +754,6 @@ PLAN = [
         topic='Report a game, launcher or website problem to the development team.'),
    dict(kind='text', name='tickets', key='TICKETS', mode='membersread',
         topic='Choose help, reporting, or an application. Your ticket thread is private.'),
-   dict(kind='text',  name='get-help',       key='HELP',   mode='membersread',
-        topic="It will not install, start or connect. Open a ticket below."),
-   dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
-        topic='Something happened and it should not have. Only you and staff see it.'),
  ]),
  # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
  # changed to Updates, News pings to Updates pings, Updates needs changed to
@@ -1218,7 +1214,7 @@ RETIRED = [
     # from before #ticket-log. Both deleted by Patrick's choice (#3317, page
     # card q-3317-ticket-split, A). -Prune leaves a channel with a thread
     # still open in it (open_threads), so no open ticket goes with it.
-    'tickets-and-applications',
+    'tickets-and-applications', 'get-help', 'report-someone',
     # Every Jarl and faction Leader with the council, and the one faction
     # panel, until each faction got its own category and seats channel
     # (#3317, page card q-3317-faction-category). Its old panel says where
@@ -1341,7 +1337,7 @@ DOC_BOT_NEEDS = BOT_NEEDS + ('create_public_threads', 'send_messages_in_threads'
 
 
 # The channels bot.py opens ticket threads in, by their keys in PLAN.
-TICKET_KEYS = ('TICKETS', 'HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
+TICKET_KEYS = ('TICKETS', 'PLAYTEST', 'SEATS', 'JOBS')
 
 
 def bot_needs(spec):

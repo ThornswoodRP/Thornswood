@@ -46,6 +46,7 @@ function lift(from, to) {
   return b < 0 ? null : prop.slice(a, b + to.length);
 }
 
+const feeHelpers = prop.slice(prop.indexOf('  var BOARD_FEE_KINDS='),prop.indexOf('  function boardRuleAllowed('));
 const postBlock = lift('  function post(parts, actorId, profileId, toProfile, isJob, exactWords) {', '\n  }\n');
 // The line a post arrives on, a title and a body (#2554).
 const wordsBlock = lift('  function postWords(line) {', '\n  }\n');
@@ -85,7 +86,7 @@ if (postBlock !== null && wordsBlock !== null) {
     const fn = new Function(
       'notices', 'funds', 'save', 'plog', 'mp',
       'NOTICE_FEE', 'JOB_FEE', 'POST_TITLE_CHARS', 'POST_BODY_CHARS', 'boardHere', 'refreshPanel', 'GOLD_ID',
-      'function boardFee(hold, type, fallback) { return fallback; }\n' + wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
+      'var boardFeeShares={},dropbox={}; function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}\n' + feeHelpers + '\nfunction boardFee(hold, type, fallback) { return fallback; }\n' + wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
     const call = fn(
       notices, funds,
       function () { }, function () { },
@@ -114,7 +115,7 @@ if (postBlock !== null && wordsBlock !== null) {
     yes('S6 and the poster\'s board panel is drawn again', r.drawn.length === 1 && r.drawn[0] === 0xff000058);
     yes('S6 with the title and the body that were said (#2554)',
         r.notices.whiterun[0].title === 'Room to let' && r.notices.whiterun[0].text === 'Above the smithy.');
-    yes('S6 and the fee goes to the hold', r.funds.whiterun === 20);
+    yes('S6 no reward is held on the ledger', r.funds.whiterun === 0);
   }
 
   // S7: a job costs thirty and its reward, and is marked as one, because a
@@ -123,7 +124,7 @@ if (postBlock !== null && wordsBlock !== null) {
     const r = posting({ parts: ['/job', '12', 'Clear', 'the', 'cellar', '::', 'Rats.'], isJob: true });
     yes('S7 a job costs thirty gold and its reward, taken together', r.took === 42);
     yes('S7 and is marked as a job, with its reward held in pay', r.notices.whiterun[0].job === true &&
-        r.notices.whiterun[0].pay === 12 && r.funds.whiterun === 42);
+        r.notices.whiterun[0].pay === 12 && r.funds.whiterun === 12);
   }
 
   // S8: no gold, no notice. Nothing is posted on credit.

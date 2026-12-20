@@ -1268,8 +1268,8 @@
       var roles = g.__thornswoodCommandRoles;
       try {
         var pid = Number(mp.get(id, 'profileId')) || 0;
-        payload.staffSelf = !!(pid && roles && roles.playtester(pid));
-        payload.staffOther = !!(pid && roles && roles.admin(pid));
+        payload.staffSelf = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','playtester'):!!(pid && roles && roles.playtester(pid));
+        payload.staffOther = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','admin'):!!(pid && roles && roles.admin(pid));
       } catch (e) { payload.staffSelf = false; payload.staffOther = false; }
       try { mp.set(id, PANEL_PROPERTY, payload); } catch (e) {
         log('durability: could not send the repair panel to', Number(id).toString(16) + ':', e);

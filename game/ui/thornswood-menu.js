@@ -46,15 +46,26 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null,relayIntent=null;
+  var announcementShown='',announcementLayer=null,announcementHide=0;
+  var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
   var status = '', statusKind = '';
   var recordFilters = {days:7,action:'',staff:'',person:''};
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
+  var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
+  var baseScope = '*', baseDraftRevision = null, basePendingRevision = null, basePendingAt = 0;
+  var feeHold = '', feePending=null;
+  var craftingKind = 'Mining';
+  var tradeFilters = {q:'',flagged:false,days:1,kind:''}, tradeDetails = -1, tradeRequested = 0;
+  var treeRuleGroup = 'Skills';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
   var character = null, currentEmbedded = null, selectedGroup = 'You', selectedSection = '', groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, leaveChoice = null;
   var look = {theme:0,text:13,opacity:100,corners:8,width:1180};
+  var portraitWanted = 0, portraitLive = false, portraitAngle = Math.PI;
+  var portraitDrag = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
@@ -152,6 +163,18 @@
     '#' + ID + ' .tsbtn{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
     '  color:#e9d19b;padding:6px 12px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .tsinput{box-sizing:border-box;width:min(65%,580px);padding:8px;border:1px solid var(--menu-edge,#8e7952);background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4);font:14px Segoe UI,sans-serif;border-radius:4px}',
+    '#' + ID + ' textarea.tsinput{min-height:80px;resize:vertical}',
+    '#' + ID + ' .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:18px;align-items:start}',
+    '#' + ID + ' .role-grid{width:100%;font-size:13px;border-collapse:collapse}',
+    '#' + ID + ' .role-grid th{text-align:left;font-size:12px;letter-spacing:.03em}',
+    '#' + ID + ' .role-grid td{text-align:center;font-size:13px}',
+    '#' + ID + ' .role-cell{min-width:42px;font:inherit;color:var(--menu-muted,#b5a48b);border:1px solid var(--menu-edge,#5b4c34);background:transparent;padding:4px 7px;cursor:pointer}',
+    '#' + ID + ' .role-cell.allowed{color:var(--menu-acc,#d9b25f);background:rgba(199,170,109,.10)}',
+    '#' + ID + ' .role-cell.changed{border-color:var(--menu-acc,#d9b25f)}',
+    '#' + ID + ' .role-always{color:#a7ce98;font-size:12px}',
+    '#' + ID + ' .role-ranks td{font-size:13px}',
+    '@media(max-width:850px){#' + ID + ' .role-layout{grid-template-columns:minmax(0,1fr)}}',
     '#' + ID + '.grouped>.panel{width:var(--menu-width,1180px);max-height:860px;padding:0 24px;box-sizing:border-box;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b));font:var(--menu-text-size,13px) "Segoe UI",Tahoma,Arial,sans-serif;color:var(--menu-text,#e4d8bd);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}',
     '#' + ID + '.grouped>.panel>h2,#' + ID + '.grouped>.panel>.foot{grid-column:1}',
     '#' + ID + '.grouped>.panel>h2{grid-row:1;display:flex;align-items:center;gap:14px;padding:0;height:58px;border:0;font:19px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}',
@@ -185,6 +208,8 @@
     '#' + ID + '.grouped>.panel>.nav{gap:20px;padding:12px 2px 0}',
     '#' + ID + '.grouped>.panel>.nav>button{padding:0 0 9px;color:#a99c80;font:13px "Segoe UI",sans-serif}',
     '#' + ID + '.grouped>.panel>.nav>button.on{background:none;color:#d9b25f;border-bottom:2px solid #d9b25f}',
+    '#' + ID + ' .rule-subnav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}',
+    '#' + ID + ' .rule-subnav button.on{border-color:var(--menu-acc,#d9b25f);color:var(--menu-bright,#fbf0d4);background:rgba(198,170,109,.14)}',
     '#' + ID + '.grouped>.panel>.body{padding:16px 0 18px}',
     '#' + ID + '.grouped>.panel>.foot{padding:12px 0}',
     '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
@@ -204,7 +229,7 @@
     '#' + ID + ' #ts-party.esc-embedded>.panel>.body{padding:16px 0;gap:10px;font:13px "Segoe UI",sans-serif}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row{gap:10px;padding:4px 10px;min-height:34px;border-width:0 0 1px;background:none}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .dot{width:8px;height:8px;border-radius:50%}',
-    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:11px;color:#a99c80}',
+    '#' + ID + ' #ts-party.esc-embedded>.panel .row .nm small{font-size:12px;color:#a99c80}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools{gap:5px}',
     '#' + ID + ' #ts-party.esc-embedded>.panel .row .tools button{padding:4px 10px;min-height:26px}',
     '#' + ID + ' #ts-skills.esc-embedded>.panel>.body{font:13px "Segoe UI",sans-serif;padding:16px 0}',
@@ -225,7 +250,21 @@
     '#' + ID + '.grouped .esc-embedded .panel h3,#' + ID + '.grouped .esc-embedded .colhead,#' + ID + '.grouped .esc-embedded .group{color:var(--menu-acc,#d9b25f)}',
     '#' + ID + '.grouped .tab-search input,#' + ID + '.grouped .tab-search-results{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
     '#' + ID + '.grouped .esc-embedded input,#' + ID + '.grouped .esc-embedded textarea,#' + ID + '.grouped .esc-embedded select{background:var(--menu-field,#0c0a08);color:var(--menu-bright,#fbf0d4)}',
-    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}'
+    '#' + ID + ' .embedded-body{padding:0!important;overflow:hidden!important}',
+    '#' + ID + '.portrait-live{background:rgba(0,0,0,.16)}',
+    '#' + ID + '.portrait-live>.panel{background:transparent;box-shadow:none}',
+    '#' + ID + '.portrait-live>.panel>h2,#' + ID + '.portrait-live>.panel>.nav,#' + ID + '.portrait-live>.panel>.group-nav,#' + ID + '.portrait-live>.panel>.section-nav,#' + ID + '.portrait-live>.panel>.foot{background:var(--menu-bg1,#1b1712)}',
+    '#' + ID + ' .identity-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;height:100%;min-height:0}',
+    '#' + ID + ' .identity-picture{display:none;min-height:240px;cursor:grab;border:1px solid var(--menu-edge,#906839);border-radius:var(--menu-round,12px);touch-action:none;user-select:none}',
+    '#' + ID + ' .identity-picture:active{cursor:grabbing}',
+    '#' + ID + ' .identity-picture:focus-visible{outline:2px solid var(--menu-acc,#d9b25f)}',
+    '#' + ID + '.portrait-live .identity-layout{grid-template-columns:minmax(0,40%) minmax(0,1fr)}',
+    '#' + ID + '.portrait-live .identity-picture{display:block}',
+    '#' + ID + ' .identity-facts{overflow:auto;min-height:0;padding:14px;border-radius:var(--menu-round,12px);background:linear-gradient(180deg,var(--menu-bg1,#1b1712),var(--menu-bg2,#100e0b))}',
+    '#' + ID + ' .identity-facts>.name{color:var(--menu-bright,#fbf0d4);font:26px Georgia,serif}',
+    '#' + ID + ' .identity-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}',
+    '#' + ID + ' .identity-tiles .card{min-height:55px;overflow-wrap:anywhere}',
+    '@media(max-width:790px){#' + ID + ' .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}'
   ].join('\n');
 
   // Theme rules for the three engine-backed panel editors.
@@ -466,16 +505,21 @@
       if (Array.isArray(character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
       if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      add('events','Events','People','People','events','');
+      if(character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
+      if(events&&events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
         add('journal','Journal','People','People','journal','journal');
-        if (character.activeQuests) add('boards','Quests','People','People','quests','');
-        else if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
+        if (character.activeQuests) add('quests','Quests','People','People','quests','');
+        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
         if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
       }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
+      if(character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(character.staffWorldRules===undefined?character.staffWorld:character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       if (character.contracts && Array.isArray(character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
@@ -493,12 +537,12 @@
         [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
-          if (o[r[0]] || r[0] === 'door') out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
+          if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='server-health'?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':(t.key==='staff-record'||t.key==='staff-reports'||t.key==='staff-trade-log')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -531,11 +575,338 @@
 
   // ------------------------------------------------------------ settings --
   function fmt(n) { n = Number(n); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; }
+  function playerBaseView() {
+    var page = view && view.playerBase;
+    if (!page) return;
+    if (view.said) elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if (page.error) elBody.appendChild(el('div','said no',page.error));
+    var mine = typed['player-base'] || (typed['player-base'] = {});
+    if (basePendingRevision !== null && page.revision > basePendingRevision && view.ok !== false) {
+      typed['player-base'] = mine = {};
+      baseDraftRevision = basePendingRevision = null;
+    } else if (view.ok === false || basePendingAt && Date.now() - basePendingAt > 15000) basePendingRevision = null;
+    if (!Object.keys(mine).length) baseDraftRevision = null;
+    var stale = baseDraftRevision !== null && baseDraftRevision !== page.revision;
+    var selected = page.races.find(r => r.desc === baseScope);
+    if (baseScope !== '*' && !selected) baseScope = '*';
+    var layout = el('div','role-layout'), editor = el('div'), summary = el('div');
+    var controls = el('div','row');
+    var scope = el('select'); scope.setAttribute('aria-label','Player base scope');
+    [['*','All races']].concat(page.races.map(r => [r.desc,r.name])).forEach(function (pair) {
+      var option=el('option','',pair[1]);option.value=pair[0];scope.appendChild(option);
+    });
+    scope.value=baseScope;scope.onchange=function(){baseScope=scope.value;draw(true);};
+    controls.appendChild(scope);
+    var statusEl=el('span','dim');
+    var refresh=el('button','tsbtn','Refresh'), undo=el('button','tsbtn','Undo'), reset=el('button','tsbtn','Reset'), save=el('button','tsbtn primary','Save');
+    refresh.onclick=function(){basePendingRevision=null;net('/menustaff view');};
+    undo.onclick=function(){typed['player-base']={};baseDraftRevision=basePendingRevision=null;draw(true);};
+    var stored=baseScope==='*'?page.global:selected.overrides;
+    function update(){
+      var count=Object.keys(mine).length;
+      statusEl.textContent=stale?'Settings changed. Undo to reload.':count?count+' unsaved':'Saved';
+      save.disabled=!count||stale||!!page.error||basePendingRevision!==null;
+      undo.disabled=!count||basePendingRevision!==null;
+      reset.disabled=stale||!!page.error||basePendingRevision!==null;
+    }
+    function change(field, value) {
+      if(baseDraftRevision===null)baseDraftRevision=page.revision;
+      var id=JSON.stringify([baseScope,field]), prior=own(stored,field)?stored[field]:null;
+      if(prior===value)delete mine[id];else mine[id]=value;
+      if(!Object.keys(mine).length)baseDraftRevision=null;
+      update();
+    }
+    reset.onclick=function(){page.fields.forEach(f=>change(f.key,null));draw(true);};
+    save.onclick=function(){
+      var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
+      if(edits.some(function(edit){var f=page.fields.find(x=>x.key===edit[1]);return !f||edit[2]!==null&&(!Number.isFinite(edit[2])||edit[2]<f.min||edit[2]>f.max);})) {
+        status='Check the base values before saving.';statusKind='no';drawFoot();return;
+      }
+      var line='/menustaff playerbase '+baseDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
+      if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
+      if(net(line)){basePendingRevision=baseDraftRevision;basePendingAt=Date.now();draw(true);}
+      else {status='Could not send the settings.';statusKind='no';drawFoot();}
+    };
+    [statusEl,refresh,undo,reset,save].forEach(b=>controls.appendChild(b));editor.appendChild(controls);
+    var table=el('table'), header=el('tr');['Value','Today','Set it to'].forEach(t=>header.appendChild(el('th','',t)));table.appendChild(header);
+    page.fields.forEach(function(field){
+      var row=el('tr'), id=JSON.stringify([baseScope,field.key]);
+      var raw=own(mine,id)?mine[id]:(own(stored,field.key)?stored[field.key]:null);
+      row.appendChild(el('td','',field.label));
+      row.appendChild(el('td','dim',baseScope==='*'?(own(page.global,field.key)?fmt(page.global[field.key]):'Race default'):(selected.value[field.key]===null?'Game default':fmt(selected.value[field.key]))));
+      var cell=el('td'), input=el('input');input.type='number';input.step='any';input.min=String(field.min);input.max=String(field.max);
+      input.setAttribute('aria-label',field.label);input.placeholder='Default';input.value=raw===null?'':String(raw);
+      input.disabled=stale||!!page.error||basePendingRevision!==null;
+      input.oninput=function(){change(field.key,input.validity&&input.validity.badInput?'invalid':input.value===''?null:Number(input.value));};
+      cell.appendChild(input);row.appendChild(cell);table.appendChild(row);
+    });
+    [['carryWeight','Carry weight'],['speedMult','Move speed']].filter(r=>!page.fields.some(f=>f.key===r[0])).forEach(function(r){var row=el('tr');row.appendChild(el('td','',r[1]));row.appendChild(el('td','dim','Game default'));row.appendChild(el('td','dim','Engine work'));table.appendChild(row);});
+    editor.appendChild(table);update();layout.appendChild(editor);
+    if(selected&&baseScope!=='*'){
+      var original=el('table'), h=el('tr');h.appendChild(el('th','','Race defaults'));h.appendChild(el('th','','Value'));original.appendChild(h);
+      page.fields.forEach(function(f){var row=el('tr');row.appendChild(el('td','',f.label));row.appendChild(el('td','',(selected.original[f.key]===null?'Game default':fmt(selected.original[f.key]))));original.appendChild(row);});summary.appendChild(original);
+    }
+    layout.appendChild(summary);elBody.appendChild(layout);
+  }
+
+  var restartMinutes='10', restartReason='';
+  function restartView() {
+    var page=view&&view.restart;if(!page)return;
+    var card=el('div','card');card.appendChild(el('div','name','Dev restart'));
+    if(view.said)card.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.receipt){officeRow(card,'Status',String(page.receipt.state||''),[]);card.appendChild(el('div','desc',String(page.receipt.message||'')));}
+    if(!page.ready)card.appendChild(el('div','said no','Box unavailable'));
+    var minutes=el('input'),reason=el('input');minutes.type='number';minutes.min='1';minutes.max='30';minutes.value=restartMinutes;minutes.setAttribute('aria-label','Restart minutes');minutes.oninput=function(){restartMinutes=minutes.value;};
+    reason.value=restartReason;reason.maxLength=100;reason.setAttribute('aria-label','Restart reason');reason.oninput=function(){restartReason=reason.value;};
+    var active=page.receipt&&['queued','countdown','restarting'].indexOf(page.receipt.state)>=0;
+    var count=el('button','tsbtn primary','Count down');count.disabled=!page.ready||!!active;
+    count.onclick=function(){var n=Number(restartMinutes),why=restartReason.trim();if(!Number.isInteger(n)||n<1||n>30||!why){status='Enter minutes and a reason.';drawFoot();return;}confirmChoice('Restart Dev in '+n+' minutes?', 'The box will verify and announce the restart.',function(){net('/menustaff restartdev '+n*60+' '+encodeURIComponent(why));restartReason='';});};
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/menustaff view');};
+    officeRow(card,'Minutes','',[minutes]);officeRow(card,'Reason','',[reason]);officeRow(card,'','',[refresh,count]);elBody.appendChild(card);
+  }
+  function rolesView() {
+    var page=view&&view.roles;
+    if(!page)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed.roles||(typed.roles={});
+    if(rolePendingRevision!==null&&page.revision>rolePendingRevision&&view.ok!==false){
+      typed.roles=mine={};rolePendingRevision=roleDraftRevision=null;
+    }else if(view.ok===false||rolePendingAt&&Date.now()-rolePendingAt>15000){rolePendingRevision=null;}
+    var stale=roleDraftRevision!==null&&roleDraftRevision!==page.revision;
+    var row=el('div','row'), count=Object.keys(mine).length;
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo');
+    var reset=el('button','tsbtn','Reset to defaults'), refresh=el('button','tsbtn','Refresh');
+    save.disabled=!count||stale||!!page.error||rolePendingRevision!==null;
+    undo.disabled=!count||rolePendingRevision!==null;
+    reset.disabled=!!page.error||rolePendingRevision!==null;
+    refresh.onclick=function(){rolePendingRevision=null;net('/menustaff view');};
+    function change(role,key,value){
+      if(roleDraftRevision===null)roleDraftRevision=page.revision;
+      var id=JSON.stringify([role,key]);
+      var previous=own(page.overrides[role],key)?page.overrides[role][key]:null;
+      if(previous===value)delete mine[id];else mine[id]=value;
+      if(!Object.keys(mine).length)roleDraftRevision=null;
+    }
+    undo.onclick=function(){typed.roles={};roleDraftRevision=rolePendingRevision=null;draw(true);};
+    reset.onclick=function(){
+      page.roles.filter(function(r){return !r.council;}).forEach(function(r){
+        page.fields.forEach(function(f){change(r.name,f.key,null);});
+      });
+      draw(true);
+    };
+    save.onclick=function(){
+      var edits=Object.keys(mine).map(function(id){return JSON.parse(id).concat([mine[id]]);});
+      var line='/menustaff roles '+roleDraftRevision+' '+encodeURIComponent(JSON.stringify(edits));
+      if(line.length>8000){status='Save fewer changes at a time.';statusKind='no';drawFoot();return;}
+      if(net(line)){rolePendingRevision=roleDraftRevision;rolePendingAt=Date.now();draw(true);}
+      else {status='Could not send permissions. Try again.';statusKind='no';drawFoot();}
+    };
+    row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
+    row.appendChild(undo);row.appendChild(refresh);row.appendChild(save);row.appendChild(reset);
+    if(page.canCopy){
+      var waiting=page.copy&&page.copy.state==='waiting';
+      var copy=el('button','tsbtn',waiting?'Check copy':'Copy to Main');
+      copy.disabled=!!count||stale||!!page.error||rolePendingRevision!==null;
+      copy.onclick=function(){
+        if(waiting){net('/menustaff rolecopy status');return;}
+        confirmChoice('Copy to Main','Copy the saved Dev role permissions to Main? This changes Main staff access.',function(){net('/menustaff rolecopy '+page.revision);});
+      };
+      row.appendChild(copy);
+    }
+
+    elBody.appendChild(row);
+    var layout=el('div','role-layout'), box=el('div');box.style.overflowX='auto';
+    var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
+    var header=el('tr');header.appendChild(el('th','','Permission'));
+    page.roles.forEach(function(r){header.appendChild(el('th','',r.name));});table.appendChild(header);
+    page.fields.forEach(function(f){
+      var tr=el('tr');tr.appendChild(el('th','',f.label));
+      page.roles.forEach(function(r){
+        var td=el('td'), id=JSON.stringify([r.name,f.key]);
+        if(r.council){td.appendChild(el('span','role-always','always'));tr.appendChild(td);return;}
+        var stored=own(page.overrides[r.name],f.key)?page.overrides[r.name][f.key]:null;
+        var v=own(mine,id)?mine[id]:stored;
+        var allowed=v===null?page.defaults[r.name][f.key]:v;
+        var button=el('button','role-cell'+(allowed?' allowed':'')+(own(mine,id)?' changed':''),allowed?'yes':'no');
+        button.setAttribute('aria-label',r.name+' — '+f.label);
+        button.setAttribute('aria-pressed',String(allowed));
+        button.title=(v===null?'Default: ':'Override: ')+(allowed?'allowed':'denied');
+        button.disabled=stale||!!page.error||rolePendingRevision!==null;
+        button.onclick=function(){change(r.name,f.key,!allowed);draw(true);};
+        td.appendChild(button);tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    box.appendChild(table);layout.appendChild(box);
+    var ranks=el('div'), ranking=el('table','role-ranks');
+    ranks.appendChild(el('div','name','Discord roles to ranks'));
+    var head=el('tr');head.appendChild(el('th','','Discord role'));head.appendChild(el('th','','Rank'));ranking.appendChild(head);
+    page.roles.forEach(function(role){
+      var line=el('tr');line.appendChild(el('td','',role.name));line.appendChild(el('td','',role.council?'Council':cap(role.tier)));ranking.appendChild(line);
+    });
+    ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
+  }
+  var combatDraftRevision = null;
+  function combatRulesView() {
+    var page=view&&view.combatRules;
+    if(!page)return;
+    var subnav=ruleSubnav('combat-rules');if(subnav)elBody.appendChild(subnav);
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.error)elBody.appendChild(el('div','said no',page.error));
+    var mine=typed['combat-rules']||(typed['combat-rules']={});
+    var stale=combatDraftRevision!==null&&combatDraftRevision!==page.revision;
+    var table=el('table'), head=el('tr');['Whole server','Percent','Default'].forEach(function(t){head.appendChild(el('th','',t));});table.appendChild(head);
+    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');
+    var dirty=el('span','dim','');
+    function changed(){var count=Object.keys(mine).length;dirty.textContent=stale?'Settings changed. Undo to reload.':count?count+' unsaved':'Saved';save.disabled=!count||stale||!!page.error;}
+    page.fields.forEach(function(f){
+      var row=el('tr');row.appendChild(el('td','',f.label));var cell=el('td'),input=el('input');
+      input.type='number';input.min='0';input.max='1000';input.step='0.1';input.value=own(mine,f.key)?mine[f.key]:String(f.value);
+      input.setAttribute('aria-label',f.label+', percent');input.disabled=stale||!!page.error;
+      input.oninput=function(){if(combatDraftRevision===null)combatDraftRevision=page.revision;if(input.value===String(f.value))delete mine[f.key];else mine[f.key]=input.value;if(!Object.keys(mine).length)combatDraftRevision=null;changed();};
+      cell.appendChild(input);row.appendChild(cell);row.appendChild(el('td','dim',String(f.def)));table.appendChild(row);
+    });
+    elBody.appendChild(table);
+    undo.onclick=function(){typed['combat-rules']={};combatDraftRevision=null;draw(true);};
+    reset.disabled=stale||!!page.error;
+    reset.onclick=function(){combatDraftRevision=page.revision;page.fields.forEach(function(f){if(f.value!==f.def)mine[f.key]=String(f.def);else delete mine[f.key];});draw(true);};
+    save.onclick=function(){
+      var edits={};for(var k of Object.keys(mine)){var n=Number(mine[k]);if(!String(mine[k]).trim()||!Number.isFinite(n)||n<0||n>1000){status='Enter a percentage between 0 and 1000.';drawFoot();return;}edits[k]=n;}
+      if(net('/menustaff combatrules '+combatDraftRevision+' '+encodeURIComponent(JSON.stringify(edits)))){typed['combat-rules']={};combatDraftRevision=null;draw(true);}
+    };
+    var row=el('div','row');[dirty,undo,reset,save].forEach(function(b){row.appendChild(b);});elBody.appendChild(row);changed();
+  }
+  function feeRulesView(){
+    var data=view&&view.feeRules;if(!data)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(feePending&&view.at>feePending.at&&view.said){if(view.ok!==false&&view.said==='Saved.'&&typed['fee-rules'])delete typed['fee-rules'][feePending.id];feePending=null;}
+    var feesDraft=typed['fee-rules']||(typed['fee-rules']={});
+    var actions=el('div','row'),undo=el('button','tsbtn','Undo'),refresh=el('button','tsbtn','Refresh');
+    undo.onclick=function(){typed['fee-rules']={};feePending=null;draw(true);};refresh.onclick=function(){net('/menustaff view');};
+    actions.appendChild(el('span','dim',Object.keys(feesDraft).length?Object.keys(feesDraft).length+' unsaved':'Saved'));actions.appendChild(undo);actions.appendChild(refresh);elBody.appendChild(actions);
+    var fares=el('table'),heads=el('tr');['Fare','Gold','Deleted %','Leaving court %','Receiving court %',''].forEach(t=>heads.appendChild(el('th','',t)));fares.appendChild(heads);
+    var names={within:'Carriage, same hold',between:'Carriage, another hold',ferry:'Ferry',crossing:'Solstheim crossing'};
+    function number(row,value,label,min,max,onChange){var td=el('td'),input=el('input');input.type='number';input.step='1';input.min=String(min);input.max=String(max);input.value=String(value);input.setAttribute('aria-label',label);input.oninput=onChange;td.appendChild(input);row.appendChild(td);return input;}
+    function sendFee(change,id){if(feePending)return;if(net('/menustaff fees '+encodeURIComponent(JSON.stringify(change)))){feePending={id:id,at:view.at};}else{status='Could not send the change.';statusKind='no';drawFoot();}}
+    (data.fares||[]).forEach(function(r){
+      var tr=el('tr');tr.appendChild(el('td','',names[r.key]||r.key));
+      var expected=[r.amount].concat(r.shares),id=JSON.stringify(['fare',r.key]),draft=typed['fee-rules']||(typed['fee-rules']={});
+      if(view.ok!==false&&draft[id]&&JSON.stringify(draft[id].expected)!==JSON.stringify(expected))delete draft[id];
+      var saved=draft[id]?draft[id].values:expected, inputs=[];
+      function changed(){draft[id]={expected:expected,values:inputs.map(b=>b.value)};}
+      inputs.push(number(tr,saved[0],r.key+' gold',1,1000000,changed));
+      ['deleted','leaving','receiving'].forEach((k,i)=>inputs.push(number(tr,saved[i+1],r.key+' '+k,0,100,changed)));
+      var td=el('td'),save=el('button','tsbtn','Save');save.onclick=function(){var values=inputs.map(b=>b.value.trim()===''?NaN:Number(b.value));if(values.some(v=>!Number.isSafeInteger(v))||values[0]<1||values[0]>1000000||values.slice(1).some(v=>v<0||v>100)||values.slice(1).reduce((a,b)=>a+b,0)!==100){status='Check the fare and shares total 100%.';statusKind='no';drawFoot();return;}sendFee(['fare',r.key,expected,values[0],values.slice(1)],id);};td.appendChild(save);tr.appendChild(td);fares.appendChild(tr);
+    });
+    elBody.appendChild(el('h3','','Rides'));elBody.appendChild(fares);
+    var boards=data.boards||[];if(!boards.length)return;
+    if(!boards.some(h=>h.hold===feeHold))feeHold=boards[0].hold;
+    var selector=el('select');selector.setAttribute('aria-label','Board hold');boards.forEach(h=>{var option=el('option','',h.name);option.value=h.hold;selector.appendChild(option);});selector.value=feeHold;selector.onchange=function(){feeHold=selector.value;draw(true);};
+    elBody.appendChild(el('h3','','Notice board'));elBody.appendChild(selector);
+    var table=el('table'),head=el('tr');['Fee','Gold','Deleted %','Court %',''].forEach(t=>head.appendChild(el('th','',t)));table.appendChild(head);
+    var hold=boards.find(h=>h.hold===feeHold);hold.rows.forEach(function(row){
+      var tr=el('tr');tr.appendChild(el('td','',cap(row.kind)));var draft=typed['fee-rules']||(typed['fee-rules']={}),id=JSON.stringify(['board',hold.hold,row.kind]),expected=[row.amount,row.deleted];
+      if(view.ok!==false&&draft[id]&&JSON.stringify(draft[id].expected)!==JSON.stringify(expected))delete draft[id];
+      var values=draft[id]?draft[id].values:expected;
+      var gold,deleted,court=el('td','',String(100-Number(values[1])));
+      function update(){draft[id]={expected:expected,values:[gold.value,deleted.value]};court.textContent=String(100-Number(deleted.value));}
+      gold=number(tr,values[0],row.kind+' fee',0,1000000,update);deleted=number(tr,values[1],row.kind+' deleted share',0,100,update);tr.appendChild(court);
+      var cell=el('td'),save=el('button','tsbtn','Save');save.onclick=function(){var n=gold.value.trim()===''?NaN:Number(gold.value),d=deleted.value.trim()===''?NaN:Number(deleted.value);if(!Number.isSafeInteger(n)||n<0||n>1000000||!Number.isInteger(d)||d<0||d>100){status='Check the fee and percentages.';statusKind='no';drawFoot();return;}sendFee(['board',hold.hold,row.kind,row.amount,row.deleted,n,d],id);};cell.appendChild(save);tr.appendChild(cell);table.appendChild(tr);
+    });elBody.appendChild(table);
+  }
+  function ruleFamily(key) {
+    if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
+    if (['equipment', 'spellDamage', 'combat-rules'].indexOf(key) >= 0) return 'Combat';
+    return '';
+  }
+  function ruleSubnav(key) {
+    var family = ruleFamily(key);
+    if (!family || !character || character.creating) return null;
+    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells'],['combat-rules','Whole server']];
+    if (family === 'Crafting' && tabOf('craftwork')) {
+      var fields = view && view.pages && view.pages.craftwork && view.pages.craftwork.fields || [];
+      ['Mining','Hunting','Farming','Woodcutting','Cooking'].forEach(function (kind) {
+        if (fields.some(function (f) { return f.group === kind; })) labels.push(['craftwork',kind]);
+      });
+    }
+    if (key === 'craftwork' && !labels.some(function (p) { return p[0] === key && p[1] === craftingKind; })) {
+      var first = labels.find(function (p) { return p[0] === key; });
+      if (first) craftingKind = first[1];
+    }
+    var row = el('div', 'rule-subnav');
+    row.setAttribute('role','tablist');
+    row.setAttribute('aria-label',family + ' settings');
+    labels.forEach(function (pair) {
+      if (!tabOf(pair[0])) return;
+      var selected = key === pair[0] && (key !== 'craftwork' || craftingKind === pair[1]);
+      var button = navButton(row,pair[1],selected,'data-rule-page',function () {
+        if (pair[0] === 'craftwork') {
+          craftingKind = pair[1];
+          if (key === 'craftwork') { draw(true); return; }
+        }
+        choose(pair[0]);
+      });
+      button.classList.add('tsbtn');
+    });
+    return row;
+  }
+  function requestTradeLog() {
+    var now=Date.now();
+    if(now-tradeRequested<1000){status='Wait a second before searching again.';statusKind='no';drawFoot();return;}
+    if(net('/menustaff tradelog '+encodeURIComponent(JSON.stringify(tradeFilters)))){tradeRequested=now;tradeDetails=-1; if(view)view.tradeLog=null;}
+    else {status='Could not request the trade log.';statusKind='no';drawFoot();}
+  }
+  function tradeLogView() {
+    var data=view&&view.tradeLog, form=el('div','row');
+    if(data&&(!character||!character.identity||Number(data.profile)!==Number(character.identity.profile)))data=null;
+    var q=el('input');q.type='search';q.placeholder='Name, item or number';q.maxLength=64;q.value=tradeFilters.q;
+    q.setAttribute('aria-label','Search trade log');q.oninput=function(){tradeFilters.q=q.value;};
+    var period=el('select'),kind=el('select'),flag=el('input');period.setAttribute('aria-label','Trade log period');kind.setAttribute('aria-label','Trade log category');flag.type='checkbox';flag.checked=tradeFilters.flagged;
+    [[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].forEach(function(p){var o=el('option','',p[1]);o.value=p[0];period.appendChild(o);});
+    [['','Everything'],['trade','Player trades'],['sale','Company sales'],['take','Taken or picked up'],['drop','Dropped'],['put','Stored'],['takeback','Taken back']].forEach(function(p){var o=el('option','',p[1]);o.value=p[0];kind.appendChild(o);});
+    period.value=String(tradeFilters.days);kind.value=tradeFilters.kind;
+    period.onchange=function(){tradeFilters.days=Number(period.value);};kind.onchange=function(){tradeFilters.kind=kind.value;};flag.onchange=function(){tradeFilters.flagged=flag.checked;};
+    var flagged=el('label','','Flagged only ');flagged.appendChild(flag);
+    var search=el('button','tsbtn primary','Search');search.onclick=function(){requestTradeLog();draw(true);};
+    q.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();search.click();}};
+    [kind,period,q,flagged,search].forEach(b=>form.appendChild(b));elBody.appendChild(form);
+    if(!data||JSON.stringify(data.query)!==JSON.stringify(tradeFilters)){elBody.appendChild(el('p','dim',tradeRequested&&Date.now()-tradeRequested<8000?'Loading…':'Search for transactions.'));return;}
+    if(data.error){elBody.appendChild(el('p','said no',data.error));return;}
+    var rows=data.rows||[],table=el('table'),head=el('tr');
+    ['When','From','To','What','Gold','Where'].forEach(x=>head.appendChild(el('th','',x)));table.appendChild(head);
+    function who(p,fallback){return p?(p.name||'Character')+' #'+p.pid:(fallback||'—');}
+    function items(list){return (list||[]).map(t=>String(t.c)+' '+String(t.n||t.desc)).join(', ');}
+    rows.forEach(function(row,index){
+      var tr=el('tr'),when=el('td','dim',new Date(row.at).toLocaleString());
+      var detail=el('button','tsbtn',row.flagged?'Flagged · Details':'Details');detail.onclick=function(){tradeDetails=tradeDetails===index?-1:index;draw(true);};when.appendChild(detail);tr.appendChild(when);
+      tr.appendChild(el('td','',who(row.from,row.source)));tr.appendChild(el('td','',who(row.to,row.source)));
+      var what=items(row.things), reverse=items(row.backThings);tr.appendChild(el('td','',what||cap(row.kind)));
+      tr.appendChild(el('td','',String(row.gold||0)));tr.appendChild(el('td','dim',String(row.where||'')));table.appendChild(tr);
+      if(tradeDetails===index){
+        var d=el('tr'),cell=el('td');cell.colSpan=6;
+        cell.appendChild(el('div','name',cap(row.kind)+(row.flagged?' · Flagged':'')));
+        if(row.source)cell.appendChild(el('div','dim',row.source));
+        if(reverse||row.backGold)cell.appendChild(el('div','','Return: '+[reverse,row.backGold?row.backGold+' gold':''].filter(Boolean).join(' · ')));
+        if(row.from&&row.from.account)cell.appendChild(el('div','dim','From account '+row.from.account));
+        if(row.to&&row.to.account)cell.appendChild(el('div','dim','To account '+row.to.account));
+        d.appendChild(cell);table.appendChild(d);
+      }
+    });
+    elBody.appendChild(table);
+    if(!rows.length)elBody.appendChild(el('p','dim','No matching transactions.'));
+    if(data.more)elBody.appendChild(el('p','dim','More results available. Narrow your search.'));
+  }
+
   function drawSettings(key) {
     var page = view && view.pages && view.pages[key];
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
     if (view && view.error) elBody.appendChild(el('div', 'said no', String(view.error)));
-    if (!page) { elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return; }
+    if (!page) {
+      var availableRules = ruleSubnav(key);
+      if (availableRules) elBody.appendChild(availableRules);
+      elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return;
+    }
     if (!character || character.creating) elBody.appendChild(el('p', 'lead', String(page.lead || '')));
     if ((!character || character.creating) && view.changed && view.changed.at) {
       elBody.appendChild(el('p', 'lead', 'Last saved ' + String(view.changed.at).replace('T', ' ').slice(0, 16) + ' UTC' +
@@ -545,17 +916,30 @@
     var resetAll = false;
     var boxes = [];
     var table = el('table');
+    var splitTreeRules=key==='treeRules'&&character&&!character.creating;
+    if(splitTreeRules){
+      var chips=el('div','row');chips.setAttribute('role','tablist');chips.setAttribute('aria-label','Skill tree settings');
+      ['Skills','Unlocks','Points and changes'].forEach(function(name){
+        var button=navButton(chips,name,treeRuleGroup===name,'data-tree-rule-page',function(){treeRuleGroup=name;draw(true);});button.classList.add('tsbtn');
+      });elBody.appendChild(chips);
+    }
     var group = null;
+    var subnav = ruleSubnav(key);
+    if (subnav) elBody.appendChild(subnav);
     (Array.isArray(page.fields) ? page.fields : []).forEach(function (f) {
       if (f.group !== group) {
         group = f.group;
         var hr = el('tr');
+        if (subnav && key === 'craftwork' && group !== craftingKind) hr.style.display = 'none';
+        if(splitTreeRules&&group!==treeRuleGroup)hr.style.display='none';
         hr.appendChild(el('th', '', String(group || '')));
         hr.appendChild(el('th', '', 'Value'));
         hr.appendChild(el('th', '', 'Its own'));
         table.appendChild(hr);
       }
       var tr = el('tr');
+      if (subnav && key === 'craftwork' && f.group !== craftingKind) tr.style.display = 'none';
+      if(splitTreeRules&&f.group!==treeRuleGroup)tr.style.display='none';
       tr.setAttribute('data-row-key', f.key);
       var name=el('td','',String(f.label));
       if(character&&!character.creating&&f.live)name.appendChild(el('span','tag','Live'));
@@ -590,7 +974,21 @@
         var why = (!raw || !isFinite(n)) ? String(f.label) + ' needs a number.'
           : (n < f.min || n > f.max) ? String(f.label) + ' is from ' + f.min + ' to ' + f.max + '.'
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
-        if (why) { status = why + ' Nothing was sent.'; statusKind = 'no'; drawFoot(); boxes[i].box.focus(); return; }
+        if (why) {
+          status = why + ' Nothing was sent.'; statusKind = 'no';
+          if (key === 'craftwork' && subnav && f.group !== craftingKind) {
+            craftingKind = f.group;
+            draw(true);
+            var invalidRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
+            if (invalidRow) invalidRow.focus();
+          } else if (splitTreeRules && f.group !== treeRuleGroup) {
+            treeRuleGroup = f.group;
+            draw(true);
+            var treeRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
+            if (treeRow) treeRow.focus();
+          } else { drawFoot(); boxes[i].box.focus(); }
+          return;
+        }
         pairs.push(f.key + '=' + fmt(n));
       }
       var command=resetAll?'/menustaff reset '+key+' '+String(view.session)+' '+String(view.revision):'/menustaff save '+key+' '+String(view.session)+' '+String(view.revision)+' '+pairs.join(' ');
@@ -607,10 +1005,15 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      resetAll=!!(character&&!character.creating);
-      boxes.forEach(function (b) { b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      var singleGroup = !!(subnav && key === 'craftwork');
+      resetAll=!!(character&&!character.creating&&!singleGroup&&!splitTreeRules);
+      boxes.forEach(function (b) {
+        if ((singleGroup && b.f.group !== craftingKind) || (splitTreeRules && b.f.group !== treeRuleGroup)) return;
+        b.box.value = fmt(b.f.def);
+        if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key];
+      });
       updateDirty();
-      status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
+      status = singleGroup ? craftingKind + ' defaults are ready to save.' : splitTreeRules ? treeRuleGroup + ' defaults are ready to save.' : 'Defaults are ready to save.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
@@ -1293,8 +1696,16 @@
     enginePanel = null; openSelect = ''; openSelectRoot = null;
   }
   function mountEngine(key) {
-    if (enginePanel && enginePanel.key === key) { redraw(); return; }
+    if (enginePanel && enginePanel.key === key) {
+      var oldNav = elBody.querySelector('.rule-subnav');
+      var nextNav = ruleSubnav(key);
+      if (oldNav) oldNav.remove();
+      if (nextNav) elBody.insertBefore(nextNav,enginePanel.host);
+      redraw(); return;
+    }
     unmountEngine(); elBody.textContent = '';
+    var subnav = ruleSubnav(key);
+    if (subnav) elBody.appendChild(subnav);
     var host = el('div', 'op-root'); elBody.appendChild(host);
     var inst = key === 'crafting' ? CraftingEditorPanel() : key === 'equipment' ? EquipmentBalancePanel() : SpellDamagePanel();
     enginePanel = {key: key, inst: inst, host: host};
@@ -1640,6 +2051,7 @@
   if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
 
   function officeDown(wrap, d) {
+    if(d.canProgression!==false){
     var card = el('div', 'card');
     card.appendChild(el('div', 'name', 'Who is down'));
     card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
@@ -1682,6 +2094,8 @@
     countDownClocks();
     wrap.appendChild(card);
 
+    }
+    if(d.canRules===false)return;
     var mc = el('div', 'card');
     if (Number.isFinite(d.seconds)) {
       var minSeconds = Number(d.leastSeconds) || 10, maxSeconds = Number(d.mostSeconds) || 1800;
@@ -1764,6 +2178,7 @@
       [officeButton('Pick somebody else', '/craftstaff pick -')]);
     wrap.appendChild(card);
 
+    if(c.canProgression!==false){
     // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
     var ranks = el('div', 'card');
     ranks.appendChild(el('div', 'name', 'Ranks'));
@@ -1829,8 +2244,9 @@
     }
     wrap.appendChild(rc);
 
+    }
     // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
+    if (them.self||c.canItems===false) return;
     var gb = el('div', 'card');
     gb.appendChild(el('div', 'name', 'Give back'));
     gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
@@ -1989,40 +2405,70 @@
     everybody. Everything here is the server's, under officePage.world, and
     the server checks staff again on every line.
   */
+  var warSelection = '';
+  var warDraft = null;
   function officeWorld(w) {
     var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The world'));
+    card.appendChild(el('div', 'name', 'War stages'));
     var st = (w && w.stage) || {};
-    var name = String(st.name || st.id || 'the start');
-    card.appendChild(el('div', 'desc', 'The world is at ' + name + '.' +
-      (st.force ? ' Behind it: ' + String(st.force) + '.' : '') +
-      (Number(st.since) > 0
-        ? ' It got there ' + whenOpens(Number(st.since)) + '.'
-        : ' It has been there from the start.') +
-      (st.text ? ' ' + String(st.text) : '')));
+    var revision = w && w.catalogueRevision;
+    var rows = w && Array.isArray(w.stages) ? w.stages : [];
+    var selected = rows.find(function (row) { return row.id === warSelection; }) || rows.find(function (row) { return row.id === st.id; });
+    card.appendChild(el('div', 'desc', 'Now: ' + String(st.name || st.id || '-') + (st.since ? ' · ' + whenOpens(Number(st.since)) : '')));
+    if (w && w.catalogueError) card.appendChild(el('div', 'desc', w.catalogueError));
+    var controls = el('div', 'row');
+    rows.forEach(function (row) {
+      var pick = el('button', 'tsbtn' + (selected && selected.id === row.id ? ' primary' : ''), row.name + (row.id === st.id ? ' · Now' : ''));
+      pick.onclick = function () { whenLeave(function () { warSelection = row.id; warDraft = null; draw(true); }); };
+      controls.appendChild(pick);
+    });
+    var canEdit = Number.isSafeInteger(revision) && !w.catalogueError;
+    var add = el('button', 'tsbtn', 'Add a stage');
+    add.disabled = !canEdit || !!warDraft;
+    add.onclick = function () { warDraft = { revision:revision, action:'add', id:'', name:'', text:'', force:'' }; draw(true); };
+    controls.appendChild(add); card.appendChild(controls);
+    if (selected) {
+      card.appendChild(el('div', 'name', selected.name));
+      card.appendChild(el('div', 'desc', selected.text || ''));
+      if (selected.force) officeRow(card, 'Force', selected.force, []);
+      var edit = el('button', 'tsbtn', 'Edit'); edit.disabled = !canEdit || !!warDraft;
+      edit.onclick = function () { warDraft = {revision:revision, action:'edit', id:selected.id, name:selected.name, text:selected.text || '', force:selected.force || ''}; draw(true); };
+      var actions = [edit];
+      if (selected.id !== st.id) actions.unshift(officeButton('Propose stage', '/world propose ' + selected.id));
+      var remove = officeButton('Delete', '/world catalogue delete ' + revision + ' ' + selected.id, 'Confirm delete');
+      remove.disabled = !canEdit || !selected.removable || !!warDraft;
+      actions.push(remove); officeRow(card, '', '', actions);
+    }
+    if (warDraft) {
+      var d = warDraft;
+      if (d.revision !== revision) {
+        warDraft = null;
+        card.appendChild(el('div', 'desc', 'Stage list changed. Open the editor again.'));
+      } else {
+        [['id','ID',32],['name','Name',60],['text','Text',300],['force','Force',80]].forEach(function (spec) {
+          var input = el(spec[0] === 'text' ? 'textarea' : 'input', 'tsinput');
+          input.value = d[spec[0]]; input.maxLength = spec[2]; input.disabled = spec[0] === 'id' && d.action === 'edit';
+          input.setAttribute('aria-label',spec[1]); input.oninput = function () { d[spec[0]] = input.value; };
+          officeRow(card,spec[1],'',[input]);
+        });
+        var save = el('button','tsbtn primary','Save');
+        save.onclick = function () {
+          if (!/^[a-z0-9-]{1,32}$/.test(d.id) || !d.name.trim() || !d.text.trim()) { status = 'Enter an ID, name and text.'; drawFoot(); return; }
+          officeSay('/world catalogue ' + d.action + ' ' + d.revision + ' ' + d.id + ' ' + encodeURIComponent(JSON.stringify({name:d.name,text:d.text,force:d.force})));
+          warSelection = d.id; warDraft = null;
+        };
+        var cancel = el('button','tsbtn','Cancel'); cancel.onclick = function () { warDraft = null; draw(true); };
+        officeRow(card,'','',[save,cancel]);
+      }
+    }
     var p = w && w.pending;
     if (p) {
       var pname = String(p.name || p.id);
-      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''),
-        (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-          officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0),
-            'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
-          officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
-        ]);
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
+      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''), (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
+        officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0), 'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
+        officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
+      ]);
     }
-    var others = (w && Array.isArray(w.stages) ? w.stages : []).filter(function (s) { return s && s.id !== st.id; });
-    if (others.length) {
-      var row = officeRow(card, 'Propose', '', []);
-      others.forEach(function (s) {
-        row.appendChild(officeButton(String(s.name || s.id), '/world propose ' + String(s.id)));
-      });
-    } else {
-      card.appendChild(el('div', 'desc', 'There is no other stage in the list to propose.'));
-    }
-    card.appendChild(el('div', 'desc', 'The world moves only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name.'));
     return card;
   }
 
@@ -2121,7 +2567,7 @@
   }
   function embeddedApi(source) {
     var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
-                 help:'thornswoodHelp',settings:'thornswoodSettings'};
+                 help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
   function detachEmbedded() {
@@ -2180,7 +2626,7 @@
   function whenLeave(run) {
     if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
     if (!character || character.creating || !(typed[tab] && Object.keys(typed[tab]).length ||
-        enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
+        warDraft || enginePanel && enginePanel.inst.dirty && enginePanel.inst.dirty())) { run(); return; }
     cancelLeave();
     leaveChoice = el('div','menu-leave');
     var card = el('div','card');
@@ -2191,7 +2637,7 @@
     var leaving = tab;
     discard.onclick = function () {
       if (tab !== leaving) { cancelLeave(); return; }
-      typed[leaving] = {}; cancelLeave(); run();
+      typed[leaving] = {}; if(leaving==='combat-rules')combatDraftRevision=null; warDraft = null; cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); leaveChoice.appendChild(card);
     root.appendChild(leaveChoice); keep.focus();
@@ -2202,10 +2648,14 @@
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
     whenLeave(function () {
       if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
+      var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
       boardPlacement=null;tab = key; status = ''; statusKind = ''; resetOfficeArm(); draw(true);keepLive();
       if(tab==='staff-record')requestRecord();
       if(tab==='staff-reports')requestReports();
+      if(tab==='staff-trade-log'){requestTradeLog();draw(true);}
       var selected=tabOf(tab);if(selected&&selected.source==='quests')net('/myquests');
+      if(tab==='events'||tab==='staff-events')eventSend(['view']);
+      if(selected&&selected.source==='staff-world'){worldFilter='';worldGroup='';staffWorldData=null;draw(true);net('/staffworld '+selected.sub+' view');}
     });
   }
   function navButton(host, value, selected, attr, click) {
@@ -2357,12 +2807,55 @@
     }
     questCompass.style.display='block';questCompass.textContent=String(label);
   }
+  var destinationPanel=null;
+  function closeDestinationMap(){
+    if(!destinationPanel)return;
+    destinationPanel.remove();destinationPanel=null;tell('map closed');
+  }
+  function showDestinationMap(row){
+    closeDestinationMap();
+    if(!row||!Array.isArray(row.pos))return;
+    var target=row.map||{world:row.cell,name:row.cell,pos:row.pos,landmarks:[],interior:true};
+    var layer=el('div','destination-map');destinationPanel=layer;
+    layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.60);font:16px Georgia,serif;color:#f2e4c5;';
+    var panel=el('section');panel.style.cssText='width:min(720px,88vw);padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Destination map');
+    var heading=el('h2','',row.title||'Destination');heading.style.cssText='font-size:24px;margin:0 0 6px;';panel.appendChild(heading);
+    var location=el('div','',String(target.name||target.world));location.style.cssText='color:#c6aa6d;margin-bottom:8px;';panel.appendChild(location);
+    panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':'Location map · recorded landmarks'));
+    var grid=el('div');grid.style.cssText='position:relative;height:min(380px,46vh);margin:16px 0;overflow:hidden;border:1px solid #8d7955;background:repeating-linear-gradient(0deg,transparent 0 39px,#87765344 40px),repeating-linear-gradient(90deg,#16140e 0 39px,#87765344 40px);';
+    panel.appendChild(grid);
+    var marks=(target.landmarks||[]).filter(function(m){return m&&Array.isArray(m.pos)&&m.pos.length===2&&m.pos.every(Number.isFinite);});
+    var radius=marks.reduce(function(max,m){return Math.max(max,Math.abs(m.pos[0]-target.pos[0]),Math.abs(m.pos[1]-target.pos[1]));},2800)*1.18;
+    var scale=1;
+    function addPoint(name,x,y,chosen){
+      if(x<5||x>95||y<5||y>95)return;
+      var d=el('div','',chosen?'◆ '+name:'• '+name);d.style.cssText='position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);white-space:nowrap;font-size:14px;color:'+(chosen?'#f4cf83':'#c1b9a3')+';text-shadow:0 1px 4px #000;';grid.appendChild(d);
+    }
+    function drawMap(){
+      grid.textContent='';
+      var north=el('div','','↑ N');north.style.cssText='position:absolute;top:8px;right:10px;color:#c6aa6d;';grid.appendChild(north);
+      var width=grid.clientWidth||640,height=grid.clientHeight||380,ratio=height/width;
+      function project(pos){return [50+(pos[0]-target.pos[0])*42*ratio*scale/radius,50-(pos[1]-target.pos[1])*42*scale/radius];}
+      marks.forEach(function(m){var pt=project(m.pos);addPoint(m.name,pt[0],pt[1],false);});
+      var pt=project(target.pos);addPoint(target.entrance||row.title||'Destination',pt[0],pt[1],true);
+    }
+    function action(label,run){var button=el('button','',label);button.style.cssText='margin:4px 8px 0 0;padding:8px 14px;background:#33291b;color:#f3e4c1;border:1px solid #b49b66;font:16px Georgia,serif;cursor:pointer;';button.onclick=run;panel.appendChild(button);return button;}
+    action('−',function(){scale=Math.max(.5,scale/1.5);drawMap();});
+    action('+',function(){scale=Math.min(8,scale*1.5);drawMap();});
+    action('Center',function(){scale=1;drawMap();});
+    action('Clear marker',function(){tell('quest-marker clear');closeDestinationMap();});
+    var closeButton=action('Close',closeDestinationMap);
+    layer.appendChild(panel);document.body.appendChild(layer);drawMap();
+    if(closeButton.focus)closeButton.focus();
+    tell('map opened');
+  }
   function questsView(){
     var data=character.activeQuests||{}, wrap=el('div','cards'), chips=el('div','row');
     ['All','Board','Guild'].forEach(function(kind){var b=el('button','tsbtn '+(kind===questFilter?'primary':''),kind);b.onclick=function(){questFilter=kind;draw(true);};chips.appendChild(b);});
     var clear=el('button','tsbtn','Clear marker');clear.onclick=function(){tell('quest-marker clear');};chips.appendChild(clear);
     wrap.appendChild(chips);
-    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell};});
+    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell,map:r.map};});
     var rows=board.concat(data.guild||[]).filter(function(r){return questFilter==='All'||r.source===questFilter;});
     var clocks=[];
     rows.forEach(function(r){
@@ -2382,7 +2875,7 @@
         var button=el('button','tsbtn',label);
         button.disabled=!Array.isArray(r.position)||!r.cell;
         if(button.disabled)button.title='This work has no verified marker location.';
-        else button.onclick=function(){tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,compass:label==='Compass'}));};
+        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,map:r.map,compass:label==='Compass',openMap:label==='Map'}));});};
         card.appendChild(button);
       });
       wrap.appendChild(card);
@@ -2500,9 +2993,11 @@
   function personalRecordView(model){
     var d=model||character.records||{},tile=el('div','record-tiles');tile.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;';
     var holdNames={falkreath:'Falkreath',solitude:'Haafingar',morthal:'Hjaalmarch',windhelm:'Eastmarch',whiterun:'Whiterun',winterhold:'Winterhold',dawnstar:'The Pale',markarth:'The Reach',riften:'The Rift',ravenrock:'Solstheim',elsewhere:'Elsewhere'};
-    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Deaths',d.deaths]].forEach(function(row){
+    [['Caught from the water',d.fish],['Ore mined',d.ore],['Crops harvested',d.crops],['Carcasses dressed',d.carcasses],['Potions and poisons made',d.potions],['Things sold directly',d.sold],['Things sold from stalls',d.stallSold],['Deaths',d.deaths]].forEach(function(row){
       if(!Number.isFinite(row[1]))return;var card=el('div','card');card.appendChild(el('div','dim',row[0]));card.appendChild(el('div','name',String(row[1])));
-      if(row[0]==='Deaths'&&d.lastDeath)card.appendChild(el('div','desc','Last in '+(holdNames[d.lastDeath]||d.lastDeath)));tile.appendChild(card);
+      if(row[0]==='Deaths'&&d.lastDeath)card.appendChild(el('div','desc','Last in '+(holdNames[d.lastDeath]||d.lastDeath)));
+      if(row[0]==='Things sold directly'&&Number.isSafeInteger(d.saleGold))card.appendChild(el('div','desc',String(d.saleGold)+' gold received'));
+      if(row[0]==='Things sold from stalls'&&Number.isSafeInteger(d.stallGold))card.appendChild(el('div','desc',String(d.stallGold)+' gold earned'));tile.appendChild(card);
     });
     elBody.appendChild(tile);elBody.appendChild(el('p','dim','Recorded since tracking began.'));
     var holds=el('div','card'),values=d.holds||{};holds.appendChild(el('div','name','Time in each hold'));
@@ -2534,26 +3029,330 @@
       net('/pick refresh');if(typeof setInterval==='function')liveTimer=setInterval(function(){net('/pick refresh');},5000);
     }
   }
-  function identityView() {
-    var id = character.identity || {};
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', id.name || 'Character'));
-    if (id.profile) card.appendChild(el('div', 'desc', '#' + id.profile));
-    [['Race',id.race],['Profession',character.profession],['Speciality',character.half],['Class',character['class']],
-      ['Gold carried',id.gold],['Skill points',character.points]].forEach(function (row) {
-      if (row[1] !== undefined && row[1] !== null && row[1] !== '') officeRow(card, row[0], String(row[1]), []);
-    });
-    if(Number.isFinite(id.created)&&id.created>0) officeRow(card,'Days since creation',String(Math.max(0,Math.floor((Date.now()-id.created)/86400000))),[]);
-    if(Number.isFinite(id.trackedMs)) officeRow(card,'Time played (since tracking began)',(id.trackedMs/3600000).toFixed(1)+' h',[]);
-    (id.memberships||[]).forEach(function(row){officeRow(card,row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank,[]);});
-    if(Array.isArray(id.offices)&&id.offices.length)officeRow(card,'Offices',id.offices.join(', '),[]);
-    if(id.discord){officeRow(card,'Discord roles',(id.discord.roles||[]).join(', ')||'None',[]);officeRow(card,'Patron tier',id.discord.patron||'None',[]);}
-    if (id.hair && id.hair.current && /^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')) {
-      var row=officeRow(card,'Hair',id.hair.current.name,[]);
-      var swatch=el('span','tag',''); swatch.style.background=id.hair.current.colour;
-      swatch.style.width='23px'; swatch.style.height='18px'; row.appendChild(swatch);
+  function showAnnouncement(v){
+    if(!v||typeof v.id!=='string'||v.id===announcementShown||typeof v.text!=='string'||v.text.length>300)return;
+    announcementShown=v.id;if(announcementLayer)announcementLayer.remove();if(announcementHide)clearTimeout(announcementHide);
+    var layer=el('div','');layer.setAttribute('role','status');layer.setAttribute('aria-label','Announcement from staff');
+    layer.style.cssText=v.banner?'position:fixed;top:12%;left:50%;transform:translateX(-50%);max-width:70%;padding:18px 30px;text-align:center;font:18px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none':'position:fixed;left:24px;bottom:155px;max-width:45%;padding:10px 14px;font:16px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none';
+    layer.appendChild(el('div','','Announcement from staff'));layer.appendChild(el('div','',v.text));document.body.appendChild(layer);announcementLayer=layer;
+    announcementHide=setTimeout(function(){if(announcementLayer===layer){layer.remove();announcementLayer=null;}},10000);
+  }
+  function staffWorldView(kind){
+    var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null,wrap=el('div','cards');
+    var tools=el('div','row'),refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/staffworld '+kind+' view');};tools.appendChild(refresh);wrap.appendChild(tools);
+    if(!d){wrap.appendChild(el('p','desc','Loading the server view.'));elBody.appendChild(wrap);return;}
+    if(d.said)wrap.appendChild(el('p','desc',d.said));
+    if(!d.allowed){wrap.appendChild(el('p','desc','World access is unavailable.'));elBody.appendChild(wrap);return;}
+    var card=el('div','card');card.appendChild(el('div','name',d.server==='dev'?'Dev server':'Main server'));wrap.appendChild(card);
+    function field(label,value,parent){var row=el('div','row');row.appendChild(el('span','desc',label));row.appendChild(el('span','',value));(parent||card).appendChild(row);}
+    function search(label,render){var input=el('input');input.setAttribute('aria-label',label);input.setAttribute('placeholder',label);input.value=worldFilter;input.oninput=function(){worldFilter=input.value;render();};tools.appendChild(input);}
+    if(kind==='announcements'){
+      var message=el('textarea');message.setAttribute('aria-label','Announcement text');message.maxLength=300;message.value=announcementText;message.oninput=function(){announcementText=message.value;};card.appendChild(message);
+      var send=el('button','tsbtn primary','Send now');send.onclick=function(){var value=announcementText.trim();if(!value)return;confirmChoice('Send to '+d.server,'Send this announcement to everyone currently online on this server?',function(){net('/staffworld announcements send '+value.replace(/[\r\n]/g,' '));});};card.appendChild(send);
+      card.appendChild(el('div','desc','Current game realm only.'));
+      if(d.scheduled&&d.scheduled.editable){
+        var schedule=el('input');schedule.type='datetime-local';schedule.setAttribute('aria-label','Send at local date and time');schedule.value=announcementWhen;schedule.oninput=function(){announcementWhen=schedule.value;};card.appendChild(schedule);
+        var banner=el('label','row');var check=el('input');check.type='checkbox';check.checked=announcementBanner;check.onchange=function(){announcementBanner=check.checked;};banner.appendChild(check);banner.appendChild(el('span','desc','In-game banner'));card.appendChild(banner);
+        var later=el('button','tsbtn','Schedule');later.onclick=function(){var message=announcementText.trim(),when=new Date(announcementWhen).getTime();if(!message||!Number.isSafeInteger(when)||when<Date.now())return;confirmChoice('Schedule announcement','Send to the current realm at '+new Date(when).toLocaleString()+'?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' '+when+' '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(later);
+        var showNow=el('button','tsbtn','Send in-game now');showNow.onclick=function(){var message=announcementText.trim();if(!message)return;confirmChoice('Send to '+d.server,'Show this announcement in the current realm now?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' now '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(showNow);
+        var queue=el('div','card');queue.appendChild(el('div','name','Scheduled announcements'));wrap.appendChild(queue);
+        (d.scheduled.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.status)));if(r.status==='sent'||r.status==='partial')line.appendChild(el('div','desc',r.dispatched+' of '+r.targeted+' published'));if(r.canCancel){var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){confirmChoice('Cancel announcement','Remove the queued announcement?',function(){net('/staffworld announcements cancel '+d.scheduled.revision+' '+r.id);});};line.appendChild(cancel);}queue.appendChild(line);});
+      }
+
+      if(d.discord){
+        var destination=d.discord.target||d.server;
+        var discordCard=el('div','card');discordCard.appendChild(el('div','name',destination==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
+        if(!d.discord.available)discordCard.appendChild(el('div','desc',d.discord.error||'Discord scheduling is unavailable.'));
+        else{
+          if((d.discord.targets||[]).length>1){
+            var chooseRealm=el('select');chooseRealm.setAttribute('aria-label','Discord destination');
+            d.discord.targets.forEach(function(target){var option=el('option','',target==='main'?'Main announcements':'Dev staff updates');option.value=target;option.selected=target===destination;chooseRealm.appendChild(option);});
+            chooseRealm.disabled=!!discordIntent;chooseRealm.onchange=function(){net('/staffworld announcements discord-view '+chooseRealm.value);};discordCard.appendChild(chooseRealm);
+          }
+          var discordMessage=el('textarea');discordMessage.setAttribute('aria-label','Discord announcement text');discordMessage.maxLength=300;discordMessage.value=discordText;discordMessage.oninput=function(){discordText=discordMessage.value;};discordCard.appendChild(discordMessage);
+          var discordDate=el('input');discordDate.type='datetime-local';discordDate.setAttribute('aria-label','Discord announcement local date and time');discordDate.value=discordWhen;discordDate.oninput=function(){discordWhen=discordDate.value;};discordCard.appendChild(discordDate);
+          function sendDiscord(when){
+            var message=discordText.trim().replace(/[\r\n]/g,' ');if(!message||!Number.isSafeInteger(when))return;
+            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)&&when!==0&&when<Date.now()+10000)return;
+            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)){status='Refresh or retry the pending Discord announcement before changing it.';statusKind='no';drawFoot();return;}
+            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message,target:destination};}
+            var intent=discordIntent;
+            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(intent.target==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.target+' '+intent.id+' '+intent.when+' '+intent.text);});
+          }
+          var sendDiscordNow=el('button','tsbtn','Send Discord now');sendDiscordNow.onclick=function(){sendDiscord(0);};discordCard.appendChild(sendDiscordNow);
+          var discordLater=el('button','tsbtn','Schedule Discord');discordLater.onclick=function(){sendDiscord(new Date(discordWhen).getTime());};discordCard.appendChild(discordLater);
+          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){if(discordIntent.target!==destination){net('/staffworld announcements discord-view '+discordIntent.target);return;}discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
+          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement for '+(destination==='dev'?'Dev staff updates':'Main announcements')+'?',function(){net('/staffworld announcements discord-cancel '+destination+' '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
+        }
+      }
+      if(d.relay){
+        var relayCard=el('div','card');relayCard.appendChild(el('div','name','Game announcement destinations'));wrap.appendChild(relayCard);
+        if(!d.relay.available)relayCard.appendChild(el('p','desc','The game announcement relay is unavailable.'));
+        else{
+          var target=d.relay.target,choose=el('select');choose.setAttribute('aria-label','Game announcement destination');
+          (d.relay.targets||[]).forEach(function(value){var option=el('option','',value==='main'?'Main game':'Dev game');option.value=value;option.selected=target===value;choose.appendChild(option);});
+          choose.disabled=!!relayIntent;choose.onchange=function(){net('/staffworld announcements relay-view '+choose.value);};relayCard.appendChild(choose);
+          var text=el('textarea');text.setAttribute('aria-label','Relay announcement text');text.maxLength=300;text.value=relayIntent?relayIntent.text:'';relayCard.appendChild(text);
+          var date=el('input');date.type='datetime-local';date.setAttribute('aria-label','Relay announcement local date and time');relayCard.appendChild(date);
+          var bannerChoice=el('label','row'),bannerCheck=el('input');bannerCheck.type='checkbox';bannerCheck.checked=relayIntent?relayIntent.banner:true;bannerChoice.appendChild(bannerCheck);bannerChoice.appendChild(el('span','desc','In-game banner'));relayCard.appendChild(bannerChoice);
+          function sendRelay(when){
+            var message=text.value.trim().replace(/[\r\n]/g,' '),intent=relayIntent;
+            if(intent){if(intent.target!==target){net('/staffworld announcements relay-view '+intent.target);return;}}
+            else{if(!message||!Number.isSafeInteger(when)||when&&when<Date.now()+10000)return;var bytes=new Uint32Array(4);if(!window.crypto||!window.crypto.getRandomValues)return;window.crypto.getRandomValues(bytes);intent={id:Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),text:message,target:target,when:when,banner:bannerCheck.checked};}
+            confirmChoice('Game announcement','Send to '+(intent.target==='main'?'Main game':'Dev game')+(intent.when?' at '+new Date(intent.when).toLocaleString():' now')+'?',function(){relayIntent=intent;net('/staffworld announcements relay-send '+intent.target+' '+intent.id+' '+intent.when+' '+(intent.banner?'banner':'notice')+' '+intent.text);});
+          }
+          var nowButton=el('button','tsbtn','Send to selected game');nowButton.onclick=function(){sendRelay(0);};relayCard.appendChild(nowButton);
+          var laterButton=el('button','tsbtn','Schedule for selected game');laterButton.onclick=function(){sendRelay(new Date(date.value).getTime());};relayCard.appendChild(laterButton);
+          if(relayIntent)relayCard.appendChild(el('p','desc','Retried requests keep the same event and destination.'));
+          (d.relay.rows||[]).forEach(function(row){var item=el('div','card');item.appendChild(el('div','name',row.text));item.appendChild(el('div','desc',new Date(row.when).toLocaleString()+' / '+cap(row.state)+' / '+row.dispatched+' of '+row.targeted+' published'));if(row.canCancel){var cancel=el('button','tsbtn','Cancel game announcement');cancel.onclick=function(){confirmChoice('Cancel game announcement','Cancel the selected event?',function(){net('/staffworld announcements relay-cancel '+target+' '+row.id);});};item.appendChild(cancel);}relayCard.appendChild(item);});
+        }
+      }
+      var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
+    }else if(kind==='time'){
+      var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
+      if(t.clock){
+        var c=t.clock,gameDate=new Date(c.gameMs),clockCard=el('div','card');wrap.appendChild(clockCard);clockCard.appendChild(el('div','name','Game clock'));
+        field('Current date and time',gameDate.toLocaleString(undefined,{timeZone:'UTC'}),clockCard);field('Game minutes per real minute',String(c.rate),clockCard);
+        if(d.admin&&c.editable){
+          var rate=el('input');rate.type='number';rate.min='1';rate.max='60';rate.step='1';rate.value=c.rate;rate.setAttribute('aria-label','Game minutes per real minute');clockCard.appendChild(rate);
+          var saveRate=el('button','tsbtn','Save rate');saveRate.onclick=function(){var n=Number(rate.value);if(!Number.isInteger(n)||n<1||n>60)return;confirmChoice('Set game clock rate','Advance the realm calendar at '+n+' times real time?',function(){net('/staffworld time clock '+c.revision+' rate '+n);});};clockCard.appendChild(saveRate);
+          var hour=el('input');hour.type='time';hour.value=gameDate.toISOString().slice(11,16);hour.setAttribute('aria-label','Set game hour');clockCard.appendChild(hour);
+          var saveHour=el('button','tsbtn','Set time');saveHour.onclick=function(){if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour.value))return;confirmChoice('Set game time','Change the realm clock to '+hour.value+'?',function(){net('/staffworld time clock '+c.revision+' hour '+hour.value);});};clockCard.appendChild(saveHour);
+          var reset=el('button','tsbtn','Reset to real calendar');reset.onclick=function(){confirmChoice('Reset game clock','Restore the default UTC hour and one-to-one calendar?',function(){net('/staffworld time clock '+c.revision+' reset');});};clockCard.appendChild(reset);
+        }
+      }
+      if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
+      if(t.weatherRules){
+        var overrides=el('div','card');overrides.appendChild(el('div','name','Hold weather'));wrap.appendChild(overrides);
+        (t.weatherRules.rows||[]).forEach(function(r){
+          var line=el('div','card');overrides.appendChild(line);line.appendChild(el('div','name',r.name));field('Current sky',r.kind?cap(r.kind)+' · '+(r.forced?'Override':'Seasonal'):'Next seasonal roll',line);if(r.until)field('Until',new Date(r.until).toLocaleString(),line);
+          if(!d.admin)return;
+          var choose=el('select');choose.setAttribute('aria-label','Weather for '+r.name);[['clear','Clear'],['cloudy','Cloudy'],['rain','Rain'],['snow','Snow']].forEach(function(pair){var option=el('option','',pair[1]);option.value=pair[0];choose.appendChild(option);});choose.value=r.kind||'clear';line.appendChild(choose);
+          var duration=el('input');duration.type='number';duration.min='1';duration.max='1440';duration.step='1';duration.value='30';duration.setAttribute('aria-label','Weather minutes for '+r.name);line.appendChild(duration);
+          var save=el('button','tsbtn','Set weather');save.onclick=function(){var minutes=Number(duration.value);if(!Number.isInteger(minutes)||minutes<1||minutes>1440)return;confirmChoice('Set weather in '+r.name,'Apply this sky for '+minutes+' minutes?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' '+choose.value+' '+minutes);});};line.appendChild(save);
+          if(r.forced){var reset=el('button','tsbtn','Resume seasonal weather');reset.onclick=function(){confirmChoice('Resume weather in '+r.name,'End the current weather override?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' normal 0');});};line.appendChild(reset);}
+        });
+      }
+      var weather=el('div','card');weather.appendChild(el('div','name','Current shared weather'));(t.weather||[]).forEach(function(row){field(row.climate,cap(row.kind)+' · until '+new Date(row.until).toLocaleTimeString(),weather);});if(!(t.weather||[]).length)weather.appendChild(el('div','desc','No current shared weather rolls.'));wrap.appendChild(weather);
+    }else if(kind==='economy'){
+      var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
+      function renderEconomy(){rows.textContent='';var q=worldFilter.toLowerCase();if(worldGroup==='merchants'){
+        rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){
+          var entry=el('div','card');rows.appendChild(entry);entry.appendChild(el('div','name',row.name+' · '+(row.hold||row.cell)));field(row.reference,row.purse===null?'Ledger not initialized':row.purse+' gold',entry);
+          var details=d.merchant&&d.merchant.reference===row.reference?d.merchant:null;
+          var inspect=el('button','tsbtn',details?'Refresh ledger':'Inspect stock');inspect.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details?details.offset:0]));};entry.appendChild(inspect);
+          if(details){field('Revision',details.revision===null?'Unavailable':String(details.revision),entry);field('Settlement',details.pending?'Pending':'No pending transfer',entry);field('Stock entries',String(details.total),entry);
+            if(details.canContribute){
+              var contribution=el('div','card');contribution.appendChild(el('div','name','Contribute from your pack'));
+              var amount=el('input');amount.type='number';amount.min='1';amount.max='100000';amount.step=1;amount.value='1';amount.setAttribute('aria-label','Contribution count');contribution.appendChild(amount);
+              var itemName=el('input');itemName.maxLength=120;itemName.placeholder='Exact item name';itemName.setAttribute('aria-label','Contribution item');contribution.appendChild(itemName);
+              function donate(kind){var n=Number(amount.value),item=kind==='fund'?'':itemName.value.trim();if(!Number.isInteger(n)||n<1||n>100000||kind==='restock'&&!item)return;confirmChoice('Contribute '+n+' '+(kind==='fund'?'gold':item),'Transfer from your own carried inventory to this trader. Stand within trade range.',function(){net('/staffworld economy contribute '+JSON.stringify([row.reference,details.revision,kind,n,item]));});}
+              var fund=el('button','tsbtn','Contribute gold');fund.onclick=function(){donate('fund');};contribution.appendChild(fund);
+              var restock=el('button','tsbtn','Contribute stock');restock.onclick=function(){donate('restock');};contribution.appendChild(restock);entry.appendChild(contribution);
+            }
+            (details.stock||[]).forEach(function(item){field(item.name+(item.desc?' · '+item.desc:'')+(item.ageUnknown?' · Age unavailable':''),String(item.count),entry);});
+            if(details.offset>0){var prev=el('button','tsbtn','Previous');prev.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,Math.max(0,details.offset-100)]));};entry.appendChild(prev);}
+            if(details.offset+100<details.total){var next=el('button','tsbtn','More');next.onclick=function(){net('/staffworld economy merchant '+JSON.stringify([row.reference,details.offset+100]));};entry.appendChild(next);}
+          }
+        });
+      }else{rows.appendChild(el('div','name','Recorded activity, last seven days'));(d.economy||[]).filter(row=>!q||row.hold.toLowerCase().includes(q)||row.activity.some(a=>a.items.some(item=>item.name.toLowerCase().includes(q)))).forEach(function(row){rows.appendChild(el('h3','',cap(row.hold)));row.activity.forEach(function(a){rows.appendChild(el('div','desc',cap(a.kind)));a.items.filter(item=>!q||row.hold.toLowerCase().includes(q)||item.name.toLowerCase().includes(q)).forEach(item=>field(item.name,String(item.count),rows));});});}}
+      ['activity','merchants'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.onclick=function(){worldGroup=key;renderEconomy();};chips.appendChild(b);});search('Find a hold, merchant or item',renderEconomy);renderEconomy();
+
+    }else if(kind==='patrols'){
+      var data=d.patrols,patrolCard=el('div','card');wrap.appendChild(patrolCard);
+      if(!data||data.error){patrolCard.appendChild(el('p','desc',data&&data.error||'Patrol settings unavailable.'));}else{
+        field('Current war stage',data.stage||'Default',patrolCard);field('Roads permitted now',data.activeCap===null?'Unavailable':String(data.activeCap),patrolCard);field('Settings',data.revision===data.activeRevision?'In force':'Saved for next gamemode reload',patrolCard);
+        var canEdit=data.editable&&d.admin;
+        function send(change,title){confirmChoice(title||'Save patrol settings','Apply these settings on the next gamemode reload?',function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(change));});}
+        function number(parent,label,value,min,max){var row=el('label','row');row.appendChild(el('span','desc',label));var input=el('input');input.type='number';input.min=min;input.max=max;input.step='1';input.value=value;input.disabled=!canEdit;input.setAttribute('aria-label',label);row.appendChild(input);parent.appendChild(row);return input;}
+        function toggle(parent,label,val){var row=el('label','row');var input=el('input');input.type='checkbox';input.checked=val;input.disabled=!canEdit;input.setAttribute('aria-label',label);row.appendChild(input);row.appendChild(el('span','desc',label));parent.appendChild(row);return input;}
+        var on=toggle(patrolCard,'Patrols out',data.on),most=number(patrolCard,'Roads at once, at most',data.most,0,10),back=number(patrolCard,'Back after dying',data.returnMinutes,1,1440),leash=number(patrolCard,'Strays from its point',data.leash,256,8192),tier=number(patrolCard,'Fights at tier',data.tier===null?'':data.tier,0,5),stageCaps={};
+        patrolCard.appendChild(el('div','name','By war stage'));
+        (data.stages||[]).forEach(function(s){stageCaps[s.id]=number(patrolCard,s.name+' road cap',Object.prototype.hasOwnProperty.call(data.stageMost,s.id)?data.stageMost[s.id]:'',0,10);});
+        if(canEdit){var save=el('button','tsbtn primary','Save patrol limits');save.onclick=function(){var caps={};Object.keys(stageCaps).forEach(k=>{if(stageCaps[k].value!=='')caps[k]=Number(stageCaps[k].value);});send(['global',{on:on.checked,most:Number(most.value),returnMinutes:Number(back.value),leash:Number(leash.value),tier:tier.value===''?null:Number(tier.value),stageMost:caps}]);};patrolCard.appendChild(save);}
+        (data.roads||[]).forEach(function(r){var entry=el('div','card');wrap.appendChild(entry);entry.appendChild(el('div','name',r.name+' · '+r.id));field('Points',String(r.points),entry);field('Members alive',r.members===null?'Unavailable':String(r.members),entry);field('Out now',r.active?'Permitted':'No',entry);var enabled=toggle(entry,'Enable '+r.name,r.on),back=number(entry,r.name+' return time',r.returnMinutes,1,1440),reach=number(entry,r.name+' leash',r.leash,256,8192);if(canEdit){var save=el('button','tsbtn','Save road');save.onclick=function(){send(['road',r.id,{on:enabled.checked,returnMinutes:Number(back.value),leash:Number(reach.value)}],r.name);};entry.appendChild(save);if(r.points<4){var add=el('button','tsbtn','Add point where I stand');add.onclick=function(){send(['point',r.id],r.name+' point');};entry.appendChild(add);}}});
+        if(canEdit){var create=el('div','card');wrap.appendChild(create);create.appendChild(el('div','name','Add a road'));
+          if(!data.draft){var roadId=el('input');roadId.placeholder='Road id';roadId.setAttribute('aria-label','New road ID');create.appendChild(roadId);var roadName=el('input');roadName.placeholder='Road name';roadName.setAttribute('aria-label','New road name');create.appendChild(roadName);var begin=el('button','tsbtn','Start road where I stand');begin.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draft',roadId.value.trim(),roadName.value.trim()]));};create.appendChild(begin);}
+          else{field(data.draft.name,String(data.draft.points)+' draft points',create);if(data.draft.points<4){var add=el('button','tsbtn','Add point where I stand');add.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draftpoint']));};create.appendChild(add);}if(data.draft.points>=2){var save=el('button','tsbtn','Save draft road');save.onclick=function(){send(['draftsave'],'Save new road');};create.appendChild(save);}var cancel=el('button','tsbtn','Cancel draft');cancel.onclick=function(){net('/staffworld patrols save '+data.revision+' '+JSON.stringify(['draftcancel']));};create.appendChild(cancel);}
+        }
+      }
+    }else if(kind==='npcs'){
+      var npc=d.npcs,rows=el('div','card');wrap.appendChild(rows);
+      var drafts=typed['staff-npcs']||(typed['staff-npcs']={});
+      var chips=el('div','row');card.appendChild(chips);
+      function renderNpcs(){
+        rows.textContent='';var q=worldFilter.toLowerCase();
+        if(!npc){rows.appendChild(el('p','desc','World NPC rules unavailable.'));return;}
+        if(worldGroup==='protected'){
+          rows.appendChild(el('div','name','Protected service NPCs'));
+          (npc.protected||[]).filter(function(r){return !q||String(r.role+' '+r.reference+' '+r.base+' '+r.cell).toLowerCase().includes(q);}).forEach(function(r){field(r.role+' · '+r.reference+' · '+r.cell,'Invincible',rows);});return;
+        }
+        if(!npc.editable)rows.appendChild(el('p','desc','Rules are read-only.'));
+        (npc.kinds||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||r.role===worldGroup)&&(!q||String(r.species+' '+r.role).toLowerCase().includes(q));}).forEach(function(r){
+          var item=el('div','card');rows.appendChild(item);item.appendChild(el('div','name',cap(r.species)+' · '+cap(r.role)));field('Authored placements',String(r.placed),item);field('Additional admitted',String(r.extra),item);
+          var inputs={},canEdit=d.admin&&npc.editable,values=r.value||{},draft=drafts[r.kind]||{};
+          function edit(key,input){var change=drafts[r.kind]||(drafts[r.kind]={});if(input.value===(values[key]===null?'':String(values[key])))delete change[key];else change[key]=input.value;if(!Object.keys(change).length)delete drafts[r.kind];}
+          function numberInput(key,label,min,max,step,defaultLabel){
+            var line=el('label','row');line.appendChild(el('span','desc',label));var input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=Object.prototype.hasOwnProperty.call(draft,key)?draft[key]:values[key]===null?'':values[key];input.oninput=function(){edit(key,input);};input.placeholder=defaultLabel;input.disabled=!canEdit;input.setAttribute('aria-label',label+' for '+r.species);line.appendChild(input);item.appendChild(line);inputs[key]=input;
+          }
+          numberInput('tier','Tier',0,5,1,'Authored: '+r.tiers.join(', '));
+          numberInput('healthMultiplier','Health multiplier',0.1,100,0.1,'1');
+          numberInput('damageMultiplier','Damage multiplier',0.1,100,0.1,'1');
+          var line=el('label','row');line.appendChild(el('span','desc','Aggression'));var select=el('select');select.disabled=!canEdit;select.setAttribute('aria-label','Aggression for '+r.species);[['','Authored'],['0','Unaggressive'],['1','Aggressive'],['2','Very aggressive'],['3','Frenzied']].forEach(function(v){var option=el('option','',v[1]);option.value=v[0];select.appendChild(option);});select.value=Object.prototype.hasOwnProperty.call(draft,'aggression')?draft.aggression:values.aggression===null?'':String(values.aggression);select.onchange=function(){edit('aggression',select);};line.appendChild(select);item.appendChild(line);inputs.aggression=select;
+          numberInput('returnMinutes','Respawn (minutes)',1,1440,1,'Authored: '+r.returns.join(', '));
+          numberInput('extraCap','Additional creature cap',0,1000,1,'Authored habitat caps');
+          if(canEdit){var actions=el('div','row');var save=el('button','tsbtn primary','Save'),undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');save.onclick=function(){var next={};Object.keys(inputs).forEach(function(key){next[key]=inputs[key].value===''?null:Number(inputs[key].value);});if(Object.values(next).some(v=>v!==null&&!Number.isFinite(v)))return;confirmChoice('Save '+r.species+' rules','Apply these rules to the natural outdoor cast?',function(){net('/staffworld npcs save '+npc.revision+' '+r.kind+' '+JSON.stringify(next));});};undo.onclick=function(){delete drafts[r.kind];renderNpcs();};reset.onclick=function(){confirmChoice('Reset '+r.species+' rules','Restore authored values and habitat caps?',function(){net('/staffworld npcs reset '+npc.revision+' '+r.kind);});};actions.appendChild(save);actions.appendChild(undo);actions.appendChild(reset);item.appendChild(actions);}
+        });
+      }
+      [['all','All'],['enemy','Enemies'],['animal','Animals'],['protected','Protected']].forEach(function(group){var b=el('button','tsbtn',group[1]);b.onclick=function(){worldGroup=group[0];renderNpcs();};chips.appendChild(b);});search('Find NPC type or service',renderNpcs);renderNpcs();
+    }else if(kind==='spawns'){
+      var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
+      var chips=el('div','row');card.appendChild(chips);
+      var habitatQuery=el('input');habitatQuery.value=v&&v.query||'';habitatQuery.maxLength=120;habitatQuery.setAttribute('aria-label','Find a habitat');habitatQuery.placeholder='Hold, habitat or species';tools.appendChild(habitatQuery);
+      function querySpawns(group,offset){net('/staffworld spawns query '+JSON.stringify([group,habitatQuery.value,offset]));}
+      var find=el('button','tsbtn','Find');find.onclick=function(){querySpawns(v&&v.group||'all',0);};tools.appendChild(find);habitatQuery.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();find.click();}};
+      var pages=el('div','row');rows.parentNode.appendChild(pages);
+      if(v&&typeof v.total==='number'){
+        var prev=el('button','tsbtn','Previous'),more=el('button','tsbtn','More');prev.disabled=v.offset<=0;more.disabled=v.offset+v.rows.length>=v.total;
+        prev.onclick=function(){querySpawns(v.group,Math.max(0,v.offset-v.size));};more.onclick=function(){querySpawns(v.group,v.offset+v.size);};
+        pages.appendChild(prev);pages.appendChild(el('span','desc',v.total?String(v.offset+1)+'–'+String(v.offset+v.rows.length)+' of '+v.total:'0 habitats'));pages.appendChild(more);
+      }
+      function renderSpawns(){
+        rows.textContent='';
+        if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}
+        (v.rows||[]).forEach(function(r){
+          var item=el('div','card'),setting=r.setting;rows.appendChild(item);
+          field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind+((r.species||[]).length?' · '+r.species.join(', '):''),(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
+          if(r.dungeon){
+            var dungeon=r.dungeon;
+            item.textContent='';field(dungeon.name+' / '+cap(dungeon.status),'Tier '+dungeon.tier+' / '+dungeon.alive+' of '+dungeon.cap+' alive / '+dungeon.defeated+' of '+dungeon.required+' hunt targets defeated',item);
+            if(dungeon.cooldownEndsAt)item.appendChild(el('div','desc','Returns '+new Date(dungeon.cooldownEndsAt).toLocaleString()));
+            if(d.canGo&&dungeon.canGo){var go=el('button','tsbtn','Go to it');go.onclick=function(){confirmChoice('Go to '+dungeon.name,'Move to the recorded dungeon point?',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
+            if(!d.admin)return;
+            function request(action,values){net('/staffworld spawns dungeon '+JSON.stringify([dungeon.id,dungeon.revision,dungeon.runId,dungeon.runRevision,action,values||null]));}
+            if(dungeon.canEdit){
+              function num(label,value,min,max){var line=el('label','row'),input=el('input');input.type='number';input.min=min;input.max=max;input.step=1;input.value=String(value);input.setAttribute('aria-label',label+' for '+dungeon.name);line.appendChild(el('span','desc',label));line.appendChild(input);item.appendChild(line);return input;}
+              var limit=num('Cap',dungeon.cap,1,24),min=num('Return minimum seconds',dungeon.backMin,0,86400),max=num('Return maximum seconds',dungeon.backMax,0,86400);
+              var save=el('button','tsbtn','Save dungeon limits');save.onclick=function(){var values=[Number(limit.value),Number(min.value),Number(max.value)];if(!values.every(Number.isInteger)||values[0]<1||values[0]>24||values[1]<0||values[2]>86400||values[2]<values[1])return;confirmChoice('Save dungeon limits','Apply these limits to the next run?',function(){request('save',values);});};item.appendChild(save);
+            }
+            if(dungeon.fill){var fill=el('button','tsbtn','Fill it now');fill.disabled=dungeon.filling;fill.onclick=function(){confirmChoice('Fill '+dungeon.name,'Queue the existing encounter within its cap. Everybody must be outside.',function(){request('fill');});};item.appendChild(fill);}
+            if(dungeon.clear){var clear=el('button','tsbtn','Clear it');clear.onclick=function(){confirmChoice('Clear '+dungeon.name,'Suspend its live enemies while empty, preserving hunt targets and reward state?',function(){request('clear');});};item.appendChild(clear);}
+            return;
+          }
+          if(!setting)return;
+          field('Admitted',String(setting.admitted)+' including authored placements',item);
+          if(d.canGo&&setting.canGo){var go=el('button','tsbtn','Go there');go.onclick=function(){confirmChoice('Go to '+r.key,'Move to the recorded outdoor location? Hostile creatures may be present.',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
+          if(!d.admin||!v.editable)return;
+          function input(label,settingValue,min,max,hint){var line=el('label','row'),box=el('input');line.appendChild(el('span','desc',label));box.type='number';box.min=min;box.max=max;box.step=1;box.value=settingValue===null?'':String(settingValue);box.placeholder=hint;box.setAttribute('aria-label',label+' for '+r.key);line.appendChild(box);item.appendChild(line);return box;}
+          var capBox=input('Total cap',setting.value.cap,setting.placed,1000,'Authored: '+setting.caps.join(', ')),backBox=input('Return minutes',setting.value.returnMinutes,1,1440,'NPC rules or authored: '+setting.returns.join(', '));
+          var actions=el('div','row'),save=el('button','tsbtn primary','Save'),reset=el('button','tsbtn','Reset');
+          save.onclick=function(){var next={cap:capBox.value===''?null:Number(capBox.value),returnMinutes:backBox.value===''?null:Number(backBox.value)};
+            if(next.cap!==null&&(!Number.isInteger(next.cap)||next.cap<setting.placed||next.cap>1000)||next.returnMinutes!==null&&(!Number.isInteger(next.returnMinutes)||next.returnMinutes<1||next.returnMinutes>1440))return;
+            confirmChoice('Save habitat settings','New admissions and returns will use these settings. Existing authored actors stay in place.',function(){net('/staffworld spawns save '+v.revision+' '+JSON.stringify([r.key,next]));});};
+          reset.onclick=function(){confirmChoice('Reset habitat settings','Restore the authored cap and NPC return rules?',function(){net('/staffworld spawns reset '+v.revision+' '+JSON.stringify([r.key]));});};actions.appendChild(save);actions.appendChild(reset);item.appendChild(actions);
+        });
+      }
+      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.setAttribute('aria-pressed',v&&v.group===key?'true':'false');b.onclick=function(){querySpawns(key,0);};chips.appendChild(b);});renderSpawns();
     }
-    elBody.appendChild(card);
+    elBody.appendChild(wrap);
+  }
+  function eventSend(row){return net('/event-v1 '+JSON.stringify(row));}
+  function eventsView(staff){
+    var data=events||{},rows=Array.isArray(data.rows)?data.rows:[];
+    var toolbar=el('div','row');
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){eventSend(['view']);};toolbar.appendChild(refresh);elBody.appendChild(toolbar);
+    if(data.error)elBody.appendChild(el('p','desc',data.error));
+    if(data.canHost&&!staff){
+      var form=el('div','card');form.appendChild(el('div','name',data.staff?'Publish an event':'Submit an event for staff approval'));
+      [['title','Event name','text',70],['place','Meeting place','text',100],['when','Date and time (local)','datetime-local',0],['details','Details','text',340]].forEach(function(field){
+        var label=el('label','desc',field[1]),box=el(field[0]==='details'?'textarea':'input','');if(box.tagName==='INPUT')box.type=field[2];box.value=eventDraft[field[0]];box.setAttribute('aria-label',field[1]);if(field[3])box.maxLength=field[3];box.oninput=function(){eventDraft[field[0]]=box.value;};label.appendChild(box);form.appendChild(label);
+      });
+      var send=el('button','tsbtn',data.staff?'Publish':'Submit');send.onclick=function(){var when=new Date(eventDraft.when).getTime();if(!Number.isFinite(when)){status='Choose a date and time.';statusKind='no';drawFoot();return;}eventSend(['create',eventDraft.title.trim(),eventDraft.place.trim(),eventDraft.details.trim(),when]);};form.appendChild(send);elBody.appendChild(form);
+    }
+    rows.forEach(function(e){
+      if(!staff&&e.state!=='open'&&!e.mine&&!e.joined)return;
+      var card=el('div','card');card.appendChild(el('div','name',e.title));card.appendChild(el('div','desc',String(e.host)+' · '+new Date(e.when).toLocaleString()+' · '+e.place));
+      card.appendChild(el('div','desc',e.details));card.appendChild(el('div','desc',cap(e.state)+' · '+e.count+' signed up'));
+      if(e.myReward)card.appendChild(el('div','desc',e.myReward));
+      function action(label,verb){var b=el('button','tsbtn',label);b.onclick=function(){eventSend([verb,e.id,e.revision]);};card.appendChild(b);}
+      if(!staff&&e.state==='open'&&!e.joined&&e.when>Date.now())action('Sign up','signup');
+      if(!staff&&e.state==='open'&&e.joined&&!e.myReward)action('Withdraw','withdraw');
+      if((staff||e.mine)&&['pending','open'].indexOf(e.state)>=0)action('Cancel','cancel');
+      if(staff&&e.state==='pending')action('Approve','approve');
+      if(staff&&e.state==='open')action('Close signups','close');
+      if(staff&&Array.isArray(e.members)){
+        e.members.forEach(function(member){
+          var line=el('div','row');line.appendChild(el('span','desc',member.name+' #'+member.pid+(member.reward?' · '+member.reward.name+' × '+member.reward.count+' ('+member.reward.state+')':'')));
+          if(e.when<=Date.now()&&['open','closed'].includes(e.state)&&(!member.reward||member.reward.state==='pending')){
+            var select=el('button','tsbtn',member.reward?'Finish reward':'Reward');select.onclick=function(){eventSelected=e.id;eventPerson=String(member.pid);eventItem='';eventSend(['items',e.id,e.revision,eventQuery]);draw(true);};line.appendChild(select);
+            if(eventSelected===e.id&&eventPerson===String(member.pid)){
+              if(!member.reward){
+                var query=el('input','');query.value=eventQuery;query.placeholder='Item name or form ID';query.setAttribute('aria-label','Find event reward');query.oninput=function(){eventQuery=query.value;};line.appendChild(query);
+                var find=el('button','tsbtn','Find');find.onclick=function(){eventSend(['items',e.id,e.revision,eventQuery]);};line.appendChild(find);
+                var item=el('select','');item.setAttribute('aria-label','Event reward item');var blank=el('option','','Choose item');blank.value='';item.appendChild(blank);(data.items||[]).forEach(function(row){var option=el('option','',row.name+' ('+row.desc+')');option.value=row.desc;item.appendChild(option);});item.value=eventItem;item.onchange=function(){eventItem=item.value;};line.appendChild(item);
+                var count=el('input','');count.type='number';count.min='1';count.max='1000';count.value=eventCount;count.setAttribute('aria-label','Event reward count');count.oninput=function(){eventCount=count.value;};line.appendChild(count);
+              }
+              var give=el('button','tsbtn',member.reward?'Finish reward':'Give reward');give.onclick=function(){if(!member.reward&&(!eventItem||!Number.isInteger(Number(eventCount))||Number(eventCount)<1||Number(eventCount)>1000))return;eventSend(['reward',e.id,e.revision,member.pid,eventItem,Number(eventCount)]);};line.appendChild(give);
+            }
+          }
+          card.appendChild(line);
+        });
+      }
+      elBody.appendChild(card);
+    });
+    if(!rows.length)elBody.appendChild(el('p','lead',events?'No events listed.':'Loading events.'));
+  }
+  function syncPortrait() {
+    var wanted = shown && tab === 'identity' && character && !character.creating && character.identity ? Number(character.identity.profile) : 0;
+    if (!(Number.isSafeInteger(wanted) && wanted > 0)) wanted = 0;
+    if (wanted === portraitWanted) return;
+    if (portraitWanted) tell('portrait close');
+    portraitWanted = wanted; portraitLive = false; portraitAngle = Math.PI; portraitDrag = null;
+    if (wanted) tell('portrait open ' + wanted);
+  }
+  function rotatePortrait(delta) {
+    if (!portraitLive || !Number.isFinite(delta)) return;
+    portraitAngle = ((portraitAngle + delta + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI;
+    tell('portrait turn ' + portraitWanted + ' ' + portraitAngle.toFixed(5));
+  }
+  function identityView() {
+    var id = character.identity || {}, layout = el('div','identity-layout');
+    var picture=el('div','identity-picture');picture.tabIndex=portraitLive?0:-1;
+    picture.setAttribute('aria-label','Character portrait. Drag or use the left and right arrow keys to turn.');
+    picture.onpointerdown=function(ev){
+      if(!portraitLive||ev.button!==0)return;
+      portraitDrag={x:ev.clientX,id:ev.pointerId};
+      if(picture.setPointerCapture)picture.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    };
+    picture.onpointermove=function(ev){
+      if(!portraitDrag||portraitDrag.id!==ev.pointerId)return;
+      var dx=ev.clientX-portraitDrag.x;portraitDrag.x=ev.clientX;rotatePortrait(dx*0.012);
+    };
+    picture.onpointerup=picture.onpointercancel=picture.onlostpointercapture=function(){
+      if(!portraitDrag)return;portraitDrag=null;if(shown&&tab==='identity')draw(false);
+    };
+    picture.onkeydown=function(ev){if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){rotatePortrait(ev.key==='ArrowLeft'?-0.18:0.18);ev.preventDefault();}};
+    layout.appendChild(picture);
+    var facts=el('div','identity-facts');facts.appendChild(el('div','name',id.name||'Character'));
+    var details=[];if(id.profile)details.push('#'+id.profile);if(id.race)details.push(id.race);
+    if(Number.isFinite(id.created)&&id.created>0)details.push(Math.max(0,Math.floor((Date.now()-id.created)/86400000))+' days since creation');
+    if(Number.isFinite(id.trackedMs))details.push((id.trackedMs/3600000).toFixed(1)+' h played since tracking began');
+    if(details.length)facts.appendChild(el('div','desc',details.join(' · ')));
+    var tiles=el('div','identity-tiles');
+    function tile(label,value){
+      if(value===undefined||value===null||value==='')return;
+      var card=el('div','card');card.appendChild(el('div','desc',label));card.appendChild(el('div','name',String(value)));tiles.appendChild(card);return card;
+    }
+    (id.memberships||[]).forEach(function(row){tile(row.kind==='faction'?'Faction':'Business',row.name+' · '+row.rank);});
+    if(Array.isArray(id.offices)&&id.offices.length)tile('Offices',id.offices.join(', '));
+    if(id.discord){tile('Discord roles',(id.discord.roles||[]).join(', ')||'None');tile('Patron tier',id.discord.patron||'None');}
+    tile('Gold carried',id.gold);tile('Class',character['class']);tile('Profession',character.profession);
+    tile('Speciality',character.half);tile('Skill points',character.points);
+    if(id.hair&&id.hair.current&&/^#[0-9a-f]{6}$/i.test(id.hair.current.colour||'')){
+      var hair=tile('Hair',id.hair.current.name),swatch=el('span','tag','');swatch.style.background=id.hair.current.colour;swatch.style.width='23px';swatch.style.height='18px';hair.appendChild(swatch);
+    }
+    facts.appendChild(tiles);layout.appendChild(facts);elBody.appendChild(layout);
   }
   function draw(force) {
     if (!root) return;
@@ -2564,12 +3363,13 @@
     }
     var t = tabOf(tab);
     var grouped = !!(character && !character.creating);
-    root.className = shown ? 'on' + (grouped ? ' grouped' : '') : '';
+    syncPortrait();
+    root.className = shown ? 'on' + (grouped ? ' grouped' : '') + (portraitWanted&&portraitLive?' portrait-live':'') : '';
     var pending = grouped && window.thornswoodParty && window.thornswoodParty.requestCount ? window.thornswoodParty.requestCount() : 0;
     inboxButton.textContent = pending ? 'Inbox (' + pending + ')' : 'Inbox';
     headingWho.textContent = grouped && character.identity ? String(character.identity.name) + '  #' + character.identity.profile : '';
     drawSearch();
-    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'purse' || tab === 'health' || tab === 'staff-contracts' || (t && t.source==='quests')) ? character : view && view.at)]);
+    var key = JSON.stringify([tab, list, tab === 'settings' ? [character && character.firstStepsAvailable, !!(character && character.firstSteps)] : null, (tab === 'office' || t && t.officeTool) ? office : ((tab === 'identity' || tab === 'records' || tab === 'purse' || tab === 'health' || tab === 'staff-contracts' || (t && t.source==='quests')) ? character : (tab==='events'||tab==='staff-events')?events:view && view.at)]);
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     if (grouped && t) {
       selectedGroup = t.group; selectedSection = t.section;
@@ -2589,14 +3389,18 @@
       });
       list = list.filter(function (item) { return item.section === selectedSection; });
     }
+    var drawnFamilies = [];
     list.forEach(function (item) {
-      var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
+      var family = grouped ? ruleFamily(item.key) : '';
+      if (family && drawnFamilies.indexOf(family) >= 0) return;
+      if (family) drawnFamilies.push(family);
+      var b = navButton(elNav, family || item.label, family ? ruleFamily(tab) === family : item.key === tab, 'data-tab', function () { if (!family || ruleFamily(tab) !== family) choose(item.key); });
       b.setAttribute('data-tab', item.key);
       if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
+      else if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
     });
-    elNav.style.display = grouped && list.length === 1 ? 'none' : '';
-    if (!force && key === drawnKey) { drawFoot(); return; }
+    elNav.style.display = grouped && elNav.children.length === 1 ? 'none' : '';
+    if (!force && (key === drawnKey || portraitDrag && tab==='identity')) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
     if (api && api.attachEsc) {
@@ -2621,10 +3425,18 @@
     resetOfficeArm();
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
+    else if (t.via === 'roles') rolesView();
+    else if (t.via === 'playerBase') playerBaseView();
+    else if (t.via === 'combatRules') combatRulesView();
+    else if (t.via === 'fees') feeRulesView();
+    else if (t.via === 'restart') restartView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
+    else if (t.via === 'tradeLog') tradeLogView();
     else if (t.source === 'identity') identityView();
+    else if(t.source==='events'||t.source==='staff-events')eventsView(t.source==='staff-events');
+    else if(t.source==='staff-world')staffWorldView(t.sub);
     else if (t.source === 'records') personalRecordView();
     else if(t.source==='purse')purseView();
     else if (t.source === 'health') healthView();
@@ -2637,7 +3449,11 @@
         'cells of their hold\'s jail. Staff hold no office, but end a claim and set the rent at any door, and have every staff ' +
         'tool here; each press is logged for staff.'));
       drawOffice();
-    } else if (!t.ready) drawLater(t);
+    } else if (!t.ready) {
+      var ruleNav = ruleSubnav(t.key);
+      if (ruleNav) elBody.appendChild(ruleNav);
+      drawLater(t);
+    }
     else drawSettings(t.key);
     drawFoot();
   }
@@ -2651,8 +3467,11 @@
       draw(true);
       keepLive();
       if(tab!=='purse'&&tab!=='skill-body')net('/pick refresh');
+      eventSend(['view']);
       if(tab==='staff-record')requestRecord();
       else if(tab==='staff-reports')requestReports();
+      else if(tab==='staff-trade-log'){requestTradeLog();draw(true);}
+      else if(tabOf(tab)&&tabOf(tab).source==='staff-world')net('/staffworld '+tabOf(tab).sub+' view');
       else if (view && Array.isArray(view.tabs) && view.tabs.length) net('/menustaff view');
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -2673,9 +3492,10 @@
   function close(how) {
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
     if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
-    if (!shown) return;
+    if (!shown) {closeDestinationMap();return;}
+    var oldTab=tabOf(tab);if(oldTab&&oldTab.source==='staff-world')net('/staffworld '+oldTab.sub+' close');
     if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0;
-    boardPlacement=null;shown = false;
+    boardPlacement=null;warDraft=null;shown = false;syncPortrait();
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); detachEmbedded(); unmountEngine();
     resetOfficeArm();
@@ -2687,6 +3507,7 @@
   function requestClose(how) { whenLeave(function () { close(how); }); }
 
   document.addEventListener('keydown', function (ev) {
+    if(destinationPanel&&ev.key==='Escape'){ev.preventDefault();closeDestinationMap();return;}
     if (!shown || ev.defaultPrevented || ev.repeat) return;
     if(boardPlacement&&!leaveChoice&&(!ev.target||!['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName))){
       var key=String(ev.key||'').toLowerCase();
@@ -2698,6 +3519,7 @@
 
   window.thornswoodMenu = {
     open: open,
+    showAnnouncement:showAnnouncement,
     openExisting: openExisting,
     setLook: function (v) {
       if (!v || typeof v !== 'object') return;
@@ -2718,28 +3540,67 @@
       return true;
     },
     setQuestBearing:setQuestBearing,
+    showDestinationMap:showDestinationMap,
+    closeDestinationMap:closeDestinationMap,
     firstStepsState: function () {
       return character && character.firstStepsAvailable ? (character.firstSteps ? 'shown' : 'hidden') : '';
     },
     firstSteps: function (show) { net('/pick firststeps ' + (show ? 'show' : 'hide')); },
     refreshTabs: function () { sayHas(); if (shown) draw(false); },
+    revokeDungeonStaff:function(){if(character){character.dungeonStaff=false;sayHas();if(shown)draw(true);}},
     requestClose: function () { requestClose(''); },
+    setPortrait: function(profile,live){
+      if(Number(profile)!==portraitWanted||!shown||tab!=='identity'||portraitLive===!!live)return;
+      portraitLive=!!live;portraitDrag=null;
+      if(root){root.classList.toggle('portrait-live',portraitLive);var picture=root.querySelector('.identity-picture');if(picture)picture.tabIndex=portraitLive?0:-1;}
+    },
     setCharacter: function (c) {
       var had = character && !character.creating;
+      var previousProfile=character&&character.identity&&character.identity.profile;
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;typed['staff-npcs']={};}
+      if(c&&staffWorldData&&(staffWorldData.tab==='npcs'?(c.staffWorldRules===undefined?!c.staffWorld:!c.staffWorldRules):!c.staffWorld)){staffWorldData=null;}
+      if(c&&!(c.staffWorldRules===undefined?c.staffWorld:c.staffWorldRules))typed['staff-npcs']={};
+      if(c&&!c.staffWorld){announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;}
       character = c && typeof c === 'object' ? c : null;
+      if(!character||character.creating||!character.identity||Number(character.identity.profile)!==Number(previousProfile)){
+        if(view)view.tradeLog=null;tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};
+      }
+      if(!character||character.creating||(!had)||(events&&events.profile&&character.identity&&events.profile!==character.identity.profile)){events=null;eventSelected='';eventPerson='';eventItem='';eventDraft={title:'',place:'',details:'',when:''};eventQuery='';eventCount='1';}
       if (!had && character && !character.creating) tab = character.firstSteps ? 'start' : (character.identity ? 'identity' : '');
       sayHas();
       if (shown) draw(false);
     },
     close: function () { close(''); },
     toggle: function () { if (shown) requestClose(''); else open(); },
-    isOpen: function () { return shown; },
+    isOpen: function () { return shown||!!destinationPanel; },
     has: function () { return tabs().length > 0; },
+    setStaffWorld:function(v){
+      if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
+      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null;}staffWorldData=null;sayHas();if(shown)draw(true);return;}
+      if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
+      if(v.tab==='announcements'&&discordIntent&&String(v.said||'').indexOf('Discord request refused. ')===0)discordIntent=null;
+      if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&(v.discord.target||v.server)===discordIntent.target&&v.discord.rows.some(r=>r.id===discordIntent.id))){
+        discordText='';discordWhen='';discordIntent=null;
+      }
+      if(v.tab==='announcements'&&relayIntent&&v.relay&&v.relay.target===relayIntent.target&&Array.isArray(v.relay.rows)&&v.relay.rows.some(r=>r.id===relayIntent.id))relayIntent=null;
+      if(v.tab==='announcements'&&relayIntent&&String(v.said||'').indexOf('Game announcement refused. ')===0)relayIntent=null;
+      if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
+      staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
+    },
+    setEvents:function(v){
+      if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
+      events=v; if(!events.staff){eventPerson='';eventItem='';}
+      sayHas();if(shown)draw(false);
+    },
     setData: function (v) {
-      var previousRecord=view&&view.record,priorPersonal=view&&view.personalRecord;
+      var previousRecord=view&&view.record,priorPersonal=view&&view.personalRecord,previousTrade=view&&view.tradeLog;
       view = (v && typeof v === 'object') ? v : null;
       if(view&&Array.isArray(view.tabs)&&view.tabs.some(function(t){return t.key==='staff-record';})){if(!view.record&&previousRecord)view.record=previousRecord;if(!view.personalRecord&&priorPersonal)view.personalRecord=priorPersonal;}
       if(!view||!Array.isArray(view.tabs)||!view.tabs.some(function(t){return t.key==='staff-reports';}))selectedReport='';
+      if(view&&Array.isArray(view.tabs)&&view.tabs.some(t=>t.key==='staff-trade-log')){if(!view.tradeLog&&previousTrade)view.tradeLog=previousTrade;}
+      else {tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};}
+      if(!view||!view.roles){delete typed.roles;roleDraftRevision=rolePendingRevision=null;}
+      if(!view||!view.feeRules){delete typed['fee-rules'];feePending=null;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);

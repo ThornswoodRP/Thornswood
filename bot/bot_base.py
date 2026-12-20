@@ -30,6 +30,7 @@ import urllib.request
 #   news-said.json          which release notes it has posted
 #   rules-carried.json      who reacted to a rules message it sent again
 #   restarts-said.json      which restart notices it has posted
+#   staff-announcement-intents.json  durable explicit game announcement receipts
 #   staff-notices.json      which staff notice became which message
 #   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed

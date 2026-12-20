@@ -32,9 +32,9 @@
   for exactly that and logs in as that profile. thornswood-front.js hears the
   same message and writes the choice to disk for the launcher, which fetches
   the voice token for it and keeps the books. A delete is a line to the
-  plugin, 'select:forget <id>', which the launcher reads the same way and
-  drops the character from its list; the character itself stays on the
-  server, the way the old launcher's Delete worked.
+  plugin, 'select:forget <request>', which the launcher reads the same way and
+  requests deletion with typed confirmation. The site retires the number
+  and the selected server releases the character and holdings at restart.
 
   MUSIC: the launcher passes a file name when the build carries the theme,
   and the page plays it on a loop from the menu through the loading screen.
@@ -60,6 +60,8 @@
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
   var forgetText = '';
   var forgetInput = null;
+  var forgetPrompt = 0;
+  var previewProfile = 0;
   var askedAt = 0;       // when the confirm strip went up
 
   function tell(what) {
@@ -85,6 +87,9 @@
     'background:#0b0907;',
     'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
+    '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
+    '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
+    '#ts-select.preview-live .panel{width:min(860px,49vw);background:rgba(9,8,6,.94)}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -345,6 +350,7 @@
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
+    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) elStatus.textContent = '';
     tell('the front is in, so the slots can be picked');
   }
@@ -643,8 +649,27 @@
     return false;
   }
 
+  function previewClose() {
+    previewProfile = 0;
+    root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { console.warn('Character preview close failed', e); }
+  }
+  function previewSelection() {
+    var e = slots()[at];
+    var id = frontIn && !introPhase && !sent && !waiting && e && e.c && e.c.preview && !e.c.pk && !e.c.banned && !e.c.gone ? e.id : 0;
+    if (id === previewProfile) return;
+    if (!id) { if (previewProfile) previewClose(); return; }
+    previewProfile = id; root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { console.warn('Character preview request failed', e); }
+  }
+  function previewResult(id, state) {
+    if (Number(id) !== previewProfile || sent || waiting) return;
+    root.classList.toggle('preview-live',state === 'ready');
+  }
+
   function draw() {
-    elList.textContent = '';
+    var into = document.createElement('div');
+    forgetInput = null;
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
@@ -700,15 +725,16 @@
         stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
         card.appendChild(stats);
         var bin = el('div', 'bin');
-        bin.title = 'Forget this character';
+        bin.title = 'Delete this character';
         bin.innerHTML = BIN;
         bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
         bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
         card.appendChild(bin);
         if (asking === e.id) {
           var strip = el('div', 'confirm');
-          var q = el('div', 'q', 'Forget ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'This launcher drops it from the list. The character itself stays on the server.'));
+          strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
+          var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
           var entry = el('input', 'forgetname');
           entry.type = 'text';
           entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
@@ -718,11 +744,15 @@
           q.appendChild(entry);
           strip.appendChild(q);
           var b = el('div', 'b');
-          var yes = el('div', 'btn2 danger', 'Forget');
+          var yes = el('div', 'btn2 danger', 'Delete permanently');
           yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
-          function changed() { forgetText = entry.value; yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true'); }
-          entry.oninput = changed; changed();
+          yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          entry.oninput = function () {
+            forgetText = this.value;
+            var button = this.parentNode.parentNode.querySelector('.danger');
+            if (button) button.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          };
           entry.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           var no2 = el('div', 'btn2', 'Keep');
           no2.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
@@ -752,9 +782,18 @@
         if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
-      elList.appendChild(card);
+      card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
+      into.appendChild(card);
     });
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) {
+      var findLive = window.thornswoodDialog.patch(elList, into, 'slots');
+      if (forgetInput) forgetInput = findLive(forgetInput);
+    } else {
+      elList.textContent = '';
+      while (into.firstChild) elList.appendChild(into.firstChild);
+    }
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
+    previewSelection();
   }
 
   /* Put the confirm strip up on a slot, by index, and by id when it is known. */
@@ -766,6 +805,7 @@
     at = i;
     asking = id === null || id === undefined ? Number(e.c.profileId) || 0 : id;
     forgetText = '';
+    forgetPrompt++;
     askedHow(how);
     draw();
   }
@@ -792,12 +832,13 @@
 
   function forget(id) {
     if (!forgetMatches(id)) return;
+    var confirmation = forgetText;
     asking = 0;
     forgetText = '';
     forgetInput = null;
     chars = chars.filter(function (c) { return Number(c.profileId) !== id; });
     if (last === id) last = 0;
-    tell('forget ' + id);
+    tell('forget ' + JSON.stringify({ id: id, name: confirmation, at: Date.now() }));
     draw();
   }
 
@@ -1035,6 +1076,7 @@
       return;
     }
     sent = true;
+    previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
     joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
@@ -1281,12 +1323,13 @@
 
   window.thornswoodSelect = {
     play: play,
+    previewState: previewResult,
     acked: onAcked,
     // The front, once a second while this page is up: whether the game is the
     // window Windows is sending the keys to. See keysCount above.
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
-    close: function () { root.className = 'gone'; },
+    close: function () { previewClose(); root.className = 'gone'; },
     stopMusic: function () {
       if (!audio) return;
       try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }

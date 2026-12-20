@@ -18,8 +18,8 @@
   no chat commands for what people do (Patrick, 4 October).
 
   setData with open set asks the plugin for the panel ('ride:wants') rather
-  than opening it, because the carriage mod's own conversation opens on the
-  same press and the panel waits for it to close. The plugin opens it, and
+  than opening it. A server-confirmed driver ID lets the plugin resolve the
+  correct local reference and close the obsolete conversation. The plugin opens it, and
   closes it when you walk away from the driver. A later setData redraws what
   is open: a refusal comes back as the same view with the server's line in
   it, and the panel stays. open false closes it.
@@ -232,7 +232,7 @@
     function tick(){
       var left=Math.max(0,due-Date.now()), sec=Math.ceil(left/1000);
       voyageHud.style.display='';
-      voyageHud.innerHTML=(v.kind==='carriage'?'Leaves for ':'Ferry to ')+esc(v.to)+' · '+Math.floor(sec/60)+'m '+sec%60+'s<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
+      voyageHud.innerHTML=(v.kind==='carriage'?'Leaves for ':'At sea · ')+esc(v.to)+' · '+Math.floor(sec/60)+'m '+sec%60+'s<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
       if (!left) { clearInterval(voyageClock); voyageClock=0; }
     }
     voyageClock=setInterval(tick,1000); tick();
@@ -272,7 +272,8 @@
       var showingControl = data.mode === 'staff' || data.mode === 'steward';
       if (shown) { draw(); return; }
       if(showingControl && window.thornswoodMenu && window.thornswoodMenu.isOpen()) window.thornswoodMenu.close();
-      tell(showingControl ? 'wants-control' : 'wants');
+      var driverId = Number(data.driverId);
+      tell(showingControl ? 'wants-control' : Number.isInteger(driverId) && driverId > 0 && driverId <= 0xffffffff ? 'wants-driver ' + driverId : 'wants');
     }
   };
 

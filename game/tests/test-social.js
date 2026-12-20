@@ -404,7 +404,9 @@ if (social && trade) {
     const book = w.soc.findJournal(w.soc.stateOf(A), jid);
     yes('and it is in the journal', book.pages.length === 1 && book.pages[0].text === 'It rained.');
     const pid = book.pages[0].id;
+    w.g.__thornswoodMapLocation=(cell,pos)=>({world:cell,pos,name:'Measured room'});
     yes('owner pins the server-measured current location',/pinned/.test(w.soc.pinJournal(A,jid,pid,false))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].pin.cell==='town:X.esm');
+    yes('owner map view is derived only at read and never saved on the page',w.soc.journalView(A).journals[0].pages[0].pin.map.name==='Measured room'&&!w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].pin.map);
     yes('a non-owner cannot replace the pin',/not one of your pages|journal is unavailable/.test(w.soc.pinJournal(B,jid,pid,false)));
     w.soc.writePage(A, jid, pid, 'Day one', 'It rained all week.');
     yes('writing the same page again edits it rather than adding one',
@@ -421,6 +423,7 @@ if (social && trade) {
     yes('and it is not a copy: they read what it says now',
         mineB[0].pages[0].text === 'It rained all week.' && mineB[0].pages[0].pin.cell==='town:X.esm');
 
+    yes('read access includes the verified map frame',mineB[0].pages[0].pin.map.name==='Measured room');
     w.soc.share(A,jid,'',102,'write');
     var blind=w.soc.sharedWithMe(B)[0];
     yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);

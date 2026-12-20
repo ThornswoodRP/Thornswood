@@ -281,7 +281,10 @@ foreach ($ins in $installers) {
                 if ($ins.High) {
                     $child = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
                                Where-Object { "$($_.CommandLine)" -like "*$mark*" -and "$($_.CommandLine)" -like '*server-log.js*' }) | Select-Object -First 1
-                    if ($child) { $voiceKid = @(Get-CimInstance Win32_Process -Filter ("Name = 'node.exe' AND ParentProcessId = " + [int]$child.ProcessId)) | Select-Object -First 1 }
+                    # A process is the writer's child only when it started after the writer (#8384):
+                    # Windows keeps a dead parent's id on its children and reuses ids (#9140).
+                    if ($child) { $voiceKid = @(Get-CimInstance Win32_Process -Filter ("Name = 'node.exe' AND ParentProcessId = " + [int]$child.ProcessId) |
+                                                Where-Object { $_.CreationDate -ge $child.CreationDate }) | Select-Object -First 1 }
                 } else {
                     $child = @(Get-CimInstance Win32_Process -Filter ("Name = '" + (Split-Path -Leaf $boxPs) + "'") |
                                Where-Object { "$($_.CommandLine)" -like "*$mark*" }) | Select-Object -First 1

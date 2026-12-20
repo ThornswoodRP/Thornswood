@@ -74,7 +74,13 @@ const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
 const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
-const { ADMIN_ACTS, askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
+const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
+const staffPolicy = require('./staff-policy');
+const { staffAnnouncement } = require('./staff-announcements');
+const gameAnnouncements = require('./staff-game-announcements');
+const { requestCopy, copyTurn } = require('./staff-policy-copy');
+
+const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
   putSessionLogs, putSessions, retentionSay, sessionKey,
@@ -83,7 +89,7 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
+const { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
 const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
@@ -391,7 +397,7 @@ async function handle(req, res) {
      the first thing either asks after the wipe. Here, as the ask comes in and
      below the question above, so each of those routes reads linked.json
      after it and a page on another site starts nothing. */
-  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters') takeWipeRequests();
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters' || route === '/api/character-deletions' || route === '/dev/api/character-deletions') takeWipeRequests();
 
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
@@ -704,6 +710,7 @@ async function handle(req, res) {
     return sendJson(res, w.member ? 200 : 401, {
       ok: w.member, admin: w.admin, dev: !!w.dev, play: !!w.play,
       name: w.name,
+      sharedLive: !!(w.id && w.play && !w.banned && ['main','dev'].some((srv) => staffPolicy.allowed(srv,w,'online',Date.now()))),
       discord: discordReady(),
       invite: cfg.discord.invite || ''
     });
@@ -1067,6 +1074,23 @@ async function handle(req, res) {
     with the asks it had; it gets what still waits for it and when to come
     back. What an ask did is recorded by the game server that did it.
   */
+  // Main policy copies originate only from an authenticated Dev game server.
+  // Resolve the actual Dev character and current Council membership here.
+  if (route === '/dev/api/staff/game/role-policy-copy' && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
+    let o;
+    try { o = await bodyObject(req, 4000); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    const pid = Number(o.byProfileId), id = accountOf(pid);
+    const character = (jsonFile(LINKED, {})[id]?.dev?.chars || []).find((c) => Number(c.id) === pid && Number(c.slot) > 0);
+    if (!Number.isSafeInteger(pid) || !id || !character || characterBar(pid, Date.now())) return sendJson(res, 403, { error: 'No eligible Dev Council character.' });
+    const w = await standing(id);
+    if (w.lookupFailed) return sendJson(res, 503, { error: 'Could not confirm Council membership.' });
+    const now = Date.now();
+    if (!w.devBuild || !staffPolicy.currentCouncil('dev',w,now)) return sendJson(res, 403, { error: 'Current Council membership is required.' });
+    const result = requestCopy(id, o, now);
+    return sendJson(res, result.code, result.body || { error: result.error });
+  }
   if ((route === '/api/live' || route === '/dev/api/live') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
@@ -1076,8 +1100,12 @@ async function handle(req, res) {
     try { o = await bodyObject(req, 1024 * 1024); }
     catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
     const srv = route.indexOf('/dev/') === 0 ? 'dev' : 'main';
-    const turn = liveTurn(srv, o, Date.now());
-    return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting, next: turn.next });
+    const now = Date.now();
+    const policyReady = staffPolicy.receivePolicy(srv, o, now);
+    const turn = liveTurn(srv, o, now);
+    const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
+    const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
+    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy, announcements });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
@@ -1215,6 +1243,69 @@ async function handle(req, res) {
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
+  const gameTradeLog = /^(\/dev)?\/api\/staff\/game\/trade-log$/.exec(route);
+  if (gameTradeLog && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey))) return sendJson(res,401,{error:'no'});
+    let o;
+    try { o = await bodyObject(req, 4096); }
+    catch (e) { passBodyFailure(e); return sendJson(res,400,{error:'bad json'}); }
+    const srv = gameTradeLog[1] ? 'dev' : 'main';
+    const pid = Number(o.byProfileId), id = accountOf(pid);
+    const row = jsonFile(LINKED,{})[id];
+    const realm = srv === 'dev' ? row?.dev : row;
+    if (!Number.isSafeInteger(pid) || !id || !Array.isArray(realm?.chars) ||
+        !realm.chars.some(c=>c && Number(c.id)===pid && Number(c.slot)>0) || characterBar(pid,Date.now())) {
+      return sendJson(res,403,{error:'No eligible staff character on this realm.'});
+    }
+    const w = await standing(id), now = Date.now();
+    if (w.lookupFailed) return sendJson(res,503,{error:'Could not confirm staff role.'});
+    if ((srv==='dev' && !w.devBuild) || !staffPolicy.allowed(srv,w,'trade',now,'admin')) return sendJson(res,403,{error:'Trade log permission required.'});
+    const limit = o.limit == null ? 40 : o.limit;
+    const days = o.days == null ? 90 : o.days;
+    const kind = o.kind == null ? '' : o.kind;
+    if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || ![1,7,30,90].includes(days) ||
+        !['','trade','sale','take','drop','put','takeback'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
+        (o.flagged!=null && typeof o.flagged!=='boolean')) return sendJson(res,400,{error:'Invalid ledger filters.'});
+    for (const [key, at] of staffLedgerReads) if(now-at>=1000) staffLedgerReads.delete(key);
+    const readKey = srv+':'+id;
+    if (staffLedgerReads.has(readKey) || staffLedgerReads.size>=1000) return sendJson(res,429,{error:'Wait a moment before searching again.'});
+    staffLedgerReads.set(readKey,now);
+    const q = String(o.q||'').trim().slice(0,64).replace(/^#(?=\d+$)/,'');
+    const found=searchLedger(q,srv,o.flagged===true,now,{days,kind,limit});
+    return sendJson(res,200,{ok:true,keepDays:found.keepDays,rows:found.rows.slice(0,limit),more:found.more||found.rows.length>limit});
+  }
+  const gameAnnouncement = /^(\/dev)?\/api\/staff\/game\/announcements$/.exec(route);
+  if (gameAnnouncement && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey))) return sendJson(res,401,{error:'no'});
+    let o;
+    try { o=await bodyObject(req,4096); }
+    catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const srv=gameAnnouncement[1]?'dev':'main';
+    const pid=Number(o.byProfileId),id=accountOf(pid), row=jsonFile(LINKED,{})[id];
+    const realm=srv==='dev'?row?.dev:row;
+    if(!Number.isSafeInteger(pid)||!id||!Array.isArray(realm?.chars)||!realm.chars.some(c=>c&&Number(c.id)===pid&&Number(c.slot)>0)||characterBar(pid,Date.now()))return sendJson(res,403,{error:'No eligible staff character on this realm.'});
+    const w=await standing(id),now=Date.now();
+    if(w.lookupFailed)return sendJson(res,503,{error:'Could not confirm staff role.'});
+    if((srv==='dev'&&!w.devBuild)||!staffPolicy.allowed(srv,w,'world',now))return sendJson(res,403,{error:'World announcement permission required.'});
+    const target=o.target===undefined?srv:o.target;
+    if(!['main','dev'].includes(target))return sendJson(res,400,{error:'Choose Main or Dev.'});
+    // Cross-realm actions require verified current policy on both realms and an
+    // eligible character on the destination. The game key authenticates the
+    // origin route and its actual acting profile, never the selected target.
+    const targets=[srv];
+    const other=srv==='main'?'dev':'main', otherRealm=other==='dev'?row?.dev:row;
+    if(staffPolicy.currentPolicy(srv,now)&&staffPolicy.currentPolicy(other,now)&&
+       (other!=='dev'||w.devBuild)&&staffPolicy.allowed(other,w,'world',now)&&
+       Array.isArray(otherRealm?.chars)&&otherRealm.chars.some(c=>c&&Number.isSafeInteger(Number(c.id))&&Number(c.id)>0&&Number(c.slot)>0&&!characterBar(Number(c.id),now)))targets.push(other);
+    if(!targets.includes(target))return sendJson(res,403,{error:'World announcement permission required on the destination.'});
+    w.council=staffPolicy.currentCouncil(target,w,now);
+    if(o.medium!==undefined&&!['discord','game'].includes(o.medium))return sendJson(res,400,{error:'Unknown announcement medium.'});
+    const game=o.medium==='game';
+    const gameTargets=targets.filter(t=>gameAnnouncements.current(t,now));
+    const available=game?gameTargets:targets;
+    const result=(game?gameAnnouncements.gameAnnouncement:staffAnnouncement)(target,w,{...o,byProfileId:pid},now);
+    return sendJson(res,result.code,result.body?{...result.body,target,targets:available,gameTargets}:{error:result.error});
+  }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {
     if(!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey)))return sendJson(res,401,{error:'no'});
@@ -1223,7 +1314,7 @@ async function handle(req, res) {
     if(!staffId)return sendJson(res,403,{error:'unlinked staff character'});
     const permission=await standing(staffId);
     if(permission.lookupFailed)return sendJson(res,503,{error:'could not confirm staff role'});
-    if(!permission.dev||permission.banned)return sendJson(res,403,{error:'staff only'});
+    if(!staffPolicy.allowed(gameReports[1]?'dev':'main',permission,'reports',Date.now()))return sendJson(res,403,{error:'staff only'});
     const serverSource=gameReports[1]?'in game on the dev server':'in game';
     const list=trimInbox(jsonFile(INBOX,[]),Date.now());
     const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
@@ -1270,7 +1361,7 @@ async function handle(req, res) {
       if (!byIdU) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });
       const stU = await standingCached(byIdU);
       if (stU.lookupFailed && !stU.admin) return sendJson(res, 503, { error: 'could not ask Discord' });
-      if (!stU.admin || stU.banned) {
+      if (!staffPolicy.allowed(staffGame[1]?'dev':'main',stU,'ban',Date.now(),'admin')) {
         return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
       }
       const hit = findDead(o);
@@ -1291,7 +1382,7 @@ async function handle(req, res) {
     if (!byId) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });
     const st = await standingCached(byId);
     if (st.lookupFailed && !st.admin) return sendJson(res, 503, { error: 'could not ask Discord' });
-    if (!st.dev || st.banned) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
+    if (!staffPolicy.allowed(staffGame[1]?'dev':'main',st,staffGame[2]==='note'?'record':'ban',Date.now())) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
     const byName = String(o.byName || st.name || '').slice(0, 60);
     const name = String(o.name || '').slice(0, 60);
     const key = recordKey(pid);
@@ -3033,9 +3124,24 @@ async function handle(req, res) {
     characters.json off the resource port, which has been a 404 since the
     file moved into the private folder on the 18th.
   */
-  // The dev server's door.json names the site as https://thornswood.net/dev,
-  // so its roster lands on /dev/api/roster (#955). Until that route was here
-  // the dev server's pushes had no door to come in by.
+  // Character deletion is fetched only by the authenticated game host at
+  // startup. Acknowledgments name the world whose release has finished.
+  if ((route === '/api/character-deletions' || route === '/dev/api/character-deletions') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
+    let o = {};
+    try { o = await bodyObject(req, 1024 * 1024); } catch (e) { passBodyFailure(e); }
+    const finished = o.finished;
+    if (!Array.isArray(finished) || !finished.every((n) => Number.isSafeInteger(n) && n > 0)) return sendJson(res, 400, { error: 'bad receipts' });
+    const linked = jsonFile(LINKED, {});
+    const srv = route.startsWith('/dev/') ? 'dev' : 'main';
+    const queue = chars.deletionQueue(linked, srv, finished);
+    if (queue.changed && !putJson(LINKED, linked)) return sendJson(res, 500, { error: 'could not save' });
+    return sendJson(res, 200, { ok: true, pending: queue.pending });
+  }
+
+  // Dev's door.json names the site as https://thornswood.net/dev, so its
+  // roster lands on /dev/api/roster (#955).
   if ((route === '/api/roster' || route === '/dev/api/roster') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     let o = {};
@@ -3118,7 +3224,8 @@ async function handle(req, res) {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
-        at: Number(row.at) || Date.now()
+        at: Number(row.at) || Date.now(),
+        preview: typeof row.preview === "string" && row.preview.length <= 10000 ? row.preview : ""
       };
       n++;
     }
@@ -3130,6 +3237,11 @@ async function handle(req, res) {
       for (const pid of Object.keys(b)) merged[pid] = b[pid];
     }
     store.who = Object.assign(merged, book);
+    // Render data is returned only by the account-authenticated roster.
+    for (const pid of Object.keys(store.who)) {
+      const { preview, ...publicRow } = store.who[pid];
+      store.who[pid] = publicRow;
+    }
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });
@@ -3275,7 +3387,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], staffRoleNames: staffRoleCatalog(cfg.access), lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -3365,6 +3477,7 @@ async function handle(req, res) {
       // starting purse, paid to as many of the account's characters as it has
       // slots, forgotten ones counted (#4670, #8982).
       out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
+        roleCheckedAt: Number.isSafeInteger(st.roleCheckedAt) && st.roleCheckedAt > 0 ? st.roleCheckedAt : 0,
         roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],
         patron: ['Sweetroll Thief', 'Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker'].find((r) => Array.isArray(st.roles) && st.roles.includes(r)) || '' });
     }
@@ -3621,6 +3734,11 @@ async function handle(req, res) {
     if (ban) return sendJson(res, 403, { ok: false, why: 'banned character', until: ban.until, message:
       'Staff have banned that character ' + banUntilText(ban.until) +
       (ban.why ? ': ' + ban.why : '') + '. Pick another character at the menu.' });
+    const current = jsonFile(LINKED, {});
+    if (Object.keys(current).some((d) => chars.retiredIds(current[d], server).includes(pid)) &&
+        !Object.keys(current).some((d) => chars.doorIds(current[d], server).includes(pid)))
+      return sendJson(res, 403, { ok: false, why: 'deleted character', message:
+        'That character was deleted. Pick another character at the menu.' });
     const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS });
     return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
   }
@@ -3731,6 +3849,18 @@ async function handle(req, res) {
     if (op === 'chose') refused = chars.choose(linked, d, srv, o.profileId, now);
     else if (op === 'played') refused = chars.played(linked, d, srv, o.profileId, o.seconds, now);
     else if (op === 'forget') refused = chars.forget(linked, d, srv, o.profileId);
+    else if (op === 'delete' && o.channel !== 'main' && o.channel !== 'dev') refused = 'choose the world to delete from';
+    else if (op === 'delete') {
+      const store = jsonFile(ROSTER, { who: {} });
+      const book = store.books && store.books[srv];
+      const pid = Number(o.profileId);
+      const card = book && book[String(pid)];
+      const rep = store.servers && store.servers[srv];
+      const recent = rep && now - (Number(rep.at) || 0) < ROSTER_HELD_FRESH_MS;
+      const gone = recent && Array.isArray(rep.checked) && rep.checked.includes(pid) && Array.isArray(rep.held) && !rep.held.includes(pid);
+      const name = card && typeof card.name === 'string' ? card.name : gone ? '' : null;
+      refused = chars.requestDeletion(linked, d, srv, pid, o.name, name);
+    }
     else if (op !== '') return sendJson(res, 400, { ok: false, why: 'op', message: 'The site does not know that request.' });
 
     const pkRows = jsonFile(PK, {}) || {};
@@ -3792,13 +3922,15 @@ async function handle(req, res) {
     // A staff POST from the hub already stopped waiting on Discord (#1164).
     // Not being staff because Discord did not answer is not 'sign in first'.
     if (req.method !== 'GET' && w.id && w.lookupFailed && !w.admin) return sendJson(res, 503, discordUnasked());
-    if (!w.member && !w.dev) return sendJson(res, 401, { error: 'sign in first' });
+    const sharedLiveDoor = p === '/api/staff/live';
+    const sharedLive = !!(w.id && w.play && !w.banned && ['main','dev'].some((srv) => staffPolicy.allowed(srv,w,'online',Date.now())));
+    if (!w.member && !w.dev && !(sharedLive && p === '/api/all') && !(sharedLiveDoor && w.id && w.play && !w.banned)) return sendJson(res, 401, { error: 'sign in first' });
 
     if (p === '/api/all' && req.method === 'GET') {
       const docs = {}, docWas = {};
       for (const n of Object.keys(DOCS))   if (allowed(n, w)) { docs[n] = readDoc(n); docWas[n] = docVersion(docs[n]); }
       return sendJson(res, 200, {
-        me: w,
+        me: Object.assign({}, w, { sharedLive }),
         titles: Object.assign({}, DOCS),
         level: LEVEL,
         docs,
@@ -3820,17 +3952,20 @@ async function handle(req, res) {
         // nobody else's: a hub member without a staff role gets none.
         // With each account, the other accounts seen on one of its PCs in
         // the last 30 days (pcs.js), for staff only like the rest.
-        linked: w.dev ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
-        records: w.dev ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
+        linked: w.dev && staffPolicy.allowed('main', w, 'record', Date.now()) ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
+        records: w.dev && staffPolicy.allowed('main', w, 'record', Date.now()) ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
-        inbox: w.admin ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
+        inbox: w.admin && staffPolicy.allowed('main', w, 'reports', Date.now(), 'admin') ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }
 
     /* The hub's Hold economy page (#3164): staff, the same as the page. */
     if (p === '/api/economy' && req.method === 'GET') {
       if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
-      return sendJson(res, 200, { keepDays: ECONOMY_KEEP_DAYS, servers: economyNow(Date.now()) });
+      const now = Date.now();
+      const servers = economyNow(now);
+      for (const srv of ['main', 'dev']) if (!staffPolicy.allowed(srv, w, 'trade', now)) delete servers[srv];
+      return sendJson(res, 200, { keepDays: ECONOMY_KEEP_DAYS, servers });
     }
 
     /* The hub's Gold and trades page (#6270): staff, the same as the page.
@@ -3838,8 +3973,12 @@ async function handle(req, res) {
     if (p === '/api/ledger' && req.method === 'GET') {
       if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
       const u = new URL(req.url, 'http://x');
-      const found = searchLedger(String(u.searchParams.get('q') || '').slice(0, 64),
-        String(u.searchParams.get('server') || ''), u.searchParams.get('flagged') === '1', Date.now());
+      const now = Date.now();
+      const selected = String(u.searchParams.get('server') || '');
+      const permitted = ['main', 'dev'].filter((srv) => staffPolicy.allowed(srv, w, 'trade', now));
+      if (!permitted.length || (selected && !permitted.includes(selected))) return sendJson(res, 403, { error: 'trade permission required' });
+      const server = selected || (permitted.length === 1 ? permitted[0] : '');
+      const found = searchLedger(String(u.searchParams.get('q') || '').slice(0, 64), server, u.searchParams.get('flagged') === '1', now);
       return sendJson(res, 200, found);
     }
 
@@ -3884,7 +4023,7 @@ async function handle(req, res) {
     */
     if (p === '/api/staff/takeback' && req.method === 'GET') {
       if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
-      return sendJson(res, 200, { rows: takeBackRows(Date.now()) });
+      return sendJson(res, 200, { rows: takeBackRows(Date.now()).filter((row) => staffPolicy.allowed(row.server,w,'trade',Date.now(),'admin')) });
     }
     if (p === '/api/staff/takeback' && req.method === 'POST') {
       if (!w.admin) return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can take things back.' });
@@ -3893,6 +4032,7 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const ask = cleanTakeBackAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
+      if (!staffPolicy.allowed(ask.server,w,'trade',Date.now(),'admin')) return sendJson(res, 403, { error: 'trade permission required' });
       const whoName = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 60);
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
@@ -3908,37 +4048,38 @@ async function handle(req, res) {
       names addresses. GET ?server=main|dev&log=<next> reads, POST asks.
     */
     if (p === '/api/staff/live' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
       const u = new URL(req.url, 'http://x');
       const srv = u.searchParams.get('server') === 'dev' ? 'dev' : 'main';
       const now = Date.now();
+      const permissions = staffPolicy.privileges(srv, w, now);
+      if (!permissions.online) return sendJson(res, 403, { error: 'online permission required' });
       const live = liveNow(srv, now);
       const linked = jsonFile(LINKED, {}) || {};
+      live.people = live.people.map((p) => Object.assign({},p));
       live.people.forEach((p) => {
         const known = p.account ? linked[p.account] : null;
         p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+        if (!permissions.visibility) { p.place = ''; p.cell = ''; }
+
       });
-      const speaking = await voiceSpeakers(srv);
+      const speaking = permissions.visibility ? await voiceSpeakers(srv) : {speakers:[],ok:false,why:'Visibility permission required'};
       const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
-                    asks: liveAsksFor(srv, w, now), speakers: speaking.speakers, speakersOk: speaking.ok,
-                    speakersWhy: speaking.why, admin: !!w.admin };
-      if (w.admin) {
+                    asks: liveAsksFor(srv, w, now, permissions.record), speakers: speaking.speakers, speakersOk: speaking.ok,
+                    speakersWhy: speaking.why, admin: !!w.admin, permissions, actions: staffPolicy.liveActions(srv,w,now) };
+      if (w.admin && staffPolicy.allowed(srv,w,'record',now,'admin')) {
         const from = u.searchParams.has('log') ? Number(u.searchParams.get('log')) : -1;
         out.log = serverLogTail(srv, Number.isSafeInteger(from) ? from : -1);
       }
       return sendJson(res, 200, out);
     }
     if (p === '/api/staff/live' && req.method === 'POST') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
       let o;
       try { o = await bodyObject(req, 8000); }
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const ask = cleanLiveAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
-      // A heal for somebody else is the admins' in the game (/heal for), so
-      // it is here; the game server checks the rank again.
-      if (ADMIN_ACTS.indexOf(ask.act) >= 0 && !w.admin) {
-        return sendJson(res, 403, { error: 'admins only', message: 'only an admin can heal somebody, the same as /heal for in the game' });
+      if (!staffPolicy.actionAllowed(ask.server,w,ask.act,Date.now())) {
+        return sendJson(res, 403, { error: 'staff action permission required', message: ask.act === 'heal' ? 'Healing another character requires administrator or granted progression permission.' : 'Your current role does not allow this action.' });
       }
       // Not on your own account, the way a ban is refused there: staff do
       // not warn, silence, give to, heal or move themselves from here (#4932).
@@ -3953,7 +4094,7 @@ async function handle(req, res) {
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.dev || !staffPolicy.allowed('main',w,'record',Date.now())) return sendJson(res, 403, { error: 'staff record permission required' });
       return sendJson(res, 200, staffRecords(Date.now()));
     }
 
@@ -3989,7 +4130,7 @@ async function handle(req, res) {
     */
     const staffHub = /^\/api\/staff\/(ban|unban|note|pk|unpk)$/.exec(p);
     if (staffHub && req.method === 'POST') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.dev || !staffPolicy.allowed('main',w,staffHub[1] === 'note' ? 'record' : 'ban',Date.now())) return sendJson(res, 403, { error: 'staff action permission required' });
       // Undoing a PK is the admin role's alone (Patrick, 29 September).
       if (staffHub[1] === 'unpk' && !w.admin) {
         return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
@@ -4240,6 +4381,7 @@ async function handle(req, res) {
     }
 
     if (p === '/api/inbox' && req.method === 'PUT') {
+      if (!staffPolicy.allowed('main', w, 'reports', Date.now(), 'admin')) return sendJson(res, 403, { error: 'reports permission required' });
       /* One button on one row, applied to the inbox as it is now (#4418).
          The hub used to send back the whole list it loaded when it opened,
          and that was written over the file: every report sent since was
