@@ -643,6 +643,38 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                     out.append(number)
                 p.pop('carrying', None)
                 await loop.run_in_executor(None, save, rec)
+            if not p.get('laterKept') and int(p['carried']) > int(th.id):
+                # The files on later messages carried before the bot kept
+                # them (#9624): Playtest 13's eight later pictures and all of
+                # Salty's findings were left on Discord alone. Each is kept
+                # once, under the post's first issue, where its split issues
+                # send a reader ("picture on the post"). A file already kept
+                # is not read again (keep_files), and a refusal leaves this
+                # for the next pass, as a carry does.
+                n0 = min(int(n) for n in p['issues'])
+                done = True
+                try:
+                    async for m in th.history(limit=None, after=discord.Object(id=int(th.id)),
+                                              oldest_first=True):
+                        if int(m.id) > int(p['carried']):
+                            break
+                        author = getattr(m, 'author', None)
+                        if (getattr(author, 'bot', False) or getattr(author, 'id', None) == me_id
+                                or not (getattr(m, 'attachments', None) or [])):
+                            continue
+                        if await keep_files(n0, m, said) is None:
+                            done = False
+                            break
+                except discord.HTTPException as e:
+                    done = False
+                    await said.once('keep-history:%s:%s' % (key, getattr(e, 'code', '?')),
+                                    'Discord would not give the bot the messages of "%s" in #%s to keep '
+                                    'their files: %s (code %s). They are kept once Discord does.'
+                                    % (as_typed(title, 100), name, getattr(e, 'status', '?'),
+                                       getattr(e, 'code', '?')))
+                if done:
+                    p['laterKept'] = True
+                    await loop.run_in_executor(None, save, rec)
             for number, mid in list(p.get('unkept') or []):
                 try:
                     m = await th.fetch_message(mid)

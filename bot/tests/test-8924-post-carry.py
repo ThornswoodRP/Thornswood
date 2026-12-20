@@ -389,6 +389,36 @@ yes('the next pass keeps it, and carries nothing again',
     and bot.file_name(bot.carry_mark(POST + 8 * step), 1, 'late.png')
     in os.listdir(os.path.join(scratch, 'post-files', '8907')))
 
+print('A post carried before the bot kept later files (#9624)')
+early = Thread(POST + 2 * 10 ** 12, 'Main Playtest #13 (12-15)', 17, '1) floor graphics', tags=('In-Game',))
+board[9170] = {'number': 9170, 'title': early.name, 'state': 'open', 'state_reason': None,
+               'labels': [{'name': 'Tester report'}], 'body': ''}
+early.messages += [
+    msg(early.id + 1 * step, '8) cooking pot = barber shop', person(17), files=1),
+    msg(early.id + 2 * step, 'This is on the board for the team as #9170.', BOT, files=1),
+    msg(early.id + 3 * step, '9) more', person(17), files=2),
+]
+rec = read()
+rec['posts'][str(early.id)] = {'forum': 'test-findings', 'title': early.name, 'author': '17',
+                               'at': '2026-12-15T18:00:00Z', 'told': True, 'kept': True,
+                               'issues': {'9170': 'open', '9499': ''}, 'carried': early.id + 3 * step,
+                               'first': bot.first_sig('1) floor graphics', 0)}
+save(rec)
+findings.threads.append(early)
+got = carry([findings], '2026-12-13T22:00:00Z')
+held = sorted(os.listdir(os.path.join(scratch, 'post-files', '9170')))
+want = sorted([bot.file_name(bot.carry_mark(early.id + 1 * step), 1, 'shot 0.png')] +
+              [bot.file_name(bot.carry_mark(early.id + 3 * step), k, 'shot %d.png' % (k - 1)) for k in (1, 2)])
+yes('each file on a message carried before is kept once, under the post\'s first issue',
+    held == want and got == [] and 9170 not in comments)
+yes('the bot\'s own message is not read for files', len(held) == 3)
+yes('the record says it is done', read()['posts'][str(early.id)].get('laterKept') is True)
+reads = early.reads
+got = carry([findings], '2026-12-13T22:05:00Z')
+yes('the next pass reads the post only for what is new, not again for files', got == [] and early.reads == reads + 1)
+yes('a post whose carrying began with the bot keeping files is marked done too',
+    read()['posts'][str(play.id)].get('laterKept') is True)
+
 print('Pieces')
 yes('a carried mark holds no run of digits a Discord id could be',
     all(not re.search(r'\d{17}', bot.carry_mark(n)) for n in (1, 10 ** 18, POST)))
