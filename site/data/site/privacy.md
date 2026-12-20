@@ -357,6 +357,10 @@ until 24 September 2026, and both are served from here now.
   one an admin undid is kept for 365 days after it was undone, then deleted.
   A staff note is kept for 365 days from when it was written. The site
   checks every hour.
+- **Staff Discord announcements.** The site keeps an authorized staff account,
+  scheduled text, realm, and private delivery receipt for 30 days after the
+  scheduled time. The bot retains an unresolved delivery marker until it can
+  prove whether a message was sent, to prevent accidental duplicate notices.
 - **Council policy copies.** A requested permission copy keeps the Council
   member's account, the two permission revisions and its outcome in a private
   receipt. The request expires after two minutes; at most 20 receipts are kept

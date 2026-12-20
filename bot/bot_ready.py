@@ -27,6 +27,7 @@ from bot_notices import watch_staff_notices
 from bot_public_notices import watch_public_notices
 from bot_news import watch_release_news
 from bot_restarts import watch_restarts
+from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
 from bot_marks import sweep_all_marks
@@ -192,6 +193,7 @@ async def on_ready():
         asyncio.create_task(watch_public_notices())
         asyncio.create_task(watch_release_news())
         asyncio.create_task(watch_restarts())
+        asyncio.create_task(watch_game_announcements())
         asyncio.create_task(watch_join_numbers())
         asyncio.create_task(watch_closed_tickets())
         asyncio.create_task(watch_lines())
