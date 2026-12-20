@@ -64,5 +64,5 @@ check('only the verified Skyrim process owns voice, independently of the window 
   watched.includes('ended(this);'));
 check('a delayed token cannot be delivered into another session or after a character change',
   /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
-  /public void Configure\([\s\S]*?asking = false;\s*cfg =/.test(session));
+  /public void Configure\([\s\S]*?asking = false;\s*captionAllowed = false;\s*ResetCaptions\(\);\s*cfg =/.test(session));
 process.exitCode = Number(failed !== 0);

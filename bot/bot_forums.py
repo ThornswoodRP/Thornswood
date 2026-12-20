@@ -968,7 +968,10 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         commits = list(commits) + [c for c in fix_commits_said(comments) if c not in commits]
         tag = await main_tag()
         inmain = await loop.run_in_executor(None, fix_in_main, prs, commits, get, tag)
-        if inmain is False and tag:
+        # With nothing naming a fix, no newer Release can change the answer,
+        # so it is not remembered against one (#8223).
+        named = bool(prs or commits)
+        if inmain is False and tag and named:
             if checked.get(str(num)) != tag:
                 checked[str(num)] = tag
                 state['_dirty'] = True
@@ -977,7 +980,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         return await refuse_off_loop(state, 'main', num, post_problems(
             'main', post[0], post[1],
             server=task_server_line(issue, comments, task[4]),
-            fix_in_main=inmain, taken_titles=taken_titles(str(num)),
+            fix_in_main=inmain, fix_named=named,
+            taken_titles=taken_titles(str(num)),
             require_filters=_new_handwritten_task(task, comments)), say)
 
     closed = await loop.run_in_executor(None, github_closed_since, since, get)
