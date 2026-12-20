@@ -133,6 +133,35 @@
       wlog('war-stages.json has a stage left out of the list:', idRefusal(s && s.id));
     }
   });
+  // Realm-local catalogue edits are separate from the append-only war history.
+  var catalogueRevision = 0, catalogueError = '';
+  function cataloguePath() { return require('path').join(require('path').dirname(stagePath()), 'war-stages.json'); }
+  function catalogueRow(row) {
+    if (!row || typeof row.id !== 'string' || !STAGE_ID.test(row.id) ||
+        typeof row.name !== 'string' || !row.name.trim() || row.name.length > 60 ||
+        typeof row.text !== 'string' || !row.text.trim() || row.text.length > 300 ||
+        (row.force !== undefined && (typeof row.force !== 'string' || row.force.length > 80))) return null;
+    return JSON.parse(JSON.stringify(row));
+  }
+  function loadCatalogue() {
+    var fs = require('fs');
+    try {
+      var doc = JSON.parse(fs.readFileSync(cataloguePath(), 'utf8'));
+      if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 1 ||
+          !Array.isArray(doc.stages) || !doc.stages.length || doc.stages.length > 64 ||
+          !STAGES.length || doc.stages[0].id !== STAGES[0].id) throw new Error('invalid stage catalogue');
+      var rows = doc.stages.map(catalogueRow);
+      if (rows.some(function (row) { return !row; }) || new Set(rows.map(function (row) { return row.id; })).size !== rows.length)
+        throw new Error('invalid stage rows');
+      STAGES = rows;
+      catalogueRevision = doc.revision;
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return;
+      catalogueError = 'The saved stage catalogue could not be read. Editing is unavailable.';
+      wlog(catalogueError, e && e.message);
+    }
+  }
+  loadCatalogue();
   function stageList() { return STAGES; }
 
   /** The stage row for an id, or null when the list has no such stage. */
@@ -211,6 +240,43 @@
   }
 
   function currentId() { var c = current(); return c ? c.id : startId(); }
+
+  function catalogueChange(verb, revision, id, values) {
+    if (catalogueError) return { ok: false, why: catalogueError };
+    if (revision !== catalogueRevision) return { ok: false, why: 'The stage list changed. Refresh it first.' };
+    if (!STAGE_ID.test(id)) return { ok: false, why: idRefusal(id) };
+    var old = stageOf(id), rows = stageList().slice();
+    if (verb === 'delete') {
+      var roadSettings = g['__thornswoodPatrolSettings'];
+      if ((roadSettings && roadSettings.usesStage && roadSettings.usesStage(id)) ||
+          (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['thalmor-patrols.json'] &&
+           Object.prototype.hasOwnProperty.call(STAFF_DATA['thalmor-patrols.json'].stageMost || {}, id)))
+        return { ok: false, why: 'Remove the stage cap from the road settings first.' };
+      if (!old || id === startId() || id === currentId() || state.unreadable || state.lost ||
+          (state.pending && state.pending.id === id) || state.history.some(function (entry) { return entry.id === id; }))
+        return { ok: false, why: 'Only an unused stage may be removed.' };
+      rows.splice(rows.indexOf(old), 1);
+    } else {
+      if ((verb === 'add' && (old || rows.length >= 64)) || (verb === 'edit' && !old))
+        return { ok: false, why: 'That stage cannot be saved.' };
+      var row = catalogueRow({ id: id, name: values.name, text: values.text, force: values.force });
+      if (!row) return { ok: false, why: 'Enter a stage name, text and optional force within their limits.' };
+      if (old && old.proclamation) row.proclamation = old.proclamation;
+      if (old) rows[rows.indexOf(old)] = row;
+      else rows.push(row);
+    }
+    var fs = require('fs'), file = cataloguePath();
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) {
+      wlog('could not save stage catalogue:', e && e.message);
+      return { ok: false, why: 'The stage list could not be saved.' };
+    }
+    STAGES = rows;
+    catalogueRevision++;
+    return { ok: true };
+  }
 
   /** Where the world is: the stage, its force and when it was reached. Who moved it is in the staff log. */
   function worldStage() {
@@ -404,7 +470,9 @@
 
   /* One stage as the card shows it: id, name, force, and the office of its notice when it has one. */
   function stageCard(row) {
-    var out = { id: row.id, name: String(row.name || row.id), force: typeof row.force === 'string' ? row.force : '' };
+    var out = { id: row.id, name: String(row.name || row.id), text: String(row.text || ''), force: typeof row.force === 'string' ? row.force : '',
+      removable: row.id !== startId() && row.id !== currentId() && !state.unreadable && !state.lost &&
+        !(state.pending && state.pending.id === row.id) && !state.history.some(function (entry) { return entry.id === row.id; }) };
     var p = row.proclamation;
     if (p && typeof p === 'object' && typeof p.office === 'string' && p.office) { out.notice = p.office; }
     return out;
@@ -418,6 +486,7 @@
     var target = p ? stageOf(p.id) : null;
     var tc = target ? stageCard(target) : null;
     return {
+      catalogueRevision: catalogueRevision, catalogueError: catalogueError,
       stage: { id: st.id, name: st.name || st.id, force: st.force, text: st.text, since: st.since },
       pending: tc ? { id: p.id, name: tc.name, force: tc.force, notice: tc.notice || '', at: p.at, by: proposedBy } : null,
       stages: stageList().filter(function (r) { return r && typeof r.id === 'string'; }).map(stageCard)
@@ -473,6 +542,26 @@
     var by = name.slice(0, 60) + ' (profile ' + pid + ')';
     var from = currentId();
     var r;
+
+    if (verb === 'catalogue') {
+      var action = String(parts[2] || ''), revision = Number(parts[3]), id = String(parts[4] || ''), values = {};
+      if (['add', 'edit', 'delete'].indexOf(action) < 0 || !/^\d+$/.test(String(parts[3] || ''))) {
+        toProfile(profileId, 'Invalid stage catalogue action.'); return true;
+      }
+      if (action !== 'delete') {
+        try { values = JSON.parse(decodeURIComponent(String(parts[5] || ''))); }
+        catch (e) { toProfile(profileId, 'Invalid stage catalogue values.'); return true; }
+        if (!values || typeof values !== 'object' || Array.isArray(values)) {
+          toProfile(profileId, 'Invalid stage catalogue values.'); return true;
+        }
+      }
+      r = catalogueChange(action, revision, id, values);
+      if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
+      log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
+      toProfile(profileId, 'Stage catalogue saved.');
+      redrawStaff();
+      return true;
+    }
 
     if (verb === 'propose') {
       var want = String((parts && parts[2]) || '');

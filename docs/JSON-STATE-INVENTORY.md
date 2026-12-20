@@ -49,6 +49,9 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `signouts.json` | site | site | High: a sign out (#4405) | its own: a time per keyed account, never written over while it will not read, and while broken every staff sign in reads as signed out (`site/lib/auth.js`) |
 | `notes.json` | site | site | Medium: concurrent edits (#2188) | none |
 | `for-bot/inbox.json`, `for-bot/trouble.json` | site | site, bot (reports and Report a problem from the inbox, the staff channel's trouble posts) | Medium: concurrent edits (#2188) | none |
+| `for-bot/staff-announcements.json` | site | site and bot | High: authorized text and realm schedule | authenticated same-realm world permission, immutable request id |
+| `from-bot/staff-announcement-receipts.json` | bot | bot and site | High: confirmed announcement delivery | durable intent marker and exact channel/message receipt |
+| `staff-announcement-intents.json` | bot | bot | High: announcement delivery receipt reconciliation | no duplicate send after unknown outcome |
 | `for-bot/prayers.json` | site | site and bot | Private in-character prayers for the Aetherials | checked on save, removed by the account deletion and retention sweeps |
 | `results.json` | site, from staff marking test results in the hub | site | Low | one mark merges into the latest file; its author comes from the authenticated session, never the request (#5855). An unreadable file or refused save leaves existing marks unchanged |
 | `roster.json` | site, from what each game server's gamemode sends (POST /api/roster) | site (and each person's characters at join) | Medium | none |
@@ -126,3 +129,5 @@ How each kind of JSON state takes a format change today, and how it is put back.
 Done: the box-side reads (#2404), the feed store's contracts (#2420) and holding every feed send to them (#2180), `bans.json` failing closed (#2186), and `pk.json`, `linked.json`, `sessions.json` and `signins.json` held with a readiness signal, `/api/ready` (#2180).
 
 No slice of #2180 is left. What the options above name (a version field on the site's files, atomic writes for the record writers, more clash checks) is a change of its own, taken only when a format change needs it.
+
+The Dev realm private `staff-restart-request.json`, `staff-restart-receipt.json` and `staff-restart-capability.json` hold one authorized maintenance request, its box acknowledgement and a capability heartbeat. A consumed request is removed before the restart, never replayed after an interruption. The Council-only view reads the current receipt without exposing the requester account.
