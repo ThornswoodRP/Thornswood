@@ -528,7 +528,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':(t.key==='staff-record'||t.key==='staff-reports')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -561,6 +561,21 @@
 
   // ------------------------------------------------------------ settings --
   function fmt(n) { n = Number(n); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : ''; }
+  var restartMinutes='10', restartReason='';
+  function restartView() {
+    var page=view&&view.restart;if(!page)return;
+    var card=el('div','card');card.appendChild(el('div','name','Dev restart'));
+    if(view.said)card.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(page.receipt){officeRow(card,'Status',String(page.receipt.state||''),[]);card.appendChild(el('div','desc',String(page.receipt.message||'')));}
+    if(!page.ready)card.appendChild(el('div','said no','Box unavailable'));
+    var minutes=el('input'),reason=el('input');minutes.type='number';minutes.min='1';minutes.max='30';minutes.value=restartMinutes;minutes.setAttribute('aria-label','Restart minutes');minutes.oninput=function(){restartMinutes=minutes.value;};
+    reason.value=restartReason;reason.maxLength=100;reason.setAttribute('aria-label','Restart reason');reason.oninput=function(){restartReason=reason.value;};
+    var active=page.receipt&&['queued','countdown','restarting'].indexOf(page.receipt.state)>=0;
+    var count=el('button','tsbtn primary','Count down');count.disabled=!page.ready||!!active;
+    count.onclick=function(){var n=Number(restartMinutes),why=restartReason.trim();if(!Number.isInteger(n)||n<1||n>30||!why){status='Enter minutes and a reason.';drawFoot();return;}confirmChoice('Restart Dev in '+n+' minutes?', 'The box will verify and announce the restart.',function(){net('/menustaff restartdev '+n*60+' '+encodeURIComponent(why));restartReason='';});};
+    var refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/menustaff view');};
+    officeRow(card,'Minutes','',[minutes]);officeRow(card,'Reason','',[reason]);officeRow(card,'','',[refresh,count]);elBody.appendChild(card);
+  }
   function rolesView() {
     var page=view&&view.roles;
     if(!page)return;
@@ -2853,6 +2868,7 @@
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.via === 'roles') rolesView();
+    else if (t.via === 'restart') restartView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
     else if (t.via === 'reports') reportsView();
