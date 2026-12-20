@@ -15465,6 +15465,7 @@ log('gamemode loaded:',
   function validName(name) {return typeof name==='string' && /^(?!__proto__$|constructor$|prototype$)[^\u0000-\u001f]{1,100}$/.test(name);}
   function validate(saved) {
     return object(saved)&&saved.version===1&&Number.isSafeInteger(saved.revision)&&saved.revision>=0&&object(saved.overrides)&&
+      (!own(saved,'lastCopy')||(object(saved.lastCopy)&&typeof saved.lastCopy.id==='string'&&saved.lastCopy.ok===true&&Number.isSafeInteger(saved.lastCopy.revision)&&saved.lastCopy.revision<=saved.revision))&&
       Object.keys(saved.overrides).length<=100&&Object.keys(saved.overrides).every(function(name) {
         var row=saved.overrides[name];
         return validName(name)&&object(row)&&Object.keys(row).every(k=>own(known,k)&&typeof row[k]==='boolean');
@@ -15563,6 +15564,47 @@ log('gamemode loaded:',
     if(staff&&staff.record)changes.forEach(change=>{try{staff.record('settings',pid,staff.nameOf(staff.actorFor(pid)),0,'',change,0,{tab:'roles',revision:doc.revision});}catch(e){log('could not audit saved change',change,String(e));}});
     return {ok:true};
   }
+  function realm() {
+    try{return String((mp.getServerSettings()||{}).thornswoodServer||'main').toLowerCase();}
+    catch(e){return '';}
+  }
+  function accountCouncil(account) {
+    var facts=g.__thornswoodPermissionAccountFacts&&g.__thornswoodPermissionAccountFacts(account);
+    return !!(facts&&catalog().some(role=>role.council&&facts.roles.includes(role.name)));
+  }
+  function sameOverrides(a,b) {
+    var canon=value=>JSON.stringify(Object.keys(value).sort().map(name=>[name,Object.keys(value[name]).sort().map(key=>[key,value[name][key]])]));
+    return canon(a)===canon(b);
+  }
+  function copyFromDev(request) {
+    request=request||{};
+    var id=String(request.id||'');
+    var receipt=(ok,why)=>({id:id,ok:ok,revision:doc.revision,why:why||''});
+    if(realm()!=='main'||error||!catalog().length||!/^[a-zA-Z0-9_-]{8,100}$/.test(id))return receipt(false,'Main permission authority is unavailable.');
+    if(doc.lastCopy&&doc.lastCopy.id===id)return clone(doc.lastCopy);
+    if(!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=Date.now()||!Number.isSafeInteger(request.sourceRevision)||request.sourceRevision<0||
+      !Number.isSafeInteger(request.expectedRevision)||request.expectedRevision!==doc.revision||!/^\d{5,25}$/.test(String(request.byId||'')))return receipt(false,'The request expired or Main permissions changed.');
+    if(!accountCouncil(request.byId))return receipt(false,'The requester no longer has verified Council access.');
+    var next={version:1,revision:doc.revision,overrides:request.overrides};
+    if(!validate(next))return receipt(false,'The copied permissions are invalid.');
+    // The Council column is always immutable; a historic row for a removed
+    // role has no effect until the same configured role is present again.
+    if(catalog().some(role=>role.council&&own(next.overrides,role.name)))return receipt(false,'The request includes an immutable Council role.');
+    next.overrides=clone(next.overrides);
+    if(!sameOverrides(doc.overrides,next.overrides))next.revision++;
+    next.lastCopy={id:id,ok:true,revision:next.revision,why:''};
+    try{mp.writeFileWhole(path(),JSON.stringify(next,null,2));}
+    catch(e){log('copy write failed',String(e));return receipt(false,'The server could not persist the copy.');}
+    doc=next;
+    var staff=g.__thornswoodStaff;
+    if(staff&&staff.record)try{staff.record('settings',0,'Council',0,'','Copied Dev role permissions to Main',0,{byId:request.byId,sourceRevision:request.sourceRevision,revision:doc.revision,copyId:id});}
+    catch(e){log('could not audit permission copy',id,String(e));}
+    return clone(next.lastCopy);
+  }
+  function requestCopy(pid,body,done) {
+    if(realm()!=='dev'||!council(pid)||error||!g.__thornswoodAskSite)return done('Copy is unavailable.',null);
+    g.__thornswoodAskSite('/api/staff/game/role-policy-copy',Object.assign({byProfileId:pid},body),done);
+  }
   function forCommand(word,parts) {
     if(word==='/craftstaff')return ['items','give'].includes(String(parts[1]).toLowerCase())?'items':'progression';
     if(word==='/downstaff')return ['minutes','seconds'].includes(String(parts[1]).toLowerCase())?'rules':'progression';
@@ -15578,7 +15620,7 @@ log('gamemode loaded:',
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults};
+  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy};
 })();
 // ==== end thornswood staff permissions ====
 
@@ -81247,7 +81289,8 @@ module.exports = {
     var handing = state.answers.slice();
     state.asking = true;
     var policy=g.__thornswoodStaffPermissions;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{}),  function (why, doc) {
+    var copyDone=state.copyDone||null;
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -81256,6 +81299,11 @@ module.exports = {
       }
       state.said = '';
       state.answers.splice(0, handing.length);
+      if(copyDone)state.copyDone=null;
+      if(doc&&doc.policyCopy&&policy&&policy.copyFromDev&&policy.realm()==='main'){
+        state.copyDone=policy.copyFromDev(doc.policyCopy);
+        if(state.copyDone.ok&&g.__thornswoodServerMenu&&g.__thornswoodServerMenu.rolesRead)g.__thornswoodServerMenu.rolesRead();
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -81269,7 +81317,7 @@ module.exports = {
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 
@@ -82472,6 +82520,7 @@ module.exports = {
     var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
     var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
+    if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
     if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
@@ -82491,7 +82540,7 @@ module.exports = {
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={};
+  var viewers={}, reportRequests={}, copyRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -82538,6 +82587,21 @@ module.exports = {
   function command(words, pid, actorId, me) {
     var verb = String(words[0] || '').toLowerCase();
     var policy=g.__thornswoodStaffPermissions;
+    if(verb==='rolecopy') {
+      if(!policy||!policy.council(pid)||policy.realm()!=='dev')return true;
+      var current=copyRequests[pid], status=words[1]==='status';
+      if(status&&(!current||!current.id)){show(actorId,pid,'No copy requested.',false);return true;}
+      if(!status&&Number(words[1])!==policy.view(pid).revision){show(actorId,pid,'Dev permissions changed. Refresh first.',false);return true;}
+      if(!status&&current&&current.state==='waiting'){show(actorId,pid,'A copy is already waiting for Main.',false);return true;}
+      var request=status?{id:current.id}:{revision:Number(words[1])};
+      policy.requestCopy(pid,request,function(why,doc){
+        if(g.__thornswoodServerMenu!==apiRef||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!policy.council(pid))return;
+        if(why||!doc||!doc.ok){show(actorId,pid,why||String(doc&&doc.error||'The copy was refused.'),false);return;}
+        copyRequests[pid]={id:doc.id,state:doc.state,mainRevision:doc.mainRevision,why:doc.why||''};
+        show(actorId,pid,doc.state==='waiting'?'Waiting for Main to apply the saved permissions.':doc.state==='done'?'Main permissions copied.':String(doc.why||'The copy did not complete.'),doc.state!=='failed');
+      });
+      return true;
+    }
     if(verb==='roles') {
       if(!policy||!policy.council(pid)){show(actorId,pid,'Council only.',false);return true;}
       var result;

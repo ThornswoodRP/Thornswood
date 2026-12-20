@@ -601,6 +601,17 @@
     };
     row.appendChild(el('span','dim',stale?'Permissions changed. Undo to reload.':count?count+' unsaved':'Saved'));
     row.appendChild(undo);row.appendChild(refresh);row.appendChild(save);row.appendChild(reset);
+    if(page.canCopy){
+      var waiting=page.copy&&page.copy.state==='waiting';
+      var copy=el('button','tsbtn',waiting?'Check copy':'Copy to Main');
+      copy.disabled=!!count||stale||!!page.error||rolePendingRevision!==null;
+      copy.onclick=function(){
+        if(waiting){net('/menustaff rolecopy status');return;}
+        confirmChoice('Copy to Main','Copy the saved Dev role permissions to Main? This changes Main staff access.',function(){net('/menustaff rolecopy '+page.revision);});
+      };
+      row.appendChild(copy);
+    }
+
     elBody.appendChild(row);
     var layout=el('div','role-layout'), box=el('div');box.style.overflowX='auto';
     var table=el('table','role-grid');table.setAttribute('aria-label','Staff role permissions');
