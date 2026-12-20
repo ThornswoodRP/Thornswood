@@ -102,6 +102,7 @@
     var bedrollHours = Number(book.bedrollHours) > 0 ? Number(book.bedrollHours) : 8;
     var buildingCaps = book.buildingCaps && typeof book.buildingCaps === 'object' ? book.buildingCaps : {};
     var rooms = book.rooms && typeof book.rooms === 'object' ? book.rooms : {};
+    var retired = book.retired && typeof book.retired === 'object' ? book.retired : {};
     var originals = book.originals && typeof book.originals === 'object' ? book.originals : {};
 
     // Claim generation follows the property record. A new owner never inherits edit grants or history.
@@ -147,7 +148,7 @@
       room.undo = room.undo.slice(-40); room.redo = room.redo.slice(-40);
       return room;
     }
-    function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps, rooms: rooms, originals: originals }; }
+    function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps, rooms: rooms, originals: originals, retired: retired }; }
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
     /* A row that may be laid out of doors as well as set down in a building (#8129). */
@@ -179,6 +180,9 @@
     /* Pieces for that building still waiting on a pack's save to be set down, which the cap counts too. */
     function waitingIn(building) {
       return debits.filter(function (d) { return d && d.kind === 'piece' && d.data && d.data.building === building; }).length;
+    }
+    function layoutBusy(building) {
+      return debits.some(function(d){return d&&d.kind==='layout'&&d.data.building===building;});
     }
 
     /* The building the person stands in, when it is one the property block knows. */
@@ -358,6 +362,7 @@
       if (!building) { return placeOnRoad(actorId, key); }
       var why = refusal(actorId, building);
       if (why) { return why; }
+      if (layoutBusy(building)) return 'The room layout is being saved.';
       var row = own(rows, key) ? rows[key] : null;
       if (!row || !typeOn(row.type)) { return 'That is not furniture that can be set down.'; }
       if (!api.placementReady()) { return 'Furniture placement is unavailable just now.'; }
@@ -476,6 +481,8 @@
       var next = Object.assign({}, pieces);
       var waiting = debits.filter(function (debit) { return debit !== row; });
       var priorRooms = rooms;
+      var priorRetired = retired;
+      if (row.kind === 'layout') return commitLayout(row, paid, actor);
       var building = row.data.building || (row.data.piece && row.data.piece.building);
       var h = row.data.history;
       if (paid && building && h) {
@@ -491,10 +498,11 @@
       if (row.kind === 'pickup') {
         // Not saved into the pack: the piece is the register's again, where it still stands.
         if (!paid) { next[row.data.k] = result.piece; }
-        if (!api.writePackRegister(payload(next, waiting))) { rooms = priorRooms; return ''; }
+        else { retired = Object.assign({}, retired); retired[row.data.k] = result.piece; }
+        if (!api.writePackRegister(payload(next, waiting))) { rooms = priorRooms; retired = priorRetired; return ''; }
         pieces = next;
         debits = waiting;
-        if (paid) { takeUp(result.piece, result.name, row.data.by); }
+        if (paid) { finishRetire(row.data.k, result.name, row.data.by); }
         if (h && actor) showEditor(actor, result.line);
         lookAll(placeOf(result.piece));
         return result.line;
@@ -520,7 +528,7 @@
 
     var packs = api.packFirst(function () { return debits; }, function () {
       return api.writePackRegister(payload(pieces, debits));
-    }, { piece: landPiece, pickup: landPickup }, commitPackDebit);
+    }, { piece: landPiece, pickup: landPickup, layout: function() {return {}; } }, commitPackDebit);
 
     /* The piece under their crosshair, when they may touch it: { piece } or { why }. */
     function reachable(actorId, refHex) {
@@ -538,6 +546,7 @@
       if (building !== p.building) { return { why: 'That piece is in another building.' }; }
       var why = refusal(actorId, building);
       if (why) { return { why: why }; }
+      if (layoutBusy(building)) return {why:'The room layout is being saved.'};
       if (!near(actorId, p.ref)) { return { why: 'Get closer to it.' }; }
       return { piece: p };
     }
@@ -567,7 +576,7 @@
         }
       } else {
         var building = buildingAt(actorId);
-        if (building !== p.building || refusal(actorId, building)) {
+        if (building !== p.building || refusal(actorId, building) || layoutBusy(building)) {
           delete carrying[actorId];
           look(actorId);
           return 'The piece stays in ' + api.nameOf(p.building) + '.';
@@ -591,6 +600,7 @@
       var c = carryOf(actorId);
       if (!c) { look(actorId); return 'You are not carrying a piece.'; }
       var p = pieces[hex(c.ref)];
+      if (p.building && layoutBusy(p.building)) return 'The room layout is being saved.';
       var angle = wrap(p.angle + turnStep());
       try { stand(p.ref, p.base, p.ref, p.pos, angle); } catch (e) {
         api.log('furniture: could not turn', hex(p.ref) + ':', e);
@@ -661,13 +671,19 @@
     }
 
     /* Out of the world, once nothing holds it but the pack it went into. */
-    function takeUp(p, name, by) {
-      try { api.remove(p.ref); } catch (e) {
-        api.log('furniture: the', name, hex(p.ref), 'is in', by + '\'s pack and off the register, and would not leave the world:', e);
-        return;
+    function finishRetire(key, name, by) {
+      var p=retired[key];
+      if(!p)return;
+      // Never delete a reference that has been reused for a different piece.
+      if(p.ref && api.refStands(p.ref,p.base) && (!p.marker || api.placementMarker(p.ref)===p.marker)) {
+        try { api.remove(p.ref); } catch(e) {api.log('furniture: retirement pending',key,e);return;}
       }
-      api.log('furniture:', by, 'picked up the', name, hex(p.ref), 'in', placeOf(p));
+      var prior=retired;retired=Object.assign({},retired);delete retired[key];
+      if(!api.writePackRegister(payload(pieces,debits)))retired=prior;
+      api.log('furniture:',by,'picked up the',name,hex(p.ref),'in',placeOf(p));
     }
+
+
 
     /*
       At start: every piece stood where the register says. One the server
@@ -803,6 +819,95 @@
       lookAll(building);
       return '';
     }
+    function snapshot(building) {
+      return piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};});
+    }
+
+    // A saved layout reconciles the pack and room in one receipt. Filled
+    // chests and out-of-reach pieces stay at their existing identities.
+    function layoutPlan(actorId, building, desired) {
+      var unused=piecesIn(building).filter(function(p){return !!p.ref;}), keep=[], add=[], remove=[], skipped=0;
+      var pool={};
+      desired.forEach(function(want){
+        var row=rows[want.key];
+        if(!row || !typeOn(row.type)){skipped++;return;}
+        var index=unused.findIndex(function(p){return identity(p)===want.id&&p.key===want.key;});
+        if(index<0)index=unused.findIndex(function(p){return p.key===want.key&&distance(api.posOf(actorId),p.pos)<=4096&&!carrierOf(p.ref);});
+        if(index<0){if(distance(api.posOf(actorId),want.target.pos)<=4096)add.push(want);else skipped++;return;}
+        var p=unused.splice(index,1)[0];
+        var safe=distance(api.posOf(actorId),p.pos)<=4096&&distance(api.posOf(actorId),want.target.pos)<=4096&&!carrierOf(p.ref);
+        keep.push({id:identity(p),key:p.key,target:safe?want.target:transformOf(p),ref:p.ref});
+        if(!safe&&!sameTransform(p,want.target))skipped++;
+      });
+      unused.forEach(function(p){
+        var row=rows[p.key];
+        if(!row||distance(api.posOf(actorId),p.pos)>4096||carrierOf(p.ref)||(row.type==='CONT'&&!api.containerEmpty(p.ref))){
+          keep.push({id:identity(p),key:p.key,target:transformOf(p),ref:p.ref});return;
+        }
+        remove.push(p);
+      });
+      remove.forEach(function(p){pool[p.key]=(pool[p.key]||0)+1;});
+      var additions=[];
+      add.forEach(function(want){
+        var row=rows[want.key];
+        if(!own(pool,want.key))pool[want.key]=0;
+        if(keep.length+additions.length>=capOf(building)||!api.placementReady()||api.baseRefusal(row)||pool[want.key]+api.count(actorId,row.itemDesc)<=0){skipped++;return;}
+        pool[want.key]--;
+        additions.push({id:want.id,key:want.key,target:want.target,marker:require('crypto').randomUUID()});
+      });
+      return {keep:keep,add:additions,remove:remove,skipped:skipped};
+    }
+
+    function commitLayout(row, paid, actor) {
+      var plan=row.data.plan, building=row.data.building, waiting=debits.filter(function(d){return d!==row;});
+      var next=Object.assign({},pieces), priorRooms=rooms, priorRetired=retired;
+      if(paid){
+        retired=Object.assign({},retired);
+        plan.remove.forEach(function(p){var key=hex(p.ref);delete next[key];retired[key]=p;});
+        plan.keep.forEach(function(p){var key=hex(p.ref);if(next[key])next[key]=Object.assign({},next[key],p.target);});
+        plan.add.forEach(function(p){var catalog=rows[p.key];next['w'+p.marker]={ref:0,marker:p.marker,designId:p.id,key:p.key,base:catalog.base,building:building,pos:p.target.pos,angle:p.target.angle};});
+        var room=roomOf(building);
+        if(room&&room.generation===row.data.generation){
+          var op=row.data.operation||{type:'layout',before:row.data.before,after:plan.keep.concat(plan.add).map(function(p){return {id:p.id,key:p.key,target:p.target};})};
+          rooms=Object.assign({},rooms);rooms[building]=journal(room,op,row.data.mode);
+        }
+      }
+      if(!api.writePackRegister(payload(next,waiting))){rooms=priorRooms;retired=priorRetired;return '';}
+      pieces=next;debits=waiting;
+      if(!paid){showEditor(actor,'Your pack was not saved. The layout was not changed.');return '';}
+      plan.remove.forEach(function(p){finishRetire(hex(p.ref),p.key,row.data.by);});
+      plan.keep.forEach(function(p){pendingTransforms[hex(p.ref)]=true;});
+      plan.add.forEach(function(p){standPaidPiece('w'+p.marker,actor);});
+      lookAll(building);
+      showEditor(actor,plan.skipped?'Layout saved; '+plan.skipped+' pieces could not be matched or placed.':'Layout saved.');
+      return '';
+    }
+
+    function loadLayout(actorId,building,room,desired,mode,operation) {
+      var plan=layoutPlan(actorId,building,desired);
+      if(!plan.remove.length&&!plan.add.length){
+        var changes=plan.keep.map(function(p){var old=pieces[hex(p.ref)];return {id:p.id,from:transformOf(old),to:p.target};}).filter(function(t){return !sameTransform(t.from,t.to);});
+        if(!changes.length)return plan.skipped?'Some pieces are missing or out of reach.':'The room already matches this layout.';
+        var op=operation||{type:'move',targets:changes};
+        return changeTransforms(actorId,building,changes,journal(room,op,mode));
+      }
+      var result=packs.begin(actorId,function(entries){
+        var taken=[];
+        for(var i=0;i<plan.remove.length;i++){
+          var credit=api.putOne(entries,rows[plan.remove[i].key].itemDesc);
+          if(!credit)return 'The pack could not take a removed piece.';
+          entries=credit.entries;
+        }
+        for(var j=0;j<plan.add.length;j++){
+          var debit=api.cutOne(entries,rows[plan.add[j].key].itemDesc);
+          if(!debit)return 'The pack no longer has the required furniture.';
+          entries=debit.entries;taken=taken.concat(debit.taken);
+        }
+        return {entries:entries,taken:taken};
+      },'layout',{building:building,generation:room.generation,plan:plan,before:snapshot(building),mode:mode,operation:operation,by:api.who(actorId)});
+      return result.why||result.line||'';
+    }
+
     function edit(actorId, words, cmd) {
       var action=String(words[1]||''), building=buildingAt(actorId), why=refusal(actorId,building);
       if (why) return why;
@@ -827,6 +932,7 @@
         if(!op) return 'Nothing to '+mode+'.';
         history.mode=mode; history.operation=op;
         if(op.type==='original') return originalChange(actorId,building,room,op,mode);
+        if(op.type==='layout') return loadLayout(actorId,building,room,mode==='undo'?op.before:op.after,mode,op);
         if(op.type==='move') {
           var changes=op.targets.map(function(t){return action==='undo'?{id:t.id,from:t.to,to:t.from}:t;});
           return changeTransforms(actorId,building,changes,journal(room,op,mode));
@@ -859,20 +965,7 @@
         delete room.layouts[id];
       } else if(action==='load') {
         var layout=room.layouts[id]; if(!layout) return 'That layout is gone.';
-        // A saved layout never manufactures furniture or empties a container.
-        // Match exact registered identity first, then unused pieces of the same row.
-        var unused=piecesIn(building).filter(function(p){return !!p.ref;}), changes=[], skipped=0;
-        layout.pieces.forEach(function(want){
-          var index=unused.findIndex(function(p){return identity(p)===want.id && p.key===want.key;});
-          if(index<0) index=unused.findIndex(function(p){return p.key===want.key;});
-          if(index<0) {skipped++;return;}
-          var p=unused.splice(index,1)[0];
-          if(!sameTransform(p,want.target)) changes.push({id:identity(p),from:transformOf(p),to:want.target});
-        });
-        if(!changes.length) return skipped?'Some saved pieces are missing; place them from your pack first.':'The room already matches this layout.';
-        op={type:'move',targets:changes};
-        var answer=changeTransforms(actorId,building,changes,journal(room,op));
-        return answer || (skipped?'Layout applied to available pieces. '+skipped+' missing; place them from your pack.':'');
+        return loadLayout(actorId,building,room,layout.pieces);
       } else return 'Unknown room action.';
       if(!saveRoom(building,room)) return 'The room could not be saved.';
       lookAll(building);
@@ -928,6 +1021,7 @@
       settle: function () {
         packs.settle();
         expireRoad();
+        Object.keys(retired).forEach(function(key){finishRetire(key,retired[key].key,'recovery');});
         var online=api.online()||[];
         Object.keys(editors).forEach(function(k){
           var actor=Number(k), building=editors[k];

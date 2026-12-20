@@ -479,8 +479,8 @@ first. There is nothing to type. A plain key lets you in and does not
 let you move the furniture. The owner can grant a nearby character permission
 from Who may place. Those grants end when the deed changes hands. The editor
 keeps undo and redo, named layouts and a cap warning. A saved layout moves
-matching furniture already in the room. Missing pieces can be placed from the
-pack. Only the catalogued, unlinked built-in tables and shelves can be removed
+matching furniture, returns unused empty pieces to your pack, and draws
+missing pieces from the pack if available. Filled containers stay in the room. Only the catalogued, unlinked built-in tables and shelves can be removed
 and restored by the editor.
 
 Furniture belongs to the building, not to whoever set it down. It is
