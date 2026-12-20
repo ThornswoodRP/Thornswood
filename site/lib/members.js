@@ -136,7 +136,7 @@ async function standing(discordId) {
         const names = await roleNames();
         out.roles = (me.roles || []).map((id) => names[id]).filter(Boolean);
         if (r.checkedAt && names.checkedAt && Array.isArray(me.roles) && me.roles.every((id) => typeof names[id] === 'string')) {
-          out.roleCheckedAt = Math.min(r.checkedAt, names.checkedAt);
+          out.roleCheckedAt = r.checkedAt;
         }
         out.staffRole = holdsStaffRole(out.roles);
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
@@ -171,7 +171,7 @@ async function standing(discordId) {
   const names = await roleNames();
   out.roles = (m.roles || []).map((id) => names[id]).filter(Boolean);
   if (r.checkedAt && names.checkedAt && Array.isArray(m.roles) && m.roles.every((id) => typeof names[id] === 'string')) {
-    out.roleCheckedAt = Math.min(r.checkedAt, names.checkedAt);
+    out.roleCheckedAt = r.checkedAt;
   }
   const has = (list) => (list || []).some((n) => out.roles.indexOf(n) >= 0);
   // The role as well as the file. Either one is a ban, because the role is

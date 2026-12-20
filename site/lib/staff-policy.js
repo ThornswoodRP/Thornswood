@@ -23,21 +23,23 @@ function read(server) {
   try {
     const saved = JSON.parse(fs.readFileSync(file(server), 'utf8'));
     installed = true;
-    policy = cleanPolicy(saved.policy);
+    policy = cleanPolicy(saved.policy, true);
   } catch (e) { installed = e.code !== 'ENOENT'; }
   return state[server] = { installed, policy, at: 0, current: false };
 }
 
 function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
-function cleanPolicy(raw) {
+function cleanPolicy(raw, saved = false) {
   if (!plain(raw) || raw.version !== 1 || !Number.isSafeInteger(raw.revision) || raw.revision < 0 ||
       !Array.isArray(raw.roles) || !plain(raw.overrides)) return null;
-  const roles = staffRoleCatalog(cfg.access);
+  if (raw.roles.some((role) => !plain(role))) return null;
+  const roles = saved ? raw.roles.map(({name,tier,council}) => ({name,tier,council})) : staffRoleCatalog(cfg.access);
   const byName = new Map(roles.map((role) => [role.name, role]));
   if (raw.roles.length !== roles.length) return null;
   const seen = new Set();
   for (const role of raw.roles) {
-    if (!plain(role) || seen.has(role.name)) return null;
+    if (!plain(role) || typeof role.name !== 'string' || !role.name || role.name.length > 100 ||
+        !['admin', 'staff', 'member'].includes(role.tier) || typeof role.council !== 'boolean' || seen.has(role.name)) return null;
     const known = byName.get(role.name);
     if (!known || role.tier !== known.tier || role.council !== known.council) return null;
     seen.add(role.name);
@@ -71,8 +73,10 @@ function receivePolicy(server, payload, now) {
     return false;
   }
   const changed = !row.policy || JSON.stringify(row.policy) !== JSON.stringify(next);
-  // A revision is an immutable decision; a repeated revision may only renew it.
-  if (changed && row.policy && next.revision === row.policy.revision) { row.current = false; return false; }
+  // A revision names immutable Council overrides. The separately verified role
+  // catalog may change when administrators update the configured Discord roles.
+  if (row.policy && next.revision === row.policy.revision &&
+      JSON.stringify(row.policy.overrides) !== JSON.stringify(next.overrides)) { row.current = false; return false; }
   if (changed && !putJson(file(server), { policy: next })) {
     row.installed = true;
     row.current = false;
