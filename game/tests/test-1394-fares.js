@@ -136,7 +136,7 @@ function rig(extraProp) {
   const w = world();
   const L = ledger(w.mp);
   const box = {
-    mp: w.mp, console: { log: function () { } },
+    mp: w.mp, require, console: { log: function () { } },
     Date: { now: function () { return clock; } }
   };
   box.globalThis = box;
@@ -489,6 +489,100 @@ if (C0) {
     yes('idle non-cabin recovery reads the cell and skips position',idleReads.includes('worldOrCellDesc')&&!idleReads.includes('pos'));
     me.cell=cabin;me.pos=[0,0,6];r.C.voyageTick();
     yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4&&idleReads.includes('pos'));
+  }
+
+  // Headless production voyage: durable fare, authored deck, owner motion,
+  // reconnect, world transfer and final disposal. Keep the real route plan
+  // and tick logic; only the native world binding is represented here.
+  {
+    let trip=null, paid=0, online=true, runtime='99', next=0xff005000, retired=0, carries=0;
+    const r=rig({
+      rideJourney:()=>trip,
+      boardRideJourney:()=>{trip.deckBoarded=true;return true;},
+      finishRideJourney:()=>{trip=null;return true;},
+      payFare:function(actor,hold,amount,reason,split,to,details){
+        paid+=amount;trip=Object.assign({},details,{at:clock,life:0,desc:'rider'});return {line:''};
+      }
+    });
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones'),me=person(r,start,50,0);
+    const native=r.w.mp, originalGet=native.get, originalSet=native.set, originalId=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?(online?[ME]:[]):originalGet(id,k);
+    native.set=(id,k,v)=>{if(k==='isDisabled'){r.w.forms[id].off=v;return;}return originalSet(id,k,v);};
+    native.getDescFromId=()=> 'rider';
+    native.getActorRuntimeIdentity=()=>runtime;
+    native.getIdFromDesc=desc=>desc==='50368:Skyrim.esm'?0x50368:desc==='97ed4:Skyrim.esm'?0x97ed4:desc.startsWith('2900')?0x5029000:originalId(desc);
+    native.lookupEspmRecordById=id=>id===0x5029000?{record:{type:'CELL'}}:null;
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    const markers=new Map();
+    native.placeFerryDeck=(base,marker,world,pos,yaw)=>{
+      if(markers.has(marker))return markers.get(marker);
+      const id=++next;markers.set(marker,id);r.w.forms[id]={cell:world,pos:pos.slice(),yaw,off:true};return id;
+    };
+    native.retireFerryDeck=(id,marker)=>{if(markers.get(marker)!==id)throw Error('identity mismatch');markers.delete(marker);delete r.w.forms[id];retired++;};
+    native.carryFerryPassengers=(id,marker,pos,yaw,lo,hi,passengers)=>{
+      if(markers.get(marker)!==id||r.w.forms[id].off)throw Error('invalid active deck');
+      const boat=r.w.forms[id],delta=pos.map((p,i)=>p-boat.pos[i]);boat.pos=pos.slice();boat.yaw=yaw;
+      const ids=[];for(const rider of passengers){if(rider.runtimeIdentity===runtime&&rider.actorId===ME){me.pos=me.pos.map((p,i)=>p+delta[i]);ids.push(ME);carries++;}}
+      return ids;
+    };
+    const plan=r.C.ferryPlan(start,dest);
+    yes('the measured Ilinalta route reaches both stops in one exterior leg',plan.length===1&&plan[0].route.world===start.world);
+    yes('the Northern Maiden and disconnected waters use two exterior legs with a cabin during the transition',r.C.ferryPlan(by('maiden:windhelm'),by('maiden:ravenrock')).length===3&&r.C.ferryPlan(by('honrich:riften'),by('honrich:ivarstead')).length===3);
+    say(r,'/ride Guardian Stones');
+    yes('the durable ticket selects an available authored ferry deck once',paid===10&&typeof trip.deckMarker==='string'&&!moves(r).length);
+    clock+=1000;r.C.voyageTick();
+    yes('the settled ticket boards the moving exterior ferry once',trip.deckBoarded&&markers.size===1&&moves(r).length===1&&me.cell===start.world);
+    const boarded=me.pos.slice();clock+=1000;r.C.voyageTick();
+    yes('the ferry carries its admitted rider without another door teleport',carries===1&&moves(r).length===1&&me.pos.some((v,i)=>v!==boarded[i]));
+    online=false;r.C.voyageTick();
+    yes('a disconnected rider keeps their ticket and retires the old vessel',trip&&markers.size===0&&retired===1);
+    runtime='100';online=true;clock+=1000;r.C.voyageTick();
+    yes('reconnect recreates the boat and resumes the same paid ticket',paid===10&&trip&&markers.size===1&&moves(r).length===2);
+    clock+=trip.durationMs;r.C.voyageTick();
+    yes('arrival disembarks once and retires the vessel',!trip&&markers.size===0&&me.cell===dest.world&&me.pos.every((v,i)=>v===dest.pos[i])&&paid===10);
+  }
+
+  // Real durable fare settlement joins a bounded sailing and assigns slots.
+  {
+    const journeys={};
+    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS',
+      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften']);
+    const route={from:'honrich:riften',to:'honrich:heartwoodmill',durationMs:120000,deckCapacity:2};
+    const paid=(pid,marker)=>settle({data:{hold:'riften',n:10,reason:'fare',split:[100,0,0],trip:{...route,deckMarker:marker}},human:{profileId:pid,life:0,desc:'rider'+pid}},true);
+    paid(7,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa00');paid(8,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb00');paid(9,'cccccccc-cccc-cccc-cccc-cccccccccc00');
+    yes('two durably settled fares share one scheduled sailing and separate slots',journeys[7].deckMarker===journeys[8].deckMarker&&journeys[7].at===journeys[8].at&&journeys[7].deckSlot!==journeys[8].deckSlot);
+    yes('a full ferry creates a new sailing instead of overbooking',journeys[9].deckMarker!==journeys[7].deckMarker&&journeys[9].deckSlot===0);
+  }
+  {
+    const trips={},marker='dddddddd-dddd-dddd-dddd-dddddddddd00',OTHER=0x15;
+    let sailings=0,calls=0,lastCarried=[],online=[ME,OTHER],next=0xff006000;
+    const r=rig({rideJourney:pid=>trips[pid],boardRideJourney:pid=>{trips[pid].deckBoarded=true;return true;},finishRideJourney:pid=>{delete trips[pid];return true;}});
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones');
+    const first=person(r,start,10,0),second={...first,pid:8,pos:start.pos.slice(),inv:[]};r.w.forms[OTHER]=second;
+    for(const [pid,slot] of [[7,0],[8,1]])trips[pid]={from:start.key,to:dest.key,kind:'ferry',board:{cell:start.world,pos:start.pos.slice()},cabin:'29002:Thornswood-Content.esp',deckMarker:marker,deckSlot:slot,at:clock+5000,durationMs:120000,life:0,desc:'rider'+pid};
+    const native=r.w.mp,get=native.get,set=native.set,idOf=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?online:get(id,k);
+    native.set=(id,k,v)=>{if(k!=='isDisabled')return set(id,k,v);};
+    native.getDescFromId=id=>'rider'+r.w.forms[id].pid;
+    native.getIdFromDesc=d=>d==='50368:Skyrim.esm'?0x50368:d==='97ed4:Skyrim.esm'?0x97ed4:d.startsWith('2900')?0x5029002:idOf(d);
+    native.lookupEspmRecordById=id=>({record:{type:'CELL'}});
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    native.placeFerryDeck=(base,key,cell,pos)=>{const id=++next;r.w.forms[id]={cell,pos:pos.slice()};sailings++;return id;};
+    native.retireFerryDeck=id=>{delete r.w.forms[id];};
+    native.carryFerryPassengers=(id,key,pos,yaw,lo,hi,passengers)=>{
+      calls++;lastCarried=passengers.map(p=>p.actorId);const boat=r.w.forms[id],delta=pos.map((v,i)=>v-boat.pos[i]);boat.pos=pos.slice();
+      for(const p of passengers)r.w.forms[p.actorId].pos=r.w.forms[p.actorId].pos.map((v,i)=>v+delta[i]);return lastCarried;
+    };
+    r.C.voyageTick();
+    yes('two passengers board the same physical ferry in distinct seats',sailings===1&&calls===1&&trips[7].deckBoarded&&trips[8].deckBoarded&&first.pos.some((v,i)=>v!==second.pos[i]));
+    clock+=6000;r.C.voyageTick();
+    yes('the shared sailing moves once with both passengers on the server',sailings===1&&calls===2&&lastCarried.length===2&&lastCarried.includes(ME)&&lastCarried.includes(OTHER));
+    online=[OTHER];clock+=1000;r.C.voyageTick();
+    yes('one disconnect preserves the other rider and the sailing',sailings===1&&calls===3&&lastCarried.length===1&&lastCarried[0]===OTHER&&trips[7]);
+    online=[ME,OTHER];clock+=1000;r.C.voyageTick();
+    yes('returning to a live sailing does not spawn a second vessel',sailings===1&&calls===4&&trips[7]&&trips[8]);
+    clock+=120000;r.C.voyageTick();
+    yes('both tickets settle independently at the shared destination',!trips[7]&&!trips[8]&&first.pos.every((v,i)=>v===dest.pos[i])&&second.pos.every((v,i)=>v===dest.pos[i]));
   }
 
   // Pressing E on a driver who has wandered off his spot.
