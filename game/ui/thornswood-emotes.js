@@ -3,7 +3,8 @@
   The emote wheel, as an overlay inside the front rather than a page of its own.
 
   The wheel stays in the dead middle of the screen. The middle of it is
-  eight quick slots. Click one to play it, or press its number, 1 to 8,
+  sixteen quick slots on two rings. Click one or press 1 to 8, or Shift
+  and a number for the outer ring,
   while the wheel is open. With the wheel shut the number keys are Skyrim's
   own favourites hotkeys and play no emote. On the right, beside
   it, is a search and every emote, in alphabetical order. Click a name to
@@ -36,11 +37,12 @@
     'background:radial-gradient(ellipse at center,rgba(0,0,0,.28) 0%,rgba(0,0,0,.55) 100%);',
     'font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4;user-select:none}',
     '#thornswood-wheel.gone{display:none}',
-    '#thornswood-wheel .wheelwrap{position:absolute;left:50%;top:50%;width:520px;height:520px;',
+    '#thornswood-wheel .wheelwrap{position:absolute;left:50%;top:50%;width:min(520px,44vw);height:min(520px,80vh);',
     'margin:0;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}',
-    '#thornswood-wheel svg{overflow:visible;font-family:"Palatino Linotype",Palatino,Georgia,serif}',
+    '#thornswood-wheel svg{width:min(500px,44vw,80vh);height:min(500px,44vw,80vh);overflow:visible;font-family:"Palatino Linotype",Palatino,Georgia,serif}',
     '#thornswood-wheel .seg{fill:rgba(14,13,11,.72);stroke:rgba(198,170,109,.28);stroke-width:1}',
-    '#thornswood-wheel .seg.hot{fill:rgba(120,94,44,.88);stroke:rgba(233,209,155,.9)}',
+    '#thornswood-wheel .seg{cursor:pointer}',
+    '#thornswood-wheel .seg.hot,#thornswood-wheel .seg:hover{fill:rgba(120,94,44,.88);stroke:rgba(233,209,155,.9)}',
     '#thornswood-wheel .label{fill:#f6e9c8;font-family:"Palatino Linotype",Palatino,Georgia,serif;',
     'font-size:13px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}',
     '#thornswood-wheel .num{fill:rgba(198,170,109,.85);font-family:"Palatino Linotype",Palatino,Georgia,serif;',
@@ -58,16 +60,17 @@
     'color:#f6e9c8;background:rgba(0,0,0,.35);border:1px solid rgba(198,170,109,.42);',
     'padding:8px 10px;width:100%;margin:0 0 10px}',
     '#thornswood-wheel .side input:focus{border-color:rgba(198,170,109,.55)}',
-    '#thornswood-wheel .pins{display:flex;gap:4px;margin-bottom:10px}',
+    '#thornswood-wheel .pins{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}',
     '#thornswood-wheel .pins button,#thornswood-wheel .row button{box-sizing:border-box;font-family:inherit;cursor:pointer;',
     'border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    'padding:0;width:28px;height:28px;font-size:14px}',
+    'padding:0;width:28px;height:28px;font-size:13px}',
     '#thornswood-wheel .pins button.on,#thornswood-wheel button.go,#thornswood-wheel .row .nm:focus{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
     '#thornswood-wheel .rows{overflow:auto;flex:1;min-height:0;border-top:1px solid rgba(198,170,109,.22);padding-top:8px}',
     '#thornswood-wheel .row{display:flex;align-items:center;margin-bottom:4px;',
     'border-bottom:1px solid rgba(198,170,109,.14)}',
     '#thornswood-wheel .row .nm{flex:1;width:auto;height:auto;text-align:left;font-size:16px;',
     'text-transform:none;color:#f6e9c8;padding:7px 8px}',
+    '#thornswood-bard{position:fixed;right:33px;bottom:110px;z-index:2147482000;pointer-events:none;font:600 14px Georgia,serif;letter-spacing:.2em;color:#e9d19b;border:1px solid #c6aa6d;background:rgba(11,10,8,.7);padding:3px 9px}',
     '#thornswood-wheel .none{color:rgba(217,207,180,.7);font-style:italic;padding:8px 2px}',
     '#thornswood-wheel ::-webkit-scrollbar{width:10px;height:10px}',
     '#thornswood-wheel ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
@@ -102,6 +105,11 @@
     '<div class="rows" id="thornswood-emote-rows"></div>' +
     '</div>';
   document.body.appendChild(host);
+  var bard = document.createElement('div');
+  bard.id = 'thornswood-bard';
+  bard.textContent = 'BARD';
+  bard.style.display = 'none';
+  document.body.appendChild(bard);
 
   var segs = document.getElementById('thornswood-segments');
   var hub = document.getElementById('thornswood-hub');
@@ -116,14 +124,14 @@
     return [r * Math.cos(a), r * Math.sin(a)];
   }
 
-  function wedge(from, to) {
-    var a = polar(R_OUT, from), b = polar(R_OUT, to);
-    var c = polar(R_IN, to), d = polar(R_IN, from);
+  function wedge(from, to, inner, outer) {
+    var a = polar(outer, from), b = polar(outer, to);
+    var c = polar(inner, to), d = polar(inner, from);
     var big = (to - from) > 180 ? 1 : 0;
     return 'M' + a[0] + ',' + a[1] +
-           'A' + R_OUT + ',' + R_OUT + ' 0 ' + big + ' 1 ' + b[0] + ',' + b[1] +
+           'A' + outer + ',' + outer + ' 0 ' + big + ' 1 ' + b[0] + ',' + b[1] +
            'L' + c[0] + ',' + c[1] +
-           'A' + R_IN + ',' + R_IN + ' 0 ' + big + ' 0 ' + d[0] + ',' + d[1] + 'Z';
+           'A' + inner + ',' + inner + ' 0 ' + big + ' 0 ' + d[0] + ',' + d[1] + 'Z';
   }
 
   function say(what) {
@@ -142,18 +150,23 @@
     return document.activeElement === find;
   }
 
+  function slotKey(i) { return (i < 8 ? '' : '⇧') + (i % 8 + 1); }
+
   function drawSlots() {
     while (segs.firstChild) segs.removeChild(segs.firstChild);
     var n = slots.length || 8;
-    var step = 360 / n;
+    var step = 45;
     for (var i = 0; i < n; i++) {
       (function (i) {
-        var from = i * step - step / 2;
+        var from = (i % 8) * step - step / 2;
+        var inner = n <= 8 ? R_IN : i < 8 ? 52 : 146;
+        var outer = n <= 8 ? R_OUT : i < 8 ? 140 : 236;
+        var labelRadius = n <= 8 ? R_LABEL : i < 8 ? 104 : 196;
         var to = from + step;
         var path = document.createElementNS(SVGNS, 'path');
         path.setAttribute('class', 'seg');
-        path.setAttribute('d', wedge(from, to));
-        var mid = polar(R_LABEL, from + step / 2);
+        path.setAttribute('d', wedge(from + 1, to - 1, inner, outer));
+        var mid = polar(labelRadius, from + step / 2);
         var label = document.createElementNS(SVGNS, 'text');
         label.setAttribute('class', 'label');
         label.setAttribute('x', mid[0]);
@@ -167,7 +180,7 @@
         num.setAttribute('font-size', '11');
         num.setAttribute('x', mid[0]);
         num.setAttribute('y', mid[1] + 14);
-        num.textContent = String(i + 1);
+        num.textContent = slotKey(i);
         function hot(on) { path.setAttribute('class', on ? 'seg hot' : 'seg'); }
         path.addEventListener('mouseenter', function () { hot(true); });
         path.addEventListener('mouseleave', function () { hot(false); });
@@ -187,7 +200,7 @@
       var html = '';
       for (var i = 0; i < (slots.length || 8); i++) {
         html += '<button data-pin="' + (i + 1) + '" aria-label="Assign to slot ' + (i + 1) + '">' +
-                (i + 1) + '</button>';
+                slotKey(i) + '</button>';
       }
       pins.innerHTML = html;
       buttons = pins.querySelectorAll('button');
@@ -333,9 +346,12 @@
       say('__close');
       return;
     }
-    if (k >= '1' && k <= '8') {
+    var shifted = '!@#$%^&*'.indexOf(k);
+    var digit = /^[1-8]$/.test(k) ? Number(k) : k.length === 1 && shifted >= 0 ? shifted + 1 : 0;
+    if (digit) {
       e.preventDefault();
-      say('__slot ' + k);
+      var slot = digit + ((e.shiftKey || shifted >= 0) && slots.length > 8 ? 8 : 0);
+      say('__slot ' + slot);
     }
   }, true);
 
@@ -366,8 +382,7 @@
     drawRows();
   };
 
-  // Older callers. The wheel no longer has a second ring, so a list handed
-  // this way is the emote list and the slots stay as they are.
+  // Older callers supply the emote list; slot assignments stay as they are.
   window.thornswoodSetRing = function (list, title, hubWord, hint, closeKeyChar) {
     window.thornswoodSetWheel(list, slots.length ? slots : [], closeKeyChar);
     if (hubWord) {
@@ -388,6 +403,7 @@
   // the plugin thinking the wheel is still up, so the next G would shut a
   // wheel nobody can see and the stop key would not stand you up.
   window.thornswoodEmotes = {
+    bard: function (active) { bard.style.display = active ? '' : 'none'; },
     close: function () { say('__close'); }
   };
 

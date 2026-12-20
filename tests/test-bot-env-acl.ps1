@@ -144,7 +144,7 @@ try {
     $said = @(& ([scriptblock]::Create($head)) | ForEach-Object { "$_" })
     Yes 'a bot.env.json that reads goes on' ($said -contains 'READ ON')
     $inst = [IO.File]::ReadAllText($install)
-    $iSay = $inst.IndexOf('$settings | ForEach-Object { Say "  $_" }')
+    $iSay = $inst.IndexOf('$settings | ForEach-Object {')
     $iDie = $inst.IndexOf("Where-Object { ""`$_"" -like 'SETTINGS NOT WRITTEN*' }", $iSay)
     $iSwap = $inst.IndexOf('# ---------------------------------------------------------------- swap ---', $iSay)
     Yes '  and Install-Bot.ps1 stops on that line before the swap' ($iSay -gt 0 -and $iDie -gt $iSay -and $iSwap -gt $iDie)
