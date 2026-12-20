@@ -45,6 +45,7 @@
       r.merchants=merchantRows();
     }
     if(tab==='spawns')r.spawns=spawnRows();
+    if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
   }
   function show(actor,pid,tab,said){
@@ -52,7 +53,7 @@
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff')){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -78,6 +79,14 @@
           else if(season.setEpoch(Date.now()-index*season.WEEK)!==true)said='The season setting could not be saved.';
           else{staff.record('season',pid,name(actor),0,'',target,0,{from:'game',realm:realm()});said='Season saved as '+target+'.';}
         }
+      }else if(tab==='npcs'&&(action==='save'||action==='reset')){
+        if(!permit(pid,'admin'))said='Only an authorized admin may edit World NPC rules.';
+        else{
+          var npc=g.__thornswoodNpcPopulation,revision=Number(parts[3]),key=String(parts[4]||''),value=null;
+          if(action==='save')value=JSON.parse(parts.slice(5).join(' '));
+          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said='The rule could not be saved. Refresh and check the values.';
+          else{staff.record('worldnpcrules',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='World NPC rule saved.';}
+        }
       }else said='That action is unavailable.';
     }catch(error){log('Staff world action failed: '+error);said='The action could not complete.';}
     show(actor,pid,tab,said);
@@ -95,6 +104,6 @@
   g.__thornswoodStaffWorldTimer=setInterval(guard('staff world viewers',watch),1000);
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   g.__thornswoodStaffWorld={permitted:permit,describe:describe,command:command};
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
