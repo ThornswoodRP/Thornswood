@@ -685,7 +685,9 @@
   };
 
   function unlockAvailable(state,id) {
-    return id==='bow' ? state.bowPolicy === 1 : UNLOCKS[id].available;
+    if (id==='bow') return state.bowPolicy === 1;
+    if (id==='swim') return state.swimPolicy === 1;
+    return UNLOCKS[id].available;
   }
 
   function pointOrigins(state) {
