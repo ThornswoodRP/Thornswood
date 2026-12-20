@@ -20834,13 +20834,8 @@ log('gamemode loaded:',
     var squares = mountain[world.toLowerCase()] || {};
     if (squares[sx + ',' + sy]) { return 'mountains'; }
     if (world.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
-    var hold = null;
-    try {
-      if (typeof nearestCapital === 'function') {
-        hold = nearestCapital({ x: (sx + 0.5) * SQUARE, y: (sy + 0.5) * SQUARE });
-      }
-    } catch (e) { hold = null; }
-    return hold;
+    if (typeof nearestCapital !== 'function') { return null; }
+    return nearestCapital({ x: (sx + 0.5) * SQUARE, y: (sy + 0.5) * SQUARE });
   }
 
   function climateOf(actorId) {
@@ -20863,10 +20858,9 @@ log('gamemode loaded:',
       hold = squareClimate(TAMRIEL, pos);
     } else {
       // A room: the hold that claims it, else the capital nearest its numbers.
-      try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
-      if (!hold && pos) {
-        var p = (pos && typeof pos.length === 'number') ? { x: pos[0], y: pos[1] } : pos;
-        try { if (typeof nearestCapital === 'function') { hold = nearestCapital(p); } } catch (e4) { hold = hold; }
+      if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); }
+      if (!hold && pos && typeof nearestCapital === 'function') {
+        hold = nearestCapital(typeof pos.length === 'number' ? { x: pos[0], y: pos[1] } : pos);
       }
     }
     return hold || 'open';
