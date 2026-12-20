@@ -55,6 +55,7 @@
   var hadTabs = null, lastTabKeys = '';
   var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
   var feeHold = '', feePending=null;
+  var craftingKind = 'Mining';
   var tradeFilters = {q:'',flagged:false,days:1,kind:''}, tradeDetails = -1, tradeRequested = 0;
   var treeRuleGroup = 'Skills';
   var typed = {};          // what was typed into a settings field and not yet saved, by tab and key
@@ -205,6 +206,8 @@
     '#' + ID + '.grouped>.panel>.nav{gap:20px;padding:12px 2px 0}',
     '#' + ID + '.grouped>.panel>.nav>button{padding:0 0 9px;color:#a99c80;font:13px "Segoe UI",sans-serif}',
     '#' + ID + '.grouped>.panel>.nav>button.on{background:none;color:#d9b25f;border-bottom:2px solid #d9b25f}',
+    '#' + ID + ' .rule-subnav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}',
+    '#' + ID + ' .rule-subnav button.on{border-color:var(--menu-acc,#d9b25f);color:var(--menu-bright,#fbf0d4);background:rgba(198,170,109,.14)}',
     '#' + ID + '.grouped>.panel>.body{padding:16px 0 18px}',
     '#' + ID + '.grouped>.panel>.foot{padding:12px 0}',
     '#' + ID + ' .esc-embedded{width:100%!important;height:100%!important;position:relative!important;inset:auto!important;display:block!important;background:none!important;z-index:auto!important;min-height:0}',
@@ -705,6 +708,42 @@
       var cell=el('td'),save=el('button','tsbtn','Save');save.onclick=function(){var n=gold.value.trim()===''?NaN:Number(gold.value),d=deleted.value.trim()===''?NaN:Number(deleted.value);if(!Number.isSafeInteger(n)||n<0||n>1000000||!Number.isInteger(d)||d<0||d>100){status='Check the fee and percentages.';statusKind='no';drawFoot();return;}sendFee(['board',hold.hold,row.kind,row.amount,row.deleted,n,d],id);};cell.appendChild(save);tr.appendChild(cell);table.appendChild(tr);
     });elBody.appendChild(table);
   }
+  function ruleFamily(key) {
+    if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
+    if (['equipment', 'spellDamage'].indexOf(key) >= 0) return 'Combat';
+    return '';
+  }
+  function ruleSubnav(key) {
+    var family = ruleFamily(key);
+    if (!family || !character || character.creating) return null;
+    var labels = family === 'Crafting' ? [['fishing','Fishing'],['crafting','Recipes']] : [['equipment','Weapons'],['spellDamage','Spells']];
+    if (family === 'Crafting' && tabOf('craftwork')) {
+      var fields = view && view.pages && view.pages.craftwork && view.pages.craftwork.fields || [];
+      ['Mining','Hunting','Farming','Woodcutting','Cooking'].forEach(function (kind) {
+        if (fields.some(function (f) { return f.group === kind; })) labels.push(['craftwork',kind]);
+      });
+    }
+    if (key === 'craftwork' && !labels.some(function (p) { return p[0] === key && p[1] === craftingKind; })) {
+      var first = labels.find(function (p) { return p[0] === key; });
+      if (first) craftingKind = first[1];
+    }
+    var row = el('div', 'rule-subnav');
+    row.setAttribute('role','tablist');
+    row.setAttribute('aria-label',family + ' settings');
+    labels.forEach(function (pair) {
+      if (!tabOf(pair[0])) return;
+      var selected = key === pair[0] && (key !== 'craftwork' || craftingKind === pair[1]);
+      var button = navButton(row,pair[1],selected,'data-rule-page',function () {
+        if (pair[0] === 'craftwork') {
+          craftingKind = pair[1];
+          if (key === 'craftwork') { draw(true); return; }
+        }
+        choose(pair[0]);
+      });
+      button.classList.add('tsbtn');
+    });
+    return row;
+  }
   function requestTradeLog() {
     var now=Date.now();
     if(now-tradeRequested<1000){status='Wait a second before searching again.';statusKind='no';drawFoot();return;}
@@ -756,7 +795,11 @@
     var page = view && view.pages && view.pages[key];
     if (view && view.said) elBody.appendChild(el('div', 'said' + (view.ok === false ? ' no' : ''), String(view.said)));
     if (view && view.error) elBody.appendChild(el('div', 'said no', String(view.error)));
-    if (!page) { elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return; }
+    if (!page) {
+      var availableRules = ruleSubnav(key);
+      if (availableRules) elBody.appendChild(availableRules);
+      elBody.appendChild(el('p', 'lead', 'The server has not sent this tab yet.')); return;
+    }
     if (!character || character.creating) elBody.appendChild(el('p', 'lead', String(page.lead || '')));
     if ((!character || character.creating) && view.changed && view.changed.at) {
       elBody.appendChild(el('p', 'lead', 'Last saved ' + String(view.changed.at).replace('T', ' ').slice(0, 16) + ' UTC' +
@@ -774,10 +817,13 @@
       });elBody.appendChild(chips);
     }
     var group = null;
+    var subnav = ruleSubnav(key);
+    if (subnav) elBody.appendChild(subnav);
     (Array.isArray(page.fields) ? page.fields : []).forEach(function (f) {
       if (f.group !== group) {
         group = f.group;
         var hr = el('tr');
+        if (subnav && key === 'craftwork' && group !== craftingKind) hr.style.display = 'none';
         if(splitTreeRules&&group!==treeRuleGroup)hr.style.display='none';
         hr.appendChild(el('th', '', String(group || '')));
         hr.appendChild(el('th', '', 'Value'));
@@ -785,6 +831,7 @@
         table.appendChild(hr);
       }
       var tr = el('tr');
+      if (subnav && key === 'craftwork' && f.group !== craftingKind) tr.style.display = 'none';
       if(splitTreeRules&&f.group!==treeRuleGroup)tr.style.display='none';
       tr.setAttribute('data-row-key', f.key);
       var name=el('td','',String(f.label));
@@ -822,8 +869,18 @@
           : (f.integer && Math.floor(n) !== n) ? String(f.label) + ' is a whole number.' : '';
         if (why) {
           status = why + ' Nothing was sent.'; statusKind = 'no';
-          if(splitTreeRules&&f.group!==treeRuleGroup){treeRuleGroup=f.group;draw(true);var input=elBody.querySelector('[data-row-key="'+f.key+'"] input');if(input)input.focus();}
-          else {drawFoot(); boxes[i].box.focus();}return;
+          if (key === 'craftwork' && subnav && f.group !== craftingKind) {
+            craftingKind = f.group;
+            draw(true);
+            var invalidRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
+            if (invalidRow) invalidRow.focus();
+          } else if (splitTreeRules && f.group !== treeRuleGroup) {
+            treeRuleGroup = f.group;
+            draw(true);
+            var treeRow = elBody.querySelector('[data-row-key="' + f.key + '"] input');
+            if (treeRow) treeRow.focus();
+          } else { drawFoot(); boxes[i].box.focus(); }
+          return;
         }
         pairs.push(f.key + '=' + fmt(n));
       }
@@ -841,10 +898,15 @@
     again.onclick = function () { typed[key] = {}; status = ''; statusKind = ''; if (character && !character.creating) draw(true); else { drawFoot(); net('/menustaff view'); } };
     var own = el('button', 'tsbtn', character && !character.creating ? 'Reset' : 'Its own numbers');
     own.onclick = function () {
-      resetAll=!!(character&&!character.creating&&!splitTreeRules);
-      boxes.forEach(function (b) { if(splitTreeRules&&b.f.group!==treeRuleGroup)return; b.box.value = fmt(b.f.def); if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key]; });
+      var singleGroup = !!(subnav && key === 'craftwork');
+      resetAll=!!(character&&!character.creating&&!singleGroup&&!splitTreeRules);
+      boxes.forEach(function (b) {
+        if ((singleGroup && b.f.group !== craftingKind) || (splitTreeRules && b.f.group !== treeRuleGroup)) return;
+        b.box.value = fmt(b.f.def);
+        if (b.box.value !== fmt(b.f.value)) mine[b.f.key] = b.box.value; else delete mine[b.f.key];
+      });
       updateDirty();
-      status = 'Every value is its own number again, not saved yet. Save keeps it.'; statusKind = '';
+      status = singleGroup ? craftingKind + ' defaults are ready to save.' : splitTreeRules ? treeRuleGroup + ' defaults are ready to save.' : 'Defaults are ready to save.'; statusKind = '';
       drawFoot();
     };
     row.appendChild(saveBtn); row.appendChild(again); row.appendChild(own);
@@ -1527,8 +1589,16 @@
     enginePanel = null; openSelect = ''; openSelectRoot = null;
   }
   function mountEngine(key) {
-    if (enginePanel && enginePanel.key === key) { redraw(); return; }
+    if (enginePanel && enginePanel.key === key) {
+      var oldNav = elBody.querySelector('.rule-subnav');
+      var nextNav = ruleSubnav(key);
+      if (oldNav) oldNav.remove();
+      if (nextNav) elBody.insertBefore(nextNav,enginePanel.host);
+      redraw(); return;
+    }
     unmountEngine(); elBody.textContent = '';
+    var subnav = ruleSubnav(key);
+    if (subnav) elBody.appendChild(subnav);
     var host = el('div', 'op-root'); elBody.appendChild(host);
     var inst = key === 'crafting' ? CraftingEditorPanel() : key === 'equipment' ? EquipmentBalancePanel() : SpellDamagePanel();
     enginePanel = {key: key, inst: inst, host: host};
@@ -3016,13 +3086,17 @@
       });
       list = list.filter(function (item) { return item.section === selectedSection; });
     }
+    var drawnFamilies = [];
     list.forEach(function (item) {
-      var b = navButton(elNav, item.label, item.key === tab, 'data-tab', function () { choose(item.key); });
+      var family = grouped ? ruleFamily(item.key) : '';
+      if (family && drawnFamilies.indexOf(family) >= 0) return;
+      if (family) drawnFamilies.push(family);
+      var b = navButton(elNav, family || item.label, family ? ruleFamily(tab) === family : item.key === tab, 'data-tab', function () { if (!family || ruleFamily(tab) !== family) choose(item.key); });
       b.setAttribute('data-tab', item.key);
       if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!item.ready) b.appendChild(el('span', 'later', 'later'));
+      else if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
     });
-    elNav.style.display = grouped && list.length === 1 ? 'none' : '';
+    elNav.style.display = grouped && elNav.children.length === 1 ? 'none' : '';
     if (!force && (key === drawnKey || portraitDrag && tab==='identity')) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
@@ -3070,7 +3144,11 @@
         'cells of their hold\'s jail. Staff hold no office, but end a claim and set the rent at any door, and have every staff ' +
         'tool here; each press is logged for staff.'));
       drawOffice();
-    } else if (!t.ready) drawLater(t);
+    } else if (!t.ready) {
+      var ruleNav = ruleSubnav(t.key);
+      if (ruleNav) elBody.appendChild(ruleNav);
+      drawLater(t);
+    }
     else drawSettings(t.key);
     drawFoot();
   }
