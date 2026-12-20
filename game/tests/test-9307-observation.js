@@ -2,13 +2,13 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff observation authority ====')[1].split('// ==== end thornswood staff observation authority ====')[0];
-let staff=true,now=1000,invisible=false,renew=true,policy=true;
+let staff=true,now=1000,invisible=false,renew=true,policy=true,down=0,pk=0;
 const audit=[],native=[],logs=[];
 const actors={11:{profileId:101,isDead:false,life:'a',worldOrCellDesc:'3c:Skyrim.esm'},12:{profileId:102,isDead:false,life:'b',worldOrCellDesc:'3c:Skyrim.esm'}};
 let online=[11,12];
 var box={Date:{now:()=>now},guard:(_n,f)=>f,setInterval:()=>1,clearInterval:()=>{},log:s=>logs.push(s),
-  __thornswoodStaff:{authorizeTool:(cmd,pid,actor,tier)=>cmd.proven&&staff&&tier==='staff'&&actors[actor].profileId===pid?'':'Denied',nameOf:id=>'Person '+id,record:(...a)=>audit.push(a)},
-  __thornswoodStaffPermissions:{allows:()=>policy},
+  __thornswoodStaff:{authorizeTool:(cmd,pid,actor,tier)=>cmd.proven&&staff&&tier==='staff'&&actors[actor].profileId===pid?'':'Denied',pkNow:()=>({[pk]:true}),nameOf:id=>'Person '+id,record:(...a)=>audit.push(a)},
+  __thornswoodHurt:{read:id=>({down:id===down})},__thornswoodStaffPermissions:{allows:()=>policy},
   __thornswoodPassSeen:{passes:{101:{x:2000}}},__thornswoodCommandRoles:{staff:()=>staff},__thornswoodStaffTools:{isInvisible:()=>invisible},
   mp:{get:(id,key)=>id===0?online:actors[id]&&actors[id][key],getActorRuntimeIdentity:id=>actors[id].life,beginObservation:(...a)=>{native.push(['begin',...a]);return true;},renewObservation:(...a)=>{native.push(['renew',...a]);return renew;},endObservation:(...a)=>{native.push(['end',...a]);return true;}}};
 vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodObservation;
@@ -37,4 +37,7 @@ let fenced=true;box.mp.supportsDetachedObservation=()=>true;box.mp.isObservation
 yes('detached-capable engine permits exact other-world target',api.detachedReady()&&api.start({proven:true},101,11,102)===''&&native[native.length-1].join(',')==='begin,11,12,true');
 api.end(11,'Close');yes('relay remains fenced until native restore completes',api.active(11)===true);fenced=false;
 yes('relay resumes only after native exact restore acknowledgement',api.active(11)===false);
+down=11;yes('downed staff cannot begin',/authority/.test(api.start({proven:true},101,11,102)));down=0;
+pk=102;yes('permanently dead target cannot be observed',/unavailable/.test(api.start({proven:true},101,11,102)));pk=0;
+yes('target can be observed again when available',api.start({proven:true},101,11,102)==='');down=12;api.tick();yes('target becoming downed revokes active observation',native[native.length-1].join(',')==='end,11');
 console.log(passes+' passed');

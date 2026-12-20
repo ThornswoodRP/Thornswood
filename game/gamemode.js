@@ -91011,12 +91011,18 @@ function questItemBlocked(baseId) {
   'use strict';
   var g=globalThis,active=Object.create(null),MAX_SESSIONS=8;
   function pass(pid){var seen=g.__thornswoodPassSeen;return seen&&seen.passes&&seen.passes[pid];}
+  function unavailable(pid,actor){
+    var staff=g.__thornswoodStaff,hurt=g.__thornswoodHurt;
+    var injury=hurt&&hurt.read&&hurt.read(actor);
+    var dead=staff&&staff.pkNow&&staff.pkNow(Date.now());
+    return !!((injury&&injury.down)||(dead&&dead[pid]));
+  }
   function authority(pid,actor){
     var staff=g.__thornswoodStaff,roles=g.__thornswoodCommandRoles;
     var policy=g.__thornswoodStaffPermissions;
     return staff&&roles&&typeof roles.staff==='function'&&roles.staff(pid)&&
       (!policy||policy.allows(pid,'visibility','staff'))&&
-      mp.get(0,'onlinePlayers').indexOf(actor)>=0&&Number(mp.get(actor,'profileId'))===pid&&mp.get(actor,'isDead')===false&&
+      mp.get(0,'onlinePlayers').indexOf(actor)>=0&&Number(mp.get(actor,'profileId'))===pid&&mp.get(actor,'isDead')===false&&!unavailable(pid,actor)&&
       pass(pid)&&Number(pass(pid).x)>Date.now();
   }
   function audit(row,action,reason){
@@ -91044,7 +91050,7 @@ function questItemBlocked(baseId) {
       var target=targets[0],tools=g.__thornswoodStaffTools;
       var detached=detachedReady();
       if(!detached&&mp.get(actor,'worldOrCellDesc')!==mp.get(target,'worldOrCellDesc'))return 'Spectate currently requires a character in your loaded scene.';
-      if(mp.get(target,'isDead')!==false||(tools&&tools.isInvisible&&tools.isInvisible(target)))return 'That character is unavailable for observation.';
+      if(mp.get(target,'isDead')!==false||unavailable(targetPid,target)||(tools&&tools.isInvisible&&tools.isInvisible(target)))return 'That character is unavailable for observation.';
       var row={pid:pid,name:staff.nameOf(actor),targetPid:targetPid,targetName:staff.nameOf(target),target:target,
         life:mp.getActorRuntimeIdentity(actor),targetLife:mp.getActorRuntimeIdentity(target)};
       if(!row.life||!row.targetLife)return 'The current character identities are unavailable.';
@@ -91062,7 +91068,7 @@ function questItemBlocked(baseId) {
         var tools=g.__thornswoodStaffTools;
         if(!ready()||!authority(row.pid,actor)||mp.getActorRuntimeIdentity(actor)!==row.life||
           mp.get(0,'onlinePlayers').indexOf(row.target)<0||Number(mp.get(row.target,'profileId'))!==row.targetPid||
-          mp.getActorRuntimeIdentity(row.target)!==row.targetLife||mp.get(row.target,'isDead')!==false||
+          mp.getActorRuntimeIdentity(row.target)!==row.targetLife||mp.get(row.target,'isDead')!==false||unavailable(row.targetPid,row.target)||
           (tools&&tools.isInvisible&&tools.isInvisible(row.target))||mp.renewObservation(actor,row.target)!==true){
           end(actor,'Authority, target or observation lease ended.');
         }
