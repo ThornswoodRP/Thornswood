@@ -36,7 +36,8 @@ function lift(src, start, end) {
   yes('server: shutFor can be lifted out', !!body);
   if (body) {
     const make = new Function('claims', 'doorsOf', 'mayPass', 'wayOut', 'jailHoldOf', 'cellLists', 'idOf', 'isPublicDungeon',
-      body + '\nreturn shutFor;');
+      // Nobody here claimed storage (#9505): tests/test-7471-storage-claims.js holds that.
+      'function storageHeldBy() { return []; }\n' + body + '\nreturn shutFor;');
     const claims = { 'a:T.esp': { by: 7 }, 'b:T.esp': { by: 8 }, 'c:T.esp': { by: 7 }, 'd:T.esp': { by: 7 } };
     const ids = { 'a:T.esp': 0xa, 'b:T.esp': 0xb, 'c:T.esp': 0xc, 'd:T.esp': 0xd };
     const shutFor = make(claims, () => [], () => true, () => false, () => null, () => { }, d => ids[d] || 0,

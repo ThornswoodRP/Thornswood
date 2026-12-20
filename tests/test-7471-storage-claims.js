@@ -275,6 +275,13 @@ yes('B2 it goes by its place', held && held.label === 'Storage in The Sleeping G
 yes('B3 and it is in the register on disk, by its plugin', onDisk().storage && onDisk().storage[INN_DESC] &&
     onDisk().storage[INN_DESC].by === BOB.pid);
 l = refs[BOB.a].thornswoodStorageLine;
+// A chest whose own lock only its key turns (#9505): its holder is sent it on the open list.
+let lists = null;
+inDir(function () { lists = W.shutFor(BOB.a, BOB.pid); });
+yes('B3a the claimed chest is on Bob\'s open list, so its game lock comes off on his screen',
+    lists && lists.open.indexOf(INN_DESC) >= 0);
+inDir(function () { lists = W.shutFor(ALICE.a, ALICE.pid); });
+yes('B3b and on nobody else\'s', lists && lists.open.indexOf(INN_DESC) < 0);
 yes('B4 the line after the press says it is his', l && !l.x && /Your storage/.test(l.t));
 l = lineFor(ALICE, INN_CHEST);
 yes('B5 to anybody else it says it is claimed, and offers nothing', !l.x && /Claimed storage/.test(l.t));
@@ -292,6 +299,13 @@ said = opened(ALICE, INN_CHEST);
 yes('C2 Alice is refused, and is not told whose it is (' + said + ')', !!said && /only they open it/.test(said) && said.indexOf('Bob') < 0);
 lines.push(said);
 yes('C3 a chest nobody claimed opens for anybody', opened(ALICE, INN_BARREL) === '');
+// A chest in a building somebody holds (#9507): the holder's, not the next person's in.
+yes('C3a Alice opens the chest in Breezehome, which she holds', opened(ALICE, HOUSE_CHEST) === '');
+said = opened(BOB, HOUSE_CHEST);
+yes('C3b Bob, with no key to Breezehome, is refused its chest (' + said + ')',
+    !!said && /Breezehome, which somebody holds/.test(said) && /gave a key to/.test(said) && said.indexOf('Alice') < 0);
+lines.push(said);
+yes('C3c a chest the server set down in a building nobody holds still opens', opened(BOB, SET_DOWN) === '');
 clock.t = T0 + 10 * DAY;
 opened(BOB, INN_CHEST);
 yes('C4 opening it keeps it: its clock starts again', W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
@@ -324,6 +338,7 @@ said = heard(say(ALICE, '/giveup property ' + HOUSE));
 yes('E2 Alice gives up Breezehome, and is told what that does (' + said + ')',
     /You give up Breezehome/.test(said) && /doors are unlocked/.test(said) && /rent you owed on it stays owed/.test(said) &&
     !W.holderOf(HOUSE));
+yes('E2a once nobody holds Breezehome, its chest opens for Bob', opened(BOB, HOUSE_CHEST) === '');
 const disk = onDisk();
 yes('E3 the claim is gone from the register, and the rent she owed is kept as hers', !disk.claims[HOUSE] &&
     Array.isArray(disk.arrears[HOUSE]) && disk.arrears[HOUSE][0].by === ALICE.pid && disk.arrears[HOUSE][0].owed === 50);

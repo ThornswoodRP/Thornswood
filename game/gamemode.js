@@ -27513,6 +27513,18 @@ module.exports = {
         if (idOf(h)) { own.push(String(h)); }
       }
     }
+    /*
+      AND THE STORAGE THIS CHARACTER CLAIMED (#9505), on the open list. A
+      chest the plugins ship with a lock that only its own key turns (a
+      house's key, a steward's) was claimed with that lock still on it: no
+      key came with the claim and none could be cut, so its holder was the
+      one person who could not open it. The server is what keeps everybody
+      else out of claimed storage (storageOpened), so the game's own lock
+      on it has nothing left to do, and it comes off on its holder's
+      screen. Nobody else's screen changes, and nobody else's press opens it.
+    */
+    var mine = profileId ? storageHeldBy(profileId) : [];
+    for (var m = 0; m < mine.length; m++) { open.push(String(mine[m])); }
     return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
   }
 
@@ -35187,6 +35199,7 @@ module.exports = {
       return true;
     }
     plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')');
+    push(actorId, profileId);
     toProfile(profileId, 'You claim this as your storage. Only you open it now, and what is in it stays as it is. ' +
               'It stays yours while you keep opening it, and goes back after ' + lapseDays() +
               ' days with nobody opening it.');
@@ -35201,11 +35214,31 @@ module.exports = {
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
-      plog('Could not read the current cell for storage ' + desc + ':', e);
+      plog('Could not read the current cell for storage ' + (desc || Number(refrId).toString(16)) + ':', e);
     }
+    /*
+      WHAT IS IN A HELD BUILDING IS ITS HOLDER'S (#9507). Its chests are the
+      holder's storage already (storageAt says so and offers no claim), but
+      nothing refused anybody else's press on them: an unlocked door lets
+      anybody in (mayPass), and once inside, a person with no share in the
+      building opened the holder's chest. So a container standing in a
+      building somebody holds opens for the holder, and for whoever carries
+      a key, the deed or the master key to it, the people the holder gave
+      the building to. Not for a guard, whom mayPass lets through a jail,
+      and not because the door was left unlocked.
+    */
+    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) && !isPublicDungeon(cell) ? holderOf(cell) : null;
+    if (house) {
+      var hp = 0;
+      try { hp = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { hp = 0; }
+      if (!(hp && house.by === hp) && !holdsKey(actorId, cell) && !holdsDeed(actorId, cell) &&
+          !holdsMasterKey(actorId, cell)) {
+        return 'This is in ' + nameOf(cell) + ', which somebody holds. Only they, and whoever they gave a key to, open what is in it.';
+      }
+    }
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
     // The current cell rules govern access even when a previous build let
     // somebody claim this dungeon chest. Leave the saved claim alone.
     if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
