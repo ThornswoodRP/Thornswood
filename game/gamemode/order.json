@@ -97,6 +97,7 @@
     "npc-server-runtime.ts",
     "merchant-trading-bundle.ts",
     "staff-tools.ts",
+    "staff-world.ts",
     "events-register.ts",
     "npc-server-startup.ts",
     "custom-quests.ts",

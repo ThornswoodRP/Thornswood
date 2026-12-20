@@ -221,7 +221,8 @@
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
       }
       storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
-    } catch (e) { slog('could not write the season file:', e); }
+      return true;
+    } catch (e) { slog('could not write the season file:', e);return false; }
   }
 
   if (!g.__thornswoodSeasonState) { g.__thornswoodSeasonState = loadState(); }
@@ -643,7 +644,11 @@
     high: HIGH,
     skyAdjust: skyAdjust,
     loading: loading,
-    setEpoch: function (ms) { state.epoch = Number(ms) || Date.now(); saveState(); },
+    setEpoch: function (ms) {
+      var before=state.epoch;state.epoch=Number(ms)||Date.now();
+      if(!saveState()){state.epoch=before;return false;}return true;
+    },
+    skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
     // When the season at t gives way to the next one. Time before the first
