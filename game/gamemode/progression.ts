@@ -687,6 +687,7 @@
   function unlockAvailable(state,id) {
     if (id==='bow') return state.bowPolicy === 1;
     if (id==='swim') return state.swimPolicy === 1;
+    if (id==='ride' || id==='saddle') return state.mountPolicy === 1 && state.mountPurchases === 1;
     return UNLOCKS[id].available;
   }
 

@@ -1208,6 +1208,35 @@
     };
   }
 
+  // Permanent purchases are prepared for Dev validation only. The explicit
+  // enable switch remains off until the real native relation is verified.
+  // The separate scoped test mode does not spend or grant permanent points.
+  function mountedPolicy(actorId, s) {
+    s.mountPolicy = 0;
+    s.mountPurchases = 0;
+    delete s.mountTest;
+    if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
+    try {
+      var settings = mp.getServerSettings() || {};
+      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
+      if (settings.thornswoodMountedSkillsEnabled === true) {
+        s.mountPolicy = 1;
+        s.mountPurchases = 1;
+      }
+      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
+        var desc = mp.getDescFromId(actorId);
+        var profile = Number(mp.get(actorId,'profileId'));
+        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
+          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
+        });
+        if (test) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:test.saddle===true};
+        }
+      }
+    } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
+  }
+
   function writeState(actorId, s, redraw, nativeTome) {
     var expected = null;
     writeResults[actorId] = false;
@@ -1248,27 +1277,7 @@
       try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
       catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
-    // Test both mounted modes on explicitly assigned Dev characters without
-    // mutating their earned points or writing a permanent learned skill.
-    // No live profile is selected by default and Main can never opt in.
-    s.mountPolicy = 0;
-    delete s.mountTest;
-    try {
-      var mountSettings = mp.getServerSettings() || {};
-      if (mountSettings.thornswoodServer === 'dev' && 'supportsMountAuthority' in mp &&
-          typeof mp.supportsMountAuthority === 'function' && mp.supportsMountAuthority() === true &&
-          Array.isArray(mountSettings.thornswoodMountedTestCharacters)) {
-        var mountDesc = mp.getDescFromId(actorId);
-        var mountProfile = Number(mp.get(actorId,'profileId'));
-        var mountTest = mountSettings.thornswoodMountedTestCharacters.find(function(test) {
-          return test && test.desc === mountDesc && test.profileId === mountProfile && mountProfile > 0 && test.ride === true;
-        });
-        if (mountTest) {
-          s.mountPolicy = 1;
-          s.mountTest = {ride:true,saddle:mountTest.saddle===true};
-        }
-      }
-    } catch (eMount) { /* Missing capability or an unreadable test identity never enables riding. */ }
+    mountedPolicy(actorId, s);
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -2602,7 +2611,9 @@
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
       } else if (what === 'unlock') {
         about = 'spend';
-        r = P.buyUnlock(s,String(parts[2]||'').toLowerCase());
+        var unlock = String(parts[2]||'').toLowerCase();
+        if (unlock === 'ride' || unlock === 'saddle') mountedPolicy(actorId, s);
+        r = P.buyUnlock(s, unlock);
       } else if (what === 'refund') {
         about = 'spend';
         r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
