@@ -459,13 +459,15 @@ yes('D11 the rough times read the way people say them',
 // ================================================ O. a spell opens a lock
 const LOCK_SPELL_NAMES = ['Latch Crack', 'Ondusi\'s Opening', 'Ondusi\'s Unhinging', 'Ekash\'s Locksplitter'];
 const lockList = /var LOCK_SPELLS = \[([^\]]*)\];/.exec(propBlock);
+// A name as the gamemode writes it: in single quotes, a quote or backslash in it escaped.
+function quoted(n) { return "'" + n.replace(/[\\']/g, '\\$&') + "'"; }
 yes('O0 the property block names the four spells that open a lock, and the progression block answers knowsSpell from the book',
-    !!lockList && lockList[1] === LOCK_SPELL_NAMES.map(function (n) { return "'" + n.replace(/'/g, "\\'") + "'"; }).join(', ') &&
+    !!lockList && lockList[1] === LOCK_SPELL_NAMES.map(quoted).join(', ') &&
     /function knowsSpell\(state, name\) \{\s*var s = state \|\| fresh\(\);\s*var known = \(s\.spells && s\.spells\.known\) \|\| \[\];\s*return known\.indexOf\(name\) !== -1;/.test(gm) &&
     /knowsSpell: knowsSpell/.test(gm));
 const bookText = (/var SPELLS = \{[\s\S]*?\n  \};/.exec(gm) || [''])[0];
 yes('O1 and all four are in the college book', LOCK_SPELL_NAMES.every(function (n) {
-  return bookText.indexOf("'" + n.replace(/'/g, "\\'") + "'") !== -1;
+  return bookText.indexOf(quoted(n)) !== -1;
 }));
 open(BOB, SHOP_DOOR); word(BOB, '/lock', [hex(SHOP_DOOR)]);
 yes('O2 Bob locks his shop', held(SHOP).locked === true);
