@@ -42,6 +42,7 @@ namespace Thornswood
 
         static Dictionary<int, Row> cache = new Dictionary<int, Row>();
         static DateTime cachedAt = DateTime.MinValue;
+        static string cachedAccount = "", cachedChannel = "";
 
         // This account's characters that the server this build plays on
         // looked up and does not hold (#955), and when it looked, in UTC.
@@ -150,8 +151,10 @@ namespace Thornswood
         /// <summary>The row for one profile, or null. Never blocks.</summary>
         public static Row For(int profileId)
         {
+            string account = Discord.AccountId, channel = string.IsNullOrEmpty(Discord.Channel) ? "main" : Discord.Channel;
             lock (gate)
             {
+                if (cachedAccount != account || cachedChannel != channel) return null;
                 Row r;
                 if (cache.TryGetValue(profileId, out r)) return r;
                 return null;
@@ -187,21 +190,24 @@ namespace Thornswood
             // card has had a name since. The gamemode pushes its book to the
             // site and the site answers with this account's own rows only.
             string text = null;
+            string ticket = Discord.Ticket;
+            string account = Discord.AccountIdOf(ticket);
+            string channel = string.IsNullOrEmpty(Discord.Channel) ? "main" : Discord.Channel;
+            if (string.IsNullOrEmpty(ticket) || string.IsNullOrEmpty(account)) return false;
             try
             {
-                if (!Discord.Linked) return false;
                 string reply;
                 // The channel says which server's answer about gone
                 // characters this build wants (#955).
-                string channel = string.IsNullOrEmpty(Discord.Channel) ? "main" : Discord.Channel;
                 int code = Discord.PostJson(Discord.Site + "/api/play/roster",
-                                            "{\"ticket\":\"" + Discord.Escape(Discord.Ticket) + "\"" +
+                                            "{\"ticket\":\"" + Discord.Escape(ticket) + "\"" +
                                             ",\"channel\":\"" + Discord.Escape(channel) + "\"}", out reply);
                 if (code != 200 || string.IsNullOrEmpty(reply)) return false;
                 text = reply;
             }
             catch { return false; }
 
+            if (Discord.AccountId != account || (string.IsNullOrEmpty(Discord.Channel) ? "main" : Discord.Channel) != channel) return false;
             // Before the rows, which return early when there are none: a
             // character the server does not hold may have no row at all.
             DateTime goneWhen;
@@ -246,12 +252,11 @@ namespace Thornswood
             }
             catch { return false; }
 
-            if (got.Count == 0) return goneChanged;
 
             bool changed;
             lock (gate)
             {
-                changed = goneChanged || got.Count != cache.Count;
+                changed = goneChanged || cachedAccount != account || cachedChannel != channel || got.Count != cache.Count;
                 if (!changed)
                 {
                     foreach (var kv in got)
@@ -265,6 +270,7 @@ namespace Thornswood
                     }
                 }
                 cache = got;
+                cachedAccount = account; cachedChannel = channel;
                 cachedAt = DateTime.UtcNow;
             }
             return changed;
