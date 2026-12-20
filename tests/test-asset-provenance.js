@@ -235,6 +235,17 @@ if (reg) {
     (reg.assets || []).some((a) => a.path === 'game/content/Thornswood-Content.esp' && a.status === 'built-on-the-box' &&
       a.record === BOX_BUILD && a.sha256 === undefined) && /\$Plugin = 'game\/content\/Thornswood-Content\.esp'/.test(boxBuild));
   yes('community uploads and the collection\'s mods are dispositioned', (reg.dispositions || []).length >= 2 && (reg.dispositions || []).some((d) => /gallery/i.test(d.what)) && (reg.dispositions || []).some((d) => /collection/i.test(d.what)));
+  // Patrick, 20 Dec 2026 (#9481): art made for Thornswood with image
+  // generation is Thornswood's own and goes out under CC BY-NC-SA 4.0.
+  const boards = ['job', 'ledger', 'notice', 'vellum', 'wanted', 'wood'].map((n) => (reg.assets || []).find((a) => a.path === 'game/ui/thornswood-board-' + n + '.webp'));
+  yes('the six generated notice board pictures are ours under CC BY-NC-SA 4.0 (#9481)',
+    boards.every((a) => a && a.status === 'ours' && /CC BY-NC-SA 4\.0/.test(a.licence) && /#9481/.test(a.approved)));
+}
+{
+  const lg = (() => { try { return fs.readFileSync(path.join(ROOT, 'LICENSING.md'), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return ''; } })();
+  const from = lg.indexOf('## Lore, art and music');
+  const covers = from >= 0 ? lg.slice(from, lg.indexOf('It does not cover:', from)) : '';
+  yes('LICENSING.md names generated art among what CC BY-NC-SA 4.0 covers (#9481)', /image generation/.test(covers.replace(/\s+/g, ' ')) && /#9481/.test(covers));
 }
 
 // ---- 6: operator only --------------------------------------------------------------
