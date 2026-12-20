@@ -167,7 +167,8 @@ function world() {
 function boot(reg, w) {
   const pushed = [];
   const body = [
-    'var boxes = {};',
+    'var boxes = {}, dropbox = loadPart("dropbox", {});',
+    'function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}',
     'var funds = loadPart("funds", {});',
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',

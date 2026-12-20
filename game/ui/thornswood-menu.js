@@ -55,6 +55,7 @@
   var drawnKey = '';
   var hadTabs = null, lastTabKeys = '';
   var roleDraftRevision = null, rolePendingRevision = null, rolePendingAt=0;
+  var feeHold = '', feePending=null;
   var craftingKind = 'Mining';
   var tradeFilters = {q:'',flagged:false,days:1,kind:''}, tradeDetails = -1, tradeRequested = 0;
   var treeRuleGroup = 'Skills';
@@ -540,7 +541,7 @@
       }
     }
     var vt = view && Array.isArray(view.tabs) ? view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':(t.key==='staff-record'||t.key==='staff-reports'||t.key==='staff-trade-log')?'People':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&character&&!character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':(t.key==='staff-record'||t.key==='staff-reports'||t.key==='staff-trade-log')?'People':'Rules' })); });
     return out;
   }
   /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
@@ -670,6 +671,44 @@
       var line=el('tr');line.appendChild(el('td','',role.name));line.appendChild(el('td','',role.council?'Council':cap(role.tier)));ranking.appendChild(line);
     });
     ranks.appendChild(ranking);layout.appendChild(ranks);elBody.appendChild(layout);
+  }
+  function feeRulesView(){
+    var data=view&&view.feeRules;if(!data)return;
+    if(view.said)elBody.appendChild(el('div','said'+(view.ok===false?' no':''),view.said));
+    if(feePending&&view.at>feePending.at&&view.said){if(view.ok!==false&&view.said==='Saved.'&&typed['fee-rules'])delete typed['fee-rules'][feePending.id];feePending=null;}
+    var feesDraft=typed['fee-rules']||(typed['fee-rules']={});
+    var actions=el('div','row'),undo=el('button','tsbtn','Undo'),refresh=el('button','tsbtn','Refresh');
+    undo.onclick=function(){typed['fee-rules']={};feePending=null;draw(true);};refresh.onclick=function(){net('/menustaff view');};
+    actions.appendChild(el('span','dim',Object.keys(feesDraft).length?Object.keys(feesDraft).length+' unsaved':'Saved'));actions.appendChild(undo);actions.appendChild(refresh);elBody.appendChild(actions);
+    var fares=el('table'),heads=el('tr');['Fare','Gold','Deleted %','Leaving court %','Receiving court %',''].forEach(t=>heads.appendChild(el('th','',t)));fares.appendChild(heads);
+    var names={within:'Carriage, same hold',between:'Carriage, another hold',ferry:'Ferry',crossing:'Solstheim crossing'};
+    function number(row,value,label,min,max,onChange){var td=el('td'),input=el('input');input.type='number';input.step='1';input.min=String(min);input.max=String(max);input.value=String(value);input.setAttribute('aria-label',label);input.oninput=onChange;td.appendChild(input);row.appendChild(td);return input;}
+    function sendFee(change,id){if(feePending)return;if(net('/menustaff fees '+encodeURIComponent(JSON.stringify(change)))){feePending={id:id,at:view.at};}else{status='Could not send the change.';statusKind='no';drawFoot();}}
+    (data.fares||[]).forEach(function(r){
+      var tr=el('tr');tr.appendChild(el('td','',names[r.key]||r.key));
+      var expected=[r.amount].concat(r.shares),id=JSON.stringify(['fare',r.key]),draft=typed['fee-rules']||(typed['fee-rules']={});
+      if(view.ok!==false&&draft[id]&&JSON.stringify(draft[id].expected)!==JSON.stringify(expected))delete draft[id];
+      var saved=draft[id]?draft[id].values:expected, inputs=[];
+      function changed(){draft[id]={expected:expected,values:inputs.map(b=>b.value)};}
+      inputs.push(number(tr,saved[0],r.key+' gold',1,1000000,changed));
+      ['deleted','leaving','receiving'].forEach((k,i)=>inputs.push(number(tr,saved[i+1],r.key+' '+k,0,100,changed)));
+      var td=el('td'),save=el('button','tsbtn','Save');save.onclick=function(){var values=inputs.map(b=>b.value.trim()===''?NaN:Number(b.value));if(values.some(v=>!Number.isSafeInteger(v))||values[0]<1||values[0]>1000000||values.slice(1).some(v=>v<0||v>100)||values.slice(1).reduce((a,b)=>a+b,0)!==100){status='Check the fare and shares total 100%.';statusKind='no';drawFoot();return;}sendFee(['fare',r.key,expected,values[0],values.slice(1)],id);};td.appendChild(save);tr.appendChild(td);fares.appendChild(tr);
+    });
+    elBody.appendChild(el('h3','','Rides'));elBody.appendChild(fares);
+    var boards=data.boards||[];if(!boards.length)return;
+    if(!boards.some(h=>h.hold===feeHold))feeHold=boards[0].hold;
+    var selector=el('select');selector.setAttribute('aria-label','Board hold');boards.forEach(h=>{var option=el('option','',h.name);option.value=h.hold;selector.appendChild(option);});selector.value=feeHold;selector.onchange=function(){feeHold=selector.value;draw(true);};
+    elBody.appendChild(el('h3','','Notice board'));elBody.appendChild(selector);
+    var table=el('table'),head=el('tr');['Fee','Gold','Deleted %','Court %',''].forEach(t=>head.appendChild(el('th','',t)));table.appendChild(head);
+    var hold=boards.find(h=>h.hold===feeHold);hold.rows.forEach(function(row){
+      var tr=el('tr');tr.appendChild(el('td','',cap(row.kind)));var draft=typed['fee-rules']||(typed['fee-rules']={}),id=JSON.stringify(['board',hold.hold,row.kind]),expected=[row.amount,row.deleted];
+      if(view.ok!==false&&draft[id]&&JSON.stringify(draft[id].expected)!==JSON.stringify(expected))delete draft[id];
+      var values=draft[id]?draft[id].values:expected;
+      var gold,deleted,court=el('td','',String(100-Number(values[1])));
+      function update(){draft[id]={expected:expected,values:[gold.value,deleted.value]};court.textContent=String(100-Number(deleted.value));}
+      gold=number(tr,values[0],row.kind+' fee',0,1000000,update);deleted=number(tr,values[1],row.kind+' deleted share',0,100,update);tr.appendChild(court);
+      var cell=el('td'),save=el('button','tsbtn','Save');save.onclick=function(){var n=gold.value.trim()===''?NaN:Number(gold.value),d=deleted.value.trim()===''?NaN:Number(deleted.value);if(!Number.isSafeInteger(n)||n<0||n>1000000||!Number.isInteger(d)||d<0||d>100){status='Check the fee and percentages.';statusKind='no';drawFoot();return;}sendFee(['board',hold.hold,row.kind,row.amount,row.deleted,n,d],id);};cell.appendChild(save);tr.appendChild(cell);table.appendChild(tr);
+    });elBody.appendChild(table);
   }
   function ruleFamily(key) {
     if (['fishing', 'crafting', 'craftwork'].indexOf(key) >= 0) return 'Crafting';
@@ -3210,6 +3249,7 @@
     elBody.textContent = '';
     if (!t) elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.via === 'roles') rolesView();
+    else if (t.via === 'fees') feeRulesView();
     else if (t.via === 'restart') restartView();
     else if (t.via === 'health') serverHealthView();
     else if (t.via === 'record') staffRecordView();
@@ -3375,6 +3415,7 @@
       if(view&&Array.isArray(view.tabs)&&view.tabs.some(t=>t.key==='staff-trade-log')){if(!view.tradeLog&&previousTrade)view.tradeLog=previousTrade;}
       else {tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};}
       if(!view||!view.roles){delete typed.roles;roleDraftRevision=rolePendingRevision=null;}
+      if(!view||!view.feeRules){delete typed['fee-rules'];feePending=null;}
       if (view && view.said) { status = ''; statusKind = ''; }
       sayHas();
       if (shown) draw(false);
