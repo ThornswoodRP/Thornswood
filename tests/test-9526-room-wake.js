@@ -29,7 +29,8 @@ function yes(what, cond) {
 const a = gm.indexOf('\nfunction dist2(');
 const b = a < 0 ? -1 : gm.indexOf('\nfunction ensureProperties(', a);
 yes('resolveArrival and the helpers it calls are sliced out of gamemode.js', a >= 0 && b > a);
-if (a < 0 || b < 0) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(1); }
+// Nothing more can run without the slice; the check above has already failed.
+if (a >= 0 && b > a) {
 const src = gm.slice(a, b);
 
 // The capitals and doors where the game has them (game/data/data.json), two
@@ -73,5 +74,7 @@ yes('out of doors it is still the nearest capital to where they fell, not the ho
 yes('the death log line names the door record for a room woken by the last hold',
     /\^\(came-in-by\|own-world-no-\|last-hold\)/.test(gm));
 
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
