@@ -100,9 +100,10 @@ if staff set one, a different most for a world stage, read at each start
 from the world stage the staff confirmed), and
 for each road its points (one member each, 2 to 4), the record each
 member is made from, how long a dead one takes to come back, and how far
-one strays. It ships off, with three candidate roads from the cut
-Immersive Patrols II Justiciar placements in the Pale, Haafingar and
-Hjaalmarch. A road off Tamriel's ground, with fewer than 2 or more than
+one strays. It ships off, with three candidate roads in the Pale,
+Haafingar and Hjaalmarch, where Immersive Patrols II stood its Justiciars
+before that mod left the collection; their members are Skyrim's own
+Thalmor Soldier and Thalmor Wizard. A road off Tamriel's ground, with fewer than 2 or more than
 4 points, or with a point beside a walled town or village is refused.
 Staff can inspect the current roads and use Staff, World, Patrols to stage
 realm-specific changes for the next gamemode reload. An authorized admin can
