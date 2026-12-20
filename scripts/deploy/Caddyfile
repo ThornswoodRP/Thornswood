@@ -191,5 +191,8 @@ dev-preview.thornswood.net {
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 	}
-	reverse_proxy 127.0.0.1:43935
+	reverse_proxy 127.0.0.1:43935 {
+		header_up Host dev-preview.thornswood.net
+		header_up -Authorization
+	}
 }
