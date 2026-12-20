@@ -483,10 +483,12 @@ if (C0) {
     yes('a passenger beyond the cabin bounds returns to its floor',me.cell===cabin&&me.pos[0]===0&&moves(r).length===2);
     clock+=45*60000;r.C.voyageTick();
     yes('arrival leaves the cabin and settles exactly one fare',!trip&&me.cell===dest.world&&paid===40&&moves(r).length===3);
+    var idleReads=[];r.w.mp.get=function(id,k){if(id!==0)idleReads.push(k);if(id===0&&k==='onlinePlayers')return [ME];return oldGet(id,k);};
     r.C.voyageTick();
     yes('the arrival is not replayed',moves(r).length===3);
+    yes('idle non-cabin recovery reads the cell and skips position',idleReads.includes('worldOrCellDesc')&&!idleReads.includes('pos'));
     me.cell=cabin;me.pos=[0,0,6];r.C.voyageTick();
-    yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4);
+    yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4&&idleReads.includes('pos'));
   }
 
   // Pressing E on a driver who has wandered off his spot.
