@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
@@ -30,7 +29,6 @@ namespace Thornswood
         // One clock for every time the parked read prints (#9597).
         static readonly Stopwatch clock = Stopwatch.StartNew();
         static double Ms() { return Math.Round(clock.Elapsed.TotalMilliseconds, 1); }
-        static long WallMs() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
         static bool Wait(Func<bool> done, int ms = 4000)
         {
             var clock = Stopwatch.StartNew();
@@ -76,9 +74,8 @@ namespace Thornswood
             public readonly ManualResetEventSlim Stopped = new ManualResetEventSlim();
             // When the test let the reader go, when it ran again, when the
             // library's receive returned and with what, and when the reader
-            // saw the close. Wall times are the clock BouncyCastle reads.
+            // saw the close (#9597).
             public double Released = -1, Resumed = -1, Returned = -1, StoppedAt = -1;
-            public long WallResumed = -1, WallReturned = -1;
             public int Result = int.MinValue;
             public string Threw;
         }
@@ -94,10 +91,10 @@ namespace Thornswood
                 gate.Entered.Set();
                 if (!gate.Release.Wait(10000)) throw new TimeoutException("fixture before-receive barrier");
                 gate.Called = true;
-                gate.Resumed = Ms(); gate.WallResumed = WallMs();
+                gate.Resumed = Ms();
                 try { gate.Result = transport.Receive(buffer, offset, length, wait); }
                 catch (Exception e) { gate.Threw = e.GetType().Name; throw; }
-                finally { gate.Returned = Ms(); gate.WallReturned = WallMs(); }
+                finally { gate.Returned = Ms(); }
                 return gate.Result;
             }
             return transport.Receive(buffer, offset, length, wait);
@@ -112,17 +109,12 @@ namespace Thornswood
 
         [ThreadStatic]
         static bool waitedOnOpenInput;
-        static readonly ConcurrentQueue<object> takes = new ConcurrentQueue<object>();
-        static double finishCloseAt = -1, disposedAt = -1;
 
-        public static bool TakeDatagram(BlockingCollection<byte[]> input, out byte[] packet, int wait)
+        public static bool TakeDatagram(VoicePeer.DatagramQueue input, out byte[] packet, int wait)
         {
             // Call the actual queue operation with the unmodified timeout.
-            waitedOnOpenInput = wait > 0 && !input.IsAddingCompleted;
-            double at = Ms();
-            bool got = input.TryTake(out packet, wait);
-            takes.Enqueue(new { at, wait, took = Math.Round(Ms() - at, 1), got, completedAfter = input.IsAddingCompleted });
-            return got;
+            waitedOnOpenInput = wait > 0 && !input.Ended;
+            return input.TryTake(out packet, wait);
         }
 
         // Count untimed empty results, which would make the library busy-loop.
@@ -182,7 +174,7 @@ namespace Thornswood
                 var barrier = new ReadBarrier((DatagramTransport)Get(layer, "m_transport"));
                 Set(layer, "m_transport", barrier);
                 Exception closeError = null;
-                var closing = new Thread(() => { try { pair.A.Dispose(); } catch (Exception e) { closeError = e; } finally { disposedAt = Ms(); } });
+                var closing = new Thread(() => { try { pair.A.Dispose(); } catch (Exception e) { closeError = e; } });
                 try
                 {
 
@@ -195,47 +187,9 @@ namespace Thornswood
                     var preparation = Stopwatch.StartNew();
                     Thread.Sleep(1100);
                     Check("setup delay cannot consume the library receive deadline", preparation.ElapsedMilliseconds >= 1000 && !before.Called);
-                    // A second thread wakes every 10 ms while the read runs.
-                    // Its largest gap says whether the whole process stood
-                    // still, apart from anything the read does (#9597).
-                    double gcPause = GC.GetTotalPauseDuration().TotalMilliseconds, gap = 0;
-                    var beat = new Thread(() =>
-                    {
-                        double last = Ms();
-                        while (!before.Stopped.IsSet) { Thread.Sleep(10); double now = Ms(); gap = Math.Max(gap, now - last); last = now; }
-                    }) { IsBackground = true };
-                    beat.Start();
-                    // The same 100 ms wait three ways, to see which of them
-                    // the machine holds up (#9597).
-                    var late = new ConcurrentDictionary<string, double>();
-                    var kinds = new Dictionary<string, Action>
-                    {
-                        ["sleep"] = () => Thread.Sleep(100),
-                        ["semaphore"] = () => new SemaphoreSlim(0).Wait(100),
-                        ["semaphoreWithToken"] = () => { using (var c = new CancellationTokenSource()) new SemaphoreSlim(0).Wait(100, c.Token); },
-                        ["queue"] = () => { byte[] x; new BlockingCollection<byte[]>().TryTake(out x, 100); },
-                        ["monitor"] = () => { var o = new object(); lock (o) Monitor.Wait(o, 100); },
-                    };
-                    foreach (var kind in kinds)
-                        new Thread(() =>
-                        {
-                            while (!before.Stopped.IsSet)
-                            {
-                                double at = Ms(); kind.Value(); double over = Ms() - at - 100;
-                                late.AddOrUpdate(kind.Key, over, (k, v) => Math.Max(v, over));
-                            }
-                        }) { IsBackground = true }.Start();
                     before.Released = Ms();
                     before.Release.Set();
                     Check("the parked read returns within its original deadline", before.Stopped.Wait(3000));
-                    before.Stopped.Wait(10000);
-                    beat.Join(1000);
-                    Console.WriteLine("PARKED_READ_PROCESS " + JsonSerializer.Serialize(new
-                    {
-                        largestBeatGap = Math.Round(gap, 1),
-                        mostLate = late.ToDictionary(k => k.Key, k => Math.Round(k.Value, 1)),
-                        gcPause = Math.Round(GC.GetTotalPauseDuration().TotalMilliseconds - gcPause, 1)
-                    }));
                     Check("BouncyCastle can read multiple datagrams inside one receive", barrier.Reads > 1);
                     Check("retired established reader never polls empty reads", barrier.UntimedEmptyReads == 0);
                     Check("retired reader never starts another top-level receive", Volatile.Read(ref before.Calls) == 1);
@@ -244,20 +198,18 @@ namespace Thornswood
                 }
                 finally
                 {
-                    before.Release.Set(); finishCloseAt = Ms(); barrier.FinishClose.Set();
+                    before.Release.Set(); barrier.FinishClose.Set();
                     if (closing.ThreadState != System.Threading.ThreadState.Unstarted)
                         Check("actual local Dispose completes without a new failure", closing.Join(3000) && closeError == null);
-                    // Printed after the close is let go, so a read that ran
-                    // late still shows when it ended.
+                    // Printed once the close is let go, so a read that ran
+                    // late still shows how late, in milliseconds on one clock.
                     before.Stopped.Wait(10000);
+                    beforeReceive = null;
                     Console.WriteLine("PARKED_READ " + JsonSerializer.Serialize(new
                     {
                         deadline = 1000, released = before.Released, resumed = before.Resumed, returned = before.Returned,
-                        stopped = before.StoppedAt, result = before.Result, threw = before.Threw,
-                        wallTook = before.WallReturned < 0 ? -1 : before.WallReturned - before.WallResumed,
-                        reads = barrier.Log.ToArray(), takes = takes.ToArray(), finishCloseAt, disposedAt
+                        stopped = before.StoppedAt, result = before.Result, threw = before.Threw, reads = barrier.Log.ToArray()
                     }));
-                    beforeReceive = null;
                 }
             }
             Thread.Sleep(100);
