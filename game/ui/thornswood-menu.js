@@ -2636,11 +2636,11 @@
         if(!npc){rows.appendChild(el('p','desc','World NPC rules unavailable.'));return;}
         if(worldGroup==='protected'){
           rows.appendChild(el('div','name','Protected service NPCs'));
-          (npc.protected||[]).filter(function(r){return !q||String(r.role+' '+r.reference+' '+r.base+' '+r.cell).toLowerCase().includes(q);}).forEach(function(r){field(r.role+' · '+r.reference+' · '+r.cell,'Invincible',rows);});return;
+          (npc.protected||[]).filter(function(r){return !q||String(r.role+' '+r.reference+' '+r.base+' '+r.cell).toLowerCase().includes(q);}).forEach(function(r){field(r.role+' Â· '+r.reference+' Â· '+r.cell,'Invincible',rows);});return;
         }
         if(!npc.editable)rows.appendChild(el('p','desc','Rules are read-only.'));
         (npc.kinds||[]).filter(function(r){return (!worldGroup||worldGroup==='all'||r.role===worldGroup)&&(!q||String(r.species+' '+r.role).toLowerCase().includes(q));}).forEach(function(r){
-          var item=el('div','card');rows.appendChild(item);item.appendChild(el('div','name',cap(r.species)+' · '+cap(r.role)));field('Authored placements',String(r.placed),item);field('Additional admitted',String(r.extra),item);
+          var item=el('div','card');rows.appendChild(item);item.appendChild(el('div','name',cap(r.species)+' Â· '+cap(r.role)));field('Authored placements',String(r.placed),item);field('Additional admitted',String(r.extra),item);
           var inputs={},canEdit=d.admin&&npc.editable,values=r.value||{},draft=drafts[r.kind]||{};
           function edit(key,input){var change=drafts[r.kind]||(drafts[r.kind]={});if(input.value===(values[key]===null?'':String(values[key])))delete change[key];else change[key]=input.value;if(!Object.keys(change).length)delete drafts[r.kind];}
           function numberInput(key,label,min,max,step,defaultLabel){
