@@ -42,6 +42,8 @@ fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
 burn for anybody is told apart this way, from the plugins and not from
 memory: off from the start, waiting on a parent, or kept by the server.
+<world> may be an interior cell's id instead (#9624), for a room a tester
+names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn.
 A reference a later plugin deletes bare, with no base or place of its own,
 keeps the ones the plugin before gave it, and "placedBy" names that plugin,
 so a deleted fire is listed as deleted instead of missing.
@@ -108,8 +110,8 @@ def main():
     plugins = [wb.Plugin(p, n) for p, n in order]
     world = wb.World(plugins)
 
-    if near and near[0] not in world.worlds:
-        print('STOP. %s is not a worldspace in the load order' % near[4])
+    if near and near[0] not in world.worlds and near[0] not in world.cells:
+        print('STOP. %s is not a worldspace or a cell in the load order' % near[4])
         return 1
     if near:
         list_near(plugins, world, near)
@@ -187,6 +189,7 @@ def walk_refs(plugins, keep):
             k = pl.key(fid)
             r = ref_record(pl, p, size, flags)
             r['world'] = w
+            r['cell'] = cell
             # A plugin that deletes a reference may write it bare, with no
             # NAME and no DATA. It is still that reference, where the plugin
             # before put it, so it keeps that base and place and is listed
@@ -220,9 +223,13 @@ def describe(world, k, r):
 
 def list_near(plugins, world, near):
     wk, x, y, reach, _ = near
+    # An interior cell is named the way a worldspace is (#9624): the gate's
+    # -Near takes one id, and a tester's report names a room as often as a
+    # spot outdoors. Its references are matched by their cell.
+    inside = wk not in world.worlds
 
     def close(k, w, r):
-        if w != wk or not r['pos']:
+        if (r.get('cell') if inside else w) != wk or not r['pos']:
             return False
         return (r['pos'][0] - x) ** 2 + (r['pos'][1] - y) ** 2 <= reach * reach
 
