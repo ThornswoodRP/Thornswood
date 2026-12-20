@@ -408,6 +408,29 @@ if (r0) {
       .every((n) => new RegExp('function ' + n + '\\(').test(menu)));
 }
 
+// The actual portrait bridge: update-only native calls, identity and focus
+// checks, safe release when the page or world no longer owns the portrait.
+{
+  const front=read('game/plugins/thornswood-front.js');
+  const block=slice(front,'  // >>> character portrait: begin >>>','  // <<< character portrait: end <<<');
+  const events={},calls=[],js=[];
+  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:angle=>{calls.push(angle);return angle===null?'closed':'live';}};
+  let focused=false,busy='',selection=false;
+  const T={ready:true,hasFocus:()=>focused,js:s=>js.push(s)};
+  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis',block);
+  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true});
+  const msg=text=>events.browserMessage[0]({arguments:['thornswood-front',text]});
+  const tick=()=>events.update[0]();
+  msg('menu:portrait open 42');tick();yes('portrait refuses a different character number',calls.length===0);
+  msg('menu:portrait open 41');tick();yes('portrait waits for its own menu focus',calls.length===0);
+  focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
+  msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
+  msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
+  busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
+  busy='';msg('menu:portrait open 41');tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
+  msg('menu:portrait open 41');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
+}
+
 // ------------------------------------------------------------ F: the front plugin
 {
   const front = read('game/plugins/thornswood-front.js');
