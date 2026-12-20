@@ -60,6 +60,29 @@ yes('R3 no sentence says 1.0.1 is carried or installed only up to a revision old
 yes('R4 it names the Windows SDK terms for d3dcompiler_47.dll',
     /d3dcompiler_47\.dll/.test(flat) && /Windows SDK's terms for Distributable Code/.test(flat) && /sdk_license\.rtf/.test(flat));
 
+// The Nexus page is a separate record. Use the measured 1.0.1 table above
+// the historical 1.0.0 section as the inventory, not the live page.
+const pagePath = path.join(ROOT, 'records', 'client-runtime-page.md');
+const page = fs.existsSync(pagePath) ? fs.readFileSync(pagePath, 'utf8') : '';
+yes('P1 the Client Runtime page has a source record', page.length > 0);
+const table = section.split('The programs and the ICU data, by sha256:')[0].split('\n')
+  .filter((line) => line.startsWith('| ') && line.includes('`RuntimeDependencies'));
+const inventory = table.flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) =>
+  match[1].split('\\').pop()));
+yes('P2 the page names the files and licence texts in the measured 1.0.1 inventory',
+    table.length === 5 && inventory.length > 16 && inventory.every((name) => page.includes(name)));
+const versions = ['108.4.13', '108.0.5359.125', '2.1.19724', '23.2.0', '10.0.20348.1'];
+yes('P3 the page names the pinned archive and the measured component versions',
+    page.includes('1.0.1') && page.includes(fileId) && versions.every((version) =>
+      table.some((line) => line.includes(version)) && page.includes(version)));
+yes('P4 the page does not list the old Skyrim Platform script or licence',
+    page.length > 0 && !/___systemPolyfill\.js|SkyrimPlatform-LICENSE\.txt|GPL/i.test(page));
+yes('P5 the page separates the compiler terms from the licence texts in the archive',
+    page.includes('BSD-3-Clause') && /Unicode/.test(page) && /\bMIT\b/.test(page) &&
+    page.includes("Windows SDK's terms for Distributable Code") &&
+    page.includes('https://learn.microsoft.com/en-us/legal/windows-sdk/redist') &&
+    /No Microsoft licence text is included/.test(page));
+
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
