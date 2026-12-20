@@ -10,9 +10,9 @@
   ini files, and holds that:
 
     1. with no Thornswood.ini, it names no key;
-    2. the template (launcher\Thornswood.ini) reads G, H, P, Y, J and V, in
-       the order the launcher shows them;
-    3. with none of the six keys in the file, each is the template's, so the
+    2. the template (launcher\Thornswood.ini) reads G, H, P, Y, J, K and V,
+       in the order the launcher shows them;
+    3. with none of the seven keys in the file, each is the template's, so the
        defaults in Keys.cs and the template agree;
     4. a rebound key reads as it is bound: a letter, a mouse button, and a
        code it has no name for; the key's name is read in any case;
@@ -93,7 +93,7 @@ namespace Thornswood
         {
             dir = args[0];
             string template = File.ReadAllText(args[1]);
-            const string want = "emotewheel=G,tradewith=H,party=P,friendkey=Y,journal=J,ptt=V";
+            const string want = "emotewheel=G,tradewith=H,party=P,friendkey=Y,journal=J,skills=K,ptt=V";
 
             // 1. no file
             Game(null);
@@ -103,16 +103,16 @@ namespace Thornswood
             Game(template);
             string t = Shown();
             Console.WriteLine("      " + t);
-            Yes("2. the template reads G, H, P, Y, J and V, in the launcher's order", t == want);
+            Yes("2. the template reads G, H, P, Y, J, K and V, in the launcher's order", t == want);
             Yes("   each names the key it was read from", string.Join(",", Keys.All().Select(b => b.Key)) ==
-                "WheelKey,TradeWithKey,PartyKey,FriendKey,JournalKey,PushToTalk");
+                "WheelKey,TradeWithKey,PartyKey,FriendKey,JournalKey,SkillsKey,PushToTalk");
 
-            // 3. none of the six in the file
+            // 3. none of the seven in the file
             string none = string.Join("\n", template.Split('\n').Where(l =>
-                !new[] { "WheelKey", "TradeWithKey", "PartyKey", "FriendKey", "JournalKey", "PushToTalk" }
+                !new[] { "WheelKey", "TradeWithKey", "PartyKey", "FriendKey", "JournalKey", "SkillsKey", "PushToTalk" }
                     .Any(k => l.TrimStart().StartsWith(k + " ") || l.TrimStart().StartsWith(k + "="))));
             Game(none);
-            Yes("3. with none of the six keys in the file, each is the template's", Shown() == want);
+            Yes("3. with none of the seven keys in the file, each is the template's", Shown() == want);
 
             // 4. rebound
             Game(template.Replace("WheelKey = 34", "WheelKey = 47").Replace("PushToTalk = 47", "PushToTalk = 256")
