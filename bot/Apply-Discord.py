@@ -541,7 +541,7 @@ ROLES.append(('Business Owner', 0xA08C6A, False, NONE))
 
 # SEE EVERY FACTION AND HOLD (Patrick, 29 Nov 2026, A on the Discord
 # organization cards, #7535): a role a staff member turns on for themselves
-# from the button in #staff-general (bot_see_all.py), and off again, to see
+# from the button in #staff-updates (bot_see_all.py), and off again, to see
 # every hold and faction category besides the ones their rank already opens.
 # No permissions of its own; HOLD_STAFF and FACTION_STAFF name it. Not
 # hoisted, so it never shows as a group in the member list.
@@ -3693,7 +3693,7 @@ for _f, _n in zip(FACTIONS, FACTION_MEMBERS):
                                   'takes it, to a member.' % _f)
 ROLE_DOES['Business Owner'] = 'Owns a business book in the game. Support gives it.'
 ROLE_DOES[SEE_ALL] = ('Opens every hold and faction to a staff member who turned it on '
-                      'with the button in #staff-general (bot_see_all.py).')
+                      'with the button in #staff-updates (bot_see_all.py).')
 
 # The named permission sets, so a role's line says which and the sets are
 # spelled out once.

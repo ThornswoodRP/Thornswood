@@ -640,7 +640,7 @@ two different servers stitched together.
 | *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl gives (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
 | *Faction*, *Faction* Officer | A faction's members and its Officers, which its Leader gives and takes |
 | Business Owner | Owns a business book in the game. Support gives it |
-| See Every Faction and Hold | Opens every hold and faction category to a staff member who turned it on with the button in `#staff-general` (`bot_see_all.py`), and closes them again when they turn it off |
+| See Every Faction and Hold | Opens every hold and faction category to a staff member who turned it on with the button in `#staff-updates` (`bot_see_all.py`), and closes them again when they turn it off |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
 | Updates Pings, Announcements Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |

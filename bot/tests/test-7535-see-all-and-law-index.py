@@ -17,12 +17,15 @@ This proves:
      faction's seats panel; it is not in any staff space or #staff-general
   R3 nobody gains or loses anything else: every role that saw a hold or a
      faction before still does
-  B1 the button is in #staff-general, persistent, and the bot registers it
-     and puts it up at its start
+  B1 the button is in #staff-updates, found by its id and never by a
+     channel's name, persistent, and the bot registers it and puts it up at
+     its start
   B2 a staff member presses it on and off; somebody not on staff gets
      nothing; the bot's staff ranks are the plan's
-  B3 the panel is posted once, rewritten when its words are old, left alone
-     when current
+  B3 the panel is posted once and its message id written down, rewritten
+     when its words are old, left alone when current however many alerts
+     came after it, posted again when deleted by hand; an unreadable record
+     or no channel id posts nothing and says so
   I1 the index lists every post under each of its tags, in the forum's tag
      order, posts with no tag last, a post with two tags under both, and
      never itself
@@ -51,10 +54,12 @@ import importlib.util
 import inspect
 import io
 import itertools
+import json
+import tempfile
 import types
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
-for _k in ('SEE_ALL_CHANNEL', 'STAFF_ROLES'):
+for _k in ('STAFF_ROLES',):
     os.environ.pop(_k, None)
 
 PASS = []
@@ -207,8 +212,9 @@ class Message(object):
 
 
 class Channel(object):
-    def __init__(self, name, messages=()):
+    def __init__(self, name, messages=(), cid=4100):
         self.name = name
+        self.id = cid
         self.messages = list(messages)
         self.sent = []
 
@@ -220,9 +226,17 @@ class Channel(object):
                 yield m
         return gen()
 
+    async def fetch_message(self, mid):
+        for m in self.messages:
+            if getattr(m, 'id', None) == mid:
+                return m
+        raise discord.NotFound(types.SimpleNamespace(status=404, reason='Not Found'),
+                               {'message': 'Unknown Message', 'code': 10008})
+
     async def send(self, content=None, view=None, **kw):
         self.sent.append(content)
         m = Message(ME, content, [i.custom_id for i in view.children] if view else [])
+        m.id = 9000 + len(self.sent)
         self.messages.insert(0, m)
         return m
 
@@ -233,10 +247,11 @@ TOP = Role('Thornswood', 200)
 
 def guild_with(*channels, roles=None):
     return types.SimpleNamespace(
-        name='Thornswood', roles=[SEE_ROLE, TOP] if roles is None else roles,
+        id=77, name='Thornswood', roles=[SEE_ROLE, TOP] if roles is None else roles,
         me=types.SimpleNamespace(top_role=TOP,
                                  guild_permissions=types.SimpleNamespace(manage_roles=True)),
-        text_channels=list(channels))
+        text_channels=list(channels),
+        get_channel=lambda cid: next((c for c in channels if c.id == cid), None))
 
 
 def press(who, guild):
@@ -246,9 +261,13 @@ def press(who, guild):
 
 
 panel = S.SeeAllPanel()
-yes('B1 the panel is one persistent button, and it goes in #staff-general',
+yes('B1 the panel is one persistent button, and it goes in #staff-updates by its id',
     [c.custom_id for c in panel.children] == ['thornswood:see-all']
-    and panel.timeout is None and S.SEE_ALL_CHANNEL == ['staff-general'])
+    and panel.timeout is None and S.WATCH_ID == sys.modules['bot_core'].WATCH_ID)
+see_src = inspect.getsource(S)
+yes('B1 and never by a channel\'s name (#2940)',
+    'by_name' not in see_src and "'staff-general'" not in see_src
+    and "'staff-updates'" not in see_src)
 hook = inspect.getsource(sys.modules['bot_core'])
 ready = inspect.getsource(sys.modules['bot_ready'])
 yes('B1 the bot registers the button and puts the panel up at its start',
@@ -256,7 +275,12 @@ yes('B1 the bot registers the button and puts the panel up at its start',
 yes('B2 the bot\'s staff ranks are the plan\'s',
     set(S.STAFF_RANKS) == set(B.STAFF))
 
-g = guild_with(Channel('staff-general'))
+STAFF_ID = 4100
+S.WATCH_ID = STAFF_ID
+_scratch = tempfile.mkdtemp()
+S.SEE_ALL_POST = os.path.join(_scratch, 'see-all-panel.json')
+
+g = guild_with(Channel('staff-updates'))
 gm = Person([Role('Support')])
 first = press(gm, g)
 yes('B2 a staff member\'s first press gives the role, said only to them',
@@ -269,22 +293,47 @@ yes('B2 somebody not on staff gets nothing',
     SEE_ROLE not in stranger.roles and refused[0] == 'This button is for staff.')
 norole = Person([Role('Moderator')])
 SAID.clear()
-missing = press(norole, guild_with(Channel('staff-general'), roles=[TOP]))
+missing = press(norole, guild_with(Channel('staff-updates'), roles=[TOP]))
 yes('B2 with the role not made yet, nothing is given and the log says why',
     norole.roles[-1].name == 'Moderator' and 'cannot be changed' in missing[0]
     and any('The Discord plan makes the role' in s for s in SAID))
 
-room = Channel('staff-general')
+room = Channel('staff-updates')
 run(S.ensure_see_all_panel(guild_with(room)))
 yes('B3 the panel is posted when it is not there',
     room.sent == [S.SEE_ALL_PANEL] and S.see_all_panel_is_current(room.messages[0]))
+with open(S.SEE_ALL_POST, encoding='utf-8') as _f:
+    _rec = json.load(_f)
+yes('B3 and its message id is written down for this server', _rec == {'77': 9001})
+room.messages = [Message(ME, 'a newer alert %d' % n, []) for n in range(60)] + room.messages
 run(S.ensure_see_all_panel(guild_with(room)))
-yes('B3 a current panel is left alone', len(room.sent) == 1 and room.messages[0].edits == 0)
-old = Channel('staff-general', [Message(ME, 'old words', ['thornswood:see-all'])])
+yes('B3 a current panel is left alone, however many alerts came after it',
+    len(room.sent) == 1 and room.messages[60].edits == 0)
+old = Channel('staff-updates', [Message(ME, 'old words', ['thornswood:see-all'])])
+old.messages[0].id = 5
+with open(S.SEE_ALL_POST, 'w', encoding='utf-8') as _f:
+    json.dump({'77': 5}, _f)
 run(S.ensure_see_all_panel(guild_with(old)))
 yes('B3 a panel with old words is rewritten, not posted again',
     old.sent == [] and old.messages[0].edits == 1
     and old.messages[0].content == S.SEE_ALL_PANEL)
+gone = Channel('staff-updates')
+run(S.ensure_see_all_panel(guild_with(gone)))
+yes('B3 a panel deleted by hand is posted again, and the new id written down',
+    gone.sent == [S.SEE_ALL_PANEL] and json.load(open(S.SEE_ALL_POST)) == {'77': 9001})
+with open(S.SEE_ALL_POST, 'w', encoding='utf-8') as _f:
+    _f.write('{not json')
+SAID.clear()
+broken = Channel('staff-updates')
+run(S.ensure_see_all_panel(guild_with(broken)))
+yes('B3 a record that will not read posts nothing and says so',
+    broken.sent == [] and any('cannot be read' in s for s in SAID))
+SAID.clear()
+S.WATCH_ID = 0
+run(S.ensure_see_all_panel(guild_with(Channel('staff-general', cid=4200))))
+yes('B3 with no staff-channel.txt id nothing is posted anywhere, and the log says so',
+    any('staff-channel.txt' in s for s in SAID))
+S.WATCH_ID = STAFF_ID
 
 
 # ------------------------------------------------------------------ I --
