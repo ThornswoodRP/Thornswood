@@ -46,7 +46,7 @@
   var tab = '';
   var office = null;       // the K view's officePage, or null
   var officeText = 'null'; // the same as JSON, to tell a new view from the one drawn
-  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true;
+  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null;
   var announcementShown='',announcementLayer=null,announcementHide=0;
   var events = null, eventDraft = {title:'',place:'',details:'',when:''}, eventSelected='', eventPerson='', eventQuery='', eventItem='', eventCount='1';
   var view = null;         // the server menu block's view, or null
@@ -2954,6 +2954,26 @@
         (d.scheduled.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.status)));if(r.status==='sent'||r.status==='partial')line.appendChild(el('div','desc',r.dispatched+' of '+r.targeted+' published'));if(r.canCancel){var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){confirmChoice('Cancel announcement','Remove the queued announcement?',function(){net('/staffworld announcements cancel '+d.scheduled.revision+' '+r.id);});};line.appendChild(cancel);}queue.appendChild(line);});
       }
 
+      if(d.discord){
+        var discordCard=el('div','card');discordCard.appendChild(el('div','name',d.server==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
+        if(!d.discord.available)discordCard.appendChild(el('div','desc',d.discord.error||'Discord scheduling is unavailable.'));
+        else{
+          var discordMessage=el('textarea');discordMessage.setAttribute('aria-label','Discord announcement text');discordMessage.maxLength=300;discordMessage.value=discordText;discordMessage.oninput=function(){discordText=discordMessage.value;};discordCard.appendChild(discordMessage);
+          var discordDate=el('input');discordDate.type='datetime-local';discordDate.setAttribute('aria-label','Discord announcement local date and time');discordDate.value=discordWhen;discordDate.oninput=function(){discordWhen=discordDate.value;};discordCard.appendChild(discordDate);
+          function sendDiscord(when){
+            var message=discordText.trim().replace(/[\r\n]/g,' ');if(!message||!Number.isSafeInteger(when))return;
+            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message)&&when!==0&&when<Date.now()+10000)return;
+            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message)){status='Refresh or retry the pending Discord announcement before changing it.';statusKind='no';drawFoot();return;}
+            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message};}
+            var intent=discordIntent;
+            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(d.server==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.id+' '+intent.when+' '+intent.text);});
+          }
+          var sendDiscordNow=el('button','tsbtn','Send Discord now');sendDiscordNow.onclick=function(){sendDiscord(0);};discordCard.appendChild(sendDiscordNow);
+          var discordLater=el('button','tsbtn','Schedule Discord');discordLater.onclick=function(){sendDiscord(new Date(discordWhen).getTime());};discordCard.appendChild(discordLater);
+          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
+          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement?',function(){net('/staffworld announcements discord-cancel '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
+        }
+      }
       var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
     }else if(kind==='time'){
       var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
@@ -3386,10 +3406,10 @@
     setCharacter: function (c) {
       var had = character && !character.creating;
       var previousProfile=character&&character.identity&&character.identity.profile;
-      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';typed['staff-npcs']={};}
+      if(!c||!character||!c.identity||!character.identity||c.identity.profile!==character.identity.profile||!c.staffWorld&&!c.staffWorldRules){staffWorldData=null;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;typed['staff-npcs']={};}
       if(c&&staffWorldData&&(staffWorldData.tab==='npcs'?(c.staffWorldRules===undefined?!c.staffWorld:!c.staffWorldRules):!c.staffWorld)){staffWorldData=null;}
       if(c&&!(c.staffWorldRules===undefined?c.staffWorld:c.staffWorldRules))typed['staff-npcs']={};
-      if(c&&!c.staffWorld){announcementText='';announcementWhen='';}
+      if(c&&!c.staffWorld){announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}
       character = c && typeof c === 'object' ? c : null;
       if(!character||character.creating||!character.identity||Number(character.identity.profile)!==Number(previousProfile)){
         if(view)view.tradeLog=null;tradeDetails=-1;tradeRequested=0;tradeFilters={q:'',flagged:false,days:1,kind:''};
@@ -3405,8 +3425,12 @@
     has: function () { return tabs().length > 0; },
     setStaffWorld:function(v){
       if(!v||!character||character.creating||!character.identity||Number(v.profile)!==Number(character.identity.profile))return;
-      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';}staffWorldData=null;sayHas();if(shown)draw(true);return;}
+      if(!v.allowed){if(v.tab==='npcs'){character.staffWorldRules=false;typed['staff-npcs']={};}else{character.staffWorld=false;announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;}staffWorldData=null;sayHas();if(shown)draw(true);return;}
       if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
+      if(v.tab==='announcements'&&discordIntent&&String(v.said||'').indexOf('Discord request refused. ')===0)discordIntent=null;
+      if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&v.discord.rows.some(r=>r.id===discordIntent.id))){
+        discordText='';discordWhen='';discordIntent=null;
+      }
       if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))typed['staff-npcs']={};
       staffWorldData=v;if(shown&&tabOf(tab)&&tabOf(tab).source==='staff-world')draw(true);
     },

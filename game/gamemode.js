@@ -80084,7 +80084,7 @@ module.exports = {
   */
   function siteCall(what, row, done) {
     var once = false;
-    function end(ok, v, j) { if (!once) { once = true; done(ok, v, j || null); } }
+    function end(ok, v, j, status) { if (!once) { once = true; done(ok, v, j || null,status||0); } }
     var conf = null;
     try {
       conf = JSON.parse(fs.readFileSync(path.join(String(settings().privDir || 'private'), 'door.json'), 'utf8')
@@ -80115,7 +80115,7 @@ module.exports = {
           var j = null;
           try { j = JSON.parse(buf); } catch (e) { j = null; }
           if (resp.statusCode === 200 && j && j.ok) { end(true, j); return; }
-          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j);
+          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j,resp.statusCode);
         });
       });
     } catch (e) { end(false, String((e && e.message) || e)); return; }
@@ -80771,7 +80771,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
@@ -90692,7 +90692,7 @@ function questItemBlocked(baseId) {
 // ==== thornswood staff world controls ====
 (function(){
   'use strict';
-  var g=globalThis,VIEW='thornswoodStaffWorld',stamp=Date.now(),viewers=Object.create(null),announced=Object.create(null);
+  var moduleRef={},g=globalThis,VIEW='thornswoodStaffWorld',stamp=Date.now(),viewers=Object.create(null),announced=Object.create(null);
   // Game calendar settings are separate from the realm's real-time systems.
   // Load once per gamemode evaluation and write before native publication.
   var clockState={version:1,revision:0,realMs:0,gameMs:0,rate:1},clockUsable=false,clockPath=null;
@@ -90856,8 +90856,39 @@ function questItemBlocked(baseId) {
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
   }
-  function show(actor,pid,tab,said,select,offset){
-    try{mp.set(actor,VIEW,describe(pid,tab,said,select,offset));}catch(error){log('Staff world view failed: '+error);}
+  function show(actor,pid,tab,said,select,offset,discord){
+    try{var view=describe(pid,tab,said,select,offset);if(view.allowed&&tab==='announcements'&&discord)view.discord=discord;mp.set(actor,VIEW,view);}catch(error){log('Staff world view failed: '+error);}
+  }
+  function discordCurrent(request,cmd,pid,actor){
+    var staff=g.__thornswoodStaff;
+    try{return g.__thornswoodStaffWorld===moduleRef&&viewers[actor]===request&&request.pid===pid&&request.tab==='announcements'&&
+      Number(mp.get(actor,'profileId'))===pid&&(!request.life||mp.getActorRuntimeIdentity(actor)===request.life)&&
+      staff&&!staff.authorizeTool(cmd,pid,actor,'staff')&&permit(pid,'staff','announcements');}catch(error){return false;}
+  }
+  function discordList(request,cmd,pid,actor,said){
+    var staff=g.__thornswoodStaff;
+    if(!staff.announcementCall){show(actor,pid,'announcements',said,null,null,{available:false});return;}
+    staff.announcementCall({byProfileId:pid,act:'list'},function(ok,result){
+      if(!discordCurrent(request,cmd,pid,actor))return;
+      if(!ok||!result||!Array.isArray(result.rows)){show(actor,pid,'announcements',said,null,null,{available:false,error:'Discord scheduling service unavailable.'});return;}
+      var rows=result.rows.slice(0,100).filter(r=>r&&typeof r.id==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(r.id)&&typeof r.text==='string'&&Number.isSafeInteger(r.when)&&['queued','pending','sent','cancelled','failed','expired'].includes(r.state)).map(r=>({id:r.id,text:r.text.slice(0,300),name:String(r.name||'').slice(0,100),when:r.when,state:r.state,why:String(r.why||'').slice(0,160),canCancel:r.canCancel===true}));
+      show(actor,pid,'announcements',said,null,null,{available:true,rows:rows});
+    });
+  }
+  function discordAction(request,cmd,pid,actor,action,parts){
+    var staff=g.__thornswoodStaff,id=String(parts[3]||''),row={byProfileId:pid,id:id,act:action==='discord-send'?'queue':'cancel'};
+    if(!/^[A-Za-z0-9_-]{8,100}$/.test(id)||!staff.announcementCall){discordList(request,cmd,pid,actor,'Discord request is unavailable.');return;}
+    if(row.act==='queue'){
+      row.when=Number(parts[4]);row.text=parts.slice(5).join(' ').trim();
+      if(!Number.isSafeInteger(row.when)||row.when<0||row.when!==0&&row.when>Date.now()+30*86400000||!row.text||row.text.length>300||/[\u0000-\u001f\u007f]/.test(row.text)){discordList(request,cmd,pid,actor,'Check the announcement text and date.');return;}
+    }
+    staff.announcementCall(row,function(ok,result,error,status){
+      if(!discordCurrent(request,cmd,pid,actor))return;
+      var accepted=ok&&result&&result.id===id&&['queued','pending','sent'].includes(result.state),cancelled=ok&&result&&result.id===id&&result.state==='cancelled';
+      var definitive=!ok&&[400,401,403,404,409,429].includes(status)&&error&&typeof error.error==='string';
+      var said=row.act==='queue'&&accepted?'Discord announcement accepted.':row.act==='cancel'&&cancelled?'Discord announcement cancelled.':definitive?'Discord request refused. '+error.error.slice(0,160):'Discord request was not confirmed. Refresh or retry the same request.';
+      discordList(request,cmd,pid,actor,said);
+    });
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
@@ -90870,7 +90901,8 @@ function questItemBlocked(baseId) {
     var old=viewers[actor],life=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):'';
     viewers[actor]={pid:pid,tab:tab,life:life,query:old&&old.pid===pid&&old.tab===tab&&old.life===life?old.query:null};
     try{
-      if(action==='view'){show(actor,pid,tab,'',viewers[actor].query);return;}
+      if(action==='view'){show(actor,pid,tab,'',viewers[actor].query);if(tab==='announcements')discordList(viewers[actor],cmd,pid,actor,'');return;}
+      if(tab==='announcements'&&(action==='discord-send'||action==='discord-cancel')){discordAction(viewers[actor],cmd,pid,actor,action,parts);return;}
       if(tab==='spawns'&&action==='query'){
         var query=JSON.parse(parts.slice(3).join(' '));
         if(!Array.isArray(query)||query.length!==3||!['all','dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%30!==0)return;
@@ -90959,6 +90991,7 @@ function questItemBlocked(baseId) {
       }else said='That action is unavailable.';
     }catch(error){log('Staff world action failed: '+error);said='The action could not complete.';}
     show(actor,pid,tab,said,viewers[actor]&&viewers[actor].query);
+    if(tab==='announcements')discordList(viewers[actor],cmd,pid,actor,said);
   }
   function watch(){
     dispatchAnnouncements();
@@ -90974,7 +91007,7 @@ function questItemBlocked(baseId) {
   g.__thornswoodStaffWorldTimer=setInterval(guard('staff world viewers',watch),1000);
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
-  g.__thornswoodStaffWorld={permitted:permit,describe:describe,command:command};
+  Object.assign(moduleRef,{permitted:permit,describe:describe,command:command});g.__thornswoodStaffWorld=moduleRef;
   g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
