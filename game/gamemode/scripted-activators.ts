@@ -2617,58 +2617,16 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       if (doorDesc) {
         prop.touched(casterRefrId, doorDesc);
         /*
-          THE SECOND HALF OF A LOCK, and the half that is not trusting anybody.
-
-          The first half is on the client: the server writes which doors are shut
-          to this person and a script on their machine locks them, which is what
-          makes Skyrim's own lockpicking game appear. That is the half that is
-          meant to run.
-
-          Measured in the fork on 21 September, in activationService.ts: a press
-          on a LOCKED reference is never announced to the server. So if this line
-          is reached at all for a door somebody may not pass, the door was NOT
-          locked on their client, which means the script did not run. A plugin
-          that failed to load is one reason and a client somebody has changed is
-          the other, and this cannot tell them apart and does not need to.
-
-          So the honest client gets a lock it can pick and the dishonest one gets
-          a door that does not open.
-
-          A WAY OUT IS NEVER REFUSED, because a lock keeps people out and never
-          shuts them in. Somebody pressing the inside half of a front door, or
-          the door up out of a cellar, is already in. See WAY_OUT.
+          A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
+          building's lock and a cell's are the one lock the server keeps for
+          every door, so a press on one that is shut is refused by the
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
-        /*
-          A CELL A GUARD LOCKED (#502), refused the same way: the cell is
-          locked in this person's game unless the client half did not run.
-          A cell door is a way out of the jail building, so the building's
-          check below never looks at it.
-        */
-        if (prop.jailHoldOf && prop.jailHoldOf(doorDesc)) {
-          let cpid = 0;
-          try { cpid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { cpid = 0; }
-          if (!prop.mayPassCell(casterRefrId, cpid, doorDesc)) {
-            const no = 'The cell is locked, and only a guard of this hold opens it.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked cell door', doorDesc,
-                '(the client lock did not run)');
-            return false;
-          }
-        }
-        const shutTo = prop.buildingOf(doorDesc);
-        if (shutTo && prop.mayPass && !(prop.wayOut && prop.wayOut(doorDesc))) {
-          let pid = 0;
-          try { pid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { pid = 0; }
-          if (!prop.mayPass(casterRefrId, pid, shutTo)) {
-            const no = prop.nameOf(shutTo) + ' is locked and you have no key.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked door into',
-                prop.nameOf(shutTo), '(the client lock did not run)');
-            return false;
-          }
-        }
       }
     } catch (e) {
       // No descriptor for this reference. Nothing about property can be said,
@@ -2676,31 +2634,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
-    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
-    holder opening it is what keeps it. Before the spoils, the quests and
-    the dull clock below, because a refused press opens nothing and none of
-    them has anything to do for it. A press the property block cannot read
-    is refused too: a chest that might be somebody's is not opened on a
-    guess.
+    STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
+    it. Its lock is the server's (#9062): a press on claimed storage that is
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
-    let storageNo = '';
     try {
-      storageNo = prop.storageOpened(casterRefrId, refrId);
+      prop.storageOpened(casterRefrId, refrId);
     } catch (e) {
-      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
-    }
-    if (storageNo) {
-      notify(casterRefrId, storageNo);
-      say(casterRefrId, storageNo);
-      return false;
+      log('could not keep the storage claim at', Number(refrId).toString(16), 'alive:', e);
     }
   }
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
-    block. After the locks, so a door shut to this person says so and asks
-    nothing, and before the door they came in by, so a press the panel held
+    block. Before the door they came in by, so a press the panel held
     back is not one they came in by. The panel's Enter presses the door
     again for them, and that press is let through here.
   */

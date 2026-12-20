@@ -1049,7 +1049,7 @@ const SWING_UNEQUIP_MOST_MS = 3000;
   holds a value. The state guard lets a start settle across several frames
   and sends each animation once.
 
-  Written as one string for the same reason lockScript is: the script cannot be
+  Written as one string for the same reason doorLineScript is: the script cannot be
   changed once the property is made, so a change here needs a server restart,
   which a deploy is.
 */

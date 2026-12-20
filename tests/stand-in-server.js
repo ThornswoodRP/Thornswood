@@ -33,10 +33,18 @@
               somebody else holds it within 512 units in the same cell, and a
               bench (FURN) within 256. A second activation of what you hold
               open closes it and fires no event (ProcessActivateSecond).
-              A press on a door the client has locked is never sent at all
-              (activationService.ts, measured in the gamemode's own note on
-              THE SECOND HALF OF A LOCK), so honest() skips it; a client whose
-              lock script did not run sends it anyway.
+              A press on a locked reference is never sent by an honest
+              client (activationService.ts), and the engine refuses one that
+              arrives anyway before onActivate (#9062): the lock is the
+              server's, isLocked, one for everybody. The lock is asked
+              before onActivate is raised (MpObjectReference::LockLetsPress),
+              so a refused press reaches no gamemode. A latched way out (lockLatch, a door
+              that teleports) goes through and stays locked. A door made
+              with teleport: { door, cell, pos } is one half of a load door
+              and shares its lock with the half named (LockHolder): locking
+              either locks both. pick() is the
+              lockpicking game won: the lock opens for everybody and
+              onLockOpened says who and how (LockOpenedEvent).
     put/take  MpObjectReference PutItem/TakeItem: the engine refuses (throws,
               no event) unless the actor holds the container open; then
               onPutItem/onTakeItem, and only when allowed do the items move
@@ -133,7 +141,11 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
-  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds'];
+  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // #9062: IsLockedBinding and LockLatchBinding, booleans
+  // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
+  // over a restart. A latch takes only on a door that teleports.
+  'isLocked', 'lockLatch'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -682,6 +694,8 @@ function world(opts) {
         // persisted custom flag. Reloading an actor cannot inherit the grant.
         case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
+        case 'isLocked': return !!row.isLocked;
+        case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
@@ -704,6 +718,19 @@ function world(opts) {
         return;
       }
       switch (k) {
+        case 'isLocked':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row[k] = v;
+          // The two halves of a load door are one lock (LockHolder).
+          if (row.teleport && row.teleport.door && store.has(row.teleport.door >>> 0)) {
+            store.get(row.teleport.door >>> 0).isLocked = v;
+          }
+          return;
+        case 'lockLatch':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          if (v && !row.teleport) { return; }
+          row[k] = v;
+          return;
         case 'isGodMode':
           // SetGodMode and NapiHelper::ExtractBoolean refuse malformed input
           // and enabling protection on the dead, rather than coercing either.
@@ -1475,6 +1502,12 @@ function world(opts) {
       saw(actorId, 'closed', ref, null);
       return { allowed: true, opened: false, closed: true };
     }
+    // The engine's lock first (#9062, LockLetsPress): refused unless a
+    // latched way out, before onActivate hears of the press.
+    if (row.isLocked && !(type === 'DOOR' && row.lockLatch && row.teleport)) {
+      saw(actorId, 'activate', ref, 'refused: locked');
+      return { allowed: false, opened: false, closed: false, locked: true };
+    }
     const allowed = fire('onActivate', [ref, actorId]);
     let opened = false;
     if (allowed && !row.isDisabled) {
@@ -1496,18 +1529,35 @@ function world(opts) {
     return { allowed: allowed, opened: opened, closed: false };
   };
   /*
-    The same press from an honest client: a door its lock script locked is
-    never sent. The script locks what the server's lock list (thornswoodLocks,
-    { shut: [descriptors], open: [descriptors] }) names as shut.
+    The same press from an honest client: a locked reference is never sent
+    (activationService.ts); its game runs the lockpicking game instead. A
+    latched way out is sent.
   */
   w.honestActivate = function (ref, actorId) {
-    const locks = (store.get(actorId >>> 0) || {}).thornswoodLocks;
-    // The lists keep each door by its plugin (#6245).
-    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(w.descOf(ref >>> 0)) >= 0) {
-      saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked on the client');
+    const row = store.get(ref >>> 0);
+    if (row && row.isLocked && !(row.lockLatch && row.teleport)) {
+      saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked');
       return { allowed: false, opened: false, notSent: true };
     }
     return w.activate(ref, actorId);
+  };
+  /*
+    The lockpicking game won at a locked reference (#9062): the client's
+    OpenLock, which the engine takes from somebody at it with a lockpick
+    (MpObjectReference::OpenLock). The lock opens for everybody, and
+    onLockOpened says who and how. Answers whether it opened.
+  */
+  w.pick = function (ref, actorId) {
+    ref = ref >>> 0; actorId = actorId >>> 0;
+    const row = store.get(ref);
+    if (!row || !row.isLocked) { return false; }
+    row.isLocked = false;
+    if (row.teleport && row.teleport.door && store.has(row.teleport.door >>> 0)) {
+      store.get(row.teleport.door >>> 0).isLocked = false;
+    }
+    saw(actorId, 'pick', ref, null);
+    fire('onLockOpened', [ref, actorId, 'lockpick']);
+    return true;
   };
   w.holds = function (ref) { return occupant.get(ref >>> 0) || 0; };
 

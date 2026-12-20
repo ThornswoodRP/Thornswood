@@ -217,7 +217,6 @@ is written as typed.
 | `/loadorder`, `/loadorderlight` | The front plugin | The client's load order, and its light plugins in light index order (#1715) | `gamemode.js:word === '/loadorder'`, and `game/gamemode/load-order-refusal.ts` |
 | `/tspicks <n>` | The front plugin | Lockpicks that broke | `gamemode.js:word === '/tspicks'` |
 | `/mapfound <desc>` | The front plugin | A map marker the game found, kept for the character when they stand near it and put back on their map at each login (#9059) | `teleport.ts`, then `found` in the map markers block |
-| `/tspicked <id>` | The front plugin | A property door shut to you opened on its lock, a pick, so its holder is sent word (#2680) | `gamemode.js:word === '/tspicked'` |
 | `/moldhere <id>` | U at a door | A key mold pressed into that door | `gamemode.js:word === '/moldhere'` |
 | `/doorlook <id>` | A door under the crosshair that no line covers (#6980) | Asks for the lock key's line at that door, so a building can be claimed from outside | `gamemode.js:word === '/doorlook'` |
 | `/claim <id>`, `/lock <id>`, `/unlock <id>`, `/key <id>` | X at a door looked at or just opened, or at a forge (#1637, #6980) | Claims, locks or unlocks the building of that door; cuts a key from the mold in the pack | The property block's `command`, `forgeHere` |
@@ -225,7 +224,7 @@ is written as typed.
 | `/rest bed`, `/rest sit`, `/rest up` | Lying down, sitting down and getting up | Resting in a bed or on a seat, as the server measures it | `bedRest` in the property block's beds |
 | `/sleephere <id>`, `/sleephere stop <profile> <building>` | U on a person inside a building you hold, and Stop on the K panel's property page | Lets them sleep there for a night, or ends their night (#1603) | `sleepHere` in the property block's beds |
 | `/upkeep wood <building>`, `/upkeep mend <building>` | Keep it up and Mend on the K panel's property page, inside a building you hold | Keeps it up for a week with 2 Firewood, or with a minute of mending inside (#4564) | `upkeepCmd` in the property block's upkeep |
-| `/storagelook <id>`, `/storage claim <id>` | A container under the crosshair, and X at it (#7471) | Asks for the lock key's line at that container; claims it as your storage | `storageLine` and `storageClaim` in the property block's storage |
+| `/storagelook <id>`, `/storage claim <id>`, `/storage lock <id>`, `/storage unlock <id>` | A container under the crosshair, and X at it (#7471, #9062) | Asks for the lock key's line at that container; claims it as your storage; locks or unlocks your storage for everyone | `storageLine`, `storageClaim` and `storageLock` in the property block's storage |
 | `/giveup property <building>`, `/giveup farm`, `/giveup storage <container>` | Give it up, pressed twice, on the K panel's property page (#7471) | Gives up a building, the farm or the storage you hold | `giveUpCmd` in the property block's storage |
 | `/shrine-blessing <visit>` | Take blessing in the shrine panel | Grants the shrine's usual benefit as the choice for that visit | `teleport.ts`, then `asking-staff.ts` |
 | `/shrine-prayer <draft> <prayer>` | Send prayer in the shrine panel | Saves an in-character prayer for the Aetherials while the character is near the shrine | `teleport.ts`, then `asking-staff.ts` |
