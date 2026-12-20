@@ -148,10 +148,10 @@ nav.top a:hover{color:var(--page)}
 nav.top a[aria-current="page"]{color:var(--gold-hot);text-decoration:underline;text-underline-offset:7px}
 .nav-account{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .nav-sign-out{background:none;border:0;color:var(--gold);cursor:pointer;font:inherit;padding:8px 0}
-.enter{padding:9px 17px;border:1px solid var(--gold);border-radius:2px;
+nav.top a.enter{padding:9px 17px;border:1px solid var(--gold);border-radius:2px;
   background:linear-gradient(180deg,var(--gold-hot),var(--gold));color:#14100A;font:700 12px/1 var(--sans);letter-spacing:.11em;
   text-transform:uppercase}
-.enter:hover{background:var(--gold-hot);color:var(--night)}
+nav.top a.enter:hover,nav.top a.enter[aria-current="page"]{background:var(--gold-hot);color:var(--night)}
 .burger{display:none;margin-left:auto;background:none;border:1px solid var(--edge2);
   color:var(--page);width:44px;height:44px;border-radius:2px;font-size:17px;cursor:pointer}
 .mobile-cta{display:none}
@@ -557,7 +557,7 @@ blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
 /* ----------------------------------------------------------- read page -- */
 .page{padding:40px 0 72px}
 .page .wrap{width:min(1040px,100% - 48px)}
-.page h1{font:400 clamp(34px,5vw,44px)/1.12 var(--carve);letter-spacing:.02em;position:relative;
+.page h1{font:400 clamp(34px,5vw,44px)/1.12 var(--carve);letter-spacing:.02em;position:relative;text-transform:none;
   margin:0 0 20px;text-wrap:balance;padding-bottom:14px;border-bottom:1px solid var(--gold);
   background:none;color:var(--page)}
 .page h1::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold)}
