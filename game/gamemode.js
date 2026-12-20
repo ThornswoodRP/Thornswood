@@ -9001,7 +9001,8 @@ const MILK_COWS = {
   'c39f1:Skyrim.esm': 'Cow',
   '9da4b:Skyrim.esm': 'Cow',
   '23a90:Skyrim.esm': 'Cow',
-  'f9a9:Dawnguard.esm': 'Cow'
+  'f9a9:Dawnguard.esm': 'Cow',
+  'ea867:ZIA_Complete Pack.esp': 'Cow'
 };
 
 /** True when this base is a cow a farmer can milk. Never a bare lookup. */
