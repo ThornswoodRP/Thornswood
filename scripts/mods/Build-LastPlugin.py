@@ -237,6 +237,14 @@ WHAT IT PUTS IN THE PLUGIN
       seams have them. A host piece that moved since it was measured stops
       the build: the table is measured again.
 
+  10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
+      on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
+      XJKsacklargeMorthal and XJKlargesackflat, that look like the
+      container sacks beside them and could not be opened. Every placed
+      one, wherever it stands, is carried here as its winning placement
+      exactly, with the container of its size (SCENERY_SACKS) as its base,
+      so it is an empty sack that opens. Barrels and crates stay scenery.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them, form ids moved into this plugin's numbering. A quest and a location
@@ -431,6 +439,24 @@ THRONES = [
     (('skyrim.esm', 0x0985C2), 'ShipKatariahThrone01'),
     (('skyrim.esm', 0x05E511), 'SOVThrone01'),
     (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
+]
+# Scenery sacks open (Patrick, 20 Dec 2026, page card q-9500-scenery-sacks,
+# answer A, #9500): "make every scenery sack of those two JK's kinds an
+# ordinary empty sack that opens, wherever it stands", and barrels and crates
+# stay scenery. JK's Skyrim places two static sacks (measured on the box that
+# day, main 47408f7a9): XJKsacklargeMorthal draws XJKMiscSackLargeFlat01.nif,
+# JK's own copy of its container XJKMiscSackLargeFlat01, and XJKlargesackflat
+# draws MiscSack02LargeFlat.nif, Skyrim's container MiscSack02LargeFlat. A
+# static cannot be opened, so the sack outside the Moorside Inn and the one
+# by the Morthal guard house looked like every sack beside them and did
+# nothing. Each placed one is carried here as the same placement with the
+# container as its base. Every container outside a dungeon holds nothing
+# the world put there (the spoils block, #3078), so each is an empty sack.
+# Each pair is (static, its EDID, container, its EDID); the two must have
+# the same bounds, so the sack stands exactly where the static stood.
+SCENERY_SACKS = [
+    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01'),
+    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat'),
 ]
 YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
@@ -996,6 +1022,22 @@ FIELDS = {
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,))},
         'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL'},
+        'strings': set(),
+        'drop': set(),
+    },
+    # A placed object (#9500, the scenery sacks): the fields a placed
+    # reference carries, after UESP's REFR, with the form ids in each. One
+    # carrying a field not named here stops the build, so it is read, not
+    # guessed. A door's teleport, a lock's key and a navigation door hold a
+    # form id first.
+    b'REFR': {
+        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
+                b'XATR', b'INAM'},
+        'array': {b'XLRT'},
+        'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
+                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
     },
@@ -1756,6 +1798,9 @@ HOLD_ONLY = 'hold-only '
 # Every other ore seam is scanned in the same pass, so the seams a rule keeps
 # out of a place can be turned to an ordinary ore (#7477).
 SEAM = 'seam '
+# And the scenery sacks (#9500), so each placed one can be given its
+# container as its base.
+SACK = 'scenery sack '
 ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
@@ -2228,6 +2273,39 @@ def throne_sources(plugins, win):
     return out
 
 
+def scenery_sack_bases(plugins, win):
+    """{static: container} for SCENERY_SACKS (#9500), each read from its
+    winning record. A static or container no plugin carries any more, one
+    whose EDID is not the one measured, or a pair whose bounds differ, is a
+    STOP: the sack would stand somewhere other than where the static stood."""
+    out = {}
+    for stat, stat_edid, cont, cont_edid in SCENERY_SACKS:
+        bounds = []
+        for tag, key, edid in ((b'STAT', stat, stat_edid), (b'CONT', cont, cont_edid)):
+            entry = win.get((tag, key))
+            if entry is None or entry.flags & DELETED:
+                raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
+                                 % (edid, key[1], key[0]))
+            fields = dict(subrecords(plugins[entry.pi].data(entry)))
+            if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
+                raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
+            bounds.append(fields.get(b'OBND'))
+        if bounds[0] is None or bounds[0] != bounds[1]:
+            raise SystemExit('STOP. The scenery sack %s and the container %s are not the same size. '
+                             'Nothing was written.' % (stat_edid, cont_edid))
+        out[stat] = cont
+    return out
+
+
+def scenery_sack_override(plugins, e, cont, rn, strings):
+    """A scenery sack's placement (#9500): the winning record exactly, every
+    form id in this plugin's numbering, with the container as its base."""
+    src = plugins[e.pi]
+    what = '%s REFR 0x%08X' % (src.name, e.fid)
+    return (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+            pack_subrecords(picked_spot(src, e, cont, rn, strings, what)), e)
+
+
 def throne_override(plugins, entry, edid, rn, strings):
     """The throne's winning record with FurnitureForce3rdPerson taken out of
     its keywords, every other field as it was. A throne left with no keyword
@@ -2474,6 +2552,7 @@ def build(data_dir, tables_dir=None):
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     thrones = throne_sources(plugins, win)
+    sack_bases = scenery_sack_bases(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -2689,6 +2768,11 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
                              % desc_of(g, canon))
         scan.setdefault(g, SEAM + row['name'])
+    for g in sack_bases:
+        if g in scan:
+            raise SystemExit('STOP. %s is a scenery sack and a %s at once. Nothing was written.'
+                             % (desc_of(g, canon), scan[g]))
+        scan[g] = SACK + desc_of(g, canon)
     found, parents = floor_scan(plugins, win, scan)
     if body_bases:
         if MARKARTH_BODY not in found or found[MARKARTH_BODY][1] != CORPSE_KIND:
@@ -2699,7 +2783,8 @@ def build(data_dir, tables_dir=None):
             raise ValueError('Move the quest source off its authored body before removing it: %s' % sorted(overlap))
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
     seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
-    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
+    sack_found = {g: v for g, v in found.items() if v[1].startswith(SACK)}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM, SACK))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -2871,6 +2956,22 @@ def build(data_dir, tables_dir=None):
                 rare_swap.append(swap)
             else:
                 rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
+    # 10d. The scenery sacks (#9500): every placed one, wherever it stands,
+    # becomes its container. One a later plugin deleted is left gone. One a
+    # never-copied plugin places, or that stands in a place this plugin
+    # cannot copy, stops the build: Patrick asked for every one.
+    sacks, sacks_deleted = [], []
+    for g in sorted(sack_found, key=lambda g: (canon[g[0]].lower(), g[1])):
+        e, _ = sack_found[g]
+        src = plugins[e.pi]
+        if e.flags & DELETED:
+            sacks_deleted.append(g)
+            continue
+        if (src.name.lower() in blocked and not carries(b'REFR', g)) or in_blocked_place(e):
+            raise SystemExit('STOP. The scenery sack %s is placed where this plugin does not copy. Decide it on '
+                             '#9500. Nothing was written.' % desc_of(g, canon))
+        static = src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
+        sacks.append((g, e, static, sack_bases[static]))
     # 10c. New seams in the caves and mines that have too few (#7477):
     # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
     # each held to the load order as it was measured, and each given an
@@ -2992,6 +3093,9 @@ def build(data_dir, tables_dir=None):
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
     had = set(cells)
     seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
+    # And the scenery sacks' (#9500).
+    had = set(cells)
+    sack_cells = {stand(e) for _, e, _, _ in sacks} - had
     # And the cells the new seams stand in (#7477): each copied from its own
     # winner, like every other cell here.
     had = set(cells)
@@ -3012,6 +3116,7 @@ def build(data_dir, tables_dir=None):
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
+    sack_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
 
     # 5. The re-costed smith recipes (#613).
@@ -3228,6 +3333,10 @@ def build(data_dir, tables_dir=None):
         # temporary children, with its vein, its place, its turn and its
         # scale, and nothing else. The seam it was measured from is the
         # record the recipe reads it against.
+        # A scenery sack (#9500): the placement as it stands, with its
+        # container as its base.
+        for g, e, static, cont in sacks:
+            out['refr'].append(scenery_sack_override(plugins, e, cont, rn, strings))
         for row, cg, host, template, (name, base) in new_seams:
             pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
             if row['scale'] != 1:
@@ -3466,6 +3575,16 @@ def build(data_dir, tables_dir=None):
         'seamCellsAdded': len(seam_cells),
     }
     manifest['counts']['onePlaceSwapped'] = len(rare_swap)
+    # The scenery sacks given their container (#9500), and the ones a later
+    # plugin deleted.
+    manifest['scenerySacks'] = {
+        'issue': 9500,
+        'opened': [{'ref': desc_of(g, canon), 'was': desc_of(static, canon), 'is': desc_of(cont, canon)}
+                   for g, e, static, cont in sacks],
+        'deleted': [desc_of(g, canon) for g in sacks_deleted],
+        'cellsAdded': len(sack_cells),
+    }
+    manifest['counts']['scenerySacks'] = len(sacks)
     # The new seams (#7477): each by its id here, its cell, and the ore it
     # was given, with the vein that ore has in its shape.
     manifest['newSeams'] = {
@@ -4532,6 +4651,28 @@ def verify(data_dir, plugin_bytes, manifest):
         b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
         if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
             fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
+    # Every scenery sack (#9500) wins here as the placement it was, with its
+    # container as its base, and no placement of either static is left.
+    source_win.update(winners(source_plugins, {b'STAT', b'CONT'}))
+    sack_bases = scenery_sack_bases(source_plugins, source_win)
+    opened = (manifest.get('scenerySacks') or {}).get('opened') or []
+    if not opened:
+        fails.append('no scenery sack was given its container')
+    strings_of = lambda src, kind: string_table(data_dir, src.name, kind)
+    for row in opened:
+        g = ref_key(row['ref'])
+        before, after = source_win.get((b'REFR', g)), win.get((b'REFR', g))
+        if before is None or sack_bases.get(ref_key(row['was'])) != ref_key(row['is']):
+            fails.append('the scenery sack %s is not a placement of %s' % (row['ref'], row['was']))
+            continue
+        fid, flags, data, _ = scenery_sack_override(source_plugins, before, ref_key(row['is']), rn, strings_of)
+        if after is None or after.pi != last.index or after.fid != fid or after.flags != flags \
+                or last.data(after) != data:
+            fails.append('the scenery sack %s is not the container %s where it stood' % (row['ref'], row['is']))
+    left, _ = floor_scan(plugins, win, {g: SACK for g in sack_bases})
+    for g, (e, _) in sorted(left.items()):
+        if not e.flags & DELETED:
+            fails.append('the scenery sack %s still cannot be opened' % desc_of(g, canon))
     # Every new seam (#7477) is this plugin's own, standing in its cell, on
     # the vein of its ore.
     for row in (manifest.get('newSeams') or {}).get('seams') or []:
