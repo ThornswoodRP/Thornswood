@@ -82,6 +82,11 @@ function server(store, where) {
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : 7; }
       if (prop === 'pos') { return where.pos; }
+      if(id===0x5010&&prop==='locationalData')return {cellOrWorldDesc:'3c:Skyrim.esm',pos:[10,20,30]};
+      if(id===0x5010&&prop==='isDisabled')return false;
+      if(id===0x5011&&prop==='isDisabled')return true;
+      if(id===0x5012&&prop==='locationalData')return {cellOrWorldDesc:'3c:Skyrim.esm',pos:[90,80,70]};
+      if(id===0x5012&&prop==='isDisabled')return false;
       const row = store[id] || {};
       return Object.prototype.hasOwnProperty.call(row, prop) ? JSON.parse(row[prop]) : undefined;
     },
@@ -94,15 +99,32 @@ function server(store, where) {
     lookupEspmRecordById: function (id) { return RECORDS[id] ? { record: RECORDS[id] } : {}; }
   };
   const box = { console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); } }, mp: mp,
-                Date: Date, Uint8Array: Uint8Array, DataView: DataView };
+                Date: Date, Uint8Array: Uint8Array, DataView: DataView,
+    DATA:{capitals:{rift:{town:'Riften',pos:[110,20]}}},
+    WORLDSPACES:new Set(['3c:Skyrim.esm','800:Dragonborn.esm']),
+    BUILDING_NAME:{'abc:Skyrim.esm':'Inn','def:Skyrim.esm':'Burrow','cab:Skyrim.esm':'Wrong door'},
+    BUILDING_BY_DOOR:{'5010:Skyrim.esm':'abc:Skyrim.esm','5011:Skyrim.esm':'def:Skyrim.esm','5012:Skyrim.esm':'cab:Skyrim.esm'},
+    WAY_OUT:{'5012:Skyrim.esm':1},
+    ownWorldOf:function(cell){return cell==='800:Dragonborn.esm'?[{cell:'Harbour',door:[-70,20]}]:undefined;}
+  };
   box.globalThis = box;
   vm.runInNewContext(helpers.join('\n') + '\n' + BLOCK, box);
-  return { M: box.__thornswoodMapMarkers, made: made, logs: logs, store: store };
+  return { location:box.__thornswoodMapLocation,M: box.__thornswoodMapMarkers, made: made, logs: logs, store: store };
 }
 
 const store = {};
 const where = { pos: [20500, -10300, -2000] };   // by Whiterun's marker
 let s = server(store, where);
+let map=s.location('abc:Skyrim.esm',[9000,7000,12]);
+yes('destination map moves an interior coordinate to its verified exterior entrance',map.world==='3c:Skyrim.esm'&&map.entrance==='Inn'&&map.pos.join(',')==='10,20,30'&&map.landmarks[0].name==='Riften');
+map=s.location('800:Dragonborn.esm',[-80,10,3]);
+yes('another world keeps its own verified frame and landmarks',map.world==='800:Dragonborn.esm'&&map.name==='Solstheim'&&map.landmarks.length===1&&map.landmarks[0].name==='Harbour');
+map=s.location('def:Skyrim.esm',[10,40,99]);
+yes('disabled exterior entrance does not project an interior onto a world map',map.interior&&map.pos.join(',')==='10,40,99'&&map.landmarks.length===0);
+map=s.location('cab:Skyrim.esm',[12,44,95]);
+yes('a way out is never mistaken for an exterior entrance',map.interior&&map.pos.join(',')==='12,44,95');
+yes('invalid destination coordinates are refused',s.location('3c:Skyrim.esm',[0,NaN,3])===null);
+
 yes('the block says it is ready', s.logs.some(function (l) { return /\[map markers\] ready/.test(l); }));
 yes('the record is the server\'s own: no client reads it',
     s.made.thornswoodMapMarkers && !s.made.thornswoodMapMarkers.isVisibleByOwner && !s.made.thornswoodMapMarkers.isVisibleByNeighbors);
