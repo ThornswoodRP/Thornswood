@@ -247,7 +247,12 @@ class Walked(object):
                     if e.tag == b'REFR':
                         tel = dict(subrecords(src.data(e))).get(b'XTEL')
                         if tel:
-                            self.tels[ours(e.fid)] = (tel, ours(cell) if cell is not None else None)
+                            # The door it leads to is named through this
+                            # file's own masters, so it is put in this
+                            # plugin's numbering like every other id here:
+                            # Dragonborn's 0x02 is not Dawnguard's.
+                            self.tels[ours(e.fid)] = (ours(struct.unpack_from('<I', tel)[0]), tel,
+                                                      ours(cell) if cell is not None else None)
                 elif e.tag == b'NAVM':
                     self.navms.pop(ours(e.fid), None)
                     if not e.flags & DELETED:
@@ -284,13 +289,9 @@ class Walked(object):
         while todo:
             c = todo.pop()
             for fid in self.by_cell.get(c, ()):
-                if fid not in self.refs:
+                if fid not in self.refs or fid not in self.tels:
                     continue
-                src, e, _, _ = self.refs[fid]
-                tel = dict(subrecords(src.data(e))).get(b'XTEL')
-                if not tel:
-                    continue
-                to = self.refs.get(struct.unpack_from('<I', tel)[0])
+                to = self.refs.get(self.tels[fid][0])
                 if to is not None and to[2] not in seen and self.interior(to[2]):
                     seen.add(to[2])
                     todo.append(to[2])
@@ -568,10 +569,10 @@ def ways_in(w, rooms):
     """Every door from outside the rooms into one of them: {door: (room, the six
     floats of where it puts you)}, from the doors' teleports."""
     out = {}
-    for f, (tel, cell) in w.tels.items():
+    for f, (target, tel, cell) in w.tels.items():
         if cell in rooms:
             continue
-        to = w.refs.get(struct.unpack_from('<I', tel)[0])
+        to = w.refs.get(target)
         if to is not None and to[2] in rooms:
             out[f] = (to[2], tel[4:28])
     return out
