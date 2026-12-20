@@ -68,8 +68,11 @@ Thornswood-Content.esp, with everything that stands in them, its enemies at
 that tier. Enter puts you in that tier's copy of the room the door opens
 into, at the spot the door puts people in the original. A party at the door
 picks one tier and each says Ready before Enter takes them in together, or
-one goes in alone. A built dungeon over the same rooms offers its own tiers
-instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+one goes in alone. A built dungeon over the same rooms runs each tier it
+offers on its own too, the lowest in the place's rooms and each higher one in
+that tier's copy, with its enemy points and reward chests moved into the copy,
+so groups at different tiers are in at once (Patrick, 20 December 2026).
+A tier whose run is resting shows locked until it is ready. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
