@@ -73535,7 +73535,8 @@ module.exports = {
   */
   function lookOf(actorId) {
     var rec = read(actorId);
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+    // down: the look prompt offers Open their pack to anybody (#9546).
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down };
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
@@ -74743,14 +74744,14 @@ module.exports = {
       // And whether they have a wound somebody could tend (#1383): the look
       // prompt's Tend their wounds. Both off one read of their injury record
       // (lookOf), not one each (#5283).
-      var scar = '', care = false;
+      var scar = '', care = false, down = false;
       try {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
-        if (look) { scar = look.scar; care = !!look.care; }
-      } catch (eLook) { scar = ''; care = false; }
+        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; }
+      } catch (eLook) { scar = ''; care = false; down = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -74808,6 +74809,8 @@ module.exports = {
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // t: they have a wound to tend, and the prompt offers it (#1383).
         if (them.care) { w[them.id.toString(16)].t = 1; }
+        // dn: they are down, and the prompt offers anybody Open their pack (#9546).
+        if (them.down) { w[them.id.toString(16)].dn = 1; }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }

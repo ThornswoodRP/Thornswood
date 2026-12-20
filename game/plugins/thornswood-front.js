@@ -6314,7 +6314,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6352,7 +6352,7 @@
       keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
       (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
       (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
-      (row.rb ? keyRow('Rob', 'Rob', false) : '') +
+      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : 'Rob', false) : '') +
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
       (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
@@ -6642,14 +6642,19 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    lookingRob = robReach(ref);
+    lookingDown = !!row.dn;
+    lookingRob = robReach(ref, lookingDown);
     drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
   }));
 
   // Whether the last poll found the person under the crosshair robbable (#8599).
   let lookingRob = false;
+  // Whether the near list says that person is down (#9546).
+  let lookingDown = false;
   // The person a Rob press asked for, activated in the next update.
   let robAsked = '';
+  // Whether they were down when it was pressed (#9546).
+  let robAskedDown = false;
   globalThis.__thornswoodRobKeys = true;
 
   /*
@@ -6663,15 +6668,22 @@
     it opens their pack in Skyrim's steal window. A press that comes too late
     opens nothing.
   */
+  /*
+    A PERSON WHO IS DOWN (#9546). Patrick, 20 Dec 2026: "Anyone can open
+    their pack". While the near list marks them down (dn), the same key
+    reads Open their pack, for anybody within the same reach, with no sneak
+    and no rob unlock; the server opens the pack plain, not in the steal
+    window (MpActor::MaySearchDowned).
+  */
   const ROB_REACH = 256;
-  function robReach(ref) {
+  function robReach(ref, downed) {
     const unlocks=globalThis.thornswoodPaidUnlocks;
-    if (unlocks && !unlocks.rob) return false;
+    if (!downed && unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
     try {
-      if (!pc.isSneaking()) { return false; }
+      if (!downed && !pc.isSneaking()) { return false; }
       if (pc.getParentCell() && ref.getParentCell() &&
           pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -6690,13 +6702,16 @@
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     robAsked = lookingAt;
+    robAskedDown = lookingDown;
     return true;
   }
 
   sp.on('update', guard('rob', () => {
     if (!robAsked) { return; }
     const want = robAsked;
+    const wantDown = robAskedDown;
     robAsked = '';
+    robAskedDown = false;
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
     let hex = '';
@@ -6705,7 +6720,7 @@
       const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
       if (serverId) { hex = (serverId >>> 0).toString(16); }
     } catch (e) { hex = ''; }
-    if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    if (hex !== want || !robReach(ref, wantDown)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
       const request = globalThis.__thornswoodRequestRobbery;
       if (typeof request === 'function') {
@@ -6714,7 +6729,7 @@
         // An older engine can still perform the explicit action by activation.
         ref.activate(sp.Game.getPlayer(), false);
       }
-      say('rob on ' + want + ': asked the server');
+      say((wantDown ? 'open the pack of ' : 'rob on ') + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
