@@ -40,6 +40,22 @@ failWrite=true;assert(!api.save(1,1,[['Moderator','movement',null]]).ok);assert(
 failWrite=false;assert(api.save(1,1,[['Moderator','movement',null]]).ok);assert(api.allows(2,'movement','staff'));
 passes.delete(2);assert(!api.allows(2,'movement','staff'));passes.add(2);
 delete facts[2];assert(!api.allows(2,'trade','admin'));assert(!api.siteAllows('2','trade','admin'));
+// Copy is a Main-only authenticated saved transaction. The account must
+// be fresh Council, the target revision exact, and a replay returns the same receipt.
+const beforeCopy=api.view(1).revision;
+const proposal={id:'copy_request_001',byId:'10001',sourceRevision:8,expectedRevision:beforeCopy,
+  expiresAt:Date.now()+60000,overrides:{Moderator:{movement:false}}};
+facts[10001]={roles:['Owner']};
+assert(!api.copyFromDev({...proposal,byId:'10002'}).ok);
+assert(!api.copyFromDev({...proposal,expectedRevision:beforeCopy-1}).ok);
+assert(!api.copyFromDev({...proposal,expiresAt:Date.now()-1}).ok);
+assert(!api.copyFromDev({...proposal,overrides:{Owner:{movement:false}}}).ok);
+failWrite=true;assert(!api.copyFromDev(proposal).ok);failWrite=false;
+const result=api.copyFromDev(proposal);assert(result.ok);assert.equal(result.revision,beforeCopy+1);
+api=boot();assert.deepEqual(JSON.parse(JSON.stringify(api.copyFromDev(proposal))),JSON.parse(JSON.stringify(result)));
+assert(!api.copyFromDev({...proposal,id:'copy_request_002'}).ok);
+config.thornswoodServer='dev';assert(!api.copyFromDev({...proposal,id:'copy_request_003',expectedRevision:result.revision}).ok);
+config.thornswoodServer='main';
 catalog=[];assert(api.siteActive());assert(!api.allows(3,'movement','staff'));
 disk='not json';api=boot();assert(api.siteActive());assert(!api.allows(3,'movement','staff'));assert.equal(api.snapshot().version,0);
 console.log('PASS role permissions: Council-only changes, revision, persistence, role union, grants, revocation, proof, stale membership, failure closed');

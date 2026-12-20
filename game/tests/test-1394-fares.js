@@ -456,6 +456,39 @@ if (C0) {
     yes('a second tick has no journey to repeat',moves(r).length===1);
   }
 
+  // A loaded passenger cabin makes the saved ferry ticket a physical transit.
+  {
+    let trip=null, paid=0;
+    const r=rig({
+      rideJourney:()=>trip,
+      finishRideJourney:()=>{trip=null;return true;},
+      payFare:function(actor,hold,amount,reason,split,to,details){
+        paid+=amount;trip=Object.assign({},details,{at:clock,life:0,desc:'rider'});return {line:''};
+      }
+    });
+    const start=by('maiden:windhelm'),dest=by('maiden:ravenrock');
+    const me=person(r,start,50,0), cabin='29004:Thornswood-Content.esp';
+    const oldGet=r.w.mp.get,oldId=r.w.mp.getIdFromDesc;
+    r.w.mp.get=function(id,k){if(id===0&&k==='onlinePlayers')return [ME];return oldGet(id,k);};
+    r.w.mp.getDescFromId=()=> 'rider';
+    r.w.mp.getIdFromDesc=desc=>desc===cabin?0x5029004:oldId(desc);
+    r.w.mp.lookupEspmRecordById=id=>id===0x5029004?{record:{type:'CELL'}}:null;
+    say(r,'/ride Raven Rock');
+    yes('a durable ticket names its available passenger cabin',paid===40&&trip.cabin===cabin);
+    clock+=1000;r.C.voyageTick();
+    yes('the settled passenger boards before the crossing ends',me.cell===cabin&&trip&&moves(r).length===1);
+    clock+=1000;r.C.voyageTick();
+    yes('the passenger can stay in the cabin across ticks',me.cell===cabin&&moves(r).length===1);
+    me.pos=[800,0,0];r.C.voyageTick();
+    yes('a passenger beyond the cabin bounds returns to its floor',me.cell===cabin&&me.pos[0]===0&&moves(r).length===2);
+    clock+=45*60000;r.C.voyageTick();
+    yes('arrival leaves the cabin and settles exactly one fare',!trip&&me.cell===dest.world&&paid===40&&moves(r).length===3);
+    r.C.voyageTick();
+    yes('the arrival is not replayed',moves(r).length===3);
+    me.cell=cabin;me.pos=[0,0,6];r.C.voyageTick();
+    yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4);
+  }
+
   // Pressing E on a driver who has wandered off his spot.
   {
     const r = rig();

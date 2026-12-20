@@ -48,6 +48,8 @@ const t = standIn.checks();
 const yes = t.yes;
 
 const w = standIn.world({ name: 'carriages', settings: { thornswoodAdmins: [1001] } });
+// The generated content plugin owns these five passenger cabin CELLs.
+for(let i=0;i<5;i++)w.record((0x29000+i).toString(16)+':Thornswood-Content.esp','CELL');
 const GOLD = 0xf;
 const TAMRIEL = '3c:Skyrim.esm';
 

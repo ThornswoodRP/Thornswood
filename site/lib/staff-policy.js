@@ -91,6 +91,19 @@ function receivePolicy(server, payload, now) {
   return true;
 }
 
+function currentPolicy(server, now) {
+  const row = read(server);
+  if (!row.current || !row.policy || now - row.at > POLICY_STALE_MS) return null;
+  return row.policy;
+}
+
+function currentCouncil(server, w, now) {
+  const policy = currentPolicy(server, now);
+  if (!policy || !w.id || !w.play || w.banned || w.lookupFailed ||
+      !Number.isSafeInteger(w.roleCheckedAt) || w.roleCheckedAt <= 0 ||
+      w.roleCheckedAt > now || now - w.roleCheckedAt > ROLE_STALE_MS) return false;
+  return Array.isArray(w.roles) && policy.roles.some((role) => role.council && w.roles.includes(role.name));
+}
 function allowed(server, w, permission, now, legacy = 'staff') {
   const row = read(server);
   if (!row.installed) return !w.banned && (w.admin || legacy === 'staff' && w.dev);
@@ -122,4 +135,4 @@ function liveActions(server, w, now) {
   return Object.keys(LIVE_PERMISSION).filter((act) => actionAllowed(server,w,act,now));
 }
 
-module.exports = { allowed, actionAllowed, cleanPolicy, LIVE_PERMISSION, liveActions, privileges, receivePolicy };
+module.exports = { allowed, actionAllowed, cleanPolicy, currentPolicy, currentCouncil, LIVE_PERMISSION, liveActions, privileges, receivePolicy };
