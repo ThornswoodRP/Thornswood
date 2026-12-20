@@ -3224,7 +3224,8 @@ async function handle(req, res) {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
-        at: Number(row.at) || Date.now()
+        at: Number(row.at) || Date.now(),
+        preview: typeof row.preview === "string" && row.preview.length <= 10000 ? row.preview : ""
       };
       n++;
     }
@@ -3236,6 +3237,11 @@ async function handle(req, res) {
       for (const pid of Object.keys(b)) merged[pid] = b[pid];
     }
     store.who = Object.assign(merged, book);
+    // Render data is returned only by the account-authenticated roster.
+    for (const pid of Object.keys(store.who)) {
+      const { preview, ...publicRow } = store.who[pid];
+      store.who[pid] = publicRow;
+    }
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });

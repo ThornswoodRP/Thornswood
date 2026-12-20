@@ -491,6 +491,8 @@ namespace Thornswood
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }
                 if (isBarred) sb.Append(",\"banned\":true");
+                if (!isGone && !isDead && !isBarred && who != null && who.Preview.Length > 0)
+                    sb.Append(",\"preview\":\"").Append(Json(who.Preview)).Append('"');
                 sb.Append("}");
             }
             sb.Append("]}");
