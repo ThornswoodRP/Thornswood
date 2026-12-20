@@ -18271,33 +18271,33 @@ log('gamemode loaded:',
   var SPELLS = {
     destruction: {
       novice: ['Flames', 'Frostbite', 'Sparks'],
-      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-      master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
+      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],
+      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms', 'Arctic Frost', 'Firebloom', 'Frostbloom', 'Shockbloom', 'Thundering Grasp', 'Wildfire'],
+      master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-      master: ['Guardian Circle', 'Bane of the Undead']
+      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Viperbolt', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Enervate', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
-      novice: ['Candlelight', 'Oakflesh'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-      master: ['Dragonhide', 'Mass Paralysis']
+      novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
+      master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
-      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Conjure Clannfear', 'Entropic Life', 'Conjure Daedroth', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
-      novice: ['Courage', 'Clairvoyance', 'Fury'],
-      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-      expert: ['Pacify', 'Rout', 'Call to Arms'],
-      master: ['Harmony', 'Hysteria', 'Mayhem']
+      novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
+      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -34121,7 +34121,8 @@ module.exports = {
     THE PICK IS A CLIENT'S REPORT, /tspicked with the door's id, so it is
     checked here before it counts (picked, below): a property door that is
     not a way out or a cell, held and locked, the reporter with no way through
-    it, standing at it or already inside, and carrying a lockpick. So a
+    it, standing at it or already inside, and carrying a lockpick or knowing a
+    spell that opens a lock (LOCK_SPELLS). So a
     changed client can at most report a pick it could have made, and the
     limits below hold even that down. They are staff data,
     game/data/property-word.json; anything missing or wrong there is
@@ -34136,7 +34137,7 @@ module.exports = {
     pick: { on: true, delayMinutes: 20, describe: true, samePickerMinutes: 360 },
     deed: { on: true, delayMinutes: 10, describe: true },
     bundle: true, perHolderPerDay: 6, maxPending: 20, keepDays: 14,
-    reach: 400, needLockpick: true, everySeconds: 30
+    reach: 400, needLockOpener: true, everySeconds: 30
   };
   var LOCKPICK_DESC = 'a:Skyrim.esm';
 
@@ -34204,7 +34205,7 @@ module.exports = {
         if (k === 'pick') { num(s, 'samePickerMinutes', out[k], 0, k + '.'); }
       });
       flag(doc, 'bundle', out, '');
-      flag(doc, 'needLockpick', out, '');
+      flag(doc, 'needLockOpener', out, '');
       num(doc, 'perHolderPerDay', out, 0, '');
       num(doc, 'maxPending', out, 1, '');
       num(doc, 'keepDays', out, 1, '');
@@ -34296,6 +34297,29 @@ module.exports = {
     return 'new';
   }
 
+  /*
+    THE SPELLS THAT OPEN A LOCK. Odin's four, which are in the college book
+    because Patrick put them there (his page, 20 December 2026: "the lock
+    openers go in and the server counts a spell as a pick so the holder gets
+    word"). A door one of them opens comes here as a pick, the same report
+    the front plugin sends for a lockpick, and knowing one of them is the
+    way through that carrying a lockpick is.
+  */
+  var LOCK_SPELLS = ['Latch Crack', 'Ondusi\'s Opening', 'Ondusi\'s Unhinging', 'Ekash\'s Locksplitter'];
+
+  /* The first lock-opening spell this person knows in the book, or ''. */
+  function lockSpellKnown(actorId) {
+    var C = g.__thornswoodCharacter;
+    var P = g.__thornswoodProgression;
+    if (!C || !C.stateOf || !P || !P.knowsSpell) { return ''; }
+    var s = C.stateOf(actorId);
+    if (!s) { return ''; }
+    for (var i = 0; i < LOCK_SPELLS.length; i++) {
+      if (P.knowsSpell(s, LOCK_SPELLS[i])) { return LOCK_SPELLS[i]; }
+    }
+    return '';
+  }
+
   /* A lockpick in the server's copy of the pack. A pick that opens a lock is not spent. */
   function holdsLockpick(actorId) {
     var baseId = idOf(LOCKPICK_DESC);
@@ -34362,7 +34386,9 @@ module.exports = {
     if (!held.locked) { return no(nameOf(building) + ' is not locked'); }
     if (mayPass(actorId, profileId, building)) { return no('they may go through ' + nameOf(building) + '\'s doors anyway'); }
     if (!atPickedDoor(actorId, id, building, R.reach)) { return no('they are not at that door or inside ' + nameOf(building)); }
-    if (R.needLockpick && !holdsLockpick(actorId)) { return no('they carry no lockpick'); }
+    if (R.needLockOpener && !holdsLockpick(actorId) && !lockSpellKnown(actorId)) {
+      return no('they carry no lockpick and know no spell that opens a lock');
+    }
     var r = recordWord('pick', building, held.by, actorId, profileId, now);
     plog('word:', who, '(profile ' + profileId + ') picked the lock of', nameOf(building), 'held by',
          held.name, '(profile ' + held.by + '):', WORD_SAID[r] || r);

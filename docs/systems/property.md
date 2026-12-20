@@ -705,14 +705,16 @@ reported. The server counts a report only when all of these hold:
 - you have no key, master key or deed
 - you are within `reach` of the door in its cell, or already inside
   the building
-- you carry a lockpick in the server's copy of your pack
+- you carry a lockpick in the server's copy of your pack, or you know
+  one of the spells that open a lock (Latch Crack, Ondusi's Opening,
+  Ondusi's Unhinging, Ekash's Locksplitter)
 
 Every report is logged as `[property] word:`, with who reported it, so
 staff and the court can see it. `claim()` records a deed's word for the
 old holder. The limits are `game/data/property-word.json`: per kind
 `on`, `delayMinutes`, `describe`, and for picks `samePickerMinutes`, plus
 `bundle`, `perHolderPerDay` (0 means no limit), `maxPending`, `keepDays`,
-`reach`, `needLockpick` and `everySeconds`. Anything missing or wrong
+`reach`, `needLockOpener` and `everySeconds`. Anything missing or wrong
 there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the

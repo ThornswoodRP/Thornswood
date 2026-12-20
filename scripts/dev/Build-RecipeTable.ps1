@@ -1299,7 +1299,7 @@ $RUNGS_MUST_BE_STANDABLE = $true
 # the build, because a rung nobody can gather for is a rank that opens nothing.
 $HALVES_WITH_AN_UNSTANDABLE_RUNG = [ordered]@{
     'Cook/Confectioner' = 'every one of its 28 rows wants a Sack of Flour and a pat of Butter, counted over the whole half on 21 September, and flour is made from Wheat, which harvests.json ranks advanced for a gatherer and for a farmer alike. So the cheapest thing a Confectioner can bake is advanced work to gather for and the novice rung cannot be stood on whatever rule ranks the half: by input cost all 28 land 20 advanced and 8 expert and none novice (28 September), and filling the empty novice rung (HOLE_FILL_MOVES_ONE_RUNG) only relabels eight of the advanced ones. This appeared the day the hop was followed and it was always true; before it, flour had no producer at all and every row read as costing nothing. It closes when somebody decides where a Confectioner''s flour comes from. The two vanilla perks every row carried come off in Thornswood-Last.esp since #4826, so the rows are open to whoever the server allows.'
-    'Enchanter/Bladebinder' = 'all of its 161 rows but the Aetherial Staff want a Heart Stone, which is master mining (the miner page, issues #1380 and #1586, RANK_BY_ORE in Build-OreTable.ps1), so by input cost all 160 land on master. Patrick, 4 October (#1622): each college book staff at its spell''s rank, named in RECIPE_RANK. So the thirteen the Bladebinder page keeps sit novice 3, advanced 6 and expert 4, and the other 148, all cut, stay on master. The novice, advanced and expert rungs hold only staves whose stone nobody below master can dig, so a Bladebinder below master buys heart stones from a master miner. That is the decision, not a hole: the recipe says what the spell gate already says, because a staff is not made until its spell is on you and a Bladebinder unlocks a spell on K only at a rank at least the spell''s.'
+    'Enchanter/Bladebinder' = 'all of its 161 rows but the Aetherial Staff want a Heart Stone, which is master mining (the miner page, issues #1380 and #1586, RANK_BY_ORE in Build-OreTable.ps1), so by input cost all 160 land on master. Patrick, 4 October (#1622): each college book staff at its spell''s rank, named in RECIPE_RANK. So the staves the Bladebinder page keeps (every staff whose spell is in the book: thirteen until Odin''s spells went into it on 20 December 2026, eighty-two since) sit at their spells'' ranks, and the cut ones stay on master. The novice, advanced and expert rungs hold only staves whose stone nobody below master can dig, so a Bladebinder below master buys heart stones from a master miner. That is the decision, not a hole: the recipe says what the spell gate already says, because a staff is not made until its spell is on you and a Bladebinder unlocks a spell on K only at a rank at least the spell''s.'
 }
 
 # WHERE THE GOLD VALUE SITS IN EACH KIND OF RECORD. The first five were proved
@@ -2027,9 +2027,11 @@ foreach ($nameEntry in $RECIPE_NAMES.owner.PSObject.Properties) {
 # cost puts every staff on master. A staff is not made until its spell is
 # on you, and a Bladebinder unlocks a spell only at a rank at least the
 # spell's (the Bladebinder page, Staff spells), so the recipe says what the
-# spell gate already says. These are the thirteen the Bladebinder page
-# keeps; the other 147 and the Aetherial Staff are cut and stay where input
-# cost puts them. The rank is the spell's in the college book, the mage
+# spell gate already says. These are the staves the Bladebinder page keeps,
+# every staff whose spell is in the book (Write-CutItems.js reads it by the
+# spell's record): thirteen until Odin's spells went into the book (Patrick's
+# page, 20 December 2026), eighty-two since. The cut ones and the Aetherial Staff
+# stay where input cost puts them. The rank is the spell's in the college book, the mage
 # school pages and STAFF_SPELLS, and game\tests\test-1622-recipe-generator.js
 # holds each line to it. A Bladebinder below master buys the stones from a
 # master miner, which HALVES_WITH_AN_UNSTANDABLE_RUNG says for this half.

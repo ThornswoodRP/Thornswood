@@ -94,8 +94,16 @@ problem and the court's, the same as any other hall.
 ## What you cannot do
 
 You cannot cast a spell that is not in the five schools on the mage
-page. A mod that adds a spell, Apocalypse among them, is not in the
-book. It is not a college spell and it is not granted.
+page. A mod's spell is in the book only when Patrick has put it there.
+Odin's own spells are, at the rank of their tome's level (his page,
+20 December 2026), except Mark and Recall, Leaguestep, Buried Storage,
+Create Object, Command Rune and the five that take a mind (Command,
+Subjugate, Dominate, Captivate and Propaganda). Any other mod's spell is
+not a college spell and it is not granted. A held door opened with one of
+Odin's four lock spells (Latch Crack, Ondusi's Opening, Ondusi's
+Unhinging, Ekash's Locksplitter) counts as a pick, and its holder gets
+word the way they do for a lockpick (the property page, Word to the
+holder).
 
 You cannot learn a third school before master.
 

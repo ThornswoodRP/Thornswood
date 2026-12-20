@@ -9332,7 +9332,8 @@
     THE PICK IS A CLIENT'S REPORT, /tspicked with the door's id, so it is
     checked here before it counts (picked, below): a property door that is
     not a way out or a cell, held and locked, the reporter with no way through
-    it, standing at it or already inside, and carrying a lockpick. So a
+    it, standing at it or already inside, and carrying a lockpick or knowing a
+    spell that opens a lock (LOCK_SPELLS). So a
     changed client can at most report a pick it could have made, and the
     limits below hold even that down. They are staff data,
     game/data/property-word.json; anything missing or wrong there is
@@ -9347,7 +9348,7 @@
     pick: { on: true, delayMinutes: 20, describe: true, samePickerMinutes: 360 },
     deed: { on: true, delayMinutes: 10, describe: true },
     bundle: true, perHolderPerDay: 6, maxPending: 20, keepDays: 14,
-    reach: 400, needLockpick: true, everySeconds: 30
+    reach: 400, needLockOpener: true, everySeconds: 30
   };
   var LOCKPICK_DESC = 'a:Skyrim.esm';
 
@@ -9415,7 +9416,7 @@
         if (k === 'pick') { num(s, 'samePickerMinutes', out[k], 0, k + '.'); }
       });
       flag(doc, 'bundle', out, '');
-      flag(doc, 'needLockpick', out, '');
+      flag(doc, 'needLockOpener', out, '');
       num(doc, 'perHolderPerDay', out, 0, '');
       num(doc, 'maxPending', out, 1, '');
       num(doc, 'keepDays', out, 1, '');
@@ -9507,6 +9508,29 @@
     return 'new';
   }
 
+  /*
+    THE SPELLS THAT OPEN A LOCK. Odin's four, which are in the college book
+    because Patrick put them there (his page, 20 December 2026: "the lock
+    openers go in and the server counts a spell as a pick so the holder gets
+    word"). A door one of them opens comes here as a pick, the same report
+    the front plugin sends for a lockpick, and knowing one of them is the
+    way through that carrying a lockpick is.
+  */
+  var LOCK_SPELLS = ['Latch Crack', 'Ondusi\'s Opening', 'Ondusi\'s Unhinging', 'Ekash\'s Locksplitter'];
+
+  /* The first lock-opening spell this person knows in the book, or ''. */
+  function lockSpellKnown(actorId) {
+    var C = g.__thornswoodCharacter;
+    var P = g.__thornswoodProgression;
+    if (!C || !C.stateOf || !P || !P.knowsSpell) { return ''; }
+    var s = C.stateOf(actorId);
+    if (!s) { return ''; }
+    for (var i = 0; i < LOCK_SPELLS.length; i++) {
+      if (P.knowsSpell(s, LOCK_SPELLS[i])) { return LOCK_SPELLS[i]; }
+    }
+    return '';
+  }
+
   /* A lockpick in the server's copy of the pack. A pick that opens a lock is not spent. */
   function holdsLockpick(actorId) {
     var baseId = idOf(LOCKPICK_DESC);
@@ -9573,7 +9597,9 @@
     if (!held.locked) { return no(nameOf(building) + ' is not locked'); }
     if (mayPass(actorId, profileId, building)) { return no('they may go through ' + nameOf(building) + '\'s doors anyway'); }
     if (!atPickedDoor(actorId, id, building, R.reach)) { return no('they are not at that door or inside ' + nameOf(building)); }
-    if (R.needLockpick && !holdsLockpick(actorId)) { return no('they carry no lockpick'); }
+    if (R.needLockOpener && !holdsLockpick(actorId) && !lockSpellKnown(actorId)) {
+      return no('they carry no lockpick and know no spell that opens a lock');
+    }
     var r = recordWord('pick', building, held.by, actorId, profileId, now);
     plog('word:', who, '(profile ' + profileId + ') picked the lock of', nameOf(building), 'held by',
          held.name, '(profile ' + held.by + '):', WORD_SAID[r] || r);

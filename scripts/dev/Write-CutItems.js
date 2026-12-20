@@ -64,28 +64,36 @@ function clean(s) {
     .trim();
 }
 
-const BOOK_SPELLS = [
-  'Flames', 'Frostbite', 'Sparks', 'Firebolt', 'Ice Spike', 'Lightning Bolt',
-  'Ice Storm', 'Soul Trap', 'Turn Greater Undead', 'Icy Spear', 'Incinerate',
-  'Thunderbolt', 'Turn Undead'
-];
-const bookFlat = {};
-BOOK_SPELLS.forEach(function (name) {
-  bookFlat[name.toLowerCase().replace(/[^a-z0-9]/g, '')] = name;
-});
+// The College's book, by the spell record each name is (SPELL_IDS, which
+// scripts/dev/Build-SpellTable.ps1 writes earlier in the chain). A staff stays
+// when the spell its recipe asks the maker to know is one of these. Until the
+// Odin spells went into the book (Patrick's page, 20 December 2026) this was a
+// hand list of thirteen names held to the spell's editor id, so a staff whose
+// spell Odin gave an editor id of its own (Staff of Fireballs asks for
+// ODN_Des_Fire3_Spell_Fireball, which is Skyrim's Fireball) was cut as off the
+// book while its spell was in it.
+const bookByDesc = {};
+(function () {
+  const ids = require(path.join(ROOT, 'scripts', 'dev', 'GamemodeTables.js')).read('SPELL_IDS');
+  Object.keys(ids).forEach(function (name) { bookByDesc[ids[name]] = name; });
+})();
 
-function spellEditor(row) {
+function spellNeed(row) {
   const needs = row.needs || [];
   for (let i = 0; i < needs.length; i++) {
-    if (needs[i].ofType === 'SPEL') { return clean(needs[i].of); }
+    if (needs[i].ofType === 'SPEL') { return needs[i]; }
   }
-  return '';
+  return null;
 }
 
-function inBook(editorId) {
-  if (!editorId) { return ''; }
-  const key = editorId.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return bookFlat[key] || '';
+function spellEditor(row) {
+  const need = spellNeed(row);
+  return need ? clean(need.of) : '';
+}
+
+function inBook(row) {
+  const need = spellNeed(row);
+  return need && need.ofDesc ? (bookByDesc[need.ofDesc] || '') : '';
 }
 
 const ARMOR_KEEP = new Set([
@@ -322,7 +330,7 @@ owned.forEach(function (row) {
   }
   if (row.half === 'Bladebinder') {
     const spell = spellEditor(row);
-    const book = inBook(spell);
+    const book = inBook(row);
     if (book) {
       record(row, 'keep', 'Staff whose spell is in the college book: ' + book + '.');
     } else {
@@ -629,7 +637,7 @@ if (ALREADY_CUT) {
     }
     if (row.half === 'Bladebinder') {
       const spell = spellEditor(row);
-      if (!inBook(spell)) {
+      if (!inBook(row)) {
         return ['cut', 'Staff whose spell is not in the college book' + (spell ? ' (' + spell + ')' : '') + '. Not found and not made.'];
       }
     }

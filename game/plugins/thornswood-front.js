@@ -3838,7 +3838,9 @@
       told, so its holder can be sent word. The lock script publishes the
       doors the server shut to this person and takes a door off that list
       before it opens one itself, so a door still on it that is open now was
-      opened by Skyrim's lockpicking. The server checks it all again.
+      opened by Skyrim's lockpicking or by a spell that opens a lock (Odin's
+      four, in the book since 20 December 2026). The server checks it all
+      again.
     */
     if (type === 29 && id) {
       let shutHere = null;

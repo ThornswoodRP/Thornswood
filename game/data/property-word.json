@@ -16,6 +16,6 @@
  "maxPending": 20,
  "keepDays": 14,
  "reach": 400,
- "needLockpick": true,
+ "needLockOpener": true,
  "everySeconds": 30
 }

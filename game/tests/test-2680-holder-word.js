@@ -15,7 +15,10 @@
        nobody, and waiting for a holder who is away.
     X  every report that must not count: no door, a way out, an unlocked or
        unheld building, somebody with a key, the holder, too far away, no
-       lockpick, and a cell door.
+       lockpick and no spell that opens a lock, and a cell door.
+    O  a spell that opens a lock (Odin's four, in the book on Patrick's page
+       answer of 20 December 2026): somebody who knows one and carries no
+       lockpick counts, and a spell that opens no lock does not.
     L  the limits: the same picker, a second picker added to a word not yet
        gone out, a day's cap, a full queue, and turning picks off.
     D  a deed presented at the door: word for the old holder, never held
@@ -123,7 +126,10 @@ const EVE = { a: 0xff000404, pid: 404, name: 'Eve', race: 'NordRace', female: tr
 const DAN = { a: 0xff000505, pid: 505, name: 'Dan', race: 'OrcRaceVampire', female: false };
 const FIN = { a: 0xff000606, pid: 606, name: 'Fin', race: 'KhajiitRace', female: false };
 const GUS = { a: 0xff000707, pid: 707, name: 'Gus', race: 'DremoraRace', female: false };
-const PEOPLE = [HULDA, BOB, CAROL, EVE, DAN, FIN, GUS];
+const HAL = { a: 0xff000808, pid: 808, name: 'Hal', race: 'BretonRace', female: false };
+const PEOPLE = [HULDA, BOB, CAROL, EVE, DAN, FIN, GUS, HAL];
+// The spells each person knows, as the character's book holds them.
+const KNOWN = {};
 
 const refs = {};
 function resetWorld() {
@@ -209,8 +215,15 @@ function boot() {
       return '';
     },
     __thornswoodCharacter: {
-      stateOf: function () { return { v: 1, prof: 'farmer' }; },
+      stateOf: function (a) { return { v: 1, prof: 'farmer', spells: { known: (KNOWN[a] || []).slice() } }; },
       writeState: function () { }
+    },
+    // The progression block's own answer, the same lines (checked in O0).
+    __thornswoodProgression: {
+      knowsSpell: function (state, name) {
+        var known = (state && state.spells && state.spells.known) || [];
+        return known.indexOf(name) !== -1;
+      }
     },
     __thornswoodFarming: { groundOf: function () { return null; } },
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; }
@@ -443,6 +456,51 @@ yes('D11 the rough times read the way people say them',
     W.wordWhen(70 * MIN) === 'about an hour ago' && W.wordWhen(5 * HOUR) === 'about 5 hours ago' &&
     W.wordWhen(30 * HOUR) === 'yesterday' && W.wordWhen(4 * DAY) === '4 days ago');
 
+// ================================================ O. a spell opens a lock
+const LOCK_SPELL_NAMES = ['Latch Crack', 'Ondusi\'s Opening', 'Ondusi\'s Unhinging', 'Ekash\'s Locksplitter'];
+const lockList = /var LOCK_SPELLS = \[([^\]]*)\];/.exec(propBlock);
+yes('O0 the property block names the four spells that open a lock, and the progression block answers knowsSpell from the book',
+    !!lockList && lockList[1] === LOCK_SPELL_NAMES.map(function (n) { return "'" + n.replace(/'/g, "\\'") + "'"; }).join(', ') &&
+    /function knowsSpell\(state, name\) \{\s*var s = state \|\| fresh\(\);\s*var known = \(s\.spells && s\.spells\.known\) \|\| \[\];\s*return known\.indexOf\(name\) !== -1;/.test(gm) &&
+    /knowsSpell: knowsSpell/.test(gm));
+const bookText = (/var SPELLS = \{[\s\S]*?\n  \};/.exec(gm) || [''])[0];
+yes('O1 and all four are in the college book', LOCK_SPELL_NAMES.every(function (n) {
+  return bookText.indexOf("'" + n.replace(/'/g, "\\'") + "'") !== -1;
+}));
+open(BOB, SHOP_DOOR); word(BOB, '/lock', [hex(SHOP_DOOR)]);
+yes('O2 Bob locks his shop', held(SHOP).locked === true);
+at(HAL, STREET, [300, 20, 0]);
+KNOWN[HAL.a] = ['Flames', 'Healing'];
+told = [];
+const beforeO = JSON.stringify(book());
+r = pick(HAL, hex(SHOP_DOOR));
+yes('O3 Hal, with no lockpick and only spells that open no lock, does not count: "' + r + '"',
+    /no lockpick and know no spell that opens a lock/.test(r) && JSON.stringify(book()) === beforeO);
+LOCK_SPELL_NAMES.forEach(function (name, i) {
+  KNOWN[HAL.a] = ['Flames', name];
+  const was = book().length;
+  r = pick(HAL, hex(SHOP_DOOR));
+  const hw = book().filter(function (x) { return x.kind === 'pick' && x.holder === BOB.pid && !x.sent; })[0];
+  // The first counts as new word; the rest are the same picker inside the
+  // window, an answer only a report that passed the lock check gets.
+  yes('O' + (4 + i) + ' knowing ' + name + ' and carrying no lockpick, the pick counts: "' + r + '"',
+      (i === 0 ? (r === 'new' && book().length === was + 1) : r === 'same') &&
+      !!hw && hw.building === SHOP && JSON.stringify(hw.by) === JSON.stringify([HAL.pid]));
+});
+yes('O8 and the log names him for staff and the court',
+    logged.some(function (l) { return /word: Hal \(profile 808\) picked the lock of The Shop held by Bob/.test(l); }));
+KNOWN[HAL.a] = [];
+// Bob is handed it when it is due. Eve is away for it, so her word from the
+// deed still waits for the register checks below.
+online = online.filter(function (a) { return a !== EVE.a; });
+clock.t += 21 * MIN;
+told = [];
+tick();
+const bobLine = toldTo(BOB).length ? toldTo(BOB)[0].line : '';
+yes('O9 Bob hears of it like any pick, nobody named: "' + bobLine + '"',
+    /working the lock on the door of The Shop/.test(bobLine) && bobLine.indexOf('Hal') === -1);
+online.push(EVE.a);
+
 // ========================================================= S. the register
 // One word waiting for somebody away, and rows that are not words.
 online = online.filter(function (a) { return a !== EVE.a; });
@@ -483,11 +541,11 @@ yes('U1 the rules are the real game/data/property-word.json',
     R0.pick.delayMinutes === file.pick.delayMinutes && R0.deed.delayMinutes === file.deed.delayMinutes &&
     R0.perHolderPerDay === file.perHolderPerDay && R0.maxPending === file.maxPending &&
     R0.keepDays === file.keepDays && R0.reach === file.reach && R0.everySeconds === file.everySeconds &&
-    R0.pick.samePickerMinutes === file.pick.samePickerMinutes && R0.needLockpick === file.needLockpick);
+    R0.pick.samePickerMinutes === file.pick.samePickerMinutes && R0.needLockOpener === file.needLockOpener);
 yes('U2 and the file says the same as the defaults the block falls back on',
     JSON.stringify(W.WORD_DEFAULTS.pick) === JSON.stringify(file.pick) &&
     JSON.stringify(W.WORD_DEFAULTS.deed) === JSON.stringify(file.deed) &&
-    ['bundle', 'perHolderPerDay', 'maxPending', 'keepDays', 'reach', 'needLockpick', 'everySeconds']
+    ['bundle', 'perHolderPerDay', 'maxPending', 'keepDays', 'reach', 'needLockOpener', 'everySeconds']
       .every(function (k) { return W.WORD_DEFAULTS[k] === file[k]; }));
 dir = newDir('bad', JSON.stringify({ pick: { delayMinutes: -1, on: 'yes' }, deed: 5, reach: 'far', keepDays: 3 }));
 box = boot();
