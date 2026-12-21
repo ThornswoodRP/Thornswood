@@ -225,7 +225,7 @@ for (const c of CASES) {
   S.load();
   S.run(SETTLE_TICKS);
   const pack = S.mp.get(ME, 'inventory').entries;
-  const provisions = ['65c98:Skyrim.esm', '13f598:WindhelmSSE.esp'];
+  const provisions = ['65c98:Skyrim.esm', '18042:Thornswood-Content.esp'];
   yes('the new character gets two bread and two clean water, once even across a reload',
       provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
         .reduce((total, entry) => total + entry.count, 0) === 2));

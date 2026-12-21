@@ -169,8 +169,7 @@ function server(t0) {
     say: function (id, text) { S.said.push({ id: id, text: String(text) }); },
     notify: function () { },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   for (const n of NUMS) { ctx[n] = K[n]; }
   ctx.globalThis = ctx;

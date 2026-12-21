@@ -96,6 +96,7 @@ function engine(files) {
     getIdFromDesc(d) { if (!ids.has(d)) { ids.set(d, nextDesc); descs.set(nextDesc, d); nextDesc++; } return ids.get(d); },
     getDescFromId(id) { if (descs.has(id)) return descs.get(id); return (id >>> 0).toString(16) + ':Runtime'; },
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     get(id, key) { if (!props.has(id)) throw new Error('Form ' + id.toString(16) + ' not found'); return props.get(id)[key]; },
     set(id, key, value) { if (!props.has(id)) throw new Error('Form ' + id.toString(16) + ' not found'); props.get(id)[key] = value; },
     place(baseId) { const id = nextRef++; props.set(id, { baseDesc: descs.get(baseId) }); e.placed.push(id); return id; },
