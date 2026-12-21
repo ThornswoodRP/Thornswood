@@ -112,6 +112,9 @@ function fixture() {
     isOnMount: () => native(() => st.mounted),
     isSwimming: () => native(() => st.swimming),
     isSneaking: () => native(() => st.sneaking),
+    // The graph's Speed, which the plugin reads while a wheel emote plays to
+    // end it when its person walks off (#9502). Standing still here.
+    getAnimationVariableFloat: (name) => native(() => (name === 'Speed' ? (st.speed || 0) : 0)),
     sheatheWeapon: () => { st.drawn = false; },
     getParentCell: () => null,
     getItemCount: () => 1
@@ -244,6 +247,16 @@ yes("B0 the plugin names its talking idle", !!TALK);
   yes('B9 after an emote, still standing in it: nothing', f.count(TALK) === 0);
   f.game(STOP); f.frames(2);
   yes('B9 stood up out of it: the idle plays', f.count(TALK) === 1);
+
+  const w = fixture();
+  w.wheel('Wave');
+  w.speak(true); w.frames(2);
+  const stopsBefore = w.count(STOP);
+  w.st.speed = 200; w.frames(3);
+  yes('B9 walking off the emote while speaking: the emote\'s one Stop and no talking idle over the walk',
+      w.count(STOP) === stopsBefore + 1 && w.count(TALK) === 0);
+  w.st.speed = 0; w.frames(2);
+  yes('B9 standing still again: the idle plays', w.count(TALK) === 1);
 
   const g = fixture();
   g.game('IdleChairExitStart'); g.speak(true); g.frames(2);

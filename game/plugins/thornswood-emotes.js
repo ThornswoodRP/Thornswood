@@ -859,6 +859,9 @@ function talkBlockedBy(pc) {
   if (queued.length || inFlight || consumeUntil) { return 'an emote'; }
   if (talkHeldBy) { return talkHeldBy; }
   if (talkMoving) { return 'walking'; }
+  // The graph's own Speed too, the same moving that ends a wheel emote
+  // (#9502), so a stick or an autorun counts before any move event is seen.
+  if (talkAsks(pc, (a) => a.getAnimationVariableFloat('Speed') > 1)) { return 'walking'; }
   let down = false, held = null;
   try { down = sp.storage.thornswoodDown === true; } catch (e) { down = false; }
   if (down) { return 'down'; }
