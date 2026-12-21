@@ -25,8 +25,12 @@
          - a read only hard link held open by another process so the rename
            is refused even with the mark cleared: the mark is back on, on
            the other name, and SwapNameIn takes next away;
-         - a lock let go after 150 ms is waited out; one never let go is
-           refused within about a second and path is whole;
+         - a lock let go 150 ms after the rename's first refusal is waited
+           out; one never let go is refused within about a second and path
+           is whole. The 150 ms run from that refusal, not from when the
+           lock is taken: on a busy runner the driver's own start can take
+           longer than 150 ms, and the rename would then meet no lock at all
+           (#9144);
          - DeleteName takes a read only link's name off and the other name
            keeps its bytes and its mark;
          - SwapCopyIn over a stale read only copy from a stopped run: done,
@@ -107,7 +111,12 @@ namespace Thornswood
 {
     static class Swallow { public static void Note(string where, Exception ex) { Console.WriteLine("NOTE " + where + ": " + ex.Message); } }
     // Stands in for launcher\app\Swallow.cs's log: what MoveOver writes about a lock (#8512).
-    static class LauncherLog { public static void Line(string text) { Console.WriteLine("LOG " + text); } }
+    // Refused is set once a rename's first refusal is written, so a lock can be timed from it (#9144).
+    static class LauncherLog
+    {
+        public static readonly ManualResetEvent Refused = new ManualResetEvent(false);
+        public static void Line(string text) { Console.WriteLine("LOG " + text); if (text.Contains(" was refused (")) Refused.Set(); }
+    }
 
     static partial class OwnGame
     {
@@ -119,13 +128,15 @@ __BLOCK__
         static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
 
         // Holds path open without letting anyone delete or rename over it,
-        // the way a scan does, for ms milliseconds (-1: until the process ends).
+        // the way a scan does, until the rename's first refusal is logged and
+        // ms milliseconds after it (-1: until the process ends) (#9144).
         static void Lock(string path, int ms, ManualResetEvent held)
         {
             var t = new Thread(delegate () {
                 using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     held.Set();
+                    if (ms >= 0) LauncherLog.Refused.WaitOne();
                     Thread.Sleep(ms < 0 ? Timeout.Infinite : ms);
                 }
             });
@@ -220,7 +231,7 @@ __BLOCK__
     # Locks.
     $l = Join-Path $work 'locked.ini'; Put $l 'old'; Put $n 'new'
     $code = Run @('lockedswap', $l, $n, '150')
-    Yes ('a lock let go after 150 ms is waited out, and the file replaced ({0})' -f ($script:out -split "`n" | Select-Object -Last 1)) ($code -eq 0 -and (Text $l) -eq 'new')
+    Yes ('a lock let go 150 ms after the first refusal is waited out, and the file replaced ({0})' -f ($script:out -split "`n" | Select-Object -Last 1)) ($code -eq 0 -and (Text $l) -eq 'new')
     # #8512: the holder is named from Restart Manager, here the driver itself.
     $pid1 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
     $said = @($script:out -split "`n" | Where-Object { $_ -like 'LOG *' })
