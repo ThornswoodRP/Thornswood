@@ -112,9 +112,11 @@
 
   var data = null, dataError = '';
   try {
-    // Carried inside gamemode.js (the server has no game/data beside it, #2873).
-    if (typeof STAFF_DATA === 'undefined' || !STAFF_DATA['world-events.json']) throw new Error('world-events.json is not in the staff data');
-    data = worldEventsTable(JSON.parse(JSON.stringify(STAFF_DATA['world-events.json'])));
+    // Carried inside gamemode.js (the server has no game/data beside it, #2873);
+    // the copy beside the gamemode is what a harness or a checkout reads.
+    data = worldEventsTable(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['world-events.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['world-events.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world-events.json'), 'utf8').replace(/^\uFEFF/, '')));
   } catch (e) { dataError = String((e && e.message) || e); data = null; wlog('the events file would not read, so no event is kept:', dataError); }
 
   function slotKey(ev, gr, slot) { return ev + '/' + gr + '#' + slot; }
