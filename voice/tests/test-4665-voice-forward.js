@@ -164,7 +164,7 @@ async function join(svc, profileId, name, voice) {
       if (typeof ev.data !== 'string') { c.got.push(Buffer.from(ev.data)); c.lastAt = Date.now(); return; }
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); done(c); }
       if (m.t === 'peers') { c.roster = m; }
       if (m.t === 'pos' || m.t === 'moved') {
         const ownRow = m.who && m.who[c.profileId];
@@ -173,7 +173,7 @@ async function join(svc, profileId, name, voice) {
     };
     ws.onclose = () => { c.closed = true; };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 const send = (c, m) => c.ws.send(JSON.stringify(m));

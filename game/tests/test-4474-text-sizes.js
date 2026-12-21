@@ -242,7 +242,10 @@ async function main() {
   const stripWords = strip ? strip.words.map((w) => w.text).join(' | ') : '';
   yes('D the party strip says "same room" beside the distance for somebody in your room (' + stripWords + ')',
       /10 m, same room/.test(stripWords));
-  yes('D and not for somebody somewhere else', /1(\.0)? km/.test(stripWords) && !/km, same room/.test(stripWords));
+  // Bjorn stands in another place (#9542): his coordinates are not comparable
+  // with Aldric's, so the strip names him as elsewhere and gives no distance.
+  yes('D and not for somebody in another place, who is elsewhere with no distance',
+      /Bjorn \| elsewhere/.test(stripWords) && !/km/.test(stripWords));
   done();
 }
 

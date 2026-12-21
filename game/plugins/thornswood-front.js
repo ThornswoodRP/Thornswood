@@ -3555,6 +3555,87 @@
           : server === 0 ? 'made here, no server form holds it' : 'server forms not readable'));
   }));
 
+  /*
+    A BODY THAT DOES NOT FALL (#9534). On Main on 17 Dec 2026 a tester
+    killed a Draugr Wight and a Restless Draugr in Bleak Falls Barrow, both
+    run by the server, and neither fell over: each froze standing. The
+    server had them dead (the Restless Draugr's respawn was set 1800 s after
+    it died), and nothing in this game's logs said how its own copy died,
+    so the cause cannot be told yet: a death the game started and never
+    finished, or one it finished with the body held up.
+
+    Two lines for each death near this character. When the game starts the
+    death: the actor, its race, whether the server draws it, the killer,
+    and what it was doing (sitting, sleeping, a kill move, flying, its
+    package, the graph's own animation driven, stagger and attack flags),
+    and how high its pelvis stands over its feet. Three seconds later:
+    whether it is dead, whether the game finished the death, and how high
+    the pelvis is now. A body that fell has its pelvis near the floor; one
+    that froze keeps it where it stood. It only reads; every read is caught
+    on its own, so one the game refuses shows as "?".
+  */
+  const deathsFinished = new Set();
+  const DEATH_NEAR = 4096;
+  function deathRead(fn) {
+    try { return fn(); } catch (e) { return '?'; }
+  }
+  function deathYesNo(v) {
+    return v === true ? 'yes' : v === false ? 'no' : String(v);
+  }
+  function deathPelvisHeight(ac) {
+    const feet = deathRead(() => ac.getPositionZ());
+    let node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Pelvis [Pelv]', false));
+    if (typeof node !== 'number' || node === 0) {
+      node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Root [Root]', false));
+    }
+    return (typeof node === 'number' && node !== 0 && typeof feet === 'number')
+      ? String(Math.round(node - feet)) : 'none';
+  }
+  sp.on('deathEnd', guard('death finished', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    if (ac) { deathsFinished.add(ac.getFormID() >>> 0); }
+  }));
+  sp.on('deathStart', guard('death start', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    const pc = sp.Game.getPlayer();
+    if (!ac || !pc || ac.getFormID() === pc.getFormID()) { return; }
+    if (deathRead(() => ac.getDistance(pc)) > DEATH_NEAR) { return; }
+    const id = ac.getFormID() >>> 0;
+    deathsFinished.delete(id);
+    const base = ac.getBaseObject();
+    const race = ac.getRace();
+    const server = serverFormOf(id);
+    const killer = e.actorKiller ? (e.actorKiller.getFormID() >>> 0).toString(16) : 'none';
+    const pkg = deathRead(() => ac.getCurrentPackage());
+    const was = deathPelvisHeight(ac);
+    log('death start: ref ' + id.toString(16) +
+        ' base ' + formHex(base) + ' "' + (base ? base.getName() : '') + '"' +
+        ' race ' + formHex(race) + ' "' + (race ? race.getName() : '') + '"' +
+        '; ' + (server > 0 ? 'server form ' + (server >>> 0).toString(16)
+          : server === 0 ? 'made here' : 'server forms not readable') +
+        '; killer ' + killer +
+        '; sit ' + deathRead(() => ac.getSitState()) +
+        ' sleep ' + deathRead(() => ac.getSleepState()) +
+        ' kill move ' + deathYesNo(deathRead(() => ac.isInKillMove())) +
+        ' flying ' + deathRead(() => ac.getFlyingState()) +
+        ' package ' + (pkg && pkg !== '?' ? formHex(pkg) : pkg === '?' ? '?' : 'none') +
+        '; animation driven ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('bAnimationDriven'))) +
+        ' staggering ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsStaggering'))) +
+        ' attacking ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsAttacking'))) +
+        '; pelvis ' + was + ' over its feet');
+    sp.Utility.wait(3).then(guard('death after', () => {
+      const later = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!later) {
+        log('death after 3 s: ref ' + id.toString(16) + ' is gone from this game');
+        return;
+      }
+      log('death after 3 s: ref ' + id.toString(16) +
+          ' dead ' + deathYesNo(deathRead(() => later.isDead())) +
+          ', the game finished the death ' + deathYesNo(deathsFinished.has(id)) +
+          '; pelvis ' + deathPelvisHeight(later) + ' over its feet (was ' + was + ')');
+    }));
+  }));
+
   sp.on('activate', guard('activate', (e) => {
     // Declared here, once, for the whole handler. It used to be declared
     // further down, after the door block, and a const is not usable
@@ -3866,7 +3947,7 @@
     settleOwnCells();
   }
 
-  // The lock script calls this on every change and heartbeat (property.ts).
+  // The own-cells script calls this on every change (ownScript in property.ts).
   globalThis.__thornswoodOwnCells = guard('own cells', wantOwnCells);
   sp.on('cellFullyLoaded', guard('own cells loaded', (e) => {
     settleOwnCells(e && e.cell ? e.cell.getFormID() : 0);
@@ -3878,26 +3959,19 @@
   }));
 
   /*
-    A lock that has just been opened is handed straight back to the server.
+    A lock that has just been opened here.
 
-    While a door or a chest is locked the client deliberately does not block it,
-    so Skyrim runs its own handling and the mini game appears. The bundle does
-    put the block back once the thing is no longer locked, but only the next time
-    it builds a view of that reference, which is long after the pick. In between,
-    the press that finishes the mini game is handled entirely by Skyrim: the chest
-    swings open here and nowhere else, so the server never made this person its
-    occupant and never sent the contents, and every item taken out of it is thrown
-    away on arrival. That is the chest that cannot be looted.
+    Handing the reference back to the server (its activation blocked again
+    the moment the lock opens, so the press that finishes the mini game goes
+    through the server and the chest's contents come from it) is the
+    engine's own now: its ActivationService sets the block again for every
+    lock change, and tells the server the lock opened (#9062), which tells
+    the gamemode who opened it and how (a pick is word for a property's
+    holder, #2680). What is left here is the line saying what the door was
+    doing.
 
-    So the block goes back on the moment the lock opens rather than whenever the
-    view is next made. This is the same flag the bundle would set itself, set
-    earlier, so it is not fighting it.
-
-    Containers and doors only. An unlocked display case is still Skyrim's.
+    Containers and doors only.
   */
-  // When each property door last told the server it opened (#2680), so one
-  // pick is one line.
-  const pickSaid = {};
   sp.on('lockChanged', guard('lockchanged', (e) => {
     const ref = e ? e.lockedObject : null;
     if (!ref) { return; }
@@ -3918,46 +3992,21 @@
 
     /*
       WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
-      2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here. This line is what found the hand-back loop: twelve
-      doors, all closed, reported twice a heartbeat because the lock script
-      locked each way in and then unlocked its way out, which in the game is
-      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
+      2 opening, 3 closed, 4 closing) and its lock level. This line is what
+      found the hand-back loop: twelve doors, all closed, reported twice a
+      heartbeat because each game locked a building's way in and then
+      unlocked its way out, which in the game is the same lock.
     */
     let doing = '';
     if (type === 29) {
-      let openState, level, held;
+      let openState, level;
       // A call that throws puts its error in the line in place of the value.
       try { openState = String(ref.getOpenState()); } catch (err) { openState = '? (' + err + ')'; }
       try { level = String(ref.getLockLevel()); } catch (err) { level = '? (' + err + ')'; }
-      try { const shut = globalThis.__thornswoodPropertyShut; held = shut ? (shut[id] ? 'yes' : 'no') : 'none'; } catch (err) { held = '? (' + err + ')'; }
-      doing = ' (open state ' + openState + ', lock level ' + level + ', held shut here ' + held + ')';
+      doing = ' (open state ' + openState + ', lock level ' + level + ')';
     }
 
-    try {
-      ref.blockActivation(true);
-      say('lock opened on ' + id.toString(16) + doing + ', handed it back to the server');
-    } catch (err) {
-      say('could not hand ' + id.toString(16) + ' back to the server: ' + err);
-    }
-
-    /*
-      A PROPERTY DOOR THAT OPENED HERE IS A PICK (#2680), and the server is
-      told, so its holder can be sent word. The lock script publishes the
-      doors the server shut to this person and takes a door off that list
-      before it opens one itself, so a door still on it that is open now was
-      opened by Skyrim's lockpicking. The server checks it all again.
-    */
-    if (type === 29 && id) {
-      let shutHere = null;
-      try { shutHere = globalThis.__thornswoodPropertyShut; } catch (err) { shutHere = null; }
-      const now = Date.now();
-      if (shutHere && shutHere[id] && !(pickSaid[id] && now - pickSaid[id] < 10000)) {
-        pickSaid[id] = now;
-        say('property door ' + id.toString(16) + ' opened on its lock, telling the server');
-        tellServer('/tspicked ' + id.toString(16));
-      }
-    }
+    say('lock opened on ' + id.toString(16) + doing);
   }));
 
   /*
@@ -7553,7 +7602,8 @@
     if (type === CONTAINER_TYPE) {
       const st = storageLineNow(hex);
       if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
-      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+      // The verb is the server's: claim, or lock and unlock for its holder (#9062).
+      return { hex: hex, verb: st.x ? 'storage ' + (st.v || 'claim') : '', words: st.x, info: st.t };
     }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
@@ -10302,88 +10352,6 @@
     } catch (err) { journalShutAt = 0; }
   }));
 
-  // ---------------------------------------------- QuickLoot's own file (#4511)
-  /*
-    QUICKLOOT'S MENU IS KEPT IN THE FILE QUICKLOOT ITSELF READS.
-
-    QuickLoot IE keeps every option of its menu in its script (QLIE_ShowInCombat,
-    the window, the columns, the keys) and nowhere else, except one file of its
-    own: Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json, its ConfigPath. It
-    reads that file at the start of every session, which does run here
-    (QuickLootIE.log: OnConfigInit, then ImportSettings), and it writes it only
-    from its Export settings button. So nobody's file existed, the import found
-    nothing and loaded the defaults, and every change was gone next time.
-    Measured 26 Nov 2026 from its compiled scripts.
-
-    SO WHEN THE JOURNAL CLOSES, where its menu lives, the file is written the
-    way that button writes it: QuickLootIEMCM's five ExportSettings_ steps with
-    its own ConfigPath, one after another, then JsonUtil.Save. Not
-    ExportSettings itself, which ends in a message box. The steps are the
-    script's own Papyrus, which callNative cannot run, so runScriptFunction
-    (engine fork, Thornswood #4511) runs them and says when each returned.
-
-    NOT BEFORE ITS OWN IMPORT. OnConfigInit sets IsInitialLoad to False once it
-    has read the file; a journal closed before that would write the defaults
-    over what was kept. So nothing is written while IsInitialLoad is not False.
-
-    The launcher keeps the file with the person's settings on thornswood.net
-    (YourSettings.cs), the way it keeps the MCM Helper menus' files.
-  */
-  const QLIE_PLUGIN = 'QuickLootIE.esp';
-  const QLIE_QUEST = 0x1;          // MCMQuickLootIE, the quest the menu is on
-  const QLIE_SCRIPT = 'QuickLootIEMCM';
-  const QLIE_STEPS = ['ExportSettings_General', 'ExportSettings_Display', 'ExportSettings_Sorting',
-                      'ExportSettings_Controls', 'ExportSettings_Compatibility'];
-  let qlieQuestId = 0;
-  let qlieWriting = false;
-  let qlieAgain = false;
-
-  function qlieQuest() {
-    if (qlieQuestId) { return qlieQuestId; }
-    try {
-      const form = sp.Game.getFormFromFile(QLIE_QUEST, QLIE_PLUGIN);
-      qlieQuestId = form ? form.getFormID() : 0;
-    } catch (e) { qlieQuestId = 0; }
-    return qlieQuestId;
-  }
-
-  function qlieDone(why) {
-    qlieWriting = false;
-    log('quickloot settings: ' + (why || 'written'));
-    if (qlieAgain) { qlieAgain = false; qlieWrite(); }
-  }
-
-  function qlieWrite() {
-    if (qlieWriting) { qlieAgain = true; return; }
-    const quest = qlieQuest();
-    if (!quest) { return; }
-    if (sp.getScriptProperty(quest, QLIE_SCRIPT, 'IsInitialLoad') !== false) { return; }
-    const file = sp.getScriptProperty(quest, QLIE_SCRIPT, 'ConfigPath');
-    if (typeof file !== 'string' || !file) { log('quickloot settings: its menu has no ConfigPath'); return; }
-    qlieWriting = true;
-    let i = 0;
-    // Each step starts when the one before it has returned; any throw ends
-    // the run with what it said, so the next close can write again.
-    const next = (ran) => {
-      try {
-        if (!ran) { qlieDone(QLIE_STEPS[i - 1] + ' did not run, so nothing was saved'); return; }
-        if (i < QLIE_STEPS.length) {
-          sp.runScriptFunction(quest, QLIE_SCRIPT, QLIE_STEPS[i++], [file])
-            .then(next, (err) => qlieDone(QLIE_STEPS[i - 1] + ' failed, so nothing was saved: ' + err));
-          return;
-        }
-        const saved = !!sp.callNative('JsonUtil', 'Save', undefined, file, false);
-        qlieDone(saved ? '' : 'JsonUtil.Save did not write ' + file);
-      } catch (e) { qlieDone('stopped: ' + (e && e.message ? e.message : e)); }
-    };
-    next(true);
-  }
-
-  sp.on('menuClose', guard('quickloot settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { qlieWrite(); }
-  }));
-  // ---------------------------------------------- end QuickLoot's own file
-
   /*
     / OPENS THE CHAT WITH A SLASH IN IT, AND ONLY THE CHAT.
 
@@ -12124,6 +12092,11 @@
     // where the character stands itself and sends it on to the site.
     if (what.indexOf('help:blessing ') === 0) {
       tellServer('/shrine-blessing ' + what.slice('help:blessing '.length));
+      return;
+    }
+    // A faction's semester at its shrine (#8583).
+    if (what.indexOf('help:study ') === 0) {
+      tellServer('/shrine-study ' + what.slice('help:study '.length));
       return;
     }
     if (what.indexOf('help:prayer ') === 0) {
