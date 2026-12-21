@@ -238,7 +238,7 @@ if (loaded && pollTimer) {
 
   r = send('/spawn 12eb7');
   yes('a form id that is not a creature or a person is refused, and says why: ' + one(r),
-      r.said.length === 1 && /^Nothing was spawned: that record is a WEAP/.test(r.said[0]) && r.placed.length === 0);
+      r.said.length === 1 && /^12eb7:Skyrim\.esm is a WEAP record, not a creature or a person\.$/.test(r.said[0]) && r.placed.length === 0);
 
   r = send('/spawn 23aba');
   yes('an NPC record by form id is placed: ' + one(r),
