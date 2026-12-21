@@ -236,6 +236,10 @@ def nodes(b):
             row['parent'] = parent.get(i)
             t, rot, s = placed(i)
             row['inModel'] = [round(v, 1) for v in t]
+            # The turn (rows) and scale with every parent's applied, so what
+            # hangs on the node (a trigger, #8991) can be placed too.
+            row['turnInModel'] = [[round(v, 4) for v in r] for r in rot]
+            row['scaleInModel'] = round(s, 4)
             if i in sphere:
                 c = apply(rot, sphere[i][:3])
                 # Where the shape is drawn: its centre and radius in the model.
@@ -257,6 +261,14 @@ LAYERS = {0: 'UNIDENTIFIED', 1: 'STATIC', 2: 'ANIMSTATIC', 3: 'TRANSPARENT', 4: 
           37: 'DOORDETECTION', 38: 'CONEPROJECTILE', 39: 'CAMERAPICK', 40: 'ITEMPICK', 41: 'LINEOFSIGHT',
           42: 'PATHPICK', 43: 'CUSTOMPICK1', 44: 'CUSTOMPICK2', 45: 'SPELLEXPLOSION', 46: 'DROPPINGPICK'}
 BODIES = {'bhkRigidBody', 'bhkRigidBodyT', 'bhkSimpleShapePhantom', 'bhkAabbPhantom'}
+
+
+def havok_transform(m):
+    """A Havok 4 by 4 transform (hkTransform, four columns of four floats:
+    three of the turn, then the move) as {"turn": rows, "move": [x, y, z] in
+    Skyrim's units}."""
+    turn = [[round(m[4 * col + row], 4) for col in range(3)] for row in range(3)]
+    return {'turn': turn, 'move': [round(m[12 + k] * HAVOK, 2) for k in range(3)]}
 
 
 def collision(b, blocks, names):
@@ -283,6 +295,7 @@ def collision(b, blocks, names):
                 if kind == 'bhkSimpleShapePhantom':
                     m = struct.unpack_from('<16f', b, at + 28 + 8)
                     row['transformHex'] = [round(v, 4) for v in m]
+                    row['transform'] = havok_transform(m)
             elif kind == 'bhkBoxShape':
                 hx, hy, hz = struct.unpack_from('<3f', b, at + 16)
                 row['halfExtents'] = [round(v * HAVOK, 1) for v in (hx, hy, hz)]
@@ -295,10 +308,22 @@ def collision(b, blocks, names):
                     row['vertices'] = n
                     row['min'] = [round(min(v[c] for v in vs) * HAVOK, 1) for c in range(3)]
                     row['max'] = [round(max(v[c] for v in vs) * HAVOK, 1) for c in range(3)]
+                    # Every point, and the planes that bound the shape (a
+                    # point is inside when nx*x + ny*y + nz*z + d <= 0), in
+                    # Skyrim's units, so a trigger of this shape can be
+                    # placed exactly (#8991).
+                    row['points'] = [[round(v[c] * HAVOK, 2) for c in range(3)] for v in vs]
+                    o = at + 36 + 16 * n
+                    m = struct.unpack_from('<I', b, o)[0] if o + 4 <= at + size else 0
+                    if 0 < m < 4096 and o + 4 + 16 * m <= at + size:
+                        row['normals'] = [[round(w, 5) for w in struct.unpack_from('<3f', b, o + 4 + 16 * k)] +
+                                          [round(struct.unpack_from('<f', b, o + 16 + 16 * k)[0] * HAVOK, 2)]
+                                          for k in range(m)]
             elif kind in ('bhkConvexTransformShape', 'bhkTransformShape'):
                 row['shape'] = struct.unpack_from('<i', b, at)[0]
                 m = struct.unpack_from('<16f', b, at + 4 + 4 + 4 + 8)
                 row['translation'] = [round(m[12 + c] * HAVOK, 1) for c in range(3)]
+                row['transform'] = havok_transform(m)
             elif kind == 'bhkListShape':
                 n = struct.unpack_from('<I', b, at)[0]
                 if n < 4096:

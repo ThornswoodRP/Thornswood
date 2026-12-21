@@ -121,7 +121,23 @@ print('err' * 30000, file=sys.stderr)
         Write-Host "First fixture run exited $firstResult"
         $output -split '\r?\n' | Where-Object { $_ -match '^(?:::error|Traceback|AssertionError|Bot harnesses:)' } | Write-Host
     }
-    Yes 'stdout and stderr details survive the runner into the job log' ($output -match 'first: ✓' -and $output -match 'stderr detail')
+    $survived = $output -match 'first: ✓' -and $output -match 'stderr detail'
+    Yes 'stdout and stderr details survive the runner into the job log' $survived
+    if (-not $survived) {
+        # This check fails now and then on Windows runners and nobody has
+        # seen what the runner gave back when it did, so say it here: how
+        # much came back, each fixture header, and each line that should hold
+        # a detail, with the code points of its end, so a lost line and a
+        # mangled check mark can be told apart.
+        Write-Host ("    the runner gave back {0} characters" -f $output.Length)
+        foreach ($line in ($output -split '\r?\n')) {
+            if ($line -match '^--- |first|stderr detail|Bot harnesses:') {
+                $shown = if ($line.Length -gt 120) { $line.Substring(0, 120) + '...' } else { $line }
+                $tail = $line.Substring([Math]::Max(0, $line.Length - 4)).ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }
+                Write-Host ("    said: {0}  (ends {1})" -f ($shown -replace '^::', ': :'), ($tail -join ' '))
+            }
+        }
+    }
     # Two virtual environments of the same Python give two distinct
     # executables of one name. The same folder twice on PATH is found once
     # on Windows, so it never tested a choice (#8059). A .pth file in the

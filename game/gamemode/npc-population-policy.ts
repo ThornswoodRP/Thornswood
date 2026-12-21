@@ -22,6 +22,14 @@
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
+/*
+  SHOP HOURS (#4641). A guild trader keeps its post from 8 AM to 8 PM on the
+  server's game clock (the hour each person's sky shows: GameClock.h in the
+  fork makes it the UTC hour). In those hours it stays within post units of
+  its home, the spot it trades from; outside them it walks its whole home
+  range. Trading is not tied to the hours.
+*/
+const SHOP_HOURS={from:8,to:20,post:128};
 // The one place the province cap is read (#2697). Staff may give a cap for
 // each world stage in the same file (stageMost, by stage id); the patrol
 // keeper reads the current stage from the world stage register (#2685) and
@@ -388,6 +396,11 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A guild trader keeps shop hours (#4641): from SHOP_HOURS.from to
+    // SHOP_HOURS.to on the server's game clock it stays at its post, the
+    // place it was set to trade from, and the runtime walks it back there
+    // when the hours start.
+    if(rule.row[6]==='trader') policy.work={from:SHOP_HOURS.from,to:SHOP_HOURS.to,radius:SHOP_HOURS.post};
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.

@@ -455,6 +455,19 @@ THRONES = [
     (('skyrim.esm', 0x05E511), 'SOVThrone01'),
     (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
 ]
+# No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
+# answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
+# the adult beds' own models: every FURN whose EDID names BedChild (read out
+# of the masters that day: 19 in Skyrim.esm, CommonBedChild01 to
+# DweFurnitureBedChildSingle01L) draws the same mesh as the bed its EDID names
+# without "Child" (CommonBedChild01 and CommonBed01 both draw
+# Furniture\Common\CommonBed01.nif), but is named "Child's Bed", carries
+# the record flag a child may use it with, and lacks the RaceToScale keyword
+# the adult bed has. This plugin carries each child bed as a copy of its adult
+# bed, every field the adult's but the EDID, so every placed one, in the
+# world and in a Hearthfire house, is an adult bed where it stands.
+CHILD_BED_WORD = b'BedChild'
+CHILD_BED_FLAG = 0x20000000
 YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
 YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
@@ -2426,6 +2439,50 @@ def throne_override(plugins, entry, edid, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
 
+def child_bed_sources(plugins, win):
+    """Every winning FURN whose EDID names BedChild, with the winning FURN
+    whose EDID is the same without "Child": [(child entry, adult entry,
+    child edid)]. A child bed with no adult bed of that name, or one whose
+    model is not its adult bed's, is a STOP: what it would become is not
+    known."""
+    beds = {}
+    for (tag, key), entry in win.items():
+        if tag != b'FURN' or entry.flags & DELETED:
+            continue
+        edid = dict(subrecords(plugins[entry.pi].data(entry))).get(b'EDID', b'').rstrip(b'\0')
+        beds[edid] = entry
+    out = []
+    for edid in sorted(beds):
+        if CHILD_BED_WORD not in edid:
+            continue
+        child = beds[edid]
+        adult_edid = edid.replace(CHILD_BED_WORD, b'Bed')
+        adult = beds.get(adult_edid)
+        name = edid.decode('ascii', 'replace')
+        if adult is None:
+            raise SystemExit('STOP. The child bed %s has no adult bed %s. Nothing was written.'
+                             % (name, adult_edid.decode('ascii', 'replace')))
+        child_model = dict(subrecords(plugins[child.pi].data(child))).get(b'MODL')
+        adult_model = dict(subrecords(plugins[adult.pi].data(adult))).get(b'MODL')
+        if not child_model or child_model.lower() != (adult_model or b'').lower():
+            raise SystemExit('STOP. The child bed %s does not draw its adult bed\'s model. Nothing was written.'
+                             % name)
+        out.append((child, adult, name))
+    return out
+
+
+def child_bed_override(plugins, child, adult, edid, rn, strings):
+    """The child bed's record id carrying its adult bed: every field the
+    adult bed's but the EDID, and the adult bed's record flags, so no child
+    flag is left on it."""
+    src = plugins[adult.pi]
+    pairs = [(tag, edid.encode('ascii') + b'\0' if tag == b'EDID' else body)
+             for tag, body in subrecords(src.data(adult))]
+    what = '%s %x:%s' % (edid, child.fid & 0xFFFFFF, plugins[child.pi].name)
+    return (rn.one(plugins[child.pi], child.fid, what), adult.flags & ~COMPRESSED & ~CHILD_BED_FLAG,
+            pack_subrecords(copy_record(src, adult, rn, strings, what, pairs)), child)
+
+
 def ysgramor_entrance_source(plugins, win):
     """The gate C06 disables after its open animation. C06 is stopped here."""
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
@@ -2647,6 +2704,7 @@ def build(data_dir, tables_dir=None):
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     thrones = throne_sources(plugins, win)
+    child_beds = child_bed_sources(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -3314,7 +3372,9 @@ def build(data_dir, tables_dir=None):
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
-               'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones],
+               'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
+                       [child_bed_override(plugins, child, adult, edid, rn, strings)
+                        for child, adult, edid in child_beds],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -4534,6 +4594,15 @@ def verify(data_dir, plugin_bytes, manifest):
         furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
         if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
             fails.append('the throne %s must differ only in its furniture camera keyword' % edid)
+    child_beds = child_bed_sources(source_plugins, source_win)
+    if not child_beds:
+        fails.append('no child bed was found to carry as an adult bed')
+    for child, adult, edid in child_beds:
+        fid, flags, data, _ = child_bed_override(
+            source_plugins, child, adult, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
+        if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
+            fails.append('the child bed %s must be its adult bed in everything but its EDID' % edid)
     source_gate = ysgramor_entrance_source(source_plugins, source_win)
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
     gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED
