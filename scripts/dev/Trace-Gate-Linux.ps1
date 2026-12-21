@@ -73,8 +73,8 @@ function Get-StrLen {
 if (-not $IsLinux) { Write-Host 'STOP. This trace is eBPF, so it runs on Linux only.'; exit 2 }
 if ($Mode -eq 'read' -and (-not $Starts -or -not $Workspace -or -not $OutFile)) { Write-Host 'STOP. -Mode read needs -Starts, -Workspace and -OutFile.'; exit 2 }
 if (-not $Dir) {
-    $tmp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-    $Dir = Join-Path (Join-Path $tmp 'gate-trace') 'ebpf'
+    $Dir = if ($env:RUNNER_TEMP) { Join-Path (Join-Path $env:RUNNER_TEMP 'gate-trace') 'ebpf' }
+           else { Join-Path (& (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') 'gate-trace') 'ebpf' }
 }
 
 function Install-Bpftrace {
