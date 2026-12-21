@@ -512,8 +512,9 @@ function qualityOutput(actorId, row, margin) {
   Patrick, 20 October 2026, B on #2906: a cook comes out burnt, plain or fine,
   the odds by the cook's rank, and a fine dish's help lasts 30 minutes instead
   of 20. A record cannot carry per-copy data and the eat event names only a
-  record, so each quality is its own record (FOOD_GROUPS.quality), and the
-  craft has to give that record instead of the recipe's dish.
+  record, so each quality is its own record (FOOD_GROUPS.quality). The
+  ordinary result also has its own record so it keeps the Cook's work when
+  it is traded, stored or eaten. World stock keeps the recipe's original id.
 
   mp.onCraft could only allow or refuse a craft, so the only way to give a
   burnt meal was to let the engine add the dish and then take it back out of
@@ -572,6 +573,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -627,7 +629,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -678,6 +681,38 @@ function craftAnswer(actorId, row) {
     }
   }
 
+
+  /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
 
   /*
     The one question every other gate in this file asks, and it answers three of
@@ -1193,6 +1228,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -1203,7 +1249,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }
@@ -2040,6 +2086,10 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
+  // The cookpot's ale and white wine (#8422): their outputs carry Skyrim's
+  // MAG_FoodTypeAle and MAG_FoodTypeWine, which Build-RecipeTable.ps1 names
+  // families of their own. A drink is a meal's size.
+  'Ale': 'small', 'Wine': 'small',
   'Daggers': 'medium', 'Swords': 'medium', 'War axes': 'medium', 'Maces': 'medium', 'Bows': 'medium',
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',

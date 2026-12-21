@@ -164,7 +164,8 @@ try {
     $code = Run $boxPs (Join-Path $scriptsDir 'vps\vps-nightly-backup.ps1') @(
         '-GameRoot', $game, '-DevGameRoot', $gameDev, '-SiteRoot', $site, '-BotRoot', $bot,
         '-CaddyRoot', $caddy, '-VoiceRoot', $voice, '-DeletionRoot', (Join-Path $work 'no-del'), '-Out', $plain, '-KeyFile', (Join-Path $work 'no-key.txt'), '-Plain')
-    $zip = @(Get-ChildItem -LiteralPath $plain -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    # -Plain writes its copy apart from the kept ones, in plain\ under -Out (#4848).
+    $zip = @(Get-ChildItem -LiteralPath (Join-Path $plain 'plain') -Filter 'thornswood-plain-*.zip' -File -EA SilentlyContinue)
     Yes "the nightly backup runs against a scratch site (exit $code)" ($code -eq 0 -and $zip.Count -eq 1)
     if (-not $zip.Count) { Show; throw 'no backup' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -182,7 +183,7 @@ try {
     $code = Run $boxPs (Join-Path $scriptsDir 'vps\vps-nightly-backup.ps1') @(
         '-GameRoot', $game, '-DevGameRoot', $gameDev, '-SiteRoot', $site, '-BotRoot', $bot,
         '-CaddyRoot', $caddy, '-VoiceRoot', $voice, '-DeletionRoot', (Join-Path $work 'no-del'), '-Out', $tight, '-KeyFile', (Join-Path $work 'no-key.txt'), '-Plain', '-MaxUploadsMB', '5')
-    $tz = @(Get-ChildItem -LiteralPath $tight -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    $tz = @(Get-ChildItem -LiteralPath (Join-Path $tight 'plain') -Filter 'thornswood-plain-*.zip' -File -EA SilentlyContinue)
     $tnames = @()
     if ($tz.Count) { $z = [IO.Compression.ZipFile]::OpenRead($tz[0].FullName); $tnames = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }); $z.Dispose() }
     Yes "over its advisory threshold, uploads keeps pictures, metadata and the recording (exit $code)" (

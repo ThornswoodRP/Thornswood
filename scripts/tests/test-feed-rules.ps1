@@ -7,8 +7,8 @@
   WHY THIS EXISTS. On 24 September 164 of the 227 packs on the live feed
   pointed at the private source repository, EvilPatrick06/Thornswood, which
   has no releases left: every one of them answers 404 to a launcher, with or
-  without a token. Fresh installs only survive it because the installer seeds
-  applied.txt. Entry 198 on the To Do List. Feed-Rules.ps1 holds the rule.
+  without a token. Entry 198 on the To Do List. Feed-Rules.ps1 holds the
+  rule.
 
   Five things are checked, all against scratch files:
     the rule itself, in Feed-Rules.ps1;
@@ -16,15 +16,13 @@
       between its markers, so a pack uploaded anywhere else is refused and the
       feed is left as it was;
     that Publish-Update refuses the wrong repository before it uploads;
-    Repair-Manifest.ps1 end to end, in a child PowerShell, on a scratch feed
-      and a scratch applied.txt;
-    and where Repair-Manifest looks for applied.txt when it is not given one,
-      which is the install Publish-Update.ps1's Find-Root finds rather than
-      C:\Thornswood every time.
+    Repair-Manifest.ps1 end to end, in a child PowerShell, on a scratch feed;
+    and that Repair-Manifest writes no applied.txt on this machine, which no
+      launcher reads since #5796 (#7234).
   When this machine has received the live feed (Where.ps1 Releases, the
   working copy of the feed store, #907), a COPY of its version.json is
   repaired too, to measure what the repair would do to the live feed. The
-  working copy and the live applied.txt are never written.
+  working copy is never written.
 
   Never connects to anything.
 #>
@@ -297,25 +295,22 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-feed-' + [Guid]::NewGu
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 try {
     $feedFile = Join-Path $work 'version.json'
-    $appliedFile = Join-Path $work 'applied.txt'
     Write-Feed $feedFile ([pscustomobject]@{
         launcherVersion = '1.1.99'
         packs = @((P 'A' (Api $priv '10')), (P 'B' (Api $pub '11')), (P 'C' ''), (P 'D' (Api $priv '12')), (P 'E' (Api $pub '13')))
         news = @([pscustomobject]@{ title = 'Kept'; details = @('one', 'two') })
         updateRepo = $pub
     })
-    [IO.File]::WriteAllLines($appliedFile, [string[]]@('A', 'B'))
     $before = [IO.File]::ReadAllBytes($feedFile)
 
-    $r = Run-Repair @('-RepoDir', $work, '-AppliedFile', $appliedFile, '-DryRun', '-NoPause')
+    $r = Run-Repair @('-RepoDir', $work, '-DryRun', '-NoPause')
     Yes 'a dry run finishes' ($r.Code -eq 0)
     Yes 'and says what it would do' ($r.Out -like '*would keep 2 pack(s) and drop 3*')
     Yes 'and names where the private ones are' ($r.Out -like "*2 pack(s) held in $priv*A to D*")
     Yes 'and the one with no url' ($r.Out -like '*1 pack(s) published with no url*')
     Yes 'and writes nothing' ([Convert]::ToBase64String([IO.File]::ReadAllBytes($feedFile)) -eq [Convert]::ToBase64String($before))
-    Yes 'not even applied.txt' (((Get-Content -LiteralPath $appliedFile) -join ',') -eq 'A,B')
 
-    $r = Run-Repair @('-RepoDir', $work, '-AppliedFile', $appliedFile, '-NoPush', '-NoPause')
+    $r = Run-Repair @('-RepoDir', $work, '-NoPush', '-NoPause')
     Yes 'the repair finishes' ($r.Code -eq 0)
     $after = Read-Feed $feedFile
     Yes 'the feed keeps only the public packs, in order' ((Ids $after.packs) -eq 'B,E')
@@ -323,13 +318,12 @@ try {
     Yes 'the rest of the feed is untouched' (($after.launcherVersion -eq '1.1.99') -and ($after.updateRepo -eq $pub) -and ($after.news[0].title -eq 'Kept') -and (@($after.news[0].details).Count -eq 2))
     $bytes = [IO.File]::ReadAllBytes($feedFile)
     Yes 'and it is written with no byte order mark' (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF))
-    Yes 'the dropped ids are settled in applied.txt, once each' (((Get-Content -LiteralPath $appliedFile) -join ',') -eq 'A,B,C,D')
     Yes 'and it says it was not pushed' ($r.Out -like '*Not pushed, as asked*')
 
-    $r = Run-Repair @('-RepoDir', $work, '-AppliedFile', $appliedFile, '-NoPush', '-NoPause')
+    $r = Run-Repair @('-RepoDir', $work, '-NoPush', '-NoPause')
     Yes 'run again, there is nothing to repair' (($r.Code -eq 0) -and ($r.Out -like "*every pack downloads from $pub*"))
 
-    $r = Run-Repair @('-RepoDir', (Join-Path $work 'nowhere'), '-AppliedFile', $appliedFile, '-DryRun', '-NoPause')
+    $r = Run-Repair @('-RepoDir', (Join-Path $work 'nowhere'), '-DryRun', '-NoPause')
     Yes 'no feed where it looks stops it, and says where it looked' (($r.Code -ne 0) -and ($r.Out -like '*nowhere*version.json*'))
 
     # ---- the live feed, measured on a copy
@@ -349,8 +343,7 @@ try {
         $ls = Split-FeedPacks $live.packs $liveRepo
         $total = @($live.packs).Count
         Write-Host ("      the live feed received here: {0} packs, {1} a launcher can download, {2} it cannot" -f $total, $ls.Keep.Count, $ls.Drop.Count)
-        $liveApplied = Join-Path $work 'live-applied.txt'
-        $r = Run-Repair @('-RepoDir', $liveDir, '-AppliedFile', $liveApplied, '-NoPush', '-NoPause')
+        $r = Run-Repair @('-RepoDir', $liveDir, '-NoPush', '-NoPause')
         $fixed = Read-Feed (Join-Path $liveDir 'version.json')
         Yes ("a copy of the live feed repairs to the {0} downloadable packs" -f $ls.Keep.Count) (($r.Code -eq 0) -and (@($fixed.packs).Count -eq $ls.Keep.Count))
         Yes 'and every one left is one a launcher can download' (@($fixed.packs | Where-Object { -not (Test-FeedPackUrl $_.url $liveRepo) }).Count -eq 0)
@@ -361,22 +354,18 @@ finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --------------------------------------------- where applied.txt is looked for
+# --------------------------------------------- no applied.txt (#7234)
 #
-# The repair settles the dead pack ids in this machine's applied.txt as well,
-# or the launcher here keeps the update card up until the repaired feed comes
-# back down. It finds the install the way Publish-Update.ps1 does, by asking
-# Where.ps1 Install (InstallDev on the dev channel), the one copy of the rule
-# since #3003. tests\test-3003-one-install-rule.ps1 holds the rule itself, on
-# made up drives, and holds every script to asking Where.ps1 for it.
+# The repair used to settle the dead pack ids in this machine's applied.txt,
+# found through Where.ps1. Since #5796 no launcher reads applied.txt, so the
+# repair writes none and needs no install folder to find one in.
 Write-Host ''
-Write-Host 'where applied.txt is looked for'
+Write-Host 'no applied.txt'
 
 $pubUpd = Join-Path $here 'scripts\release\Publish-Update.ps1'
 $rsrc = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $repair).Path)
-Yes 'the default applied.txt is under the install Where.ps1 names, InstallDev on the dev channel' (
-    $rsrc.Contains("`$root = [string](& (Join-Path `$Here 'Where.ps1') `$(if (`$Channel -eq 'dev') { 'InstallDev' } else { 'Install' }))") -and
-    ($rsrc -match "Join-Path \`$root 'Profile.applied\.txt'"))
+Yes 'Repair-Manifest writes no applied.txt and asks Where.ps1 for no install' (
+    $rsrc -notmatch 'applied\.txt|AppliedFile' -and $rsrc -notmatch "Where\.ps1'\) ")
 
 # A Dev Ship reads main's feed as the site serves it before it writes
 # mainVersion, so the Dev News tab cannot keep showing a stale main (1.1.37

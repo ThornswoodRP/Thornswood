@@ -156,6 +156,12 @@ function createTradeCargo(opts) {
 
   function empty() { return { v: 1, seq: 0, holds: {}, receipts: {} }; }
 
+  // Directional road keys survive edits to the currently offered routes.
+  function roadKey(key) {
+    var ends = String(key).split('>');
+    return ends.length === 2 && ends[0] !== ends[1] && ends.every(function (n) { return ID_RE.test(n); });
+  }
+
   function holdOf(state, id) {
     var h = has(state.holds, id) ? state.holds[id] : null;
     if (!h) { throw new Error('No hold ' + id + '.'); }
@@ -186,6 +192,9 @@ function createTradeCargo(opts) {
         !isObj(state.holds) || !isObj(state.receipts)) {
       throw new Error('The manifest cannot be verified.');
     }
+    if (has(state, 'roadRaids') && (!driven || !isObj(state.roadRaids) || Object.keys(state.roadRaids).some(function (key) {
+      return !roadKey(key) || !Number.isSafeInteger(state.roadRaids[key]) || state.roadRaids[key] < 1 || state.roadRaids[key] > state.seq;
+    }))) throw new Error('The road raid counts cannot be verified.');
     var seen = {}, used = {}, holds = 0, sailing = 0, aboard = 0, pending = 0, out = 0;
     function receipt(r) {
       if (!text(r, 200) || used[r] || state.receipts[r] !== true) { throw new Error('A receipt does not match the manifest.'); }
@@ -231,6 +240,9 @@ function createTradeCargo(opts) {
             !named(o.who) || !count(o.count) || !time(o.at) || !has(h.lines, String(o.line))) {
           throw new Error('Something that left hold ' + id + ' cannot be verified.');
         }
+        if (has(o, 'road') && (!driven || o.how !== 'taken' || !roadKey(o.road))) {
+          throw new Error('The raid road cannot be verified.');
+        }
         seen[o.seq] = true;
         left[o.line] -= o.count;
         if (left[o.line] < 0) { throw new Error('More left hold ' + id + ' than was loaded.'); }
@@ -247,9 +259,42 @@ function createTradeCargo(opts) {
     return { holds: holds, sailing: sailing, aboard: aboard, pending: pending, out: out };
   }
 
+  // Earlier manifests have no road on their handouts. The ongoing journey
+  // identifies any completed raids still attributable to a specific road.
+  // Completed historical journeys cannot be reconstructed from the old data.
+  function roadRaidCounts(state) {
+    var totals = copy(state.roadRaids || {});
+    if (!driven) return totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      var road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at && o.receipt !== null)
+          totals[road] = (totals[road] || 0) + 1;
+      });
+    });
+    return totals;
+  }
+
+  function retainOldRoadRaids(state) {
+    if (!driven) return;
+    var totals = roadRaidCounts(state);
+    if (Object.keys(totals).length) state.roadRaids = totals;
+    Object.keys(state.holds).forEach(function (id) {
+      var h = state.holds[id];
+      if (!h.sailing) return;
+      h.outs.forEach(function (o) {
+        if (!o.road && o.how === 'taken' && o.at >= h.sailing.at)
+          o.road = h.sailing.from + '>' + h.sailing.to;
+      });
+    });
+  }
+
   /* Every change works on a copy and replaces the state only once it audits. */
   function change(state, fn) {
     var next = copy(state);
+    retainOldRoadRaids(next);
     var result = fn(next);
     audit(next);
     Object.keys(state).forEach(function (k) { delete state[k]; });
@@ -328,6 +373,26 @@ function createTradeCargo(opts) {
       h.sailing.to = to;
       h.sailing.arriveAt = arriveAt;
       return h.sailing;
+    });
+  }
+
+  /*
+    The same staff tool for a ship at a dock (#4686): it stands at another port
+    on the list, with what is aboard as it was. Without it, a port with a ship
+    at it could never come off the list, because an empty ship cannot sail and
+    a list that strands a hold is refused. Nothing being handed out moves with
+    it, as nothing sails with it (depart). A cart is brought in, never moved.
+  */
+  function move(state, id, to) {
+    if (driven) { throw new Error('A cart is brought in at its stop, not moved.'); }
+    return change(state, function (s) {
+      var h = holdOf(s, id);
+      if (h.sailing) { throw new Error('The hold is at sea.'); }
+      if (!ports[to]) { throw new Error('No port ' + to + '.'); }
+      if (to === h.port) { throw new Error('The hold is already at ' + to + '.'); }
+      if (h.outs.some(function (o) { return o.receipt === null; })) { throw new Error('Something is still being handed out.'); }
+      h.port = to;
+      return h.port;
     });
   }
 
@@ -451,7 +516,9 @@ function createTradeCargo(opts) {
       }
       l.aboard -= n;
       var seq = ++s.seq;
-      h.outs.push({ seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null });
+      var outgoing = { seq: seq, line: l.seq, count: n, how: how, who: to, at: at, receipt: null };
+      if (driven && h.sailing && how === 'taken') outgoing.road = h.sailing.from + '>' + h.sailing.to;
+      h.outs.push(outgoing);
       var e = copy(l.entry);
       e.count = n;
       return { out: seq, entry: e };
@@ -466,6 +533,13 @@ function createTradeCargo(opts) {
       if (!o || o.receipt !== null) { throw new Error('Nothing is waiting to be handed out under that number.'); }
       useReceipt(s, receipt);
       o.receipt = receipt;
+      // Count only a successful handout; undo and failed receipts do not add
+      // anything. Keep the road captured when the raid began even if staff
+      // bring the cart in before the handout is settled.
+      if (o.road) {
+        if (!s.roadRaids) s.roadRaids = {};
+        s.roadRaids[o.road] = (s.roadRaids[o.road] || 0) + 1;
+      }
       return o.seq;
     });
   }
@@ -593,9 +667,9 @@ function createTradeCargo(opts) {
   }
 
   return {
-    empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, arrive: arrive, pullIn: pullIn,
+    empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget,
+    forget: forget, roadRaidCounts: roadRaidCounts,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven
@@ -709,7 +783,11 @@ function proposeRoutes(current, next, state) {
     Object.keys(state.holds).sort().forEach(function (id) {
       var h = state.holds[id];
       if (!pb[h.port]) { strands.push(id + ' is at ' + h.port + ', which this removes.'); }
-      if (h.sailing && (!pb[h.sailing.to] || !rb[h.sailing.from + '>' + h.sailing.to])) {
+      // A route strands a voyage only when this edit removes it. Staff may have
+      // sent a ship along one the list never had (amend, #4686), and that
+      // voyage must not hold every edit back until it lands.
+      var leg = h.sailing && h.sailing.from + '>' + h.sailing.to;
+      if (h.sailing && (!pb[h.sailing.to] || (ra[leg] && !rb[leg]))) {
         strands.push(id + ' is sailing ' + h.sailing.from + ' to ' + h.sailing.to + ', which this removes.');
       }
     });

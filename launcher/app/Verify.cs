@@ -244,21 +244,52 @@ namespace Thornswood
 
             // Turned off and not installed at all look identical in a plugin
             // list and need completely different answers, so they are told
-            // apart by looking in Data rather than guessed at.
+            // apart by looking in Data rather than guessed at. Missing files
+            // (whether in the live list or not) are collected first so Vortex's
+            // deployment record is read once to tell which ones Fix can put
+            // back from Vortex and which ones Vortex itself has to deploy.
             string dataDir = Path.Combine(Paths.Game, "Data");
+            var missingOnDisk = new List<string>();
+            foreach (string p in want)
+            {
+                bool onDisk = true;
+                try { onDisk = File.Exists(Path.Combine(dataDir, p)); }
+                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                if (!onDisk) missingOnDisk.Add(p);
+            }
+            HashSet<string> restorable = OwnGame.RestorablePlugins(cfg, missingOnDisk);
+            var missingSet = new HashSet<string>(missingOnDisk, StringComparer.OrdinalIgnoreCase);
+            // The free Creation Club plugins the list names (LoadOrder.FreeCreation,
+            // Patrick, 14 and 15 Dec 2026) are Skyrim's own files: never Vortex's
+            // or the release's, so they come from the Steam copy or from Steam.
+            Dictionary<string, string> freeFrom = OwnGame.FreeCreationSources(missingOnDisk);
+
             foreach (string p in want)
             {
                 if (haveSet.Contains(p)) continue;
                 if (NotMadeYet(p, issues)) continue;
-                bool onDisk = true;
-                try { onDisk = File.Exists(Path.Combine(dataDir, p)); } catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                if (missingSet.Contains(p) && LoadOrder.IsFreeCreation(p))
+                {
+                    issues.Add(FreeCreationMissing(p, freeFrom));
+                    continue;
+                }
+                bool onDisk = !missingSet.Contains(p);
+                string fixDoes = null;
+                if (onDisk)
+                    fixDoes = "Fix switches it on from this build's plugin list.";
+                else if (restorable.Contains(p))
+                    fixDoes = "Fix brings it from Vortex's copy.";
+                else if (ServedByServer(cfg, p))
+                    fixDoes = "Fix puts in the release's copy.";
                 Issue off = onDisk
-                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", "Fix switches it on from this build's plugin list.", Retry, true)
+                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", fixDoes, Retry, true)
                     // Not in the list and not on disk: Vortex never put it on
                     // this machine, or the Thornswood profile is not the one
-                    // Vortex has on. Fix brings it from Vortex's own copy when
-                    // Vortex has one (OwnGame.RestoreMissingPlugins).
-                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", "Fix brings it from Vortex's copy when Vortex has one.", VortexDeploys, true);
+                    // Vortex has on. Only Fixable when Vortex has a copy to
+                    // bring back or the server serves it; otherwise Scan tells
+                    // the person to deploy in Vortex instead of offering a Fix
+                    // that cannot put it back.
+                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", fixDoes, VortexDeploys, true);
                 off.Absent = !onDisk;
                 // Not on disk either way, so the Mods card counts it with the
                 // rest and names it (Checks.ModsRow). The file check below
@@ -269,8 +300,36 @@ namespace Thornswood
                 issues.Add(off);
             }
 
+            // A plugin the list references but that is not actually on disk.
+            // Checked before the positional order pass: a missing file shifts
+            // every plugin after it in GameOrder/LightOrder, so one problem
+            // reads as one problem instead of also reporting a bogus light or
+            // full order mismatch. Only the ones the live list does name: one
+            // it does not was said above (#4727).
+            foreach (string p in want)
+            {
+                if (!haveSet.Contains(p) || !missingSet.Contains(p)) continue;
+                if (NotMadeYet(p, issues)) continue;
+                if (LoadOrder.IsFreeCreation(p))
+                {
+                    issues.Add(FreeCreationMissing(p, freeFrom));
+                    continue;
+                }
+                string fixDoes = restorable.Contains(p)
+                    ? "Fix puts it back from Vortex's copy."
+                    : ServedByServer(cfg, p)
+                        ? "Fix puts in the release's copy."
+                        : null;
+                var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
+                                    fixDoes, VortexDeploys, true);
+                gone.FileMissing = true;
+                gone.Plugin = p;
+                issues.Add(gone);
+            }
+
             // An Anniversary owner's Creation Club plugins that take no place in
-            // the order are not counted here (#479, LoadOrder.NotInBuild). Nor
+            // the order are not counted here (#479, LoadOrder.NotInBuild), and
+            // a free one this build's list names is part of the build. Nor
             // is a plugin the server's served list names, which is ours: a server ahead
             // of this build's list names it, Fix put it in the server's place
             // (PutInServerOrder), and the next release's list carries it.
@@ -414,32 +473,6 @@ namespace Thornswood
                         : "so every plugin after it is out of place and the game shows LOAD ORDER ERROR."),
                     "Fix moves it aside into Thornswood's Isolated folder and nothing is deleted.",
                     "Close Skyrim, then press Fix again: a file the game has open cannot be moved.", true));
-            }
-
-            // A plugin the list references but that is not actually on disk.
-            // One per expected plugin, flagged FileMissing so the card can count
-            // them: when it is most of the list, Vortex has not deployed the
-            // collection, and the card says that once instead of once per plugin.
-            // Only the ones the live list does name: one it does not was said
-            // above, as not installed or turned off, and until #4727 it was
-            // said again here as in the list, so Play counted it twice.
-            string data = Path.Combine(Paths.Game, "Data");
-            foreach (string p in want)
-            {
-                if (!haveSet.Contains(p)) continue;
-                try
-                {
-                    if (!File.Exists(Path.Combine(data, p)))
-                    {
-                        if (NotMadeYet(p, issues)) continue;
-                        var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
-                                            "Fix puts it back from Vortex's copy, or fetches the server's when it is ours.", VortexDeploys, true);
-                        gone.FileMissing = true;
-                        gone.Plugin = p;
-                        issues.Add(gone);
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is missing from Data", ex); }
             }
 
             // Personal mods that carry a plugin will be refused.
@@ -1018,6 +1051,28 @@ namespace Thornswood
             catch (LastPlugin.CannotMake ex) { why = Failure.Plain(ex, null); notEnglish = ex.NotEnglish; return false; }
             catch (IOException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
             catch (UnauthorizedAccessException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
+        }
+
+        /// <summary>
+        /// One of the four free Creation Club plugins (LoadOrder.FreeCreation)
+        /// that this build's list names and Thornswood's folder does not have.
+        /// It is Skyrim's own file, so Fix copies it from the Steam copy when
+        /// that holds it as 1.6.1170's own (OwnGame.PlaceFreeCreations), and
+        /// otherwise only Steam can put it back, which the issue says plainly.
+        /// </summary>
+        static Issue FreeCreationMissing(string p, Dictionary<string, string> from)
+        {
+            string at;
+            bool fixable = OwnGame.Active && from != null && from.TryGetValue(p, out at) && at != null;
+            Issue i = Issue.Of(IssueKind.Plugins,
+                p + " is one of Skyrim's own free Creation Club files, and it is not in Thornswood's game folder" +
+                (fixable ? "." : ", and your Steam copy of Skyrim does not have Skyrim 1.6.1170's own copy of it."),
+                fixable ? "Fix copies it from your Steam copy of Skyrim." : null,
+                OwnGame.VerifyInSteam, true);
+            i.Absent = true;
+            i.FileMissing = true;
+            i.Plugin = p;
+            return i;
         }
 
         static bool NotMadeYet(string p, List<Issue> issues)

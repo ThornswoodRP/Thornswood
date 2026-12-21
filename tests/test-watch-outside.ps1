@@ -60,6 +60,11 @@ Yes 'the certificate line is 14 days' ($S.CertDays -eq 14)
 Yes 'the webhook''s channel is #staff-updates, bot\staff-channel.txt''s id (#2501)' ($S.StaffChannel -eq '1549254991082946570')
 Yes 'the runners are Thornswood-Ops''s, where the box''s runners are registered since the flip (#4013), from thornswood-vps' ($S.Repo -eq 'ThornswoodRP/Thornswood-Ops' -and $S.RunnerName -eq 'thornswood-vps')
 Yes 'signing and the off-box copy are not asked from outside any more (#2755)' (-not $S.ContainsKey('SignAccount') -and -not $S.ContainsKey('BackupsFolder'))
+# The tokens check reads records\access-expiry.json (#4175), whose real dates
+# tests\test-4175-access-expiry.ps1 holds; the world here has one that never
+# runs out, so its runs are about the other checks.
+Yes 'the tokens come from records\access-expiry.json, with a 14 day line (#4175)' (@($S.Tokens).Count -gt 0 -and -not $S.TokenError -and $S.TokenDays -eq 14)
+$S.Tokens = @([pscustomobject]@{ name = 'A'; where = 'here'; replace = 'so'; expires = 'never'; why = 'w' })
 
 $dir = Join-Path $Temp ('thornswood-watchoutside-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $dir -Force
@@ -204,7 +209,7 @@ try {
   # ---- everything fine ----------------------------------------------------
   Reset-World
   $r = Pass-Once
-  Yes 'a healthy world: every check ran, eleven of them' ($r.Count -eq 11)
+  Yes 'a healthy world: every check ran, twelve of them' ($r.Count -eq 12)
   Yes 'a healthy world: nothing is wrong and nothing could not be checked' (@($r.Values | Where-Object { $_.Bad -or $_.Unknown }).Count -eq 0)
   Yes 'a healthy world: nothing is posted' ($script:posted.Count -eq 0)
   Yes 'Nexus was asked for the collection from Config.cs' ($script:nexusQuery -match $S.NexusSlug)

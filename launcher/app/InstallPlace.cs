@@ -20,6 +20,9 @@ namespace Thornswood
     /// </summary>
     static class InstallPlace
     {
+        internal const string SetupName = "Thornswood Setup";
+        internal const string LauncherName = "Thornswood";
+
         /// <summary>
         /// The record: one line, the install folder. In the folder above the
         /// launcher's own, which under Velopack is %LocalAppData%\Thornswood.
@@ -81,9 +84,11 @@ namespace Thornswood
         }
 
         /// <summary>Writes the record. Only once the install finished, so a stopped one is asked again.</summary>
-        public static void Record(string root)
+        public static void Record(string root) => Record(root, RecordFile);
+
+        internal static void Record(string root, string file)
         {
-            File.WriteAllText(RecordFile, root.TrimEnd('\\') + "\r\n", new UTF8Encoding(false));
+            File.WriteAllText(file, root.TrimEnd('\\') + "\r\n", new UTF8Encoding(false));
         }
 
         // ------------------------------------------------------- Skyrim's drive
@@ -194,20 +199,22 @@ namespace Thornswood
         public const long NeededOnSteam = 3L * 1024 * 1024 * 1024;
 
         /// <summary>
-        /// The bytes an earlier install of <paramref name="root"/> left in its
-        /// Profile\Payload, which InstallSteps removes before it copies
-        /// (DropOldPayload), so they count as room (Rooms, #4757). 0 when there
-        /// is none. A link inside it is not followed: RemoveTree takes a link
-        /// away as a link, which frees nothing it points at. A folder that
-        /// cannot be read is passed over, so only bytes sure to be freed are
-        /// counted. Text that cannot name a whole folder, which the window's
-        /// folder box can hold while a person types, has no earlier install in
-        /// it and counts 0, as StartRoot and Earlier read it.
+        /// The bytes a setup of <paramref name="root"/> that stopped part way
+        /// left in Profile\Payload-next, its copies not yet moved into place,
+        /// which InstallSteps removes before it copies (CopyPayload), so they
+        /// count as room (Rooms, #4757). An earlier install's Profile\Payload
+        /// is not counted: it stays until every new file is copied (#5598). 0
+        /// when there is none. A link inside it is not followed: RemoveTree
+        /// takes a link away as a link, which frees nothing it points at. A
+        /// folder that cannot be read is passed over, so only bytes sure to be
+        /// freed are counted. Text that cannot name a whole folder, which the
+        /// window's folder box can hold while a person types, has no earlier
+        /// install in it and counts 0, as StartRoot and Earlier read it.
         /// </summary>
         public static long Leftover(string root)
         {
             if (string.IsNullOrEmpty(root) || root.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(root)) return 0;
-            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
+            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload-next"));
             if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
             var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
             long n = 0;
@@ -234,12 +241,13 @@ namespace Thornswood
         /// Steam keeps Skyrim on another drive, that drive needs
         /// NeededOnSteam too.
         ///
-        /// <paramref name="leftover"/> is what an earlier install of this
-        /// folder left in Profile\Payload (Leftover), which InstallSteps takes
-        /// away before it copies anything (DropOldPayload, #4180). Those bytes
-        /// are free by the time the copy starts, so the install folder's drive
-        /// needs that much less. Until #4757 they were counted as used, and an
-        /// install stopped part way could be refused the room to run again.
+        /// <paramref name="leftover"/> is what a setup of this folder that
+        /// stopped part way left in Profile\Payload-next (Leftover), which
+        /// InstallSteps takes away before it copies anything (CopyPayload).
+        /// Those bytes are free by the time the copy starts, so the install
+        /// folder's drive needs that much less. Until #4757 they were counted
+        /// as used, and an install stopped part way could be refused the room
+        /// to run again.
         /// </summary>
         public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam, long leftover)
         {
@@ -435,7 +443,7 @@ namespace Thornswood
                 colour = "Warn";
                 return "Thornswood needs Skyrim Special Edition from Steam on this PC, and Steam's copy was not found. " +
                        "Copies from GOG, the Microsoft Store, Game Pass or Epic do not work. " +
-                       "Install Skyrim Special Edition in Steam, then open Thornswood again.";
+                       $"Install Skyrim Special Edition in Steam, then open {LauncherName} again.";
             }
             // A path with no drive root to read is not a drive to warn about,
             // but Skyrim's is still worth naming.
@@ -449,9 +457,7 @@ namespace Thornswood
             if (SameDrive(sky, root))
             {
                 colour = "Faint";
-                return "Skyrim is on " + Letter(sky) + ", which is this drive. Thornswood builds its game " +
-                       "folder out of your Steam copy with hard links, which take no extra space, and that " +
-                       "only works on one drive.";
+                return "Skyrim is on " + Letter(sky) + ". Hard links save disk space when both games share a drive.";
             }
             colour = "Bad";
             return "Skyrim is on " + Letter(sky) + " and this would put Thornswood on " + Letter(root) +
@@ -544,19 +550,12 @@ namespace Thornswood
             string text;
             if (on)
             {
-                text = "On. Thornswood will run from " + Path.Combine(root, "Game") +
-                       ", made from what Vortex has deployed" + (vortexGame.Length > 0 ? " in " + vortexGame : "") +
-                       ". The launcher makes it by itself once Vortex has deployed the Thornswood collection, " +
-                       "and restarts when it is done. Nothing is written into your Steam copy of Skyrim: " +
-                       "Thornswood's own files wait in the install folder until the folder is made.";
+                text = "On. The launcher makes " + Path.Combine(root, "Game") +
+                       " once Vortex has deployed the collection, then restarts. Nothing is written into your Steam copy of Skyrim.";
             }
             else
             {
-                text = "Off. Thornswood's own files go into your Steam copy of Skyrim, and the launcher asks " +
-                       "before it makes the folder; Settings, Maintenance has the button, and once the folder is made " +
-                       "the launcher takes Thornswood's files back out of the Steam copy. Thornswood will not start out " +
-                       "of a Skyrim shared with other servers, so Play asks for it too. Tick the box to have the " +
-                       "launcher make it without asking.";
+                text = "Off. Thornswood's own files go into your Steam copy. The launcher asks before building its own folder and removes those files from Steam once it is built. Play requires the own folder. You can also enable it in Settings, Maintenance.";
             }
             // The same drive logic as the line under the drive buttons: the
             // folder is mostly hard links out of the Steam copy.

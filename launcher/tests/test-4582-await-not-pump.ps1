@@ -44,9 +44,10 @@
   Read only apart from the builds under out\harness, which git ignores.
 
     0. Before anything is built: Pump, the one place a message loop is run
-       by hand (Waiting.cs), is called only from Shell.Run, at the first
-       start before the launcher's own loop exists, where it is the only
-       loop. Settings' Choose Vortex's folder awaits Windows' folder picker
+       by hand (Waiting.cs), is called only from Shell.RunSetup, at the
+       first start, and from Shell.RunLauncher before it starts the
+       launcher's own loop (the settings fetch, #7152), where it is the
+       only loop. Settings' Choose Vortex's folder awaits Windows' folder picker
        instead (PickVortexFolder is an async Task, started through Begin),
        with no empty catch left in it. Until #4582's second half it took the
        picker through Pump, a loop nested inside the button's click. 1 also
@@ -103,12 +104,17 @@ foreach ($f in $appFiles) {
 Yes '0. Shell has one Pump, in Waiting.cs' ($defined -eq 1)
 $callers = $pumpCalls
 $shellSrc = [IO.File]::ReadAllText((Join-Path $AppDir 'Shell.cs'), [Text.Encoding]::UTF8)
-$runBody = Body $shellSrc 'static void Run(string[] args)'
-$runAt = $shellSrc.IndexOf('static void Run(string[] args)')
+$runBody = Body $shellSrc 'static void RunSetup('
+$runAt = $shellSrc.IndexOf('static void RunSetup(')
 $inRun = @($callers | Where-Object { $_.File -eq 'Shell.cs' -and $runAt -ge 0 -and $_.At -gt $runAt -and $_.At -lt ($runAt + $runBody.Length) })
-$outside = @($callers | Where-Object { $inRun -notcontains $_ })
+# RunLauncher may pump only before its own loop starts (#7152).
+$launchAt = $shellSrc.IndexOf('static void RunLauncher(')
+$launchBody = Body $shellSrc 'static void RunLauncher('
+$loopIn = $launchBody.IndexOf('Dispatcher.UIThread.MainLoop(')
+$inLaunch = @($callers | Where-Object { $_.File -eq 'Shell.cs' -and $launchAt -ge 0 -and $loopIn -ge 0 -and $_.At -gt $launchAt -and $_.At -lt ($launchAt + $loopIn) })
+$outside = @($callers | Where-Object { $inRun -notcontains $_ -and $inLaunch -notcontains $_ })
 foreach ($c in $outside) { Write-Host ("      Pump is called in " + $c.File + ":" + $c.Line) }
-Yes ('0. Pump is called only from Shell.Run, before the launcher''s own loop (' + $outside.Count + ' calls elsewhere)') ($outside.Count -eq 0 -and $inRun.Count -ge 1)
+Yes ('0. Pump is called only from Shell.RunSetup, and from Shell.RunLauncher before its own loop (' + $outside.Count + ' calls elsewhere)') ($outside.Count -eq 0 -and $inRun.Count -ge 1)
 $ownSrc = [IO.File]::ReadAllText((Join-Path $AppDir 'ShellOwnGame.cs'), [Text.Encoding]::UTF8)
 $picker = Body $ownSrc 'static async Task PickVortexFolder()'
 Yes '0. Settings'' Choose Vortex''s folder is an awaited task (static async Task PickVortexFolder)' ($picker.Length -gt 0)
@@ -262,8 +268,9 @@ if ($exe) {
     foreach ($n in $launcher) { Write-Host "      nested frame in $n" }
     Yes ('1. no method in the launcher pushes a nested frame (' + $launcher.Count + ' do)') ($launcher.Count -eq 0)
     $pumps = @($lines | Where-Object { $_ -like 'PUMP *' } | ForEach-Object { $_.Substring(5) })
-    foreach ($p in @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.Run' })) { Write-Host "      Pump runs a loop by hand in $p" }
-    Yes ('1. in the built launcher only Shell.Run calls Pump (' + $pumps.Count + ' calls)') ($pumps.Count -ge 1 -and @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.Run' }).Count -eq 0)
+    $pumpers = @('Thornswood.Shell.RunSetup', 'Thornswood.Shell.RunLauncher')
+    foreach ($p in @($pumps | Where-Object { $pumpers -notcontains $_ })) { Write-Host "      Pump runs a loop by hand in $p" }
+    Yes ('1. in the built launcher only Shell.RunSetup and Shell.RunLauncher call Pump (' + $pumps.Count + ' calls)') ($pumps.Count -ge 1 -and @($pumps | Where-Object { $pumpers -notcontains $_ }).Count -eq 0)
 }
 
 # ---- 2. OffThread and Begin, lifted --------------------------------------------

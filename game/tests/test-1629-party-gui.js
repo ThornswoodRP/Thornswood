@@ -62,6 +62,7 @@ function code(s) {
 }
 
 // ----------------------------------------------------------- the P key
+const actionPieces = require('../../tests/fixtures/look-actions')(front);
 const keys = slice(front, "  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n');
 const menus = slice(front, '  const KEYBOARD_MENUS = [', '\n  ];');
 const partyPress = slice(front, '  function partyPress() {', '\n  }\n');
@@ -130,6 +131,7 @@ function rig(opts) {
     keyDown: function () { }
   };
   const prelude =
+    actionPieces.bindings + actionPieces.press + '\n' +
     'let keysSeen = 0, sawAnyKey = true;\n' +
     menus + '\n' +
     "const JOURNAL_MENU = 'Journal Menu';\n" +
@@ -144,6 +146,7 @@ function rig(opts) {
     'function furniturePress() { return false; }\n' +
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
+    'function robPress() { return false; }\n' +
     'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
@@ -164,6 +167,8 @@ function rig(opts) {
     'function busyMenuOpen() { for (const n of KEYBOARD_MENUS) { if (sp.Ui.isMenuOpen(n)) { return n; } } return ""; }\n' +
     'let lookingAt = ' + JSON.stringify(opts.looking || '') + ';\n' +
     'function nearList() { return near; }\n' +
+    'function anyClaim(){return Object.keys(claims).some(k=>claims[k]);}\n' +
+    'function busyMenuOpenNow(except){return KEYBOARD_MENUS.find(n=>n!==except&&sp.Ui.isMenuOpen(n))||"";}\n' +
     'function note(t) { notes.push(t); }\n' +
     lookVerb + partyPress;
   new Function('sp', 'T', 'claims', 'say', 'guard', 'magicOnP', 'near', 'notes', prelude + keys)(
@@ -237,7 +242,7 @@ if (keys && menus && partyPress && lookVerb) {
     yes('K10 Y on the same person still asks to be friends', w.lines.length === 1 && w.lines[0] === '/friend ' + HEX);
   }
   yes('K11 the look prompt says Ask to party for one and Party menu for the other',
-      /keyRow\(PARTY_NAME, row\.y \? 'Party menu' : 'Ask to party', !!row\.y\)/.test(front));
+      /keyRow\('Invite', row\.y \? 'Party menu' : 'Ask to party', !!row\.y\)/.test(front));
 }
 
 // ------------------------------------------------ the server's answers
@@ -271,10 +276,10 @@ function world() {
     lookupEspmRecordById: function () { return null; }
   };
   function run(block) {
-    new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
+    new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
       'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', require('../../tests/fixtures/ordinary-quest-items') + block)(
-      g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
+      require, g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
       function () { return 1; }, function () { }, function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function () { },

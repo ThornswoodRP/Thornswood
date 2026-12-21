@@ -98,7 +98,8 @@
   this machine's runtime identifier, so it carries the native libraries of
   this machine only, beside the dll where .NET looks for them, and every
   package file in a build is a hard link to the NuGet cache where the disk
-  allows one, so a build costs the disk only what it compiled. Copied, one
+  allows one. Whole-project builds copy them on Windows, where loaded
+  package files can lock another fixture through shared links. Copied, one
   build of the whole launcher was 580 MB (the native libraries of seventeen
   platforms) and the launcher project itself 224 MB.
 
@@ -197,6 +198,70 @@ function Write-LauncherBuildMarker {
     }
     if ($null -ne $ExitCode) { $event.exitCode = $ExitCode }
     Write-Host ('LAUNCHER_BUILD ' + ($event | ConvertTo-Json -Depth 4 -Compress))
+}
+
+# #5710: only inspect NuGet's reported extraction file, never walk the package
+# store. Require the job's explicit root instead of guessing a fallback.
+function Get-LauncherNuGetSharingPath([string]$Line, [string]$PackageRoot) {
+    if (-not $PackageRoot -or $Line -notmatch 'NuGet\.targets\(\d+,\d+\): error\b.*The process cannot access the file ''([^''\r\n]+)'' because it is being used by another process\.') { return }
+    $path = $Matches[1]
+    if (-not [IO.Path]::IsPathFullyQualified($path) -or -not [IO.Path]::IsPathFullyQualified($PackageRoot)) { return }
+    $path = [IO.Path]::GetFullPath($path)
+    $relative = [IO.Path]::GetRelativePath($PackageRoot, $path)
+    if ($relative -match '^[a-z0-9_.-]+[\\/][a-z0-9_.+-]+[\\/][a-z0-9]{8}\.[a-z0-9]{3}$' -and $relative -notmatch '(^|[\\/])\.\.?([\\/]|$)') { $path }
+}
+
+function Write-LauncherNuGetHolder([string]$Path, [string]$PackageRoot) {
+    try {
+        if (-not ('Thornswood.TestNuGetOpeners' -as [type])) {
+            # The same per-file Windows query used by StopAndMove.ps1, without
+            # its directory scan or any process action. Open for attributes only.
+            Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace Thornswood {
+    public static class TestNuGetOpeners {
+        [StructLayout(LayoutKind.Sequential)]
+        struct StatusBlock { public IntPtr Status; public UIntPtr Information; }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security,
+            uint disposition, uint flags, IntPtr template);
+
+        [DllImport("ntdll.dll")]
+        static extern int NtQueryInformationFile(SafeFileHandle file, out StatusBlock io,
+            IntPtr data, uint length, int infoClass);
+
+        public static long[] ForFile(string path) {
+            using var file = CreateFile(path, 0x80, 7, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            const int length = 4096;
+            var data = Marshal.AllocHGlobal(length);
+            try {
+                int status = NtQueryInformationFile(file, out var io, data, length, 47);
+                if (status != 0) throw new InvalidOperationException($"File holder query returned 0x{status:X8}");
+                int count = Marshal.ReadInt32(data);
+                if (count < 0 || count > (length - IntPtr.Size) / IntPtr.Size)
+                    throw new InvalidOperationException("File holder query returned an invalid count");
+                var ids = new long[count];
+                for (int i = 0; i < count; i++) ids[i] = Marshal.ReadIntPtr(data, (i + 1) * IntPtr.Size).ToInt64();
+                return ids;
+            } finally { Marshal.FreeHGlobal(data); }
+        }
+    }
+}
+'@ -ErrorAction Stop
+        }
+        $holders = @([Thornswood.TestNuGetOpeners]::ForFile($Path) | Where-Object { $_ -ne $PID })
+        $result = if ($holders) { ($holders | ForEach-Object { "pid $_" }) -join ', ' } else { 'no other holder observed; inconclusive' }
+        Write-Host ('LAUNCHER_NUGET_HOLDER ' + [IO.Path]::GetRelativePath($PackageRoot, $Path) + ': ' + $result)
+    } catch {
+        # A lost race or a failed query does not replace the SDK's error.
+        Write-Host ('LAUNCHER_NUGET_HOLDER query unavailable; inconclusive (' + $_.Exception.GetBaseException().GetType().Name + ')')
+    }
 }
 
 function Build-LauncherCode {
@@ -308,7 +373,25 @@ function Build-LauncherCode {
         # of these harnesses, 2 Nov 2026), and it was left running after the
         # harness ended.
         Write-LauncherBuildMarker -Stage 'compile-start' -Kind 'code' -Key $hash.Substring(0, 24) -Project ([xml]$projText)
-        $said = & $LauncherDotnet build (Join-Path $work 'launcher-code.csproj') -c Release -o $bin -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
+        # Inspect the first matching line as it arrives. NuGet or MSBuild can
+        # still buffer it, so this is a snapshot, not the holder at refusal.
+        $reported = $false
+        $packageRoot = $env:NUGET_PACKAGES
+        $said = & $LauncherDotnet build (Join-Path $work 'launcher-code.csproj') -c Release -o $bin -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | ForEach-Object {
+            if ($OnWindows -and $packageRoot -and -not $reported) {
+                try {
+                    $path = Get-LauncherNuGetSharingPath ([string]$_) $packageRoot
+                    if ($path) {
+                        $reported = $true
+                        Write-LauncherNuGetHolder $path $packageRoot
+                    }
+                } catch {
+                    $reported = $true
+                    Write-Host 'LAUNCHER_NUGET_HOLDER path could not be read; inconclusive'
+                }
+            }
+            $_
+        } | Out-String
         $compilerExitCode = $LASTEXITCODE
         Write-LauncherBuildMarker -Stage 'compile-exit' -Kind 'code' -Key $hash.Substring(0, 24) -Project ([xml]$projText) -ExitCode $compilerExitCode
         if ($compilerExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $bin ($name + '.dll')))) {
@@ -316,10 +399,9 @@ function Build-LauncherCode {
         }
         # Into place in one rename. Another harness may have built the same
         # code meanwhile; its copy is the same, and is used.
-        try { [IO.Directory]::Move($bin, $done) }
-        catch [IO.IOException] { if (-not (Test-Path -LiteralPath $dll)) { throw } }
+        Publish-LauncherHarnessBuild $bin $done $dll
     } finally {
-        Remove-Item -LiteralPath $work -Recurse -Force
+        Remove-LauncherHarnessWork $work
     }
     $dll
 }
@@ -338,6 +420,32 @@ function Get-LauncherProjectHash {
         [void]$all.Append($r).Append("`0").Append((-join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }))).Append("`n")
     }
     (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($all.ToString())) | ForEach-Object { $_.ToString('x2') })).Substring(0, 24)
+}
+
+# A runner's antivirus or another process may briefly hold a newly built
+# file. Keep publication atomic, and wait a bounded time for that handle.
+function Publish-LauncherHarnessBuild([string]$bin, [string]$done, [string]$dll) {
+    for ($attempt = 0; ; $attempt++) {
+        try { [IO.Directory]::Move($bin, $done); return }
+        catch {
+            if (Test-Path -LiteralPath $dll) { return }
+            $errorCause = $_.Exception
+            if ($errorCause.InnerException) { $errorCause = $errorCause.InnerException }
+            if ($attempt -ge 9 -or ($errorCause -isnot [IO.IOException] -and $errorCause -isnot [UnauthorizedAccessException])) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+function Remove-LauncherHarnessWork([string]$work) {
+    for ($attempt = 0; ; $attempt++) {
+        try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; return }
+        catch {
+            if (-not (Test-Path -LiteralPath $work)) { return }
+            if ($attempt -ge 9) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 
 function Build-LauncherProject {
@@ -360,17 +468,16 @@ function Build-LauncherProject {
         $bin = Join-Path $work 'bin'
         $sep = [IO.Path]::DirectorySeparatorChar
         Write-LauncherBuildMarker -Stage 'compile-start' -Kind 'project' -Key $hash -Project $launcherProjXml
-        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) '-p:CreateHardLinksForCopyLocalIfPossible=true' -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
+        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) ('-p:CreateHardLinksForCopyLocalIfPossible=' + (-not $OnWindows).ToString().ToLowerInvariant()) -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
         $compilerExitCode = $LASTEXITCODE
         Write-LauncherBuildMarker -Stage 'compile-exit' -Kind 'project' -Key $hash -Project $launcherProjXml -ExitCode $compilerExitCode
         if ($compilerExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $bin 'Thornswood.dll'))) {
             throw ('Build-LauncherProject: the .NET SDK refused launcher\app\Thornswood.csproj:' + [Environment]::NewLine + $said.Trim())
         }
         # Into place in one rename, as Build-LauncherCode does.
-        try { [IO.Directory]::Move($bin, $done) }
-        catch [IO.IOException] { if (-not (Test-Path -LiteralPath $dll)) { throw } }
+        Publish-LauncherHarnessBuild $bin $done $dll
     } finally {
-        Remove-Item -LiteralPath $work -Recurse -Force
+        Remove-LauncherHarnessWork $work
     }
     $dll
 }

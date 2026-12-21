@@ -191,30 +191,31 @@ attempt('A', function () {
   yes('A2 every row says what its key does', s.KEYS.every(function (r) { return r.label && r.what && r.what.length > 30; }));
   const modIds = [];
   (between(front, 'const MOD_KEYS = [', '];') || '').replace(/\['(\w+)', '/g, function (all, id) { modIds.push(id); return all; });
-  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and the mod settings window\'s',
-      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.concat(['menu']).sort().join());
-  yes('A2 and each says where it is changed instead, since MCM Helper writes its own files back on the way out',
-      s.MODS.every(function (m) { return /Changed on .*Mod Configuration|changed in that window/.test(m.what); }));
+  yes('A2 the other mods\' rows are the ones the front reads (' + modIds.length + '), and no row for the mod settings window',
+      modIds.length > 10 && s.MODS.map(function (m) { return m.id; }).sort().join() === modIds.slice().sort().join());
+  yes('A2 and none sends anybody to a mod settings menu: the server sets them, and none opens (#9209)',
+      s.MODS.every(function (m) { return m.what && !/Mod Configuration|changed in that window|Changed on/i.test(m.what); }));
 
   s.open();
   yes('A3 opening shows it and tells the plugin, which takes the keyboard for it',
       s.isOpen() && root.className === 'on' && p.told.indexOf('thornswood-front settings:opened') !== -1);
   const tabs = root.querySelector('#' + ID + '-nav').querySelectorAll('button[data-tab]').map(function (b) { return b.textContent; });
-  yes('A3 two tabs, Keys and Screen and chat (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Screen and chat');
+  yes('A3 three tabs, Keys, Screen and chat, and Connection (#9081) (' + tabs.join(', ') + ')',
+      tabs.join('|') === 'Keys|Screen and chat|Connection');
 
-  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57, menu: 'F4' },
+  s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57 },
                fov: { value: 90, min: 60, max: 140, def: 65 }, chatFade: 5, chatChoices: [5, 10, 15, 20, 0],
                needsBars: false, said: 'The emote wheel is now F.' });
   const html = body().html;
   yes('A4 it draws the keys as the front says they are: the wheel on F', /<div class="key">F<\/div><div><div class="label">The emote wheel</.test(html));
   yes('A4 and the line the front said goes at the foot', foot() === 'The emote wheel is now F.');
   yes('A4 a mod whose files are here is shown, with its key, and one that is not is left off',
-      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html) &&
-      /<div class="key">F4<\/div>/.test(html));
+      /<div class="key">Space<\/div><div><div class="label">Search</.test(html) && !/Lock on/.test(html));
+  yes('A4 and nothing on the page names a mod settings menu', !/Mod Configuration|mod settings window/i.test(html));
   yes('A4 F1 and F2 are named as the game client\'s', /F1 and F2 are the game client's/.test(html));
 
   const change = body().querySelectorAll('button[data-key]');
-  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length);
+  yes('A5 one Change for every key of ours (' + change.length + ')', change.length === names.length + 12);
   const wheel = change.filter(function (b) { return b.getAttribute('data-key') === 'WheelKey'; })[0];
   wheel.onclick.call(wheel);
   yes('A5 Change listens, and says so', /Press the key you want for the emote wheel/.test(foot()) &&
@@ -229,8 +230,22 @@ attempt('A', function () {
     p.fire(type || 'keydown', ev);
   }
   p.told.length = 0;
+  pressWith('LookActionRob', { key: 'e', keyCode: 69, shiftKey:true });
+  yes('Look action capture sends its modifier chord', sets().join() === 'LookActionRob 1042');
+  p.told.length = 0;
+  pressWith('LookActionHair', { button: 3, ctrlKey:true }, 'mousedown');
+  yes('Look action capture preserves mouse modifiers', sets().join() === 'LookActionHair 2307');
+  p.told.length = 0;
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
+  p.told.length = 0;
+  pressWith('PushToTalk', {}, 'unused');
+  if (s.captureThumbButton) {
+    s.captureThumbButton(258);
+    s.captureThumbButton(260);
+    p.fire('mousedown', { button: 4 });
+  }
+  yes('A6 Skyrim native Mouse 5 sets the binding once, with no duplicate browser event', sets().join() === 'PushToTalk 260');
   p.told.length = 0;
   pressWith('PushToTalk', { button: 0 }, 'mousedown');
   yes('A6 the left button is never taken, and it keeps listening', sets().length === 0 && /Listening/.test(body().html));
@@ -258,9 +273,10 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
-  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
-      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
-      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
+  // #4555: the popup is placed and sized by Thornswood's TrueHUD build, so the
+  // screen tab hands nobody a setting to change by hand.
+  yes('A8 and asks nobody to move the loot popup by hand in TrueHUD\'s own menu',
+      !/Recent Loot|Loot popup/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -273,8 +289,6 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
-  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
-      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&
@@ -308,10 +322,11 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'let CHAT_FADE = 10, NEEDS_BARS = true;\n' +
     'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
     'let TEXT_SIZE = 100;\n' +
+    'let pingNow = null;\n' +
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
     'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
-    block + '\n' +
+    require('./fixtures/look-actions')(front).bindings + block + '\n' +
     'return { setSetting: setSetting, iniWith: iniWith, keyRefusal: keyRefusal, settingsState: settingsState };')(
     sp, { js(code) { w.js.push(code); } },
     function () { return w.file; },
@@ -348,6 +363,11 @@ attempt('B', function () {
   yes('B1 and the page is handed the new state with what happened',
       !!st && st.keys.WheelKey === 210 && st.said === 'The emote wheel is now Insert.');
 
+  const actions = writerRig('LookActionTrade = 35\nLookShowTrade = 1\n', {});
+  actions.set('LookActionTrade', 1059);
+  yes('Independent action key saves', actions.api.settingsState().lookActions.keys.Trade === 1059);
+  actions.set('LookShowTrade', 0);
+  yes('Hiding a row keeps its action binding', actions.api.settingsState().lookActions.visible.Trade === false && actions.api.settingsState().lookActions.keys.Trade === 1059);
   w.set('MoldKey', 37);
   yes('B2 a key another of ours has is refused, and says which',
       w.said[w.said.length - 1] === 'K is already the character panel. Move that one first.' && w.writes.length === 1);
@@ -367,8 +387,8 @@ attempt('B', function () {
   w.set('CloseKey', 1);
   yes('B3 a key can always go back to its own default, even Escape, which the page does not offer',
       /\r\nCloseKey = 1\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Close the wheel is now Escape.');
-  w.set('MoldKey', 209);
-  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 209\r\n$/.test(w.file));
+  w.set('MoldKey', 207);
+  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 207\r\n$/.test(w.file));
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');
@@ -411,6 +431,24 @@ attempt('B', function () {
   const set = liftFrom(front, 'function setSetting(name, raw) {', '  ') || '';
   yes('B7 setSetting has the one writeFileSync, to INI, and reads the file again before it changes it',
       (set.match(/writeFileSync\(/g) || []).length === 1 && /const before = readText\(INI\);/.test(set));
+  const menuKeys = writerRig('', MAPPED);
+  menuKeys.set('MenuTab_identity_1', 258);
+  menuKeys.set('MenuTab_identity_2', 260);
+  yes('B8 tab binding has two independent 0-default slots', /MenuTab_identity_1 = 258/.test(menuKeys.file) &&
+      /MenuTab_identity_2 = 260/.test(menuKeys.file));
+  menuKeys.set('MenuTab_identity_2', 3109);
+  yes('B8 modifier chord saves independently and says the modifiers', /MenuTab_identity_2 = 3109/.test(menuKeys.file) &&
+      /Ctrl\+Shift\+K/.test(menuKeys.said[menuKeys.said.length - 1]));
+  menuKeys.set('MenuTab_identity_1', 0);
+  yes('B8 clear only removes the specified tab key', !/MenuTab_identity_1/.test(menuKeys.file) && /MenuTab_identity_2/.test(menuKeys.file));
+  menuKeys.set('MenuTheme', 2); menuKeys.set('MenuWidth', 1300);
+  yes('B8 menu look preferences persist in the existing settings file',
+      /MenuTheme = 2/.test(menuKeys.file) && /MenuWidth = 1300/.test(menuKeys.file));
+  menuKeys.set('MenuWidth', 9999);
+  yes('B8 menu look bounds are checked',/MenuWidth = 1300/.test(menuKeys.file));
+  const writesBefore = menuKeys.writes.length;
+  menuKeys.set('MenuTab_unknown_1', 260);
+  yes('B8 an unknown tab is refused', menuKeys.writes.length === writesBefore);
   yes('B7 and nothing writes the other mods\' files: they are only read',
       !/writeFileSync\([^)]*MCM/.test(front) && !/writeFileSync\([^)]*SKSEMenuFramework/.test(front));
 });
@@ -511,10 +549,12 @@ attempt('C', function () {
       /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&
       /settings: 'thornswoodSettings'/.test(between(front, 'const CAP_CLOSES = {', '};') || ''));
   yes('C7 its opened and closed move the settings claim, ready and opened hand it the state, and set goes to setSetting',
-      /if \(what === 'settings:opened'\) \{ T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
-      /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
+      /if \(what === 'settings:opened'\) \{ settingsShown = true; T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
+      /if \(what === 'settings:closed'\) \{ settingsShown = false; T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
+  yes('C7 native thumb-button down is offered to Settings or its grouped menu',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && \(T\.hasFocus\('settings'\) \|\| T\.hasFocus\('menu'\)\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens
@@ -541,7 +581,7 @@ attempt('D', function () {
       /root\.querySelector\('#' \+ ID \+ '-settings'\)\.onclick = settings;/.test(party) &&
       /function settings\(\) \{\n\s*try \{ if \(window\.thornswoodSettings\) \{ window\.thornswoodSettings\.open\(\); \} \} catch \(e\) \{ \}\n\s*close\(\);/.test(party));
   yes('D4 the K panel has Settings beside Help, hidden while creating like Help',
-      /data-act="help">Help<\/div>' \+\n\s*'<div class="tsbtn ghost" data-act="settings">Settings<\/div>'/.test(skills) &&
+      /data-act="help">Help<\/button>' \+\n\s*'<button type="button" class="tsbtn ghost" data-act="settings">Settings<\/button>'/.test(skills) &&
       /elSettings\.style\.display = cr \? 'none' : '';/.test(skills));
   yes('D4 and it opens Settings and puts K down',
       /window\.thornswoodSettings\.open\(\);[\s\S]{0,120}api\.close\(\);/.test(between(skills, 'elSettings.onclick = function () {', '};') || ''));
@@ -560,16 +600,16 @@ attempt('E', function () {
   // The launcher's display settings say it, beside what stayed, and so does
   // the Play page's In game card (E4).
   yes('E2 and the launcher\'s Settings says where the keys are changed',
-      /<TextBlock Theme="\{StaticResource Small\}" TextWrapping="Wrap" Margin="0,0,0,14"\s+Text="Every key, the field of view, the chat and the needs bars are set in the game, on Settings at the foot of the help panel and of the K, P and J panels\."\/>/.test(xaml));
+      /<TextBlock Theme="\{StaticResource Small\}" TextWrapping="Wrap"\s+Text="Open Settings in the game to change keys, field of view, chat and needs bars\."\/>/.test(xaml));
   yes('E3 resolution, the display mode, the frame limit and VSync stay on the launcher (#3146)',
       /x:Name="BoxResolution"/.test(xaml) && /x:Name="BoxFrameLimit"/.test(xaml) && /x:Name="ChkVSync"/.test(xaml) &&
       /x:Name="DisplayModeRow"/.test(xaml));
   // #3146 took the card off with the help pages, which Patrick had not asked
   // for; it came back on 30 Oct. Each row is read out of Thornswood.ini.
-  yes('E4 the Play page\'s In game card names the emote wheel, trade, party, friend and journal keys as bound',
-      /<StackPanel x:Name="QuickKeysCard"[^>]*>\s*<TextBlock Text="In game"/.test(xaml) && /<StackPanel x:Name="QuickKeys"\/>/.test(xaml) &&
+  yes('E4 the Play page\'s In game card names the emote wheel, trade, party, friend, journal and character keys as bound',
+      /<Border x:Name="QuickKeysCard"[^>]*>\s*<StackPanel>\s*<TextBlock Text="In game"/.test(xaml) && /<StackPanel x:Name="QuickKeys"\/>/.test(xaml) &&
       /keys = Keys\.All\(\);/.test(shellCs) &&
-      ['emotewheel', 'tradewith', 'party', 'friendkey', 'journal'].every(function (id) {
+      ['emotewheel', 'tradewith', 'party', 'friendkey', 'journal', 'skills'].every(function (id) {
         return new RegExp('AddKeyFor\\(keys, "' + id + '",').test(shellCs) && new RegExp('Dx\\("' + id + '",').test(keysCs);
       }));
 });

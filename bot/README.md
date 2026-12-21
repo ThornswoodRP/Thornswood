@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |
@@ -199,7 +199,14 @@ on dev has to measure. `#test-tasks` itself only ever holds Main (Patrick,
 #2276). On 12 Oct Patrick gave hand posts the Dev choice back, now that Dev
 has a forum of its own; #2413 had made them Main only.
 
-    /test-task title body [tag]   in Discord: Owner, Dev and Lead Gamemaster; tag is Main (default) or Dev
+    /test-task title body area race profession half character_class hold [tag]
+
+Use Any for a character or location requirement that does not restrict the task.
+The five area tags are Launcher, Installer, Discord, Website and In-Game.
+Run `/test-queue` to combine area, race, profession, profession half, class
+and hold filters. Choosing a specific value includes tasks open to Any.
+Typing Any shows tasks that have no restriction for that field.
+Only roles already allowed to post test tasks can run `/test-task`.
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or
@@ -213,8 +220,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.
@@ -229,7 +236,7 @@ once in the log.
   not take a post down (#3140): when any merged pull request that named the
   issue did, a measuring step on the scripts finding, partial fixes and a
   `Refs` written by mistake kept bugs people still meet off the list. Each
-  post taken down says why in the log, `known issues: took #N down:`. Its title and body are the issue's
+  post taken down says why in the log. Its title and body are the issue's
   last comment that starts `Known issue:`: a summary of a few words, whole
   and at most 45 characters, then in plain words what happens, where, how
   to avoid it, and what is being done about it. With no such comment there
@@ -237,9 +244,13 @@ once in the log.
   gets one comment saying what to write (Patrick, 12 Nov, after posts went
   up as the issue title cut mid-sentence over "Known on Main. The team is
   working on it"). No issue number and no link, because testers have no
-  GitHub. The post is deleted the moment the issue is no longer an open
-  finding: fixed and closed, closed any other way, its label taken off,
-  moved to Done, or a test task written on it.
+  GitHub. On the next pass after the issue is no longer an open finding,
+  a close as completed (shipped, with or without a Dev receipt) deletes
+  the post, an archived one too; any other close (not planned, a
+  duplicate), its label taken off, a move to another repository or a
+  deletion archives it with its replies (#8242), and the issue reopened or
+  labelled again brings the same post back. The log says which, `known
+  issues: deleted the post for #N:` or `archived the post for #N:`.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
@@ -397,14 +408,21 @@ board themselves, from two places, and each one becomes an issue in
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
 hub's Sessions page at that session (`/sessions?find=<session>`). The
-repository is public, so no Discord id goes in the issue, not even in a link
-(#7820): the issue names the character and profile, and the bot's post for
-the report in the staff channel links the account's sessions by Discord id,
-which is where a report from Discord, or one with no open session, sends
-staff. What the tester typed goes into the
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
 
 **Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
 nothing read these two forums: every suggestion and finding posted there
@@ -688,13 +706,14 @@ account: the one the Jarl named there, or the one its holder chooses on the
 Office page of K.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
+panel: Add and Remove beside the Court, the Steward and the Guard. An attached
+roster lists actual Discord role holders and refreshes when office membership
+or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
 who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is
 said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
+change from the game's Office tab is made by the site with the bot's token
 and comes to the same channel through the site's `moderation.log`, and so do
 two accounts holding one Jarl role and the end of that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
@@ -803,6 +822,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+`whole()` also gives a harness that names no `THORNSWOOD_BOT_DATA` a data
+folder of its own under the temp folder before the bot loads, so no harness
+writes `roots.pem` into the checkout's `bot\` folder (#7924). Outside `bot\`,
+nothing imports the bot but through `whole()`
+(`bot\tests\test-7924-bot-data-own.py` holds that).
 
 ## Running the bot's tests
 

@@ -137,6 +137,12 @@ function Invoke-Tool([string]$exe, [string[]]$arguments, [string]$cwd = '') {
   $psi.FileName = $exe; $psi.Arguments = ($q -join ' ')
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  # Every tool here writes UTF-8: node always, and 7-Zip because each call
+  # gives it -sccUTF-8. Read that way, whatever the console's code page is.
+  # Left to .NET, the output was read in the console's code page while
+  # 7-Zip wrote the OEM one, so a folder named with a letter outside ASCII came
+  # back as another letter wherever the two differ (#8235).
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
   if ($cwd) { $psi.WorkingDirectory = $cwd }
   $p = [Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
@@ -145,7 +151,7 @@ function Invoke-Tool([string]$exe, [string[]]$arguments, [string]$cwd = '') {
   return [pscustomobject]@{ Code = $p.ExitCode; Out = $out; Err = $err.Result }
 }
 function Get-ArchivePaths([string]$sz, [string]$archive) {
-  $r = Invoke-Tool $sz @('l', '-slt', $archive)
+  $r = Invoke-Tool $sz @('l', '-sccUTF-8', '-slt', $archive)
   if ($r.Code -ne 0) { throw ('7-Zip could not list ' + $archive + ': ' + $r.Err.Trim()) }
   $after = $false
   $paths = New-Object System.Collections.Generic.List[string]
@@ -236,7 +242,7 @@ foreach ($d in $base, $build, $outDir, $dl) {
 $got = Step { Receive-NexusRevisionArchive $Slug $Game $Revision $dl }
 if ($got.Status -ne 'published') { Die ('Revision ' + $Revision + ' of ' + $Slug + ' is ' + $got.Status + ', not published, and only a published revision is copied.') }
 Say ('  ' + $got.Path + ', ' + $got.Size.ToString('N0') + ' bytes, md5 ' + $got.Md5Hex)
-$r = Invoke-Tool $sz @('x', '-y', ('-o' + $base), $got.Path)
+$r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $base), $got.Path)
 if ($r.Code -ne 0) { Die ('7-Zip could not unpack revision ' + $Revision + ': ' + $r.Err.Trim()) }
 $basePaths = @(Step { Get-ArchivePaths $sz $got.Path })
 $baseJson = Join-Path $base 'collection.json'
@@ -255,7 +261,7 @@ Say '  every mod in it is ours or its page allows it in a collection' 'Green'
 
 $out = Join-Path $outDir ('collection_' + $next + '.7z')
 $tops = @(Get-ChildItem -LiteralPath $build -Force | ForEach-Object { $_.Name })
-$r = Invoke-Tool $sz (@('a', '-t7z', '-y', $out) + $tops) $build
+$r = Invoke-Tool $sz (@('a', '-sccUTF-8', '-t7z', '-y', $out) + $tops) $build
 if ($r.Code -ne 0) { Die ('7-Zip could not pack the copy: ' + $r.Err.Trim()) }
 $newPaths = @(Step { Get-ArchivePaths $sz $out })
 $gone = @($basePaths | Where-Object { $newPaths -notcontains $_ })

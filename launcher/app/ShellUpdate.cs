@@ -59,7 +59,11 @@ namespace Thornswood
             {
                 while (!launcherPollStop)
                 {
+#if THORNSWOOD_SMOKE
+                    Thread.Sleep((launcherCheckFailed ? LauncherMinGap : LauncherPoll) / 360);
+#else
                     Thread.Sleep(launcherCheckFailed ? LauncherMinGap : LauncherPoll);
+#endif
                     if (launcherPollStop) break;
                     if (playing) continue;
                     CheckUpdatesBackground(false);
@@ -85,7 +89,11 @@ namespace Thornswood
             lock (launcherAskGate)
             {
                 DateTime now = DateTime.UtcNow;
+#if THORNSWOOD_SMOKE
+                if (!loud && now - launcherAskedAt < TimeSpan.FromSeconds(1)) return false;
+#else
                 if (!loud && now - launcherAskedAt < LauncherMinGap) return false;
+#endif
                 launcherAskedAt = now;
                 return true;
             }
@@ -115,6 +123,9 @@ namespace Thornswood
             string launcherNote = Updater.LastLauncherCheck;
             Dispatcher.UIThread.Post(delegate
             {
+                // The uninstall is deleting the install: an answer that was
+                // on its way takes no update and starts no Fix in it (#5599).
+                if (removing) return;
                 LauncherAnswer(asked, launcher, launcherNote, launcherWhy, loud);
                 UpdateBySelf();
                 FixAfterVortex();

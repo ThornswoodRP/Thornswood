@@ -21,7 +21,7 @@
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -36,7 +36,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem', '/shrine-prayer',
+               '/problem', '/shrine-prayer', '/shrine-blessing',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -70,13 +70,13 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // /mold are still answered, and no help names any of them:
                // what you hold is on K, and the mold key presses a mold.
                '/deed', '/deeds', '/lock', '/unlock', '/mold', '/key',
-               // The offices' powers (#1638). Sent by the Office page of the
+               // The offices' powers (#1638). Sent by the Office tab of the
                // K panel, never typed, and so deliberately NOT in
                // PLAYER_WORDS: Patrick, 4 October, no chat commands for
                // anything people do, and a Jarl and a steward are people.
                '/evict', '/rent',
                // A Jarl gives or takes their hold's Court, Steward and Guard
-               // (#2551): Name and Remove on the Office page send it, never
+               // (#2551): Name and Remove on the Office tab send it, never
                // typed. It replaced /jarl, /steward and /guard.
                '/office',
                // The hold's drop box on the board (#2298). E on the box sends
@@ -94,7 +94,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // sends /deliver. Never typed, and not in PLAYER_WORDS either.
                // Write a letter goes through /board-submit-v1 (#4834).
                '/deliver',
-               // The company's terms card on the Office page of K, for staff
+               // The company's terms card on the Office tab of the Esc menu, for staff
                // (#512, #2695): propose, confirm and drop. Sent by the page,
                // never typed, and so NOT in PLAYER_WORDS.
                '/companyterms',
@@ -102,21 +102,18 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Confirm buttons, never typed, and so deliberately NOT in
                // PLAYER_WORDS. See the property block.
                '/haul',
-               // The world's card on the Office page of K, for staff (#513):
+               // The world's card on the Office tab of the Esc menu, for staff (#513):
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
                '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
-               // A property door's lock opening on the client, a pick (#2680):
-               // the front plugin's, never typed.
-               '/tspicked',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
                // invitation, and the gate answers everybody else anyway.
                '/give', '/spawn',
                // Staff's, gated on the staff roles and left out of
                // PLAYER_WORDS for the same reason. See the staff block.
-               '/kick', '/freeze', '/unfreeze', '/bring', '/silence',
+               '/kick', '/freeze', '/unfreeze', '/bring', '/to', '/silence',
                '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note',
                // One character or the whole account, and a character killed
                // for good (#1010).
@@ -132,11 +129,21 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A creature a spawn command made, taken out for good by
                // staff, kept or not (#2623). See the staff block.
                '/despawn',
-               // The crafting card on the Office page of K, for staff
+               // The crafting card on the Office tab of the Esc menu, for staff
                // (#3167): pick somebody, raise a rank, check a recipe, give
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
+               // Who is down, on the Office tab of the Esc menu, for staff (#6409):
+               // stand them up, let the wake happen, hold or run the clock,
+               // and the downed minutes. Sent by the page, never typed. See
+               // the staff down block, after the staff crafting block.
+               '/downstaff',
+               // The Esc menu's XP and Rest tabs, for staff (the Server
+               // Mechanics package, 14 Dec 2026): look at and save the
+               // settings. Sent by the menu, never typed. See the server
+               // menu block, after the staff down block.
+               '/menustaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -176,6 +183,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
                // block, after the durability block.
                '/furniture',
+               // Built dungeons (the Server Mechanics package, 14 Dec 2026):
+               // /dungeons alone opens the dungeon panel, and its buttons
+               // send the rest. Not in PLAYER_WORDS until Patrick says where
+               // the panel's own button goes. See the dungeons block.
+               '/dungeons',
                // Hair dye (#2675): the Hair dye page of K and Dye hair under
                // Near you on P send it, never typed, and so NOT in
                // PLAYER_WORDS. See the hair dye block.
@@ -199,6 +211,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // line is up outside a building too (#6980). Sent by the
                // plugin, never typed; see lookedAtDoor.
                '/doorlook',
+               // The game found a map marker (#9059). Sent by the plugin,
+               // never typed; see the map markers block.
+               '/mapfound',
                // A holder letting the person under the crosshair sleep there,
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.
@@ -221,11 +236,14 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // are the J panel's lines, never typed (#1630). /hidename too,
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
-               '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               '/friend', '/party', '/p', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
-               // The trade ships' panel, at a dock crate or on the Office page
+               // The trade ships' panel, at a dock crate or on the Office tab
                // for staff (#2700). Never typed, so not in PLAYER_WORDS.
                '/ship',
                // A market stall's panel (#3160): the lock key at a stall sends
@@ -236,9 +254,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // (#4655). Never typed, so not in PLAYER_WORDS.
                '/trap',
                // The trade carts' panel, at a cart stop's crate, from Raid
-               // cart on P, or on the Office page for staff (#3158). Never typed.
+               // cart on P, or on the Office tab for staff (#3158). Never typed.
                '/cart',
-               '/yes', '/no',
+               '/yes', '/no', '/request-answer-v1',
                // The dice. Rolled here now rather than on the roller's own
                // machine; see the branch for why that matters.
                '/roll', '/r'];
@@ -261,7 +279,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
 // Not /plot, /plant or /claim: a farm is worked and claimed at the plot, and
 // a building at its door, with the line under the crosshair (#1636, #1637).
 // Not /office, /evict or /rent: the offices' powers are buttons
-// on the Office page of K (#1638), and the board panel says what the hold
+// on the Office tab of the Esc menu (#1638), and the board panel says what the hold
 // has been paid. Not /rest: sitting or lying down is how you rest (#1603). Not /eat,
 // /drink or /bard (#1631): eating or drinking the item is the meal, and
 // playing an instrument or Sing on the emote wheel is the bard. Not /party: P on somebody asks and
@@ -274,5 +292,5 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
 // /stuck, /helpme and /report are the one thing a person in trouble must be
 // able to find (#414).
 const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
-                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/roll', '/needs'];
+                      '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
 

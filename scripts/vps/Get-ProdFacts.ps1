@@ -10,7 +10,12 @@
     services   sshd, ThornswoodBot and the runners: account, start mode, state
     files      sha256 of the live copies Check-ProdParity names (Caddyfile,
                site server.js, voice-server.js)
-    certs      subject and NotAfter of each certificate Caddy keeps
+    deployed   for each voice folder, the Release name and commit its
+               thornswood-deploy.json says it was deployed from (#6581)
+    certStore  the folder Caddy keeps its certificates in, from the live
+               Caddyfile's storage line
+    certs      subject, CA folder, NotBefore and NotAfter of each certificate
+               Caddy keeps there
     versions   file versions of node, caddy, python and sshd
     inboundRules  every enabled inbound Allow firewall rule: Name,
                DisplayName, protocol, local ports and remote addresses
@@ -57,6 +62,17 @@ function Get-ConfigBodyHash([string]$Text) {
     return -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($keep -join "`n"))) | ForEach-Object { $_.ToString('x2') })
 }
 
+# What a deploy record beside a folder says it put there: the Release's name
+# and the full commit, nothing else of the record (#6581). Empty when there is
+# no record, it does not parse, or its commit is not a full commit.
+function Get-DeployedFrom([string]$Path) {
+    $out = [ordered]@{ name = ''; commit = '' }
+    if (-not (Test-Path -LiteralPath $Path)) { return $out }
+    try { $r = [IO.File]::ReadAllText($Path).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $out }
+    if ($r -and [string]$r.commit -match '^[0-9a-f]{40}$') { $out.commit = [string]$r.commit; $out.name = [string]$r.name }
+    return $out
+}
+
 # Key names and value types only. A value never leaves this function.
 function ConvertTo-SettingShape($Json) {
     $out = [ordered]@{}
@@ -67,6 +83,15 @@ function ConvertTo-SettingShape($Json) {
         $out[$p.Name] = $t
     }
     return $out
+}
+
+# The folder Caddy keeps its certificates and ACME account in: the path of
+# the Caddyfile's storage line, "storage file_system <path>" or the block form
+# with a root line (#7710). '' when it names none.
+function Get-CaddyStore([string]$Caddyfile) {
+    $m = [regex]::Match($Caddyfile, '(?m)^\s*storage\s+file_system\s+(?:\{\s*root\s+)?"?([^"\s{}]+)"?')
+    if ($m.Success) { return ($m.Groups[1].Value -replace '/', '\') }
+    return ''
 }
 
 function Get-ProdFacts {
@@ -91,11 +116,30 @@ function Get-ProdFacts {
     foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
     }
+    # The commit each voice folder was deployed from, off the record every
+    # deploy leaves beside it (Artifact.ps1, the deploy agent's Record.cs), so
+    # a file is held to the source it came from (#6581). Only the Release's
+    # name and the commit leave the box.
+    $deployed = [ordered]@{}
+    foreach ($d in 'C:\Thornswood-Voice', 'C:\Thornswood-Voice-Dev') {
+        $deployed[$d] = Get-DeployedFrom (Join-Path $d 'thornswood-deploy.json')
+    }
+    # The certificates Caddy serves, from the folder the live Caddyfile's
+    # storage line names (#7710). Until 7 Dec 2026 this read the SYSTEM
+    # profile's Caddy folder, which Caddy left when the storage line moved it
+    # into data (#2578), and data\caddy\certificates, where Caddy never
+    # writes. So it read the copy left behind there, which still ends on
+    # 14 Dec, while the public certificate logs show both names renewed by
+    # Let's Encrypt on 13 and 14 Nov, when Caddy's renewal of them was due.
+    $certStore = ''
+    if (Test-Path -LiteralPath 'C:\Thornswood-Caddy\Caddyfile') { $certStore = Get-CaddyStore (Get-Content -LiteralPath 'C:\Thornswood-Caddy\Caddyfile' -Raw) }
     $certs = @()
-    foreach ($root in "$env:SystemRoot\System32\config\systemprofile\AppData\Roaming\Caddy\certificates", 'C:\Thornswood-Caddy\data\caddy\certificates') {
-        Get-ChildItem -LiteralPath $root -Recurse -Filter *.crt | ForEach-Object {
+    if ($certStore) {
+        # file_system storage lays them out as certificates\<CA>\<name>\<name>.crt.
+        Get-ChildItem -LiteralPath (Join-Path $certStore 'certificates') -Recurse -Filter *.crt | ForEach-Object {
             try { $c = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $_.FullName
-                  $certs += [ordered]@{ subject = $c.Subject; notAfterUtc = $c.NotAfter.ToUniversalTime().ToString('o') } } catch { }
+                  $certs += [ordered]@{ subject = $c.Subject; ca = [string]$_.Directory.Parent.Name
+                                        notBeforeUtc = $c.NotBefore.ToUniversalTime().ToString('o'); notAfterUtc = $c.NotAfter.ToUniversalTime().ToString('o') } } catch { }
         }
     }
     $versions = [ordered]@{}
@@ -130,8 +174,8 @@ function Get-ProdFacts {
     $envNames = @([Environment]::GetEnvironmentVariables('Machine').Keys | Where-Object { $_ -like 'THORNSWOOD_*' } | Sort-Object)
     [ordered]@{
         takenUtc = (Get-Date).ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
-        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies
-        certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
+        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies; deployed = $deployed
+        certStore = $certStore; certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
         firewallProfiles = $fwProfiles; edgeVersion = $edge; edgeInstallBlocked = $edgeBlocked
     }
 }

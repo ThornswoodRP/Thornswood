@@ -470,6 +470,46 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// The old Game folders an install moved aside (InstallSteps.Run,
+        /// #4705), each Root\Game-old-<minute>. Found by that exact shape and
+        /// nothing looser, so a folder somebody named Game-old-mine is not
+        /// one of them.
+        ///
+        /// The install moves one aside when it finds a Game folder the
+        /// launcher did not make, and asks first: the launcher reads that
+        /// folder instead of the Steam copy, so it cannot stay. Nothing here
+        /// knew the name, so an uninstall left it, the install folder was
+        /// never empty, and the farewell called it "not Thornswood's" though
+        /// Thornswood put it there (#5821). It is the game copy an earlier
+        /// install used, so it goes with the game files when the uninstall
+        /// is told to remove them, named on the uninstall's first question
+        /// with its size; told to keep them, it stays and the farewell says
+        /// what it is.
+        /// </summary>
+        public static string[] Parked()
+        {
+            var l = new System.Collections.Generic.List<string>();
+            try
+            {
+                if (string.IsNullOrEmpty(Paths.Root) || !Directory.Exists(Paths.Root)) return l.ToArray();
+                foreach (string d in Directory.GetDirectories(Paths.Root, InstallSteps.ParkedPrefix + "*"))
+                {
+                    string n = Path.GetFileName(d);
+                    DateTime when;
+                    if (n.Length != InstallSteps.ParkedPrefix.Length + InstallSteps.ParkedStamp.Length) continue;
+                    if (!n.StartsWith(InstallSteps.ParkedPrefix, StringComparison.Ordinal)) continue;
+                    if (!DateTime.TryParseExact(n.Substring(InstallSteps.ParkedPrefix.Length), InstallSteps.ParkedStamp,
+                                                System.Globalization.CultureInfo.InvariantCulture,
+                                                System.Globalization.DateTimeStyles.None, out when)) continue;
+                    l.Add(d);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Swallow.Note("Uninstall.Parked", ex); }
+            l.Sort(StringComparer.OrdinalIgnoreCase);
+            return l.ToArray();
+        }
+
+        /// <summary>
         /// Everything in Profile except what a kept game copy needs: its
         /// record (OwnGame) and an own folder not made yet (Payload).
         /// </summary>
@@ -507,6 +547,10 @@ namespace Thornswood
             // Profile\Payload, Thornswood's own files under Root, and it goes
             // with the mods even when the saves in Profile stay (#1226).
             if (deleteMods && (!Paths.Collection || Paths.OwnFirst)) leave.Add(Paths.Game);
+            // The old Game folders an install moved aside go with the game
+            // files, under the collection too: that is where the install
+            // moves one aside (Parked, #5821).
+            if (deleteMods) leave.AddRange(Parked());
 
             leave.Add(Paths.Personal);
             // Profile and config.json go whole. There was a box, "Keep this
@@ -586,21 +630,21 @@ namespace Thornswood
         public static string[] RemoveNow(string[] targets, string runningFrom)
         {
             string root;
-            try { root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\"; }
+            try { root = Path.GetFullPath(Paths.Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; }
             catch { return new string[0]; }
             if (root.Length < 4) return new string[0];
             string from = "";
-            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd('\\') + "\\"; } catch (Exception ex) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
+            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
 
             var later = new System.Collections.Generic.List<string>();
             foreach (string t in targets)
             {
                 if (string.IsNullOrEmpty(t)) continue;
                 string full;
-                try { full = Path.GetFullPath(t).TrimEnd('\\'); }
+                try { full = Path.GetFullPath(t).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
                 catch { continue; }
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-                if (from.Length > 0 && from.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase)) { later.Add(full); continue; }
+                if (from.Length > 0 && from.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) { later.Add(full); continue; }
                 try
                 {
                     if (Directory.Exists(full))
@@ -740,8 +784,14 @@ namespace Thornswood
             // Root. Every caller already gets that right; this is here so that
             // one wrong path in a list somewhere can never turn into rmdir /s
             // /q pointed at somebody's game or their documents.
+            //
+            // Ended with the separator GetFullPath writes, not a typed
+            // backslash. The same on Windows; elsewhere the typed one fenced
+            // out every target, so the harnesses that run this off Windows
+            // read a script with nothing in it (#8392). RemoveNow's fence is
+            // written the same way.
             string root;
-            try { root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\"; }
+            try { root = Path.GetFullPath(Paths.Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; }
             catch { return null; }
             if (root.Length < 4) return null;
 
@@ -846,6 +896,10 @@ namespace Thornswood
             {
                 ps.AppendLine("$why['Game'] = 'Thornswood''s copy of the game. You chose to keep it, so a reinstall can reuse it.'");
                 ps.AppendLine("$why['Profile'] = 'the record of Thornswood''s copy of the game, kept with it so a reinstall knows it.'");
+                // Thornswood's, and kept because the game files were (#5821).
+                foreach (string parked in Parked())
+                    ps.AppendLine("$why[" + PsQuote(Path.GetFileName(parked)) +
+                                  "] = 'Thornswood''s old game folder, which an earlier install moved aside. You chose to keep the game files, so it was kept.'");
             }
             // Whatever this uninstall set out to remove from the install folder
             // and is still there is Thornswood's and failed to go. It is said

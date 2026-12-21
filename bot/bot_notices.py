@@ -265,7 +265,7 @@ async def _notice_delete(message_id):
 async def watch_staff_notices():
     await client.wait_until_ready()
     if not github_token():
-        log('notices: no GitHub token (GITHUB_TOKEN_FILE or GITHUB_TOKEN), so '
+        log('notices: no GitHub token (GITHUB_TOKEN_FILE), so '
             'issues labelled "%s" are not said' % STAFF_NOTICE_LABEL)
         return
     state = _state_read(STAFF_NOTICES)

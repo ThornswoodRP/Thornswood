@@ -17,7 +17,9 @@
     4. Get-EnginePinNotes: the fork pull requests by merge commit, the
        Thornswood issues they name, and their Test tasks and explicitly authored
        known issues in the shape
-       done-on-merge.yml reads;
+       done-on-merge.yml reads, each ending where done-on-merge.yml and
+       bot/pr_tasks.py end one, so a link under a fork's test task stays out
+       of the pin (#8117);
     5. engine-pin.yml's shape: the tick, the three jobs, which token each
        holds, that only the read only job runs the npm build, every action by
        commit, and no secret or self-hosted runner;
@@ -48,7 +50,7 @@ function Yes([string]$what, [bool]$cond) {
 
 # ---- 1. the pages match the records ------------------------------------------
 $diff = @(Update-EnginePinText -Repo $root -Check)
-Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all seven' }) + ')') ($diff.Count -eq 0)
+Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all eight' }) + ')') ($diff.Count -eq 0)
 $facts = Get-EnginePinFacts $root
 Yes 'the records name one engine, and the facts read from them' ($facts.Commit -match '^[0-9a-f]{40}$' -and $facts.ServerSha256 -match '^[0-9a-f]{64}$' -and $facts.FrontFiles -gt 0)
 
@@ -118,6 +120,19 @@ try {
     Yes 'a library-only change writes only THIRD-PARTY.md' ($tableWrote.Count -eq 1 -and $tableWrote[0] -eq 'THIRD-PARTY.md')
     $measuredPage = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
     Yes 'both measured rows retain declared values and normalize their file leaves' ($measuredPage.Contains('| fixture-port | 1.2.3 | fixture-declaration | `MpClientPlugin.dll` |') -and $measuredPage.Contains('| fixture-library | the fork''s | not declared; its text is in `fixture-library.txt` | `MpClientPlugin.dll` |'))
+
+    # A dependency patch must update the npm notice rows with its actual record.
+    $fp = Join-Path $plant 'records/front-build.json'
+    $front = [IO.File]::ReadAllText($fp) | ConvertFrom-Json
+    $front.packages | Add-Member -NotePropertyName 'npm-fixture-package-7.29.19' -NotePropertyValue ([pscustomobject]@{ package = 'fixture-package'; version = '7.29.19'; licence = 'MIT' })
+    [IO.File]::WriteAllText($fp, ($front | ConvertTo-Json -Depth 10))
+    $npm = @(Update-EnginePinText -Repo $plant -Check)
+    Yes 'changed npm package inventory names only the generated front package block' ($npm.Count -eq 1 -and $npm[0] -eq 'THIRD-PARTY.md front-packages')
+    $null = Update-EnginePinText -Repo $plant
+    $withNpm = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
+    Yes 'the new npm dependency has its exact version, licence and text file' $withNpm.Contains('| fixture-package | 7.29.19 | MIT | `npm-fixture-package-7.29.19.txt` |')
+    [IO.File]::WriteAllText($fp, ([IO.File]::ReadAllText((Join-Path $root 'records/front-build.json')) | ConvertFrom-Json | ForEach-Object { $_.forkCommit = $new; $_.files.'build.js'.sha256 = '7' * 64; $_.files.'build.js'.bytes = 1234567; $_ } | ConvertTo-Json -Depth 10))
+    $null = Update-EnginePinText -Repo $plant
     Yes 'generated inventory tables round trip through Check' (@(Update-EnginePinText -Repo $plant -Check).Count -eq 0)
     Yes 'library updates preserve unrelated text and the credits page' ((& $outside $same) -eq (& $outside $measuredPage) -and [IO.File]::ReadAllText((Join-Path $plant 'site/data/site/credits.md')).Contains("/tree/$new)"))
     $badRecord = [IO.File]::ReadAllText($lp) | ConvertFrom-Json
@@ -151,7 +166,7 @@ try {
 # ---- 3. the step, over stand-in answers --------------------------------------
 $H = '1111111111111111111111111111111111111111'
 $P = '2222222222222222222222222222222222222222'
-function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
+function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; queuedPr = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
 function Get-Answer($w) {
     $PinHead = '6666666666666666666666666666666666666666'
     return {
@@ -174,7 +189,10 @@ function Get-Answer($w) {
         throw "the stand-in has no answer for $path"
     }.GetNewClosure()
 }
-function Step($w, [string]$pin = $P) { return (Get-EnginePinStep $pin (Get-Answer $w)) }
+function Step($w, [string]$pin = $P) {
+    $queued = { param([int]$number) return ($number -eq $w.queuedPr) }.GetNewClosure()
+    return (Get-EnginePinStep $pin (Get-Answer $w) $queued)
+}
 $green = [pscustomobject]@{ id = 7; status = 'completed'; conclusion = 'success'; head_sha = $H; head_branch = 'thornswood/engine-changes'; event = 'push'; html_url = 'https://example/7'; repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' }; head_repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' } }
 $art = [pscustomobject]@{ name = "thornswood-engine-$H"; expired = $false }
 
@@ -228,6 +246,18 @@ $s = Step $w
 Yes '  behind main and conflicting goes to pin, and says why' ($s.Step -eq 'pin' -and $s.Why -match 'conflicts with main')
 $w = New-Behind; $w.pinCheck = Check-Run 307 'completed' 'failure'; $w.pinBehind = 0
 Yes '  red but not behind main stays ready: a remake would change nothing' ((Step $w).Step -eq 'ready')
+
+# #8796: record the newer fork build while the old pin is queued. Once
+# the record is ready, leave the queued branch for its merge or dequeue.
+$w = New-Behind; $w.branchPin = $P; $w.pinBehind = 0; $w.queuedPr = 42
+$recorded = $w.engineRuns
+$w.engineRuns = @()
+Yes 'record: the fork can be recorded while the older pin is queued' ((Step $w).Step -eq 'record')
+$w.engineRuns = $recorded
+$s = Step $w
+Yes 'queued: the newer record is ready but the older pull request keeps its branch' ($s.Step -eq 'queued' -and $s.Pr -eq 42 -and $s.Run -eq 95 -and $s.Head -eq $H)
+$w.queuedPr = $null
+Yes 'pin: once the previous pull request leaves the queue, the recorded head can be pushed' ((Step $w).Step -eq 'pin')
 
 $w = New-World
 $w.forkRuns = @([pscustomobject]@{ id = 8; status = 'in_progress'; conclusion = $null; head_sha = $H; head_branch = 'thornswood/engine-changes'; event = 'push'; html_url = 'https://example/8'; repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' }; head_repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' } })
@@ -311,8 +341,14 @@ $fake = {
             body = "Fixes the flash.`r`n`r`nRelease note: The loading screen shows no flash`r`n- The screen stays dark until the picture is up.`r`n`r`nTest task for Thornswood #3130: No flash before the loading screen`r`nServer: Main`r`n`r`n1. Load in.`r`nWhat should happen: no flash.`r`n`r`n---`r`nfooter" }
     }
     if ($path -eq 'repos/ThornswoodRP/skymp/pulls/81') { return [pscustomobject]@{ number = 81; title = 'An equipped form is not drunk'; body = $script:body81 } }
+    if ($path -match '^repos/ThornswoodRP/Thornswood/issues/(\d+)$') {
+        $script:issueReads += [int]$Matches[1]
+        return [pscustomobject]@{ number = [int]$Matches[1]; state = $(if ($script:closed -contains [int]$Matches[1]) { 'closed' } else { 'open' }) }
+    }
     throw "no answer for $path"
 }
+$script:closed = @()
+$script:issueReads = @()
 $script:body81 = 'Refs Thornswood #1649 and thornswood #1383.'
 $n = Get-EnginePinNotes $P $H $fake
 Yes 'the fork pull requests come from merge commits alone' ($n.Count -eq 2 -and $n.PullRequests[0] -like '- fork #133: *')
@@ -327,8 +363,128 @@ $n = Get-EnginePinNotes $P $H $fake
 Yes '  a fork pull request that says none adds nothing and is not named' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up." -and @($n.NoNote).Count -eq 0)
 $script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake."
 $n = Get-EnginePinNotes $P $H $fake
-Yes '  two notes join into one, the second headline as a line under the first' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- An equipped form stays on`n- A worn piece is never drunk by mistake.")
+# #8338: the pin is one pull request with one note, in the shape every note
+# has: one title and "- " lines. A second note's headline is a title, never
+# one of the lines (#8158 at bcd68cd had two titles as "- " lines).
+Yes '  #8338: two notes make one, the first headline over every note''s own lines, no second title' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: and the pin''s note passes the rules every pull request''s note is held to' (@([Thornswood.ReleaseNotes.PrNote]::Problems("Release note: " + $n.ReleaseNote)).Count -eq 0 -and [Thornswood.ReleaseNotes.PrNote]::Read("Release note: " + $n.ReleaseNote).Text -eq $n.ReleaseNote)
+$script:body81 = "Release note: The screen stays dark`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake."
+$n = Get-EnginePinNotes $P $H $fake
+Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+
+# #8338: a test task ends where done-on-merge.yml and bot/pr_tasks.py end it
+# (#8127): at the pull request's own lines, and after a blank line at any line
+# that is not one of the task's own. #8158 carried a session link that way.
+$script:body81 = "Test task for Thornswood #6712: Lie down in inn beds`nServer: Main`n1. Press a bed.`nWhat should happen: you lie down.`n`nhttps://claude.ai/code/session_x"
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: a line after a blank that is not the task''s own ends it (the session link stays out)' ($t.TestTasks.Count -eq 2 -and $t.TestTasks[1] -ceq "Test task for #6712: Lie down in inn beds`nServer: Main`n1. Press a bed.`nWhat should happen: you lie down.")
+$script:body81 = "Test task for Thornswood #6712: Lie down in inn beds`nServer: Main`n`n1. Press a bed.`n`nWhat should happen: you lie down.`nRelease note: Beds work again`n- Pressing a bed lies you down."
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: its own lines go on after a blank, and a Release note line ends it' ($t.TestTasks.Count -eq 2 -and $t.TestTasks[1] -ceq "Test task for #6712: Lie down in inn beds`nServer: Main`n`n1. Press a bed.`n`nWhat should happen: you lie down.")
+$script:body81 = "Known issue for Thornswood #5053: A drop remains out of reach`nServer: Main`nWhat happens: it stays.`n`nWhere: Beside a container.`nWhose work: mine"
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: a known issue goes on past a blank line, as done-on-merge.yml reads it, and ends at Whose work' (@($t.KnownIssues).Count -eq 1 -and $t.KnownIssues[0] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`nWhat happens: it stays.`n`nWhere: Beside a container.")
+# And with done-on-merge.yml's own text, so the three readers stay one grammar.
+$dom = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/done-on-merge.yml'))
+$enginePinText = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/EnginePin.ps1'))
+foreach ($ps in @("'^\s*#{1,6}\s'", "'^\s*---\s*$'", "'^\s*[\uD800-\uDBFF]'", "'(?i)^\s*(?:Release note|Whose work)\s*:'",
+                  "'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'")) {
+    Yes ("#8338: EnginePin.ps1 ends a block with done-on-merge.yml's own " + $ps) ($dom.Contains($ps) -and $enginePinText.Contains($ps))
+}
 $pin = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/Update-EnginePin.ps1'))
+
+# #8317: GitHub's own cross-repository form and the issue's address name an
+# issue too, and so does a block headed that way; a bare "#N" is the fork's
+# own number, and another repository called Thornswood-something is not ours.
+$script:body81 = @'
+Refs ThornswoodRP/Thornswood#7689 and EvilPatrick06/Thornswood#4890.
+See https://github.com/ThornswoodRP/Thornswood/issues/6621 for the report.
+Not ThornswoodRP/Thornswood-Ops#12, ThornswoodRP/skymp#180, MyThornswood #5 or #42.
+
+Test task for ThornswoodRP/Thornswood#6796: Sit once and stay seated
+Server: Main
+1. Sit on a bench.
+What should happen: You stay seated.
+'@
+$cross = Get-EnginePinNotes $P $H $fake
+Yes 'the cross-repository form and the address name issues, and nothing else does' ((@($cross.Issues) -join ',') -eq '3130,4890,6621,6796,7689')
+Yes 'a test task headed with the cross-repository form comes over as done-on-merge.yml reads it' ($cross.TestTasks.Count -eq 2 -and $cross.TestTasks[1] -ceq "Test task for #6796: Sit once and stay seated`nServer: Main`n1. Sit on a bench.`nWhat should happen: You stay seated.")
+
+# #8339: what a fork pull request says of each issue it names comes over as
+# the line done-on-merge.yml reads, so a fix nobody would notice gets its
+# Fixed by line; the newest fork pull request speaks for an issue; and an
+# issue that is no longer open here is carried only as its Refs line.
+$script:body81 = @'
+Refs Thornswood #6255 and Thornswood #7100.
+
+No test task for Thornswood #6255: nobody would notice this fix.
+More to come on ThornswoodRP/Thornswood#7100: the server half.
+
+<!-- No test task for Thornswood #9001: inside a comment, never read -->
+```
+More to come on Thornswood #9002: inside a fence, never read
+```
+'@
+$script:issueReads = @()
+$said = Get-EnginePinNotes $P $H $fake
+Yes 'a "No test task for Thornswood #N" line comes over as "No test task for #N"' ((@($said.NoTestTask) -join '|') -ceq 'No test task for #6255: nobody would notice this fix.')
+Yes 'a "More to come on" line comes over, in either form of the name' ((@($said.MoreToCome) -join '|') -ceq 'More to come on #7100: the server half.')
+Yes '  lines inside an HTML comment or a fenced block are not read, nor named' (-not ((@($said.Issues) -join ',') -match '900[12]') -and (@($said.Issues) -join ',') -eq '3130,6255,7100')
+Yes '  only the issues something is said of are read from GitHub, each once' ((@($script:issueReads | Sort-Object) -join ',') -eq '3130,6255,7100')
+
+# The newest fork pull request that speaks of an issue speaks for it: #81 is
+# merged after #133, whose test task finishes #3130.
+$script:body81 = "Refs Thornswood #3130.`n`nMore to come on Thornswood #3130: the second half."
+$later = Get-EnginePinNotes $P $H $fake
+Yes 'a newer "More to come" leaves the issue open: the older test task is not carried' (@($later.TestTasks).Count -eq 0 -and (@($later.MoreToCome) -join '|') -ceq 'More to come on #3130: the second half.')
+$script:body81 = "Refs Thornswood #3130.`n`nNo test task for Thornswood #3130: nobody would notice this half."
+$both = Get-EnginePinNotes $P $H $fake
+Yes 'a test task beats a newer "No test task" line: both finish it, and the test task says more' (@($both.TestTasks).Count -eq 1 -and @($both.NoTestTask).Count -eq 0)
+
+# An issue that is no longer open gets none of its blocks or lines, which
+# done-on-merge.yml would pass over and bot/pr_tasks.py would refuse.
+$script:body81 = "Refs Thornswood #6255.`n`nNo test task for Thornswood #6255: nobody would notice this fix."
+$script:closed = @(3130, 6255)
+$gone = Get-EnginePinNotes $P $H $fake
+Yes 'a closed issue is carried as Refs alone, and named as not open' ((@($gone.Issues) -join ',') -eq '3130,6255' -and @($gone.TestTasks).Count -eq 0 -and @($gone.NoTestTask).Count -eq 0 -and (@($gone.NotOpen) -join ',') -eq '3130,6255')
+$script:closed = @()
+
+# The fork's own check (Check-ForkPrBody.ps1 over Read-EnginePinBody).
+$fb = Read-EnginePinBody 'A fix (Thornswood #10)' "Refs Thornswood #11.`n`nNo test task for Thornswood #11: nobody would notice this fix."
+Yes 'the fork check names an issue the title names with nothing said of it' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0].Issue -eq 10 -and $fb.Problems[0].Kind -eq 'unsaid' -and $fb.Problems[0].Text -match '^Thornswood #10 is named')
+$fb = Read-EnginePinBody '' "Refs Thornswood #12.`n`nNo test task for Thornswood #12: nobody would notice.`nMore to come on Thornswood #12: more."
+Yes '  and an issue with two of the three said, asking for one' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0].Kind -eq 'two' -and $fb.Problems[0].Text -match '^Thornswood #12: the body says a "No test task.*and a "More to come.*; say one\.$')
+$fb = Read-EnginePinBody '' "Refs Thornswood #13.`n`nTest task for Thornswood #13: The door opens`nServer: Main`n1. Open it.`nWhat should happen: It opens."
+Yes '  and passes a test task block alone' (@($fb.Problems).Count -eq 0)
+$fb = Read-EnginePinBody '' "Refs Thornswood #N`n`n<!-- Test task for Thornswood #N: <title>`nNo test task for Thornswood #15: an example in a note -->`nRelease note: none"
+Yes '  and the fork''s blank template names no issue (its #N is no number, its notes are not read)' (@($fb.Issues).Count -eq 0 -and @($fb.Problems).Count -eq 0)
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("fork-body-" + [guid]::NewGuid().ToString('N') + '.md')
+$fakeGh = Join-Path ([IO.Path]::GetTempPath()) ("fake-gh-" + [guid]::NewGuid().ToString('N') + '.ps1')
+$check = Join-Path $root 'scripts/release/Check-ForkPrBody.ps1'
+try {
+    # A stand-in for gh: issue 16 is closed, 17 is open, 18 is a pull request, 19 cannot be read.
+    [IO.File]::WriteAllText($fakeGh, @'
+param([string]$verb, [string]$path)
+switch -regex ($path) {
+    '/issues/16$' { '{"number":16,"state":"closed"}'; exit 0 }
+    '/issues/17$' { '{"number":17,"state":"open"}'; exit 0 }
+    '/issues/18$' { '{"number":18,"state":"open","pull_request":{}}'; exit 0 }
+    default { 'HTTP 502'; exit 1 }
+}
+'@)
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #14.`n`nRelease note: none")
+    $o = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Offline 2>&1 | ForEach-Object { [string]$_ }); $red = $LASTEXITCODE
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #14.`n`nNo test task for Thornswood #14: nobody would notice this fix.`n`nRelease note: none")
+    $o2 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Offline 2>&1 | ForEach-Object { [string]$_ }); $green = $LASTEXITCODE
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #16, Thornswood #17 and Thornswood #18.")
+    $o3 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Gh $fakeGh 2>&1 | ForEach-Object { [string]$_ }); $read3 = $LASTEXITCODE
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #19.")
+    $o4 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Gh $fakeGh 2>&1 | ForEach-Object { [string]$_ }); $read4 = $LASTEXITCODE
+} finally { Remove-Item -LiteralPath $tmp, $fakeGh -Force -ErrorAction SilentlyContinue }
+Yes 'Check-ForkPrBody.ps1 is red for an issue with nothing said, naming it' ($red -eq 1 -and ($o -join "`n") -match 'FAIL  Thornswood #14')
+Yes '  and green once the body says it' ($green -eq 0 -and ($o2 -join "`n") -match 'PASS  Thornswood #14')
+Yes '  it asks only of an open issue: a closed issue and a pull request pass, an open one is named' ($read3 -eq 1 -and ($o3 -join "`n") -match 'PASS  Thornswood #16, which is no open issue' -and ($o3 -join "`n") -match 'FAIL  Thornswood #17' -and ($o3 -join "`n") -match 'PASS  Thornswood #18, which is no open issue')
+Yes '  and a read that fails stops it red, so nothing passes unread' ($read4 -eq 1 -and ($o4 -join "`n") -match 'FAIL  Thornswood #19 could not be read from GitHub')
 
 # Explicit fork-authored known issues travel beside test tasks. A reference
 # alone must never invent an unchanged declaration for the author.
@@ -354,6 +510,24 @@ Yes 'a full known-issue block preserves authored lines and stops at the next tes
 Yes 'a test task stops at a following known-issue block without losing its own steps' ($mixed.TestTasks.Count -eq 2 -and $mixed.TestTasks[1] -ceq "Test task for #6885: A character keeps the same view`nServer: Main`n1. Join and look around.`nWhat should happen: The view stays where you set it.")
 Yes 'known-only issues are still included among the pin references' ((@($mixed.Issues) -join ',') -eq '1649,3130,4511,5053,6885,6886')
 
+# #8117: a line between a fork test task's last step and the footer came
+# over into the pin's test task, and the pin's check refused the link (30 Nov
+# and 6 Dec). The block ends where done-on-merge.yml and bot/pr_tasks.py end
+# it: after a blank line only a test task's own line goes on, and the pull
+# request's own Release note line ends any block.
+$script:body81 = "Refs Thornswood #6885.`r`n`r`nTest task for Thornswood #6885: A character keeps the same view`r`nServer: Main`r`n`r`n1. Join and look around.`r`n`r`nWhat should happen: The view stays where you set it.`r`n`r`nhttps://claude.ai/code/session_0000example`r`n`r`nRelease note: none"
+$trail = Get-EnginePinNotes $P $H $fake
+Yes 'a link after a fork test task is left out of the pin''s test task (#8117)' ($trail.TestTasks.Count -eq 2 -and
+    $trail.TestTasks[1] -ceq "Test task for #6885: A character keeps the same view`nServer: Main`n`n1. Join and look around.`n`nWhat should happen: The view stays where you set it." -and
+    -not ($trail.TestTasks[1] -match 'claude\.ai|Release note'))
+$script:body81 = "Test task for Thornswood #6885: A character keeps the same view`nServer: Main`n1. Join and look around.`nWhat should happen: The view stays where you set it.`nRelease note: The view stays put"
+$field = Get-EnginePinNotes $P $H $fake
+Yes '  and a Release note line right under it is the pull request''s, not the test task''s' ($field.TestTasks.Count -eq 2 -and $field.TestTasks[1].EndsWith('What should happen: The view stays where you set it.'))
+$script:body81 = "Known issue for Thornswood #5053: A drop remains out of reach`nServer: Main`n`nWhat happens: A dropped item can remain out of reach.`n`nNot a line of the test task grammar, but the known issue's own.`nRelease note: none"
+$kgap = Get-EnginePinNotes $P $H $fake
+Yes '  a known issue keeps its paragraphs, which only a test task is held to, and ends at the Release note line' (@($kgap.KnownIssues).Count -eq 1 -and
+    $kgap.KnownIssues[0] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`n`nWhat happens: A dropped item can remain out of reach.`n`nNot a line of the test task grammar, but the known issue's own.")
+
 foreach ($ending in @('## Another section', '---', ([char]::ConvertFromUtf32(0x1F332) + ' Footer'))) {
     $script:body81 = "Known issue for Thornswood #4511: unchanged`r`n$ending`r`nnot part of this block"
     $bounded = Get-EnginePinNotes $P $H $fake
@@ -371,14 +545,20 @@ Yes 'an invalid unchanged body is preserved for the existing gate, not silently 
 # fixture. AST selection fails if the production seam is missing or changes.
 $tokens = $null; $parseErrors = $null
 $pinAst = [Management.Automation.Language.Parser]::ParseInput($pin, [ref]$tokens, [ref]$parseErrors)
-$emit = @($pinAst.FindAll({ param($node) $node -is [Management.Automation.Language.ForEachStatementAst] -and $node.Condition.Extent.Text -in @('$notes.Issues', '$notes.TestTasks', '$notes.KnownIssues') }, $true))
-Yes 'the actual pin formatter emits references, tasks and authored known issues' ($parseErrors.Count -eq 0 -and $emit.Count -eq 3)
-if ($parseErrors.Count -eq 0 -and $emit.Count -eq 3) {
+$emit = @($pinAst.FindAll({ param($node) $node -is [Management.Automation.Language.ForEachStatementAst] -and $node.Condition.Extent.Text -in @('$notes.Issues', '$notes.NoTestTask', '$notes.MoreToCome', '$notes.TestTasks', '$notes.KnownIssues') }, $true))
+Yes 'the actual pin formatter emits references, what is said of them, tasks and authored known issues' ($parseErrors.Count -eq 0 -and $emit.Count -eq 5)
+if ($parseErrors.Count -eq 0 -and $emit.Count -eq 5) {
     $notes = $mixed; $body = New-Object System.Collections.Generic.List[string]
     & ([scriptblock]::Create((@($emit | ForEach-Object { $_.Extent.Text }) -join "`n")))
     $formatted = $body -join "`n"
     Yes 'formatted pin metadata carries unchanged and full known issues without cross-block leakage' ($formatted.Contains($mixed.KnownIssues[0]) -and $formatted.Contains($mixed.KnownIssues[1]) -and $formatted.Contains($mixed.KnownIssues[2]) -and $formatted.Contains($mixed.TestTasks[1]))
     Yes 'formatted references do not infer unchanged for an uncovered issue' ($formatted.Contains('Refs #1649') -and -not $formatted.Contains('Known issue for #1649:'))
+    $notes = $said; $body = New-Object System.Collections.Generic.List[string]
+    & ([scriptblock]::Create((@($emit | ForEach-Object { $_.Extent.Text }) -join "`n")))
+    $formatted = $body -join "`n"
+    Yes 'the pin writes each "No test task" and "More to come" line on a line of its own, after the Refs lines and before the first test task (#8339)' (
+        $formatted -match '(?m)^No test task for #6255: nobody would notice this fix\.$' -and $formatted -match '(?m)^More to come on #7100: the server half\.$' -and
+        $formatted.IndexOf('Refs #7100') -lt $formatted.IndexOf('No test task for #6255') -and $formatted.IndexOf('More to come on #7100') -lt $formatted.IndexOf('Test task for #3130'))
 }
 Yes '  the pin body writes the joined note, none, or names the fork pull requests with no line' ($pin -match "'Release note: ' \+ \`$nl\[0\]" -and $pin -match "'Release note: none'" -and $pin -match 'carry no "Release note:" line')
 Yes '  a heading ends the last Test task before the ticked parts, so the Test tasks check does not read them as steps' ($pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -gt $pin.IndexOf('foreach ($t in $notes.TestTasks)') -and $pin.IndexOf('foreach ($t in $notes.TestTasks)') -gt 0 -and $pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -lt $pin.IndexOf("`$body.Add('- [x] The live server build"))
@@ -396,8 +576,11 @@ $eng0 = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine.yml'))
 Yes '  engine.yml starts a look when a record run on main ends (plan part 8)' ($eng0 -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
 $asideWf = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine-pin-aside.yml')).Replace("`r`n", "`n")
 $aside = (@($asideWf -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
-Yes '  a pull request that moves engine/skymp closed unmerged starts a look (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n(?!    )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
-Yes '    only one not merged, from this repository, and never engine-pin/next''s own' ($aside -match "(?m)^    if: github\.event\.pull_request\.merged == false && github\.event\.pull_request\.head\.ref != 'engine-pin/next' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository$")
+Yes '  a pull request that moves engine/skymp closed or dequeued starts a filtered wake (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed, dequeued\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n(?!    )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
+Yes '    the wake reads own-repo closes of another pull request and open dequeues of the rolling pin' (
+    $aside.Contains('github.event.pull_request.head.repo.full_name == github.repository') -and
+    $aside.Contains("github.event.action == 'closed' && github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next'") -and
+    $aside.Contains("github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next'"))
 Yes '    it checks out and runs nothing from the pull request, and its token may only start a workflow' ($aside -notmatch 'actions/checkout|github\.event\.pull_request\.(head\.sha|title|body)' -and $aside -match '(?m)^permissions: \{\}$' -and $aside -match '(?m)^    permissions:\n      actions: write\n(?!      )')
 Yes '  one look at a time, never cancelling the one before' ($code -match '(?m)^  group: engine-pin\n  cancel-in-progress: false')
 Yes '  the workflow''s own token reads only' ($code -match '(?m)^permissions:\n  contents: read\n(?!  )')
@@ -422,6 +605,13 @@ Yes '  push refuses a Main base that is no longer on main before minting its wri
 Yes '  and a base only behind main is pushed, not refused (#7239)' ($push -notmatch 'git/ref/heads/main' -and $push -notmatch 'currentMain')
 Yes '  push holds the pin to one commit on main with only a pin''s paths before it pushes' ($push -match 'is not one commit on main' -and $push -match 'changes more than a pin' -and $push.IndexOf('changes more than a pin') -lt $push.IndexOf('push --force'))
 Yes '  push pushes the branch, then opens or updates the pull request' ($push.IndexOf('push --force') -ge 0 -and $push.IndexOf('push --force') -lt $push.IndexOf('Open-EnginePinPr.ps1'))
+Yes '  look reads the actual queue without write permission' (
+    $look.Contains('pullRequest(number:$number){isInMergeQueue}') -and
+    $look.Contains('Get-EnginePinStep $pin $get $isQueued') -and
+    $look -notmatch '(?m)^      pull-requests: write')
+Yes '  a queue rejection during push skips updating the pull request and other failures still stop it' (
+    $push.Contains('A pull request for this branch has been added to a merge queue') -and
+    $push -match '(?s)has been added to a merge queue.+exit 0.+could not be pushed.+exit 1.+Open-EnginePinPr\.ps1')
 # #5256: the robot's own App token pushes and opens, so the pull request
 # checks start by themselves and nobody approves them.
 $appStep = "(?m)^      - name: The pin robot's token\n        id: app\n        uses: actions/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n"
