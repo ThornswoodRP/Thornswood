@@ -582,12 +582,18 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
 # ending at the next block of either
 # kind or where done-on-merge.yml ends one, by the same rules as
 # bot/pr_tasks.py, #8117), turned into the
-# shape done-on-merge.yml reads in a pull request here. And the release note
-# the pin carries (plan part 8): each fork pull request has its own
-# "Release note:" line, held to the rules by the fork's own check, and
-# the pin's is those joined (PrNote.Join), so Collect-ReleaseNotes.ps1
-# reads an engine fix in a release the way it reads any other change.
-# ReleaseNote is that joined note, '' when every one says none; NoNote names
+# shape done-on-merge.yml reads in a pull request here.
+#
+# THE RELEASE NOTE (plan part 8, #8338). Each fork pull request has its own
+# "Release note:" line, held to the rules by the fork's own check. The pin
+# is one pull request, so it carries one note in the shape every pull
+# request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
+# "- " lines. The title is the first note's headline, and the lines are every
+# note's own "- " lines, in merge order. Until #8338 the notes were joined
+# with PrNote.Join, which is a release's join: it writes every later
+# headline as a "- " line, so the pin's one note carried other notes' titles
+# as if they were changes, and a release joined them a second time.
+# ReleaseNote is that note, '' when every one says none; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
 #
@@ -673,7 +679,17 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
         elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
     }
+    # One note (header, THE RELEASE NOTE): the first headline, then every
+    # note's own lines, each once.
+    $note = New-Object System.Collections.Generic.List[string]
+    $said = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($b in $noted) {
+        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
+        if ($r.None -or -not $r.Headline) { continue }
+        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
+        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
+    }
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
                               NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
-                              ReleaseNote = [Thornswood.ReleaseNotes.PrNote]::Join($noted.ToArray()); NoNote = $noNote.ToArray() }
+                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
 }

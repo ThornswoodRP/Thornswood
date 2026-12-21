@@ -24,7 +24,11 @@
        source is and carries the GPL text and the notices in
        licences/TrueHUD, apart from the SkyMP libraries' texts; one that does
        not carry it says nothing of it; a changed notice or a missing record
-       stops the release.
+       stops the release. The note names every change the build carries,
+       one line each from its patch's Subject, so a new patch is never
+       shipped under a note that leaves it out (#9483); a patch missing or
+       not the one the record names stops the release. THIRD-PARTY.md's
+       TrueHUD section names every patch game\truehud holds.
 
   Scratch folders only; nothing reaches the network (Sync-TrueHud.ps1 is
   given -Source).
@@ -108,7 +112,7 @@ try {
     }
     $fxPatches = Join-Path $fx 'patches'
     [void][IO.Directory]::CreateDirectory($fxPatches)
-    $p1 = [Text.Encoding]::UTF8.GetBytes("From 1`nthe first patch`n")
+    $p1 = [Text.Encoding]::UTF8.GetBytes("From 1`nSubject: [PATCH] Make the first`n change`n`nthe first patch`n")
     [IO.File]::WriteAllBytes((Join-Path $fxPatches '0001-one.patch'), $p1)
     $fxRec.patches = @([ordered]@{ name = '0001-one.patch'; sha256 = (Sha $p1) })
     $fxRecPath = Join-Path $fx 'truehud-build.json'
@@ -169,6 +173,27 @@ try {
 
     # ---- 5. Source-Notice.ps1 -----------------------------------------------------------
     . (Join-Path $Repo 'scripts/release/Source-Notice.ps1')
+    # The real patches first: the note for main's record describes each.
+    if ($real) {
+        $realNote = ''
+        $threw = ''
+        try {
+            $realEntries = @(Get-SourceNoticeEntries (Join-Path $T 'no-client.json') @($rel) 'pack' (Join-Path $Repo 'installer/licences') '' $recPath)
+            $realNote = [Text.Encoding]::UTF8.GetString($realEntries[0].Bytes)
+        } catch { $threw = $_.Exception.Message }
+        $missing = @(foreach ($rp in @($real.patches)) {
+            $rpText = ([IO.File]::ReadAllText((Join-Path $Repo "game/truehud/$($rp.name)"))).Replace("`r`n", "`n")
+            $rpSubject = [regex]::Match($rpText, '(?m)^Subject: (.*(?:\n[ \t].*)*)')
+            $subj = (($rpSubject.Groups[1].Value -replace '\n[ \t]+', ' ') -replace '^\[PATCH[^\]]*\]\s*', '').Trim()
+            if (-not $subj -or -not $realNote.Contains("  - $subj")) { $rp.name }
+        })
+        Yes "5  the note for main's record names every change it carries ($(@($real.patches).Count))$(if ($threw) { ' (' + $threw + ')' })$(if ($missing.Count) { ', not ' + ($missing -join ', ') })" (-not $threw -and $missing.Count -eq 0 -and @($real.patches).Count -ge 1)
+    }
+    $tp = Get-Content -LiteralPath (Join-Path $Repo 'THIRD-PARTY.md') -Raw
+    $tpm = [regex]::Match($tp, '(?ms)^## TrueHUD, built here.*?(?=^## )')
+    $unnamed = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game/truehud') -Filter *.patch | Where-Object { -not $tpm.Value.Contains($_.Name) } | ForEach-Object { $_.Name })
+    Yes "5  THIRD-PARTY.md's TrueHUD section names every patch game/truehud holds$(if ($unnamed.Count) { ', not ' + ($unnamed -join ', ') })" ($tpm.Success -and $unnamed.Count -eq 0)
+    $TrueHudPatchDir = $fxPatches
     $lic = Join-Path $T 'lic'
     [void][IO.Directory]::CreateDirectory($lic)
     [IO.File]::WriteAllText((Join-Path $lic 'GPL-3.0.txt'), 'GPL')
@@ -184,6 +209,7 @@ try {
         $note.Contains('https://github.com/alandtse/CommonLibSSE-NG/tree/8b032fa992750d654d6d38a33731714d8b86be1f') -and
         $note.Contains('https://github.com/microsoft/vcpkg/tree/ee12231b20c95013c6638d845d04c91559a1d1ff') -and
         $note.Contains('https://github.com/ThornswoodRP/Thornswood/releases/tag/truehud-abcdef012345'))
+    Yes '5  the note says what the record''s one change is, from its patch' ($note.Contains('with one change of its own:') -and $note.Contains("`r`n  - Make the first change`r`n"))
     Yes '5  and the GNU GPL with TrueHUD''s exceptions' ($note -match 'GNU GPL version 3' -and $note -match 'TrueHUD-EXCEPTIONS\.txt')
     $fmtEntry = @($e | Where-Object { $_.Name -eq 'licences/TrueHUD/fmt.txt' })
     Yes '5  each notice is the recorded text' ($fmtEntry.Count -eq 1 -and (Sha $fmtEntry[0].Bytes) -eq (Sha $fmt))
@@ -210,6 +236,25 @@ try {
     Yes "5  the setup's note with SkyMP files names both, once each$(if ($threw) { ' (' + $threw + ')' })" (-not $threw -and $note2 -match 'SkyMP is free software' -and $note2.Contains('/releases/tag/truehud-abcdef012345') -and (@($n2 | Where-Object { $_ -eq 'GPL-3.0.txt' }).Count -eq 1))
     Yes '5  and every entry name is its own, the two fmt texts apart' (@($n2 | Sort-Object -Unique).Count -eq $n2.Count -and @($n2 | Where-Object { $_ -like 'licences/TrueHUD/*' }).Count -eq 3 -and $n2 -contains 'licences/fmt.txt' -and $n2 -contains 'licences/TrueHUD/fmt.txt')
     Yes '5  the truehud record beside the client record is the one read when none is named' ((@(Get-SourceNoticeEntries $client @($rel) 'pack' $lic) | ForEach-Object { $_.Name }) -contains 'licences/TrueHUD/fmt.txt')
+
+    # A second patch in the record: the note names both (#9483).
+    $p2 = [Text.Encoding]::UTF8.GetBytes("From 2`nSubject: [PATCH 2/2] Keep the second off`n`na second patch`n")
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0002-two.patch'), $p2)
+    $fxRec.patches = @([ordered]@{ name = '0001-one.patch'; sha256 = (Sha $p1) }, [ordered]@{ name = '0002-two.patch'; sha256 = (Sha $p2) })
+    $twoRec = Join-Path $fx 'truehud-two.json'
+    [IO.File]::WriteAllText($twoRec, ($fxRec | ConvertTo-Json -Depth 6))
+    $threw = ''
+    $note3 = ''
+    try { $note3 = [Text.Encoding]::UTF8.GetString(@(Get-SourceNoticeEntries $noClient @($rel) 'pack' $lic '' $twoRec)[0].Bytes) } catch { $threw = $_.Exception.Message }
+    Yes "5  a record of two patches gets a note that names both changes$(if ($threw) { ' (' + $threw + ')' })" (-not $threw -and $note3.Contains('with two changes of its own:') -and $note3.Contains("`r`n  - Make the first change`r`n  - Keep the second off`r`n"))
+    [IO.File]::WriteAllBytes((Join-Path $fxPatches '0002-two.patch'), [Text.Encoding]::UTF8.GetBytes("From 2`nSubject: [PATCH] Something else`n`n"))
+    $threw = ''
+    try { $null = Get-SourceNoticeEntries $noClient @($rel) 'pack' $lic '' $twoRec } catch { $threw = $_.Exception.Message }
+    Yes '5  a patch that is not the one the record names stops the release' ($threw -match '0002-two\.patch is not the patch')
+    Remove-Item -LiteralPath (Join-Path $fxPatches '0002-two.patch')
+    $threw = ''
+    try { $null = Get-SourceNoticeEntries $noClient @($rel) 'pack' $lic '' $twoRec } catch { $threw = $_.Exception.Message }
+    Yes '5  and so does a patch that is missing' ($threw -match '0002-two\.patch is missing')
 
     [IO.File]::WriteAllText((Join-Path $fx 'truehud-licences/fmt.txt'), 'another text')
     $threw = ''

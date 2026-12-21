@@ -11,9 +11,9 @@
   Make later takes every file in that folder into the game as Thornswood's
   own (OwnGame.WithPayload). The folder being there at all is also what
   tells the launcher the own folder was chosen (Paths.OwnFirst). A Root an
-  earlier install used keeps its Profile when the launcher is taken off by
-  Velopack's own uninstall (#5820), so the next install can find an old
-  Payload there. Copied over, it kept every file the newer build no longer
+  earlier install used keeps its Payload when that uninstall kept the game
+  copy (Uninstall.Targets), so the next install can find an old Payload
+  there. Copied over, it kept every file the newer build no longer
   has, and Make took them into the game; and an install that did not choose
   the own folder this time still left the launcher running from the old
   Payload.
