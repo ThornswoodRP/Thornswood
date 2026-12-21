@@ -39808,7 +39808,6 @@ module.exports = {
     /dungeon ready      the panel's Ready, for a member waiting on the leader
     /dungeon refresh    the panel asking again while a party gets ready
     /dungeon enter      the panel's Enter: the leader's tier, the ready party with it
-    /dungeon solo       the same as enter (the panel no longer sends it, #8998)
     /dungeon back       the panel's Turn back, or Escape
     Nobody is told to type any of them (#8088).
   */
@@ -39860,7 +39859,7 @@ module.exports = {
       show(actorId, view(ask.building, actorId, ''));
       return true;
     }
-    if (what === 'enter' || what === 'solo') {
+    if (what === 'enter') {
       // Somebody in a party goes in only behind its leader (#8998).
       if (member && !rule.follow) {
         toProfile(profileId, WAITING);

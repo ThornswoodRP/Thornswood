@@ -263,9 +263,8 @@ if (block) {
     fv.canPick === false && fv.canReady === true && fv.canEnter === false && /leader picks the tier/.test(fv.note));
   const beforeMember = W.calls.length;
   api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
-  api.command(['/dungeon', 'solo'], FRIEND, 101, tell);
-  yes('H2 the member\'s Enter, and the old Go in without the party, go nowhere and say why',
-    W.calls.length === beforeMember && toldH.length === 2 && toldH.every(function (l) { return /^101: .*leader picks the tier/.test(l); }));
+  yes('H2 the member\'s Enter goes nowhere and says why',
+    W.calls.length === beforeMember && toldH.length === 1 && toldH.every(function (l) { return /^101: .*leader picks the tier/.test(l); }));
   api.command(['/dungeon', 'tier', '2'], FRIEND, 101, tell);
   yes('H3 the member cannot pick a tier', /^101: Your party's leader picks the tier\.$/.test(toldH[toldH.length - 1]));
   api.pressed(ME, 0xd1, DOOR_IN);
