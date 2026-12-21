@@ -1806,7 +1806,9 @@ def mod_tome_rows(path=MOD_TOMES):
     """The list's rows, each checked: its shell a form id of this plugin in
     the range kept for them, named ThornswoodRecipeTome..., once each."""
     rows, seen, edids = [], set(), set()
-    for row in json.load(open(path, encoding='utf-8'))['tomes']:
+    with open(path, encoding='utf-8') as f:
+        listed = json.load(f)['tomes']
+    for row in listed:
         obj, _, owner = row['recipe'].partition(':')
         fid = 0x5000000 | int(obj, 16)
         edid = row['editorId']
