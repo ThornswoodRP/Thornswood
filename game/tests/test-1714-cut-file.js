@@ -199,6 +199,46 @@ try {
     r4.code === 0 && !!kept4 && JSON.stringify(kept4.items) === JSON.stringify(JSON.parse(cutNaming).items) &&
     JSON.stringify(kept4.counts) === JSON.stringify(JSON.parse(cutNaming).counts) && /kept 7/.test(r4.out));
 
+  // ---- plugins added for what they add (#9569) -----------------------------
+  // Patrick, 20 December 2026: Immersive Weapons and three other plugins are
+  // in the collection for the shapes and suits the thinning rules cut. On a
+  // table that is already cut, their thinning rows come out of the file and
+  // are sorted again; the rules about what cannot be had still cut, and three
+  // names stay cut. Another plugin's thinning row stays cut.
+  const SUIT = "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made.";
+  function owned(name, out, inputs) {
+    return { name: name, out: out, family: "Spears", owner: "Smith", half: "Edgewright", rank: "adept", fires: true, book: "cut", inputItems: inputs || [] };
+  }
+  const iw = {
+    recipes: {
+      "a1:Immersive Weapons.esp": owned("Steel Glaive", "o1"),
+      "a2:Immersive Weapons.esp": owned("Wabba Jaxe", "o2"),
+      "a3:Immersive Weapons.esp": owned("Daedric Glaive", "o3"),
+      "a4:Immersive Weapons.esp": owned("Glass Blade", "o4", [{ item: "o3", name: "Daedric Glaive", count: 1 }]),
+      "a5:A.esp": owned("Cutlass", "o5")
+    },
+    unowned: {}, refused: {}
+  };
+  const iwCut = JSON.stringify({ builtFrom: "x", note: "x", counts: { cut: 5, embassy: 0, thalmor: 0, kept: 0 }, rieklingKept: [],
+    items: Object.keys(iw.recipes).map(function (id) {
+      return { id: id, name: iw.recipes[id].name, plugin: id.split(":")[1], half: "Edgewright", owner: "Smith", family: "Spears", rank: "adept", fires: true, disposition: "cut", why: SUIT };
+    }) }, null, 2) + "\n";
+  const pb = box(iw, iwCut, "old\n", JSON.stringify({ builtFrom: "x", note: "x", ids: [] }, null, 2) + "\n");
+  const r6 = run(pb);
+  let pbDoc = null;
+  try { pbDoc = JSON.parse(readOut(pb, "cut-items.json")); } catch (e) { pbDoc = null; }
+  const pbWhy = {};
+  ((pbDoc && pbDoc.items) || []).forEach(function (i) { pbWhy[i.id] = i.why; });
+  yes("#9569: a run on a cut table with Immersive Weapons thinning rows exits 0", r6.code === 0 && !!pbDoc);
+  yes("#9569: Steel Glaive leaves the file and is counted kept", !pbWhy["a1:Immersive Weapons.esp"] && !!pbDoc && pbDoc.counts.kept === 1);
+  yes("#9569: Wabba Jaxe stays cut by name", /does not fit here/.test(pbWhy["a2:Immersive Weapons.esp"] || ""));
+  yes("#9569: the Daedric Glaive is cut again as Daedric", /^Dragon, Daedric/.test(pbWhy["a3:Immersive Weapons.esp"] || ""));
+  yes("#9569: the Glass Blade, which asks for the Daedric Glaive, is cut again for its input", /^Asks for Daedric Glaive/.test(pbWhy["a4:Immersive Weapons.esp"] || ""));
+  yes("#9569: another plugin's thinning row stays cut as it was", pbWhy["a5:A.esp"] === SUIT);
+  const pbJson = readOut(pb, "cut-items.json");
+  const r7 = run(pb);
+  yes("#9569: a second run changes nothing", r7.code === 0 && readOut(pb, "cut-items.json") === pbJson);
+
   // ---- a table with nothing cut is still sorted by the rules --------------
   const uncut = {
     recipes: {
