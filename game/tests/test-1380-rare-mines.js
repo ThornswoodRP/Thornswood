@@ -56,7 +56,9 @@ function tableAfter(md, head) {
 const oresSrc = slice(gm, '  var ORES_BY_BASE = {', ';\n');
 let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
-yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581);
+// 581 veins of the load order, and the Dwemer wreckage's (#8415) once the
+// content plugin carries it.
+yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18034:Thornswood-Content.esp'] ? 1 : 0));
 const names = {};
 Object.keys(ORES || {}).forEach(function (k) { names[ORES[k].name] = ORES[k]; });
 
@@ -174,7 +176,16 @@ if (lifted && ORES) {
     });
   });
   yes('every common seam comes back on the page\'s clock (' + checked + ' names' +
-      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')', checked === 11 && wrong.length === 0);
+      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')',
+      checked === Object.keys(names).filter(function (n) { return RARE.indexOf(n) < 0; }).length && checked >= 12 &&
+      wrong.length === 0);
+  // The Dwemer wreckage (#8415; Patrick, 7 Dec 2026, A): its plate is a seam
+  // at expert, in no tier, on the page's thirty minutes.
+  const plate = names['Large Dwemer Plate Metal'];
+  yes('the Dwemer wreckage gives Large Dwemer Plate Metal at expert, on thirty minutes',
+      !!plate && plate.rank === 'expert' && base.backMs('Large Dwemer Plate Metal') === 1800000);
+  yes('and is in no tier: its own seam can give a second plate and nothing else',
+      !!plate && (function () { const p = spread('Large Dwemer Plate Metal', 3); return p.same === 2000 && Object.keys(p.other).length === 0; })());
   yes('iron is fifteen minutes and quicksilver is not silver\'s ten',
       base.backMs('Iron Ore') === 900000 && base.backMs('Quicksilver Ore') === 1800000 &&
       base.backMs('Silver Ore') === 600000);
