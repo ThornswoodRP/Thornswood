@@ -64,10 +64,15 @@ const clone = o => JSON.parse(JSON.stringify(o));
   yes('T2 turned on: the Pale, Haafingar and Hjaalmarch roads stand, four each',
       t2.roads.map(r => r.id).join() === 'pale,haafingar,hjaalmarch' && t2.roads.every(r => r.points.length === 4) && t2.refused.length === 0);
   const pop = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'npc-population.json'), 'utf8'));
-  const cut = pop.npcs.filter(n => /remnant patrols are not placed here/.test(n.reason) && n.world === '3c:Skyrim.esm');
-  const near = (p, n) => Math.abs(p[0] - n.pos[0]) < 1 && Math.abs(p[1] - n.pos[1]) < 1 && Math.abs(p[2] - n.pos[2]) < 1;
-  yes('T2 every point is a cut Immersive Patrols II Justiciar placement in Tamriel, with that placement\'s own record',
-      SHIPPED.roads.every(r => r.points.every((p, i) => cut.some(n => near(p, n) && n.base === r.bases[i] && n.name === 'Thalmor Justiciar'))));
+  // The points are where Immersive Patrols II stood its Justiciars; that mod
+  // left the collection on 20 Dec 2026 (#9569), so each member is made from
+  // Skyrim's own Thalmor Soldier or Thalmor Wizard record, as the game
+  // places it elsewhere.
+  const named = { 'a845f:Skyrim.esm': 'Thalmor Soldier', 'a8460:Skyrim.esm': 'Thalmor Wizard' };
+  yes('T2 every member is made from Skyrim\'s own Thalmor Soldier or Wizard record, as the load order places it',
+      SHIPPED.roads.every(r => r.bases.length === r.points.length && r.bases.every(b => named[b] &&
+        pop.npcs.some(n => n.base === b && n.name === named[b]))));
+  yes('T2 no road names a plugin the collection dropped', !/Immersive Patrols II\.esp/.test(JSON.stringify(SHIPPED.roads.map(r => r.bases))));
 }
 {
   const on = clone(SHIPPED); on.on = true;
