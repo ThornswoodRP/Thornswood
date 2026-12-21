@@ -758,6 +758,199 @@ try {
   log('could not watch emote idles:', e);
 }
 
+/*
+  TALKING WHILE SPEAKING (#9078). While somebody speaks on voice, the people
+  who can see them see their character play a talking idle, and it stops
+  when they stop. Upstream SkyMP's PR 2814 did this on every watcher's
+  machine, playing the idle on the speaker's character there. That cannot
+  work in this engine: skymp5-client's own sendAnimationEvent hook blanks
+  every idle on another person's character (0xff ids) that did not come
+  over the network (setupHooks in sync/animation.ts), so an idle a plugin
+  plays on someone else is dropped before the game sees it. So it is
+  played here, on this person's own character, which is the road every
+  emote on the wheel already takes: the client's AnimationSource carries an
+  idle that played on its own character to the server, and the server to
+  everybody who can see them.
+
+  WHEN. The voice page (game/ui/thornswood-voice.js, publishSpeaking) says
+  'thornswood-talking' 1 while the voice server's own row for this person
+  says talk, which is what lights their mark on everybody else's screen,
+  and their key or lock is down; 0 the moment either ends or staff silence
+  them. Only that says talk; nothing here reads a key.
+
+  NEVER OVER WHAT MATTERS MORE. It starts only from rest: no weapon or
+  spell out, not in a fight, not seated in furniture, not down or bleeding
+  out, not mounted, swimming, sneaking, dead or in a killmove, no control
+  held by the server (cuffs, going down: thornswoodControlsHeld and
+  thornswoodDown), not walking, no emote queued here, and no idle, offset
+  or bleedout animation holding the character. That last one is read off
+  this character's own accepted animations in the hook below: an Idle,
+  Offset or Bleedout event that played holds the character (an emote, the
+  bound pose, a downed body, a meal) until an event that ends one plays
+  (standing up, Offset stop, Bleedout stop, any exit such as getting out of
+  a chair or up off a knee, walking off). Turning on the
+  spot does not end one. Anything else that plays over the talking idle
+  (a draw, an attack, a seat, an emote) simply replaces it, and then it is
+  not stopped at the end, so what replaced it stays.
+
+  ONCE, NOT ON A TIMER. The idle is asked for once per stretch of talking
+  at rest. If the graph turns it down it is not asked again until
+  something else plays on the character or the talking ends and starts
+  again. If walking ended it, it is asked again once they stand still,
+  which is a new stretch at rest. When the talking ends and the talking
+  idle is still what plays, Stop (IdleForceDefaultState, the wheel's own
+  stand-up) ends it, and that too goes to everybody.
+*/
+const TALK = 'IdleDialogueExpressiveStart';
+const TALK_LOW = TALK.toLowerCase();
+/* The events that end an idle, offset or bleedout pose on this character. */
+const TALK_ENDS = {
+  idleforcedefaultstate: true,
+  idlestop: true,
+  idlestopinstant: true,
+  offsetstop: true,
+  bleedoutstop: true,
+  movestart: true
+};
+/* The events the game sends this character's graph while it turns on the
+   spot or blends a step, the same ones skymp5-client does not send on
+   (ignoredAnims in sync/animation.ts, less moveStart and moveStop, which
+   are read below). None of them changes what pose plays. */
+const TALK_NOISE = {
+  turnstop: true,
+  turnleft: true,
+  turnright: true,
+  cycliccrossblend: true,
+  cyclicfreeze: true
+};
+/* What starts a pose that holds the character. */
+const TALK_HOLDS = /^(idle|offset|bleedout)/i;
+/* How long an asked idle waits for the hook to say whether it played. The
+   hook answers in the same frame's native call; this is only the end of
+   the wait when no answer comes, and it is treated as turned down. */
+const TALK_ANSWER_MS = 2000;
+
+let talkWanted = false;     // the voice page says this person is speaking
+let talkAsked = 0;          // when the idle was sent, 0 for not waiting on an answer
+let talkPlaying = false;    // the talking idle is what plays on this character now
+let talkRefused = false;    // turned down, not asked again until something changes
+let talkHeldBy = '';        // the pose holding the character, '' at rest
+let talkMoving = false;     // walking: moveStart played and moveStop has not
+
+function talkNoteAnimation(name, succeeded) {
+  const low = String(name || '').toLowerCase();
+  if (!low) { return; }
+  if (low === TALK_LOW) {
+    if (talkAsked) { talkAsked = 0; if (!succeeded) { talkRefused = true; log('talking: the game turned down', TALK); } }
+    if (succeeded) { talkPlaying = true; }
+    return;
+  }
+  if (!succeeded || TALK_NOISE[low]) { return; }
+  if (low === 'movestop') { talkMoving = false; return; }
+  talkPlaying = false;
+  talkRefused = false;
+  if (low === 'movestart') { talkMoving = true; }
+  if (TALK_ENDS[low] || /exit/.test(low)) { talkHeldBy = ''; return; }
+  if (TALK_HOLDS.test(low)) { talkHeldBy = String(name); }
+}
+
+try {
+  sp.hooks.sendAnimationEvent.add({
+    enter: () => { },
+    leave: (ctx) => {
+      try {
+        if (ctx.selfId !== 0x14) { return; }
+        talkNoteAnimation(ctx.animEventName, !!ctx.animationSucceeded);
+      } catch (e) { /* inside the game's own animation call: a throw here would reach skymp5-client's hook; nothing to undo */ }
+    }
+  }, 0x14, 0x14);
+} catch (e) {
+  log('could not watch this character\'s animations for talking:', e);
+}
+
+/* Each read of the character is its own try: an engine call that throws is
+   read as the safe answer, which is not at rest. */
+function talkAsks(pc, fn) {
+  try { return !!fn(pc); } catch (e) { return true; }
+}
+
+/* The name of the first thing that keeps the talking idle off, or '' when
+   this character is at rest and nothing matters more. */
+function talkBlockedBy(pc) {
+  if (!pc) { return 'no character'; }
+  if (!T.ready || gameIsBusy() || inCreationRoom()) { return 'not in the world'; }
+  if (queued.length || inFlight || consumeUntil) { return 'an emote'; }
+  if (talkHeldBy) { return talkHeldBy; }
+  if (talkMoving) { return 'walking'; }
+  // The graph's own Speed too, the same moving that ends a wheel emote
+  // (#9502), so a stick or an autorun counts before any move event is seen.
+  if (talkAsks(pc, (a) => a.getAnimationVariableFloat('Speed') > 1)) { return 'walking'; }
+  let down = false, held = null;
+  try { down = sp.storage.thornswoodDown === true; } catch (e) { down = false; }
+  if (down) { return 'down'; }
+  try { held = sp.storage.thornswoodControlsHeld; } catch (e) { held = null; }
+  if (held && typeof held === 'object') {
+    for (const k in held) {
+      if (Object.prototype.hasOwnProperty.call(held, k) && held[k]) { return 'a held control'; }
+    }
+  }
+  if (talkAsks(pc, (a) => a.isDead())) { return 'dead'; }
+  if (talkAsks(pc, (a) => a.isWeaponDrawn())) { return 'weapon out'; }
+  if (talkAsks(pc, (a) => a.isInCombat())) { return 'in a fight'; }
+  if (talkAsks(pc, (a) => a.getSitState() !== 0)) { return 'seated'; }
+  if (talkAsks(pc, (a) => a.isBleedingOut())) { return 'bleeding out'; }
+  if (talkAsks(pc, (a) => a.isInKillMove())) { return 'a killmove'; }
+  if (talkAsks(pc, (a) => a.isOnMount())) { return 'mounted'; }
+  if (talkAsks(pc, (a) => a.isSwimming())) { return 'swimming'; }
+  if (talkAsks(pc, (a) => a.isSneaking())) { return 'sneaking'; }
+  return '';
+}
+
+let talkBlockSaid = '';
+function talkStep(now) {
+  if (talkAsked) {
+    if (now - talkAsked < TALK_ANSWER_MS) { return; }
+    talkAsked = 0;
+    talkRefused = true;
+    log('talking: no answer from the game for', TALK);
+  }
+  if (!talkWanted) {
+    if (!talkPlaying) { return; }
+    const pc = player();
+    if (!pc) { talkPlaying = false; return; }
+    talkPlaying = false;
+    sp.Debug.sendAnimationEvent(pc, STOP);
+    log('talking: stopped');
+    return;
+  }
+  if (talkPlaying || talkRefused) { return; }
+  const pc = player();
+  const why = talkBlockedBy(pc);
+  if (why) {
+    if (why !== talkBlockSaid) { talkBlockSaid = why; log('talking: not over', why); }
+    return;
+  }
+  talkBlockSaid = '';
+  talkAsked = now;
+  sp.Debug.sendAnimationEvent(pc, TALK);
+}
+
+function talkSaid(on) {
+  on = !!on;
+  if (on === talkWanted) { return; }
+  talkWanted = on;
+  talkRefused = false;
+  talkBlockSaid = '';
+}
+
+sp.on('loadGame', guard('talking load', () => {
+  talkAsked = 0;
+  talkPlaying = false;
+  talkRefused = false;
+  talkHeldBy = '';
+  talkMoving = false;
+}));
+
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
@@ -783,6 +976,7 @@ sp.on('update', guard('hold', () => {
     if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
   drain();
+  talkStep(Date.now());
   if (bardEvent && Date.now() >= bardCheckAt) {
     bardCheckAt = Date.now() + 250;
     const pc = player();
@@ -801,6 +995,7 @@ sp.on('update', guard('hold', () => {
 
 sp.on('browserMessage', guard('browserMessage', (event) => {
   const a = event.arguments;
+  if (a && a[0] === 'thornswood-talking') { talkSaid(a[1] === '1'); return; }
   if (!a || a[0] !== 'thornswood-emote') { return; }
   const what = a[1];
   if (typeof what !== 'string') { return; }
