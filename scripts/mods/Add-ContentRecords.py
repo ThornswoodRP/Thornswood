@@ -433,6 +433,7 @@ import os
 import re
 import struct
 import sys
+import types
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2717,6 +2718,14 @@ CHARGEN = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # disabled and the trigger that wakes it, and neither is copied.
 # Ownership, locks, teleports, enable parents, links, scripts and the
 # location's reference types are the real cellar's and stay with it.
+# Nor is anything copied that the last plugin keeps out of the world
+# (Build-LastPlugin.py), by the same rules the dungeon tier copies leave it
+# out with (scripts/mods/dungeon_copies.py): an item a person could pick up or
+# a reviewed body on the floor (Patrick, 21 Oct 2026, #3077: "don't spawn floor
+# items anymore at all no matter what they are"), and a hold-only plant or ore
+# (#3150), since the copy carries no location and so stands in no hold. A copy
+# of one would be this plugin's own floor item, which stops the last plugin
+# (#9058, #9651: the Frozen Hearth cellar has 46, its food, books and clutter).
 CELLAR_REF_KEEPS = (b'NAME', b'XRDS', b'XEMI', b'XLIG', b'XSCL', b'DATA')
 # What the cell keeps: its flags, its light, water, image space, music and
 # sound. Its location and owner are Winterhold's.
@@ -2770,11 +2779,17 @@ def creation_cellar(masters_dir, plugin_masters):
     leave = {gid(r['ref']) for r in doc.get('leave', [])}
     swap = {gid(r['ref']): gid(r['base']) for r in doc.get('swap', [])}
     move = {gid(r['ref']): r for r in doc.get('move', [])}
+    import dungeon_copies
+    rules = set(last.FLOOR_TYPES) | set(last.CORPSE_TYPES) | {b'FLOR', b'TREE'} | set(dungeon_copies.VEIN_TYPES)
     cell_rec, door_model, placed = None, None, {}
+    plugins, win = [], {}
     for i, m in enumerate(plugin_masters):
         src = last.Plugin(os.path.join(masters_dir, m), m, i)
-        for e in src.walk({b'CELL', b'REFR', b'DOOR'}):
+        plugins.append(src)
+        for e in src.walk({b'CELL', b'REFR', b'DOOR'} | rules):
             g = src.gid(e.fid)
+            if e.tag in rules:
+                win[(e.tag, g)] = e
             if e.tag == b'CELL' and g == source:
                 cell_rec = (src, e)
             elif e.tag == b'DOOR' and g == model:
@@ -2792,6 +2807,14 @@ def creation_cellar(masters_dir, plugin_masters):
                       [(t, fields[t]) for t in CELLAR_CELL_KEEPS if t in fields])
     if set(leave) - set(placed) or set(swap) - set(placed) or set(move) - set(placed):
         raise ValueError('The creation cellar table names a placement the cellar does not have')
+    with open(last.POLICY, encoding='utf-8') as f:
+        policy = json.load(f)
+    canon = {m.lower(): m for m in plugin_masters}
+    kept_off = last.floor_bases(plugins, win, canon)
+    kept_off.update(last.corpse_bases(plugins, win, policy))
+    masters_read = types.SimpleNamespace(plugins=plugins, win=win, canon=canon)
+    for b, row in dungeon_copies.hold_only_bases(last, masters_read, policy).items():
+        kept_off.setdefault(b, 'hold-only ' + row['name'])
 
     def renumbered(src, value):
         # A form id in its own master's numbering, as this plugin numbers it.
@@ -2807,6 +2830,11 @@ def creation_cellar(masters_dir, plugin_masters):
         # Dawnguard's in this cellar wakes the vampire coffin it adds there.
         if (g in leave or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
                 any(t == b'XPRM' for t, _ in pairs)):
+            continue
+        if swap.get(g, base) in kept_off:
+            if g in move or g in swap:
+                raise ValueError('The creation cellar table changes %s:%s, which is left out as a %s'
+                                 % ('%x' % g[1], g[0], kept_off[swap.get(g, base)]))
             continue
         out = []
         for t, v in pairs:
@@ -2827,6 +2855,9 @@ def creation_cellar(masters_dir, plugin_masters):
         next_ref += 1
         refs[fid] = (own_record(b'REFR', fid, out), cell_fid)
     for i, row in enumerate(doc.get('add', [])):
+        if gid(row['base']) in kept_off:
+            raise ValueError('The creation cellar table adds a %s, which the last plugin keeps out of the world'
+                             % kept_off[gid(row['base'])])
         fid = next_ref
         next_ref += 1
         refs[fid] = (placement(fid, fid_of(gid(row['base'])), row['pos'], row['angle']), cell_fid)

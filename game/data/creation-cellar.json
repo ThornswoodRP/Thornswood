@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The creation cellar (Patrick, 20 Dec 2026): a copy of the Frozen Hearth's cellar in Winterhold, built into Thornswood-Content.esp from the masters by scripts/mods/Add-ContentRecords.py (creation_cellar). Every placement of the real cellar is copied but the ones under leave, the quest markers and what starts disabled; swap changes a placement's base, move where it stands, and add puts new pieces in. The real cellar has room for eight doors, so it is one section longer at its east end (Patrick, 20 Dec 2026, answer A), and what stood in front of a doorway is moved aside. The nine hold doors and where a new character stands are in chargen.json (hallDoors, hall).",
+ "about": "The creation cellar (Patrick, 20 Dec 2026): a copy of the Frozen Hearth's cellar in Winterhold, built into Thornswood-Content.esp from the masters by scripts/mods/Add-ContentRecords.py (creation_cellar). Every placement of the real cellar is copied but the ones under leave, the quest markers, what starts disabled, and what the last plugin keeps out of the world (an item a person could pick up, #3077, so the cellar's food, books, bucket and other loose things are not copied); swap changes a placement's base, move where it stands, and add puts new pieces in. The real cellar has room for eight doors, so it is one section longer at its east end (Patrick, 20 Dec 2026, answer A), and what stood in front of a doorway is moved aside. The nine hold doors and where a new character stands are in chargen.json (hallDoors, hall).",
  "source": "5d01d:Skyrim.esm",
  "sourceEditorId": "WinterholdTheFrozenHearthCellar",
  "cell": "2a000:Thornswood-Content.esp",
@@ -33,7 +33,6 @@
   {"ref": "5d601:Skyrim.esm", "pos": [1420, -560, 0], "angle": 0, "why": "the post in front of the Falkreath doorway, to the wall between it and Solitude's"},
   {"ref": "5d51f:Skyrim.esm", "pos": [1695.68, -498.87, 0], "angle": 91.67, "why": "the firewood in front of the Solitude doorway, to the wall between it and Morthal's"},
   {"ref": "5d365:Skyrim.esm", "pos": [1461.4, -465.84, 24.7], "angle": 339.95, "why": "a crate at the edge of the Solitude doorway, a step west"},
-  {"ref": "5d306:Skyrim.esm", "pos": [1480, -575, 0.31], "angle": 48.34, "why": "the bucket in front of the Solitude doorway, to the wall beside it"},
   {"ref": "5d51c:Skyrim.esm", "pos": [1951.68, -517.28, 0], "angle": 90.24, "why": "the firewood in front of the Morthal doorway, to the wall between it and Whiterun's"},
   {"ref": "5d2f5:Skyrim.esm", "pos": [2600, -480, 0.94], "angle": 0, "why": "the hay in front of the Morthal doorway, to the added section's south-east corner"},
   {"ref": "5d2c2:Skyrim.esm", "pos": [2530, 62.67, 0], "angle": 97.4, "why": "the barrel in front of the Dawnstar doorway, into the added section"},
