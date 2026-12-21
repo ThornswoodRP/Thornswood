@@ -203,6 +203,8 @@ function world(opts) {
     'function withinResourceReach() { return true; }\n' +
     // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
     'function idOf() { return 0; }\n' +
+    // Nothing here is a sawmill's log pile (#9519).
+    'function isSawmill() { return false; }\nfunction sawLog() { return null; }\n' +
     [parts.coolBlock, parts.waitLine, parts.churnsLine,
      parts.waitWord, parts.isChurn, parts.churn,
      parts.ownerLists, parts.isWorldProduce, parts.worldProduce].filter(Boolean).join('\n') + '\n' +

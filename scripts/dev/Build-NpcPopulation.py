@@ -502,6 +502,17 @@ def pick_draw(context, ref, actor, target_kind=None):
     return policy, dict(actor, base=creature)
 
 
+# THE BOSS OF A PLACE (#8105). Skyrim marks the actor a place's end chest
+# belongs to with the location ref type Boss (LCRT 130F7, edid "Boss") on the
+# placed actor (XLRT), and that chest with BossContainer. From tier 2 up the
+# end chest stays shut until the boss of its room is down, so the boss has to
+# stand: before this the habitat cap cut by form id order and took the Bandit
+# Chief at Pinewatch, the Master Vampire at Haemar's Shame and the Draugr
+# Overlord in Bleak Falls Sanctum (measured over the masters on 7 Dec). A
+# boss is counted first, so the cap cuts others in its place.
+BOSS_TYPES = {'130f7:Skyrim.esm'}
+
+
 def cap_bucket(row):
     """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
     habitat, role, species = row['habitat'], row['role'], row.get('species')
@@ -562,8 +573,10 @@ def assign_caps(rows, quest_targets=()):
         cap = caps[key]
         share = {}
         for cell in cells:
-            by_cell[cell].sort(key=lambda r: (not quest(r), not early(r), r['ref']))
-            share[cell] = sum(quest(row) for row in by_cell[cell])
+            by_cell[cell].sort(key=lambda r: (not quest(r), not r.get('boss'), not early(r), r['ref']))
+            # A boss holds its place like a quest target: from tier 2 up the end
+            # chest waits for it (#8105).
+            share[cell] = sum(bool(quest(row) or row.get('boss')) for row in by_cell[cell])
         spare = cap - sum(share.values())
         if spare < 0:
             raise ValueError(f'Published quest targets exceed the population cap of {cap} for {key}')
@@ -589,7 +602,7 @@ def assign_caps(rows, quest_targets=()):
         for cell in cells:
             chosen.update(id(r) for r in by_cell[cell][:share[cell]])
     def priority(row):
-        return not quest(row), id(row) not in chosen, not early(row), row['ref']
+        return not quest(row), not row.get('boss'), id(row) not in chosen, not early(row), row['ref']
     # Source identity order makes selection reproducible within each priority.
     for row in sorted(rows, key=priority):
         if not row['keep']:
@@ -636,6 +649,8 @@ def read_details(plugin, tables):
                     row = tables.setdefault(tag, {}).setdefault(identity, {})
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
+                    # Set again from each winning record, as the teleport is.
+                    row['boss'] = False
                 if tag == b'REFR':
                     # teleport: the door at the far end of a load door (XTEL),
                     # set again from each winning record, so an override that
@@ -649,6 +664,9 @@ def read_details(plugin, tables):
                     elif tag in {b'ACHR', b'REFR'} and st == b'DATA' and len(body) >= 24:
                         row['pos'] = list(struct.unpack_from('<fff', body))
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
+                    elif tag == b'ACHR' and st == b'XLRT' and len(body) >= 4:
+                        row['boss'] = any(plugin.desc(v) in BOSS_TYPES
+                                          for v in struct.unpack_from('<%dI' % (len(body) // 4), body))
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
                     elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
@@ -801,7 +819,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    cell=actor.get('cell'), world=actor.get('world'), pos=actor.get('pos'), rot=actor.get('rot'),
                    hold=context.hold_name(hold) if hold else 'no hold', holdFrom=via,
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
-                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None)
+                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
+                   boss=bool(actor.get('boss')))
         if ref in village:
             row['hold'] = {'whiterun':'Whiterun','solitude':'Haafingar','windhelm':'Eastmarch','riften':'the Rift',
                            'markarth':'the Reach','morthal':'Hjaalmarch','dawnstar':'the Pale','falkreath':'Falkreath'}[village[ref]['hold']]
@@ -937,8 +956,10 @@ def write_runtime(payload):
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
-                  # 1: swims and cannot walk; 2: an ambush placement (#2067).
-                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
+                  # 1: swims and cannot walk; 2: an ambush placement (#2067);
+                  # 4: the boss of its room (#8105).
+                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0) |
+                  (4 if r.get('boss') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
                  for r in payload['npcs'] if r['keep']],
         # Every dungeon interior, for the storage rule (#8614): property.ts
