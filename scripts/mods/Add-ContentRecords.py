@@ -479,13 +479,18 @@ CONTENTS = (
     # "screen looks" are what let the dungeon copies and the drivers fit.
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
     # The study desks, the writing desk and the tomes written at it (#4672) are
-    # one row, because the description has 512 bytes.
-    (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
+    # one row, because the description has 512 bytes. The Forsworn's hagraven
+    # altar (#8583) is a place a semester is taken, as a study desk is, so it
+    # is this row too: the description is 510 bytes and has no room for a word.
+    (r'ACTI ThornswoodActivator(StudyDesk|HagravenAltar)$|(KYWD|FURN) ThornswoodCraftingWritingDesk|'
+     r'COBJ ThornswoodRecipeTome\w+$',
      'own', 'desks and tomes'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
-    (r'CELL ThornswoodFerryCabin', 'own', 'ferry cabins'),
+    # The ferry cabins and the creation cellar with its doors are one row,
+    # because the description has 512 bytes.
+    (r'CELL Thornswood(FerryCabin|CreationCellar)|DOOR ThornswoodCreationDoor[A-Z][a-z]+$', 'own', 'rooms'),
     (r'(REFR|CELL|WRLD) ', 'own', None),
     # The dungeon tier copies (#8100): the rooms the words name, and the
     # things placed in them and their navmeshes, which those words say too.
@@ -1268,6 +1273,22 @@ STUDY_DESK = 0x5018032
 INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
+# THE FORSWORN'S HAGRAVEN ALTAR (#8583). Patrick, 13 December 2026, A on
+# q-8583-teachers: a faction's own place is its semester, as the study desk is
+# the College's, and teaches its list's master spells without their tomes.
+# Read on the box on 21 December: no record in the load order is a hagraven's
+# altar (no editor id matches HagravenAltar, HagravenShrine, HagravenTotem or
+# the like), and nothing in Druadach Redoubt Cave can be pressed but its
+# chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
+# statics. So the plugin stands an activator wearing Skyrim's
+# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
+# the hagravens' own fetish) and its bounds in the cave, where
+# game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
+# Pressing it is the Forsworn's study window (FACTION_ALTARS in
+# game\gamemode\scripted-activators.ts).
+HAGRAVEN_ALTAR = 0x5018033
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load
@@ -1878,6 +1899,9 @@ def needs_records():
     out.append(own_record(b'ACTI', STUDY_DESK, [
         (b'EDID', zstr('ThornswoodActivatorStudyDesk')), (b'OBND', bounds(STUDY_DESK_BOUNDS)),
         (b'FULL', zstr('Study Desk')), (b'MODL', zstr(STUDY_DESK_MODEL)), (b'RNAM', zstr('Study'))]))
+    out.append(own_record(b'ACTI', HAGRAVEN_ALTAR, [
+        (b'EDID', zstr('ThornswoodActivatorHagravenAltar')), (b'OBND', bounds(HAGRAVEN_ALTAR_BOUNDS)),
+        (b'FULL', zstr('Hagraven Altar')), (b'MODL', zstr(HAGRAVEN_ALTAR_MODEL)), (b'RNAM', zstr('Study'))]))
     return out
 
 
@@ -2610,7 +2634,8 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks',
+                 HAGRAVEN_ALTAR: 'hagraven altars'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -2707,6 +2732,158 @@ def ferry_cabins(plugin_masters):
             fid = own | (0x29100 + i * 0x20 + j)
             refs[fid] = (placement(fid, base, pos, angle, 'ThornswoodFerryCabinPart' + str(i) + '_' + str(j)), cell)
     return cells, refs
+
+
+# THE CREATION CELLAR (Patrick, 20 Dec 2026, when Skyrim Unbound left the
+# collection): "a copy of the Inn rooms that are under the Inns", with a door
+# for each starting hold. Only the Frozen Hearth in Winterhold has a room under
+# it in Skyrim.esm, its cellar, and Patrick picked that one, the whole of it
+# copied, kept apart from the world, with nothing but the doors to use (the
+# gamemode refuses every other press). game\data\creation-cellar.json says
+# what is copied and what changes; game\data\chargen.json says where the
+# doors stand and where a new character is put. Each door is a door record of
+# the cellar's own farmhouse door, named for its hold, with no teleport.
+CREATION_CELLAR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                'game', 'data', 'creation-cellar.json'))
+CHARGEN = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                        'game', 'data', 'chargen.json'))
+# What a copied placement keeps: its base, size, light and where it stands.
+# Dawnguard.esm adds two placements here, a vampire coffin that starts
+# disabled and the trigger that wakes it, and neither is copied.
+# Ownership, locks, teleports, enable parents, links, scripts and the
+# location's reference types are the real cellar's and stay with it.
+CELLAR_REF_KEEPS = (b'NAME', b'XRDS', b'XEMI', b'XLIG', b'XSCL', b'DATA')
+# What the cell keeps: its flags, its light, water, image space, music and
+# sound. Its location and owner are Winterhold's.
+CELLAR_CELL_KEEPS = (b'DATA', b'XCLL', b'LTMP', b'XCLW', b'XCIM', b'XCMO', b'XCAS')
+# The markers that only mean something to the real cellar's quests.
+CELLAR_MARKERS = {('skyrim.esm', 0x3B), ('skyrim.esm', 0x34)}   # XMarker, XMarkerHeading
+INITIALLY_DISABLED, DELETED_FLAG = 0x800, 0x20
+
+
+def creation_cellar_plan(cellar_path=CREATION_CELLAR, chargen_path=CHARGEN):
+    """The cellar table and the nine doors, checked against each other."""
+    with open(cellar_path, encoding='utf-8') as f:
+        doc = json.load(f)
+    with open(chargen_path, encoding='utf-8') as f:
+        chargen = json.load(f)
+    towns = {row['key']: row for row in chargen['towns'].values() if row.get('start')}
+    doors = chargen.get('hallDoors', {})
+    hall = chargen.get('hall', {})
+    if doc.get('version') != 1 or set(doors) != set(towns) or len(towns) != 9:
+        raise ValueError('The creation cellar needs one door per starting hold')
+    if hall.get('desc') != doc['cell']:
+        raise ValueError('chargen.json puts new characters somewhere other than the creation cellar')
+    for town, door in doors.items():
+        if (not door['base'].endswith(':' + PLUGIN) or not door['ref'].endswith(':' + PLUGIN) or
+                len(door['pos']) != 3 or not all(math.isfinite(n) for n in door['pos'] + [door['yaw']])):
+            raise ValueError('Invalid creation cellar door: ' + town)
+    return doc, doors, towns
+
+
+def creation_cellar(masters_dir, plugin_masters):
+    """(the cell, {placement fid: (placement, cell)}, [door records]): the
+    Frozen Hearth's cellar as the winning master has it, every placement in
+    it but those the table leaves and the markers, changed as the table says,
+    and the nine hold doors."""
+    doc, doors, towns = creation_cellar_plan()
+    last = last_plugin_module()
+    names = [m.lower() for m in plugin_masters]
+    if names[0] != 'skyrim.esm':
+        raise ValueError('The creation cellar is copied in Skyrim.esm\'s numbering')
+    own = len(plugin_masters) << 24
+
+    def gid(desc):
+        obj, owner = desc.split(':', 1)
+        return (owner.lower(), int(obj, 16))
+
+    def fid_of(g):
+        return own | g[1] if g[0] == PLUGIN.lower() else (names.index(g[0]) << 24) | g[1]
+
+    source = gid(doc['source'])
+    model = gid(doc['doorModel'])
+    leave = {gid(r['ref']) for r in doc.get('leave', [])}
+    swap = {gid(r['ref']): gid(r['base']) for r in doc.get('swap', [])}
+    move = {gid(r['ref']): r for r in doc.get('move', [])}
+    cell_rec, door_model, placed = None, None, {}
+    for i, m in enumerate(plugin_masters):
+        src = last.Plugin(os.path.join(masters_dir, m), m, i)
+        for e in src.walk({b'CELL', b'REFR', b'DOOR'}):
+            g = src.gid(e.fid)
+            if e.tag == b'CELL' and g == source:
+                cell_rec = (src, e)
+            elif e.tag == b'DOOR' and g == model:
+                door_model = (src, e)
+            elif e.tag == b'REFR' and e.ctx and e.ctx[1] is not None and src.gid(e.ctx[1]) == source:
+                placed[g] = (src, e)
+    if cell_rec is None or door_model is None:
+        raise ValueError('The masters have no Frozen Hearth cellar or no farmhouse door')
+    src, e = cell_rec
+    fields = dict(last.subrecords(src.data(e)))
+    if fields.get(b'EDID', b'').rstrip(b'\0').decode('ascii') != doc['sourceEditorId']:
+        raise ValueError('%s is not %s any more' % (doc['source'], doc['sourceEditorId']))
+    cell_fid = local_fid(doc['cell'], plugin_masters, PLUGIN)
+    cell = own_record(b'CELL', cell_fid, [(b'EDID', zstr(doc['editorId'])), (b'FULL', zstr(doc['name']))] +
+                      [(t, fields[t]) for t in CELLAR_CELL_KEEPS if t in fields])
+    if set(leave) - set(placed) or set(swap) - set(placed) or set(move) - set(placed):
+        raise ValueError('The creation cellar table names a placement the cellar does not have')
+
+    def renumbered(src, value):
+        # A form id in its own master's numbering, as this plugin numbers it.
+        return struct.pack('<I', fid_of(src.gid(struct.unpack('<I', value)[0])))
+
+    refs = {}
+    next_ref = local_fid(doc['refs'], plugin_masters, PLUGIN)
+    for g in sorted(placed):
+        src, e = placed[g]
+        pairs = last.subrecords(src.data(e))
+        base = src.gid(struct.unpack('<I', dict(pairs)[b'NAME'])[0])
+        # A trigger box (a primitive, XPRM) is a quest's, as the markers are:
+        # Dawnguard's in this cellar wakes the vampire coffin it adds there.
+        if (g in leave or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
+                any(t == b'XPRM' for t, _ in pairs)):
+            continue
+        out = []
+        for t, v in pairs:
+            if t not in CELLAR_REF_KEEPS:
+                continue
+            if t == b'NAME':
+                v = struct.pack('<I', fid_of(swap.get(g, base)))
+            elif t == b'XEMI':
+                v = renumbered(src, v)
+            elif t == b'DATA' and g in move:
+                # Moved and turned, keeping any tilt it had (a sack lying
+                # across a crate).
+                row = move[g]
+                rx, ry = struct.unpack('<6f', v)[3:5]
+                v = struct.pack('<6f', *row['pos'], rx, ry, math.radians(row['angle']))
+            out.append((t, v))
+        fid = next_ref
+        next_ref += 1
+        refs[fid] = (own_record(b'REFR', fid, out), cell_fid)
+    for i, row in enumerate(doc.get('add', [])):
+        fid = next_ref
+        next_ref += 1
+        refs[fid] = (placement(fid, fid_of(gid(row['base'])), row['pos'], row['angle']), cell_fid)
+    if next_ref > local_fid(doc['refsEnd'], plugin_masters, PLUGIN):
+        raise ValueError('The creation cellar has more placements than its form ids')
+    src, e = door_model
+    model_fields = dict(last.subrecords(src.data(e)))
+    if b'OBND' not in model_fields or b'MODL' not in model_fields:
+        raise ValueError('The farmhouse door has no bounds or no model')
+    door_records = []
+    for town in sorted(doors):
+        door = doors[town]
+        base = local_fid(door['base'], plugin_masters, PLUGIN)
+        ref = local_fid(door['ref'], plugin_masters, PLUGIN)
+        pairs = [(b'EDID', zstr('ThornswoodCreationDoor' + town.title())), (b'OBND', model_fields[b'OBND']),
+                 (b'FULL', zstr(towns[town]['hold']))]
+        for t in (b'MODL', b'MODT', b'SNAM', b'ANAM', b'FNAM'):
+            if t in model_fields:
+                pairs.append((t, renumbered(src, model_fields[t]) if t in (b'SNAM', b'ANAM') else model_fields[t]))
+        door_records.append(own_record(b'DOOR', base, pairs))
+        refs[ref] = (placement(ref, base, door['pos'], door['yaw']), cell_fid)
+    return cell, refs, door_records
 
 
 def village_drivers():
@@ -3149,7 +3326,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
+GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'DOOR', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
                b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
@@ -3386,7 +3563,15 @@ def main():
         print('Nothing was written.')
         return 1
 
-    records = own + house + wood + quality_made + seasoned_made + water_made
+    # THE CREATION CELLAR: its cell, its placements and its nine doors.
+    try:
+        cellar_cell, cellar_refs, cellar_doors = creation_cellar(args.masters, plugin_masters)
+    except (KeyError, ValueError) as e:
+        print('')
+        print('STOP. the creation cellar cannot be copied: %s. Nothing was written.' % e)
+        return 1
+
+    records = own + house + wood + quality_made + seasoned_made + water_made + cellar_doors
     by_edid = {}
     for r in records:
         other = by_edid.get(r.editor_id())
@@ -3461,9 +3646,11 @@ def main():
         actor.tag = b'ACHR'
         want[fid], want_cell[fid], want_world[fid] = actor, cell, 0x3c
     ferry_cells, ferry_refs = ferry_cabins(plugin_masters)
+    ferry_cells.append(cellar_cell)
+    ferry_refs.update(cellar_refs)
     ferry_cell_ids = {r.fid for r in ferry_cells}
     if ferry_cell_ids & (record_ids | set(want)) or set(ferry_refs) & (record_ids | set(want) | ferry_cell_ids):
-        raise ValueError('Ferry cabin identity collides with content')
+        raise ValueError('Ferry cabin or creation cellar identity collides with content')
     for fid, (ref, cell) in ferry_refs.items():
         want[fid], want_cell[fid], want_world[fid] = ref, cell, None
     # A shifted sea marker must remain in its declared exterior grid. Verify
@@ -3617,7 +3804,8 @@ def main():
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
     print('  %d village coach driver placements' % len(driver_rows))
-    print('  %d ferry cabins, %d fixtures' % (len(ferry_cells), len(ferry_refs)))
+    print('  %d rooms of its own (the ferry cabins and the creation cellar), %d placements in them, '
+          '%d creation cellar doors' % (len(ferry_cells), len(ferry_refs), len(cellar_doors)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
     print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
           % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))

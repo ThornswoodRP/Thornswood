@@ -901,8 +901,8 @@ const publication=Object.freeze({
  'q-falkreath-tailor-trail-boot-pair':'2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
- 'q-whiterun-smith-ebony-seam-account':'d09451fa3306f0743d0e68bd78ae43bde11dcd0fdc2761abe37c350d37a70faa',
- 'q-whiterun-woodworker-outfitter-reserve':'a94934368484eaf0bcfa65564909260c8b1da3e198a11495b31a8d1c070836e0',
+ 'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
+ 'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
  'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
@@ -910,7 +910,7 @@ const publication=Object.freeze({
  'q-whiterun-alchemist-travelling-case':'7131990508cefa6f7c7601227b888ed4f4c70c28990dda2a863b37436760a9da',
  'q-whiterun-enchanter-commission-rack':'531aabc2aaf3355f9867da014fb417e68b0a6171df577e82d7b39b61c5713787',
  'q-whiterun-smith-steel-blade-set':'b40b831c7c694b54bc1ae5d771e78136855044c542e78c02b492d0232970a43c',
- 'q-whiterun-smith-glass-defence':'014841f818c26e6d1cf81ce9343f7554256fe0f12fd649d27d0a21a3e8ff91d3',
+ 'q-whiterun-smith-glass-defence':'73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9',
  'q-whiterun-woodworker-first-water-kit':'853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06',
  'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
  'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
@@ -1795,6 +1795,11 @@ function createKillContracts(deps) {
     var entry=b.open[body.row.id];
     if(!retained || !doubt || doubt[body.row.id] || !validEntry(body.row,entry,retained))return {ok:false,why:'recovery'};
     if(entry.kills>=body.row.count || own(retained,body.ref) && retained[body.ref]>=body.life)return {ok:false,why:'duplicate'};
+    // A contract of several kills is that many different sources (#4775): the
+    // camp's three bandits are three of its bandits, as the expanded rows' own
+    // count, never more than their targets, already reads. A bandit that comes
+    // back after its return time is the same bandit in a new life.
+    if((entry.credited || []).some(function(c){return c.ref===body.ref;}))return {ok:false,why:'duplicate'};
     if(deps.identity(killer)!==owner)return {ok:false,why:'identity'};
     entry=copy(entry);entry.kills++;entry.credited=(entry.credited || []).concat([{ref:body.ref,life:body.life}]);
     retained[body.ref]=body.life;b.killHistory=retained;b.open[body.row.id]=entry;

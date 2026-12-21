@@ -600,7 +600,17 @@ Put (Join-Path $repo 'bot\staff-channel.txt') '0'
 Put (Join-Path $repo 'bot\dev-channel.txt') '0'
 Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
-Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
+# The gamemode and the one part it is built from (#5348): the artifact builds
+# game/gamemode.js from the commit's game/gamemode parts, never from the
+# committed copy, so each case's gamemode text is written as that part too. A
+# part ends with a line break (Build-Gamemode.js refuses one that does not),
+# so every text here does.
+function Gamemode([string]$text) {
+    Put (Join-Path $repo 'game\gamemode.js') $text
+    Put (Join-Path $repo 'game\gamemode\main.ts') $text
+}
+Put (Join-Path $repo 'game\gamemode\order.json') '{ "parts": ["main.ts"] }'
+Gamemode "// the committed gamemode`n"
 # And its tables (#5191), which the gamemode artifact carries with it.
 Put (Join-Path $repo 'game\gamemode-tables\WAY_OUT.json') '{}'
 Put (Join-Path $repo 'game\content\Thornswood-Content.esp') 'the generated content fixture'
@@ -1200,7 +1210,6 @@ if ($Part -eq 'SiteVoice') {
     # beside the server files: the build this commit records (#2076, #2113).
     Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $devRoot 'server-build.json')
     Task ($TaskPrefix + ' Dev Server') $node.Source ('"' + $gameStub + '" "' + $devRoot + '"') $devRoot
-    $gm = Join-Path $repo 'game\gamemode.js'
     $launcher = Join-Path $work 'launcher'
     $null = [IO.Directory]::CreateDirectory($launcher)
     $devNote = "The dev gamemode deploy test`n- This line is long enough for the shape check to pass."
@@ -1214,7 +1223,7 @@ if ($Part -eq 'SiteVoice') {
     $recText = [IO.File]::ReadAllText($serverRecord)
     $recCommit = [string]($recText | ConvertFrom-Json).source.commit
     Put (Join-Path $devRoot 'server-build.json') $recText.Replace($recCommit, ('f' * 40))
-    Put $gm '// dev v2'
+    Gamemode "// dev v2`n"
     $live = Live $devRoot
     $pidBefore = UdpOwner $devPort
     $scpBefore = $global:TsScpCount
@@ -1231,7 +1240,7 @@ if ($Part -eq 'SiteVoice') {
     $failed = $script:fail
     Yes 'Deploy-DevGamemode: a good gamemode is SWAP OK and the dev server answers as a new process' (
         $r.Ok -and $r.Said -match 'runs the build this commit records' -and $r.Said -match 'SWAP OK' -and
-        (Get (Join-Path $devRoot 'gamemode.js')) -eq '// dev v2' -and
+        (Get (Join-Path $devRoot 'gamemode.js')) -eq "// dev v2`n" -and
         (WaitFor { DevUp }) -and ((UdpOwner $devPort) -ne $pidBefore))
     Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
         $r.Said -match "pid $pidBefore wrote every save and stopped")
@@ -1251,7 +1260,7 @@ if ($Part -eq 'SiteVoice') {
 
     $live = Live $devRoot
     $pidBefore = UdpOwner $devPort
-    Put $gm '// dev v3'
+    Gamemode "// dev v3`n"
     $a = $dev.Clone(); $a['Corrupt'] = 'gamemode\.js$'
     $r = Deploy 'Deploy-DevGamemode.ps1' $a
     $failed = $script:fail
@@ -1267,7 +1276,7 @@ if ($Part -eq 'SiteVoice') {
         (-not $r.Ok) -and ((Live $devRoot) -eq $live) -and ((UdpOwner $devPort) -eq $pidBefore))
     if ($script:fail -gt $failed) { Show }
 
-    Put $gm '// dev v4, will-not-start'
+    Gamemode "// dev v4, will-not-start`n"
     $r = Deploy 'Deploy-DevGamemode.ps1' $dev.Clone()
     $failed = $script:fail
     Yes 'Deploy-DevGamemode: a gamemode that does not start is SWAP ROLLED BACK, and the deploy fails' ((-not $r.Ok) -and $r.Said -match 'SWAP ROLLED BACK')
