@@ -715,8 +715,9 @@ built once on the thread pool. Nothing is written beside
 the exe and there is no browser data folder. Voice.cs is the launcher's side,
 as it always was. It talks to the game through small files in both
 `Game\Data\Platform` and Profile (`voice-status.txt`, and `voice-muted.txt`
-written by the game, passed on to the session by `Voice.cs:720 PassMuted()`),
-and hears push to talk from the game plugin on a loopback port. The fifth
+written by the game, passed on to the session by `Voice.cs:694 PassMuted()`),
+and reads push to talk and the voice mode from `voice-ptt.txt`, which the
+game plugin writes. It opens no port for the game (#4667). The fifth
 word of `voice-status.txt` says the microphone is silent: held for five
 seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
 #6470), and the game's indicator then reads MIC SILENT.
