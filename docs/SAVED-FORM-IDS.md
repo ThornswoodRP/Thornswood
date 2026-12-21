@@ -100,6 +100,9 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEvent` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEventGone` | world-events.ts | no form id | state |
+| `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
+| `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
+| `thornswoodPetView` | pets.ts | no form id | view |
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |

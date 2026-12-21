@@ -60,6 +60,7 @@ const SHIPPED = {
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
   'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'pets.json': 'the pet kinds and their dens (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'world-events.json': 'the staff World events (#9721): where each group stands and which buildings a held city locks, from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'mod-settings.json': 'mod settings the server sets for everybody (#9209): setting names and numbers, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
 };
