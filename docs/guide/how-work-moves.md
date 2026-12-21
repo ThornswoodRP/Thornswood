@@ -288,9 +288,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the attack timing reader
   - Check the cell flag reader
   - Check the model node reader
   - Check the script call reader
+  - Check the model trigger reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check the dungeon tier copies

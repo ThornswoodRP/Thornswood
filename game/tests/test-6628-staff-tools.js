@@ -26,6 +26,12 @@ function setup() {
     __thornswoodProperty: {lockedJailHere: () => jailed},
     __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{},refreshEffects:()=>{}},
     __thornswoodNpcPopulation: {staffKillable: () => true},
+    // The NPC runtime's judgment of a fight toward the person asking (#9618).
+    // It keeps each question it was asked in asked.
+    __thornswoodNpcRuntime: (() => {
+      const asked = [];
+      return {asked, hostileTo: (id, person) => { asked.push([id, person]); return rows.get(id).npc.hostileTo === person; }};
+    })(),
     __thornswoodStuck: {teleported:(pid,actor)=>teleports.push([pid,actor])},
     __thornswoodStaff: {
       unproven: (cmd, pid) => !cmd || cmd.proven !== true ? 'unproven' :
@@ -196,7 +202,7 @@ function npc(pos, extra = {}) {
   return {profileId: -1, pos, worldOrCellDesc:'3c:Skyrim.esm', isDead:false,
     npc: Object.assign({profileId:-1,isHuman:false,isConnected:false,isServerControlled:true,
       isEssential:false,isProtected:false,isUnique:false,isDead:false,isDisabled:false,
-      aggression:2,pos,cellOrWorld:60},extra)};
+      aggression:2,pos,cellOrWorld:60,hostileTo:10},extra)};
 }
 test('killall excludes people, protected, unique, distant, peaceful and unreadable actors', () => {
   const w = setup();
@@ -205,7 +211,7 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   w.rows.set(32,npc([100,0,0],{isProtected:true}));
   w.rows.set(33,npc([100,0,0],{isUnique:true}));
   w.rows.set(34,npc([2000,0,0]));
-  w.rows.set(35,npc([100,0,0],{aggression:0}));
+  w.rows.set(35,npc([100,0,0],{hostileTo:0}));
   w.rows.set(36,npc([100,0,0],{profileId:99}));
   w.rows.set(37,npc([100,0,0],{isHuman:true}));
   w.rows.set(38,npc([100,0,0],{isServerControlled:false}));
@@ -213,6 +219,22 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   w.run('/killall');
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
   assert.equal(w.records[0][0], 'killall');
+});
+test('killall ends an Unaggressive NPC the runtime judges hostile to the staff member, and asks about that member (#9618)', () => {
+  const w = setup();
+  w.rows.set(30,npc([100,0,0],{aggression:0}));
+  w.rows.set(31,npc([100,0,0],{aggression:3,hostileTo:20}));
+  w.run('/killall');
+  assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
+  const asked = w.context.__thornswoodNpcRuntime.asked;
+  assert.ok(asked.length > 0 && asked.every(([, person]) => person === 10), JSON.stringify(asked));
+});
+test('killall ends nothing while the NPC runtime is not there to judge (#9618)', () => {
+  const w = setup();
+  w.rows.set(30,npc([100,0,0]));
+  delete w.context.__thornswoodNpcRuntime;
+  w.run('/killall');
+  assert.equal(w.writes.filter(x => x.name === 'isDead').length, 0);
 });
 test('god mode on somebody down stands them up the way a stabilize does (#8995)', () => {
   const w = setup(), stood = [];

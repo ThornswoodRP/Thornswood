@@ -208,9 +208,8 @@ class StationGuardTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()): return namespace['check'](doc)
         self.assertEqual(run(manifest,rows),0)
         satchels=dict(manifest,questSatchels=['301:Skyrim.esm','302:Skyrim.esm'],
-                      hallDoors=[{'ref':'800:Thornswood-Last.esp'}],
                       harmugstahlChestLight={'ref':'810:Thornswood-Last.esp'})
-        with_live=rows+[(0x301,0),(0x302,0),(0x01000800,0),(0x01000810,0)]
+        with_live=rows+[(0x301,0),(0x302,0),(0x01000810,0)]
         self.assertEqual(run(satchels,with_live),0)
         gate=dict(satchels,ysgramorGateOff='ab10b:Skyrim.esm')
         self.assertEqual(run(gate,with_live+[(0xab10b,0x800)]),0)

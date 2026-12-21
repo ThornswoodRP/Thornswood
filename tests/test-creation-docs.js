@@ -168,9 +168,10 @@ yes('Help has no Things that are normal here section to repeat it in',
     !/## Things that are normal here/.test(help));
 yes('nothing says nothing in the hall is a choice',
     !/nothing in the creation hall is a choice/i.test(help + known));
-yes('Help says only the town has to be chosen to leave, and the class and profession can wait',
+yes('Help says the door you open is where you start, and the class and profession can wait',
     homeMustBe && classCanWait && profCanWait &&
-    /Only the town has to be chosen before you leave the hall\. Your class and\s+profession can wait/.test(help));
+    /Where you start is the door you open\./.test(help) &&
+    /Your class and profession can wait/.test(help.replace(/\s+/g, ' ')));
 
 // Help: the first character, in the order it happens.
 const first = slice(help, '## Your first character', '\n## ');
