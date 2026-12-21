@@ -40370,8 +40370,12 @@ module.exports = {
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
-// A built dungeon (#9179) over the same rooms offers its own tiers instead,
-// and its run is the tier: Enter takes the door, never a copy.
+// A built dungeon (#9179) over the same rooms offers its own tiers instead.
+// Over a table place each tier is a run of its own in that tier's rooms
+// (dungeons.ts, inRooms), so groups at different tiers are in at once
+// (Patrick, 20 Dec 2026), and Enter goes in as above: the door for the
+// lowest, the copy for the rest. Anywhere else its one run is the tier, and
+// Enter takes the door.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -40567,6 +40571,12 @@ module.exports = {
     return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
   }
 
+  /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
+  function coolingDown(engine, tier) {
+    var run = engine && engine.runs && engine.runs[tier];
+    return !!(run && run.status === 'cooldown');
+  }
+
   function engineState(cell) {
     var system = g.__thornswoodDungeons;
     return system && system.entryState ? system.entryState(cell) : null;
@@ -40669,7 +40679,8 @@ module.exports = {
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
-    var rooms = found && !engine ? roomsOfTier(found.place, tier) : placeOf(cell);
+    var copies = found && (!engine || engine.copies);
+    var rooms = copies ? roomsOfTier(found.place, tier) : placeOf(cell);
     var who = inside(rooms, actorId);
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
@@ -40682,13 +40693,13 @@ module.exports = {
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
   }
 
@@ -40743,7 +40754,7 @@ module.exports = {
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
+    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
@@ -40833,7 +40844,7 @@ module.exports = {
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
-    if (!at.engine && found && tier !== at.tiers[0]) return enterCopy(actorId, ask, tier);
+    if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -42444,6 +42455,9 @@ module.exports = {
   plog('ready');
 })();
 // ==== end thornswood start poses ====
+/* The placed actors and chests of each dungeon tier copy (#8100, #8101): original (lower case) -> tier -> copy.
+   Written by scripts\dev\Build-DungeonCopyRefs.py into its table file, out of Thornswood-Content.esp. */
+const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 // ==== thornswood dungeons ====
 /*
   BUILT DUNGEONS: A PLACE ANYBODY MAY TURN INTO A DUNGEON, WITH ENEMIES THE
@@ -43055,6 +43069,84 @@ module.exports = {
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }
+  /*
+    THE TIER COPIES (#8100, #8101). Patrick, 6 Dec 2026: one copy of each
+    tier per dungeon, live only while somebody is in it; 20 Dec 2026: rebuilt
+    on this system, so groups at different tiers are in the same dungeon at
+    once. A built dungeon whose every segment is a room of a place in
+    game/data/dungeon-tiers.json (the dungeon loot block's TIER_PLACES) runs
+    each tier in that tier's own rooms: the place as Skyrim has it is its
+    lowest tier, and every other tier is its copy in Thornswood-Content.esp
+    (scripts/mods/dungeon_copies.py). So each tier is a run of its own,
+    keyed by the dungeon's id and the tier (the lowest keeps the dungeon's
+    own id, which is the run the engine starts when somebody walks in), and
+    its definition is moved into the copy: every room to the copy's room,
+    every chest and placed actor to the copy's, by the table
+    scripts/dev/Build-DungeonCopyRefs.py reads out of the plugin
+    (DUNGEON_COPY_REFS). Positions stay as they are, since a copy is the same
+    rooms with the same things at the same spots. A built dungeon anywhere
+    else has one set of rooms, so it runs one tier at a time.
+  */
+  function tierPlaceOf(def) {
+    var l = g.__thornswoodDungeonLoot, places = (l && l.TIER_PLACES) || [];
+    if (!def.segments.length || def.segments.some(function (s) { return s.interior === false; })) { return null; }
+    for (var i = 0; i < places.length; i++) {
+      var place = places[i];
+      if (!place.copies || place.tiers.length < 2) { continue; }
+      var cells = place.cells.map(lower);
+      if (def.segments.every(function (s) { return cells.indexOf(lower(s.cell)) >= 0; })) { return place; }
+    }
+    return null;
+  }
+  function baseTier(def) { var place = tierPlaceOf(def); return place ? Number(place.tiers[0]) : def.tier; }
+  function runKey(def, tier) {
+    var place = tierPlaceOf(def);
+    return !place || tier === Number(place.tiers[0]) ? def.id : def.id + '@tier' + tier;
+  }
+  /* The tiers the door offers: the dungeon's own, and where it has copies, only those its place has rooms for. */
+  function entryTiers(def) {
+    var place = tierPlaceOf(def), have = place ? place.tiers.map(Number) : null;
+    return offeredTiers(def).filter(function (t) { return !have || have.indexOf(t) >= 0; }).sort(function (a, b) { return a - b; });
+  }
+  /* Every run of a dungeon: its own and each tier copy's. */
+  function runsOf(id) {
+    return Array.from(engine.runs.values()).filter(function (r) { return r.dungeonId === id || r.definition.copyOf === id; });
+  }
+  /* The run staff fill and clear act on: a dungeon's one tier's, else its lowest. */
+  function staffRunOf(d) { var t = entryTiers(d); return engine.runs.get(runKey(d, t.length === 1 ? t[0] : baseTier(d))); }
+  function copyRefs() {
+    if (typeof DUNGEON_COPY_REFS === 'undefined' || !DUNGEON_COPY_REFS) { throw new Error('The table of the dungeon copies is not loaded'); }
+    return DUNGEON_COPY_REFS;
+  }
+  /* The dungeon at a tier in that tier's rooms: definitionForTier, moved into the copy for a higher tier of a place with copies. */
+  function inRooms(def, tier) {
+    var next = definitionForTier(def, tier), place = tierPlaceOf(def);
+    if (!place) { return next; }
+    if (place.tiers.map(Number).indexOf(tier) < 0) { throw new Error('This place has no rooms for tier ' + tier + '.'); }
+    if (tier === Number(place.tiers[0])) { return next; }
+    next = clone(next);
+    var made = (place.copies[String(tier)] || {}).cells || {}, rooms = {}, refs = copyRefs();
+    Object.keys(made).forEach(function (c) { rooms[lower(c)] = descOf(idOfDesc(made[c])); });
+    var room = function (c) {
+      var to = rooms[lower(c)];
+      if (!to) { throw new Error('Room ' + c + ' has no tier ' + tier + ' copy'); }
+      return to;
+    };
+    var ref = function (d) {
+      var to = own(refs, lower(d)) ? refs[lower(d)][String(tier)] : '', id = to ? idOfDesc(to) : 0;
+      if (!id) { throw new Error(d + ' has no tier ' + tier + ' copy'); }
+      return descOf(id);
+    };
+    next.id = runKey(def, tier); next.copyOf = def.id;
+    next.segments.forEach(function (s) { s.cell = room(s.cell); });
+    next.slots.forEach(function (s) { s.cell = room(s.cell); });
+    next.chests.forEach(function (c) { c.id = ref(c.id); c.cell = room(c.cell); });
+    ['nativeActors', 'replacementActors'].forEach(function (k) {
+      (next[k] || []).forEach(function (a) { a.id = ref(a.id); a.cell = room(a.cell); });
+    });
+    validateDefinition(next);
+    return next;
+  }
   function createGrants(run) {
     if (!run.containerLoot) { throw new Error('Dungeon container loot snapshot missing'); }
     return run.definition.chests.map(function (chest) {
@@ -43294,8 +43386,9 @@ module.exports = {
       present.forEach(function (_, id) {
         self.assertGeneration(gen);
         var d = self.definitions.get(id);
-        if (!self.runs.has(id) && d && d.enabled) {
-          try { assertMonsterPolicy(d); self.create(d, now); } catch (e) { self.report(e, id); }
+        // Somebody walking in starts the run of the rooms they are in: the place's own rooms hold its lowest tier.
+        if (!self.runs.has(id) && d && d.enabled && entryTiers(d).indexOf(baseTier(d)) >= 0) {
+          try { assertMonsterPolicy(d); self.create(inRooms(d, baseTier(d)), now); } catch (e) { self.report(e, id); }
         }
       });
       var deaths = new Set(this.deaths.keys());
@@ -43554,7 +43647,7 @@ module.exports = {
   function checkRevision(d, rev) { if (String(d.revision) !== String(rev)) { throw new Error('The dungeon changed since the panel was drawn. Look again, then save.'); } }
   function requireDraft(d) {
     if (d.enabled) { throw new Error('Turn the dungeon off before changing its layout.'); }
-    if (engine.runs.has(d.id)) { throw new Error('Wait for its current run to end first.'); }
+    if (runsOf(d.id).length) { throw new Error('Wait for its current run to end first.'); }
   }
   function requireEmpty(d) {
     online().forEach(function (id) {
@@ -43580,7 +43673,7 @@ module.exports = {
   }
   function staffPopulationRows(){
     return Array.from(engine.definitions.values()).map(function(d){
-      var run=engine.runs.get(d.id),definition=run?run.definition:d;
+      var run=staffRunOf(d),definition=run?run.definition:d;
       var ready=d.enabled&&d.verified&&!store.error,active=run&&['active','suspended'].includes(run.status);
       var alive=run?Object.values(run.slots).filter(s=>s.status==='alive').length:0;
       var required=definition.slots.filter(s=>s.required);
@@ -43600,7 +43693,7 @@ module.exports = {
       return 'Dungeon population settings saved for its next run.';
     }
     return mutate(function(){
-      var d=definitionOf(id),run=engine.runs.get(id);
+      var d=definitionOf(id),run=staffRunOf(d);
       checkRevision(d,revision);
       if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
       if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
@@ -43608,7 +43701,7 @@ module.exports = {
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(offeredTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(d,Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
@@ -43859,7 +43952,7 @@ module.exports = {
       var d = definitionOf(id);
       if (!mayManage(pid, d)) { throw new Error('That dungeon is not yours to check.'); }
       checkRevision(d, rev);
-      var run = engine.runs.get(id);
+      var run = runsOf(id)[0];
       if (run) {
         throw new Error(recoveryReason(run) ? 'Its last run failed. An admin backs it up and closes it first; then walk it again.'
           : 'Wait for its current run to end before walking it again.');
@@ -43885,7 +43978,7 @@ module.exports = {
         try {
           mutate(function () {
             var cur = engine.definitions.get(w.definition.id);
-            if (!cur || cur.revision !== w.definition.revision || engine.runs.has(cur.id)) { throw new Error('The dungeon changed during the walk'); }
+            if (!cur || cur.revision !== w.definition.revision || runsOf(cur.id).length) { throw new Error('The dungeon changed during the walk'); }
             commit([w.finish(now)]);
           });
           dlog('profile', pid, 'walked', w.definition.name, w.definition.id);
@@ -43901,7 +43994,7 @@ module.exports = {
     return mutate(function () {
       if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
       if (yes !== 'yes') { throw new Error('Closing a failed run resets its progress with no reward. Say yes to go on.'); }
-      var prev = definitionOf(id), run = engine.runs.get(id);
+      var prev = definitionOf(id), run = runsOf(id).filter(function (r) { return r.status === 'faulted'; })[0] || engine.runs.get(id);
       checkRevision(prev, rev);
       if (!run || run.status !== 'faulted' || run.grants.length || run.cooldownEndsAt) { throw new Error('Only a failed run with no rewards can be closed.'); }
       requireEmpty(prev); requireEmpty(run.definition);
@@ -43911,7 +44004,7 @@ module.exports = {
       restore(run.definition);
       var next = clone(prev); next.enabled = false; next.revision++;
       commit([next]);
-      engine.retireFaultedRun(id);
+      engine.retireFaultedRun(run.dungeonId);
       dlog('profile', pid, 'closed the failed run', run.id, 'of', prev.name, 'backed up as', name);
       return name;
     });
@@ -44348,10 +44441,11 @@ module.exports = {
   function selectEntryTier(cell,tier) {
     var def=entryDefinition(cell);
     if(!def||store.error)return null;
-    var run=engine.runs.get(def.id);
+    // Each tier of a place with copies is its own run; anywhere else the one run is the tier.
+    var run=engine.runs.get(runKey(def,tier));
     if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
-    if(offeredTiers(def).indexOf(tier)<0)return null;
-    try { assertSources(def);return engine.create(definitionForTier(def,tier),Date.now()); }
+    if(entryTiers(def).indexOf(tier)<0)return null;
+    try { assertSources(def);return engine.create(inRooms(def,tier),Date.now()); }
     catch(error){dlog('Could not select dungeon tier:',error);return null;}
   }
   g.__thornswoodDungeons = {
@@ -44360,7 +44454,17 @@ module.exports = {
       var def=entryDefinition(cell);
       if (!def) return null;
       var run = engine.runs.get(def.id);
-      return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      if (!tierPlaceOf(def)) {
+        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      }
+      // A place with copies offers every tier at once; each tier's run, if it has one, says how that tier stands.
+      var tiers = entryTiers(def), runs = {};
+      tiers.forEach(function (t) {
+        var r = engine.runs.get(runKey(def, t));
+        if (r) { runs[t] = { runId: r.id, status: r.status, cooldownEndsAt: r.cooldownEndsAt }; }
+      });
+      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], status: run ? run.status : 'ready',
+        cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
     },
     selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
