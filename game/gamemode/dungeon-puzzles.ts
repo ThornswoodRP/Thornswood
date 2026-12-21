@@ -68,20 +68,19 @@
   "Trigger03" for a turn, "open" for a gate (default2StateActivator),
   "Open" for a claw door, "FXDoorOpen" for its dust.
 
-  NO PRESS IS ANSWERED TWICE. The front plugin presses an activator again so
-  its own script runs, unless the server answers for its base
-  (server-bases.json, published by the scripted activators block). PUZZLE_BASES
-  (kept in that block, which publishes them before this one loads) are every
-  base a ring, a pillar or a keyhole stands on in the masters, so the game's own script no longer turns a
-  ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
-  levers are furniture, which the front plugin never presses again, and the
-  pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
-  one out on the tundra) wait for the server by their placed references
-  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
-  on the presser's machine as well as here, and fired the room's traps on
-  that one screen whenever its own copy of the pillars was wrong. The server
-  plays the pull itself, so everybody sees the chain or the bar move.
+  NO PRESS IS ANSWERED TWICE. This block answers every press on a piece with
+  false, and the engine sends the game's OnActivate only for a press the
+  gamemode did not refuse, so the piece's own script on the server never
+  turns it as well. The front plugin presses nothing a second time on the
+  presser's machine (#9022; until then it did, unless the server had listed
+  the base for it to skip). The pull chain and pull bar two puzzles use
+  stand all over Skyrim on chains that are no puzzle's. Those two (Kolbjorn
+  Barrow's first puzzle and one out on the tundra) wait for the server by
+  their placed references (PILLAR_PUZZLE_PULLS, #8491): before that the
+  game's own script ran on the presser's machine as well as here, and fired
+  the room's traps on that one screen whenever its own copy of the pillars
+  was wrong. The server plays the pull itself, so everybody sees the chain or
+  the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference

@@ -184,8 +184,9 @@ function engine(answer) {
 yes('there is no burnCharcoal and no armed window in the gamemode',
     !/function burnCharcoal\b/.test(src) && src.indexOf('KILN_ARMED') < 0 && src.indexOf('KILN_ARM_MS') < 0);
 yes('onActivate has no kiln branch', handler.indexOf('charcoalKiln') < 0);
-const basesList = take('(function publishServerBases() {', '\n})();\n');
-yes('the kiln is off the list of bases the server answers', !!basesList && basesList.indexOf('charcoalKiln') < 0);
+// The front presses nothing a second time (#9022), so there is no list of
+// bases the server answers for the kiln to be left off.
+yes('no list of bases the server answers is published, so the kiln is on none', src.indexOf('publishServerBases') < 0);
 
 // ------------------------------------------------------- the menu has rows --
 const KILN_ROWS = {

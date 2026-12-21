@@ -114,9 +114,12 @@ if (firstBlock && blocksLine) {
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
 
-const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
-yes('The front plugin also learns to skip its extra activation for a hold door',
-    !!publishedBases && /CHARGEN\.hallDoors/.test(publishedBases));
+// The front once pressed every activator a second time and read a list of
+// bases to skip, hold doors among them. It presses nothing twice now that the
+// server runs the game's scripts (#9022), so no such list is published
+// (test-resource-port B1 runs the front and sees it ask for none).
+yes('S8 a hold door is pressed once: no list of bases to skip is published',
+    src.indexOf('publishServerBases') < 0 && src.indexOf('server-bases.json') < 0);
 
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {

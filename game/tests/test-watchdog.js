@@ -38,7 +38,7 @@ function yes(what, cond) {
 }
 
 // From the first probe constant through the end of onStrike: the constants,
-// the HttpClient, askServerBases, the state, checkServer and onStrike.
+// the HttpClient, the state, checkServer and onStrike.
 const START = '  const PROBE_MS = ';
 const END = '\n  }\n';
 const a = src.indexOf(START);

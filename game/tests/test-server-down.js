@@ -134,7 +134,7 @@ function harness(opts) {
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'probe', 'globalThis', 'Date',
-    'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
+    'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
     sayFn + '\n' + noteFn + '\n' + consts + '\n' + server + '\n' + titleState + titleFn + '\n' + capCloses + offFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
     'return { frame: frame, nativeTitle: returnedToTitle, worldOffScreen: worldOffScreen, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
@@ -142,7 +142,7 @@ function harness(opts) {
     // typeof, so FRONT can point at a plugin from before the deadline and S7
     // fails there rather than the whole file throwing.
     '  deadline: typeof PROBE_DEADLINE_MS === "undefined" ? 15000 : PROBE_DEADLINE_MS };');
-  const api = fn(sp, log, guard, probe, world, clockDate, function () {}, true, 4242,
+  const api = fn(sp, log, guard, probe, world, clockDate, true, 4242,
     result => { api.worldOffScreen(); choices.push(result); }, () => sp.storage.idTextNickname, () => {},
     { js: () => {}, claimFocus: () => {} });
 
