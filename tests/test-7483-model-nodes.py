@@ -267,5 +267,17 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
         out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
 
+    # C3 (#9547): the deploy gate's line splits on spaces, so a plugin with
+    # spaces in its name is written with _ for each, and the lister reads it
+    # back as the load order names it. A name the load order has as written
+    # is taken as written.
+    lo = ['Skyrim.esm', 'Populated Cities Towns Villages Legendary.esp', 'Odd_Name.esp']
+    yes('C3 underscores name the plugin with spaces (%s)' % (CR.key_of('23cd0:Populated_Cities_Towns_Villages_Legendary.esp', lo),),
+        CR.key_of('23cd0:Populated_Cities_Towns_Villages_Legendary.esp', lo) == ('populated cities towns villages legendary.esp', 0x23cd0))
+    yes('C3 a plugin whose own name has _ keeps it (%s)' % (CR.key_of('801:Odd_Name.esp', lo),),
+        CR.key_of('801:Odd_Name.esp', lo) == ('odd_name.esp', 0x801))
+    yes('C3 a name the load order lacks either way is left as written (%s)' % (CR.key_of('801:No_Such.esp', lo),),
+        CR.key_of('801:No_Such.esp', lo) == ('no_such.esp', 0x801))
+
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
