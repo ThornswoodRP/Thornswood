@@ -151,6 +151,8 @@ def write(folder):
     piece.fn('', 'OnActivate', 0, params=[('akActionRef', 'ObjectReference')],
              code=[call('Turn', 'self'), call('TranslateToRef', 'akActionRef', ('id', 'akActionRef')),
                    static('Utility', 'Wait', ('int', 1))])
+    piece.fn('', 'OnLoad', 0, locals_=[('abUp', 'Bool')],
+             code=[(0x16, [('id', 'abUp'), ('int', 2)]), call('Turn', 'self')])
     for p in (form, ref, util, base, piece):
         with open(os.path.join(scripts, p.name + '.pex'), 'wb') as fh:
             fh.write(p.build())
@@ -187,6 +189,8 @@ try:
     yes('S4 PlayAnimation, reached through PuzzleBase.Turn, is counted', 'ObjectReference.PlayAnimation  <- PuzzleBase' in tail)
     yes('S5 the global Utility.Wait is counted', 'Utility.Wait  <- PuzzlePiece' in tail)
     yes('S4 a script function is not counted as an engine function', 'TranslateToRef' not in tail and 'Turn ' not in tail)
+    yes('S8 every function\'s instructions are listed, numbered, a jump with the number it goes to',
+        any(' '.join(l.split()) == '| 0 jmpf abUp -> 2' for l in lines) and any(' '.join(l.split()).startswith('| 1 callmethod Turn self') for l in lines))
     yes('S6 all found: exit 0', code == 0)
     code, out = run(work, 'PuzzlePiece,NoSuchScript')
     yes('S6 a script found nowhere is named, exit 1', code == 1 and 'NOT FOUND in any archive or loose file: NoSuchScript' in out)

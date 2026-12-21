@@ -57,6 +57,7 @@
     "strength-weapons.ts",
     "alchemy.ts",
     "map-markers.ts",
+    "favourites.ts",
     "staff-spells.ts",
     "character-knowledge.ts",
     "chat-commands.ts",

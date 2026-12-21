@@ -222,7 +222,12 @@ namespace Thornswood
             Meter.Rendered(stereo.Slice(0, frames * 2));
         }
 
-        public string AudioSummary(long intervalMs)
+        // The session's report (VoiceSession.Ping), on the meter's own reader.
+        public string AudioSummary(long intervalMs) { return AudioSummary(null, intervalMs); }
+
+        // A reader from Meter.NewReader counts on its own, so whoever reads
+        // it never cuts the session's report short, nor the other way (#9627).
+        public string AudioSummary(VoiceMeter.Reader reader, long intervalMs)
         {
             lock (gate)
                 foreach (var kv in sources)
@@ -230,7 +235,7 @@ namespace Thornswood
                     Source s = kv.Value;
                     Meter.State(kv.Key, s.GainTarget, s.Audible, System.Threading.Volatile.Read(ref s.Gain), s.Metres, s.Reason);
                 }
-            return Meter.Summary(intervalMs);
+            return reader == null ? Meter.Summary(intervalMs) : Meter.Summary(reader, intervalMs);
         }
 
         /// <summary>
