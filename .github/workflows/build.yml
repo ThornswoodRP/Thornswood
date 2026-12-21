@@ -241,6 +241,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history: lay-content asks git which named build's
+          # commit this checkout holds, never GitHub (#8283).
+          fetch-depth: 0
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -259,6 +262,7 @@ jobs:
         uses: ./.github/actions/lay-content
         with:
           keep: ${{ runner.temp }}/content-laid
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
       - name: Hand the build to the shares
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
