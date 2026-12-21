@@ -210,7 +210,7 @@ index.push('- [Race locks](race-locks.md) (' + raceRows.length + ')');
   // What asks for an item is the table's askedBy: a live recipe by id, a hair
   // dye by its row, or the water bottle.
   function askerName(by) {
-    const row = (recipes.recipes || {})[by] || (recipes.unowned || {})[by];
+    const row = (recipes.recipes || {})[by] || (recipes.unowned || {})[by] || (recipes.classWork || {})[by];
     if (row) { return clean(row.name); }
     if (sources.items[by]) { return clean(sources.items[by].name); }
     return by === 'NEEDS.waterItems' ? 'a bottle of water' : by;
@@ -517,38 +517,23 @@ Object.keys(byHalf).sort().forEach(function (key) {
 
 const schoolOrder = ['novice', 'advanced', 'expert', 'master'];
 const schools = ['destruction', 'restoration', 'alteration', 'conjuration', 'illusion'];
-const spellLists = {
-  destruction: {
-    novice: ['Flames', 'Frostbite', 'Sparks'],
-    advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-    expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-    master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
-  },
-  restoration: {
-    novice: ['Healing', 'Lesser Ward'],
-    advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-    expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-    master: ['Guardian Circle', 'Bane of the Undead']
-  },
-  alteration: {
-    novice: ['Candlelight', 'Oakflesh'],
-    advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-    expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-    master: ['Dragonhide', 'Mass Paralysis']
-  },
-  conjuration: {
-    novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-    advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-    expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-    master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
-  },
-  illusion: {
-    novice: ['Courage', 'Clairvoyance', 'Fury'],
-    advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-    expert: ['Pacify', 'Rout', 'Call to Arms'],
-    master: ['Harmony', 'Hysteria', 'Mayhem']
-  }
-};
+// The book itself: the K panel's DATA.spells.schools, the same block
+// scripts/dev/Build-SpellTable.ps1 reads names out of, so these pages list
+// exactly the names SPELL_IDS was built from. This page kept its own copy
+// until #8430, a third copy beside the server's SPELLS that nothing held to
+// the other two.
+function bookSchools() {
+  const file = path.join(ROOT, 'game', 'ui', 'thornswood-skills.js');
+  const js = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const at = js.indexOf('    spells: {');
+  if (at < 0) { throw new Error('no DATA.spells in ' + file); }
+  const from = js.indexOf('schools: {', at);
+  if (from < 0) { throw new Error('could not read the schools out of DATA.spells in ' + file); }
+  const to = js.indexOf('\n    },', from);
+  if (to < 0) { throw new Error('could not read the end of the schools block in ' + file); }
+  return new Function('return ' + js.slice(from + 'schools: '.length, to))();
+}
+const spellLists = bookSchools();
 schools.forEach(function (school) {
   const title = school.charAt(0).toUpperCase() + school.slice(1);
   const lines = ['# The ' + title + ' book', '',

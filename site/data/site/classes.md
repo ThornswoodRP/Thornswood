@@ -17,12 +17,12 @@ everything outside that is another person.
 
 ## Where you choose
 
-A new character wakes in the creation hall and makes a face. Then the panel
-behind K opens on its own, with your class, your profession and the half of it
-you will make your own, and the town you start in. Only the town has to be
-chosen before you leave the hall, and choosing it sends you to that town. Your
-class and your profession can wait: leave them for later and pick them in the
-world, from the same panel. What waiting means is further down.
+A new character wakes in the creation cellar and makes a face. Then the panel
+behind K opens on its own, with your class and your profession and the half of
+it you will make your own. Where you start is the cellar door you open, one for
+each hold, and opening it asks whether you are ready to go. Your class and your
+profession can wait: leave them for later and pick them in the world, from the
+same panel. What waiting means is further down.
 
 The same panel, on K, is where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make

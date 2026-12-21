@@ -144,7 +144,7 @@ yes('D  test-1590 copies the role tables with the builder', /"merchant-role-tabl
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4468-lists-'));
 let made = '', index = '', ran = false;
 try {
-  for (const rel of ['scripts/dev/Write-SystemLists.js', ...step.reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/GamemodeTables.js']) {
+  for (const rel of ['scripts/dev/Write-SystemLists.js', ...step.reads, ...(step.uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/GamemodeTables.js']) {
     if (!fs.existsSync(path.join(ROOT, rel))) { continue; }
     fs.mkdirSync(path.dirname(path.join(scratch, rel)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, rel), path.join(scratch, rel));

@@ -834,16 +834,44 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     nearOrder=Array.from(near);nearCursor%=Math.max(1,nearOrder.length);wake();
     schedule(humanTick,1000);
   }
+  /*
+    WHY A FIGHT ENDS (#8546). On Main on 17 Dec 2026 a tester said the
+    draugr stop chasing as soon as you step a little away. A fight ends here
+    when its target dies or goes, leaves the cell, goes past 4096 or out of
+    the room the fight keeps to (#8985: the cell for a fight, the home
+    circle for one starting), stops being hostile, or has no way to it, and
+    nothing said which, so the cause could not be told from the server's
+    log. One line when a fight with a person ends, naming the reason, the
+    distance and the leash, so the next report says which rule it was.
+  */
+  const PATH_LIMIT=128;
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
     return !a.policy || cell===a.policy.cell;
   }
+  // live: the state just read from the engine, where a person must be connected.
+  function lostTarget(a,t,room,live) {
+    if(t.isDead) return 'the target died';
+    if(t.isDisabled) return 'the target is disabled';
+    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
+    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
+    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
+    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
+    return '';
+  }
+  function fightEnded(a,why) {
+    const t=humans.get(a.target);
+    if(!t) return;
+    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
+    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
+      Math.round(distance(a.pos,t.pos))+' away, '+home);
+  }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<128;i++) {
+    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
@@ -1060,7 +1088,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false;
+    let target=0,targetState=null,retaliation=false,engaged=false,why='';
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
@@ -1097,16 +1125,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
     const room=fighting ? withinCell : withinHome;
-    if(targetState && (targetState.isDead || targetState.isDisabled || targetState.cellOrWorld!==a.cell ||
-        distance(a.pos,targetState.pos)>4096 || !room(a,targetState.pos))) {target=0;targetState=null;}
+    if(targetState) {
+      why=lostTarget(a,targetState,room);
+      if(why) {target=0;targetState=null;}
+    }
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
-        if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
-            distance(a.pos,live.pos)>4096 || !room(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
+        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
+        if(why) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+          why='it is no longer hostile';target=0;targetState=null;
+        }
         else targetState=live;
-      } catch(e) {target=0;targetState=null;}
+      } catch(e) {why='its state did not read';target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -1160,10 +1192,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
             if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
           } else a.path=ahead;
         }
-      } else {target=0;targetState=null;}
+      } else {
+        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
+          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
+          'no route found within '+PATH_LIMIT+' triangles';
+        target=0;targetState=null;
+      }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
+      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so

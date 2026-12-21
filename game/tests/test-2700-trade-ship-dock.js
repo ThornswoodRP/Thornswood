@@ -486,7 +486,7 @@ try {
   yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /tool === 'ships'\) wrap\.appendChild\(officeShips\(\)\)/.test(skills) &&
       /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
-  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) && /ship: 'thornswoodShip'/.test(front) &&
+  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) &&
       /'ship:closed'\) \{ T\.claimFocus\('ship', false\)/.test(front));
   const unprovenMsg = 'Staff commands need the chat to have proved who you are, and this connection has not. Close the game, open the Thornswood launcher and press Play.';
   wx.box.__thornswoodStaff = { unproven: function (cmd) { return (!cmd || !cmd.proven) ? unprovenMsg : ''; } };

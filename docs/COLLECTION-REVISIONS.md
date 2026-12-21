@@ -1,6 +1,6 @@
 # Collection revisions
 
-The collection is on revision 16 in the repository and revision 4 on the Dev collection page, as
+The collection is on revision 17 in the repository and revision 5 on the Dev collection page, as
 `records/collection-plugins.json` records it, every plugin with its size and
 sha256. `tests/test-4533-collection-revision-docs.js` holds this page and
 every other page to that record, so a page that names an older revision as the
@@ -45,6 +45,15 @@ Vortex offers it only to Dev's testers until main runs it. The records keep
 7essxf's numbers: Dev's revision is the records' revision less the `dev`
 offset in `records/collection.json`. [COLLECTION-CHANGES.md](COLLECTION-CHANGES.md#main-and-dev-have-a-collection-each)
 says how the two move.
+
+## Revision 17
+
+The Dev collection published this revision on 21 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/50759481241).
+It takes the two Immersive Armors plugins off the file list of Immersive Armors
+8.1, which the record names no plugins for. Immersive Armors - Script Free and
+Skypatched still installs both, so no plugin leaves Data and the server order
+and hashes of the recorded plugins stay the same.
 
 ## Revision 16
 

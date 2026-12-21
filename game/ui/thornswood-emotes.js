@@ -17,8 +17,9 @@
   THE CONTRACT with thornswood-front.js:
     window.thornswoodEmotes = { close() }
     page -> plugin  '__close' (and the rest of the __ messages)
-    The two-minute cap calls close() by that name. close() sends __close so
-    the plugin's open follows (#1918). Hide-only is not close:
+    page -> plugin  '__shown' once thornswoodSetWheel has drawn it, which is
+    when the plugin hands it the keyboard (#9529).
+    close() sends __close so the plugin's open follows (#1918). Hide-only is not close:
     thornswoodHideWheel is what the plugin uses after it has already set
     open false.
 */
@@ -380,6 +381,7 @@
     drawSlots();
     drawPins();
     drawRows();
+    say('__shown');
   };
 
   // Older callers supply the emote list; slot assignments stay as they are.
@@ -397,7 +399,6 @@
     try { find.blur(); } catch (e) { }
   };
 
-  // The front's cap looks up this name in CAP_CLOSES and calls close().
   // Sending __close is the close: the plugin sets open false, hides the
   // wheel, and gives the keyboard back. Calling HideWheel here would leave
   // the plugin thinking the wheel is still up, so the next G would shut a

@@ -57,7 +57,10 @@ const w = standIn.world({ name: 'creation', files: {
     { id: 'acct-mage', profiles: [1003], retired: [], slots: 2 }] }
 } });
 const id = w.idOf;
-const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
+// The creation cellar and its nine hold doors (Patrick, 20 Dec 2026).
+const CELLAR = w.creationCellar();
+const HALL = CELLAR.desc, HALL_POS = CELLAR.pos;
+function openDoor(a, town) { const press = CELLAR.open(a, town); w.run(300); return press; }
 const TAMRIEL = '3c:Skyrim.esm', START = [19189.1, -12006.5, -4558.4];   // Whiterun's start spot, chargen.json
 const TUNIC = '1be1a:Skyrim.esm', BOOTS = '1be1b:Skyrim.esm';
 const BREAD = '65c98:Skyrim.esm', WATER = '13f598:WindhelmSSE.esp';
@@ -200,6 +203,13 @@ yes('A5 the starting catalog stays off the world screen', C.forPanel(rules.fresh
 
 // ---------------------------------------------------------------- B. home --
 heardAt = w.heard(NELL).length;
+const bed = w.ref(0xff2000e0, { base: '1a2b3:Skyrim.esm', cell: HALL, pos: HALL_POS.slice() });
+yes('B0 nothing else in the cellar can be used: a bed there is refused', w.activate(bed, NELL).allowed === false);
+yes('B0 a town pick before any door is opened is refused', /open the door of the hold/.test(say(NELL, '/pick town whiterun')) && stage(NELL) === 'choosing');
+const door = openDoor(NELL, 'whiterun');
+yes('B0 the Whiterun door is answered by the server and the engine opens nothing', door.allowed === false && door.opened === false);
+yes('B0 it brings the panel back on creation with Whiterun chosen, and she stays in the cellar',
+    panel(NELL).creating === true && (panel(NELL).hallDoors || {}).town === 'whiterun' && w.row(NELL).worldOrCellDesc === HALL);
 say(NELL, '/pick town whiterun');
 w.run(3000);
 const row = w.row(NELL);

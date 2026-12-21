@@ -200,6 +200,9 @@
   }
 
   function turn() {
+    // A list of deleted characters staff wrote while the server runs is let
+    // go on the turn after it lands (the release block, #9567).
+    if (typeof g.__thornswoodReleaseList === 'function') { g.__thornswoodReleaseList(); }
     if (state.asking) { return; }
     var ask = g.__thornswoodAskSite;
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }
@@ -208,7 +211,8 @@
     var policy=g.__thornswoodStaffPermissions;
     var world=g.__thornswoodStaffWorld,announcementCap=!!(world&&world.announcementCapability&&world.announcementCapability());
     var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
+    var deletedHanding = (state.deleted || []).slice();
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing, deletedCharacters: deletedHanding },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -225,6 +229,22 @@
       if(announcementCap&&doc&&policy&&doc.server===policy.realm()&&g.__thornswoodStaffWorld===world&&Array.isArray(doc.announcements)){
         state.announcementIds=doc.announcements.map(r=>r.id);world.receiveRemote(doc.announcements);
       }
+      /*
+        CHARACTERS DELETED AT THE CHARACTER CHOICE (#9567). The site hands
+        the profiles on this server's delete queue; the release block lets
+        go of each in the running world, and the ones it finished go back
+        on the next turn, which takes them off the queue. A finished one is
+        handed back until the site's answer no longer names it.
+      */
+      var deletions = (doc && Array.isArray(doc.deletions)) ? doc.deletions : [];
+      state.deleted = (state.deleted || []).filter(function (n) { return deletions.indexOf(n) !== -1; });
+      var releaseNow = g.__thornswoodReleaseNow;
+      var fresh = deletions.filter(function (n) { return state.deleted.indexOf(n) === -1; });
+      var letGo = [];
+      if (fresh.length && typeof releaseNow === 'function') {
+        try { letGo = releaseNow(fresh); state.deleted = state.deleted.concat(letGo); }
+        catch (e) { llog('a delete could not be let go:', String((e && e.message) || e).replace(/\d{3,}/g, '#')); }
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -238,7 +258,7 @@
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone||letGo.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 

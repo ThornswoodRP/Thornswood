@@ -990,11 +990,15 @@ if ($Mod.Count) { Head 'The new files' }
 $swaps = New-Object System.Collections.Generic.List[object]
 $baseCol = Step { ConvertFrom-Json ([IO.File]::ReadAllText($baseJson)) }
 # The record a move of a patched entry takes its new file's answers from: the
-# one that follows the published revision this starts from (#6908).
+# one that follows the published revision this starts from (#6908). The
+# record keeps 7essxf's numbers, so on the Dev collection the revision it
+# follows is its own less dev.offset (#7193), as for the light flags below.
 $moveRecord = $null
 if ($Mod.Count -and (Test-Path -LiteralPath $CollectionRecord)) {
   $mr = Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($CollectionRecord)) $CollectionRecord }
-  if ([string]$mr.collection -eq $Slug -and [int]$mr.revision -eq $start -and $startStatus -eq 'published') { $moveRecord = $mr }
+  $mrDev = [bool]($mr.PSObject.Properties['dev'] -and $mr.dev -and [string]$mr.dev.collection -eq $Slug)
+  $mrFollows = if ($mrDev) { [int]$mr.revision - [int]$mr.dev.offset -eq $start } else { [string]$mr.collection -eq $Slug -and [int]$mr.revision -eq $start }
+  if ($mrFollows -and $startStatus -eq 'published') { $moveRecord = $mr }
 }
 $dropped = @()
 # An entry -Replicate names is not also moved, taken out or answered: its

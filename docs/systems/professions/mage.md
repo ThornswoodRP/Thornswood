@@ -60,10 +60,11 @@ Inkwell and a soul gem, the gem a size up with the spell's rank:
 | Expert | Greater |
 | Master | Grand |
 
-The spell's school and rank are the College's book's. Turn Lesser
-Undead and the three runes are not in the book, so theirs are the
-spell's own: Restoration and Destruction, both Advanced. The tome of
-Detect Undead teaches Detect Dead, an Expert Alteration spell.
+The spell's school and rank are the College's book's, and every tome
+the world hands out teaches a spell in it. The Fire, Frost and
+Lightning Runes are Advanced Destruction, and Turn Lesser Undead is
+Advanced Restoration (issue 8430). The tome of Detect Undead teaches
+Detect Dead, an Expert Alteration spell.
 Patrick decided on 26 October that a mage writes tomes of their own
 school at a writing desk (issue 4672).
 

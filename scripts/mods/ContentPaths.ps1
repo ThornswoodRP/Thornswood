@@ -165,7 +165,6 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
             if (-not $path -or -not $scopes[$path]) { continue }
             switch -CaseSensitive ($scopes[$path].Value) {
                 'phase' { $proofs[$path] = Get-LoadOrderName $phase }
-                'masters' { $proofs[$path] = Get-LoadOrderName ($Order[0..4]) }
                 default { throw "content-tables.json has no valid order proof for $path" }
             }
         }

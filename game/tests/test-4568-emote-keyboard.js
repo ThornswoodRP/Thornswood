@@ -31,7 +31,8 @@ function rig(){
   p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));
   p.run('wheel',source);
   p.flush=()=>{pending.splice(0).forEach(message=>emit('browserMessage',message));emit('update');};
-  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');};
+  // The page's __shown is what hands the wheel the keyboard (#9529), on the next frame.
+  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');p.flush();};
   p.flush();p.open();
   p.find=()=>p.doc.getElementById('thornswood-emote-find');
   p.pins=()=>p.doc.getElementById('thornswood-emote-pins').querySelectorAll('button');

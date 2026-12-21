@@ -1,8 +1,9 @@
 // test-select-focus.js
 //
 // The character choice at the main menu keeps its keyboard for as long as it
-// is up, never sits over the world without one, and the two minute cap closes
-// the window whose claim it takes, by that window's own name.
+// is up, never sits over the world without one, and a panel keeps its
+// keyboard for as long as it is up: nothing takes a claim back on a clock
+// (#9529).
 //
 // Djinn on dev, 24 September: "Sitting on the character select window for too
 // long causes you to lose your cursor, pressing F6 doesn't work, and you have
@@ -29,8 +30,8 @@
 //
 // WHAT THIS RUNS. The real text of four pieces of thornswood-front.js: the
 // focus arbiter (claims, applyFocus, T.claimFocus), the main menu block (the
-// menu tick, menuWhere, menuChose and what follows them), the lines the update
-// tick runs when the world arrives, and the two minute cap loop. Around them:
+// menu tick, menuWhere, menuChose and what follows them), and the lines the
+// update tick runs when the world arrives. Around them:
 //   - the client, from the fork's browserService.ts and authService.ts: F6 is
 //     refused while the Main Menu or a load screen is up, Escape drops focus,
 //     a pick logs in, and nothing else does (#7687), unless opts.loadAt
@@ -41,8 +42,7 @@
 //   - the panels, each of which answers its own close with '<name>:closed'.
 //
 // Run it against the code before the change with FRONT=<that file>: the choice
-// is left over the world, the select claim does not exist, and the cap closes
-// nothing for a party, journal or trade window and three windows for skills.
+// is left over the world and the select claim does not exist.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -71,14 +71,14 @@ const FOCUS = '  // ------------------------------------------------------------
 const TYPING = '  // ---------------------------------------------------------------- typing --';
 const ARBITER = between('  const claims = {};', TYPING);
 const MENU = between("  sp.on('tick', guard('menu', () => {", FOCUS);
-const CAP = between('    for (const who in claimedAt) {', '    checkServer(now);');
 const WORLD_START = '      // The world is up, so the main menu block above stands down for';
 const WORLD_END = '      phase = 1; at = now;';
 const WORLD = between(WORLD_START, WORLD_END);
 
 yes('the focus arbiter is in the plugin', ARBITER !== null);
 yes('the main menu block is in the plugin', MENU !== null);
-yes('the two minute cap is in the plugin', CAP !== null);
+yes('no claim is taken back on a clock (#9529)',
+    src.indexOf('claimedAt') < 0 && src.indexOf('held the keyboard for two minutes, closing it') < 0);
 yes('the lines the update tick runs when the world arrives are in the plugin', WORLD !== null);
 yes('the menu block no longer watches whether something hid the page or took its mouse (#4616)',
     MENU !== null && MENU.indexOf('isVisible') < 0 && MENU.indexOf('isFocused') < 0);
@@ -121,7 +121,7 @@ const PANELS = { skills: 'thornswoodSkills', party: 'thornswoodParty',
   opts.loadAt         ms after the start at which something else loads a save
                       with nothing picked; 0 for never
   opts.updateAtMenu   the worst case: update fires at the menu too, and runs
-                      applyFocus and the cap there every frame
+                      applyFocus there every frame
   opts.world          start in the world, with no choice on disk
 */
 function rig(opts) {
@@ -253,8 +253,7 @@ function rig(opts) {
     'function backgroundReader() { return { read: function () { }, take: function () { return null; } }; }\n' +
     "function inject(name) { T.js('inject ' + name); }\n";
   const tail =
-    '\nfunction cap(now) {\n' + CAP + '\n}\n' +
-    'function worldArrives() {\n' + WORLD + '\n}\n' +
+    '\nfunction worldArrives() {\n' + WORLD + '\n}\n' +
     'function deliver(a) {\n' +
     "  if (a[0] === 'thornswood' && a[1] === 'select') {\n" +
     '    const id = Number(a[2]) || 0;\n' +
@@ -271,7 +270,7 @@ function rig(opts) {
     "  const m = /^(party|journal|trade|skills):(opened|closed)$/.exec(what);\n" +
     "  if (m) { T.claimFocus(m[1], m[2] === 'opened'); }\n" +
     '}\n' +
-    'return { claims: claims, applyFocus: applyFocus, cap: cap, worldArrives: worldArrives,\n' +
+    'return { claims: claims, applyFocus: applyFocus, worldArrives: worldArrives,\n' +
     '         deliver: deliver, phase: function () { return menuPhase; } };';
 
   const make = new Function('sp', 'say', 'log', 'T', 'Date', 'guard', 'require', 'globalThis',
@@ -283,7 +282,7 @@ function rig(opts) {
   function update() {
     const now = clock.t;
     if (game.stage !== 'world') {
-      if (opts.updateAtMenu) { api.applyFocus(); api.cap(now); }
+      if (opts.updateAtMenu) { api.applyFocus(); }
       return;
     }
     if (uphase === 0) {
@@ -300,7 +299,6 @@ function rig(opts) {
     if (uphase === 2 && now - uat > 600) { uphase = 3; uat = now; return; }
     if (uphase !== 3) { return; }
     api.applyFocus();
-    api.cap(now);
   }
 
   function pageStep() {
@@ -412,7 +410,7 @@ function rig(opts) {
   return h;
 }
 
-if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
+if (ARBITER !== null && MENU !== null && WORLD !== null) {
   {
     const h = rig({ nirnlab: true });
     h.run(1000);
@@ -554,61 +552,32 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     yes('S3 nothing threw', h.threw.length === 0);
   }
 
-  // ------------------------- S4: the cap closes the window it takes, by name
+  // -------------- S4: a panel keeps its keyboard for as long as it is up (#9529)
   {
     Object.keys(PANELS).forEach(function (p) {
       const h = rig({ world: true });
       h.run(3000);
       h.open(p);
-      h.run(60000);
-      const early = h.closes.length === 0 && h.api.claims[p] === true && h.browser.focused;
-      h.run(62000);
-      yes('S4 ' + p + ': nothing closed and the keyboard held before two minutes', early);
-      yes('S4 ' + p + ': at two minutes its own window is closed, by name, and no other',
-          h.closes.length === 1 && h.closes[0] === PANELS[p]);
-      yes('S4 ' + p + ': the window is gone and the claim with it',
-          !h.page.panels[p] && h.api.claims[p] !== true);
-      yes('S4 ' + p + ': the keyboard is back with the game', !h.browser.focused);
+      h.run(600000);
+      yes('S4 ' + p + ': ten minutes on, nothing closed it and it still holds the keyboard',
+          h.closes.length === 0 && h.page.panels[p] === true && h.api.claims[p] === true && h.browser.focused);
+      h.page.panels[p] = false;
+      h.api.deliver(['thornswood-front', p + ':closed']);
+      h.run(FRAME);
+      yes('S4 ' + p + ': its own close gives the keyboard back', h.api.claims[p] !== true && !h.browser.focused);
       yes('S4 ' + p + ': nothing threw', h.threw.length === 0);
     });
 
-    // Two windows up at once: the older one is capped first and alone.
-    const h = rig({ world: true });
-    h.run(3000);
-    h.open('skills');
-    h.run(60000);
-    h.open('party');
-    h.run(62000);
-    yes('S4 skills capped at two minutes closes the K panel only',
-        h.closes.join(',') === 'thornswoodSkills');
-    yes('S4 and the party window opened a minute later stays, with its claim and the cursor',
-        h.page.panels.party === true && h.api.claims.party === true && h.browser.focused);
-    h.run(60000);
-    yes('S4 until its own two minutes, when it is closed by name too',
-        h.closes.join(',') === 'thornswoodSkills,thornswoodParty' && !h.page.panels.party);
-
-    // Unfinished creation keeps the skills panel open beyond two minutes (#6432)
+    // Unfinished creation keeps the skills panel open the same way (#6432).
     const c = rig({ world: true, skillsCreating: true });
     c.run(3000);
     c.open('skills');
     c.run(130000);
-    yes('S4 creation keeps skills claim past two minutes',
+    yes('S4 creation keeps the skills claim',
         c.closes.length === 0 && c.page.panels.skills === true && c.api.claims.skills === true && c.browser.focused);
-
-    // The wheel is capped as before, and closing it closes no panel.
-    const w = rig({ world: true });
-    w.run(3000);
-    w.claim('wheel', true);          // the way thornswood-emotes.js raises it
-    w.run(60000);
-    const wheelEarly = w.api.claims.wheel === true && w.browser.focused;
-    w.run(62000);
-    const panelNames = Object.keys(PANELS).map(function (p) { return PANELS[p]; });
-    yes('S4 wheel: still taken back at two minutes, with no panel closed along with it',
-        wheelEarly && w.api.claims.wheel !== true && !w.browser.focused &&
-        w.closes.every(function (n) { return panelNames.indexOf(n) < 0; }));
   }
 
-  // ---------------- S5: select is capped like any claim once its choice is gone
+  // ---------------- S5: a select claim left up in the world goes on the next tick
   {
     // A release that was missed somewhere leaves the claim up in the world.
     // The menu tick lets it go on its very next pass.
@@ -620,19 +589,7 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     yes('S5 a select claim left up in the world is let go on the next tick',
         h.api.claims.select !== true && !h.browser.focused);
 
-    // And with no tick at all, the cap takes it at two minutes like any other
-    // claim, closing the choice by name, so the keyboard always comes back.
-    const n = rig({ world: true });
-    n.run(3000);
-    n.claim('select', true);
-    n.runNoTick(60000);
-    const held = n.api.claims.select === true && n.browser.focused;
-    n.runNoTick(62000);
-    yes('S5 with no tick, the select claim is held until two minutes', held);
-    yes('S5 then the cap takes it, closes the choice by name, and gives the keyboard back',
-        n.api.claims.select !== true && n.closes.indexOf('thornswoodSelect') >= 0 &&
-        !n.browser.focused);
-    yes('S5 nothing threw', h.threw.length === 0 && n.threw.length === 0);
+    yes('S5 nothing threw', h.threw.length === 0);
   }
 }
 

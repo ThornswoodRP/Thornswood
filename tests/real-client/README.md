@@ -23,13 +23,15 @@ run stops at the choice page and says so.
 Creation comes only for a character the server has not got. The launcher
 keeps one list of characters for both servers, so a character made on main
 reads "not on this server" on dev, and playing it makes a new one there. The
-race menu then opens in the hall. The run presses R, the menu's Done,
+race menu then opens in the creation cellar. The run presses R, the menu's Done,
 answers its question with Enter, accepts the name with Enter (the name box is
 inside the race menu and says no menu of its own). For a character the server
 has, the race menu never opens, and those steps are skipped. Then a character
-still in the hall, new or made by an earlier run that stopped there, takes
-the Starting Location on the K panel the way a person does (Whiterun, Review,
-Confirm) and waits for the trip to the town. The panel's
+still in the creation cellar, new or made by an earlier run that stopped
+there, chooses where to start the way a person does: Go to the doors on the
+K panel's Review, a face step that stands it inside the cellar before the
+Whiterun door, E to open the door, and Begin on the Review the door brings
+back. Then it waits for the trip to the town. The panel's
 `thornswoodSkills.isCreating()` says which: a character the server has
 already placed answers `placed`, and the shot and the trip are skipped.
 

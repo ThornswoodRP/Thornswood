@@ -419,7 +419,7 @@ yes('  the server never sends the box\'s contents to anybody but the one who ope
     /mp\.makeProperty\(BOX_VIEW_PROPERTY, \{\s*isVisibleByOwner: true, isVisibleByNeighbors: false/.test(gm));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 yes('  the front plugin loads the box\'s panel and lets its focus go', /'thornswood-box\.js'/.test(front) &&
-    /box: 'thornswoodBox'/.test(front) && /what === 'box:opened'/.test(front) && /what === 'box:closed'/.test(front));
+    /what === 'box:opened'/.test(front) && /what === 'box:closed'/.test(front));
 yes('  and E on the box is the server\'s to answer: the client presses nothing (#2516)',
     front.indexOf('function boxPress(') < 0 && gm.indexOf('propBoard.boardActivated(refrId, casterRefrId)') > 0);
 

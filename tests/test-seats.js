@@ -104,7 +104,7 @@ yes('the door writes it into allowed.json, and keeps it for a profile Discord co
 yes('the seats block no longer borrows the chat commands staff check',
     !/__thornswoodIsStaff/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
 yes('the online count file carries max, how many wait, and whether it is full',
-    /restarting: restarting, max: max, line: line, full: full/.test(src));
+    /now: n, at: Date\.now\(\), max: max, line: line, full: full/.test(src));
 yes('and max is every seat, the number and the staff seats over it, from the seats block',
     /var capNow = seatsApi \? seatsApi\.cap\(settingsNow\) : 0;\s*max = capNow \? capNow \+ seatsApi\.staffSeats\(settingsNow\) : 0;/.test(src) &&
     !/max = Number\(\(mp\.getServerSettings\(\) \|\| \{\}\)\.thornswoodMostOnline\)/.test(src));

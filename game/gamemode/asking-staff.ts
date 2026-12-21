@@ -490,7 +490,8 @@
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
       choice: draft.choice || '', result: result || '', at: prayerAt,
-      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied,
+      altar: !!draft.altar
     });
   }
 
@@ -524,7 +525,7 @@
     return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
   }
 
-  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition, altar) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -543,9 +544,27 @@
       draft.until = now + prayerLifetime;
     }
     draft.tradition = tradition || '';
+    draft.altar = !!altar;
     draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    A faction's altar (#8583, scripted-activators.ts FACTION_ALTARS): the
+    same window as a shrine's, holding only Study, and only for a member.
+    Anybody else gets the line that says who studies here, and no window.
+    title is what the window is headed, the altar's name.
+  */
+  function offerAltar(actorId, altar, title, baseDesc, tradition) {
+    if (!withinResourceReach(actorId, altar)) return '';
+    if (!studyOffered(actorId, tradition)) {
+      const P = g.__thornswoodProgression;
+      const t = P && P.TRADITIONS ? P.TRADITIONS[tradition] : null;
+      return t ? 'No: only members of ' + t.name + ' study here.' : '';
+    }
+    offerPrayer(actorId, altar, title, baseDesc, tradition, true);
+    return '';
   }
 
   function openShrineVisit(actorId, profileId, id, toProfile) {
@@ -561,7 +580,7 @@
 
   function takeShrineBlessing(actorId, profileId, id, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice) return;
+    if (!draft || draft.pending || draft.choice || draft.altar) return;
     draft.choice = 'blessing';
     draft.result = bless(actorId, draft.shrine, draft.baseDesc);
     if (draft.result) toProfile(profileId, draft.result);
@@ -579,10 +598,12 @@
     draft.study = studyOffered(actorId, draft.tradition);
     const CO = g.__thornswoodCollege;
     if (!draft.study || !CO || !CO.traditionStudy) {
-      toProfile(profileId, 'Nobody studies at this shrine.');
+      toProfile(profileId, draft.altar ? 'Nobody studies here.' : 'Nobody studies at this shrine.');
       return;
     }
-    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    const where = draft.altar ? 'at ' + draft.deity.charAt(0).toLowerCase() + draft.deity.slice(1)
+      : 'at the shrine of ' + draft.deity;
+    const line = CO.traditionStudy(actorId, draft.tradition, where);
     if (!line) return;
     toProfile(profileId, line);
     draft.studyLine = line;
@@ -606,7 +627,7 @@
 
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
+    if (!draft || draft.altar || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
     const said = String(text || '').trim().slice(0, 600);
     if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
     const no = refusal('prayer', profileId, '', Date.now());
@@ -626,7 +647,7 @@
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, offerAltar, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

@@ -422,8 +422,6 @@ function pageRig() {
 {
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front plugin loads the page', !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-ride.js') >= 0);
-  yes('the cap on a claim can close it like every other panel',
-    /ride: 'thornswoodRide'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   const press = slice(front, '  function driverPress(e) {', '\n  }\n') || '';
   yes('E on a driver keeps which driver it was, then asks the server',
     /rideDriver = localId;\n\s*rideDriverServerId = parseInt\(hex,16\) >>> 0;\n\s*tellServer\('\/ride e ' \+ hex\);/.test(press));

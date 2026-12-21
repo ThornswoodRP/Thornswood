@@ -336,8 +336,8 @@ try {
   seed(path.join(dir2, 'private'));
   fs.writeFileSync(path.join(dir2, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
   fs.writeFileSync(path.join(dir2, 'private', 'deleted-characters.json'),
-    // Every part but the merchants' done, from the one list server-log.js holds (test-2758 holds it to the gamemode's).
-    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(require('../scripts/vps/Server-Log.js').RELEASE_PARTS.filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
+    // Every part but the merchants' done, from the gamemode's own list of parts (#9567).
+    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'game', 'gamemode', 'release-of-deleted-characters.ts'), 'utf8').match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"')).filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
   const was = process.cwd();
   process.chdir(dir2);
   let f1, f2;
@@ -347,7 +347,7 @@ try {
     vm.runInContext(releaseSrc, f1.box, { filename: 'gamemode.js (release)' });
     f1.box.__thornswoodRelease('merchants', f1.purses.release);
     yes('F1 a save that fails writes nothing', fs.readFileSync(fileOf(dir2), 'utf8') === keep);
-    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part waits for the next start/.test(l); }) &&
+    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part runs again on the next turn/.test(l); }) &&
         !('merchants' in JSON.parse(fs.readFileSync(path.join(dir2, 'private', 'deleted-characters.taken.json'), 'utf8')).done));
     let revoked = false;
     try { f1.purses.read(9); } catch (e) { revoked = /unavailable/.test(String(e.message)); }

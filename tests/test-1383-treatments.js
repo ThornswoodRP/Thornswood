@@ -755,8 +755,8 @@ if (HURT_SRC && P && WARRIOR_KILL) {
 }
 
 // ------------------------------------------------------------- the client
-yes('the panel is loaded and the two minute cap can close it, and it claims the keyboard while up',
-    /'thornswood-treat\.js'/.test(front) && /treat: 'thornswoodTreat'/.test(front) &&
+yes('the panel is loaded, and it claims the keyboard while up',
+    /'thornswood-treat\.js'/.test(front) &&
     /'treat:opened'\) \{ T\.claimFocus\('treat', true\)/.test(front) &&
     /'treat:closed'\) \{ T\.claimFocus\('treat', false\)/.test(front));
 yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H, and neither is a new key',

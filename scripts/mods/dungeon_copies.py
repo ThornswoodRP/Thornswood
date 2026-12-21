@@ -450,6 +450,63 @@ def check_ways_in(place, w, fid_of):
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
 
 
+def numbered(w, at, step, cellmap, own_index, what, off):
+    """One copy's form ids: {original: copy} for its rooms, then its navmeshes,
+    then its placed things, each in form id order from at, and the navmeshes
+    and placed things it copies, leaving out the placed things in off
+    (kept_off). The copier and the copy map (ref_map) both number by this,
+    so the map names the records the plugin holds."""
+    moved = dict(cellmap)
+    navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
+    refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs and f not in off)
+    nxt = at + len(cellmap)
+    for f in navms + refs:
+        moved[f] = (own_index << 24) | nxt
+        nxt += 1
+    if nxt - at > step:
+        raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
+    return moved, navms, refs
+
+
+def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, policy=None):
+    """What the server needs to run a built dungeon (game/gamemode/dungeons.ts)
+    in a tier's copy (#8100, #8101): for each copy, {original: copy} for the
+    actors and containers it copies, the two kinds of placed thing a built
+    dungeon names (its spawns' native actors and its reward chests). A
+    container is a placed thing whose base is a CONT record in the masters.
+    Returns [(place, tier, {original fid: copy fid})] in the table's order."""
+    table = table or load()
+    copies = plan(table, fid_of, own_index)
+    if not copies:
+        return []
+    w = Walked(last, masters_dir, plugin_masters)
+    if policy is None:
+        with open(last.POLICY, encoding='utf-8') as f:
+            policy = json.load(f)
+    off = kept_off(last, w, policy)
+    conts = set()
+    names = [m.lower() for m in plugin_masters]
+    for i, m in enumerate(plugin_masters):
+        src = last.Plugin(os.path.join(masters_dir, m), m, i)
+        for e in src.walk({b'CONT'}):
+            g = src.gid(e.fid)
+            conts.add((names.index(g[0]) << 24) | g[1])
+    out = []
+    for place, tier, at, step, cellmap in copies:
+        moved, _, refs = numbered(w, at, step, cellmap, own_index, '%s tier %d' % (place['name'], tier), off)
+        keep = {}
+        for f in refs:
+            src, e, _, _ = w.refs[f]
+            if e.tag == b'ACHR':
+                keep[f] = moved[f]
+                continue
+            base = dict(subrecords(src.data(e))).get(b'NAME')
+            if base is not None and len(base) == 4 and struct.unpack_from('<I', base)[0] in conts:
+                keep[f] = moved[f]
+        out.append((place, tier, keep))
+    return out
+
+
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None, policy=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
@@ -480,9 +537,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     out, nvmi = [], []
     for place, tier, at, step, cellmap in copies:
         what = '%s tier %d' % (place['name'], tier)
-        moved = dict(cellmap)
-        navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
-        refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs and f not in off)
+        moved, navms, refs = numbered(w, at, step, cellmap, own_index, what, off)
         for f in refs:
             src, e, _, _ = w.refs[f]
             # A copy that names a floor item left out names the original,
@@ -496,12 +551,6 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
                 raise ValueError('%s %x names %s, which this leaves out of the copy (%s), so its copy would '
                                  'name the original' % (what, f, ', '.join('%x' % x for x in named),
                                                         off[named[0]][1]))
-        nxt = at + len(cellmap)
-        for f in navms + refs:
-            moved[f] = (own_index << 24) | nxt
-            nxt += 1
-        if nxt - at > step:
-            raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
         kids = collections.defaultdict(list)
         for f in navms:
             src, e = w.navms[f]

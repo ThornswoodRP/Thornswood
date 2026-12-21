@@ -338,6 +338,27 @@ yes('the block publishes the take limit', !!(s.limit && typeof s.limit.take === 
       Object.keys(kept).every(function (k) { return clock - kept[k].at < 24 * HOUR; }));
 }
 
+// T15: a character deleted at the character choice takes its counts with it
+//      (#9567): the release block's releaseNow asks forget, and the file on
+//      disk no longer names it.
+{
+  const r = boot();
+  const alice = String(r.refs[ALICE].profileId);
+  const file = path.join(privDir, 'take-limit.json');
+  const was = JSON.parse(fs.readFileSync(file, 'utf8')).counts;
+  const others = Object.keys(was).filter(function (k) { return k.split('|')[0] !== alice; });
+  const back = process.cwd();
+  process.chdir(box);
+  let ok;
+  try { ok = r.limit.forget(Number(alice)); } finally { process.chdir(back); }
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8')).counts;
+  yes('T15 forget answers that the counts are written (' + ok + ')', ok === true);
+  yes('T15 the deleted character\'s counts are gone from the file, and every other row stays',
+      Object.keys(was).some(function (k) { return k.split('|')[0] === alice; }) &&
+      !Object.keys(kept).some(function (k) { return k.split('|')[0] === alice; }) &&
+      others.every(function (k) { return Object.prototype.hasOwnProperty.call(kept, k); }));
+}
+
 // T9: with no property register loaded, bodies are still limited and
 //     containers are let through rather than guessed at.
 {

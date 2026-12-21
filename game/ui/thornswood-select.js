@@ -712,7 +712,7 @@
             'Staff have banned this character for now. Play another character, or ask staff in the Discord.'));
         } else if (c.gone) {
           card.appendChild(el('div', 'sub',
-            'The server no longer has this character. Playing this slot makes a new character in the creation hall.'));
+            'The server no longer has this character. Playing this slot makes a new character in the creation cellar.'));
         }
         var stats = el('div', 'stats');
         if (c.gone || c.pk) stats.style.display = 'none';
@@ -734,7 +734,7 @@
           var strip = el('div', 'confirm');
           strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
           var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now. The server clears its saves, claims and everything else it held within seconds while it is up.'));
           var entry = el('input', 'forgetname');
           entry.type = 'text';
           entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
@@ -766,7 +766,7 @@
       } else {
         card.appendChild(el('div', 'make', 'Make a new character'));
         card.appendChild(el('div', 'sub', e.id
-          ? 'A fresh face. You will wake in the creation hall and choose your class, your profession and your home there.'
+          ? 'A fresh face. You will wake in the creation cellar, choose your class and your profession there, and leave by the door of the hold you want to start in.'
           : 'The launcher minted no id for a new character. Press Play in the launcher again.'));
       }
       /*
@@ -1080,7 +1080,7 @@
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
     joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
-      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
+      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation cellar. The world is loading.';
     elStatus.textContent = 'Checking for a seat.';
     draw();
     sendPick();

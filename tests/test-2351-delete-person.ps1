@@ -14,7 +14,8 @@
   PowerShell 7, which is what runs it on the VPS since #5356:
 
     - the dry run changes no byte and says, by count, what a real run removes,
-      what it keeps and which services take the rest at their next start
+      what it keeps and which services take the rest: a game server within
+      seconds while it runs (#9567), the others at their next start
     - it refuses a Discord id that is not one, -Delete without -By, -Merge
       without -Reapply, a store that will not parse, and an unfinished save
       in a copy nothing runs from, each with nothing changed; a live
@@ -26,10 +27,13 @@
     - then each service is started the way it starts on the box: server-log.js
       for the game servers and voice, the site's start block, and the bot's
       (when Python 3.11 and discord.py are here). After that every record of
-      theirs is gone from every store, staff's records and reports and a
-      session staff marked kept stay, the shared character and everybody
-      else's records are as they were, and the other chat lines are byte for
-      byte
+      theirs is gone from every store but a game server's, staff's records
+      and reports and a session staff marked kept stay, the shared character
+      and everybody else's records are as they were, and the other chat lines
+      are byte for byte. A game server's start does nothing with the list:
+      its gamemode lets go of the registers and the characters in the
+      running world (#9567), which game\tests\test-2351-release-registers.js
+      checks, so here its saves are as they were and its list waits untaken
     - it writes one line to the record, with no name, no address and nothing
       a record said, in a folder only SYSTEM and Administrators can open
     - after the stand-ins are put back as a backup would put them, -Reapply
@@ -207,8 +211,8 @@ function Build {
         Put (Join-Path $PV 'mod-settings.json') ('{"who":{"' + $P1 + '":{"a":1},"' + $PY + '":{"a":2}}}')
         Put (Join-Path $PV 'take-limit.json') ('{"counts":{"' + $P1 + '|1a2b3":{"n":1},"' + $PY + '|1a2b3":{"n":2}}}')
         # The game's registers, in the shapes the gamemode writes, each naming
-        # their character and somebody else's (#2351, released at the game
-        # server's next start, never edited here).
+        # their character and somebody else's (#2351, released by the game
+        # server's gamemode while it runs, never edited here).
         Put (Join-Path $PV 'property.json') ('{"claims":{"b1:Skyrim.esm":{"by":' + $P1 + ',"name":"Mine","at":1,"touched":1},"b2:Skyrim.esm":{"by":' + $PY + ',"name":"Yours","at":1,"touched":1,"master":{"for":' + $P1 + ',"no":3}}},' +
             '"notices":{"whiterun":[{"by":' + $P1 + ',"name":"Mine","title":"t","text":"x","at":1,"job":false,"taken":0},{"by":' + $PY + ',"name":"Yours","title":"u","text":"y","at":1,"job":true,"pay":5,"taken":' + $P1 + ',"takenName":"Mine"}]},' +
             '"dropbox":{"whiterun":{"items":[{"n":1,"by":' + $P1 + ',"name":"Mine","kind":"gold","baseId":15,"count":5,"what":"Gold","at":1}],"log":[],"next":2}}}')
@@ -296,8 +300,8 @@ try {
     $c = Run (@('-DiscordId', $ME, '-Delete', '-By', 'Tester') + $roots)
     Yes 'an unfinished save in a copy nothing runs from refuses the run' ($c -eq 1 -and (Said '\.pending-batch is an unfinished save in a copy nothing runs from'))
     Remove-Item -LiteralPath $pend -Force
-    # A live server's own save in flight, or one left by a crash, is
-    # server-log.js's to look at as the server starts (#2758): it never refuses.
+    # A live server's own save in flight, or one left by a crash, is the
+    # engine's own to replay (#2758, #9567): it never refuses.
     $pend = Join-Path $Dev 'world\changeForms\.pending-batch'
     Put $pend '{}'
     $c = Run (@('-DiscordId', $ME) + $roots)
@@ -324,29 +328,29 @@ try {
         -not (Said 'dev voice: chat lines in sessions staff marked kept'))
     Yes '  and counts their approved gallery picture, and leaves the one a report is about' (
         (Said 'remove\s+1\s+site: approved gallery pictures') -and (Said 'kept\s+1\s+site: gallery pictures held while a report about them is looked into'))
-    Yes '  and counts each game register the game server lets go at its next start' (
+    Yes '  and counts each game register the game server lets go while it runs' (
         (Said 'release\s+5\s+live game server: places in private\\property\.json naming their character') -and
         (Said 'release\s+2\s+live game server: places in private\\law\.json') -and (Said 'release\s+2\s+live game server: places in private\\beds\.json') -and
         (Said 'release\s+3\s+live game server: places in private\\farm-claims\.json') -and (Said 'release\s+1\s+live game server: places in private\\embassy\.json') -and
         (Said 'release\s+1\s+live game server: places in private\\dungeon-rewards-ledger\.json') -and (Said 'release\s+4\s+live game server: places in private\\books\.json'))
     Yes '  and the books they own, which close unless staff hand them on first' (Said 'release\s+1\s+live game server: faction and business books they own, disbanded unless staff hand them on first')
     Yes '  and the request it writes for each server that holds something of theirs, and the list for the copy an install set aside' (
-        (Said 'release\s+1\s+live game server: private\\deleted-characters\.json, the request it takes at its next start') -and (Said 'release\s+1\s+dev game server: private\\deleted-characters\.json') -and
+        (Said 'release\s+1\s+live game server: private\\deleted-characters\.json, the request it takes within seconds while it runs \(the registers, then their characters\)') -and (Said 'release\s+1\s+dev game server: private\\deleted-characters\.json') -and
         (Said 'release\s+1\s+live game server, set aside as Thornswood-Server\.prev-20261001-000000: private\\deleted-characters\.json'))
     Yes '  and counts the merchant ledger as released, a supply wait and a commission promise, which the purse service lets go at the next start (#2652)' (Said 'release\s+2\s+live game server: places in private\\merchant-ledger\.json naming their character')
     Yes '  and counts the trade ships'' manifest as released, which the trade ships block lets go at the next start (#511)' (Said 'release\s+1\s+live game server: places in private\\trade-cargo\.json naming their character')
     Yes '  and counts the market stall they keep as released, which the market stalls block lets go at the next start (#3160)' (Said 'release\s+1\s+live game server: places in private\\market-stalls\.json naming their character')
     Yes '  and says nothing of a register that names nobody of theirs' (-not (Said 'benches\.json') -and -not (Said 'deleted-characters\.json naming'))
     if (-not (Said 'A real run stops nothing')) { Show }
-    Yes '  and says a real run stops nothing, and which services take the rest as they next start' (Said 'A real run stops nothing\. These take the rest out of their own files as each next starts: the site, the live game server, the dev game server, live voice, dev voice, the bot\.')
+    Yes '  and says a real run stops nothing, and which services take the rest, a game server while it runs' (Said 'A real run stops nothing\. These take the rest out of their own files, a game server within seconds while it runs and the others as each next starts: the site, the live game server, the dev game server, live voice, dev voice, the bot\.')
     Yes '  and never prints an address or what a record says' (-not (Said '203\.0\.113') -and -not (Said 'hello'))
 
     # ---- the real run -------------------------------------------------------------
     $c = Run (@('-DiscordId', $ME, '-Delete', '-By', 'Tester') + $roots)
     if ($c -ne 0) { Show }
     Yes 'the real run ends 0 and says it is written down' ($c -eq 0 -and (Said 'RECORDED, and written down in'))
-    Yes '  and that it stopped nothing, and which services take the rest as they next start' (
-        (Said 'Nothing was stopped\. Each of these takes the rest out of its own files as it next starts: the site, the live game server, the dev game server, live voice, dev voice, the bot\.') -and
+    Yes '  and that it stopped nothing, and which services take the rest, a game server while it runs' (
+        (Said 'Nothing was stopped\. Each of these takes the rest out of its own files, a game server within seconds while it runs and the others as each next starts: the site, the live game server, the dev game server, live voice, dev voice, the bot\.') -and
         -not (Said '^stopped ') -and -not (Said '^started '))
     Yes '  and the run says each chat day it asks to edit, with its line count before and after' (Said 'chat\s+live 2026-10-01\.jsonl: 5 lines before, 3 after')
 
@@ -354,7 +358,7 @@ try {
     # A copy a restore set aside in the bot's data folder is written by no service,
     # so it is edited at once like the site's (#3620).
     $now = Hashes $Box
-    $liveFile = '^\\Thornswood-Docs\\(data|uploads)\\|^\\Thornswood-Server(-Dev)?\\world\\changeForms\\[^\\]+\.json$|^\\Thornswood-Server(-Dev)?\\private\\(characters|mod-settings|take-limit|last-left)\.json$|^\\Thornswood-Voice(-Dev)?\\chat\\|^\\Thornswood-Bot\\data\\(?![^\\]*-before-restore-)'
+    $liveFile = '^\\Thornswood-Docs\\(data|uploads)\\|^\\Thornswood-Server(-Dev)?\\world\\changeForms\\[^\\]+\.json$|^\\Thornswood-Server(-Dev)?\\private\\(characters|take-limit|last-left)\.json$|^\\Thornswood-Voice(-Dev)?\\chat\\|^\\Thornswood-Bot\\data\\(?![^\\]*-before-restore-)'
     $changed = @($before.Keys | Where-Object { $_ -match $liveFile -and $now[$_] -ne $before[$_] })
     foreach ($k in $changed) { Write-Host "        changed: $k" }
     Yes 'no file a service writes while it runs was changed' ($changed.Count -eq 0)
@@ -365,6 +369,9 @@ try {
         Yes ((Split-Path -Leaf $R) + ': the copies a reset and a wipe set aside lose them at once, and the wipe''s card and the old last-left too') (
             -not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\a06.json'))) -and
             $null -eq (J (Join-Path $R ('private\characters-before-' + $Wipe + '.json'))).who."$P1" -and $null -eq (J (Join-Path $R 'data\last-left.json'))."$P1")
+        # mod-settings.json is read and written by nothing since #9209, so it changes now too.
+        Yes ((Split-Path -Leaf $R) + ':   and their mod menu choices go at once, somebody else''s stay') (
+            $null -eq (J (Join-Path $R 'private\mod-settings.json')).who."$P1" -and $null -ne (J (Join-Path $R 'private\mod-settings.json')).who."$PY")
     }
     foreach ($R in $Live, $Dev) {
         $CF = Join-Path $R 'world\changeForms'
@@ -445,8 +452,8 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
         Remove-Item -LiteralPath (Join-Path $R 'exit.js') -Force
     }
     $logs = (Get (Join-Path $Live 'server.log')) + (Get (Join-Path $Vl 'server.log'))
-    Yes 'server-log.js took the game server''s and voice''s requests as each started, and said so with counts' (
-        $logs -match 'deletions: saves: characters 1, cards 1' -and $logs -match 'deletions: chat: chat lines 2' -and $logs -notmatch "$P1|$ME")
+    Yes 'server-log.js took voice''s request as it started, and said so with counts, and did nothing with the game server''s list (#9567)' (
+        $logs -notmatch 'deletions: saves' -and $logs -match 'deletions: chat: chat lines 2' -and $logs -notmatch "$P1|$ME")
     # The bot needs Python 3.11 or newer and discord.py to be imported at all.
     $pyExe = $null
     foreach ($cand in @(@('py', '-3.12'), @('py', '-3.11'), @('python'))) {
@@ -510,16 +517,18 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
     foreach ($g in @(@{ R = $Live; Tag = 'live' }, @{ R = $Dev; Tag = 'dev' })) {
         $R = $g.R; $tag = $g.Tag
         $CF = Join-Path $R 'world\changeForms'
-        Yes "$tag`: their character's change form is gone, whatever its name" (-not (Test-Path (Join-Path $CF 'a01.json')))
+        # The gamemode deletes their character in the running world (#9567),
+        # so a start alone leaves the live change form and card as they were.
+        Yes "$tag`: their character's live change form is left for the gamemode, as it was" ($before["$($R.Substring($Box.Length))\world\changeForms\a01.json"] -eq (Get-FileHash (Join-Path $CF 'a01.json')).Hash)
         Yes "$tag`:   and the shared one, the other people's and the world's stay" ((Test-Path (Join-Path $CF 'a03.json')) -and (Test-Path (Join-Path $CF 'a02.json')) -and (Test-Path (Join-Path $CF 'a04.json')) -and (Test-Path (Join-Path $CF '1a2b3.json')))
         Yes "$tag`:   and the copies a reset and a wipe set aside are gone" (-not (Test-Path (Join-Path $CF ('_discarded-' + $Reset + '\a05.json'))) -and -not (Test-Path (Join-Path $R ('world-before-' + $Wipe + '\changeForms\a06.json'))))
         $PV = Join-Path $R 'private'
         $ch = J (Join-Path $PV 'characters.json')
-        Yes "$tag`: their card is gone, in characters.json and its wipe copy" ($null -eq $ch.who."$P1" -and $null -ne $ch.who."$PY" -and $null -eq (J (Join-Path $PV ('characters-before-' + $Wipe + '.json'))).who."$P1")
-        Yes "$tag`: their mod menu choices, take counts and last-left time are gone" (
+        Yes "$tag`: their card stays in characters.json for the gamemode, and is gone from its wipe copy" ($null -ne $ch.who."$P1" -and $null -ne $ch.who."$PY" -and $null -eq (J (Join-Path $PV ('characters-before-' + $Wipe + '.json'))).who."$P1")
+        Yes "$tag`: their take counts and last-left time stay for the gamemode; the mod menu choices and the old last-left are gone" (
             $null -eq (J (Join-Path $PV 'mod-settings.json')).who."$P1" -and $null -ne (J (Join-Path $PV 'mod-settings.json')).who."$PY" -and
-            $null -eq (J (Join-Path $PV 'take-limit.json')).counts."$P1|1a2b3" -and $null -ne (J (Join-Path $PV 'take-limit.json')).counts."$PY|1a2b3" -and
-            $null -eq (J (Join-Path $PV 'last-left.json'))."$P1" -and $null -ne (J (Join-Path $PV 'last-left.json'))."$PY" -and
+            $null -ne (J (Join-Path $PV 'take-limit.json')).counts."$P1|1a2b3" -and $null -ne (J (Join-Path $PV 'take-limit.json')).counts."$PY|1a2b3" -and
+            $null -ne (J (Join-Path $PV 'last-left.json'))."$P1" -and $null -ne (J (Join-Path $PV 'last-left.json'))."$PY" -and
             $null -eq (J (Join-Path $R 'data\last-left.json'))."$P1" -and $null -ne (J (Join-Path $R 'data\last-left.json'))."$PY")
         $rel = $R.Substring($Box.Length)
         $same = $true
@@ -527,10 +536,10 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
             if ($before["$rel\private\$f"] -ne (Get-FileHash (Join-Path $PV $f)).Hash) { $same = $false; Write-Host "        changed: $tag private\$f" }
         }
         Yes "$tag`: every game register, the staff log and the door log are as they were (the game server lets go, not this)" $same
-        # The server took the request into its own list and keeps its marks there (#4920).
-        $list = J (Join-Path $PV 'deleted-characters.taken.json')
-        Yes "$tag`: the list stays for the gamemode's registers, taken, with the saves marked done" (
-            -not (Test-Path (Join-Path $PV 'deleted-characters.json')) -and $list.done.saves -gt 0 -and @($list.done.PSObject.Properties).Count -eq 1)
+        # The gamemode takes the list on its next live turn (#4920, #9567);
+        # the server's start leaves it untaken.
+        Yes "$tag`: the list waits for the gamemode, untaken, with nothing marked done" (
+            (Test-Path (Join-Path $PV 'deleted-characters.json')) -and -not (Test-Path (Join-Path $PV 'deleted-characters.taken.json')) -and $null -eq (J (Join-Path $PV 'deleted-characters.json')).done)
     }
     $old = Join-Path $Box 'Thornswood-Server.prev-20260930-000000'
     Yes 'an old copy with no private folder loses their discarded change form' (-not (Test-Path (Join-Path $old 'world-before-1\changeForms\_discarded-1\a08.json')))

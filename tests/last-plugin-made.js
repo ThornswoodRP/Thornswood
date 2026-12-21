@@ -107,7 +107,7 @@ function declaredReferenceEdits(manifest) {
   const refs = doorReferenceOverrides(manifest);
   for (const ref of manifest.questSatchels || []) { refs.add(ref); }
   for (const rows of [manifest.holdOnly?.swapped, manifest.onePlace?.swapped,
-    manifest.newSeams?.seams, manifest.hallDoors]) {
+    manifest.newSeams?.seams]) {
     for (const row of rows || []) { refs.add(row.ref); }
   }
   for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw, manifest.harmugstahlCollision]) {

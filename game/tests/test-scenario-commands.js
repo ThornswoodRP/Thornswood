@@ -197,10 +197,10 @@ yes('G4 once she is in, the /needs runs (' + ran.slice(0, 100) + ')', /Hunger/.t
 
 // ------------------------------------------------- H. the game's own lines --
 w.give(LYDIA, PICK, 5);
-const l0 = w.heard(LYDIA).length;
 w.say(LYDIA, '/tspicks 2');
-yes('H1 two lockpicks that broke are spent (' + w.count(LYDIA, PICK) + ' left)', w.count(LYDIA, PICK) === 3);
-yes('H1 with nothing said to her', w.heardSince(LYDIA, l0).length === 0);
+// The engine takes a lockpick that broke from its own message (#9463), so a
+// line in the chat spends none.
+yes('H1 a /tspicks line spends no lockpicks (' + w.count(LYDIA, PICK) + ' left)', w.count(LYDIA, PICK) === 5);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
