@@ -70,6 +70,11 @@ function boot() {
   global.holdOfCell = function () { return null; };
   global.nearestCapital = function () { return null; };
   global.WORLDSPACES = { has: function () { return false; } };
+  // The CLIMATE_CELLS table (#8984): Tamriel's square 0,0 and Solstheim's
+  // 1,1 are the high mountains here.
+  global.table = function (name) {
+    return name === 'CLIMATE_CELLS' ? { '3c:Skyrim.esm': ['0,0'], '800:Dragonborn.esm': ['1,1'] } : {};
+  };
   if (!seasonSrc) { return null; }
   eval(seasonSrc);
   return global.__thornswoodSeason;
@@ -227,26 +232,40 @@ yes('rain may mark bare ground, and indoors the meter reads no forced sky',
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).place === 'indoors' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).id === 0);
 
+// #8984: one climate for each square of the map, 4096 units a side. The
+// person's own height does not choose it, and a square that is no mountain
+// is the capital nearest the square's middle, not nearest their step.
+const SIDE = 4096;
+const where = {
+  1: ['world', [10, 10, 9000]], 2: ['world', [SIDE * 3 + 10, 20, 0]], 3: ['world', [SIDE * 3 + 4000, 4000, 7000]],
+  6: ['800:dragonborn.esm', [SIDE + 5, SIDE + 5, 0]], 7: ['800:dragonborn.esm', [10, 10, 9000]],
+  8: ['cell', [0, 0, 0]], 9: ['world', [SIDE * 3 + 10, 20, 0]]
+};
 global.mp.get = function (id, key) {
-  if (key === 'worldOrCellDesc') { return id === 7 ? '800:dragonborn.esm' : 'cell'; }
-  if (key === 'pos') { return [0, 0, 0]; }
+  if (key === 'worldOrCellDesc') { return where[id][0]; }
+  if (key === 'pos') { return where[id][1]; }
   return '';
 };
+const asked = [];
 global.holdOfCell = function () { return 'PaleHoldLocation'; };
-global.nearestCapital = function () { return 'WhiterunHoldLocation'; };
+global.nearestCapital = function (p) { asked.push(p); return 'WhiterunHoldLocation'; };
 global.WORLDSPACES = { has: function (cell) { return cell === '800:dragonborn.esm' || cell === 'world'; } };
-const mountains = S && S.climateOf(1, { place: 'outdoors', high: 6001 });
-const notQuite = S && S.climateOf(1, { place: 'outdoors', high: 6000 });
-const indoorsHigh = S && S.climateOf(1, { place: 'indoors', high: 9000 });
-const solstheim = S && S.climateOf(7, { place: 'outdoors', high: 0 });
-const pale = S && S.climateOf(8, { place: 'outdoors', high: 0 });
+const mountains = S && S.climateOf(1);
+const lowland = S && S.climateOf(2);
+const lowlandAsked = asked.slice();
+const sameSquareHigh = S && S.climateOf(3);
+const solstheimHigh = S && S.climateOf(6);
+const solstheim = S && S.climateOf(7);
+const pale = S && S.climateOf(8);
 global.holdOfCell = function () { return null; };
 global.nearestCapital = function () { return null; };
-const unknown = S && S.climateOf(9, { place: 'outdoors', high: 0 });
-yes('height above 6,000 is the mountain climate, and 6,000 itself is not',
-  mountains === 'mountains' && notQuite !== 'mountains' && indoorsHigh !== 'mountains');
-yes('Solstheim, a hold, and an unknown climate resolve without a new table',
-  solstheim === 'DLC2SolstheimLocation' && pale === 'PaleHoldLocation' && unknown === 'open');
+const unknown = S && S.climateOf(9);
+yes('a mountain square is the mountains\' climate, and a square that is not stays its capital\'s at any height',
+  mountains === 'mountains' && lowland === 'WhiterunHoldLocation' && sameSquareHigh === lowland);
+yes('the capital is the one nearest the square\'s middle, not the step',
+  lowlandAsked.length === 1 && lowlandAsked[0].x === SIDE * 3.5 && lowlandAsked[0].y === SIDE * 0.5);
+yes('Solstheim has its own mountain squares and its own climate elsewhere, a room its hold, and an unknown climate is open',
+  solstheimHigh === 'mountains' && solstheim === 'DLC2SolstheimLocation' && pale === 'PaleHoldLocation' && unknown === 'open');
 
 if (S) { S.setEpoch(EPOCH); }
 yes('winter grows nothing, for every rank, even across a warm spell the clock does not read',

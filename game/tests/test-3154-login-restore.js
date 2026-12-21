@@ -119,7 +119,7 @@ const HOUSE = '16778:Skyrim.esm';
 yes('P0 the building table has the house this claims', gm.indexOf('"' + HOUSE + '":') >= 0);
 const ME = 0xff000800, PID = 1000;
 const HALL = 0xff000801;
-const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR, locked: true };
+const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR };
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: { [HOUSE]: CLAIM } }));
 function claimsOnDisk() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims; }
@@ -299,8 +299,10 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
 // and counts none of the time away (#4978). The down state is republished so
 // it does not inherit another character's controls. The found map markers go
-// out under a new stamp so the map is shown them again at each arrival (#9059).
-const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow'];
+// out under a new stamp so the map is shown them again at each arrival, and
+// the favourites go out the same way so the menus mark them again (#9059).
+const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow',
+                'thornswoodFavoritesShow'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;

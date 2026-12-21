@@ -1,5 +1,5 @@
 {
-  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 7 Dec run read both gates enabled, closed and loaded, and both leaves there, at full scale, in their places; the model's faces look both ways. No shot of either run had a gate in view, so this one also turns the character where it stands to each gate and takes a picture. It never moves the character (on 6 Dec the face move to the gate did not land, and a walk opened the keep's door).",
+  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 7 Dec run read both gates enabled, closed and loaded, and both leaves there, at full scale, in their places; the model's faces look both ways. No shot of either run had a gate in view, so this one also turns the character where it stands to each gate and takes a picture. From the keep's door neither gate is in view (20 Dec: the keep's walls and its door fill both pictures), so it then stands 400 units before each gate, on the town side, turns to the middle of its leaves, reads the gates again and takes a picture: the move's turn now waits for the move to land, which on 6 Dec it did not, and the step names where the character stands. It never walks (on 6 Dec a walk opened the keep's door).",
   "steps": [
     {
       "do": "page",
@@ -251,6 +251,118 @@
     {
       "do": "shot",
       "name": "east-gate-from-keep"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a9d96:Skyrim.esm",
+      "out": 400,
+      "side": 1,
+      "timeout": 60000,
+      "why": "400 units before the north gate, on its town side (its own facing)"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the cells round the gate load and the screen fades back in"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a9d96:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "looking at the middle of its leaves"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "a9d96:Skyrim.esm",
+        "aa79f:Skyrim.esm",
+        "1041af:Skyrim.esm",
+        "1041ae:Skyrim.esm",
+        "1041b0:Skyrim.esm",
+        "d9613:Skyrim.esm",
+        "f3e69:Skyrim.esm",
+        "f3e6a:Skyrim.esm",
+        "d74c0:Skyrim.esm"
+      ],
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
+      ],
+      "label": "before the north gate"
+    },
+    {
+      "do": "shot",
+      "name": "north-gate-close"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "aa79f:Skyrim.esm",
+      "out": 400,
+      "side": -1,
+      "timeout": 60000,
+      "why": "400 units before the east gate, on its town side (behind its own facing, which looks out of town)"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the cells round the gate load and the screen fades back in"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "aa79f:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "looking at the middle of its leaves"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "a9d96:Skyrim.esm",
+        "aa79f:Skyrim.esm",
+        "1041af:Skyrim.esm",
+        "1041ae:Skyrim.esm",
+        "1041b0:Skyrim.esm",
+        "d9613:Skyrim.esm",
+        "f3e69:Skyrim.esm",
+        "f3e6a:Skyrim.esm",
+        "d74c0:Skyrim.esm"
+      ],
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
+      ],
+      "label": "before the east gate"
+    },
+    {
+      "do": "shot",
+      "name": "east-gate-close"
     },
     {
       "do": "end"

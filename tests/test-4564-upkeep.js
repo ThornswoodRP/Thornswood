@@ -84,7 +84,7 @@ fs.mkdirSync(path.join(dir, 'private'));
 fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {} }));
 // A claim with no upkeep on it yet: its first week runs from when it was made.
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({
-  claims: { [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0, locked: true,
+  claims: { [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0,
                        rent: { amount: 50, everyDays: 7, owed: 0, since: T0 } } },
   funds: {}, notices: {}, steps: { jailRule: T0 }
 }));
@@ -229,8 +229,9 @@ yes('B9 it is in the register on disk', onDisk().upkeep && onDisk().upkeep.until
 yes('B10 and nothing more is asked for now', !W.upkeepOf(HOUSE).asks &&
     /nothing to meet yet/.test(heard(say(ALICE, '/upkeep wood ' + HOUSE))) && wood(ALICE) === 1);
 W = makeBlock();
-yes('B11 after a restart the time is read back, with the rent and the lock beside it',
-    until() === T0 + 14 * DAY && claim().locked === true && claim().rent && claim().rent.amount === 50);
+// The lock is the server's, on the doors (#9062), and no upkeep step turns it.
+yes('B11 after a restart the time is read back, with the rent beside it',
+    until() === T0 + 14 * DAY && claim().rent && claim().rent.amount === 50);
 
 // ------------------------------------------------- C. missed: disrepair, and the claim stays
 clock.t = T0 + 14.5 * DAY;
@@ -242,8 +243,7 @@ yes('C0 the door says it has fallen into disrepair (' + (told[0] && told[0].line
 lines.push.apply(lines, told.map(function (t) { return t.line; }));
 u = W.upkeepOf(HOUSE);
 yes('C1 a week not met leaves it in disrepair', !!u && u.missed && u.asks);
-yes('C2 and the claim, its lock and its rent stay', claim().by === ALICE.pid && claim().locked === true &&
-    claim().rent.amount === 50);
+yes('C2 and the claim and its rent stay', claim().by === ALICE.pid && claim().rent.amount === 50);
 let v = bedKind(ALICE);
 yes('C3 the holder\'s own bed rests them at the guest\'s rate while it is in disrepair', v.kind === 'inn' && v.disrepair === true);
 

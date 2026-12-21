@@ -195,7 +195,8 @@ function code(s) {
   yes('the strip\'s code was found', strip.length > 0);
   yes('the strip uses the window\'s Palatino', /font-family:"Palatino Linotype",Palatino,Georgia,serif/.test(strip) && !/font-family:Georgia,serif/.test(strip));
   yes('the strip\'s text is the window\'s parchment', /color:#d9cfb4/.test(strip));
-  yes('the same room is the window\'s green and anywhere else its gold', /sameRoom \? '#9fcf92' : '#e9d19b'/.test(strip));
+  yes('the same room is the window\'s green and anywhere else its gold',
+      /color:#9fcf92/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
   yes('none of the old web page colours is left on the strip',
       !/#8fb85e|#d9ab52|#98a2ae|#e9e7e1/i.test(strip));
 
@@ -242,11 +243,22 @@ function code(s) {
   }
 
   yes('the strip selects coordinates by profile rather than display name', /byProfile\[row\.id\]/.test(strip) && !/byProfile\[pid\]\.name/.test(strip));
+  /*
+    #9542: a position means something only inside its own cell or
+    worldspace. In Ysgramor's Tomb the strip took the tomb's numbers from the
+    world outside and said 2 km. Somebody in another place is told apart
+    before any distance or arrow is worked out, and says so in words.
+  */
+  const other = strip.indexOf("if (String(them.cell) !== String(mine.cell)) {");
+  const dist = strip.indexOf('var dx = them.pos[0] - mine.pos[0];');
   yes('the same room and somewhere else are told apart',
-      /String\(them\.cell\) === String\(mine\.cell\)/.test(page));
+      other >= 0 && dist > other);
+  yes('somebody in another place gets no distance and no arrow',
+      other >= 0 && /elsewhere<\/span><\/span>'\);\s*continue;/.test(strip.slice(other, dist)) &&
+      !/arrowFor|reads|metres/.test(strip.slice(other, dist).replace(/\/\*[\s\S]*?\*\//g, '')));
   // #4474: and in words, not by colour alone.
   yes('the same room says so in words beside the distance, not only in green',
-      /reads \+ \(sameRoom \? ', same room' : ''\)/.test(page));
+      /reads \+ ', same room<\/span>'/.test(page));
   yes('and the strip says how far, in something a person reads',
       /' km'/.test(page) && /' m'/.test(page));
   yes('it uses the same seventy units to the metre the voice page does',
