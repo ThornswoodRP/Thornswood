@@ -97,8 +97,14 @@ namespace Thornswood
         /// </summary>
         internal static string ClientId = "";
 
-        /// <summary>The address Nexus sends the browser back to, registered with the client id.</summary>
-        internal const int Port = 53150;
+        /// <summary>
+        /// The address Nexus sends the browser back to, registered with the
+        /// client id. Below 32768, so outside Windows' dynamic range (49152
+        /// to 65535) and Linux's (32768 to 60999): an outgoing connection on
+        /// the same PC is given a port from those, and 53150, the port it had
+        /// here, sat in both and could already be held (#6378).
+        /// </summary>
+        internal const int Port = 18150;
         internal static string Back { get { return CallbackAddress(Port); } }
         static string CallbackAddress(int port) { return "http://127.0.0.1:" + port + "/nexus"; }
         const string Scope = "openid profile";
@@ -200,7 +206,7 @@ namespace Thornswood
 
             var listener = new TcpListener(IPAddress.Loopback, port);
             try { listener.Start(); }
-            catch (Exception ex) { throw new ModlistStop("The Nexus sign in could not listen on port " + port + " for Nexus's answer: " + Failure.Why("Nexus.SignIn, listen", ex) + "."); }
+            catch (Exception ex) { throw new ModlistStop("The Nexus sign in could not wait for Nexus's answer: " + Failure.Why("Nexus.SignIn, listen", ex, "port " + port) + "."); }
             try
             {
                 string callback = CallbackAddress(((IPEndPoint)listener.LocalEndpoint).Port);

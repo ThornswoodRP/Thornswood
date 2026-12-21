@@ -1601,6 +1601,14 @@ $SPEAR_WORDS = @('Spear', 'Pike', 'Halberd', 'FishingRod', 'Fishing Rod', 'Fishi
 # Playable Rieklings spell tomes and "Pike" is a fish, and that rule gave
 # both tomes to the Woodwright (#5886).
 $FISHING_POLE_WORDS = @('FishingRod', 'Fishing Rod', 'FishingPole', 'Fishing Pole')
+# FORGED POLEARMS (#9569). Patrick, 20 December 2026, B on
+# q-craftmods-who: Immersive Weapons' spears and halberds are the
+# Edgewright's. They are steel, iron and orichalcum shafts as much as heads,
+# so the forge makes them like the rest of that plugin's metal weapons, and
+# the Woodwright keeps its bows and arrows. The spear rule above still gives
+# every other spear and pole, the Riekling spears among them, to the
+# Woodwright. Read off the output's own plugin.
+$SPEARS_FORGED_FROM = @('Immersive Weapons.esp')
 
 # WHAT NOBODY MAKES AT ALL.
 #
@@ -1756,6 +1764,12 @@ $NOT_COOKING_WORDS = @('Waterskin', 'WaterBottle', 'SujammaWaterBottle', 'Fishin
 # the list with more than one word in it, and there are none today, matches a
 # run of words in order.
 $LIVERYWRIGHT_KEYWORDS = @('WAF_MaterialFaction', 'CWMission03ImperialGarb')
+# COMMONER CLOTHES ARE THE HABERDASHER'S, ROBES TOO (#9569). Patrick, 20
+# December 2026, B on q-craftmods-clothes-half: Common Clothes' common,
+# belted and quilted robes are everyday wear, not mage or faction robes, so
+# all of that plugin's clothes are the Haberdasher's. Read off the output's
+# own plugin, after the faction keywords and before the word list.
+$HABERDASHER_PLUGINS = @('CommonClothes.esp')
 #
 # 'Cowl' IS GONE FROM THE LIST, and it was measured rather than argued about.
 # Every cowl a Tailor can make in this build is already caught by its editor
@@ -3475,6 +3489,7 @@ function FamilyOf($item, $names) {
 # the record, then the word list, which is the judgement.
 function TailorHalf($item, $names) {
     if (HasAnyKeyword $names $LIVERYWRIGHT_KEYWORDS) { return @('Liverywright', 'the output carries a faction dress keyword') }
+    if ($HABERDASHER_PLUGINS -contains $item.Desc.Split(':')[1]) { return @('Haberdasher', 'the output is commoner wear from a plugin the Haberdasher makes whole, robes included') }
     if (MatchesWord $item.Edid $LIVERYWRIGHT_WORDS)  { return @('Liverywright', 'the output''s editor id matches the robe and faction word list') }
     if (MatchesWord $item.Name $LIVERYWRIGHT_WORDS)  {
         # Reported by name every run. The editor id is the modder's own filing
@@ -3851,7 +3866,8 @@ foreach ($desc in $recipes.Keys) {
             $ownerName = 'Woodworker'; $half = 'Woodwright'
             $reason = 'the output is an instrument, and classes.md gives the Woodwright bows, arrows and instruments in one sentence'
             $instrumentRows.Add(("{0} -> {1} ({2}), animation type {3}, {4} keyword(s)" -f $r.Edid, $o.Name, $o.Edid, $o.WeapAnim, $names.Count))
-        } elseif ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $SPEAR_WORDS) -or (MatchesWord $o.Name $SPEAR_WORDS))) {
+        } elseif ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $SPEAR_WORDS) -or (MatchesWord $o.Name $SPEAR_WORDS)) -and
+                  ($SPEARS_FORGED_FROM -notcontains $o.Desc.Split(':')[1])) {
             # Before the animation rule, like the instruments above: a spear
             # carries a two handed animation and so does a greatsword, so the
             # record cannot tell them apart and the name has to.

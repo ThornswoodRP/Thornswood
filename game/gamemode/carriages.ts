@@ -831,7 +831,7 @@
     return [pose.pos[0]+local[0]*Math.cos(r)+local[1]*Math.sin(r),pose.pos[1]-local[0]*Math.sin(r)+local[1]*Math.cos(r),pose.pos[2]+local[2]];
   }
   function exteriorReady(plan) {
-    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>typeof mp[k]==='function'))return false;
+    if(!plan||!['canPlaceFerryDeck','placeFerryDeck','carryFerryPassengers','retireFerryDeck'].every(k=>k in mp&&typeof mp[k]==='function'))return false;
     return plan.every(function(leg){
       if(!leg.route)return true;
       if(!Array.isArray(leg.route.points)||leg.route.points.length<2||leg.route.points.some((p,i)=>i&&apart(p,leg.route.points[i-1])<1))return false;
@@ -1068,13 +1068,30 @@
   // character who dies or is frozen during transit cannot be moved by it.
   var voyageShown = {};
   var ONLINE_LIST = 'onlinePlayers';
+  // The tick runs every half second so a ferry deck moves smoothly, and it
+  // looks at everybody online. A character's profile id never changes while
+  // it is online, so it is read once when the character comes online, not on
+  // every tick: reading it twice a second for everybody put the gamemode's
+  // timers over their engine budget (test-server-tick-cost, #9456).
+  var voyageProfile = new Map();
+  function voyageProfileOf(id) {
+    var pid=voyageProfile.get(id);
+    if (pid===undefined) {
+      pid=Number(mp.get(id,'profileId'));
+      if (!Number.isFinite(pid)) return pid;
+      voyageProfile.set(id,pid);
+    }
+    return pid;
+  }
   function voyageTick() {
     var prop=g.__thornswoodProperty;
     if (!prop || !prop.rideJourney || !prop.finishRideJourney) return;
     var online=mp.get(0,ONLINE_LIST) || [], current = {}, groups=new Map();
+    var here=new Set(online);
+    voyageProfile.forEach(function(_,id){ if (!here.has(id)) voyageProfile.delete(id); });
     online.forEach(function(id){
       try {
-        var pid=Number(mp.get(id,'profileId')), trip=prop.rideJourney(pid);
+        var pid=voyageProfileOf(id), trip=prop.rideJourney(pid);
         if (!trip) {
           if (voyageShown[id]) show(id,{open:false,voyageEnded:true});
           // Most connected characters are neither travelling nor in a cabin.
@@ -1137,9 +1154,19 @@
     tickExteriorGroups(groups);
     voyageShown=current;
   }
+  var nextVoyageDiscovery = 0;
+  function voyageHeartbeat() {
+    var now = Date.now();
+    // The half-second carrier is only necessary for a moving exterior deck.
+    // Discover passengers and recover abandoned cabins at the established
+    // one-second interval while no sailing is active.
+    if (!liveDecks.size && now < nextVoyageDiscovery) return;
+    nextVoyageDiscovery = now + 1000;
+    voyageTick();
+  }
   if (typeof setInterval==='function') {
     if (g.__thornswoodVoyages) clearInterval(g.__thornswoodVoyages);
-    g.__thornswoodVoyages=setInterval(voyageTick,500);
+    g.__thornswoodVoyages=setInterval(voyageHeartbeat,500);
   }
 
   g.__thornswoodCarriages = {
