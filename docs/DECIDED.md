@@ -532,9 +532,21 @@ link, and the old line goes.
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the
-  lore, and the undead it left in the open stay dead once killed.** 20 Dec
-  2026, Patrick's answer on his report page,
-  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
+  lore. Its undead in the open and the cities it holds are staff World
+  events, off until an admin switches them on (Main and Dev), one at a time
+  or all at once.** The undead are 20 groups of four at dungeon doors in the
+  four undead areas of Patrick's map. The six held cities are Markarth (the
+  Forsworn), Riften (the Black-Briar group), Falkreath (the undead and the
+  Black Worm cult), Winterhold with its College (necromancers and warlocks),
+  Whiterun (its corrupt court) and Morthal (the undead). Nobody can claim a
+  held city's buildings, its cellar door is shut, and its own people die with
+  it and stay dead when it is freed. A killed undead stays dead until the
+  event is switched off and on again; off takes them all away and opens the
+  buildings. 20 and 21 Dec 2026, Patrick's word and his answers on his report
+  page,
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256),
+  [#9721](https://github.com/ThornswoodRP/Thornswood/issues/9721),
+  [#9722](https://github.com/ThornswoodRP/Thornswood/issues/9722).
 
 ## The site
 
