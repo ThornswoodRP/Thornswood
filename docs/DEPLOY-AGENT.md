@@ -570,6 +570,16 @@ one drops it from the queue.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.
+- When the pick leaves content checks out (`left=content`), it reads the
+  queued commit's content key with read-only permissions. Jobs in the
+  reviewed workflow with Contents write list and fetch the draft assets
+  without checking out code or opening the zip. A separate job with
+  Deployments write asks for the merge-group event's exact commit when no
+  whole draft exists, and runs only main's `Wait-Deployment.ps1` to wait for
+  that Deployment. The content pick and shares have read-only permissions:
+  they verify the input key against their own queued commit, require a
+  queued, limited build, and check the file hashes before laying it.
+  "Build check result" stays red if the build or a content check fails.
 
 ## Release news
 

@@ -83,7 +83,7 @@ yes('no workflow header says none runs on pull_request_target (' + (saysNone.joi
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293), and waits for the queue\'s map (#5961)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, map\]\n/.test(rj));
+yes('Build check result needs the ordinary checks and the queued content checks, and waits for the queue\'s map (#5961, #6879)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, map, queue-content, queue-content-pick, queue-content-checks, queue-content-checks-linux\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  and never reads the map job\'s result: a map lost costs no merge (#5961)', !/needs\.map\./.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));

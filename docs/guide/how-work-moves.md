@@ -351,7 +351,13 @@ The short form of the rules. The same decisions, with the dates they were made, 
   shares, were skipped because the pick said they had nothing to check
   (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
   so the run has ended when main's build looks for the map, but that job
-  never fails it (#5961).
+  never fails it (#5961). In the merge queue, when the pick left content
+  checks out, it also needs the **Box content build of the queued merge**,
+  **Pick the queued merge's content checks**, and the shares of the
+  **Queued merge's content checks** and the **Queued merge's content checks
+  on Linux**: the box builds the queued merge as its limited account and
+  every content check runs over it, so a red one drops the pull request
+  from the queue before it lands (#6879).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and
   nothing builds on the VPS any more: no fallback job and no `BUILD_RUNNER`
   switch (#4983). A push
