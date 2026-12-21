@@ -139,8 +139,9 @@ talk, open doors and use menus. They stay bound through a logout, a
 restart and a death, until any guard of any hold frees them the same way;
 the pair goes back to that guard. Anybody else who puts the cuffs on is
 told only a hold's guards can. A guard who carries no pair is given one,
-at most once a real day. Nothing yet moves a cuffed person into a cell
-(#9735).
+at most once a real day. Nothing in the game moves a cuffed person into a
+cell: one who will not walk in is a matter for the guards, in roleplay
+(Patrick, 21 Dec 2026, #9747).
 
 ## Ambassador
 
