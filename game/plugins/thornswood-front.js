@@ -2108,17 +2108,17 @@
     still open over "Who are you today?", with the other person's name tag
     above it.
 
-    So every window that belongs to the world (each name in CAP_CLOSES but
+    So every window that belongs to the world (each name in WORLD_WINDOWS but
     the choice itself) is closed and its hold on the keyboard let go, and the
     name tags, the marks over heads and the needs bars go. Until #8932 only
     the main menu path took the tags down, and nothing closed the windows.
   */
   function worldOffScreen() {
-    const windows = Object.keys(CAP_CLOSES).filter(function (who) { return who !== 'select'; });
+    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
     // One window's close failing must not leave the rest up, so each has its
     // own catch, and it says which window and why in the page's console.
     T.js(windows.map(function (who) {
-      const win = CAP_CLOSES[who];
+      const win = WORLD_WINDOWS[who];
       return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
         'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
     }).join(''));
@@ -2924,6 +2924,24 @@
         with them (see 'bridge is up').
     A panel's time on screen is the person's to choose.
   */
+
+  /*
+    EVERY WINDOW THAT BELONGS TO THE WORLD, by the name it claims the
+    keyboard under, so leaving the world closes each one (worldOffScreen,
+    #8932). It was the cap's list until #9529 took the cap away; nothing
+    closes a window from it on a clock. The wheel's name is thornswoodEmotes,
+    and the select window is the choice itself, which leaving the world
+    does not close.
+  */
+  const WORLD_WINDOWS = {
+    skills: 'thornswoodSkills', party: 'thornswoodParty', journal: 'thornswoodJournal',
+    board: 'thornswoodBoard', repair: 'thornswoodRepair', treat: 'thornswoodTreat', preserve: 'thornswoodPreserve',
+    trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
+    afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
+    help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
+  };
+
   T.claimFocus = function (who, on) {
     if (!!claims[who] === !!on) return;
     claims[who] = !!on;

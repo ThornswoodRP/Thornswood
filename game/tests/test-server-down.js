@@ -65,7 +65,7 @@ const titleFn = lift('  function returnedToTitle() {');
 // What every way back to the choice takes off the screen (#8932): backToChoice
 // calls it first, so the stand-in below does too.
 const offFn = lift('  function worldOffScreen() {');
-const capCloses = between('  const CAP_CLOSES = ', '\n  T.claimFocus = ');
+const capCloses = between('  const WORLD_WINDOWS = ', '\n  T.claimFocus = ');
 const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const consts = between('  const PROBE_MS = ', '  let probe = null;');
 const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
