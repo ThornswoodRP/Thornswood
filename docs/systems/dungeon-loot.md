@@ -66,13 +66,16 @@ tier. The lowest tier is the place as Skyrim has it, and Enter goes in
 through the door. A higher tier is a copy of all the place's rooms in
 Thornswood-Content.esp, with everything that stands in them, its enemies at
 that tier. Enter puts you in that tier's copy of the room the door opens
-into, at the spot the door puts people in the original. A party at the door
-picks one tier and each says Ready before Enter takes them in together, or
-one goes in alone. A built dungeon over the same rooms runs each tier it
-offers on its own too, the lowest in the place's rooms and each higher one in
-that tier's copy, with its enemy points and reward chests moved into the copy,
-so groups at different tiers are in at once (Patrick, 20 December 2026).
-A tier whose run is resting shows locked until it is ready. The way out of a copy leads to the place's own door
+into, at the spot the door puts people in the original. In a party, only
+the leader picks the tier; the others see it and press Ready, and the
+leader's Enter takes every ready member at the door in with them. Nobody
+else in the party goes in alone: once the leader is inside, a member at the
+door is offered the party's tier and Enter takes them to it (#8998). A built
+dungeon over the same rooms runs each tier it offers on its own too, the
+lowest in the place's rooms and each higher one in that tier's copy, with its
+enemy points and reward chests moved into the copy, so groups at different
+tiers are in at once (Patrick, 20 December 2026). A tier whose run is resting
+shows locked until it is ready. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
@@ -135,6 +138,17 @@ Tier 3 and higher dungeons. In Tier 5, it keeps the Tier 5 rewards and
 makes a second exclusive roll. Every boss chest awards a dungeon exclusive
 if its rolls produce neither a tome nor an exclusive. A boss chest uses the
 dungeon's own rest timer, just like every other chest there.
+
+From tier 2 up, the boss chest is the end chest, and it stays shut
+until the boss of its room is beaten. Whoever opens it is told so, and
+it pays nothing and starts no rest until the boss is down. How the boss
+is beaten is up to them: by a fight, by stealth or by a trap. The boss
+comes back on its own return time, and once the chest has refilled it
+waits for the boss again. The boss is the actor Skyrim marks as the
+place's boss, and the population cap never cuts it. A boss the world
+does not hold, such as one a quest would have switched on, does not
+guard its chest. Tier 1 is for scavenging, so its end chest opens for
+whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
 
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,

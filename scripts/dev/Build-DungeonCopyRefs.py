@@ -75,14 +75,15 @@ def copies_in_plugin(last, path, name, index):
     return out
 
 
-def build(last, content, masters_dir, plugin_masters, plugin_name, table=None):
-    """{original desc: {tier: copy desc}}, checked against the plugin."""
+def build(last, content, masters_dir, plugin_masters, plugin_name, table=None, policy=None):
+    """{original desc: {tier: copy desc}}, checked against the plugin. policy
+    is the last plugin's, read from its file when not given."""
     own_index = len(plugin_masters)
     names = list(plugin_masters) + [plugin_name]
 
     def fid_of(d):
         return content.local_fid(d, plugin_masters, plugin_name)
-    mapped = dungeon_copies.ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table)
+    mapped = dungeon_copies.ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table, policy)
     if not mapped:
         return {}
     w = dungeon_copies.Walked(last, masters_dir, plugin_masters)

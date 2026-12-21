@@ -112,8 +112,41 @@ class FakePlugin(object):
         return e.data
 
 
+# The last plugin's rules (#3077, #3150), as stand-ins over these masters: a
+# MISC is an item on the floor, base 0x66 is a plant kept to TestHold, and
+# location 0x70 is in TestHold.
+GARLIC = ('skyrim.esm', 0x66)
+
+
 class FakeLast(object):
     Plugin = FakePlugin
+    FLOOR_TYPES = (b'MISC',)
+    CORPSE_TYPES = (b'STAT',)
+
+    @staticmethod
+    def floor_bases(plugins, win, canon):
+        return dict((g, tag.decode()) for tag, g in win if tag in FakeLast.FLOOR_TYPES)
+
+    @staticmethod
+    def corpse_bases(plugins, win, policy):
+        return {}
+
+    @staticmethod
+    def hold_only_rows(policy):
+        return {GARLIC: {'name': 'Garlic', 'holdEdid': 'TestHold'}}, []
+
+    @staticmethod
+    def ref_key(desc):
+        return desc
+
+    @staticmethod
+    def form_field(plugins, e, tag):
+        b = dict(DC.subrecords(e.data)).get(tag)
+        return ('skyrim.esm', struct.unpack('<I', b)[0] & 0xFFFFFF) if b else None
+
+    @staticmethod
+    def hold_of(plugins, win, gid, planned=None):
+        return 'TestHold' if gid == ('skyrim.esm', 0x70) else None
 
 
 def table(cells=('100:Skyrim.esm', '101:Skyrim.esm')):
@@ -135,7 +168,7 @@ def cell_records(fids):
 
 
 def build(t=None):
-    return DC.build(FakeLast, 'masters', MASTERS, 5, fid_of, cell_records, t or table())
+    return DC.build(FakeLast, 'masters', MASTERS, 5, fid_of, cell_records, t or table(), {})
 
 
 def fields(data):
@@ -266,6 +299,56 @@ class TheCopies(unittest.TestCase):
             FILES['Skyrim.esm'].pop()
 
 
+class TheLastPluginsRules(unittest.TestCase):
+    """What the last plugin keeps out of the world is left out of the copies
+    (#9651): our own placement of it stops the content build."""
+    ADDED = [
+        Entry(b'MISC', 0x60, sub(b'EDID', b'Cup\x00')),
+        # A cup on the floor of room A, and a pedestal linked to it.
+        Entry(b'REFR', 0x206, sub(b'NAME', struct.pack('<I', 0x60)), (None, 0x100, 9, None, None)),
+        Entry(b'REFR', 0x207, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<II', 0, 0x206)),
+              (None, 0x100, 9, None, None)),
+        # Garlic in room B, out of its hold, and one in it by its own location.
+        Entry(b'REFR', 0x208, sub(b'NAME', struct.pack('<I', 0x66)), (None, 0x101, 9, None, None)),
+        Entry(b'REFR', 0x209, sub(b'NAME', struct.pack('<I', 0x66)) + sub(b'XLCN', struct.pack('<I', 0x70)),
+              (None, 0x101, 9, None, None)),
+    ]
+
+    def setUp(self):
+        FILES['Skyrim.esm'].extend(self.ADDED)
+        self.addCleanup(lambda: [FILES['Skyrim.esm'].remove(e) for e in self.ADDED])
+
+    def copied(self):
+        cells, _, _ = build()
+        return dict((fid, data) for c, kids in cells for fid, tag, _, data, _ in kids
+                    if c[0] in (0x5200000, 0x5200001) and tag == b'REFR')
+
+    def bases(self):
+        return sorted(struct.unpack('<I', dict(fields(d))[b'NAME'])[0] for d in self.copied().values())
+
+    def test_an_item_on_the_floor_is_not_copied(self):
+        self.assertNotIn(0x60, self.bases())
+
+    def test_a_hold_only_plant_out_of_its_hold_is_not_copied_and_one_in_it_is(self):
+        self.assertEqual(self.bases().count(0x66), 1)
+        garlic = [d for d in self.copied().values() if struct.unpack('<I', dict(fields(d))[b'NAME'])[0] == 0x66]
+        self.assertIn(b'XLCN', dict(fields(garlic[0])))
+
+    def test_a_link_to_an_item_left_out_names_the_original_the_last_plugin_switches_off(self):
+        linked = [d for d in self.copied().values() if b'XLKR' in dict(fields(d))]
+        self.assertEqual(struct.unpack_from('<I', dict(fields(linked[0]))[b'XLKR'], 4)[0], 0x206)
+
+    def test_a_link_to_a_hold_only_plant_left_out_stops_it(self):
+        extra = Entry(b'REFR', 0x20A, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<II', 0, 0x208)),
+                      (None, 0x101, 9, None, None))
+        FILES['Skyrim.esm'].append(extra)
+        try:
+            with self.assertRaises(ValueError):
+                build()
+        finally:
+            FILES['Skyrim.esm'].remove(extra)
+
+
 class TheWriter(unittest.TestCase):
     def test_the_copies_read_back_in_their_blocks(self):
         cells, navi, _ = build()
@@ -332,23 +415,23 @@ class TheCopyMap(unittest.TestCase):
         FILES.pop(CONTENT.PLUGIN, None)
 
     def test_the_actors_and_containers_are_numbered_as_the_copier_numbers_them(self):
-        got = [(t, m) for _, t, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table())]
+        got = [(t, m) for _, t, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {})]
         # rooms 0, 1; the navmesh 2; the placed things 0x200, 0x201, 0x202, 0x205, 0x206 from 3
         self.assertEqual(got, [(2, {0x205: 0x5200006, 0x206: 0x5200007}), (3, {0x205: 0x5204006, 0x206: 0x5204007})])
 
     def test_a_door_or_a_plain_thing_is_left_out(self):
-        for _, _, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table()):
+        for _, _, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {}):
             self.assertFalse(set(m) & {0x200, 0x201, 0x202})
 
     def test_the_table_names_each_by_its_descriptor(self):
-        got = COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table())
+        got = COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
         self.assertEqual(got, {'205:skyrim.esm': {'2': '200006:Thornswood-Content.esp', '3': '204006:Thornswood-Content.esp'},
                                '206:skyrim.esm': {'2': '200007:Thornswood-Content.esp', '3': '204007:Thornswood-Content.esp'}})
 
     def test_a_plugin_that_does_not_hold_the_copy_stops_it(self):
         FILES[CONTENT.PLUGIN] = [e for e in FILES[CONTENT.PLUGIN] if e.fid != 0x5204007]
         with self.assertRaisesRegex(ValueError, 'tier 3: 204007:Thornswood-Content.esp should be the copy of 206:Skyrim.esm'):
-            COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table())
+            COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
 
     def test_it_is_a_step_of_the_content_chain(self):
         import json

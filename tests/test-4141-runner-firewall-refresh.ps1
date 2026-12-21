@@ -191,6 +191,19 @@ try {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ---- the gate verb (#8200) -------------------------------------------------------
+# Without a verb the task goes on only by a hand ssh session, which nobody runs
+# from the cloud. The verb runs this script with -Install or -Status and
+# nothing else: no -Remove, -WriteTo, -AllowHost or -Vps from the caller, so
+# the feeds stay the Install-Runner verb's and the task's day and time its own.
+$verb = (Get-Content -LiteralPath (Join-Path $Repo 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Refresh-RunnerFirewall'
+Yes 'the deploy gate has a Refresh-RunnerFirewall verb that runs this script' ($null -ne $verb -and $verb.script -eq 'scripts/vps/Refresh-RunnerFirewall.ps1')
+$names = @(if ($verb) { $verb.params.PSObject.Properties | ForEach-Object { $_.Name } })
+Yes '  it takes -Install and -Status, each a switch, and no other parameter' (
+    $names.Count -eq 2 -and $verb.params.Install -eq 'switch' -and $verb.params.Status -eq 'switch')
+Yes '  it always passes -NoPause, so a gate run never waits for a key' ($null -ne $verb -and @($verb.fixed) -join ' ' -eq '-NoPause')
+Yes '  and it is not a read-only or live-build verb: -Install changes the box' ($null -ne $verb -and -not $verb.onlyReads -and -not $verb.build)
+
 Write-Host ''
 Write-Host "$script:pass passed, $script:fail failed"
 if ($script:fail) { exit 1 }
