@@ -532,6 +532,27 @@
       // A tier with a minimum takes that many going in together (#8107).
       var picked = ask ? offeredAt(lower(ask.building), wayInOf(ask.desc)) : null;
       var pickedTier = picked ? (picked.tiers.indexOf(ask.tier) >= 0 ? ask.tier : picked.tiers[0]) : 0;
+      /*
+        A tier whose way in is earlier guild work (#8108, dungeon-quests.ts),
+        asked of each person before the party is counted: one who has not
+        finished it is told so and stays outside, and the count is of those
+        who may go in. The one who pressed Enter is refused outright.
+      */
+      var quests = g.__thornswoodDungeonQuests, way = ask ? wayInOf(ask.desc) : null, mineShut = '';
+      if (way && quests && quests.doorRefusal) {
+        group = group.filter(function (id) {
+          var shut = quests.doorRefusal(id, way.place.name, pickedTier);
+          if (!shut) return true;
+          dlog(Number(id).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ': the work before it is not finished');
+          if (id === actorId) mineShut = shut; else toProfile(profileOf(id), shut);
+          return false;
+        });
+        if (mineShut) {
+          toProfile(profileId, mineShut);
+          show(actorId, view(ask.building, actorId, mineShut));
+          return true;
+        }
+      }
       var need = GROUP_MIN[pickedTier] || 0;
       if (need && group.length < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +

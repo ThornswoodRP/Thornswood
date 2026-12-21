@@ -303,8 +303,10 @@ function checkBakeryOrder() {
 // fixture, so nothing above it opens a block that closes below it.
 
 function checkApprenticeLessons() {
-  const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'];
-  let standing, learned=[], tasted=[];
+  const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'],adrianne=npcIds['1a67c:Skyrim.esm'];
+  // A body lying in Bleak Falls Barrow's halls above the sanctum, for the claw work's kills (#8108).
+  const barrowDead=990,elsewhereDead=991;
+  let standing, learned=[], tasted=[], delved=[];
   const staff=require('../gamemode-tables/STAFF_SPELLS.json');
   const novice=Object.keys(staff).find(spell=>staff[spell].rank==='novice');
   const advanced=Object.keys(staff).find(spell=>staff[spell].rank==='advanced');
@@ -316,9 +318,14 @@ function checkApprenticeLessons() {
       ctx.__thornswoodAccountProfiles=()=>[77,78];
       ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
       ctx.__questRankRead=()=>({...standing,staffSpells:learned});
-      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':'';
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
+      // The dungeon's half of the guild's dungeon work (#8108).
+      // The pack count the Golden Claw rows ask (#8108): the saved pack here.
+      ctx.packCount=(id,item)=>have(id,item);
+      ctx.__thornswoodDungeonQuests={bound:id=>id.indexOf('q-bleak-falls-')===0,done:(who,id)=>delved.includes(who+':'+id),
+        slainIn:victim=>victim===barrowDead?['q-bleak-falls-claw']:[]};
     };
     return boot(ctx).svc;
   }
@@ -353,8 +360,84 @@ function checkApprenticeLessons() {
       act('return').ok && have(actor,'f:Skyrim.esm')===gold+15 && !act('return').ok &&
       show().state==='complete' && show(alt).state==='complete' && !act('take',alt).ok);
   }
+  /*
+    DUNGEON WORK (#8108): the Whiterun Enchanter's two Bleak Falls Barrow
+    jobs. Open to anyone; the tier 4 one is not offered before the tier 3 one
+    is finished on the account; each is turned in once the dungeon says its
+    end chest was opened, and pays its gold once per account.
+  */
   delete forms[actor];
   delete forms[alt];
+  {
+    let svc=service();
+    const CARVING='q-bleak-falls-carving',DEEP='q-bleak-falls-deep';
+    const show=(id,who=actor)=>svc.describe(who,belethor).find(row=>row.id===id);
+    const act=(verb,id,who=actor,ref=belethor)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108: the Whiterun Enchanter offers the tier 3 barrow work to anyone, as dungeon work',
+      !!show(CARVING) && show(CARVING).state==='available' && show(CARVING).delve===true && show(CARVING).gold===60);
+    yes('8108: and not another trader', !svc.describe(actor,arcadia).some(row=>row.id===CARVING) && !act('take',CARVING,actor,arcadia).ok);
+    yes('8108: the tier 4 work is not offered before the tier 3 work is finished',
+      show(DEEP).state==='locked' && !show(DEEP).canTake && act('take',DEEP).why==='delve-before');
+    yes('8108: the tier 3 work is taken, and cannot be turned in before its end chest is opened',
+      act('take',CARVING).ok && show(CARVING).state==='open' && !show(CARVING).canReturn && act('return',CARVING).why==='delve-progress');
+    delved.push(actor+':'+CARVING);
+    const gold=have(actor,'f:Skyrim.esm');
+    yes('8108: once the dungeon says it is done, it pays 60 gold once',
+      show(CARVING).canReturn && act('return',CARVING).ok && have(actor,'f:Skyrim.esm')===gold+60 && show(CARVING).state==='complete');
+    yes('8108: then the tier 4 work is offered, to the account\'s other character too',
+      show(DEEP).state==='available' && show(DEEP,alt).state==='available');
+    yes('8108: and pays 150 gold when its own end chest is opened',
+      act('take',DEEP).ok && !act('return',DEEP).ok && (delved.push(actor+':'+DEEP),act('return',DEEP).ok) &&
+      have(actor,'f:Skyrim.esm')===gold+210 && show(DEEP,alt).state==='complete');
+    delete forms[actor];
+    delete forms[alt];
+  }
+  /*
+    THE GOLDEN CLAW (#8108, Patrick 10 and 13 Dec 2026): a warrior's guild
+    work at Adrianne, the Whiterun Smith, gives it, once per character, so the
+    account's other character can earn its own. Adrianne never sells it from
+    her own stock: anybody else gets one from a person.
+  */
+  {
+    let svc=service();
+    const CLAW='q-bleak-falls-claw',ITEM='39647:Skyrim.esm',GOLD='f:Skyrim.esm';
+    const show=(id,who=actor)=>svc.describe(who,adrianne).find(row=>row.id===id);
+    const act=(verb,id,who=actor,ref=adrianne)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108 claw: Adrianne offers nothing that sells the claw, and her claw work is locked to anybody but a Warrior',
+      svc.describe(actor,adrianne).filter(row=>row.gives==='the Golden Claw').map(row=>row.id).join()===CLAW &&
+      show(CLAW).state==='locked' && !act('take',CLAW).ok);
+    standing={v:1,prof:'warrior',ranks:{bulwark:'novice'}};
+    yes('8108 claw: she offers the claw work to a Novice Warrior, once per character',
+      show(CLAW).state==='available' && show(CLAW).once==='character' && show(CLAW).gives==='the Golden Claw' && show(CLAW).count===3);
+    yes('8108 claw: and not Belethor', !svc.describe(actor,belethor).some(row=>row.id===CLAW) && !act('take',CLAW,actor,belethor).ok);
+    yes('8108 claw: taken, it is not turned in before its kills',
+      act('take',CLAW).ok && show(CLAW).state==='open' && !show(CLAW).canReturn && act('return',CLAW).why==='delve-kills');
+    yes('8108 claw: a kill anywhere else does not count',
+      svc.noteKill(actor,elsewhereDead).ok===false && show(CLAW).kills===0);
+    svc.noteKill(actor,barrowDead);svc.noteKill(actor,barrowDead);
+    yes('8108 claw: two kills in the halls count two', show(CLAW).kills===2 && !show(CLAW).canReturn);
+    svc.noteKill(actor,barrowDead);svc.noteKill(actor,barrowDead);
+    yes('8108 claw: the third finishes it, and a fourth is not counted', show(CLAW).kills===3 && show(CLAW).canReturn);
+    const gold=have(actor,GOLD);
+    yes('8108 claw: turned in, it pays 20 gold and gives one Golden Claw',
+      act('return',CLAW).ok && have(actor,GOLD)===gold+20 && have(actor,ITEM)===1 && show(CLAW).state==='complete' && !act('take',CLAW).ok);
+    form(actor).inv[ITEM]=0;
+    yes('8108 claw: a character that sold or lost its claw does not earn a second',
+      show(CLAW).state==='complete' && act('take',CLAW).why==='lesson-complete');
+    yes('8108 claw: the account\'s other character, a warrior too, can earn its own',
+      show(CLAW,alt).state==='available');
+    form(alt).inv[ITEM]=1;
+    yes('8108 claw: but not while it carries a claw it was given by a person',
+      show(CLAW,alt).state==='unavailable' && act('take',CLAW,alt).why==='claw-had');
+    form(alt).inv[ITEM]=0;
+    yes('8108 claw: and taken, it is not paid with a claw in the pack',
+      act('take',CLAW,alt).ok && (svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),
+        form(alt).inv[ITEM]=1,act('return',CLAW,alt).why==='claw-had') && have(alt,ITEM)===1);
+    delete forms[actor];
+    delete forms[alt];
+  }
 }
 
 let w = boot();

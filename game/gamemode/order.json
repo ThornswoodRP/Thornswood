@@ -105,6 +105,7 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "custom-quests.ts",
+    "dungeon-quests.ts",
     "thalmor-patrols.ts"
   ]
 }

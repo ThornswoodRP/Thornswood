@@ -133,6 +133,50 @@ A richer deed waits longer. Another scene can be added the same
 way: a retrieval, or a kill the server can check, a set amount of
 gold, and its own cooldown. It still does not buy goods.
 
+## Dungeon work
+
+From tier 3 up a dungeon has work from the guild (Patrick, 6 December
+2026: tier 3 is the first tier with quest lines, short ones like
+fetching something, and tier 4 has bigger storied ones, some needing a
+key, a clue or an earlier quest to get in). A trader of the guild gives
+it, as any other work, and no new kind of NPC is added. Each is done
+once per account, for a set gold, and turned in to the trader who gave
+it. The work is done when the character opens the end chest the work
+names, in that tier, while holding it. From tier 2 up an end chest stays
+shut until its room's boss is beaten ([Dungeon loot](dungeon-loot.md)),
+so opening it is beating the place. A chest that is still resting counts
+too; only its pay waits.
+
+| Work | Trader | Where | Gold |
+| --- | --- | --- | --- |
+| The carving in the sanctum | Whiterun Enchanter | Bleak Falls Barrow, tier 3: the end chest in the sanctum | 60 |
+| The deep barrow | Whiterun Enchanter | Bleak Falls Barrow, tier 4: the end chest in the sanctum | 150 |
+
+The deep barrow follows the carving. It is not offered before the carving
+is finished on the account, and the door of Bleak Falls Barrow refuses
+tier 4 until then, saying which work comes first. The carving is the way
+in.
+
+### The Golden Claw
+
+The claw door before the sanctum of Bleak Falls Barrow opens only for
+somebody carrying the Golden Claw ([Dungeon loot](dungeon-loot.md)), at
+every tier. In Skyrim the claw came from Arvel the Swift, who is cut
+here. Patrick, 10 December 2026: "have it be one of the Merchant's Guild
+Quests ... one of the warrior quests, and you can only get one claw per
+character, and then non-warriors could buy it so they can do that dungeon
+as well". Buying is from a person (Patrick, 13 December 2026): a trader
+never sells a claw from its own stock, only one somebody sold it, at the
+hold's price book like any other good.
+
+| Work | Trader | Who | What it asks | Pays |
+| --- | --- | --- | --- | --- |
+| The Golden Claw | Whiterun Smith (Adrianne, Warmaiden's) | Novice Warrior and up | Defeat three of anything in Bleak Falls Barrow's halls above the sanctum, at any tier | 20 gold and the Golden Claw |
+
+Unlike the other lessons, it is once per character, not once per
+account, so each of a person's characters can earn its own. A character
+that has done it, or carries a claw, is not offered it.
+
 ## Who may take one
 
 The quest names the gates. It may require a class, a profession or
