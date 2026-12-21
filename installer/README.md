@@ -16,7 +16,10 @@ parts, and neither is a script:
   (`launcher\app\InstallWindow.cs`), which asks what the old setup window
   asked, and then runs every step the old install script took, in compiled
   code (`launcher\app\InstallSteps.cs`), with the bar on the bytes copied and
-  every line in the window and in `Profile\setup-log.txt`.
+  every line in the window and in `Profile\setup-log.txt`. Each line of that
+  log has its time, and its last says how long setup took. The unpack before
+  the window opens is Velopack's, timed in its own log, which the second line
+  names (#4737).
 
 Until #4824, `setup\Bootstrap.cs` built `Thornswood-Setup.exe`, which
 downloaded the payload from the site and ran the install script,
@@ -88,6 +91,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-6390-setup-focus.ps1` | Every control the keyboard reaches in the setup window shows a focus mark of 3 to 1 or more against what it sits on, in Forge and in a contrast theme, as it opens, with Install on and while it installs, and none in Windows' accent colour: run on the real window on Avalonia's headless platform | Pull request and nightly |
 | `launcher/tests/test-4681-install-room.ps1` | What the install window says about room on each drive is what the install refuses: the window's line, its Install button and InstallSteps all read InstallPlace.Rooms and InstallPlace.Short, held over a spread of free space on both drives | Pull request and nightly |
 | `launcher/tests/test-4746-setup-logs-kept.ps1` | A setup run keeps the last run's log beside its own (InstallLog.Open), and a stop names a log only when one was written (InstallLog.Where), driven on the real InstallLog.cs twice | Pull request and nightly |
+| `launcher/tests/test-4737-setup-log-times.ps1` | Every line of the setup log has its time, the first gives the date and the clock's UTC offset, the second names Velopack's log of the unpack, and the last says how long setup took (InstallLog.Stamped, Header, Before and Took, driven on the real InstallLog.cs; InstallWindow.Work writes through them) | Pull request and nightly |
 | `launcher/tests/test-4757-stopped-setup-room.ps1` | A setup stopped part way can start again when the room is there: what is left in the install folder's Profile\Payload, which the install takes away before it copies, counts as room (InstallPlace.Leftover), in the window and in InstallSteps | Pull request and nightly |
 | `launcher/tests/test-5272-setup-stop.ps1` | The install window's button is Stop for the whole install, worded for the copy, and the window's X asks the same stop; the real InstallSteps, run with Stop pressed, stop before the next step or the next file of the copy and leave no staging folder behind | Pull request and nightly |
 | `launcher/tests/test-4751-existing-install.ps1` | Setup run again starts on the install already on the PC, found from Thornswood's entries in Installed apps (Register.Installs, InstallPlace.Earlier), says so under the folder, and asks before a second install in another folder | Pull request and nightly |
@@ -234,9 +238,12 @@ link beside it that opens the page on the site in the browser
 reads is the current text, never a copy inside the launcher.
 
 When Install is pressed, the install writes `Profile\accepted.json`: the time
-in UTC, and for each page its address and the SHA-256 of its text as
-`https://thornswood.net/api/page/<name>` serves it at that moment, which is the
-version accepted. A page the site did not answer for is recorded with an empty
+in UTC; the age statement in the words that were ticked, with that time, kept
+as a record of a statement as the terms page says, not as proof of age
+(#4417); for each page its address and the SHA-256 of its text as
+`https://thornswood.net/api/page/<name>` serves it once Skyrim is closed, which
+is the version accepted; and `pagesRead`, the time the pages were read. A page
+the site did not answer for is recorded with an empty
 hash, and the install carries on: the boxes were ticked either way. Nothing
 about the person or the machine goes in it. A note that cannot be written
 stops setup there, before its steps start, with the file, the reason and what
@@ -277,12 +284,12 @@ Settings or from its entry in Windows' Installed apps.
 
 | What | Where | Which step writes it | What removes it |
 |---|---|---|---|
-| The launcher, Velopack's `Update.exe` and the package it came from | `%LocalAppData%\Thornswood` (`current\`, `packages\`) | Velopack's Setup.exe, and Velopack again at each update | Velopack's own uninstall. The launcher's Uninstall leaves this Velopack folder (#5820) |
-| Which folder is the install folder | `%LocalAppData%\Thornswood\install-root.txt` | `InstallPlace.Record`, once Install has finished, or at the first start after an older launcher handed over (`InstallPlace.TakeHandover`) | Velopack's own uninstall, with its folder. Not the launcher's Uninstall (#5820) |
+| The launcher, Velopack's `Update.exe` and the package it came from | `%LocalAppData%\Thornswood` (`current\`, `packages\`) | Velopack's Setup.exe, and Velopack again at each update | Velopack's own uninstall, which the launcher's Uninstall runs last, once it has exited (`Uninstall.AppUninstaller`) |
+| Which folder is the install folder | `%LocalAppData%\Thornswood\install-root.txt` | `InstallPlace.Record`, once Install has finished, or at the first start after an older launcher handed over (`InstallPlace.TakeHandover`) | The launcher's Uninstall, just before it runs Velopack's (`Uninstall.Script`), so Velopack's finds no install left to remove; Velopack's own uninstall, with its folder |
 | An older launcher's handover | `%LocalAppData%\Thornswood-moved-from.txt` | The last update of an older launcher, from before Velopack (`launcher\move`) | The first start, but only after it records the old install folder (`InstallPlace.TakeHandover`) |
 | Desktop and Start menu shortcuts | `Thornswood.lnk` on the Desktop and in `Start Menu\Programs` | Velopack's Setup.exe makes its own. At every start `Icons.Ensure` points every shortcut that runs the launcher at the current icon, renames one with an old name (`Icons.Rename`) and makes one where the Desktop or the Start menu has none (`Icons.Make`) | The launcher's Uninstall (`Icons.Drop`): every shortcut on the Desktop, the shared Desktop, the Start menu, the pinned taskbar and in the install folder whose target is the running launcher. Velopack's own uninstall takes the ones it made |
 | The shortcuts' icon | `icon-<hash>.ico` in the install folder's `Launcher` folder, only when there is one (an install from before Velopack), and `Profile\icons.stamp` | `Icons.IconFile` and `Icons.Remember`, at every start | The launcher's Uninstall, with `Launcher` and with Profile |
-| Thornswood in Windows' Installed apps | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Thornswood-<hash of the install folder>` | `Register.Ensure`, at every start | The launcher's Uninstall (`Register.Forget`). Not Velopack's own uninstall (#5820) |
+| Thornswood in Windows' Installed apps | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Thornswood-<hash of the install folder>` | `Register.Ensure`, at every start | The launcher's Uninstall (`Register.Forget`), which Velopack's own uninstall runs too (`Uninstall.FromVelopack`) |
 | The install folder and its `Profile` folder | The install folder | `InstallWindow.Work`, before anything is installed, and `InstallSteps.Run` | The launcher's Uninstall, last, and only once it is empty: anything still in it keeps it, and the farewell names each thing and why |
 | The setup's log | `Profile\setup-log.txt` | `InstallLog.Open`, from `InstallWindow.Work` | The launcher's Uninstall, with Profile |
 | The last setup run's log | `Profile\setup-log-previous.txt` | `InstallLog.Open`, moving the last run's `setup-log.txt` aside so a run after a stop keeps it (#4746) | The next setup run, which keeps only the one before it; the launcher's Uninstall, with Profile |
@@ -291,9 +298,9 @@ Settings or from its entry in Windows' Installed apps.
 | The list of what went into the Steam copy | `Profile\installed-into-game.txt`, written through a sibling `installed-into-game.txt.<id>.tmp` | `InstallSteps.SaveOwnership` writes a complete replacement list. It keeps prior setup and update entries and records prepared copies before they move | Setup moves the temporary file into place or removes it when a write fails. The launcher's Uninstall removes the list with Profile after using it |
 | Prepared copies of new files for the Steam install | A `.tw-setup-<id>` directory next to each destination, holding a file named `payload` | `InstallSteps.CopyPayload` stages the copy, and `InstallSteps.PublishPrepared` moves it to its destination after saving its ownership record | Setup clears staging when it finishes and can clear previously recorded staging on retry. An interruption before the record is saved may leave a staging directory |
 | New copies of Thornswood's own files for its own folder, before any of them replaces a file | `Profile\Payload-next`, and `Profile\Payload-old` while an older `Profile\Payload` changes places with it | `InstallSteps.CopyPayload` copies every file into it, and `InstallSteps.PublishStaged` moves them into place only once every copy is whole | Setup removes it once the files are in place or when a copy fails, and a setup that stopped part way leaves it for the next run, which removes it before copying |
-| Skyrim's settings and the saves folder for Thornswood | `Profile\Default`, `Profile\MyGames` with `Saves` in it, and `Profile\LocalAppData`, filled from the package's `profile` folder when it has one | `InstallSteps.Settings` | The launcher's Uninstall, with Profile, unless it is told to keep saves and settings |
+| Skyrim's settings and the saves folder for Thornswood | `Profile\Default`, `Profile\MyGames` with `Saves` in it, and `Profile\LocalAppData`, filled from the package's `profile` folder when it has one | `InstallSteps.Settings` | The launcher's Uninstall, with Profile, always (`Uninstall.Targets`) |
 | Where the SkyMP source is, and the licence texts | In the install folder: `SOURCE CODE.txt`, `GPL-3.0.txt`, `AGPL-3.0.txt`, `Concentus-LICENSE.txt`, `SharpSRTP-LICENSE.txt`, `SharpDTLS-LICENSE.txt`, `BouncyCastle-LICENSE.txt`, `dotnet-LICENSE.txt`, `dotnet-THIRD-PARTY-NOTICES.txt`, `Avalonia-LICENSE.txt`, `Avalonia-WebView-LICENSE.txt`, `MicroCom-LICENSE.txt`, `Tmds.DBus-LICENSE.txt`, `SkiaSharp-LICENSE.txt`, `SkiaSharp-THIRD-PARTY-NOTICES.txt`, `ANGLE-LICENSE.txt`, `Velopack-LICENSE.txt`, `Velopack-Rust-crates.txt`, `NLayer-LICENSE.txt`, `Chromium-HRTF-LICENSE.txt`, `IRCAM-Listen-HRTF.txt`, and the `licences` folder | `InstallSteps.Settings` | The launcher's Uninstall, always (`Uninstall.Targets`) |
-| Thornswood's settings | `config.json` in the install folder, kept to this Windows account | `InstallSteps.MergeConfig`, through `InstallSteps.WriteJson` | The launcher's Uninstall, unless it is told to keep saves and settings |
+| Thornswood's settings | `config.json` in the install folder, kept to this Windows account | `InstallSteps.MergeConfig`, through `InstallSteps.WriteJson` | The launcher's Uninstall, always (`Uninstall.Targets`) |
 | A shortcut in the install folder | `Thornswood.lnk` in the install folder | `InstallSteps.Shortcut` | The launcher's Uninstall (`Icons.Drop`) |
 | An old Game folder moved aside | `Game-old-<date>` in the install folder | `InstallSteps.Run`, when it finds a `Game` folder the launcher did not make and you answer Yes to moving it (#4705) | The launcher's Uninstall when it is told to remove the mods, named with its size on its first question (`Uninstall.Parked`, #5821); told to keep them, it stays and the farewell names it as Thornswood's old game folder. The setup's log also says it can be deleted by hand |
 | The old setup program's scratch folder | `Thornswood-setup` at the root of a drive, or in the temp folder | The setup program from before #4824, which is gone; no current setup makes it | The launcher, at every start and in its Uninstall (`Uninstall.DropScratch`) |
@@ -305,11 +312,19 @@ Vortex keeps there. What the launcher writes once it is in use, when it
 plays, updates and fixes, is in `launcher\app\ARCHITECTURE.md`, its startup
 and Play tables.
 
-The launcher's uninstall leaves Velopack's files. Velopack's uninstall
-leaves the files that the launcher manages (#5820).
+Each uninstall runs the other, so either one takes away everything on the
+list but what it was told to keep (#5820). The launcher's Uninstall runs
+Velopack's own uninstall last, from the handover script once the launcher has
+exited (`Uninstall.AppUninstaller`), and that takes Velopack's folder, its
+shortcuts and its entry. Velopack's own uninstall, run some other way, runs
+the launcher's first with nobody to ask (`Uninstall.FromVelopack`, through
+`Velo.Start`'s hook, #5932): everything goes, the mods too.
 
 `tests\test-4431-install-leaves.js` reads every write in the setup and first
 start code (`InstallWindow.cs`, `InstallSteps.cs`, `InstallPlace.cs`,
 `InstallAgreements.cs`, `InstallShortcut.cs`, `InstallSkyrim.cs`,
 `Register.cs` and `Icons.cs`) and fails when this table does not name the
-method that writes or a name its path is built from.
+method that writes or a name its path is built from. It also fails when the
+two uninstalls stop running each other, when a row says one of them leaves
+something, or when a method a row names for an uninstall is no longer called
+from `Uninstall.cs`.
