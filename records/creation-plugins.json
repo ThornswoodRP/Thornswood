@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "what": "The Skyrim.ccc plugins the servers and everyone who plays load, in Skyrim.ccc's own order. Each one is a game file every Skyrim Special Edition 1.6.1170 copy has (records/skyrim-files.json names its bytes), never in a Thornswood download: each player's launcher keeps it from their own Steam copy, and the box, which has no Skyrim, holds it with its archive in C:\\Thornswood-GameData\\Creation, sent from Patrick's PC by scripts/mods/Send-GameArchives.ps1, where the rehearsal and the deploys take it from. The game loads it straight after the five masters whatever plugins.txt says, so it goes in there and every later plugin of its kind moves up one index. docs/LOAD-ORDER-MOVE.md says how that move keeps the world. None loads yet.",
+  "plugins": []
+}

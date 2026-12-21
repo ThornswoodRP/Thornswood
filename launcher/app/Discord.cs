@@ -429,9 +429,6 @@ namespace Thornswood
         // onDone is called on a thread pool thread. Marshal it yourself.
         public static void Connect(Action<bool, string> onDone)
         {
-            HttpListener listener = null;
-            int port = 0;
-
             // The loopback listener below is reachable from any browser tab and
             // from anything else running on this machine, and the port range is
             // twenty numbers wide, so it is guessable by definition. Without
@@ -449,18 +446,8 @@ namespace Thornswood
                 nonce = sb.ToString();
             }
 
-            for (int tryPort = 53120; tryPort < 53140 && listener == null; tryPort++)
-            {
-                try
-                {
-                    var l = new HttpListener();
-                    l.Prefixes.Add("http://127.0.0.1:" + tryPort + "/");
-                    l.Start();
-                    listener = l;
-                    port = tryPort;
-                }
-                catch (Exception ex) { Swallow.Note("Discord.Connect, binding port", ex); }
-            }
+            int port;
+            HttpListener listener = OpenLoopback(out port);
             if (listener == null)
             {
                 if (onDone != null) onDone(false, "Could not open a port to listen on.");
@@ -481,6 +468,41 @@ namespace Thornswood
             // Two minutes is long enough to sign in to Discord and short enough
             // that a forgotten browser tab does not leave a port open all night.
             Listen(listener, nonce, TimeSpan.FromMinutes(2), onDone);
+        }
+
+        /// <summary>
+        /// The twenty ports Connect listens on, 127.0.0.1:18160 to 18179. They
+        /// sit below 49152, where Windows hands out ports for its own use:
+        /// there Windows keeps whole blocks of 100 for TCP on a machine with
+        /// Hyper-V, WSL or Docker, and a block over the old 53120 to 53139
+        /// left none of them to open (#9689). Beside the Nexus sign-in's 18150.
+        /// </summary>
+        internal const int FirstPort = 18160;
+        internal const int PortCount = 20;
+
+        /// <summary>
+        /// A listener on the first of the twenty ports from FirstPort that it
+        /// can start on, and that port; null when none would. The site sends
+        /// the answer back to the port Connect names, so the port is never one
+        /// the system picks. Held from the moment it starts, so a test that
+        /// drives Listen opens its listener here too (#9106).
+        /// </summary>
+        internal static HttpListener OpenLoopback(out int port)
+        {
+            port = 0;
+            for (int tryPort = FirstPort; tryPort < FirstPort + PortCount; tryPort++)
+            {
+                try
+                {
+                    var l = new HttpListener();
+                    l.Prefixes.Add("http://127.0.0.1:" + tryPort + "/");
+                    l.Start();
+                    port = tryPort;
+                    return l;
+                }
+                catch (Exception ex) { Swallow.Note("Discord.Connect, binding port", ex); }
+            }
+            return null;
         }
 
         /// <summary>
@@ -784,6 +806,55 @@ namespace Thornswood
             return "";
         }
 
+        /// <summary>
+        /// One of the locked files (#4571, LockedFiles.cs): the bytes of the
+        /// file with this sha256 into <paramref name="dest"/>, from
+        /// thornswood.net, which sends them only to a launcher it would give
+        /// a join pass to (POST /api/play/locked). False with why, the site's
+        /// own sentence when it said no. The caller checks the bytes.
+        /// </summary>
+        public static bool LockedFile(string sha, string dest, out string why)
+        {
+            why = "";
+            if (!Linked)
+            {
+                why = NotLinked();
+                return false;
+            }
+            string body = "{\"ticket\":\"" + Escape(Ticket) + "\"" +
+                          ",\"sha256\":\"" + Escape(sha) + "\"" +
+                          ",\"channel\":\"" + Escape(string.IsNullOrEmpty(Channel) ? "main" : Channel) + "\"" +
+                          ",\"version\":\"" + Escape(Updater.Version) + "\"}";
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Post, Site + "/api/play/locked"))
+                {
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Thornswood");
+                    req.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                    req.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json");
+                    using (HttpResponseMessage res = Http.Send(req, 15000))
+                    {
+                        int code = (int)res.StatusCode;
+                        if (code != 200)
+                        {
+                            string reply = ReadReply(res, "Discord.LockedFile, reading refusal body");
+                            why = Field(reply, "message");
+                            if (why.Length == 0) why = "thornswood.net answered " + code + " and sent none of Thornswood's animation, body and outfit files.";
+                            return false;
+                        }
+                        using (var to = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
+                            Http.CopyBody(res, to, 60000, null);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is TimeoutException || ex is IOException)
+            {
+                why = "Could not fetch Thornswood's animation, body and outfit files from thornswood.net (" + FailureKind(ex) + ").";
+                return false;
+            }
+        }
+
         // -------------------------------------------------------- sessions --
         //
         // Both ends of a play session, so there is a record of who tested what
@@ -997,6 +1068,14 @@ namespace Thornswood
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
                     new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id)) },
+                    // The game's outfit checks, every step of each, and what
+                    // a check that failed was waiting for (#7628). Their lines
+                    // are in skyrim-platform.log and the front's log too, but
+                    // those go by their tail, and in a session of half an
+                    // hour the login is gone from both (#6723). A few
+                    // kilobytes, so it goes third, ahead of every log a set
+                    // too big for the site would leave out first.
+                    new string[] { "thornswood-outfit.log",      Path.Combine(plat, "thornswood-outfit.log") },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
@@ -1355,7 +1434,7 @@ namespace Thornswood
         /// The values are read here and not kept, so a test can hand
         /// ScrubFor its own.
         /// </summary>
-        static string Scrub(string text)
+        internal static string Scrub(string text)
         {
             return ScrubFor(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                             Environment.UserName, Environment.MachineName);

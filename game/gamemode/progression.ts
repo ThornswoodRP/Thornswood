@@ -146,33 +146,33 @@
   var SPELLS = {
     destruction: {
       novice: ['Flames', 'Frostbite', 'Sparks'],
-      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-      master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
+      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],
+      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms', 'Arctic Frost', 'Firebloom', 'Frostbloom', 'Shockbloom', 'Thundering Grasp', 'Wildfire'],
+      master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-      master: ['Guardian Circle', 'Bane of the Undead']
+      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
-      novice: ['Candlelight', 'Oakflesh'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-      master: ['Dragonhide', 'Mass Paralysis']
+      novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
+      master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
-      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
-      novice: ['Courage', 'Clairvoyance', 'Fury'],
-      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-      expert: ['Pacify', 'Rout', 'Call to Arms'],
-      master: ['Harmony', 'Hysteria', 'Mayhem']
+      novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
+      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -191,6 +191,155 @@
     treats a name that is not in it as "not yet".
   */
   var SPELL_IDS = table('SPELL_IDS');
+
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
+    page: q-8583-spells A, three short lists of a tradition's own spells,
+    taken from spells already in the load order that the College's book does
+    not list; q-8583-daedric B, the Daedric list belongs to a Daedric Cults
+    faction with a Leader role. docs/systems/magic.md, "Magic outside the
+    College".
+
+    A tradition spell is learned under the same three gates as the book's
+    (a spell point, the rank in its school, a spell of that school one rank
+    down), and only by a member of that faction's book on J, which the
+    faction's Leader keeps. The College never teaches one, and dungeon loot
+    never drops their tomes (the loot block hands out only the Skyrim tomes
+    it lists).
+
+    Each spell is named here with the tome that teaches it, a form id desc
+    read out of the load order's records by Build-ItemNameTable
+    (game/gamemode-tables/ADMIN_ITEMS.json, "Spell Tome: <name>"). The spell
+    itself, its form id, school and rank, are read out of that tome's record
+    when the server first asks (setTraditionReader, from the spell tomes
+    block), the same reading a tome gets when somebody reads it, so no form
+    id here is typed from memory. A spell whose tome cannot be read is not
+    offered and not granted, and the log says which.
+
+    The names are the spells' own, the ones their tomes carry, because a
+    Dawnguard spell's record keeps its name in a string table the server does
+    not read. leader is the faction's Leader role in Discord (bot/factions.json
+    and Apply-Discord's faction_roles): the faction book on J that role owns
+    is the membership list.
+  */
+  var TRADITIONS = {
+    volkihar: {
+      name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
+      tomes: {
+        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
+        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
+        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
+        'Black Hand': 'a2725:Skyrim.esm',
+        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
+        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
+        'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Boneman': '45b0:Dawnguard.esm',
+        'Conjure Mistman': '45b1:Dawnguard.esm',
+        'Conjure Wrathman': '45b2:Dawnguard.esm'
+      }
+    },
+    forsworn: {
+      name: 'the Forsworn', leader: 'Forsworn Leader',
+      tomes: {
+        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
+        'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
+        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
+        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
+        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
+        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
+        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
+        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
+        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
+        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
+        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+      }
+    },
+    daedric: {
+      name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
+      tomes: {
+        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+      }
+    }
+  };
+
+  /*
+    tomeDesc -> { desc, school, rank } of the spell that tome teaches, or
+    null. The spell tomes block sets it, because it owns the record readers.
+    Each tome is read once, the first time a spell of it is asked about, and
+    the answer kept: the server's records are open before a person can ask.
+  */
+  var traditionReader = null;
+  var traditionRead = {};
+  function setTraditionReader(fn) {
+    traditionReader = (typeof fn === 'function') ? fn : null;
+    traditionRead = {};
+  }
+
+  /** The tradition key and the spell's own name for a name somebody gave, or null. */
+  function traditionName(name) {
+    var want = String(name || '').trim().toLowerCase();
+    if (!want) { return null; }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      var tomes = TRADITIONS[key].tomes;
+      for (var spell in tomes) {
+        if (own(tomes, spell) && spell.toLowerCase() === want) { return { tradition: key, name: spell }; }
+      }
+    }
+    return null;
+  }
+
+  /** A tradition spell as the rules want it, { name, school, rank, desc, tradition, tome }, or null. */
+  function traditionSpell(name) {
+    var t = traditionName(name);
+    if (!t) { return null; }
+    var tome = TRADITIONS[t.tradition].tomes[t.name];
+    if (!own(traditionRead, t.name)) {
+      if (!traditionReader) { return null; }
+      var got = null;
+      try { got = traditionReader(tome) || null; } catch (e) { got = null; }
+      if (!got || !got.desc || SCHOOLS.indexOf(got.school) === -1 || RANKS.indexOf(got.rank) === -1) { got = null; }
+      // A record never changes under a running server, so a tome read once,
+      // or found unreadable once, is answered from here after that.
+      traditionRead[t.name] = got;
+    }
+    var got2 = traditionRead[t.name];
+    if (!got2) { return null; }
+    var got = got2;
+    return { name: t.name, school: got.school, rank: got.rank, desc: got.desc, tradition: t.tradition, tome: tome };
+  }
+
+  /** Every spell of a tradition that could be read, in the order its list gives them. */
+  function traditionSpells(key) {
+    var out = [];
+    if (!own(TRADITIONS, key)) { return out; }
+    var tomes = TRADITIONS[key].tomes;
+    for (var spell in tomes) {
+      if (!own(tomes, spell)) { continue; }
+      var got = traditionSpell(spell);
+      if (got) { out.push(got); }
+    }
+    return out;
+  }
+
+  /** A member of that tradition, by the list of keys the caller read off the faction books. */
+  function memberOf(member, key) {
+    return Array.isArray(member) && member.indexOf(key) !== -1;
+  }
+
+  function notMember(spell) {
+    var r = no(spell.name + ' is a spell of ' + TRADITIONS[spell.tradition].name +
+               ', and only its members learn it');
+    r.notMember = true;
+    return r;
+  }
 
   /*
     HOW MUCH WORK A RANK TAKES, AND WHAT A RANK GIVES. The tuning knob.
@@ -256,6 +405,12 @@
       person wants, which is what Patrick asked for on 20 September.
     */
     treePointsPerRank: 1,
+    treePointsAtMaster: 1,
+    treeCreationPoints: 5,
+    treeFreeClassChanges: 1,
+    treeFreeProfessionChanges: 1,
+    treeFirstPaidChange: 5,
+    treeLaterChangeIncrease: 5,
 
     /*
       WHAT A SCHOOL CLIMBS ON. NOT IN THE RULEBOOK.
@@ -283,6 +438,20 @@
       somewhere else and is about spell points, not rank.
     */
     study: { perSpell: 5, perRank: 10 },
+
+    /*
+      THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
+      package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
+      multiplier is 1 until staff set one on the XP tab of the Esc menu,
+      which the server menu block lays over this from
+      private/gameplay-settings.json at every load. Thornswood counts pieces
+      of work, never XP, so a multiplier divides the work a rank needs
+      (workNeeded) rather than multiplying a count: 2 is half the work, 0.5
+      twice it, and the saved work on every character keeps its shape. A key
+      is a class or a profession; a half and a school count as their
+      profession (xpGroupOf).
+    */
+    xp: {},
 
     /*
       THE STARTING ALLOCATION. NOT IN THE RULEBOOK. Patrick, 20 September:
@@ -659,6 +828,64 @@
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
                 spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
 
+  var UNLOCKS = {
+    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {name:'Pick locks',cost:2,available:true},
+    rob: {name:'Pickpocket',cost:2,available:true},
+    sneak: {name:'Sneak attacks',cost:2,available:true},
+    dual: {name:'Dual wield',cost:1,available:true},
+    saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'}
+  };
+
+  function unlockAvailable(state,id) {
+    if (id==='bow') return state.bowPolicy === 1;
+    if (id==='swim') return state.swimPolicy === 1;
+    if (id==='ride' || id==='saddle') return state.mountPolicy === 1 && state.mountPurchases === 1;
+    return UNLOCKS[id].available;
+  }
+
+  function creationGrant(s) {
+    return s.creationPointsGranted ? (Number.isSafeInteger(s.creationGrant) && s.creationGrant >= 0 ? s.creationGrant : 5) : 0;
+  }
+  function pointOrigins(state) {
+    var s=state||fresh(), total=Number(s.points)||0;
+    var left=Number.isSafeInteger(s.creationLeft)?Math.max(0,Math.min(total,s.creationLeft)):0;
+    return {creation:creationGrant(s),creationLeft:left,rankLeft:Math.max(0,total-left),
+      ranks:Number.isSafeInteger(s.rankPointsEarned)?s.rankPointsEarned:null};
+  }
+  function spendPool(s,cost,account) {
+    var left=pointOrigins(s).creationLeft;
+    var used=Math.min(left,cost);
+    s.points-=cost;
+    s.creationLeft=left-used;
+    if (account && used) {
+      s.creationSpent=Object.assign({},s.creationSpent||{});
+      s.creationSpent[account]=(Number(s.creationSpent[account])||0)+used;
+    }
+  }
+  function unlockChoices(state) {
+    var s=state||fresh();
+    return Object.keys(UNLOCKS).map(function(id){
+      var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
+      var available=unlockAvailable(s,id) && !u.staffDisabled;
+      return {id:id,name:u.name,cost:u.cost,owned:owned,available:available,needs:u.needs||'',
+        reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+    });
+  }
+  function buyUnlock(state,id) {
+    var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
+    if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
+    if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
+    if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
+    if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
+    spendPool(s,u.cost,'unlock:'+id);
+    s.unlocks=Object.assign({},s.unlocks||{});
+    s.unlocks[id]=u.cost;
+    return yes(s);
+  }
+
   // ------------------------------------------------------------ the state --
   /*
     What is stored on the actor. Every field optional; a missing one means
@@ -702,7 +929,7 @@
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {} };
+             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -957,6 +1184,28 @@
     return yes(s);
   }
 
+  function changeCount(state, kind) {
+    var count = state && state.choiceChanges && state.choiceChanges[kind];
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
+  function changeCost(state, kind) {
+    var free = kind === 'class' ? TUNING.treeFreeClassChanges : TUNING.treeFreeProfessionChanges;
+    var paid = changeCount(state,kind) - free;
+    return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
+  }
+  function changeChoice(state, kind, key, half) {
+    if (kind !== 'class' && kind !== 'profession') return no('no such choice');
+    if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
+    var cost = changeCost(state,kind);
+    if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    if (!result.ok) return result;
+    var next = result.state;
+    spendPool(next,cost,'change:'+kind);
+    next.choiceChanges = Object.assign({},next.choiceChanges || {});
+    next.choiceChanges[kind] = changeCount(state,kind)+1;
+    return yes(next);
+  }
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -1227,7 +1476,9 @@
       game hands one out. One path in and one path out: everything that raises
       a rank comes through here, so nothing can raise one quietly.
     */
-    s.points = (s.points || 0) + TUNING.treePointsPerRank;
+    var awarded = next === 'master' ? TUNING.treePointsAtMaster : TUNING.treePointsPerRank;
+    s.points = (s.points || 0) + awarded;
+    if (Number.isSafeInteger(s.rankPointsEarned)) s.rankPointsEarned += awarded;
 
     if (s.prof === 'mage' && mine && next === 'master') {
       s.spells.points += LIMITS.mageMasterSpells;
@@ -1248,13 +1499,39 @@
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
 
+  /*
+    The class or profession a key's work counts under, for the XP and rest
+    multipliers staff set on the Esc menu: a class is itself, a profession
+    is itself, a half is its profession and a school is the mage's. Null for
+    anything else.
+  */
+  function xpGroupOf(key) {
+    var k = classFor(key) || key;
+    if (own(CLASSES, k) || own(PROFESSIONS, k)) { return k; }
+    if (SCHOOLS.indexOf(k) !== -1) { return 'mage'; }
+    for (var p in PROFESSIONS) {
+      if (own(PROFESSIONS, p) && PROFESSIONS[p].halves && own(PROFESSIONS[p].halves, k)) { return p; }
+    }
+    return null;
+  }
+
+  /* The XP multiplier staff set for a key's class or profession, 1 when none is set. */
+  function xpMultiplier(key) {
+    var grp = xpGroupOf(key);
+    var m = (grp && TUNING.xp && own(TUNING.xp, grp)) ? Number(TUNING.xp[grp]) : 1;
+    return (isFinite(m) && m > 0) ? m : 1;
+  }
+
   /** Yields still to hand out before the next rank, 0 for a Master. */
   function workNeeded(state, key) {
     var cur = rankOf(state, key);
     if (!cur) { return 0; }
     var next = RANKS[rankIndex(cur) + 1];
     if (!next) { return 0; }
-    return own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var base = own(TUNING.workPerRank, next) ? (TUNING.workPerRank[next] || 0) : 0;
+    var mult = xpMultiplier(key);
+    // Never under one piece, so a very high multiplier still asks for work.
+    return (!base || mult === 1) ? base : Math.max(1, Math.ceil(base / mult));
   }
 
   /** Yields handed out since the last rank in that key. */
@@ -1409,7 +1686,59 @@
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
     s.tree[skill] = have + 1;
-    s.points -= 1;
+    spendPool(s,1,skill);
+    return yes(s);
+  }
+
+  // Only the hall may call these. The grant is recorded once on the
+  // character, and a refund never touches points placed by a trade or class.
+  function creationPoints(state) {
+    if (state.creationPointsGranted) return state;
+    var s = clone(state);
+    s.creationPointsGranted = true;
+    s.creationGrant = TUNING.treeCreationPoints;
+    s.creationLeft = s.creationGrant;
+    s.points = (Number(s.points) || 0) + s.creationGrant;
+    return s;
+  }
+
+  function refundCreationPoints(state, skill) {
+    var s = clone(state);
+    if (!s.creationPointsGranted) return no('there are no creation points to take back');
+    if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
+    var accounts=s.creationSpent||{};
+    if (!Number.isSafeInteger(s.creationLeft)) {
+      // Legacy in-progress creation had only the shared five-point grant.
+      var left=Math.min(5,Number(s.points)||0), budget=5-left;
+      accounts={};
+      Object.keys(s.tree||{}).forEach(function(key){
+        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
+        if (used) {accounts[key]=used; budget-=used;}
+      });
+      s.creationLeft=left;
+    }
+    var keys=skill==='all'?Object.keys(accounts):[skill], refunded=0;
+    keys.forEach(function(key){
+      var available=Number(accounts[key])||0;
+      if (key.indexOf('unlock:')===0) {
+        var id=key.slice(7), cost=Number(s.unlocks&&s.unlocks[id])||0;
+        if (!cost || available!==cost) return;
+        if (id==='ride' && s.unlocks.saddle) return;
+        delete s.unlocks[id];
+        delete accounts[key];
+        refunded+=cost;
+        return;
+      }
+      if (!treeSkill(key)) return;
+      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
+      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      if (!take) return;
+      s.tree[key]-=take; accounts[key]-=take; refunded+=take;
+    });
+    if (!refunded) return no('there are no unplaced creation points to take back');
+    s.points+=refunded;
+    s.creationLeft=(Number(s.creationLeft)||0)+refunded;
+    s.creationSpent=accounts;
     return yes(s);
   }
 
@@ -1431,7 +1760,8 @@
         }
       }
     }
-    return null;
+    // A tradition's own spell (#8583), when its tome can be read.
+    return traditionSpell(want);
   }
 
   /**
@@ -1442,12 +1772,11 @@
   function knowsRank(state, school, rank) {
     var s = state || fresh();
     var known = (s.spells && s.spells.known) || [];
-    var book = own(SPELLS, school) ? SPELLS[school] : {};
-    var names = (own(book, rank) && book[rank]) || [];
     for (var i = 0; i < known.length; i++) {
-      for (var j = 0; j < names.length; j++) {
-        if (known[i] === names[j]) { return true; }
-      }
+      // A tradition spell (#8583) is a spell of its school like any other,
+      // so it opens the rank above it in that school.
+      var spell = spellAt(known[i]);
+      if (spell && spell.school === school && spell.rank === rank) { return true; }
     }
     return false;
   }
@@ -1535,13 +1864,17 @@
         return MASTER_TOMES[key];
       }
     }
-    return '';
+    var t = traditionName(want);
+    return t ? TRADITIONS[t.tradition].tomes[t.name] : '';
   }
 
-  function pickSpell(state, name, holdsTome) {
+  function pickSpell(state, name, holdsTome, member) {
     var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    // A tradition's spell is its members' (#8583): member is the list of
+    // traditions whose faction book holds this character.
+    if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
 
     var mine = schoolsOf(s);
     if (!mine.length) {
@@ -1672,7 +2005,22 @@
         return spellAt(name);
       }
     }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      for (var spell in TRADITIONS[key].tomes) {
+        if (!own(TRADITIONS[key].tomes, spell)) { continue; }
+        var t = traditionSpell(spell);
+        if (t && String(t.desc).toLowerCase() === want) { return t; }
+      }
+    }
     return null;
+  }
+
+  /** The form id desc a spell is put on a character with: the book's (SPELL_IDS), or a tradition's, or ''. */
+  function spellDesc(name) {
+    if (own(SPELL_IDS, name) && SPELL_IDS[name]) { return String(SPELL_IDS[name]); }
+    var t = traditionSpell(name);
+    return t ? t.desc : '';
   }
 
   function word(key) { return String(key).charAt(0).toUpperCase() + String(key).slice(1); }
@@ -1715,7 +2063,7 @@
     three that stands in the way. A spell already in the book is a no with
     why 'you already know that one' and nothing missing.
   */
-  function learnFromTome(state, spell) {
+  function learnFromTome(state, spell, member) {
     if (!spell || !spell.name || SCHOOLS.indexOf(spell.school) === -1 || rankIndex(spell.rank) < 0) {
       return no('that tome\'s spell has no school and rank the rules can read');
     }
@@ -1727,6 +2075,7 @@
       off.offBook = true;
       return off;
     }
+    if (listed.tradition && !memberOf(member, listed.tradition)) { return notMember(listed); }
     var missing = tomeMissing(s, spell);
     if (missing.length) {
       var r = no('missing ' + missing.map(function (m) { return m.what; }).join(', '));
@@ -1751,7 +2100,9 @@
     var known = (s.spells && s.spells.known) || [];
     var keep = [], gone = [];
     for (var i = 0; i < known.length; i++) {
-      if (spellAt(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
+      // A tradition spell (#8583) stays by its name, so a record that could
+      // not be read this once never takes a learned spell back.
+      if (spellAt(known[i]) || traditionName(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
     }
     var out = yes(s);
     out.removed = gone;
@@ -1797,13 +2148,13 @@
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {
@@ -2037,19 +2388,24 @@
   g.__thornswoodProgression = {
     TABLE: TABLE, SPELLS: SPELLS, SPELL_IDS: SPELL_IDS, TUNING: TUNING,
     fresh: fresh, clone: clone,
-    pickClass: pickClass, setClassForTesting: setClassForTesting,
+    pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
+    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
+    pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
+    xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
-    rankForLevel: rankForLevel, spellByDesc: spellByDesc,
+    rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
+    TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
+    traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
     study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,

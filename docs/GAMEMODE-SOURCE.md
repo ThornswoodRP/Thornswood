@@ -271,10 +271,24 @@ the tables left the file for `game\gamemode-tables` (#5191):
   Writing it back refuses a joined source that renames, drops, adds or breaks
   a part, writes only the parts that changed and builds the file. A builder
   given a plain file edits that file as before.
-- **The record.** `tests\test-2181-gamemode-source.js` holds all of this.
+- **The readers (#5348, first step).** A builder or check that only reads the
+  gamemode reads what the parts build, in memory, and not `game\gamemode.js`:
+  `gamemode-source.js` `build()` and `builtParts()` in Node,
+  `gamemode_source.built()` in Python, and `Build-Gamemode.js --built <file>`
+  from PowerShell (`Build-RecipeTable.ps1`). The content chain lists
+  `game\gamemode` as a folder those steps use, so the box gets the parts.
+- **The artifact (#5348, second step).** `Artifact.ps1` never takes a
+  committed `game\gamemode.js`: when a deploy's paths take it in, it lays the
+  commit's own `game\gamemode` blobs in a scratch folder and builds them with
+  `Build-Gamemode.js --source --built`, so the zip, its record and the
+  `gamemodeSha256` in `thornswood-build.json` are the build's bytes. The parts
+  have to be committed for the deploy to start. The blob id proof hashes the
+  copy the artifact unpacked, so it already proves the built file.
+- **The record.** `tests\test-2181-gamemode-source.js` holds all of this, and
+  `tests\test-deploy-artifact.ps1` holds the artifact's part.
 
 Left, each its own issue: type checking the parts with `tsc` (#5346; no
 types are written until it runs), the tables built and not committed
-(#5191), stages 4 and 5 (#5348: tests on the build, the artifact builds the
-file and git stops holding it), and regrouping parts by system once nothing
-outside a part uses its names.
+(#5191), the rest of stages 4 and 5 (#5348: the harnesses on the build,
+`gamemodeId` logging the sha256 and git no longer holding the file), and
+regrouping parts by system once nothing outside a part uses its names.

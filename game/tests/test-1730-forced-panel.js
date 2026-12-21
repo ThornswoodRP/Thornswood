@@ -72,9 +72,12 @@ const FNS = {
   hallDoorForms: fnOf('function hallDoorForms() {'),
   hallDoorView: fnOf('function hallDoorView(actorId) {'),
   setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
-  activateHallDoor: fnOf('function activateHallDoor(refrId, actorId, baseDesc) {'),
+  doorTownOf: fnOf('function doorTownOf(actorId) {'),
+  activateInHall: fnOf('function activateInHall(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
+  startingBasics: fnOf('function startingBasics(actorId) {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
@@ -86,7 +89,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(gm) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(gm) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(gm) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(gm);
@@ -102,7 +106,7 @@ yes('the chargen tick, its steps, its handle, the rules and the character block 
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); } else {
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const PASSAGES = CHARGEN.towns;
 const SHIFT = CHARGEN.shift;
 const TOWN_BY_KEY = {};
@@ -157,7 +161,7 @@ function server(t0) {
     guard: function (name, fn) { return fn; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     setTimeout: function () { return 1; },
-    HALL: HALL, SHIFT: SHIFT, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY, CHARGEN: CHARGEN,
+    HALL: HALL, SHIFT: SHIFT, RIEKLING_SHIFT: CHARGEN.rieklingShift, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY, CHARGEN: CHARGEN,
     CHARGEN_PROPERTY: PROP, CHARGEN_ENABLED: true,
     idOf: idOf,
     closeRaceMenu: function () { }, resolveArrival: function () { return null; },
@@ -415,9 +419,9 @@ let s = srv.C.stateOf(W);
     /c\.beginCreation\(actorId\)/.test(OPEN) &&
     /if \(!openCreation\(actorId\)\)/.test(FNS.chargenTick) && /const opened = openCreation\(actorId\);/.test(FNS.beginChoosing));
   yes('C2 beginCreation writes as a redraw',
-    /function beginCreation\(actorId\) \{[\s\S]{0,700}writeState\(actorId, stateOf\(actorId\), true\);/.test(CHARACTER));
+    /function beginCreation\(actorId\) \{[\s\S]{0,700}writeState\(actorId, (?:stateOf\(actorId\)|state), true\);/.test(CHARACTER));
   yes('C3 every write that carries a panel carries a new sent mark, after the signature is worked out, and one with no panel none',
-    /var sig = drawn\(view\);[\s\S]{0,900}s\.panel = view;\n\s*s\.sent = sentNow\(\);\n\s*\} else \{[\s\S]{0,200}delete s\.panel;\n\s*delete s\.sent;/.test(CHARACTER) &&
+    /var sig = drawn\(view\);[\s\S]{0,2200}s\.panel = view;\n\s*s\.sent = sentNow\(\);\n\s*\} else \{[\s\S]{0,200}delete s\.panel;\n\s*delete s\.sent;/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1);
   yes('C4 no redraw of its own kind is left: the panel\'s refresh is a redraw like the rest',
     !/ASKED/.test(CHARACTER) && /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER));

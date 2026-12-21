@@ -86,6 +86,11 @@ namespace Thornswood
         readonly IOpusEncoder encoder;
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
+        VoiceCaptions captions;
+        volatile VoiceCaptions captionInput;
+        bool captionAllowed;
+        long captionTailUntil;
+        int captionEpoch;
         long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
@@ -217,9 +222,47 @@ namespace Thornswood
         void ApplyMicTrack()
         {
             bool now = MicLive();
+            bool permitted = !Closing && !mix.Silent && myPeer > 0 && captionAllowed && !hushed.Contains(myProfile);
+            if (!permitted) ResetCaptions();
+            else
+            {
+                if (captions == null && now)
+                {
+                    int epoch = captionEpoch;
+                    captions = new VoiceCaptions(text => Post(() => Caption(epoch, text)),
+                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }));
+                }
+                if (captions != null)
+                {
+                    if (now) captionInput = captions;
+                    else
+                    {
+                        captionInput = null;
+                        if (micLive) captionTailUntil = Now() + 2000;
+                    }
+                    captions.Talking(now);
+                }
+            }
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
             micLive = now;
             Host("talking", now ? "1" : "0");
+        }
+
+        void ResetCaptions()
+        {
+            captionInput = null;
+            captionTailUntil = 0;
+            if (captions == null) return;
+            captionEpoch++;
+            captions.Dispose();
+            captions = null;
+        }
+
+        void Caption(int epoch, string text)
+        {
+            if (Closing || mix.Silent || !captionAllowed || myPeer <= 0 || captionEpoch != epoch ||
+                hushed.Contains(myProfile) || (!talking && Now() > captionTailUntil)) return;
+            Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 
         // ----------------------------------------------------------- ranges
@@ -317,6 +360,7 @@ namespace Thornswood
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
+            captionInput?.Frame(pcm);
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
@@ -480,6 +524,8 @@ namespace Thornswood
             Host("status", "disconnected");
             foreach (int id in new List<int>(conns.Keys)) Drop(id);
             myPeer = 0;
+            captionAllowed = false;
+            ResetCaptions();
             Later(RetryIn());
         }
 
@@ -591,6 +637,8 @@ namespace Thornswood
                 Close(old);
                 foreach (int id in new List<int>(conns.Keys)) Drop(id);
                 myPeer = 0;
+                captionAllowed = false;
+                ResetCaptions();
             }
 
             // No token of its own yet: ask, and the answer calls this again.
@@ -811,6 +859,12 @@ namespace Thornswood
                     ApplyMicTrack();
                     return;
                 }
+                if (t == "captions")
+                {
+                    captionAllowed = Truthy(m, "on") && Truthy(m, "share");
+                    ApplyMicTrack();
+                    return;
+                }
                 if (t == "hush") { NoteHush((long)Num(m, "profileId"), Truthy(m, "on")); Placed(); ApplyMicTrack(); return; }
                 if (t == "sdp") { OnSdp(m); return; }
                 if (t == "voice-restart") { OnRestart(m); return; }
@@ -882,11 +936,11 @@ namespace Thornswood
                 {
                     int peer = (int)Num(p, "peer");
                     if (peer == myPeer) continue;
-                    // A game chat socket whose launcher holds the audio says it
-                    // carries no voice. Its overlay answers nothing, so a
-                    // connection to it waited on its offer for good and counted
-                    // in the peers reported. None is built, and one that was is
-                    // dropped below as if they had left (#1925).
+                    // A game's chat socket says it carries no voice on every
+                    // join (#7002): it answers nothing, so a connection to it
+                    // would wait on its offer for good and count in the peers
+                    // reported. None is built, and one that was is dropped
+                    // below as if they had left (#1925).
                     JsonElement voice;
                     if (p.TryGetProperty("voice", out voice) && voice.ValueKind == JsonValueKind.False) continue;
                     seen.Add(peer);
@@ -1151,22 +1205,12 @@ namespace Thornswood
             {
                 if (type == "offer")
                 {
-                    if (rec.Initiator)
-                    {
-                        // Perfect negotiation, as the overlay holds it too:
-                        // the side that offers first is impolite. While its
-                        // own offer waits for an answer, an offer from the
-                        // other side crossed it, and is ignored; the polite
-                        // side rolls its back and answers this one. Once the
-                        // answer is in, the connection is stable, and an
-                        // offer is the next negotiation (an overlay whose
-                        // microphone opened after it answered), which is
-                        // answered as Chromium answers it (#5375).
-                        if (rec.Pc.RemoteUfrag.Length == 0) return;
-                        rec.Pc.Renegotiate(sdp);
-                        SendSdp(from, "answer", rec.Pc.Answer());
-                        return;
-                    }
+                    // Only the lower peer id offers (OnPeers), and every
+                    // other end is a launcher that keeps that rule, so the
+                    // side that offered is never sent one. The game's own
+                    // client, whose offers came the other way (#5375), went
+                    // with #7002.
+                    if (rec.Initiator) return;
                     string ufrag = UfragOf(sdp);
                     if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
                     if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);
@@ -1272,6 +1316,8 @@ namespace Thornswood
             Post(delegate
             {
                 asking = false;
+                captionAllowed = false;
+                ResetCaptions();
                 cfg = new Cfg { ProfileId = profileId, Name = name ?? "", Token = token ?? "", Base = vbase ?? "", Socket = vsocket ?? "" };
                 myProfile = cfg.ProfileId;
                 Say("configured as profile " + cfg.ProfileId + (cfg.Token.Length > 0 ? "" : ", with no join token"));
@@ -1346,7 +1392,7 @@ namespace Thornswood
             });
         }
 
-        public void Silence() { mix.Silence(); }
+        public void Silence() { mix.Silence(); captionInput = null; }
 
         public void Dispose()
         {
@@ -1358,6 +1404,7 @@ namespace Thornswood
             // the outstanding workers and their encoder until they return.
             loop.Finish(delegate
             {
+                ResetCaptions();
                 audio?.Dispose();
                 try
                 {

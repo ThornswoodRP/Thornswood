@@ -103,7 +103,7 @@ Yes 'and marks one only once the game is out of the way' ($run.IndexOf('if (!awa
 Yes 'and clears it when the update failed; one that went in closes the launcher' (([regex]::Matches($run, 'updating = false;')).Count -eq 1 -and $run -match 'win\.Close\(\);')
 
 # ---- 6: the words -------------------------------------------------------------------
-Yes 'the setting says it installs, not that it checks' ($xaml.Contains('<CheckBox x:Name="ChkAutoUpdate" Content="Install updates by themselves"/>') -and -not $xaml.Contains('Check for updates when the launcher opens'))
+Yes 'the setting says it installs, not that it checks' ($xaml -match '<CheckBox x:Name="ChkAutoUpdate"[^>]*Content="Install updates by themselves"'  -and -not $xaml.Contains('Check for updates when the launcher opens'))
 Yes 'and says the check runs either way' ($xaml.Contains('The launcher always checks for updates either way.'))
 
 Write-Host ''

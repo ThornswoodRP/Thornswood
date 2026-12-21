@@ -61,7 +61,7 @@ test('failed clear effects writes report failure and preserve the stored source'
 test('a refused pause-clock save is observable and preserves the saved meters',()=>{
   const r=setup(),before=JSON.stringify(r.store.get(10));
   r.god(true);r.advance(60000);r.fail(true);
-  assert.throws(()=>r.api.settle(10),/paused needs clock.*saved/i);
+  assert.throws(()=>r.api.settle(10),e=>e.notSaved===true&&/were not saved: save refused/.test(e.message));
   assert.equal(JSON.stringify(r.store.get(10)),before);
 });
 console.log(checks+' needs checks passed');

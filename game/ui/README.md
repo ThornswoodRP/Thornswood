@@ -25,12 +25,15 @@ overlays into that one page:
 - combat maneuvers (`thornswood-maneuvers.js`, #1386),
 - carriage and ferry rides that E on a driver opens (`thornswood-ride.js`),
 - the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
+- built dungeons: the panel `/dungeons` opens, where anybody makes a dungeon, and the title shown on coming into one (`thornswood-dungeons.js`, the Server Mechanics package),
+- the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
+- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (`thornswood-menu.js`, the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives,
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
@@ -75,9 +78,11 @@ box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
 gold after a send) sets that field's value itself after the patch. The K
 panel builds its pages itself and rebuilds the open one only when what that
-page is drawn from moves: the Office and Contracts pages, which have fields
-to type in, are keyed on their own part of the view (`PAGE_READS` in
-`thornswood-skills.js`). The character section rows and
+page is drawn from moves: the Contracts page, which has fields to type in,
+is keyed on its own part of the view (`PAGE_READS` in
+`thornswood-skills.js`). The Esc menu does the same for its tabs: the
+Office tab is drawn again only when the office part of the view moves, and
+a settings tab keeps what was typed in it until it is saved. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.
@@ -99,10 +104,11 @@ unpacks the front from `local\thornswood-front.zip` into `Data\Platform\UI` in
 the game folder Where.ps1 finds (or `-Game` to name another folder), copies
 every `.js`, every `.mp3`, every `.webp` (the scroll pictures in front of the
 character choice) and `index.html` from here over it so ours wins, copies the
-site's banner from `site\public` (`banner.webm`, `banner.mp4` and `banner.jpg`
-as `thornswood-menu.webm`, `thornswood-menu.mp4` and `thornswood-menu.jpg`) as
-the menu's painting, and writes the loading screen's hints there from the
-site's `lines.md`. It copies nothing else from this folder.
+site's banner from `site\public` (`banner.webm` and `banner.jpg` as
+`thornswood-menu.webm` and `thornswood-menu.jpg`) as the menu's painting, with
+no `.mp4` because the game's browser has no H.264 (#4732), and writes the
+loading screen's hints there from the site's `lines.md`. It copies nothing else
+from this folder.
 
 The front build, skymp5-front from the pinned fork commit, is built into
 `local\thornswood-front.zip` by `scripts\release\Build-Front.ps1` and checked

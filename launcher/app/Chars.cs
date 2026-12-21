@@ -108,7 +108,7 @@ namespace Thornswood
 
         /// <summary>
         /// One call to /api/play/characters: op is "" for the list, or
-        /// "chose", "played" or "forget" with the character. On an answer the
+        /// "chose", "played" or "delete" with the character. On an answer the
         /// list held here is replaced with the site's, and the lines it said
         /// (the dead, the revived, the slots tidied) come back in said.
         /// Throws with the site's own words, or what the request ran into, when
@@ -117,7 +117,7 @@ namespace Thornswood
         /// character that is not this account's) still carries the list,
         /// which is kept, and is thrown after.
         /// </summary>
-        static void Ask(string op, int profileId, long seconds, out string said)
+        static void Ask(string op, int profileId, long seconds, out string said, string name = null)
         {
             said = null;
             if (!Discord.Linked)
@@ -131,6 +131,7 @@ namespace Thornswood
             if (op.Length > 0) json.Append(",\"op\":\"").Append(op).Append('"');
             if (profileId > 0) json.Append(",\"profileId\":").Append(profileId);
             if (seconds > 0) json.Append(",\"seconds\":").Append(seconds);
+            if (name != null) json.Append(",\"name\":\"").Append(Discord.Escape(name)).Append('"');
             json.Append('}');
 
             string reply;
@@ -216,32 +217,42 @@ namespace Thornswood
         /// line in the forget file, in order. Read by Shell's poll while the
         /// game runs; Shell keeps its own note of which it has acted on.
         /// </summary>
-        public static List<int> ReadForgets()
+        public sealed class Deletion
         {
-            var l = new List<int>();
+            public int Id;
+            public string Name;
+            public long At;
+            public string Key { get { return Id + ":" + At; } }
+        }
+
+        public static List<Deletion> ReadForgets()
+        {
+            var rows = new List<Deletion>();
             try
             {
-                if (!File.Exists(ForgetFile)) return l;
+                if (!File.Exists(ForgetFile)) return rows;
                 foreach (string line in File.ReadAllLines(ForgetFile))
                 {
-                    int id;
-                    if (int.TryParse(line.Trim(), out id) && id > 0 && !l.Contains(id)) l.Add(id);
+                    try
+                    {
+                        var item = JsonNode.Parse(line) as JsonObject;
+                        int id = Int(item?["id"]);
+                        string name = item?["name"]?.GetValue<string>();
+                        long at = Long(item?["at"]);
+                        if (id > 0 && at > 0 && !string.IsNullOrEmpty(name)) rows.Add(new Deletion { Id = id, Name = name, At = at });
+                    }
+                    catch (Exception ex) { Swallow.Note("Chars.ReadForgets, invalid deletion line", ex); }
                 }
             }
             catch (Exception ex) { Swallow.Note("Chars.ReadForgets", ex); }
-            return l;
+            return rows;
         }
 
-        /// <summary>
-        /// Forget a character: the site takes it off the account and never
-        /// mints or lets it be picked again; the character itself stays on the
-        /// server. Throws with the site's words when it could not.
-        /// </summary>
-        public static void Forget(int profileId)
+        /// <summary>Requests permanent, owner-confirmed deletion on the selected server.</summary>
+        public static void Forget(Deletion deletion)
         {
-            if (profileId <= 0) return;
             string said;
-            Ask("forget", profileId, 0, out said);
+            Ask("delete", deletion.Id, 0, out said, deletion.Name);
         }
 
         /// <summary>The id played most recently, or 0 when nothing has been.</summary>
@@ -399,17 +410,14 @@ namespace Thornswood
                 var extra = new StringBuilder();
                 if (File.Exists(Path.Combine(ui, "thornswood-theme.mp3")))
                     extra.Append(",\"music\":\"thornswood-theme.mp3\"");
-                // WebM first, Djinn, 25 September: the game's browser (CEF in
-                // Skyrim Platform) has no H.264, so the .mp4 never played and
-                // the still stood in for the loop. The .mp4 stays as the
-                // fallback for a game folder from before the .webm.
+                // WebM alone, Djinn, 25 September: the game's browser (CEF in
+                // Skyrim Platform) has no H.264, so an .mp4 never plays there,
+                // and Go.ps1 copies none (#4732).
                 // Djinn, 1 October: the still is always named when it is
                 // here. The page shows it under the loop while Skyrim and the
                 // mods are still loading, until the loop can play.
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.webm")))
                     extra.Append(",\"video\":\"thornswood-menu.webm\"");
-                else if (File.Exists(Path.Combine(ui, "thornswood-menu.mp4")))
-                    extra.Append(",\"video\":\"thornswood-menu.mp4\"");
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.jpg")))
                     extra.Append(",\"still\":\"thornswood-menu.jpg\"");
                 // The scroll in front of the choice (thornswood-select.js).
@@ -483,6 +491,8 @@ namespace Thornswood
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }
                 if (isBarred) sb.Append(",\"banned\":true");
+                if (!isGone && !isDead && !isBarred && who != null && who.Preview.Length > 0)
+                    sb.Append(",\"preview\":\"").Append(Json(who.Preview)).Append('"');
                 sb.Append("}");
             }
             sb.Append("]}");

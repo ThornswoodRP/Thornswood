@@ -59,8 +59,8 @@ function Set-DevNewsProp($obj, [string]$name, $value) {
 # whether it was built with uncommitted files, and the minutes its note can
 # carry: from the minute its id names (Publish-Update mints the id before it
 # writes the note) to the minute Ship tagged it (after the feed with the note
-# was sent), both on the clock of the machine that shipped it, the one the
-# note's date is written on. A tag with no tagger, made by hand without -a,
+# was sent), both on the team's clock, the one the note's date is written on
+# (#6023). A tag with no tagger, made by hand without -a,
 # has no end to that span and no message, so it is left out. Tagged is that
 # last moment to the second with its zone, which puts releases in the order
 # they went out across machines whose clocks are in different zones.
@@ -94,12 +94,16 @@ function Get-DevReleaseTags([string]$sourceRepo) {
             if ($null -eq $made) { continue }
             $from = Get-TeamNow $made
             $from = $from.AddSeconds(-$from.Second)
-            # "2026-10-01 20:04:26 -0600": the tagger's own clock.
+            # "2026-10-01 20:04:26 -0600": the tagger's own clock and zone.
             $at = $f[3].Trim()
-            if ($at.Length -lt 16 -or -not [datetime]::TryParseExact($at.Substring(0, 16), 'yyyy-MM-dd HH:mm', $inv, 'None', [ref]$to)) { continue }
             $tagged = [DateTimeOffset]::MinValue
             if ($at -notmatch '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)$' -or
                 -not [DateTimeOffset]::TryParseExact(('{0} {1}:{2}' -f $Matches[1], $Matches[2], $Matches[3]), 'yyyy-MM-dd HH:mm:ss zzz', $inv, 'None', [ref]$tagged)) { continue }
+            # The span ends at the tag's instant on the team's clock, the one
+            # the notes are dated by, whatever zone the tagger wrote: a tag
+            # made on a runner or by Set-Ref is UTC (#6023).
+            $to = Get-TeamNow $tagged.UtcDateTime
+            $to = $to.AddSeconds(-$to.Second)
             $cur = [pscustomobject]@{ Id = $id; Commit = $f[2]; From = $from; To = $to; Tagged = $tagged; Clean = $true }
         } elseif ($cur -and $s -match '^built with \d+ uncommitted change') {
             # Get-ReleaseTagMessage writes this line for a release whose
