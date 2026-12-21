@@ -73,8 +73,12 @@ into, at the spot the door puts people in the original. In a party, only
 the leader picks the tier; the others see it and press Ready, and the
 leader's Enter takes every ready member at the door in with them. Nobody
 else in the party goes in alone: once the leader is inside, a member at the
-door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
-instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+door is offered the party's tier and Enter takes them to it (#8998). A built
+dungeon over the same rooms runs each tier it offers on its own too, the
+lowest in the place's rooms and each higher one in that tier's copy, with its
+enemy points and reward chests moved into the copy, so groups at different
+tiers are in at once (Patrick, 20 December 2026). A tier whose run is resting
+shows locked until it is ready. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 

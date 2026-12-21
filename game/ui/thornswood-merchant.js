@@ -120,7 +120,11 @@
         'Drawn ' + quest.drawn + ' of ' + quest.holds + (quest.gem ? ', ' + quest.gem : '')) :
         quest.state === 'cooldown' ? ('Returns in ' + quest.waitMinutes + ' minutes') : quest.state === 'locked' ? ('Requires ' + quest.who) :
         quest.state==='complete' ? 'Completed.' : quest.state==='unavailable' ? 'This work is unavailable.' : 'Available';
-      var terms=quest.retired===true?'It is not turned in or paid.':quest.kind==='commission'?'Deliver '+(Array.isArray(quest.goods)?quest.goods.map(function(good){return good.count+' '+good.name;}).join('; '):quest.count+' '+quest.item)+'. '+
+      var terms=quest.retired===true?'It is not turned in or paid.':quest.kind==='commission'?
+        // The work line (quest.check) names the goods in plain English and
+        // with their counts, so the terms say only what is paid and where it
+        // goes (#8911). They used to repeat the goods as "2 Glass Shield; 2
+        // Iron Arrow", a count before each singular record name.
         (quest.gold===null?'No submitted payment is available.':'Payment '+quest.gold+' gold.')+
         ' Return to this specialist. This work rests for '+quest.hours+' hours after the trade settles.':quest.kind==='retrieval' ?
         'Retrieve one item. Reward '+quest.gold+' gold. Return to the named specialist. Rests for '+quest.hours+' hours.':quest.kind==='kill' ? 'Defeat '+quest.count+' at this place. Reward '+quest.gold+' gold. '+

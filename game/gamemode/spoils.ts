@@ -202,6 +202,36 @@
     }
     return removedPurses;
   }
+  /*
+    A character deleted from the character choice while this server runs
+    (#9567, the release block's releaseNow) had a purse: its profile goes
+    into the marks before the character goes, so the account is not paid
+    again for that slot. True once the marks on disk hold every one.
+  */
+  function purseGone(pids) {
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = [];
+      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
+      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
+        slog('the deleted purse marks are not a list of profiles, so no mark was added');
+        return false;
+      }
+      var all = new Set(marks);
+      pids.forEach(function (n) { all.add(n); });
+      var text = JSON.stringify(Array.from(all));
+      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
+      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
+      removedPurses = all;
+      return true;
+    } catch (e) {
+      slog('a deleted purse mark could not be written:', e);
+      return false;
+    }
+  }
 
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
@@ -309,7 +339,7 @@
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
