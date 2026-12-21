@@ -80,6 +80,8 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo '.gitignore') -Destination (Join-Path $fresh '.gitignore') -Force
     New-Item -ItemType Directory -Force -Path (Join-Path $fresh 'game') | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'game\gamemode.js') -Destination (Join-Path $fresh 'game\gamemode.js') -Force
+    # And the parts the artifact builds it from (#5348).
+    Copy-Item -LiteralPath (Join-Path $repo 'game\gamemode') -Destination (Join-Path $fresh 'game') -Recurse -Force
     # And its tables (#5191), which the gamemode artifact carries with it:
     # built, never committed, so laid over the checkout as the box's build
     # of its commit (below).
