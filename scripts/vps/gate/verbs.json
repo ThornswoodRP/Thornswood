@@ -1227,6 +1227,7 @@
         "scripts/dev/Build-MerchantGamemode.js",
         "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-AttackAnimations.py",
         "scripts/dev/List-CellFlags.py",
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
@@ -1269,7 +1270,7 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Cell": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl]){0,3}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
