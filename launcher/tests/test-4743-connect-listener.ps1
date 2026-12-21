@@ -29,6 +29,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')      # $OnWindows and the Windows folder (#2957)
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')   # the .NET SDK the launcher builds with (#498, #4823)
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
@@ -70,11 +71,12 @@ $last = $first + [int]$countM.Groups[1].Value - 1
 # below that range and in no block this machine keeps.
 $dynamicStart = 49152
 $kept = @()
-if ($IsWindows -or $env:OS -eq 'Windows_NT') {
-    $dyn = @(& netsh int ipv4 show dynamicport tcp 2>$null) -join "`n"
+if ($OnWindows) {
+    $netsh = Get-WindowsPath 'System32\netsh.exe'
+    $dyn = @(& $netsh int ipv4 show dynamicport tcp 2>$null) -join "`n"
     $dm = [regex]::Match($dyn, 'Start Port\s*:\s*(\d+)')
     if ($dm.Success) { $dynamicStart = [int]$dm.Groups[1].Value }
-    foreach ($line in @(& netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
+    foreach ($line in @(& $netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
         $km = [regex]::Match([string]$line, '^\s*(\d+)\s+(\d+)')
         if ($km.Success) { $kept += , @([int]$km.Groups[1].Value, [int]$km.Groups[2].Value) }
     }
