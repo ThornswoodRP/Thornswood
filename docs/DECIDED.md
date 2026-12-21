@@ -1041,6 +1041,10 @@ issue where the card did.
   package from GitHub through Velopack, game files included; no second copy
   of the launcher is made for dev (q-dev-build-no-feed, answer B). 11 Nov
   2026, [#5608](https://github.com/ThornswoodRP/Thornswood/issues/5608).
+- **The launcher stack study's WinUI 3 and Electron rows are measured on One,
+  by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
+  21 Dec 2026,
+  [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
 
 ### The site, the bot and voice
 
