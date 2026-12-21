@@ -576,6 +576,23 @@ const queued = [];
 let permit = '';
 let inFlight = null;
 let consumeUntil = 0;
+/*
+  WALKING ENDS AN EMOTE (#9502). A jump or an attack is a move of its own in
+  Skyrim's behaviour graph, so it leaves an idle by itself; walking is not,
+  so a dance, a lute or a kneel the wheel started kept playing while its
+  person walked off, and only N or the wheel's STOP ended it. emoteOn is a
+  wheel emote the graph took that nothing has ended yet: walking with the
+  movement keys, or the stick (the graph's Speed), sends the stop once, the
+  way N does. A jump, an attack, N and STOP end it without a second stop.
+*/
+let emoteOn = false;
+const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right']);
+function walkedOff(why) {
+  if (!emoteOn) { return; }
+  emoteOn = false;
+  log('moved (' + why + '), so the emote ends');
+  play(STOP);
+}
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next) {
@@ -623,6 +640,7 @@ function drain() {
       showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
+      if (inFlight.name && !inFlight.consumed) { emoteOn = true; }
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
@@ -730,6 +748,10 @@ try {
       if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
         consumeUntil = 0;
       }
+      // A jump or an attack left the idle by itself (#9502).
+      if (ctx.animationSucceeded && /^(attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        emoteOn = false;
+      }
     }
   });
 } catch (e) {
@@ -753,6 +775,12 @@ sp.on('update', guard('hold', () => {
     consumeUntil = 0;
     const pc = player();
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
+  }
+  if (emoteOn && canPlayAnimation()) {
+    // The graph's own Speed, the same "moving" the front plugin reads, so a
+    // stick or an autorun walks off too, not only the keys below.
+    const pc = player();
+    if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
   drain();
   if (bardEvent && Date.now() >= bardCheckAt) {
@@ -857,6 +885,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
 // With the wheel open the page sends __stand, so a letter typed into the
 // search is not also a stand-up. With the wheel shut this key is the way.
 function standUp() {
+  emoteOn = false;
   play(STOP);
   /*
    * The same key also takes off a stuck weapon-drawn pin, because the two
@@ -875,6 +904,13 @@ function standUp() {
    */
   // drain clears the pin and sheaths inside an update, where natives can run.
 }
+
+// The movement keys, whatever they are bound to, by the game's own control names.
+sp.on('buttonEvent', guard('walk', (e) => {
+  if (!emoteOn || !e.isDown || e.isUp || !MOVE_CONTROLS.has(String(e.userEventName || ''))) { return; }
+  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() || open) { return; }
+  walkedOff(e.userEventName);
+}));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
   if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
