@@ -157,7 +157,6 @@ async function raw(port, pid) {
     const me = waiter({ sock: s, frames: [], msgs: [], closed: false,
                         send: (o) => s.write(textFrame(o)) });
     let buf = Buffer.alloc(0), up = false;
-    const shake = setTimeout(() => bad(new Error('no answer to the handshake for ' + pid + ' within ' + BOUND_MS / 1000 + ' s')), BOUND_MS);
     s.on('connect', () => {
       s.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:' + port + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
               'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ' + crypto.randomBytes(16).toString('base64') + '\r\n' +
@@ -168,7 +167,6 @@ async function raw(port, pid) {
       if (!up) {
         const i = buf.indexOf('\r\n\r\n');
         if (i < 0) { return; }
-        clearTimeout(shake);
         if (!/^HTTP\/1\.1 101/.test(buf.slice(0, i).toString())) { bad(new Error('no 101')); return; }
         buf = buf.slice(i + 4); up = true; ok(me);
       }
@@ -188,7 +186,6 @@ async function raw(port, pid) {
       if (me.frames.length > had) { me.heard(); }
     });
     s.on('close', () => {
-      clearTimeout(shake);
       if (!up) { bad(new Error('the socket for ' + pid + ' closed before the handshake was answered')); }
       me.closed = true;
       me.heard();

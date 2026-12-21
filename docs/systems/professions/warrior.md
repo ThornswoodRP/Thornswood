@@ -16,6 +16,11 @@ A kill of something that is not a person. An animal, a draugr, a
 bandit the world placed. The killer has to be a person, and not
 themselves. A fall or a fire is not a fight.
 
+Only what the world placed counts. A creature staff made with
+/spawn counts for nothing, kept or not. Something the world placed
+counts again each time it is back, and it comes back no sooner than
+its own return time, the same as a vein or a herb.
+
 A person killing a person counts for nothing. See [Death](../death.md).
 
 A block, a hit taken and the armour you wear count for nothing either.
