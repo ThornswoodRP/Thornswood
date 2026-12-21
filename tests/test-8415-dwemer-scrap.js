@@ -85,7 +85,7 @@ const lines = B.WARRIOR_KILL.kinds.concat(B.WARRIOR_KILL.unnamed);
 const machines = {};
 lines.forEach(function (row) {
   row[2].forEach(function (race) {
-    if (/^(DLC\d)?Dwarven|Forgemaster/i.test(race)) { machines[race] = row[1]; }
+    if (/^(DLC\d)?Dwarven/i.test(race) || /^DLC\d(LD_)?Forgemaster/i.test(race)) { machines[race] = row[1]; }
   });
 });
 const spoilRaces = Object.keys(B.WARRIOR_SPOILS.byRace);
