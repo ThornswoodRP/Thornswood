@@ -37,7 +37,7 @@ function done() {
 
 // The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
 function capCloses(text) {
-  const start = text.indexOf('const CAP_CLOSES = {');
+  const start = text.indexOf('const WORLD_WINDOWS = {');
   const end = start < 0 ? -1 : text.indexOf('\n  };', start);
   return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
@@ -60,7 +60,7 @@ function game(flag) {
     globalThis: { __thornswoodLoadRefused: flag },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
-    CAP_CLOSES: capCloses(front),
+    WORLD_WINDOWS: capCloses(front),
     nameTags: function () { return null; }, clearOverhead: function () { },
     sp: { mpClientPlugin: {
       destroyClient: function () { g.net.up = false; g.net.destroyed++; },
