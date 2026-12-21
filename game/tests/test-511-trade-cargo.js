@@ -226,6 +226,10 @@ try {
   yes('L20c a successful pending raid settles on its actual road after arrival', carts.roadRaidCounts(C)['solitude>windhelm'] === 2);
   throws('L20c finishing the same raid again cannot increment it', function () { carts.finish(C, 'cart-1', pending.out, 'cr3'); }, /Nothing is waiting/);
   carts.forget(C, 30 * DAY, 7 * DAY);
+  const dockedNotice = carts.raidNotice(carts.parse(carts.save(C)), 'cart-1', BRYNJA);
+  yes('L20c a pending notice keeps its cargo record past normal expiry', !!dockedNotice && dockedNotice.docked);
+  if (dockedNotice) carts.confirmRaidNotice(C, 'cart-1', BRYNJA, dockedNotice.seq);
+  carts.forget(C, 30 * DAY, 7 * DAY);
   yes('L20c the durable total survives removal of old receipts and a restart', carts.roadRaidCounts(carts.parse(carts.save(C)))['solitude>windhelm'] === 2 && !C.holds['cart-1'].outs.length);
   throws('L20d goods on a cart wait on the cart: no drop box', function () { carts.uncollected(C, 30 * DAY, 7 * DAY); }, /wait on the cart/);
   const c20 = JSON.parse(carts.save(C)); c20.holds['cart-1'].landed = 30;

@@ -1377,6 +1377,15 @@ foreach ($scan in @(1,23,36)) {
       ws.length === 2 && ws.every(function (w) { return w.race === 'Falmer' && w.nodes.indexOf('NPC LoinCloth_F_04') >= 0 && w.nodes.indexOf('NPC LoinCloth_B_04') >= 0 && w.timeout > w.ms; }));
   const sp = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'page' && /\/spawn falmer/.test(o.x.js); });
   yes('  the fight watch comes after one Falmer is spawned beside the character', sp.length === 1 && list.indexOf(ws[1]) > sp[0].k && list.indexOf(ws[0]) < sp[0].k);
+  // 20 Dec: a wolf at the door downed the character 14 s after /tp and the
+  // run ended at the door, so no bone was read.
+  const tp = list.find(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); });
+  yes('  god mode is turned on before the trip, so a wolf at the door cannot put the character down',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf("'/tp chillwind depths'"));
+  const door = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.task === 8603; });
+  yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
+      door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
+      door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
 }
 {
   let list = [];

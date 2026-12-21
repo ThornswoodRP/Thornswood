@@ -99,7 +99,7 @@ if ($Base) {
             # A FOMOD file's answers go with it, as Vortex writes them in its
             # entry, so a file the base already has keeps them (#4603).
             mods        = @(@($b.mods) | ForEach-Object {
-                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId } }
+                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId }; plugins = @($_.plugins) }
                     if ($_.PSObject.Properties['choices'] -and $_.choices) { $e | Add-Member -NotePropertyName choices -NotePropertyValue $_.choices }
                     $e })
             pluginRules = [pscustomobject]@{ plugins = @(@($b.plugins) | Where-Object { @($_.after).Count } | ForEach-Object { [pscustomobject]@{ name = ([string]$_.name).ToLowerInvariant(); after = @(@($_.after) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } }) }

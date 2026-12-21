@@ -232,7 +232,7 @@ try {
         # A moved entry that lists its files gets the new archive's list, by
         # its installer with the answers this record gives the new file (#6908).
         $params.CollectionRecord = $Record
-        $params.Mod = [string[]]@($cs.Move | ForEach-Object { [string]$_.modId })
+        $params.Mod = [string[]]@($cs.Move | ForEach-Object { [string]$_.modId + $(if ($_.PSObject.Properties['from'] -and $_.from) { ':' + [string]$_.from } else { '' }) })
         $params.FileId = [string[]]@($cs.Move | ForEach-Object { [string]$_.fileId })
         $params.Archive = [string[]]@($cs.Move | ForEach-Object { $g = Get-NexusFileArchive $want.game ([string]$_.fileId) (Join-Path $Work 'archives'); Say ("  file $($_.fileId): $($g.Name), $($g.Size) bytes"); $g.Path })
         $drops = @($cs.Move | ForEach-Object { $m = $_; @($m.dropPatch) | Where-Object { $_ } | ForEach-Object { [string]$m.modId + ':' + $_ } })
@@ -261,6 +261,7 @@ try {
 } catch { Stop-Record $_.Exception.Message }
 if ($cs.Remove.Count) { $params.Remove = [string[]]@($cs.Remove | ForEach-Object { [string]$_ }) }
 if ($cs.RemoveFile.Count) { $params.RemoveFile = [string[]]@($cs.RemoveFile | ForEach-Object { [string]$_ }) }
+if ($cs.DropPlugin.Count) { $params.DropPlugin = [string[]]@($cs.DropPlugin | ForEach-Object { [string]$_.fileId + ':' + [string]$_.name }) }
 if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)

@@ -117,8 +117,11 @@ const SEAM_GAP = 400;
 const THING_GAP = 200;
 const PAD = 16;
 // A light plugin's own ids are 0x800 to 0xFFF. The new seams take 0x800 to
-// 0xDFF; 0xE00 to 0xFFF are the Dwemer wreckage seams' (#8415,
-// scripts/dev/Measure-DwemerWreckage.js).
+// 0xDFF; 0xE00 to 0xEFF are the Dwemer wreckage seams' (#8415,
+// scripts/dev/Measure-DwemerWreckage.js), and 0xF00 to 0xFFF hold
+// Build-LastPlugin.py's fixed records (0xFF0 to 0xFF3). The creation hall's
+// doors (game/data/chargen.json, 0xA50 to 0xA68) sit inside the seams' range:
+// #9131.
 const FIRST_ID = 0x800;
 const LAST_ID = 0xDFF;
 const LAST_PLUGIN = 'Thornswood-Last.esp';

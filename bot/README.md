@@ -404,6 +404,13 @@ board themselves, from two places, and each one becomes an issue in
   required-tag forum with no available tag gets a repair message in the log
   and no post. `bot\tests\test-5241-problem-panel-tag.py` checks creation,
   restart reuse, Discord refusals and the library's tag-ID serialization.
+- `#test-findings`' tags: the plan gives it the five area tags (Launcher,
+  Installer, Discord, Website, In-Game), open to everyone (#9530). A run of
+  Apply-Discord adds one that is missing and opens one marked for moderators
+  only, since a forum that requires a tag takes no post from a tester who
+  can pick none. Every other tag, its id and the forum's require setting
+  stay as set in Discord; `-Check` says what a run would change.
+  `bot\tests\test-9530-findings-tags.py` checks it.
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
@@ -640,6 +647,7 @@ two different servers stitched together.
 | *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl gives (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
 | *Faction*, *Faction* Officer | A faction's members and its Officers, which its Leader gives and takes |
 | Business Owner | Owns a business book in the game. Support gives it |
+| See Every Faction and Hold | Opens every hold and faction category to a staff member who turned it on with the button in `#staff-updates` (`bot_see_all.py`), and closes them again when they turn it off |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
 | Updates Pings, Announcements Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
@@ -648,7 +656,8 @@ The council is Owner, Co-Owner and the six leads. It talks and posts in
 every read only channel and sees every staff space. "Everybody on staff" in
 the plan is the council and every rank under a lead: they see the Staff
 category, and each rank sees its own space. Every hold's channels open to the
-council, Dev, Gamemaster, Trial Gamemaster, Loremaster and Moderator as well
+council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator and anybody on
+staff who turned on See Every Faction and Hold (#7535) as well
 as the hold's own roles, and every faction's to the council, Gamemaster,
 Trial Gamemaster and Loremaster.
 

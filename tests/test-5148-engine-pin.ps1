@@ -201,11 +201,23 @@ Yes 'pinned: main pins the fork''s head' ((Step $w $H).Step -eq 'pinned')
 
 $w = New-World
 $w.prs = @([pscustomobject]@{ number = 41; html_url = 'u'; head = [pscustomobject]@{ ref = 'claude/pin-by-hand' } })
-$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp' })
+$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp'; sha = $H })
+$w.compare["$P...$H"] = 'ahead'
 $s = Step $w
 Yes 'aside: another open pull request moves engine/skymp, and it is named' ($s.Step -eq 'aside' -and $s.Pr -eq 41)
 $w.files[41] = @([pscustomobject]@{ filename = 'README.md' })
 Yes '  a pull request that does not move it is no reason to wait' ((Step $w).Step -ne 'aside')
+# 20 Dec 2026: draft #9355 pinned the commit main pinned since, and its files
+# list still named engine/skymp, so every look stood aside for it.
+$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp'; sha = $P })
+Yes '  a pull request that pins the commit main pins already is no reason to wait (#9355)' ((Step $w).Step -ne 'aside')
+$Old = '3333333333333333333333333333333333333333'
+$w.files[41] = @([pscustomobject]@{ filename = 'engine/skymp'; sha = $Old })
+$w.compare["$P...$Old"] = 'behind'
+Yes '  nor one that pins a commit behind main''s pin' ((Step $w).Step -ne 'aside')
+$w.compare["$P...$Old"] = 'diverged'
+$s = Step $w
+Yes '  one that pins a commit off main''s line goes first' ($s.Step -eq 'aside' -and $s.Pr -eq 41)
 
 $w = New-World
 $w.branchPin = $H

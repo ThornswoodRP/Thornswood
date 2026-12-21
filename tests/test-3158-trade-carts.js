@@ -103,7 +103,8 @@ try {
   carts.depart(cs, 'cart-1', 'whiterun', 40 * MIN, 70 * MIN, A);
   const gone = carts.release(cs, { actor: function (n) { return n === A.actor; }, profile: function () { return false; } });
   yes('M10 a driver deleted comes off the journey, and the cart stays on the road with every piece',
-      gone.drivers === 1 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7);
+      gone.drivers === 2 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7 &&
+      !cs.holds['cart-1'].outs[0].raidNoticeTo);
   throws('M11 a cart with no driver named is not brought in by anybody', function () { carts.pullIn(cs, 'cart-1', 80 * MIN, A); }, /Only its driver/);
   yes('M12 staff bring it in at any time', carts.pullIn(cs, 'cart-1', 41 * MIN, null) === 'whiterun');
   throws('M13 a ship is never pulled in', function () { ships.pullIn(ss, 'ship-1', 0, null); }, /docks on its own/);
@@ -241,6 +242,7 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
+      sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
       mp: {
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
@@ -371,7 +373,10 @@ try {
   yes('W14 nobody raids a person who drives no cart', /not driving a cart/.test(w.say(ACT.a, '/cart raid ' + ACT.b.toString(16))));
   const wOff = start(server('driver-away', fs.readFileSync(path.join(d1, 'private', 'trade-carts.json'), 'utf8')), { online: [ACT.b] });
   wOff.at(ACT.b, [5300, 0, 0]);
-  yes('W15 a driver not in the world is not raided', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  yes('W15 a cart whose driver left the world is not raided from afar', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  wOff.at(ACT.b, [200, 0, 0]);
+  wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('W15a but is raided where its driver left it (#4677)', !!wOff.view(ACT.b) && wOff.view(ACT.b).open === true && wOff.view(ACT.b).mode === 'raid');
 
   // In at the far stop.
   w.at(ACT.a, [50010, 0, 0]);

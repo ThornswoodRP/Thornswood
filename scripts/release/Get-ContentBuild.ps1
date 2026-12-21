@@ -40,7 +40,9 @@
   or OTHER KEY when the checkout changed one (a source, a builder, a script
   a builder loads), and writes same=yes|no, commit= (the commit the build
   was made of) and key= to -Output. Run-Gate.ps1's pick reads them (its
-  -Content says why). -Keep keeps the two files it took, which the pick
+  -Content says why). Over OTHER KEY, scripts/release/Rebuild-RunnerTables.ps1
+  then builds the tables that need no game from the checkout's own sources
+  (#9629), as the gate's shares do after they lay the build. -Keep keeps the two files it took, which the pick
   hands to the gate's shares, so every share of one run lays the build its
   pick measured, even when a merge release keeps a newer one meanwhile, and
   no share holds a token. -BuildKey holds the build to that key, as the

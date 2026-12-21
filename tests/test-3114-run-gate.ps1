@@ -415,6 +415,15 @@ exit 0
     $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
     Yes ('with the newest build of other inputs, the pick leaves out the content checks that read a changed input (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and ($all -join ' ') -eq 'test-a.js' -and -not $p.whole -and
         $r.Text -match 'test-b\.js: reads b\.txt, and reads d\.txt' -and $r.Text -match 'test-c\.js: the map cannot clear it .*names b\.txt' -and $r.Text -match '2 content checks do not run here')
+    $ran = @(); $said = 0; $ok = $true
+    foreach ($k in 1, 2) {
+        $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', [string]$k, '-Of', '2')
+        $ok = $ok -and $r.Code -eq 0
+        if ($r.Asked -and $r.Asked.Only) { $ran += @(([string]$r.Asked.Only).Split(' ') | Where-Object { $_ }) }
+        if ($r.Text -match '(\d+) content checks of this share do not run here') { $said += [int]$Matches[1] }
+    }
+    Yes '  and a checkout of the whole history keeps it whole (it already holds the build''s commit)' ((([string](& git -C $sr rev-parse --is-shallow-repository)).Trim()) -eq 'false')
+    Yes ('  shares with no plan, as a pull request''s trial trace runs them, leave the same ones out (' + ($ran -join ' ') + ')') ($ok -and ($ran -join ' ') -eq 'test-a.js' -and $said -eq 2)
     $env:CONTENT_SAME = 'yes'
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }

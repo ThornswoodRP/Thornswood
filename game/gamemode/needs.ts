@@ -50,13 +50,18 @@
   }
 
   var NEEDS_PROPERTY = 'thornswoodNeeds';
+  /*
+    Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
+    drink of clean water did nothing because the meters were paused there
+    since #7954). Dev keeps them paused by default; either server's
+    thornswoodPauseSurvival setting overrides the default.
+  */
   var SURVIVAL_PAUSED = false;
   try {
     var settings = mp.getServerSettings() || {};
     SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
       ? settings.thornswoodPauseSurvival
-      : (settings.thornswoodServer === 'main' && settings.port === 7777) ||
-        (settings.thornswoodServer === 'dev' && settings.port === 7787);
+      : (settings.thornswoodServer === 'dev' && settings.port === 7787);
   } catch (e) {
     nlog('could not read survival settings:', e);
   }

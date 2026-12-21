@@ -1,0 +1,162 @@
+<#
+  test-9629-runner-tables.ps1
+
+      pwsh -NoProfile -File .\tests\test-9629-runner-tables.ps1
+
+  Issue #9629: a pull request that changes a source of the content chain is
+  tested over the newest content build, which is of main's inputs. The steps
+  of the chain that read nothing of the game are built on the runner from
+  the pull request's own files instead (Rebuild-RunnerTables.ps1), so its
+  new code is not held to main's tables. It checks:
+    1. on this checkout's chain, Get-ThornswoodRunnerSteps names only steps
+       with no Data folder and no load order, Build-MerchantTables.js among
+       them (PR 8914's commission rows), in the chain's order, and leaves out
+       each such step whose files a step of the game reads;
+    2. on a chain of its own, a step is left out when a game step reads one
+       of its files, or the folder it writes into, and kept when none does;
+    3. on a repository of its own, with a build of other inputs laid, the
+       script runs each kept step, never a left-out one, writes the table
+       from this checkout's source, says which files changed, and records
+       them in temp/content-laid.json under "rebuilt"; run again, it says
+       they are the same as the build's;
+    4. with a build of this checkout's own inputs laid, it rebuilds nothing
+       and says SAME KEY;
+    5. a step that fails stops it with the step's words and exit 1, and with
+       no build laid it stops and says how to lay one.
+
+  Writes only under its own folder in TEMP, which it removes. Exit 1 when
+  any check fails.
+#>
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+$script = Join-Path $root 'scripts/release/Rebuild-RunnerTables.ps1'
+$pass = 0; $fail = 0
+function Check([string]$What, [bool]$Ok) {
+    if ($Ok) { $script:pass++; Write-Host "PASS  $What" } else { $script:fail++; Write-Host "FAIL  $What" }
+}
+function TGit([string]$Dir, [string[]]$Words) {
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $o = @(& git -C $Dir -c user.name=t -c user.email=t@t -c commit.gpgsign=false @Words 2>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($c -ne 0) { throw ('git ' + ($Words -join ' ') + ' in ' + $Dir + ' ended ' + $c + ': ' + (($o | Where-Object { $_ }) -join ' / ')) }
+    return , $o
+}
+function Run([string]$Repo) {
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $o = @(& pwsh -NoProfile -File $script -Repo $Repo 2>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    return [pscustomobject]@{ Code = $c; Out = $o; Text = ($o -join "`n") }
+}
+function Put([string]$Path, [string]$Text) {
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path)
+    [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
+}
+
+. (Join-Path $root 'scripts/mods/ContentPaths.ps1')
+
+# 1. This checkout's chain.
+$chain = [IO.File]::ReadAllText((Join-Path $root 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
+$kept = Get-ThornswoodRunnerSteps $chain
+$tools = @($kept | ForEach-Object { [string]$_['tool'] })
+Check "the real chain has runner steps ($($tools -join ', '))" ($kept.Count -gt 0)
+Check 'none of them takes a Data folder or a load order' (-not @($kept | Where-Object { $_['data'] -or $_['plugins'] }).Count)
+Check 'Build-MerchantTables.js is one of them (the commission rows PR 8914 changed)' ($tools -contains 'scripts/dev/Build-MerchantTables.js')
+$all = @(@($chain['steps']) | ForEach-Object { [string]$_['tool'] })
+$at = @($tools | ForEach-Object { [array]::IndexOf($all, $_) })
+Check "they come in the chain's order" ((($at | Sort-Object) -join ',') -ceq ($at -join ','))
+$box = @(@($chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })
+$boxReads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+$meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+$left = @(@($chain['steps']) | Where-Object { -not ($_['data'] -or $_['plugins']) -and $tools -notcontains [string]$_['tool'] })
+$why = @($left | Where-Object { $s = $_; -not @(@($s['writes']) | Where-Object { $w = [string]$_; @($boxReads | Where-Object { & $meets $w $_ }).Count }).Count })
+Check "each runner step left out has a file a game step reads ($(@($left | ForEach-Object { [string]$_['tool'] }) -join ', '))" (-not $why.Count)
+$kWrites = @($kept | ForEach-Object { @($_['writes']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+Check 'no game step reads a file a kept step writes' (-not @($kWrites | Where-Object { $w = $_; @($boxReads | Where-Object { & $meets $w $_ }).Count }).Count)
+
+# 2. A chain of its own.
+$fx = @{ steps = @(
+        @{ tool = 'scripts/mods/Free.js'; writes = @('game/tables/free.json') },
+        @{ tool = 'scripts/mods/ReadFile.js'; writes = @('game/tables/read.json') },
+        @{ tool = 'scripts/mods/ReadFolder.js'; writes = @('game/folder/x.json') },
+        @{ tool = 'scripts/mods/Game.py'; data = $true; reads = @('game/tables/read.json'); uses = @('game/folder') },
+        @{ tool = 'scripts/mods/Order.py'; plugins = $true; writes = @('game/o.json') },
+        @{ tool = 'scripts/mods/Late.js'; reads = @('game/o.json'); writes = @('game/tables/late.json') }
+    ) }
+$got = @((Get-ThornswoodRunnerSteps $fx) | ForEach-Object { [string]$_['tool'] })
+Check "a fixture chain keeps the free step and the one reading a game step's table, in order ($($got -join ', '))" (($got -join '|') -ceq 'scripts/mods/Free.js|scripts/mods/Late.js')
+
+# 3 to 5. A repository of its own.
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('test-9629-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
+try {
+    $repo = Join-Path $tmp 'repo'
+    $null = New-Item -ItemType Directory -Force -Path $repo
+    $null = TGit $repo @('init', '-q')
+    $steps = @(
+        [ordered]@{ tool = 'scripts/mods/Rows.js'; reads = @('game/rows-source.json'); writes = @('game/tables/ROWS.json') },
+        [ordered]@{ tool = 'scripts/mods/Fed.js'; reads = @('game/rows-source.json'); writes = @('game/tables/FED.json') },
+        [ordered]@{ tool = 'scripts/mods/Game.py'; data = $true; reads = @('game/tables/FED.json'); writes = @('game/tables/GAME.json') }
+    )
+    Put (Join-Path $repo 'scripts/mods/content-tables.json') ((@{ steps = $steps } | ConvertTo-Json -Depth 5) + "`n")
+    Put (Join-Path $repo 'scripts/mods/Rows.js') @'
+const fs = require('fs');
+if (process.env.TEST_9629_FAIL) {
+  console.error('Rows.js: the source has no rows');
+  process.exitCode = 3;
+} else {
+  const src = JSON.parse(fs.readFileSync('game/rows-source.json', 'utf8'));
+  fs.mkdirSync('game/tables', { recursive: true });
+  fs.writeFileSync('game/tables/ROWS.json', JSON.stringify(src.rows) + '\n');
+}
+'@
+    Put (Join-Path $repo 'scripts/mods/Fed.js') "require('fs').writeFileSync('ran-fed', 'yes');`n"
+    Put (Join-Path $repo 'scripts/mods/Game.py') "raise SystemExit('the game step ran')`n"
+    Put (Join-Path $repo 'game/rows-source.json') '{"rows":["new"]}'
+    Put (Join-Path $repo '.gitignore') "temp/`ngame/tables/`nran-fed`n"
+    $null = TGit $repo @('add', '-A')
+    $null = TGit $repo @('commit', '-q', '-m', 'fixture')
+    $sha = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    $rows = Join-Path $repo 'game/tables/ROWS.json'
+    $laidAt = Join-Path $repo 'temp/content-laid.json'
+    function Lay([string]$Key) {
+        Put $rows "[`"old`"]`n"
+        Put $laidAt (([ordered]@{ server = 'dev'; key = $Key; commit = $sha; from = 'test'; files = [ordered]@{ 'game/tables/ROWS.json' = 'x' } } | ConvertTo-Json -Depth 5) + "`n")
+    }
+
+    Lay ('a' * 64)
+    $r = Run $repo
+    Check "over a build of other inputs it ends 0 (it ended $($r.Code))" ($r.Code -eq 0)
+    Check 'it says OTHER KEY' ($r.Text -match 'OTHER KEY')
+    Check "the table is built from this checkout's source" ((Test-Path -LiteralPath $rows) -and ([IO.File]::ReadAllText($rows).Trim() -ceq '["new"]'))
+    Check "it says the table is now this checkout's" ($r.Text -match "REBUILT scripts/mods/Rows\.js: game/tables/ROWS\.json now this checkout's")
+    Check 'the step whose table a game step reads does not run' (-not (Test-Path -LiteralPath (Join-Path $repo 'ran-fed')))
+    Check 'the game step does not run' ($r.Text -notmatch 'the game step ran')
+    $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
+    Check 'temp/content-laid.json records what was rebuilt' ($rec['rebuilt'] -is [Collections.IDictionary] -and (@($rec['rebuilt']['scripts/mods/Rows.js']) -join ',') -ceq 'game/tables/ROWS.json' -and $rec['rebuilt'].Count -eq 1)
+    Check 'and keeps what was laid' ($rec['key'] -ceq ('a' * 64) -and $rec['files'].Contains('game/tables/ROWS.json'))
+    $r = Run $repo
+    Check "run again, it says the table is the same as the build's" ($r.Code -eq 0 -and $r.Text -match "REBUILT scripts/mods/Rows\.js: the same as the build's")
+
+    $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+    Lay ((Get-ThornswoodContentKey -Repo $repo -Commit 'HEAD' -Server 'dev' -Paths $paths).Key)
+    $r = Run $repo
+    Check "over a build of this checkout's inputs it ends 0 and says SAME KEY" ($r.Code -eq 0 -and $r.Text -match 'SAME KEY')
+    Check 'and rebuilds nothing' ([IO.File]::ReadAllText($rows).Trim() -ceq '["old"]' -and $r.Text -cnotmatch 'REBUILT ')
+
+    Lay ('b' * 64)
+    $env:TEST_9629_FAIL = '1'
+    try { $r = Run $repo } finally { Remove-Item Env:TEST_9629_FAIL }
+    Check "a step that fails ends it 1 (it ended $($r.Code))" ($r.Code -eq 1)
+    Check "with the step's own words and a STOP naming it" ($r.Text -match 'the source has no rows' -and $r.Text -match 'STOP\. scripts/mods/Rows\.js ended 3')
+    Check 'and records nothing as rebuilt' (-not ([IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable).Contains('rebuilt'))
+
+    Remove-Item -LiteralPath $laidAt
+    $r = Run $repo
+    Check 'with no build laid it ends 1 and says how to lay one' ($r.Code -eq 1 -and $r.Text -match 'STOP\. no content build is laid' -and $r.Text -match 'Get-ContentBuild\.ps1 -Newest')
+} catch {
+    Check ('the fixture runs: ' + $_.Exception.Message) $false
+} finally {
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+}
+
+Write-Host ''
+Write-Host "$pass passed, $fail failed"
+if ($fail) { exit 1 }
+exit 0

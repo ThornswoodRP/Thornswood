@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -89,10 +88,9 @@ namespace Thornswood
         readonly uint ssrc;
         readonly uint tsBase;
         readonly string session;
-        readonly BlockingCollection<byte[]> dtlsIn = new BlockingCollection<byte[]>(64);
+        readonly DatagramQueue dtlsIn = new DatagramQueue(64);
         readonly object sendLock = new object();
         readonly object recvLock = new object();
-        readonly object dtlsGate = new object();
         volatile SrtpSessionContext srtp;
         volatile bool closed;
         volatile bool dtlsInputClosed;
@@ -299,6 +297,58 @@ namespace Thornswood
             }
         }
 
+        /// <summary>
+        /// DTLS records from the other side, waiting for the reader. A read
+        /// that finds none blocks at once for the time BouncyCastle gave it.
+        /// BlockingCollection did not: its take spins and yields the
+        /// processor about 140 times before its timed wait starts, and on a
+        /// busy machine those yields alone held a 1 second read for 1 to 6
+        /// seconds (#9597).
+        /// </summary>
+        internal sealed class DatagramQueue
+        {
+            readonly Queue<byte[]> items = new Queue<byte[]>();
+            readonly int room;
+            bool ended;
+            public DatagramQueue(int room) { this.room = room; }
+            public bool Ended { get { lock (items) return ended; } }
+            /// <summary>Drops the record when the queue is full or ended.</summary>
+            public void Add(byte[] d)
+            {
+                lock (items)
+                {
+                    if (ended || items.Count >= room) return;
+                    items.Enqueue(d);
+                    Monitor.Pulse(items);
+                }
+            }
+            /// <summary>No more records; a waiting read ends now.</summary>
+            public void End()
+            {
+                lock (items) { ended = true; Monitor.PulseAll(items); }
+            }
+            /// <summary>
+            /// The next record, waiting up to waitMillis for one (0 waits for
+            /// none, -1 for as long as it takes). Records already here are
+            /// still taken after End, as BlockingCollection did.
+            /// </summary>
+            public bool TryTake(out byte[] d, int waitMillis)
+            {
+                long until = Environment.TickCount64 + waitMillis;
+                lock (items)
+                {
+                    while (items.Count == 0)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (ended || (waitMillis >= 0 && left <= 0)) { d = null; return false; }
+                        Monitor.Wait(items, waitMillis < 0 ? System.Threading.Timeout.Infinite : (int)left);
+                    }
+                    d = items.Dequeue();
+                    return true;
+                }
+            }
+        }
+
         /// <summary>DTLS records in and out over the ICE path.</summary>
         sealed class Datagrams : DatagramTransport
         {
@@ -374,7 +424,7 @@ namespace Thornswood
                 // A full queue drops the record, as a full socket buffer
                 // would; DTLS sends its flights again. A closed one is a
                 // connection that has gone.
-                lock (dtlsGate) { if (!dtlsIn.IsAddingCompleted) dtlsIn.TryAdd(d); }
+                dtlsIn.Add(d);
                 return;
             }
             if (b0 < 128 || b0 > 191) return;
@@ -471,11 +521,8 @@ namespace Thornswood
             // With no established transport, this still interrupts the initial
             // handshake immediately, as before.
             try { if (dtls != null) dtls.Close(); } catch (Exception ex) { Swallow.Note("VoicePeer.Dispose, dtls", ex); }
-            lock (dtlsGate)
-            {
-                dtlsInputClosed = true;
-                dtlsIn.CompleteAdding();
-            }
+            dtlsInputClosed = true;
+            dtlsIn.End();
             ice.Dispose();
             lock (recvLock) decoder.Dispose();
         }

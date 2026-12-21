@@ -27,7 +27,8 @@
        3: they are in his pack, and she is told somebody takes them, and not
        who. Stepped away, he takes nothing more. She cannot raid her own
        cart, and nobody raids somebody who drives none. With her out of the
-       world, her cart is not raided.
+       world, the cart stays where she left it and Hrod there can open it
+       with Raid cart (#4677).
     D  A restart while it is on the road: the cart is on the road, with her
        driving, and the 7 left on it.
     E  At Riften's crate before the road's 30 minutes: the cart is on its
@@ -160,8 +161,8 @@ yes('C4 and nobody raids somebody who drives none (' + last(BRYNJA) + ')', /not 
 w.moveTo(HROD, TAMRIEL, [90300, -50000, 0]);
 w.leave(BRYNJA);
 v = cart(HROD, 'raid ' + hex(BRYNJA));
-yes('C5 with her out of the world, standing where she was, her cart is not raided (' + (v.note || last(HROD)) + ')',
-    /Get closer/.test(v.note || last(HROD)) && onCart() === 7);
+yes('C5 with her out of the world, standing where she was, Hrod opens her cart with Raid cart, nothing taken yet (' + (v.note || last(HROD)) + ')',
+    v.open === true && v.mode === 'raid' && v.cart === 'cart-1' && onCart() === 7);
 w.arrive(BRYNJA);
 w.run(30000);
 

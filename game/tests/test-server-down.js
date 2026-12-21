@@ -18,9 +18,9 @@
 // say() in onStrike into a note() would have looked right, passed a parse, and
 // still put nothing on anybody's screen.
 //
-// A probe that never answers is the other way the outage is noticed: once it
-// is past PROBE_DEADLINE_MS, checkServer counts it from the update tick. S7
-// holds that path to the same message and countdown.
+// A probe the server never answers comes back the same way: the engine's
+// HttpClient answers status 0 once the probe's timeout (PROBE_DEADLINE_MS)
+// has passed (#9096). S7 holds that path to the same message and countdown.
 //
 // So this runs the real code, lifted out of thornswood-front.js, against a
 // SkyrimPlatform that refuses game calls outside update exactly the way the
@@ -102,6 +102,8 @@ function harness(opts) {
   const tagsRemoved = [];
   const world = { __thornswoodInWorld: true };
   let pending = null;
+  let pendingTimeout = 0;
+  let pendingSince = 0;
 
   function refuse(name) {
     refused.push(name);
@@ -129,7 +131,13 @@ function harness(opts) {
     storage: { idTextNickname: { 42: 19 } },
     destroyText: function (id) { tagsRemoved.push(id); }
   };
-  const probe = { get: function (p, o, cb) { pending = cb; } };
+  const probe = {
+    get: function (p, o, cb) {
+      pending = cb;
+      pendingTimeout = (o && o.timeout) || 0;
+      pendingSince = clock.t;
+    }
+  };
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
@@ -153,7 +161,8 @@ function harness(opts) {
     grace: api.grace, deadline: api.deadline,
     /* How the server answers the next probe. Up until a scenario says not. */
     answer: function () { return { status: 200, body: '{"online":3}' }; },
-    /* True: every probe is lost and its callback never comes. */
+    /* True: the server takes every probe and never answers. The engine
+       answers status 0 once the probe's timeout has passed, on tick. */
     silent: false,
     /* How many probes went out, answered or not. */
     asked: 0,
@@ -173,13 +182,17 @@ function harness(opts) {
         ctx.where = 'update';
         api.frame(clock.t);
         if (pending) {
+          if (h.silent &&
+              !(pendingTimeout > 0 && clock.t - pendingSince >= pendingTimeout)) {
+            continue;
+          }
           const cb = pending;
           pending = null;
           h.asked++;
-          if (h.silent) { continue; }
+          const res = h.silent ? { status: 0, body: '', error: 'Read' } : h.answer();
           const wasLeaving = h.left();
           ctx.where = 'tick';
-          try { cb(h.answer()); } finally { ctx.where = 'update'; }
+          try { cb(res); } finally { ctx.where = 'update'; }
           if (!wasLeaving && h.left() && h.stall) { clock.t += h.stall; }
         }
       }
@@ -339,8 +352,8 @@ if (ready) {
         h.screen.length === 5);
   }
 
-  // S7: a server that takes the connection and never answers. No callback
-  //     comes, so every strike is a deadline counted in the update tick, and
+  // S7: a server that takes the connection and never answers. Each probe
+  //     comes back from the engine as status 0 when its timeout passes, and
   //     the person still gets the same line and the same countdown.
   {
     const h = harness();
@@ -352,16 +365,16 @@ if (ready) {
     const lost = h.asked - before;
     yes('S7 a server that never answers is left', h.left());
     yes('S7 after twelve lost asks, and not one more', lost === h.strikesToLeave);
-    yes('S7 each one counted by its deadline',
+    yes('S7 each one counted when its timeout passed',
         h.logs.filter(function (l) {
-          return l.indexOf('has not answered in') !== -1;
+          return l.indexOf('did not answer: Read') !== -1;
         }).length === h.strikesToLeave);
     yes('S7 and it went back to the main menu exactly once',
         h.quits.length === 1);
-    yes('S7 within twelve deadlines of the silence, plus the five seconds',
+    yes('S7 within twelve timeouts of the silence, plus the five seconds',
         h.quits.length === 1 &&
         h.quits[0] - quiet <= h.every +
-          h.strikesToLeave * (h.deadline + 16) + 5100);
+          h.strikesToLeave * (h.deadline + 32) + 5100);
     const counts = h.screen.map(function (s) {
       const m = s.text.match(/in (\d+)$/);
       return m ? Number(m[1]) : -1;

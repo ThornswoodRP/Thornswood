@@ -1,6 +1,6 @@
 // test-8932-world-off-screen.js
 //
-//     node tests/test-8932-world-off-screen.js
+//     node game/tests/test-8932-world-off-screen.js
 //
 // WHY THIS EXISTS. Issue #8932. On 13 Dec a trade window ("Trading with
 // ...") was still open over "Who are you today?", the character choice,
@@ -28,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const repo = path.join(__dirname, '..');
+const repo = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 function yes(what, ok) {
   if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }

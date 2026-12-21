@@ -46,8 +46,12 @@ function liftFn(name) {
   yes('onActivate refuses no locked door itself: the server does, for everybody',
       src.indexOf('const shutTo = prop.buildingOf(doorDesc);') < 0 && !/prop\.mayPassCell\(/.test(src) &&
       /A LOCKED DOOR IS THE SERVER'S TO REFUSE \(#9062\)/.test(src));
+  // What the storage block still refuses is a held building's chest, which
+  // is its holder's locked or not (#9507), never claimed storage for its lock.
+  const opened = liftFn('storageOpened') || '';
   yes('nor claimed storage: its lock is the server\'s too',
-      !/only they open it/.test(src) && !/storageNo/.test(src));
+      !/only they open it/.test(src) && /return heldBuildingStorage\(actorId, refrId\);/.test(opened) &&
+      (opened.match(/return '[^']+'/g) || []).length === 0);
   yes('the gamemode never tells the server to leave a lock to it', !/lockHeldByGamemode/.test(src));
   yes('a lock is read and turned through the server\'s isLocked',
       /mp\.get\(id, 'isLocked'\) === true/.test(src) && /mp\.set\(id, 'isLocked', !!on\)/.test(src));

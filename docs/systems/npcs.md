@@ -91,6 +91,26 @@ Carriage and ferry drivers stay at stops outside city walls. They are
 the workers of the hold the stop sits in. The fare is that hold's. See
 [Carriages and ferries](carriages.md).
 
+## Work hours
+
+The kept NPCs keep hours of their own on the server's clock (#4641). It
+is the same hour everybody's sky shows: the game hour is the real hour in
+UTC, so a server day is a real day. A guild trader keeps its post from
+8 AM to 8 PM. In those hours it stays at its stall, within a few paces of
+the spot it trades from, and when the hours start somewhere else in its
+range it walks back there. From 8 PM to 8 AM nothing holds it there: it
+wanders its range as every other NPC does at any hour. Trading itself does not keep
+the hours: a trader buys and sells whenever you reach it. A trader whose
+stall the navigation cannot reach from where it stands goes on walking its
+range, and the server log names it once.
+
+That is the first piece of work the server gives them. The engine moves a
+server's NPC by its position, facing and pace only. It cannot yet show one
+sitting, sleeping, eating or working a forge, nor take one through a door
+into another place, so a day with those in it waits on the engine. No AI
+package of the game runs for a kept NPC, except the one that seats a coach
+driver.
+
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).
 
@@ -129,6 +149,8 @@ a stronger character does not silently raise it. The location list names
 the tier, enemy families, population cap and return interval. A chest in
 that place pays from the same tier. A camp enemy carries a little on the
 body. Any other dead body rarely carries anything good. See [Dungeon loot](dungeon-loot.md).
+The actor Skyrim marks as a place's boss is counted first, so the
+population cap never cuts it: from tier 2 up the end chest waits for it.
 Some places have more enemies and stronger ones. Ordinary routes and
 beginner places remain usable; higher tiers are a choice, not the whole map.
 

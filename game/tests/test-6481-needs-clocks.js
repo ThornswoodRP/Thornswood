@@ -48,11 +48,12 @@ function clock(r, temp) {
     return needs;
   };
 }
-test('the Main and Dev instance identities pause by default, with an explicit override', () => {
-  for (const [thornswoodServer, port] of [['main', 7777], ['dev', 7787]]) {
+test('Main counts hunger, thirst and rest by default; Dev pauses them; the setting overrides either (#9532)', () => {
+  for (const [thornswoodServer, port, paused] of [['main', 7777, false], ['dev', 7787, true]]) {
     const server = { thornswoodServer, port };
-    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, true);
+    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, paused);
     assert.equal(rig(false, server).api.view(ACTOR).survivalPaused, false);
+    assert.equal(rig(true, server).api.view(ACTOR).survivalPaused, true);
     assert.equal(rig(null, { ...server, port: 17777 }).api.view(ACTOR).survivalPaused, false);
   }
 });

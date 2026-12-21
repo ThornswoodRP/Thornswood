@@ -111,6 +111,25 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# The task's own places, set before any command is looked up (#4309). It runs
+# as LOCAL SERVICE (#2612), and every LOCAL SERVICE task on the box, the game
+# servers, voice and Caddy among them, shares that account's one profile.
+# PowerShell looks for a module in that profile's Documents\PowerShell\Modules
+# before its own folders, and keeps temporary files in its AppData\Local\Temp.
+# So any of those tasks could put a module there for this one to load, or
+# open what it stages. Modules come only from PowerShell's own folder and the
+# machine's, which only administrators may write, and temp is a folder in
+# $Out, which only this task, SYSTEM and Administrators may open.
+$env:PSModulePath = (@(
+    [IO.Path]::Combine($PSHOME, 'Modules'),
+    [IO.Path]::Combine($env:ProgramFiles, 'PowerShell', 'Modules'),
+    [IO.Path]::Combine($env:SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules')
+  ) -join [IO.Path]::PathSeparator)
+$ownTemp = [IO.Path]::GetFullPath([IO.Path]::Combine($Out, 'temp'))
+$env:TEMP = $ownTemp
+$env:TMP = $ownTemp
+
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $log   = Join-Path $Out 'backup.log'
 
@@ -130,6 +149,9 @@ if (-not $Plain) {
 }
 
 if (-not (Test-Path $Out)) { [void](New-Item -ItemType Directory -Path $Out -Force) }
+# The temp folder set above, made once the passphrase has read, so a run
+# that stops on it leaves no folder behind.
+[void][IO.Directory]::CreateDirectory($ownTemp)
 Note "---- nightly backup $stamp ----"
 
 # The server folders' turn, which the server installs and deploys take too
@@ -188,10 +210,10 @@ function Enter-ThornswoodServerFolderTurn([string]$Folder, [string]$Who, [int]$W
 # ---- end ServerFolderTurn.ps1 ----
 
 # ---------------------------------------------------------------- gather ----
-$ownedStage = Join-Path $env:TEMP ("thornswood-backup-" + $stamp + "-" + [Guid]::NewGuid().ToString("N"))
+$ownedStage = Join-Path $ownTemp ("thornswood-backup-" + $stamp + "-" + [Guid]::NewGuid().ToString("N"))
 $ownedStage = [IO.Path]::GetFullPath($ownedStage)
-$stageRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd("\") + "\"
-if (-not $ownedStage.StartsWith($stageRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "Backup stage is outside TEMP." }
+$stageRoot = $ownTemp.TrimEnd("\") + "\"
+if (-not $ownedStage.StartsWith($stageRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "Backup stage is outside the backup's own temp folder." }
 $stage = Join-Path $ownedStage 'payload'
 $zip = Join-Path $ownedStage 'archive.zip'
 $archive = Join-Path $Out ("thornswood-$stamp.zip")
@@ -215,17 +237,17 @@ $denied = 0
 $notTaken = 0
 
 try {
-  [void](New-Item -ItemType Directory -Path $ownedStage)
-  $stageOwned = $true
-  # The temporary copies include credentials. Restrict access before copying
-  # any data; descendants inherit this ACL even when TEMP is shared.
+  # The temporary copies include credentials, so the stage is made with its
+  # rules already on it, taking nothing from the folder above (#4309). Made
+  # first and locked after, it was open for that moment to whoever the temp
+  # folder lets in. Everything under it takes these rules.
   $acl = [Security.AccessControl.DirectorySecurity]::new()
   $acl.SetAccessRuleProtection($true, $false)
   $me = [Security.Principal.WindowsIdentity]::GetCurrent()
   $currentSid = $me.User
-  # As LOCAL SERVICE (#2612) TEMP is shared with every other LOCAL SERVICE
-  # task, the game servers, voice and Caddy among them, so the stage goes to
-  # the task's own SID instead, never to LOCAL SERVICE as a whole.
+  # As LOCAL SERVICE (#2612) the account is shared with every other LOCAL
+  # SERVICE task, the game servers, voice and Caddy among them, so the stage
+  # goes to the task's own SID instead, never to LOCAL SERVICE as a whole.
   if ($currentSid.Value -eq 'S-1-5-19') {
     $taskSid = @($me.Groups | Where-Object { $_.Value -like 'S-1-5-87-*' }) | Select-Object -First 1
     if (-not $taskSid) { throw 'Running as LOCAL SERVICE without a SID of its own, so the stage would be open to every LOCAL SERVICE task. Run Install-Backup.ps1 again.' }
@@ -235,7 +257,9 @@ try {
     $rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')
     [void]$acl.AddAccessRule($rule)
   }
-  Set-Acl -LiteralPath $ownedStage -AclObject $acl
+  if ([IO.Directory]::Exists($ownedStage)) { throw "Backup stage $ownedStage is already there." }
+  [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($ownedStage), $acl)
+  $stageOwned = $true
   [void](New-Item -ItemType Directory -Path $stage)
 function Grab($from, $to, [switch]$Complete) {
   # A place inside a folder the task may not list makes Test-Path throw

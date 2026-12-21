@@ -34,6 +34,8 @@ import urllib.request
 #   staff-notices.json      which staff notice became which message
 #   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed
+#   see-all-panel.json      which message is the See every faction and hold
+#                           button in #staff-updates (#7535)
 #   forum-posts.json        which #suggestions or #test-findings post is
 #                           which issue, and what each was told (#8125)
 #   post-files\             a copy of each file on those posts, a folder an

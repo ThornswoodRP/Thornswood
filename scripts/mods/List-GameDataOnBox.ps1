@@ -14,6 +14,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ScriptCalls -Scripts defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelTriggers'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -73,6 +74,13 @@
   script names, comma separated, and ScriptCalls is the only lister that
   takes it.
 
+  ModelTriggers (#8991) is List-ModelTriggers.py: every activator of the
+  load order whose model carries a trigger volume (a phantom or a body on a
+  layer a person sets off), and where that volume is in the model. A
+  pressure plate's or a tripwire's trigger is in its model, not an XPRM, and
+  the engine makes it from there; this lists all of them at once. It takes
+  nothing but the server.
+
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
   with --data '{data}', so it reads a copy of the chosen server's plugins in
@@ -90,7 +98,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'ModelTriggers', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -142,6 +150,7 @@ $Listers = @{
                       } else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
+    'ModelTriggers' = @('scripts/dev/List-ModelTriggers.py', '--data', '{data}', '--plugins', '{plugins}')
     'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)
     'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)

@@ -49,6 +49,18 @@ A voice mute hides the mark as well as the sound. Hiding their name
 does not hide the mark. Turning off their text does not hide it
 either.
 
+## Talking
+
+While you speak, your character makes the talking gestures people in
+Skyrim make in a conversation, and stops when you stop.
+Everybody who can see you sees it, the same as a wave. It starts only
+when you are standing at rest. It never plays over a drawn weapon or
+spell, a fight, a seat, a downed or bound body, sneaking, swimming,
+riding, walking, or an emote. If you start walking while you talk, it
+starts again once you stand still. After an emote, stand up with N or
+take a step first. A staff silence stops it, because a silenced
+microphone is not talking.
+
 ## What you can turn off
 
 Three switches, each for one person, and each only for you. They

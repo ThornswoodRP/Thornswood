@@ -176,6 +176,31 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
     return $proofs
 }
 
+<#
+  THE RUNNER'S OWN STEPS (#9629). The steps of the chain a checkout can run
+  with no game: those that take no Data folder ("data") and no load order
+  ("plugins"), and whose files no step that does take one reads, reads back
+  or uses. A step whose table a box step reads stays the box's, or the box's
+  tables after it would be of other inputs than the table they read. In
+  chain order, as -Chain (content-tables.json, read with -AsHashtable) holds
+  them. Rebuild-RunnerTables.ps1 runs them over a laid build of older inputs.
+#>
+function Get-ThornswoodRunnerSteps($Chain) {
+    $steps = @($Chain['steps'])
+    $box = @($steps | Where-Object { $_['data'] -or $_['plugins'] })
+    $reads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $out = @()
+    foreach ($s in $steps) {
+        if ($s['data'] -or $s['plugins']) { continue }
+        $writes = @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        $read = $false
+        foreach ($w in $writes) { foreach ($r in $reads) { if (& $meets $w $r) { $read = $true; break } }; if ($read) { break } }
+        if (-not $read) { $out += , $s }
+    }
+    return , $out
+}
+
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
     try { $table = [IO.File]::ReadAllText((Join-Path $Repo $Path)) | ConvertFrom-Json -AsHashtable }
     catch { throw "${Path}: could not read table order proof: $($_.Exception.Message)" }
