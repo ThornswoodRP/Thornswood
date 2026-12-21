@@ -223,6 +223,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Check the trace sees what it should, on this runner
         shell: pwsh
@@ -434,6 +444,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Run the whole gate, saying what each harness said
         id: gate

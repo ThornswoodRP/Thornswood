@@ -1041,7 +1041,7 @@
         return true;
       }
       var beast = look.findBeast(a.want);
-      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want) || beast; }
+      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want, 'actor') || beast; }
       if (!beast.desc) { tell(pid, beast.why); return true; }
       var baseId = idOf(beast.desc);
       if (!baseId) { tell(pid, beast.name + '\'s plugin is not in this load order.'); return true; }
