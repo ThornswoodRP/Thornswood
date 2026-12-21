@@ -149,11 +149,6 @@ like a house: 14 real days after you last opened it, it is anybody's again,
 with what is in it left in it. It is on the property page of K with the
 days it has left, and Give it up.
 
-A chest the game ships locked with its own key, a house's or a
-steward's, opens for you once you claim it: the lock comes off on your
-screen alone (#9505). It is the server that keeps everybody else out, so
-no key is needed or made for it.
-
 A character claims one storage of their own, the way they claim one
 property. These are never storage:
 
@@ -419,10 +414,7 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. They open for the holder and for whoever carries a key, the deed
-or the master key to the building, and for nobody else, whether its doors
-are locked or not (#9507): somebody who walks in through an unlocked door
-is told the building is held and its chests are not theirs to open. A chest somebody claimed as their own storage before the building
+slots. A chest somebody claimed as their own storage before the building
 was claimed stays theirs (see [Storage](#storage)), and the holder's
 bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.

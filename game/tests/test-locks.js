@@ -596,8 +596,7 @@ function liftFn(name) {
       'holdsDeed', 'idOf', 'jailHoldOf', 'cellLists', 'holdsMasterKey',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
-      // Nobody here claimed storage (#9505): tests/test-7471-storage-claims.js holds that.
-      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction storageHeldBy() { return []; }\n' + parts.filter(Boolean).join('\n') +
+      'var doorIndex = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { shutFor: shutFor, mayPass: mayPass,' +
       ' wayOut: typeof wayOut === "function" ? wayOut : null };')(
       { __thornswoodDungeonLoot: { tierOf: b => dungeon && b === HOUSE ? 1 : 0 } }, BY, OUT, claims,
