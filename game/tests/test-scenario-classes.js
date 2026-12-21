@@ -144,7 +144,7 @@ yes('F3 Corvin picks the plant, and it is a piece of Gatherer work (' + picked +
 function view(a) { return w.prop(a, 'thornswoodCarcassView') || {}; }
 function stepOf(a, step) { return (view(a).steps || []).filter(function (r) { return r.step === step; })[0] || {}; }
 const hWas = work(HILDE, 'hunter');
-const opened = press(BODY, HILDE);
+press(BODY, HILDE);
 yes('G1 Hilde\'s press on the rabbit opens the carcass panel: Field dress first, and only Butcher has anything on a rabbit (' +
   JSON.stringify((view(HILDE).steps || []).map(function (r) { return r.step + (r.can ? '+' : '-') + (r.empty ? 'empty' : ''); })) + ')',
   view(HILDE).open === true && view(HILDE).name === 'Rabbit' && stepOf(HILDE, 'dress').can === true &&
