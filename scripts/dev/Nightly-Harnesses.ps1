@@ -38,7 +38,9 @@
   One's runners, went with those runners (#9098, #9159): every machine that
   runs the harnesses now gives each one the clock above.
 
-  What a harness leaves running when it ends is killed too, and named.
+  What a harness leaves running when it ends is killed too, named, and
+  fails it (#6056): a process left running holds files and ports another
+  harness then meets (#5925), and as a warning it was read past for weeks.
 
   INSIDE ITS TIME (#2357). The job that runs this has 45 minutes and is
   cancelled past them, and a cancelled step prints nothing more: no list of
@@ -579,8 +581,8 @@ function Finish-One($r, [bool]$timedOut) {
     $path = $t.File.FullName
     if ($timedOut) { Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $path, $t.Clock) }
     elseif ($code -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1}){2}" -f $path, $code, (Get-FailSaid $printed)) }
-    if ($left.Count) { Write-Host ("::warning file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
-    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock }
+    if ($left.Count) { Write-Host ("::error file={0}::harness left {1} process(es) running when it ended, now killed: {2}" -f $path, $left.Count, ($left -join ', ')) }
+    [pscustomobject]@{ Name = $t.Name; Path = $path; Code = $code; TimedOut = $timedOut; Secs = $secs; Cpu = $cpu; Procs = $procs; Said = $printed; Clock = $t.Clock; Left = @($left) }
 }
 
 # -Report (#5295): the checks a harness printed, one for each line starting
@@ -600,6 +602,10 @@ function Checks-Of($res) {
         $how = $(if ($res.TimedOut) { 'timed out after ' + $res.Clock + ' s and was killed' } else { 'ended with exit ' + $res.Code + ' and no FAIL line' })
         $tail = @($res.Said -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 20) -join "`n"
         $checks.Add([pscustomobject]@{ What = 'the harness ' + $how; Is = 'FAIL'; Tail = $tail })
+    }
+    # What it left running fails it whatever it printed (#6056).
+    if ($res.PSObject.Properties['Left'] -and @($res.Left).Count) {
+        $checks.Add([pscustomobject]@{ What = ('the harness left {0} process(es) running when it ended: {1}' -f @($res.Left).Count, (@($res.Left) -join ', ')); Is = 'FAIL' })
     }
     $checks
 }
@@ -742,7 +748,10 @@ while ($next -lt $order.Count -or $running.Count) {
 $cpuAll = Busy-Between $cpuFirst (Read-Cpu)
 $cpuPeak = [Math]::Max($cpuPeak, $cpuAll)
 
-$failed = @($results | Where-Object { $_.Code -ne 0 } | ForEach-Object { if ($_.TimedOut) { $_.Name + ' (timed out)' } else { $_.Name } })
+$failed = @($results | Where-Object { $_.Code -ne 0 -or ($_.PSObject.Properties['Left'] -and @($_.Left).Count) } | ForEach-Object {
+    if ($_.TimedOut) { $_.Name + ' (timed out)' }
+    elseif ($_.Code -eq 0) { $_.Name + ' (left ' + (@($_.Left) -join ', ') + ' running)' }
+    else { $_.Name } })
 Write-Host ''
 Write-Host ('slowest: ' + ((@($results | Sort-Object Secs -Descending | Select-Object -First 10) | ForEach-Object { '{0} {1}s' -f $_.Name, $_.Secs }) -join ', '))
 if ($onWindows) {

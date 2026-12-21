@@ -60,6 +60,7 @@
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
   var forgetText = '';
   var forgetInput = null;
+  var forgetPrompt = 0;
   var previewProfile = 0;
   var askedAt = 0;       // when the confirm strip went up
 
@@ -667,7 +668,8 @@
   }
 
   function draw() {
-    elList.textContent = '';
+    var into = document.createElement('div');
+    forgetInput = null;
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
@@ -730,6 +732,7 @@
         card.appendChild(bin);
         if (asking === e.id) {
           var strip = el('div', 'confirm');
+          strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
           var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
           q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
           var entry = el('input', 'forgetname');
@@ -744,8 +747,12 @@
           var yes = el('div', 'btn2 danger', 'Delete permanently');
           yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
-          function changed() { forgetText = entry.value; yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true'); }
-          entry.oninput = changed; changed();
+          yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          entry.oninput = function () {
+            forgetText = this.value;
+            var button = this.parentNode.parentNode.querySelector('.danger');
+            if (button) button.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          };
           entry.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           var no2 = el('div', 'btn2', 'Keep');
           no2.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
@@ -775,8 +782,16 @@
         if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
-      elList.appendChild(card);
+      card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
+      into.appendChild(card);
     });
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) {
+      var findLive = window.thornswoodDialog.patch(elList, into, 'slots');
+      if (forgetInput) forgetInput = findLive(forgetInput);
+    } else {
+      elList.textContent = '';
+      while (into.firstChild) elList.appendChild(into.firstChild);
+    }
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
     previewSelection();
   }
@@ -790,6 +805,7 @@
     at = i;
     asking = id === null || id === undefined ? Number(e.c.profileId) || 0 : id;
     forgetText = '';
+    forgetPrompt++;
     askedHow(how);
     draw();
   }

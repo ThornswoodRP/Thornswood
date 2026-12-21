@@ -116,7 +116,7 @@ Then turn on the checks that run before every push:
 git config core.hooksPath .githooks
 ```
 
-It prints nothing. From then on `git push` first checks that every script parses and that the writing rules hold in what you are pushing, in about twenty seconds (#5291). When one fails, the push stops and names the file and line; fix it, commit, and push again. A cloud session turns this on by itself.
+It prints nothing. From then on `git push` first checks that every script parses and that the writing rules hold in what you are pushing, in about twenty seconds (#5291). It also refuses a commit message that names a Claude session or a Claude, Cursor or Anthropic co-author, since main keeps only the team's names (#5231). When one fails, the push stops and names the file and line, or the message's line; fix it, commit (or amend the message), and push again. A cloud session turns this on by itself.
 
 Then lay the content build over the clone. The content plugin and the tables read out of the load order are built on the box and are not committed (#5191); each merge release keeps the newest as an artifact once its content checks pass, and the harnesses read it:
 
