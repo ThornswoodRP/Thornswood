@@ -1166,6 +1166,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **Patrick dismisses the stale Dependabot alerts on the removed
+  tools/discord himself, and no App gets access to Dependabot alerts.**
+  (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
+  [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
 
 ### Turned down
 
@@ -1249,3 +1253,6 @@ removal again:
   never shipped.** SkyUI's and SkyHUD's page terms (patches that need the
   original file, credit for changes) change nothing. 26 Oct 2026,
   [#3800](https://github.com/EvilPatrick06/Thornswood/issues/3800#issuecomment-6431656924).
+- **The staff announcement channel stays #staff-news; it is not renamed
+  #staff-announcements.** (dec_bew3zKJs2XsY9OzZHCdnTg) 20 Dec 2026,
+  [#9488](https://github.com/ThornswoodRP/Thornswood/issues/9488#issuecomment-7891181320).
