@@ -1593,6 +1593,32 @@ function world(opts) {
     return true;
   };
   w.holds = function (ref) { return occupant.get(ref >>> 0) || 0; };
+  /*
+    The creation cellar and its nine hold doors, as game/data/chargen.json
+    places them in Thornswood-Content.esp (Patrick, 20 Dec 2026). Declares
+    each door's records and reference, before boot, and answers
+    { desc, pos, doors, open(actorId, town) }: open stands the character 100
+    units inside the cellar from that hold's door and presses it.
+  */
+  w.creationCellar = function () {
+    const chargen = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'chargen.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const hall = chargen.hall, doors = {};
+    Object.keys(chargen.hallDoors).forEach(function (town) {
+      const d = chargen.hallDoors[town];
+      w.record(d.base, 'DOOR');
+      w.record(d.ref, 'REFR');
+      doors[town] = w.ref(w.idOf(d.ref), { base: d.base, cell: hall.desc, pos: d.pos.slice(), angle: [0, 0, d.yaw] });
+    });
+    return {
+      desc: hall.desc, pos: hall.pos.slice(), doors: doors,
+      open: function (actorId, town) {
+        const d = chargen.hallDoors[town];
+        const dx = hall.pos[0] - d.pos[0], dy = hall.pos[1] - d.pos[1], len = Math.hypot(dx, dy) || 1;
+        w.row(actorId).pos = [d.pos[0] + dx / len * 100, d.pos[1] + dy / len * 100, d.pos[2]];
+        return w.activate(doors[town], actorId);
+      }
+    };
+  };
 
   /*
     Moves count of a stack from one pack to another, the way RemoveItems does:

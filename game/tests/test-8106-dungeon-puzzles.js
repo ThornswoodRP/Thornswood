@@ -443,10 +443,10 @@ const hx = id => (id >>> 0).toString(16);
 {
   const SA = read('game/gamemode/scripted-activators.ts');
   const on = SA.indexOf('mp.onActivate = guard(');
-  const hall = SA.indexOf('chargen.activateHallDoor', on);
+  const hall = SA.indexOf('chargen.activateInHall', on);
   const ask = SA.indexOf('puzzles.pressed(casterRefrId, refrId)', on);
   const desk = SA.indexOf('collegeDesk.deskActivated', on);
-  yes('B: onActivate asks the puzzles block after the character hall door, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
+  yes('B: onActivate asks the puzzles block after the creation cellar, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
   const after = SA.slice(ask, ask + 400);
   yes('B: a piece\'s press ends there, refused to the engine', /if \(piece\) return false;/.test(after));
   // No list of server answered bases is published any more: the client

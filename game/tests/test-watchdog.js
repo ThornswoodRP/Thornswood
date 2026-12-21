@@ -1,33 +1,28 @@
 // test-watchdog.js
 //
-// The check that tells somebody the server is gone must not be able to switch
-// itself off.
+//     node .\game\tests\test-watchdog.js
 //
-// WHAT WAS WRONG. thornswood-front.js asks the server for online.json every ten
-// seconds and quits to the main menu after twelve unanswered asks in a row. A
-// flag says an ask is out, and checkServer does nothing while it is set. That
-// flag was cleared only by the ask's own answer, so one request that never came
-// back left the watchdog off for the rest of the session.
+// The check that tells somebody the server is gone acts on the game
+// connection's own events, and nothing else can set it off.
 //
-// MEASURED IN THE FORK. skyrim-platform/src/platform_lib/HttpClient.cpp builds
-// an httplib::Client with no timeouts, on one pool of three threads shared by
-// every plugin, and the vendored cpp-httplib 0.40.0 defaults the connect and
-// read timeouts to 300 seconds. So a server that accepts the connection and
-// never answers held each ask for five minutes: twelve strikes in about an hour
-// instead of two minutes. And a request that throws on its worker thread never
-// calls back at all, because BS_thread_pool keeps the error in a future that
-// HttpClient.cpp drops, so the flag stayed set for good.
+// WHAT WAS WRONG (#8956). thornswood-front.js asked the server for
+// online.json every ten seconds and quit to the main menu after twelve asks
+// in a row went unanswered. That read is its own TCP connection to another
+// port, with its own name lookup, while the game talks to the server over its
+// one UDP connection. On 13 Dec 2026, on main, one tester's PC could not open
+// those reads for minutes at a time (its launcher's reads of 3000 and 7788
+// timed out in the same minutes), while the server measured its game
+// connection at a 29 ms ping with no loss. The watchdog put testers back at
+// the main menu from a server that was up, one of them a few seconds into a
+// restart countdown (#8999).
 //
-// The watchdog then kept its own fifteen-second deadline beside every probe.
-// Since the fork's #9073 change the engine's HttpClient takes options.timeout
-// and always calls back once, with status 0 and the reason when no answer came
-// (#9096). So the deadline is the request's timeout, and the watchdog keeps no
-// clock of its own for an ask that is out.
+// So the outage is the engine's own word: the fork's networkingService.ts
+// leaves each connection event in storage.thornswoodConnection ({ state,
+// error, at, seq }), and a "failed" new connection while in a world is the
+// server not being there. No read of online.json and no clock decides it.
 //
-// This cuts the real watchdog out of the plugin and runs it against an
-// HttpClient that behaves as the engine's does now, on a clock the test
-// controls: a server that never answers, one that answers late, and one that
-// refuses at once.
+// This cuts the real watchdog out of the plugin and runs it against
+// connection events you send, on a clock the test controls.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -44,255 +39,191 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-// From the first probe constant through the end of onStrike: the constants,
-// the HttpClient, the state, checkServer and onStrike.
-const START = '  const PROBE_MS = ';
+// From the engine's connection events through the end of checkServer.
+const START = '  /*\n    The last connection event of the engine';
 const END = '\n  }\n';
 const a = src.indexOf(START);
-const s = a < 0 ? -1 : src.indexOf('  function onStrike() {', a);
+const s = a < 0 ? -1 : src.indexOf('  function checkServer(now) {', a);
 const b = s < 0 ? -1 : src.indexOf(END, s);
 const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
 
 yes('the plugin still has its server watchdog', block !== null);
 
 /**
- * The real block, with a clock and a server you control.
+ * The real block, with a clock, a storage the engine writes its connection
+ * events to, and an HttpClient that records what is asked.
  *
- * Only what touches the game is replaced: the HttpClient, log, say and the
- * clock. guard is the same shape as the plugin's, a try around the callback.
+ * before is what storage already holds when the block starts (a hot reload).
  */
-function harness(server) {
+function harness(before) {
   const clock = { t: 0 };
   const sent = [];
   const logs = [];
   const said = [];
-  // As the fork's HttpClient: each request calls back exactly once, with the
-  // server's answer, or with status 0 and "Read" once its timeout has passed
-  // with none. With no timeout it waits, as cpp-httplib's default did.
-  const probe = {
-    get: function (p, opts, cb) {
-      const req = { path: p, opts: opts, cb: cb, at: clock.t, done: false };
-      sent.push(req);
-      if (server) { server(req); }
-    }
-  };
-  const sp = { HttpClient: function () { return probe; } };
+  const world = { __thornswoodInWorld: true };
+  const storage = {};
+  let seq = 0;
+  if (before) {
+    storage.thornswoodConnection = before;
+    seq = Number(before.seq) || 0;
+  }
+  const probe = { get: function (p) { sent.push(p); } };
+  const sp = { HttpClient: function () { return probe; }, storage: storage };
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const say = function (t) { said.push(t); };
-  const guard = function (name, fn) {
-    return function () {
-      try { return fn.apply(null, arguments); }
-      catch (e) { logs.push(name + ' threw: ' + (e && e.stack ? e.stack : e)); return undefined; }
-    };
-  };
+  const guard = function (name, fn) { return fn; };
   const FakeDate = { now: function () { return clock.t; } };
-  // RESOURCE_URL is the address the plugin makes from its settings (#1264);
-  // HOST is kept for a copy of the plugin from before that.
-  const fn = new Function('sp', 'HOST', 'RESOURCE_URL', 'guard', 'log', 'say', 'Date',
+  const fn = new Function('sp', 'RESOURCE_URL', 'guard', 'log', 'say', 'Date', 'globalThis',
     block +
     '\nreturn {' +
     '  check: checkServer,' +
-    '  strikes: function () { return strikes; },' +
-    '  probing: function () { return probing; },' +
-    '  leaving: function () { return leaving; },' +
-    '  every: PROBE_MS, max: PROBE_STRIKES, grace: RESTART_GRACE_MS,' +
-    '  deadline: typeof PROBE_DEADLINE_MS === "number" ? PROBE_DEADLINE_MS : 0' +
+    '  leaving: function () { return leaving; }' +
     '};');
-  const api = fn(sp, 'test.invalid', 'http://test.invalid:3000', guard, log, say, FakeDate);
+  const api = fn(sp, 'http://test.invalid:3000', guard, log, say, FakeDate, world);
   api.clock = clock; api.sent = sent; api.logs = logs; api.said = said;
-  // One frame at time t: the engine's tick delivers what timed out, then the
-  // plugin's update handler runs.
-  api.at = function (t) {
-    clock.t = t;
-    for (const req of sent) {
-      const timeout = req.opts && req.opts.timeout;
-      if (!req.done && timeout > 0 && t - req.at >= timeout) {
-        answer(req, 0, '', 'Read');
-      }
-    }
-    api.check(t);
+  api.world = world; api.storage = storage;
+  api.text = function () { return logs.join('\n'); };
+  api.count = function (words) {
+    return logs.filter(function (l) { return l.indexOf(words) !== -1; }).length;
   };
+  // What networkingService.ts does on an event: the next number, the state.
+  api.engine = function (state, error) {
+    seq++;
+    storage.thornswoodConnection = { state: state, error: error || '', at: clock.t, seq: seq };
+  };
+  // One call of the plugin's update handler at time t.
+  api.at = function (t) { clock.t = t; api.check(t); };
   // Every frame from now until t, a quarter second apart.
-  api.run = function (from, to, onEach) {
-    for (let t = from; t <= to; t += 250) {
-      api.at(t);
-      if (onEach && onEach(t)) { return t; }
-    }
-    return 0;
+  api.run = function (from, to) {
+    for (let t = from; t <= to; t += 250) { api.at(t); }
   };
   return api;
 }
 
-// The engine's one answer to a request. A second answer to one request is a
-// bug in the test, never something the engine does.
-function answer(req, status, body, error) {
-  if (!req) { return; }
-  if (req.done) { throw new Error('a request answered twice'); }
-  req.done = true;
-  req.cb({ status: status, body: body || '{}', error: error || '' });
+if (block) {
+
+// W1: THE BUG. An hour in a world with the connection whole and no event:
+// nobody is taken out, and online.json is never asked for.
+{
+  const h = harness();
+  h.engine('accepted');
+  h.run(0, 3600000);
+  yes('W1 an hour with the game connection whole takes nobody out', h.leaving() === 0 && h.said.length === 0);
+  yes('W1 online.json is never asked for', h.sent.indexOf('/online.json') === -1);
 }
 
-if (block !== null) {
-  // The generosity is deliberate, see the comment on PROBE_STRIKES. The fix
-  // must not buy speed by shortening it.
-  {
-    const h = harness(null);
-    yes('the probe still goes every ten seconds', h.every === 10000);
-    yes('twelve strikes, not fewer', h.max === 12);
-    yes('the restart grace is still ten minutes', h.grace === 600000);
-    yes('there is a deadline on an ask that is out', h.deadline > 0);
-    yes('the deadline is not shorter than one probe interval', h.deadline >= h.every);
-  }
+// W2: lost, then the new connection finds no server: out on that frame.
+{
+  const h = harness();
+  h.engine('accepted');
+  h.run(0, 5000);
+  h.engine('lost', 'the connection was lost: the server stopped answering');
+  h.run(5250, 8000);
+  yes('W2 a lost connection alone takes nobody out', h.leaving() === 0);
+  yes('W2 and says why in the log', h.count('the game connection was lost (the connection was lost: the server stopped answering)') === 1);
+  h.engine('failed');
+  h.at(8250);
+  yes('W2 the failed new connection starts the way out on the frame it is seen', h.leaving() === 8250);
+  yes('W2 the person is told once', h.said.length === 1 && /gone down/.test(h.said[0]));
+  yes('W2 the log says the server could not be reached and when it was lost',
+      h.count('server unreachable: the game connection was lost 3 s ago') === 1);
+}
 
-  // S1: the ask carries the deadline as its timeout, and a server that never
-  //     answers is a strike once it passes.
-  {
-    const h = harness(null);
-    const t0 = 1000000;
-    h.at(t0);
-    yes('S1 the first ask goes out', h.sent.length === 1);
-    yes('S1 and it is to online.json', h.sent[0].path === '/online.json');
-    yes('S1 with the deadline as its timeout',
-        !!h.sent[0].opts && h.sent[0].opts.timeout === h.deadline);
-    h.at(t0 + 10001);
-    yes('S1 one probe interval later nothing more goes out while it is out',
-        h.sent.length === 1);
-    h.at(t0 + h.deadline - 1);
-    yes('S1 nor just before the timeout', h.sent.length === 1 && h.strikes() === 0);
-    h.at(t0 + h.deadline);
-    yes('S1 the ask the engine timed out counts as a strike', h.strikes() === 1);
-    yes('S1 and the next ask goes out at once', h.sent.length === 2);
-    yes('S1 the log says why the server did not answer',
-        h.logs.join('\n').indexOf('did not answer: Read') !== -1);
-    h.at(t0 + 2 * h.deadline);
-    yes('S1 a third after the second one also goes quiet', h.sent.length === 3);
-    yes('S1 two strikes by then', h.strikes() === 2);
-  }
+// W3: lost, then taken again: carries on.
+{
+  const h = harness();
+  h.engine('accepted');
+  h.at(0);
+  h.engine('lost', 'the server closed the connection');
+  h.at(1000);
+  h.engine('accepted');
+  h.run(1250, 60000);
+  yes('W3 a connection the server takes again carries on', h.leaving() === 0 && h.said.length === 0);
+  yes('W3 and the log says it came back', h.count('the game connection is back after 0 s') === 1);
+}
 
-  // S2: a server that takes the connection and never answers is noticed in
-  //     minutes, not an hour, and the person is told and sent to the menu.
-  {
-    const h = harness(null);
-    const t0 = 2000000;
-    const left = h.run(t0, t0 + 3600000, function () { return h.leaving() > 0; });
-    yes('S2 a server that never answers is left in the end', left > 0);
-    yes('S2 not before twelve probe intervals, so it is no quicker than a refusal',
-        left - t0 >= h.max * h.every);
-    // A frame of slack for each timeout: the engine's answer is seen on the
-    // first frame after it.
-    yes('S2 but within twelve timeouts and a frame each, not an hour',
-        left > 0 && left - t0 <= h.max * (h.deadline + 250));
-    yes('S2 after twelve strikes', h.strikes() === h.max);
-    yes('S2 and the person is told the server has gone down',
-        h.said.join('\n').indexOf('the server has gone down') !== -1);
-    const n = h.sent.length;
-    yes('S2 one ask per strike and no more', n === h.max);
-    h.run(left + 250, left + 120000);
-    yes('S2 nothing more goes out once it is leaving', h.sent.length === n);
-  }
+// W4: a failed connection in a world with no lost before it (a reconnect
+// the client asked for itself) is still the server not being there.
+{
+  const h = harness();
+  h.engine('failed');
+  h.at(500);
+  yes('W4 a failed connection in a world starts the way out', h.leaving() === 500);
+  yes('W4 and the log does not claim a loss it did not see',
+      h.count('server unreachable: nothing at the server') === 1);
+}
 
-  // S3: an answer that comes slowly, inside the timeout, is an answer. A slow
-  //     reply is not an outage, and nothing more is asked while it is out.
-  {
-    const h = harness(null);
-    const t0 = 3000000;
-    h.at(t0);
-    h.at(t0 + h.deadline);
-    h.at(t0 + 2 * h.deadline);
-    yes('S3 two asks timed out', h.strikes() === 2);
-    yes('S3 and a third is out', h.sent.length === 3 && h.probing());
-    h.at(t0 + 2 * h.deadline + h.every + 1);
-    yes('S3 no second ask is stacked on the one still out', h.sent.length === 3);
-    answer(h.sent[2], 200);
-    yes('S3 its answer resets the strikes', h.strikes() === 0);
-    yes('S3 and the log says the server is answering again',
-        h.logs.join('\n').indexOf('answering again') !== -1);
-    yes('S3 and clears the flag', h.probing() === false);
-  }
+// W5: out of a world, events are not an outage, and do not carry into the next world.
+{
+  const h = harness();
+  h.world.__thornswoodInWorld = false;
+  h.engine('lost');
+  h.at(0);
+  h.engine('failed');
+  h.at(250);
+  yes('W5 out of a world a failed connection takes nobody anywhere', h.leaving() === 0);
+  h.world.__thornswoodInWorld = true;
+  h.run(500, 60000);
+  yes('W5 and back in a world, the old event is not acted on', h.leaving() === 0);
+}
 
-  // S4: every ask on the probe carries the same timeout, so none holds one
-  //     of the engine's three shared threads for five minutes. The
-  //     server-bases ask went with the second press (#9022).
-  {
-    const h = harness(null);
-    const block2 = block.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-    const asks = block2.match(/probe\.get\([^)]*/g) || [];
-    yes('S4 every probe ask has the timeout, and none asks for server-bases.json (' + asks.length + ')',
-        asks.length >= 1 && asks.every(function (a) { return /\{ timeout: PROBE_DEADLINE_MS \}/.test(a); }) &&
-        block2.indexOf('server-bases.json') < 0);
-    yes('S4 nothing threw in a run with no answers',
-        h.run(4000000, 4200000) >= 0 && h.logs.join('\n').indexOf('threw') === -1);
-  }
+// W6: a hot reload does not act on the event storage already held.
+{
+  const h = harness({ state: 'failed', error: '', at: 0, seq: 5 });
+  h.run(0, 10000);
+  yes('W6 an old failed event in storage is not acted on after a reload', h.leaving() === 0);
+  h.engine('failed');
+  h.at(10250);
+  yes('W6 a new one is', h.leaving() === 10250);
+}
 
-  // S5: once leaving, no ask is out and nothing more is counted.
-  {
-    const h = harness(null);
-    const t0 = 5000000;
-    const left = h.run(t0, t0 + 3600000, function () { return h.leaving() > 0; });
-    const k = h.strikes();
-    yes('S5 nothing is out when it leaves', left > 0 && !h.probing() &&
-        h.sent.every(function (r) { return r.done; }));
-    h.run(left + 250, left + 600000);
-    yes('S5 and no strike comes after it', h.strikes() === k);
-    yes('S5 and nothing threw', h.logs.join('\n').indexOf('threw') === -1);
-  }
+// W7: two events between frames: the newest is what happened.
+{
+  const h = harness();
+  h.at(0);
+  h.engine('lost');
+  h.engine('failed');
+  h.at(250);
+  yes('W7 a loss and a failure in one gap are the server not being there', h.leaving() === 250);
+  const g = harness();
+  g.at(0);
+  g.engine('lost');
+  g.engine('accepted');
+  g.run(250, 30000);
+  yes('W7 a loss and a new connection in one gap carry on', g.leaving() === 0);
+}
 
-  // S6: nothing changed for a server that answers, or for one that refuses.
-  {
-    const h = harness(function (req) { answer(req, 200); });
-    const t0 = 6000000;
-    h.run(t0, t0 + 600000);
-    yes('S6 a server that answers is never left', h.leaving() === 0);
-    yes('S6 and is asked once every ten seconds',
-        h.sent.length >= 60 && h.sent.length <= 61);
-    yes('S6 with no strikes', h.strikes() === 0);
-  }
-  {
-    const h = harness(function (req) { answer(req, 0); });
-    const t0 = 7000000;
-    const left = h.run(t0, t0 + 3600000, function () { return h.leaving() > 0; });
-    yes('S6 a server that refuses is left after twelve asks',
-        left > 0 && h.sent.length === h.max);
-    yes('S6 about two minutes after the first, as before',
-        left - t0 >= (h.max - 1) * h.every && left - t0 <= h.max * h.every);
-    yes('S6 and no timeout line, because every ask was answered',
-        h.logs.join('\n').indexOf('did not answer: Read') === -1);
-  }
+// W8: an unset key in storage is a function (#3333), and that is no event.
+{
+  const h = harness();
+  h.storage.thornswoodConnection = function () { };
+  h.run(0, 10000);
+  yes('W8 a function in storage is no event and throws nothing', h.leaving() === 0 && h.count('threw') === 0);
+}
 
-  // S7: a server that said it was restarting and then goes quiet is waited
-  //     for, timed out or not, for as long as the grace lasts.
-  {
-    let first = true;
-    const h = harness(function (req) {
-      if (first) { first = false; answer(req, 200, '{"restarting":true}'); }
-    });
-    const t0 = 8000000;
-    h.run(t0, t0 + 300000);
-    yes('S7 five minutes of silence after a restart notice is not left',
-        h.leaving() === 0);
-    yes('S7 though the silence is counted', h.strikes() > h.max);
-    const left = h.run(t0 + 300250, t0 + 3600000, function () { return h.leaving() > 0; });
-    yes('S7 and once the grace is over it is left', left > 0 && left - t0 >= h.grace);
-  }
+// W9: once leaving, nothing more is said.
+{
+  const h = harness();
+  h.engine('failed');
+  h.at(1000);
+  h.engine('lost');
+  h.at(1250);
+  h.engine('failed');
+  h.at(1500);
+  yes('W9 leaving is said once however many events follow', h.said.length === 1 && h.leaving() === 1000);
+}
 }
 
 // ---------------------------------------------------------------- structure
-//
-// Everything in this file runs inside guard(), so a throw in a callback is a
-// log line rather than a dead handler. The probe's callback has to stay so.
 {
-  const code = src
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/\/\/[^\n]*/g, ' ');
-  yes('the probe callback is still wrapped in guard, and the ask has its timeout',
-      /probe\.get\('\/online\.json', \{ timeout: PROBE_DEADLINE_MS \}, guard\('probe',/.test(code));
-  // #9096: the request's timeout is the only deadline. No clock of the
-  // watchdog's own for an ask that is out, and no way to set the flag but
-  // one answer.
-  const check = code.slice(code.indexOf('function checkServer('),
-                           code.indexOf('function onStrike('));
-  yes('checkServer keeps no deadline of its own',
-      check.length > 0 && !/PROBE_DEADLINE_MS\s*[<>]|probeStartedAt|probeSeq/.test(check));
+  const code = block || '';
+  const fn = code.slice(code.indexOf('function checkServer(now) {'));
+  yes('checkServer reads the engine\'s connection events',
+      fn.indexOf('connectionInStorage()') !== -1);
+  yes('checkServer holds no clock: no time is compared with a limit',
+      !/now\s*-\s*\w+\s*[<>]/.test(fn) && !/Date\.now\(\)\s*-\s*\w+\s*[<>]/.test(fn));
+  yes('the watchdog no longer reads online.json', code.length > 0 && code.indexOf('/online.json') === -1);
+  yes('nor asks isConnected for an outage', fn.indexOf('isConnected') === -1);
 }
 
 console.log('');

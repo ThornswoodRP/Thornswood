@@ -313,15 +313,18 @@ exit 0
     Yes '  with no Linux shares asked for, everything runs on Windows' ($p -and [int]$p.of -eq 2 -and [int]$p.linux.of -eq 0 -and $r.Outputs -match '(?m)^linux_shares=\[\]\s*$')
     Yes '  and a pull request''s pick traces nothing (#5961)' ($r.Outputs -match '(?m)^trace=false\s*$')
 
-    # #5961: the merge queue's pick runs every harness its change reaches,
-    # and every one that always runs, on a Windows share under the trace,
-    # whatever the platforms file says, for its tree's map; the rest keep
-    # their places, and it hands on the map it read for the job "map".
+    # #5961: the merge queue's pick runs only what its change from the map
+    # reaches, and every harness that always runs, all on Windows under the
+    # trace, whatever the platforms file says, for its tree's map (option 2);
+    # the rest keep the map's entries, and it hands on the map it read for
+    # the job "map". Its shares say so, and as few as its seconds need.
     $winOf = { param($p) @(foreach ($x in @($p.shares)) { foreach ($n in @($x)) { [string]$n } }) | Sort-Object }
     $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
-    Yes ('the queue''s pick runs the whole gate, what its change reaches on Windows for the trace (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and $p.whole -and
-        ((& $winOf $p) -join ' ') -eq 'test-a.js test-c.js' -and [int]$p.linux.of -eq 1 -and (@(@($p.linux.shares)[0]) -join ' ') -eq 'test-b.js')
+    Yes ('the queue''s pick runs what its change from the map reaches, all on Windows for the trace (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and -not $p.whole -and
+        ((& $winOf $p) -join ' ') -eq 'test-a.js test-c.js' -and [int]$p.linux.of -eq 0 -and $r.Outputs -match '(?m)^left=map\s*$' -and $r.Outputs -match '(?m)^whole=false\s*$' -and
+        $r.Outputs -match '(?m)^linux_shares=\[\]\s*$')
+    Yes '  in as few Windows shares as its seconds need' ([int]$p.of -eq 1 -and $r.Text -match 'so 1 Windows share\(s\) of at least 300 s each, not 8')
     Yes '  says so, and hands on trace=true and the map it read' ($r.Outputs -match '(?m)^trace=true\s*$' -and $r.Outputs -match ('(?m)^base=' + [regex]::Escape((Join-Path $temp 'gate-map-fetched')) + '\s*$') -and
         $r.Text -match '2 harnesses run under the trace on the Windows shares for this commit''s map: 2 the change from the map reaches or that always run, and 0 that run on Windows anyway; the other 1 keep')
     $env:STUB_MAP = ''

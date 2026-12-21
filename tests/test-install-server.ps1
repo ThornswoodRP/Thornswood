@@ -1099,6 +1099,8 @@ try {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
         foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
         foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
         $laidThere = [ordered]@{}
         foreach ($n in $laidHere) {
             $from = Join-Path $Here $n
