@@ -2642,12 +2642,23 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     it. Its lock is the server's (#9062): a press on claimed storage that is
     locked opens nothing and never reaches here (the engine refuses it
     first), and unlocked it opens for anybody, as an unlocked house does.
+    What stands in a held building is its holder's (#9507), locked or not,
+    so storageOpened refuses it to anybody without the building's key, deed
+    or master key. A press the property block cannot read is refused too: a
+    chest that might be somebody's is not opened on a guess.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
+    let storageNo = '';
     try {
-      prop.storageOpened(casterRefrId, refrId);
+      storageNo = prop.storageOpened(casterRefrId, refrId) || '';
     } catch (e) {
-      log('could not keep the storage claim at', Number(refrId).toString(16), 'alive:', e);
+      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
+    }
+    if (storageNo) {
+      notify(casterRefrId, storageNo);
+      say(casterRefrId, storageNo);
+      return false;
     }
   }
   /*
