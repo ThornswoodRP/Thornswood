@@ -311,8 +311,10 @@ try {
     $srv.ClientId = 'thornswood-test'
     $registered = [string]$N.GetProperty('Back', $flags).GetValue($null)
     Yes 'N0 the launcher uses the registered loopback address in production' ($registered -ceq 'http://127.0.0.1:53150/nexus') $registered
-    # The sign in listens on a port the system picks (0), so it never competes
-    # for the production port or takes one something else could have (#9106).
+    # A separate callback prefix can share the stand-in's already-bound port.
+    # Keep the real loopback callback without competing for the production port.
+    $callback = $base + '/nexus'
+    $srv.Back = $callback
     $kept = Join-Path $profile 'nexus.txt'
     $signIn = $N.GetMethod('SignInOnLoopbackPort', $flags)
     $who = $N.GetProperty('Who', $flags)
