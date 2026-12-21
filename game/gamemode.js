@@ -87191,6 +87191,23 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(a.aggression===0 || d>SIGHT) return false;
     return a.aggression===3 || a.aggression===2 || (a.aggression===1 && enemy);
   }
+  /*
+    WHETHER AN NPC IS HOSTILE TO A PERSON, AS THIS RUNTIME JUDGES IT (#9618):
+    a blow it remembers from them, the fight or flight it holds with them,
+    or hostile() starting one now. Staff's /killall asks this, so it ends
+    what would fight the staff member, the way the fight itself was chosen.
+    Until 21 Dec 2026 /killall read only aggression 2 and 3, so a wolf
+    (Unaggressive, hostile through its aggro radius) that downed a
+    character at Chillwind Depths' door was left standing.
+  */
+  function hostileTo(id,person) {
+    const a=actors.get(id);
+    if(!a) return false;
+    const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
+    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
+    if(s.combatTarget===person) return true;
+    return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+  }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
       s.pos.length===3 && s.pos.every(Number.isFinite) && Array.isArray(s.rot) &&
@@ -87922,7 +87939,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
-  return {stop,start,enroll,forget,handover,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
@@ -91865,17 +91882,21 @@ function questItemBlocked(baseId) {
     tell(pid, 'God mode speed boost is ' + (on ? 'on.' : 'off.'));
     report('/godmode', pid, actor, 'speed ' + (on ? 'on' : 'off'));
   }
-  function killable(id, cell, origin) {
-    var population = g.__thornswoodNpcPopulation;
+  function killable(id, cell, origin, actor) {
+    var population = g.__thornswoodNpcPopulation, runtime = g.__thornswoodNpcRuntime;
     if (!population || !population.staffKillable || !population.staffKillable(id)) { return false; }
+    // Hostile as the NPC runtime judges a fight, toward the staff member who
+    // asks: a remembered blow, a held fight, aggression, faction reactions
+    // and the aggro radius (#9618). Aggression alone left out wolves, which
+    // are Unaggressive and fight through their aggro radius.
+    if (!runtime || !runtime.hostileTo || runtime.hostileTo(id, actor) !== true) { return false; }
     // This native answer establishes actor type, ownership and authored NPC
     // flags. A missing field is not evidence that an actor is safe to kill.
     var s = mp.getNpcAIState(id);
     if (!s || !Number.isInteger(s.profileId) || s.profileId >= 0 ||
         s.isHuman !== false || s.isConnected !== false || s.isServerControlled !== true ||
         s.isEssential !== false || s.isProtected !== false || s.isUnique !== false ||
-        s.isDead !== false || s.isDisabled !== false || !Number.isInteger(s.aggression) ||
-        s.aggression < 2 || s.aggression > 3 || s.cellOrWorld !== cell || !vec(s.pos)) { return false; }
+        s.isDead !== false || s.isDisabled !== false || s.cellOrWorld !== cell || !vec(s.pos)) { return false; }
     return Math.hypot(s.pos[0]-origin[0], s.pos[1]-origin[1], s.pos[2]-origin[2]) <= REACH;
   }
   function killall(pid, actor) {
@@ -91893,7 +91914,7 @@ function questItemBlocked(baseId) {
       if (!Number.isInteger(id) || id <= 0 || id === actor || seen[id]) { return; }
       seen[id] = true;
       try {
-        if (!killable(id, cell, here.pos)) { return; }
+        if (!killable(id, cell, here.pos, actor)) { return; }
         var pos = mp.getNpcAIState(id).pos;
         candidates.push({id:id, distance:Math.hypot(pos[0]-here.pos[0],pos[1]-here.pos[1],pos[2]-here.pos[2])});
       } catch (e) { /* An unreadable actor is excluded, never presumed an NPC. */ }
@@ -91902,7 +91923,7 @@ function questItemBlocked(baseId) {
     candidates.slice(0,MOST).forEach(function (target) {
       try {
         // Recheck immediately before the write, including all identity flags.
-        if (!killable(target.id,cell,here.pos)) { failed.push(target.id); return; }
+        if (!killable(target.id,cell,here.pos,actor)) { failed.push(target.id); return; }
         mp.set(target.id,'isDead',true);
         if (mp.get(target.id,'isDead') === true) { killed.push(target.id); }
         else { failed.push(target.id); }
