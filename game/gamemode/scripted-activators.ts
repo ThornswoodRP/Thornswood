@@ -2782,6 +2782,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // very much does: a chopping block is a FURN, and a FURN that reaches
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
+  // A sawmill's log pile is a FURN too (#9519), so it is answered here.
+  else if (isSawmill(baseDesc)) message = sawLog(casterRefrId, refrId);
   else if (SHRINES[baseDesc]) {
     if (!withinResourceReach(casterRefrId, refrId)) {
       message = 'Come closer to this shrine.';
@@ -3028,6 +3030,7 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
     if (id && !seen[id]) { seen[id] = true; ids.push(id); }
   }
   for (let i = 0; i < CHOPPING_BLOCKS.length; i++) { add(CHOPPING_BLOCKS[i]); }
+  for (let i = 0; i < SAWMILLS.length; i++) { add(SAWMILLS[i]); }
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }

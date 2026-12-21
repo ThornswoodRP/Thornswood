@@ -156,6 +156,42 @@ function Get-ThornswoodFarCommand {
     return $Exe + ' -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
 }
 
+# The text that defines the functions in $Name on the far side, each with
+# every function of this session that it calls, however deep, written
+# 'function NAME {' and its body, one after another (#9668). A script that
+# sends a function of its own to the box used to name it alone with
+# (Get-Command NAME).Definition, so a helper that function came to call was
+# not sent: from #5191 GamemodeId.ps1's Get-ThornswoodTablesTree calls
+# Get-ThornswoodGamemodeBlob, and Check-LiveGamemode.ps1 sent the first only,
+# so on the box it printed "The term 'Get-ThornswoodGamemodeBlob' is not
+# recognized" and built its verdict on that line. A function counts when it
+# was read from a file (a dot-sourced script's), so PowerShell's own
+# functions (mkdir, Clear-Host) and the box's own commands are never sent.
+# A name with no such function throws: nothing half sent goes out.
+function Get-ThornswoodFunctionText {
+    param([Parameter(Mandatory = $true)][string[]]$Name)
+    $order = New-Object 'System.Collections.Generic.List[string]'
+    $todo = New-Object 'System.Collections.Generic.Queue[string]'
+    foreach ($n in $Name) { $todo.Enqueue($n) }
+    $text = ''
+    while ($todo.Count) {
+        $n = $todo.Dequeue()
+        if ($order.Contains($n)) { continue }
+        $cmd = Get-Command -Name $n -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $cmd -or -not $cmd.ScriptBlock.File) { throw ('no function ' + $n + ' read from a file here to send. Nothing was sent.') }
+        $order.Add($n)
+        $text += 'function ' + $n + ' {' + "`n" + $cmd.Definition + "`n}`n"
+        $calls = $cmd.ScriptBlock.Ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.CommandAst] }, $true)
+        foreach ($c in $calls) {
+            $callee = $c.GetCommandName()
+            if (-not $callee -or $order.Contains($callee)) { continue }
+            $f = Get-Command -Name $callee -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($f -and $f.ScriptBlock.File) { $todo.Enqueue($callee) }
+        }
+    }
+    return $text
+}
+
 # Runs $Script on the VPS and hands back what the far side printed (2>&1, the
 # same as every Remote here).
 #   -Target   user@host
