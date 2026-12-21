@@ -362,6 +362,22 @@
           if(!worldEvents||!worldEvents.setOn||wanted===null||!worldEvents.setOn(Number(parts[3]),eventId,wanted))said='The event could not be switched. Refresh first.';
           else{staff.record('worldevent',pid,name(actor),0,'',eventId+' '+(wanted?'on':'off'),0,{from:'game',realm:realm()});said='The event is '+(wanted?'on':'off')+'.';}
         }
+      }else if(tab==='events'&&action==='all'){
+        // Every event at once (Patrick: "both actually please").
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may switch the world events.';
+        else{
+          var allEvents=g.__thornswoodWorldEvents,allOn=parts[4]==='on'?true:parts[4]==='off'?false:null;
+          if(!allEvents||!allEvents.setAll||allOn===null||!allEvents.setAll(Number(parts[3]),allOn))said='The events could not be switched. Refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'','every event '+(allOn?'on':'off'),0,{from:'game',realm:realm()});said='Every event is '+(allOn?'on':'off')+'.';}
+        }
+      }else if(tab==='events'&&action==='people'){
+        // A freed city's people brought back, while its event is off.
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may bring a city\'s people back.';
+        else{
+          var peopleEvents=g.__thornswoodWorldEvents,peopleId=String(parts[4]||'');
+          if(!peopleEvents||!peopleEvents.bringBack||!peopleEvents.bringBack(Number(parts[3]),peopleId))said='Its people could not be brought back. The event must be off; refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'',peopleId+' people back',0,{from:'game',realm:realm()});said='Its people are back.';}
+        }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
         if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
         else{

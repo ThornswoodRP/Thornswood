@@ -56,6 +56,30 @@ yes('W2 every switch is in the staff log', /staff\.record\('worldevent',pid/.tes
 yes('W2 the menu lists the Events tab and its switch button sends the view\'s revision',
     /\['patrols','Patrols'\],\['events','Events'\]/.test(menu) && /net\('\/staffworld events switch '\+ev\.revision\+' '\+r\.id\+' '\+\(r\.on\?'off':'on'\)\)/.test(menu));
 
+yes('W2 an admin can switch every event at once and bring a freed city\'s people back, each in the staff log',
+    /tab==='events'&&action==='all'[\s\S]{0,140}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /allEvents\.setAll\(Number\(parts\[3\]\),allOn\)/.test(world) &&
+    /tab==='events'&&action==='people'[\s\S]{0,140}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /peopleEvents\.bringBack\(Number\(parts\[3\]\),peopleId\)/.test(world) &&
+    /'every event '\+\(allOn\?'on':'off'\)/.test(world) && /peopleId\+' people back'/.test(world));
+yes('W2 the menu has the two all-at-once buttons and brings people back only for a freed city',
+    /net\('\/staffworld events all '\+ev\.revision\+' on'\)/.test(menu) && /net\('\/staffworld events all '\+ev\.revision\+' off'\)/.test(menu) &&
+    /if\(!r\.on&&r\.peopleGone\)[\s\S]{0,300}net\('\/staffworld events people '\+ev\.revision\+' '\+r\.id\)/.test(menu));
+
+// ------------------------------------------------ the creation cellar (#9722) --
+
+const heldTownFn = between('function heldTown(townKey) {', '\n}\n');
+yes('W3 the cellar asks the world events which event holds a town', !!heldTownFn && /__thornswoodWorldEvents/.test(heldTownFn) && /heldBy\(/.test(heldTownFn));
+yes('W3 a held town is left off the panel\'s list of towns', /if \(t && t\.start && !heldTown\(t\.key\)\) \{ out\.push/.test(gm));
+const doorFn = between('function activateHallDoor(refrId, actorId, baseDesc) {', '\n}\n');
+yes('W3 a held city\'s door stays shut and says so, before any pick is made', !!doorFn &&
+    /const held = heldTown\(door\.town\);\s*if \(held\) \{\s*say\(actorId, 'This door is shut: '[^;]*;\s*return true;/.test(doorFn) &&
+    doorFn.indexOf('heldTown(door.town)') < doorFn.indexOf('state.doorTown = door.town'));
+const arriveFn = between('function arriveAt(actorId, townKey) {', '\n}\n');
+yes('W3 nobody arrives in a held city, whenever their pick was made', !!arriveFn &&
+    /const held = heldTown\(entry\.key\);\s*if \(held\) \{[\s\S]{0,240}return false;/.test(arriveFn) &&
+    arriveFn.indexOf('heldTown(entry.key)') < arriveFn.indexOf("mp.set(actorId, 'spawnPoint'"));
+yes('W3 the panel\'s town pick refuses a held city with why', /\} else if \(chargen\.heldBy && chargen\.heldBy\(town\)\) \{\s*r = \{ ok: false, why: 'it is held \(/.test(gm) &&
+    /heldBy: heldTown,/.test(gm));
+
 // ------------------------------------------------------- the staff's file --
 
 const dataText = fs.readFileSync(path.join(ROOT, 'game', 'data', 'world-events.json'), 'utf8');
@@ -102,6 +126,15 @@ function memoryDisk(files) {
 }
 
 const DATA_FILE = 'gm/data/world-events.json';
+// The catalogue's kept actors (NPC_POPULATION_DATA keep): two town animals of
+// Falkreath, one on its ground and one in its inn, a sewer enemy on its ground,
+// and a town animal of somewhere else.
+const KEEP = [
+  ['a1:Skyrim.esm', 'c1:Skyrim.esm', '3c:Skyrim.esm', [-36000, -89000, -3000], 512, 30, 'animal', 'city', 0, 4, 'falk-goats', 0, 'goat'],
+  ['a2:Skyrim.esm', 'c2:Skyrim.esm', 'dead-mans-drink', [10, 10, 0], 512, 30, 'animal', 'city', 0, 4, 'falk-dog', 0, 'dog'],
+  ['a3:Skyrim.esm', 'c3:Skyrim.esm', '3c:Skyrim.esm', [-36100, -89100, -3000], 512, 30, 'enemy', 'sewer', 1, 4, 'falk-rats', 0, 'skeever'],
+  ['a4:Skyrim.esm', 'c1:Skyrim.esm', '3c:Skyrim.esm', [20000, -12000, -4500], 512, 30, 'animal', 'city', 0, 4, 'wr-goats', 0, 'goat']
+];
 const STATE = 'priv/world-events.json';
 
 function server(files) {
@@ -115,7 +148,9 @@ function server(files) {
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(POLICY + '\nconst NPC_POPULATION_DATA={version:1,plugins:["Skyrim.esm"],keep:[]};', ctx);
+  vm.runInContext(POLICY + '\nconst NPC_POPULATION_DATA={version:1,plugins:["Skyrim.esm"],keep:' + JSON.stringify(KEEP) + '};', ctx);
+  // The catalogue's placed actors are the world's own forms.
+  KEEP.forEach(row => mp.props.set(mp.getIdFromDesc(row[0]), { baseDesc: row[1], locationalData: { cellOrWorldDesc: row[2], pos: row[3].slice(), rot: [0, 0, 0] } }));
   const discarded = [];
   ctx.removeSpawned = id => { mp.removed.push(id); try { ctx.__thornswoodNpcPopulation.release(id); } catch (e) {} mp.destroyActor(id); return true; };
   function start() {
@@ -152,6 +187,18 @@ function withFile(doc) { const files = {}; files[DATA_FILE] = JSON.stringify(doc
       throwsOn(bad(d => { d.events[0].groups = [{ id: 'g', name: 'G', world: '3c:Skyrim.esm', points: [[0, 0, 0]], bases: [] }]; })) &&
       throwsOn(bad(d => { d.events[0].groups = [{ id: 'g', name: 'G', world: '3c:Skyrim.esm', points: [[0, 0]], bases: ['1:Skyrim.esm'] }]; })));
   yes('K1 as shipped nothing is stood up and no state is written', r.made.length === 0 && s.mp.placed.length === 0);
+  const up = SHIPPED.events.find(e => e.id === 'undead-uprising');
+  yes('D3 the uprising: five groups in each of the four undead areas of Patrick\'s map, three to five members each, at dungeon doors in Tamriel',
+      up.groups.length === 20 && up.groups.every(g => g.points.length >= 3 && g.points.length <= 5 && g.world === '3c:Skyrim.esm') &&
+      ['Hjaalmarch', 'west Whiterun hold', 'the Pale and Winterhold border', 'Falkreath hold'].every(z => up.groups.filter(g => g.name.endsWith('(' + z + ')')).length === 5));
+  const HELD = { markarth: 'the Forsworn', riften: 'the Black-Briar group', falkreath: 'the undead', winterhold: 'necromancers', whiterun: 'its corrupt court', morthal: 'the undead' };
+  const holdTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'gamemode-tables', 'BUILDING_HOLD.json'), 'utf8'));
+  yes('D3 six held cities, each on its own switch: its hold, its ground, its occupiers and its buildings, every one a building of that hold',
+      Object.keys(HELD).every(h => {
+        const e = SHIPPED.events.find(x => x.id === 'held-' + h);
+        return e && e.name.endsWith(' held by ' + HELD[h]) && JSON.stringify(e.locks.holds) === JSON.stringify([h]) && e.town &&
+          e.groups.length >= 3 && e.locks.buildings.length >= 10 && e.locks.buildings.every(b => holdTable[b] === h);
+      }) && ['solitude', 'dawnstar', 'windhelm'].every(h => !SHIPPED.events.some(e => e.locks.holds.indexOf(h) >= 0)));
 }
 
 const DOC = {
@@ -162,6 +209,7 @@ const DOC = {
         bases: ['567c8:Skyrim.esm', 'bccc7:Skyrim.esm', 'bccc7:Skyrim.esm'] }],
       locks: { buildings: ['shack-1'], holds: [] } },
     { id: 'falkreath-held', name: 'The undead hold Falkreath', about: 'Falkreath is held.', leash: 1024, tier: 3, bodyMinutes: 5,
+      town: { worlds: [], squares: { '3c:Skyrim.esm': ['-9,-22'] } },
       groups: [], locks: { buildings: ['dead-mans-drink'], holds: ['falkreath'] } }
   ]
 };
@@ -229,6 +277,36 @@ const DOC = {
   const rev9 = JSON.parse(files[STATE]).revision;
   yes('K9 a held city: its hold is held and its building locked while its event is on', api().setOn(rev9, 'falkreath-held', true) === true &&
       api().heldBy('Falkreath') === 'The undead hold Falkreath' && /nobody can claim this/.test(api().claimRefusal('dead-mans-drink')));
+  const P = d => s.mp.props.get(s.mp.getIdFromDesc(d));
+  yes('K11 its own people die: the town animal on its ground and the one in its locked inn are out of the world, marked with what they were',
+      P('a1:Skyrim.esm').isDisabled === true && P('a2:Skyrim.esm').isDisabled === true &&
+      P('a1:Skyrim.esm').thornswoodWorldEventGone.event === 'falkreath-held' && P('a1:Skyrim.esm').thornswoodWorldEventGone.disabled === false);
+  yes('K11 a sewer enemy on its ground and a town animal of another city are left alone',
+      P('a3:Skyrim.esm').isDisabled === undefined && P('a4:Skyrim.esm').isDisabled === undefined);
+  const row11 = api().view().rows.find(x => x.id === 'falkreath-held');
+  yes('K11 the view counts its two people, gone', row11.people === 2 && row11.peopleGone === true);
+  const rev11 = JSON.parse(files[STATE]).revision;
+  yes('K11 nobody can bring its people back while the city is held', api().bringBack(rev11, 'falkreath-held') === false && P('a1:Skyrim.esm').isDisabled === true);
+  yes('K11 freed, the city opens but its people stay dead', api().setOn(rev11, 'falkreath-held', false) === true &&
+      api().heldBy('falkreath') === null && api().claimRefusal('dead-mans-drink') === null &&
+      P('a1:Skyrim.esm').isDisabled === true && JSON.parse(files[STATE]).events['falkreath-held'].peopleGone === true);
+  const again11 = s.start();
+  yes('K11 a restart keeps them dead', again11.api.view().rows.find(x => x.id === 'falkreath-held').peopleGone === true && P('a2:Skyrim.esm').isDisabled === true);
+  const rev11b = JSON.parse(files[STATE]).revision;
+  yes('K11 an admin brings them back while it is off: as they were, unmarked', api().bringBack(rev11b, 'falkreath-held') === true &&
+      P('a1:Skyrim.esm').isDisabled === false && P('a2:Skyrim.esm').isDisabled === false && P('a1:Skyrim.esm').thornswoodWorldEventGone === null &&
+      JSON.parse(files[STATE]).events['falkreath-held'].peopleGone === false);
+  yes('K11 an event with no city has no people to bring back', api().bringBack(JSON.parse(files[STATE]).revision, 'uprising') === false);
+
+  // every event at once
+  const rev12 = JSON.parse(files[STATE]).revision;
+  yes('K12 every event switched on in one press', api().setAll(rev12, true) === true && api().isOn('uprising') && api().isOn('falkreath-held') &&
+      JSON.parse(files[STATE]).revision === rev12 + 1 && P('a1:Skyrim.esm').isDisabled === true);
+  const rev12b = JSON.parse(files[STATE]).revision;
+  yes('K12 nothing to switch is refused', api().setAll(rev12b, true) === false);
+  yes('K12 every event switched off in one press: no member stands, nothing held', api().setAll(rev12b, false) === true &&
+      !api().isOn('uprising') && !api().isOn('falkreath-held') && Object.keys(JSON.parse(files[STATE]).slots).length === 0 && api().heldBy('falkreath') === null);
+  yes('K12 a press on an old revision is refused', api().setAll(rev12b, true) === false);
 }
 
 {

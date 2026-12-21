@@ -22,7 +22,7 @@
   admin switches it on and off on the Events tab of Staff World; each switch
   is in the staff log. The state is private/world-events.json, written whole,
   so a restart keeps it: { version, revision, events: { <id>: { on, run,
-  since } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
   A RUN. Switching an event on starts a run with an id of its own. Each slot
@@ -38,6 +38,23 @@
   once. A member the policy meets from a run that is over, or of an event
   that is off, is discarded the same way, so nothing of an old run stands
   after a restart.
+
+  A HELD CITY'S OWN PEOPLE DIED (Patrick, 21 Dec, on q-uprising-people:
+  "They died dude, this is RP, players will than take over the city"). An
+  event that holds a city names its ground (town: the worldspaces that are
+  the city throughout, and the squares of a shared worldspace that are its,
+  measured from the game's own town line). Its people are the kept placed
+  actors of the NPC catalogue (NPC_POPULATION_DATA keep) that trade, drive a
+  carriage or live in the city as town animals, on that ground or in one of
+  its locked buildings. Switching the event on takes them out of the world
+  (isDisabled, with a mark of what they were before), and switching it off
+  does not bring them back: people take the city over. An admin can bring
+  them back on the Events tab only while the event is off, for Dev to test
+  again (peopleGone in the state).
+
+  EVERYTHING AT ONCE (Patrick, "both actually please", on whether staff get
+  one switch for each city or one for everything): setAll switches every
+  event on or off in one press, beside each event's own switch.
 
   WHAT IT NEVER DOES. With the data or the state file unreadable it stands
   nobody up, takes nobody down, writes nothing and locks nothing, and the
@@ -80,6 +97,15 @@
       if (!locks || !Array.isArray(locks.buildings) || !Array.isArray(locks.holds) ||
           !locks.buildings.every(function (b) { return typeof b === 'string' && b.length > 0 && b.length <= 120; }) ||
           !locks.holds.every(function (h) { return HOLDS.indexOf(h) >= 0; })) throw new Error(e.id + ': locks needs buildings and holds');
+      // A held city's ground, where its people are found. Required when the
+      // event holds a city, and nowhere else.
+      if (locks.holds.length || e.town !== undefined) {
+        var t = e.town;
+        if (!t || !Array.isArray(t.worlds) || !t.worlds.every(function (w) { return typeof w === 'string' && DESC.test(w); }) ||
+            !t.squares || typeof t.squares !== 'object' || Array.isArray(t.squares) ||
+            !Object.keys(t.squares).every(function (w) { return DESC.test(w) && Array.isArray(t.squares[w]) && t.squares[w].every(function (q) { return typeof q === 'string' && /^-?\d{1,3},-?\d{1,3}$/.test(q); }); }) ||
+            !locks.holds.length) throw new Error(e.id + ': a held city needs its holds and its town ground');
+      }
     });
     return doc;
   }
@@ -103,7 +129,7 @@
       var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
       if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.events || typeof doc.events !== 'object' || Array.isArray(doc.events) ||
           !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead)) return null;
-      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
+      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
       var okSlots = Object.keys(doc.slots).every(function (k) { return parseKey(k) && typeof doc.slots[k] === 'string' && HEX.test(doc.slots[k]); });
       if (!okEvents || !okSlots || !doc.dead.every(function (k) { return typeof k === 'string' && parseKey(k); })) return null;
       return doc;
@@ -130,6 +156,49 @@
     } : null;
   }
   publishTable();
+
+  /*
+    THE PEOPLE OF A HELD CITY: the catalogue's kept actors that trade, drive or
+    live in the town (role trader or transport, or habitat city) on its ground
+    or in one of its locked buildings. Read once per event.
+  */
+  var PEOPLE = 'thornswoodWorldEventGone', peopleCache = {};
+  function peopleOf(ev) {
+    if (!ev.town) return [];
+    if (peopleCache[ev.id]) return peopleCache[ev.id];
+    var keepRows = typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && Array.isArray(NPC_POPULATION_DATA.keep) ? NPC_POPULATION_DATA.keep : null;
+    if (!keepRows) throw new Error('the NPC catalogue is not on this server, so the city\'s people are not known');
+    var worlds = new Set(ev.town.worlds), buildings = new Set(ev.locks.buildings), out = [];
+    keepRows.forEach(function (row) {
+      if (!(row[6] === 'trader' || row[6] === 'transport' || row[7] === 'city')) return;
+      var cell = row[2], pos = row[3], square = Math.floor(pos[0] / 4096) + ',' + Math.floor(pos[1] / 4096);
+      if (worlds.has(cell) || buildings.has(cell) || (own(ev.town.squares, cell) && ev.town.squares[cell].indexOf(square) >= 0)) out.push(row[0]);
+    });
+    peopleCache[ev.id] = out;
+    return out;
+  }
+  // Out of the world while the event's people are gone, back as they were
+  // once an admin brings them back. Answers how many it changed.
+  function keepPeople(next) {
+    var changed = 0;
+    data.events.forEach(function (ev) {
+      if (!ev.town) return;
+      var gone = !!(next.events[ev.id] && next.events[ev.id].peopleGone), list;
+      try { list = peopleOf(ev); } catch (e) { wlog(ev.id + ':', e && e.message); return; }
+      list.forEach(function (desc) {
+        var id = 0, mark = null;
+        try { id = mp.getIdFromDesc(desc); mark = mp.get(id, PEOPLE) || null; } catch (e) { wlog(ev.id + ': ' + desc + ' could not be read:', e && e.message); return; }
+        if (gone && !mark) {
+          mp.set(id, PEOPLE, { event: ev.id, disabled: mp.get(id, 'isDisabled') === true });
+          mp.set(id, 'isDisabled', true); changed++;
+        } else if (!gone && mark && mark.event === ev.id) {
+          mp.set(id, 'isDisabled', mark.disabled === true);
+          mp.set(id, PEOPLE, null); changed++;
+        }
+      });
+    });
+    return changed;
+  }
 
   // The form is still there and still this slot's member of this run.
   function holds(id, ev, key) {
@@ -169,7 +238,8 @@
       delete next.slots[key];
     });
     next.dead = next.dead.filter(function (key) { var k = parseKey(key); return isOnIn(next, k.event); });
-    if (!population || typeof population.admit !== 'function') { wlog('no NPC population on this server, so no member is stood up'); return { made: made, gone: gone }; }
+    var people = keepPeople(next);
+    if (!population || typeof population.admit !== 'function') { wlog('no NPC population on this server, so no member is stood up'); return { made: made, gone: gone, people: people }; }
     data.events.forEach(function (ev) {
       if (!isOnIn(next, ev.id)) return;
       ev.groups.forEach(function (gr) {
@@ -181,7 +251,7 @@
         }
       });
     });
-    return { made: made, gone: gone };
+    return { made: made, gone: gone, people: people };
   }
   function isOnIn(doc, id) { return !!(eventOf(id) && doc.events[id] && doc.events[id].on === true); }
 
@@ -209,14 +279,43 @@
   function setOn(revision, id, on) {
     if (!state || !data || !eventOf(id) || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
     if (isOn(id) === on) return false;
+    return apply(revision, [id], on);
+  }
+  // Every event at once, on or off; false when there is nothing to switch.
+  function setAll(revision, on) {
+    if (!state || !data || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
+    var ids = data.events.filter(function (e) { return isOn(e.id) !== on; }).map(function (e) { return e.id; });
+    return ids.length ? apply(revision, ids, on) : false;
+  }
+  function apply(revision, ids, on) {
     var next = JSON.parse(JSON.stringify(state));
     next.revision++;
-    next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now() };
-    if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
+    ids.forEach(function (id) {
+      var was = next.events[id], ev = eventOf(id);
+      // A held city's people die when it is taken, and stay dead when it is freed.
+      next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now(),
+        peopleGone: !!ev.town && (on || !!(was && was.peopleGone)) };
+      if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
+    });
     if (!commit(next)) return false;
     var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
     commit(filled);
-    wlog(id, on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down');
+    wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
+    return true;
+  }
+  // An admin brings a freed city's people back (Dev, to test again). Only
+  // while the event is off and its people are gone.
+  function bringBack(revision, id) {
+    var ev = eventOf(id);
+    if (!state || !ev || !ev.town || isOn(id) || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER ||
+        !state.events[id] || !state.events[id].peopleGone) return false;
+    var next = JSON.parse(JSON.stringify(state));
+    next.revision++;
+    next.events[id].peopleGone = false;
+    if (!commit(next)) return false;
+    var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
+    commit(filled);
+    wlog(id + ': its people brought back,', counts.people, 'changed');
     return true;
   }
 
@@ -268,13 +367,14 @@
           try { var s = mp.getNpcAIState(parseInt(state.slots[key], 16) >>> 0); if (s && !s.isDead && !s.isDisabled) standing++; } catch (err) { }
         });
         var row = state.events[e.id];
-        return { id: e.id, name: e.name, about: e.about, on: isOn(e.id), since: row ? row.since : 0, groups: e.groups.length, slots: slots, standing: standing,
+        var people = null; try { people = peopleOf(e).length; } catch (err) { people = null; }
+        return { id: e.id, people: people, peopleGone: !!(row && row.peopleGone), name: e.name, about: e.about, on: isOn(e.id), since: row ? row.since : 0, groups: e.groups.length, slots: slots, standing: standing,
           fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice() };
       })
     };
   }
 
-  g.__thornswoodWorldEvents = { view: view, setOn: setOn, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====

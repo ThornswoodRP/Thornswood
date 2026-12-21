@@ -49,7 +49,7 @@ function room({ state = { stage: 'choosing' }, cell = hall, missing = 0, distanc
     __thornswoodCharacter: { beginCreation(actor) { opened.push(actor); } },
     log() {}
   });
-  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'activateHallDoor']) {
+  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'heldTown', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'activateHallDoor']) {
     const match = chargen.match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
     assert.ok(match, `${name} is wired into the creation module`);
     vm.runInContext(match[0], env);

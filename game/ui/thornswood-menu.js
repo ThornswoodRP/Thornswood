@@ -3163,12 +3163,16 @@
       var ev=d.events,evCard=el('div','card');wrap.appendChild(evCard);
       if(!ev||ev.error){evCard.appendChild(el('p','desc',ev&&ev.error||'World events are unavailable.'));}
       else{
-        evCard.appendChild(el('p','desc','Every event starts off. While one is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held.'));
+        evCard.appendChild(el('p','desc','Every event starts off. While one is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held. A held city\'s own people die when it is taken and do not come back when it is freed.'));
+        if(d.admin&&ev.rows.length){var allOn=el('button','tsbtn primary','Switch every event on');allOn.onclick=function(){confirmChoice('Switch every event on','Stand every event\'s enemies up and lock every held city?',function(){net('/staffworld events all '+ev.revision+' on');});};evCard.appendChild(allOn);
+          var allOff=el('button','tsbtn','Switch every event off');allOff.onclick=function(){confirmChoice('Switch every event off','Take every event\'s enemies out of the world and open every held city?',function(){net('/staffworld events all '+ev.revision+' off');});};evCard.appendChild(allOff);}
         ev.rows.forEach(function(r){var item=el('div','card');item.appendChild(el('div','name',r.name));item.appendChild(el('div','desc',r.about));
           field('State',r.on?'On since '+new Date(r.since).toLocaleString():'Off',item);
           field('Enemies',r.on?r.standing+' standing, '+r.fallen+' fallen, of '+r.slots:r.slots+' in '+r.groups+' groups',item);
           field('Locks',r.buildings+' buildings'+(r.holds.length?', the cities of '+r.holds.map(cap).join(', '):''),item);
-          if(d.admin){var flip=el('button','tsbtn'+(r.on?'':' primary'),r.on?'Switch off':'Switch on');flip.onclick=function(){confirmChoice((r.on?'Switch off ':'Switch on ')+r.name,r.on?'Take every one of its enemies out of the world and let its buildings be claimed?':'Stand its enemies up and lock what it holds from being claimed?',function(){net('/staffworld events switch '+ev.revision+' '+r.id+' '+(r.on?'off':'on'));});};item.appendChild(flip);}
+          if(r.holds.length)field('Its people',r.people===null?'Unknown on this server':r.peopleGone?r.people+' gone':r.people+' in the city',item);
+          if(d.admin){var flip=el('button','tsbtn'+(r.on?'':' primary'),r.on?'Switch off':'Switch on');flip.onclick=function(){confirmChoice((r.on?'Switch off ':'Switch on ')+r.name,r.on?'Take every one of its enemies out of the world and let its buildings be claimed?':'Stand its enemies up and lock what it holds from being claimed?',function(){net('/staffworld events switch '+ev.revision+' '+r.id+' '+(r.on?'off':'on'));});};item.appendChild(flip);
+            if(!r.on&&r.peopleGone){var back=el('button','tsbtn','Bring its people back');back.onclick=function(){confirmChoice('Bring back the people of '+r.name,'Put the city\'s own traders, drivers and animals back in the world?',function(){net('/staffworld events people '+ev.revision+' '+r.id);});};item.appendChild(back);}}
           evCard.appendChild(item);});
       }
     }else if(kind==='patrols'){
