@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/release/collection-permissions.js update",
   "collection": "7essxf",
-  "revision": 15,
+  "revision": 16,
   "mods": [
     {
       "modId": 198,
