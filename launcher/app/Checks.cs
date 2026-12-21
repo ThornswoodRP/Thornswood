@@ -68,6 +68,40 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// The Script Extender row on the Play page and Diagnostics: green
+        /// when the script extender's runtime for 1.6.1170 is in the game
+        /// folder, and its detail is the version that file says it is
+        /// (#6448). It said "skse64 2.2.6" whatever was there, while the
+        /// collection installs 2.2.8.
+        /// </summary>
+        public static Check ScriptExtenderRow(string game)
+        {
+            string dll = string.IsNullOrEmpty(game) ? "" : Path.Combine(game, "skse64_1_6_1170.dll");
+            bool ok = dll.Length > 0 && File.Exists(dll);
+            return new Check("Script Extender", ok, ok ? ScriptExtenderVersion(dll) : "skse64_1_6_1170.dll not found")
+                   { Problem = "Script Extender missing" };
+        }
+
+        /// <summary>
+        /// The script extender's version, as "skse64 2.2.8", read from the
+        /// version its runtime file carries. SKSE builds that file with
+        /// skse_version.rc, whose FILEVERSION is 0, then its major, minor and
+        /// beta numbers, the same numbers its log's first line prints. A file
+        /// with no version in it says so rather than naming one.
+        /// </summary>
+        public static string ScriptExtenderVersion(string dll)
+        {
+            try
+            {
+                FileVersionInfo v = FileVersionInfo.GetVersionInfo(dll);
+                if (v.FileMajorPart == 0 && (v.FileMinorPart | v.FileBuildPart | v.FilePrivatePart) != 0)
+                    return "skse64 " + v.FileMinorPart + "." + v.FileBuildPart + "." + v.FilePrivatePart;
+            }
+            catch (Exception ex) { Swallow.Note("Checks.ScriptExtenderVersion", ex); }
+            return "installed, version not readable";
+        }
+
+        /// <summary>
         /// The Address Library file the game in this folder will open, as a
         /// full path, with the build it is for ("1.6.1170") in build. Both
         /// are "" when SkyrimSE.exe is missing or carries no version.
@@ -415,6 +449,25 @@ namespace Thornswood
                 return string.Equals(name, "Vortex.exe", StringComparison.OrdinalIgnoreCase) ? exe : "";
             }
             catch { return ""; }
+        }
+
+        /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods, read from its state.v2
+        /// (VortexProfileState.Nexus, #8936): Unknown when there is no state
+        /// to read or it did not read. open and version as there.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open, out string version)
+        {
+            open = false; version = "";
+            try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
+            // What the reader throws: a file it could not open or read, or
+            // bytes that are not the LevelDB it expects.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false; version = "";
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
         }
 
         /// <summary>
@@ -771,7 +824,10 @@ namespace Thornswood
                 {
                     string n = raw.Trim();
                     if (n.Length == 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (wanted.Contains(n) || l.Contains(n)) continue;
+                    // A paid one is stray even when a list names it: only the
+                    // four free ones are allowed (LoadOrder.FreeCreation).
+                    bool paid = LoadOrder.IsCreation(n) && !LoadOrder.IsFreeCreation(n);
+                    if ((wanted.Contains(n) && !paid) || l.Contains(n)) continue;
                     if (!File.Exists(Path.Combine(data, n))) continue;
                     if (TakesNoPlace(n) && (!lightCounts || theirs.Contains(n))) continue;
                     l.Add(n);
@@ -965,8 +1021,7 @@ namespace Thornswood
             var l = new List<Check>();
             l.Add(new Check("Game build", bytes == cfg.ExpectedExeBytes, Downgrade.Describe(cfg, exe))
                   { Problem = File.Exists(exe) ? "Wrong Skyrim build" : "Skyrim not found" });
-            l.Add(new Check("Script Extender", File.Exists(Path.Combine(game, "skse64_1_6_1170.dll")), "skse64 2.2.6")
-                  { Problem = "Script Extender missing" });
+            l.Add(ScriptExtenderRow(game));
             // Advisory, so it warns and never shuts Play. See AddressLibraryRow.
             l.Add(AddressLibraryRow(game, bytes == cfg.ExpectedExeBytes));
             bool mpOk = File.Exists(Paths.MpClient);

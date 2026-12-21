@@ -9,7 +9,7 @@ const cases=[
  ['box','Box',{open:true,where:'Whiterun',rows:[],pack:[],packGold:50}],
  ['ride','Ride',{open:true,driver:'Bjorlam',stops:[{name:'Solitude',fare:20}]}],
  ['dungeon','Dungeon',{open:true,name:'Bleak Falls Temple',tier:2,tierWord:'Tier 2',of:4,enemies:'Its enemies have a quarter more health and hit a tenth harder.',chests:'',inside:'Nobody else is inside now.'}],
- ['treat','Treat',{rows:[]}],['repair','Repair',{rows:[],kits:[]}],['furniture','Furniture',{rows:[]}],
+ ['preserve','Preserve',{open:true,may:true,salt:3,rows:[{base:'1%3ASkyrim.esm',left:2,name:'Venison',count:3}]}], ['treat','Treat',{rows:[]}],['repair','Repair',{rows:[],kits:[]}],['furniture','Furniture',{rows:[]}],
  ['maneuvers','Maneuvers',null],['help','Help',null],
  ['merchant','Merchant',{open:true,sessionId:'merchant-a',trader:'Smith',place:'Whiterun',rows:[],quests:[]}],
  ['ship','Ship',{open:true,mode:'dock',port:{name:'Solitude'},lines:[],boats:[],routes:[]}]
@@ -49,7 +49,7 @@ for(const name of ['skills','maneuvers']){
  for(const file of ['bridge',name])p.run(file,fs.readFileSync(path.join(ui,'thornswood-'+file+'.js'),'utf8'));
  const api=p.win[name==='skills'?'thornswoodSkills':'thornswoodManeuvers'];
  if(name==='skills')api.setData(null,{panel:{class:'hunter',profession:'smith',ranks:{},tree:{},points:0}});
- else api.setRows([{key:'cover',name:'Cover',stamina:10,ready:true}],'M');
+ else api.setRows([{key:'set',name:'Set',stamina:10,ready:true}],'M');
  api.open();const button=name==='skills'?p.doc.querySelectorAll('#ts-skills .navrow')[1]:p.doc.querySelector('#ts-maneuvers .row');
  yes(name+' navigation rows are native buttons',button&&button.tagName==='BUTTON');button.focus();
  const before=p.sent.length;
@@ -61,7 +61,7 @@ for(const name of ['skills','maneuvers']){
   button.click();const next=p.doc.querySelectorAll('#ts-skills .navrow')[1];
   yes('K native navigation keeps the chosen section and focus without confirming',next.classList.contains('on')&&p.doc.activeElement===next&&p.sent.length===before);
  }else{
-  p.fire(button,'click','');yes('a native maneuver click keeps its existing single command',p.sent.length===before+1&&p.sent.at(-1)==='/maneuver cover'&&!api.isOpen());
+  p.fire(button,'click','');yes('a native maneuver click keeps its existing single command',p.sent.length===before+1&&p.sent.at(-1)==='/maneuver set'&&!api.isOpen());
  }
 }
 // An explicit empty/disabled/hidden-control boundary, independent of any panel.
@@ -95,5 +95,30 @@ for(const name of ['skills','maneuvers']){
  api.setRows([other],'M');
  yes('a disappeared maneuver returns focus to the named dialog without selecting another',
   p.doc.activeElement===p.doc.getElementById('ts-maneuvers')&&!p.sent.length);
+}
+{
+ const p=makePage();
+ let tick,clock=1000;
+ p.win.Date={now:()=>clock};
+ p.win.setInterval=fn=>{tick=fn;return 1;};
+ for(const file of ['bridge','preserve'])p.run(file,fs.readFileSync(path.join(ui,'thornswood-'+file+'.js'),'utf8'));
+ const api=p.win.thornswoodPreserve;
+ const a={base:'1%3ASkyrim.esm',left:2,name:'Venison',count:5,leftMs:2000};
+ const b={base:'2%3ASkyrim.esm',left:4,name:'Beef',count:2,leftMs:4000};
+ const data={open:true,may:true,salt:5,wood:2,fire:true,rows:[a,b]};
+ api.setData(data);
+ const qty=p.doc.querySelector('[data-count="0"]');qty.value='2';qty.focus();
+ api.setData({...data,rows:[b,a]});
+ yes('preserving refresh retains the same focused food quantity when rows reorder',
+  p.doc.activeElement===qty&&qty.getAttribute('data-count')==='1'&&qty.value==='2');
+ clock=3000;tick();tick();
+ yes('expired food requests one refresh and disables its stale action',p.sent.filter(x=>x==='/preserve refresh').length===1&&p.doc.querySelector('[data-n="1"]').disabled);
+ clock=7999;tick();yes('pending refresh is rate limited to five seconds',p.sent.filter(x=>x==='/preserve refresh').length===1);
+ clock=8000;tick();yes('a lost refresh can retry after five seconds',p.sent.filter(x=>x==='/preserve refresh').length===2);
+ api.setData({...data,rows:[b],spoiled:[{name:'Venison (spoiled)',count:5}]});
+ yes('a removed raw row releases its focused quantity to the named dialog',p.doc.activeElement.getAttribute('role')==='dialog');
+ api.close();
+ api.setData({...data,refresh:true});
+ yes('a delayed timer reply does not reopen the closed preserving panel',!api.isOpen());
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

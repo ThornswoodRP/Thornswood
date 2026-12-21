@@ -184,7 +184,7 @@ async function main() {
   yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
       /data-text="/.test(settings) && /tell\('set TextSize ' \+/.test(settings) && /state\.textChoices/.test(settings));
   yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
-      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /TextSize\\s\*=/.test(front) &&
+      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('E the front writes TextSize from the panel, 100 taking its line out',
       /name === 'TextSize'/.test(front) && /value = v === 100 \? null : String\(v\);/.test(front));

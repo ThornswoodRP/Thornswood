@@ -121,6 +121,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     if (shown !== '') return shown;
     return api.take(actorId, 'all', '').line || null;
   };
+  api.box = g;
   api.lists = function (id) { return ((store[id] || {}).thornswoodLootView) || null; };
   api.idOf = idOf;
   api.clock = function (n) { if (n !== undefined) clock = n; return clock; }
@@ -920,6 +921,20 @@ if (block) {
   yes('#8989 after its rest the chest rolls afresh, and what was left of the old roll goes',
     !!roll2 && r2.ledger().entries[ref].at === r2.clock() && r2.ledger().entries[ref].left.items.length === roll2.items.length &&
     r2.ledger().entries[ref].takers.length === 0);
+  // A built dungeon's run (#9179) is made at its door; a take inside it adds
+  // the chest to that run and never starts a second one.
+  const rm = rig(function () { return 0; });
+  rm.putActor(1, '371de:Skyrim.esm');
+  rm.putChest(chest, 'TreasureChestLarge');
+  rm.box.__thornswoodDungeons = { entryState: function () { return { runId: 'built-run', tier: 1, status: 'open' }; } };
+  const unreserved = rm.openChest(1, chest);
+  yes('#8989 inside a built dungeon, somebody with no run there is shown no list', unreserved === null && !rm.lists(1));
+  rm.reserveManaged([1], '371de:Skyrim.esm', 'built-run');
+  const mroll = rm.openChest(1, chest);
+  rm.take(1, 'all', '');
+  const mruns = rm.ledger().entries['runs:1'].runs;
+  yes('#8989 a take inside a built dungeon\'s run adds the chest to that run and starts no other',
+    !!mroll && mruns.length === 1 && mruns[0].managed === 'built-run' && mruns[0].chests.indexOf(ref) >= 0);
   // The command the list's buttons send.
   const lines = [];
   const c = r2.command(['/loot', 'all'], 1, 1, function (p, line) { lines.push(line); });

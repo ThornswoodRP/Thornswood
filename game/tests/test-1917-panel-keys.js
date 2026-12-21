@@ -108,6 +108,10 @@ const OPEN = {
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
   // What a dungeon container or body holds (#8989): the server's list, with open, opens it.
   'thornswood-loot.js': { name: 'thornswoodLoot', open(p) { p.win.thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' }); } },
+  // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
+  // The builders' dungeons panel (#9179): staff, one dungeon listed.
+  'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
+  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },

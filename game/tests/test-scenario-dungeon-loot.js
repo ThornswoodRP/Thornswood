@@ -263,8 +263,8 @@ yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length ==
 const E8103 = w.box().__thornswoodDungeonEntry;
 const runsOf = function (a) { const r = ledger().entries['runs:' + (a >>> 0).toString(16)]; return r ? r.runs : []; };
 stand(CARA, CAVE, [40, -40, 0]);
-yes('G0 the door says the designer\'s chest and end chest gold for the tier (#8854) (' + E8103.view(CAVE, CARA, '').choices[0].chests + ')',
-    /^Its chests hold 2 to 5 gold and supplies, the end chest 5 to 10 gold and a piece of low quality gear, and each fills again 30 minutes after it is opened\.$/.test(E8103.view(CAVE, CARA, '').choices[0].chests));
+yes('G0 the door says the designer\'s chest and end chest gold for the tier (#8854) (' + E8103.view(CAVE, CARA, '').chests + ')',
+    /^Its chests hold 2 to 5 gold and supplies, the end chest 5 to 10 gold and a piece of low quality gear, and each fills again 30 minutes after it is opened\.$/.test(E8103.view(CAVE, CARA, '').chests));
 yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, CARA, '').note + ')',
     /^You have 3 of 3 tier 1 runs left\./.test(E8103.view(CAVE, CARA, '').note));
 w.run(31 * 60 * 1000);
@@ -328,4 +328,10 @@ yes('Z no handler threw and nothing the engine would refuse was done (' + w.faul
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',
     w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
+// Managed runs share one durable exact run identity and count once per entrant.
+const newLoot=w.box().__thornswoodDungeonLoot, usedBefore=newLoot.runsRemaining(ALDIS);
+yes('managed Tier 1 entry reserves one run',usedBefore>0&&newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('same managed run reentry never consumes another run',newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('same managed run across cells never consumes another run',newLoot.reserveManaged([ALDIS],T2,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('spent Tier 1 character cannot join a new managed run',!newLoot.canEnterManaged(CARA,CAVE,'managed-test-run'));
 t.done(w);

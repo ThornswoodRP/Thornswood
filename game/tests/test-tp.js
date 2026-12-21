@@ -36,6 +36,12 @@ function yes(what, cond) {
 }
 
 const NAME = tables.inGamemode(src, 'BUILDING_NAME');
+// The code a newer site goes by after its name (#8931).
+const CODE = tables.inGamemode(src, 'BUILDING_CODE');
+/* What staff ask /tp for: the name, and a newer site's code after it. */
+function asked(k) {
+  return CODE && Object.prototype.hasOwnProperty.call(CODE, k) ? NAME[k] + ', site ' + CODE[k] : NAME[k];
+}
 const BYDOOR = tables.inGamemode(src, 'BUILDING_BY_DOOR');
 const DATA = tables.inGamemode(src, 'DATA');
 yes('the named building table is in the gamemode', NAME !== null);
@@ -76,7 +82,7 @@ function rig(opts) {
     is measuring itself.
   */
   const fn = new Function(
-    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA',
+    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA',
     'g', 'idOf', 'mp', 'log', 'Object', 'String',
     block + '\nreturn { places: places, findPlace: findPlace, namedPlace: namedPlace,' +
             ' index: buildNamedDoors };');
@@ -86,22 +92,71 @@ function rig(opts) {
                    start: { desc: '3c:Skyrim.esm', pos: [19189.1, -12006.5, -4558.4], rot: [0, 0, 309.9] },
                    arrival: { desc: '1605e:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0] } } },
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
-    BYDOOR, NAME, DATA, opts.globals || {},
-    function (desc) { return opts.noDoors ? 0 : 1; },
+    BYDOOR, NAME, CODE, DATA, opts.globals || {},
+    function (desc) { return opts.noDoors ? 0 : idFor(desc); },
     {
       get: function (id, key) {
         if (key === 'pos') { return [10, 20, 30]; }
         // The door's own cell: the building itself for an inside door, a
         // street cell for an outside one.
-        if (key === 'worldOrCellDesc') { return rigCell; }
+        if (key === 'worldOrCellDesc') { return CELL_OF[DESC_OF[id]] || rigCell; }
         return undefined;
+      },
+      // Every door has a pair whose teleport carries the spot in front of it
+      // (#8306): [10, 120, 30], or what the game's records hold for the doors
+      // in MEASURED.
+      lookupEspmRecordById: function (id) {
+        const desc = DESC_OF[id];
+        let to = 0, pos = [0, 0, 0], rot = 0;
+        if (desc && MEASURED[desc]) {
+          to = idFor(MEASURED[desc].to); pos = MEASURED[desc].pos; rot = MEASURED[desc].rot;
+        } else if (desc) {
+          to = id + PAIR;
+        } else if (id > PAIR) {
+          to = id - PAIR; pos = [10, 120, 30];
+        } else {
+          throw new Error('no record');
+        }
+        const v = new DataView(new ArrayBuffer(32));
+        v.setUint32(0, to, true);
+        for (let i = 0; i < 3; i++) { v.setFloat32(4 + 4 * i, pos[i], true); }
+        v.setFloat32(24, rot * Math.PI / 180, true);
+        return { record: { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] },
+                 toGlobalRecordId: function (x) { return x; } };
       }
     },
     function () { }, Object, String);
 }
 
-// The cell the fake mp hands back for the door currently being asked about.
+// The cell the fake mp hands back for a door not in CELL_OF.
 let rigCell = '3c:Skyrim.esm';
+// Every door its own id, as a live server gives it.
+const PAIR = 0x40000000;
+const ID_OF = {}, DESC_OF = {};
+let nextId = 0x100;
+function idFor(desc) {
+  if (!ID_OF[desc]) { ID_OF[desc] = nextId; DESC_OF[nextId] = desc; nextId++; }
+  return ID_OF[desc];
+}
+/*
+  Doors whose teleports were read out of Skyrim.esm, the spot each one's pair
+  puts a person on in front of it, as staff travel copied them in by hand
+  for Bleak Falls (#8558), Labyrinthian (#8712) and Redbelly Mine (#8585)
+  before /tp read every door's pair (#8306). Facing in degrees.
+*/
+const MEASURED = {
+  '37603:Skyrim.esm': { to: '15da5:Skyrim.esm', pos: [-2966.176513671875, -43330.66796875, 6141.13330078125], rot: 104.6127 },
+  '15da5:Skyrim.esm': { to: '37603:Skyrim.esm', pos: [0, 0, 0], rot: 0 },
+  'cd66d:Skyrim.esm': { to: '354cd:Skyrim.esm', pos: [-23556.646484375, 40878.578125, -6417.04052734375], rot: 5.2481 },
+  '354cd:Skyrim.esm': { to: 'cd66d:Skyrim.esm', pos: [0, 0, 0], rot: 0 },
+  '17525:Skyrim.esm': { to: '60c5f:Skyrim.esm', pos: [160720.890625, -60713.30859375, 7526.70458984375], rot: 85.72582 },
+  '60c5f:Skyrim.esm': { to: '17525:Skyrim.esm', pos: [0, 0, 0], rot: 0 }
+};
+const CELL_OF = {
+  '15da5:Skyrim.esm': '3c:Skyrim.esm', '37603:Skyrim.esm': '371de:Skyrim.esm',
+  '354cd:Skyrim.esm': '3c:Skyrim.esm', 'cd66d:Skyrim.esm': '83559:Skyrim.esm',
+  '60c5f:Skyrim.esm': '3c:Skyrim.esm', '17525:Skyrim.esm': '1382e:Skyrim.esm'
+};
 
 const api = rig();
 yes('the /tp lookup block runs', api !== null);
@@ -136,7 +191,7 @@ if (api && NAME && BYDOOR) {
 
   // S2: a named building resolves.
   {
-    const names = Object.keys(NAME).map(function (k) { return NAME[k]; });
+    const names = Object.keys(NAME).map(asked);
     const one = names.find(function (n) { return n.indexOf(' ') !== -1; }) || names[0];
     const r = api.findPlace(one.toLowerCase());
     yes('S2 a named building resolves by its full name (' + one + ')',
@@ -157,7 +212,7 @@ if (api && NAME && BYDOOR) {
       if (counts[w] === 1) {
         uniqueWord = w;
         for (const k in NAME) {
-          if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = NAME[k]; break; }
+          if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = asked(k); break; }
         }
         break;
       }
@@ -224,10 +279,10 @@ if (api && NAME && BYDOOR) {
     // which is the inside case. It must still resolve rather than refuse.
     const first = Object.keys(NAME)[0];
     rigCell = first;
-    const r2 = rig().findPlace(String(NAME[first]).toLowerCase());
+    const r2 = rig().findPlace(String(asked(first)).toLowerCase());
     yes('S7 a building whose doors all read as inside still resolves', !!r2.where);
     rigCell = '3c:Skyrim.esm';
-    const r3 = rig().findPlace(String(NAME[first]).toLowerCase());
+    const r3 = rig().findPlace(String(asked(first)).toLowerCase());
     yes('S7 and an outside door is used when there is one',
         !!r3.where && r3.where.desc === '3c:Skyrim.esm');
   }
@@ -295,15 +350,21 @@ if (api && NAME && BYDOOR) {
   delete globalThis.__thornswoodCarriages;
 }
 
+// #8306: the three places whose spot was copied in by hand now come out of
+// their doors' teleports like every other, to the same spots.
+function near(a, b) { return Array.isArray(a) && a.every(function (v, i) { return Math.abs(v - b[i]) < 0.001; }); }
 {
   const full = api.findPlace('bleak falls barrow');
   const temple = api.findPlace('bleak falls temple');
   const marker = [-2966.176513671875, -43330.66796875, 6141.13330078125];
   yes('Bleak Falls Barrow uses the Temple exit marker outside its real front door',
-    full.where?.desc === '3c:Skyrim.esm' && JSON.stringify(full.where.pos) === JSON.stringify(marker));
+    full.where?.desc === '3c:Skyrim.esm' && near(full.where.pos, marker) && Math.abs(full.where.rot[2] - 104.6127) < 0.001);
   yes('Bleak Falls Temple lands on the same front porch',
-    temple.where?.desc === '3c:Skyrim.esm' && JSON.stringify(temple.where.pos) === JSON.stringify(marker));
-  yes('the demo cell is not exposed under the principal Bleak Falls name', !api.index()['bleak falls barrow']);
+    temple.where?.desc === '3c:Skyrim.esm' && near(temple.where.pos, marker));
+  const barrow = api.index()['bleak falls barrow'];
+  yes('the demo cell is not exposed under the principal Bleak Falls name: the name leads to the Temple\'s doors',
+    !!barrow && barrow.doors.indexOf('15da5:Skyrim.esm') !== -1 &&
+    barrow.doors.every(function (d) { return BYDOOR[d] === '371de:Skyrim.esm'; }));
   yes('the same porch is offered for a unique partial Barrow search', api.findPlace('falls barrow').where?.town === 'Bleak Falls Barrow');
   yes('the adjacent Sanctum remains a separately searchable place', !!api.index()['bleak falls sanctum']);
 }
@@ -313,9 +374,9 @@ if (api && NAME && BYDOOR) {
   rigCell = '1cdd9:Skyrim.esm';
   const named = api.findPlace('labyrinthian');
   yes('Labyrinthian lands at the main gate’s return marker in Tamriel',
-    named.where?.desc === '3c:Skyrim.esm' && JSON.stringify(named.where.pos) === JSON.stringify(marker));
-  yes('only the main Labyrinthian entry is replaced',
-    !api.index().labyrinthian && !!api.index()['labyrinthian thoroughfare']);
+    named.where?.desc === '3c:Skyrim.esm' && near(named.where.pos, marker));
+  yes('the main Labyrinthian entry and the Thoroughfare stay two places',
+    !!api.index().labyrinthian && !!api.index()['labyrinthian thoroughfare']);
   yes('a partial name still asks which Labyrinthian destination',
     /Labyrinthian Thoroughfare/.test(api.findPlace('labyrinth').why || ''));
   rigCell = '3c:Skyrim.esm';
@@ -325,12 +386,12 @@ if (api && NAME && BYDOOR) {
   const marker = [160720.890625, -60713.30859375, 7526.70458984375];
   const redbelly = api.findPlace('redbelly mine');
   yes('Redbelly Mine uses the interior exit return marker in Tamriel',
-    redbelly.where?.desc === '3c:Skyrim.esm' && JSON.stringify(redbelly.where.pos) === JSON.stringify(marker) &&
-    Math.abs(redbelly.where.rot[2] - 85.725820386) < 0.00001);
+    redbelly.where?.desc === '3c:Skyrim.esm' && near(redbelly.where.pos, marker) &&
+    Math.abs(redbelly.where.rot[2] - 85.725820386) < 0.001);
   yes('both the full and partial Redbelly names resolve to the same marker',
     JSON.stringify(api.findPlace('redbelly').where) === JSON.stringify(redbelly.where));
-  yes('the exterior door mesh does not appear as a second Redbelly destination',
-    !api.index()['redbelly mine']);
+  yes('the exterior door mesh is not where anybody lands',
+    !!redbelly.where && !near(redbelly.where.pos, [10, 20, 30]));
 }
 
 console.log('');

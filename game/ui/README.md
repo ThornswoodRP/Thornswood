@@ -26,12 +26,14 @@ overlays into that one page:
 - carriage and ferry rides that E on a driver opens (`thornswood-ride.js`),
 - the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
 - the list E on a dungeon container or body opens, Take, Take all or Close (`thornswood-loot.js`, #8989),
+- built dungeons: the panel `/dungeons` opens, where anybody makes a dungeon, and the title shown on coming into one (`thornswood-dungeons.js`, the Server Mechanics package),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
+- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (`thornswood-menu.js`, the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives,
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
@@ -76,9 +78,11 @@ box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
 gold after a send) sets that field's value itself after the patch. The K
 panel builds its pages itself and rebuilds the open one only when what that
-page is drawn from moves: the Office and Contracts pages, which have fields
-to type in, are keyed on their own part of the view (`PAGE_READS` in
-`thornswood-skills.js`). The character section rows and
+page is drawn from moves: the Contracts page, which has fields to type in,
+is keyed on its own part of the view (`PAGE_READS` in
+`thornswood-skills.js`). The Esc menu does the same for its tabs: the
+Office tab is drawn again only when the office part of the view moves, and
+a settings tab keeps what was typed in it until it is saved. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.

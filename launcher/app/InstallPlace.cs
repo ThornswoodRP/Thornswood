@@ -457,9 +457,7 @@ namespace Thornswood
             if (SameDrive(sky, root))
             {
                 colour = "Faint";
-                return "Skyrim is on " + Letter(sky) + ", which is this drive. Thornswood builds its game " +
-                       "folder out of your Steam copy with hard links, which take no extra space, and that " +
-                       "only works on one drive.";
+                return "Skyrim is on " + Letter(sky) + ". Hard links save disk space when both games share a drive.";
             }
             colour = "Bad";
             return "Skyrim is on " + Letter(sky) + " and this would put Thornswood on " + Letter(root) +
@@ -552,19 +550,12 @@ namespace Thornswood
             string text;
             if (on)
             {
-                text = "On. Thornswood will run from " + Path.Combine(root, "Game") +
-                       ", made from what Vortex has deployed" + (vortexGame.Length > 0 ? " in " + vortexGame : "") +
-                       ". The launcher makes it by itself once Vortex has deployed the Thornswood collection, " +
-                       "and restarts when it is done. Nothing is written into your Steam copy of Skyrim: " +
-                       "Thornswood's own files wait in the install folder until the folder is made.";
+                text = "On. The launcher makes " + Path.Combine(root, "Game") +
+                       " once Vortex has deployed the collection, then restarts. Nothing is written into your Steam copy of Skyrim.";
             }
             else
             {
-                text = "Off. Thornswood's own files go into your Steam copy of Skyrim, and the launcher asks " +
-                       "before it makes the folder; Settings, Maintenance has the button, and once the folder is made " +
-                       "the launcher takes Thornswood's files back out of the Steam copy. Thornswood will not start out " +
-                       "of a Skyrim shared with other servers, so Play asks for it too. Tick the box to have the " +
-                       "launcher make it without asking.";
+                text = "Off. Thornswood's own files go into your Steam copy. The launcher asks before building its own folder and removes those files from Steam once it is built. Play requires the own folder. You can also enable it in Settings, Maintenance.";
             }
             // The same drive logic as the line under the drive buttons: the
             // folder is mostly hard links out of the Steam copy.
