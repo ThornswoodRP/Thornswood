@@ -313,10 +313,8 @@ try {
     Yes 'N0 the launcher uses the registered loopback address in production' ($registered -ceq 'http://127.0.0.1:18150/nexus') $registered
     $port = [int]$N.GetField('Port', $flags).GetValue($null)
     Yes 'N0 and its port is outside Windows'' and Linux''s ephemeral ranges, so no outgoing connection holds it (#6378)' ($port -ge 1024 -and $port -lt 32768) $port
-    # A separate callback prefix can share the stand-in's already-bound port.
-    # Keep the real loopback callback without competing for the production port.
-    $callback = $base + '/nexus'
-    $srv.Back = $callback
+    # The sign in here listens on a port the system picks (0), so it never competes
+    # for the production port or takes one something else could have (#9106).
     $kept = Join-Path $profile 'nexus.txt'
     $signIn = $N.GetMethod('SignInOnLoopbackPort', $flags)
     $who = $N.GetProperty('Who', $flags)
