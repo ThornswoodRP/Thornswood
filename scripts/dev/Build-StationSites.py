@@ -59,6 +59,13 @@ against its rule and stops on one that does not follow it.
            Elements, the Hall of Countenance, the Hall of Attainment and the
            Arcanaeum, beside the tables or benches SITES names in that hall,
            where the College's own reading furniture stands.
+  altar    docs\\systems\\magic.md: a faction's own place is its semester and
+           teaches its list's master spells without their tomes (Patrick,
+           13 December 2026, A on q-8583-teachers, #8583). The Forsworn's
+           is a hagraven altar in Druadach Redoubt Cave, the Reach's
+           Forsworn and hagraven den, beside the hagravens' own dressing
+           there that SITES names. No record in the load order is a
+           hagraven's altar, so the plugin stands one (Add-ContentRecords.py).
 
 NO COORDINATE IN HERE IS TYPED FROM THE GAME. Each site's rule gives its
 anchors, nearest first: the chopping blocks or boats nearest its town (within
@@ -234,6 +241,12 @@ KINDS = {
     # marker at its origin facing +y, entered from behind, read on 26 Nov 2026
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
+    # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
+    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
+    # y -15 to 15): somebody stands in front of it, inside the game's reach of
+    # it, to press it, as at the study desk.
+    'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
+              'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
              'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
 }
@@ -269,6 +282,11 @@ RULES = {
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
               'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+    'altar': ('One in Druadach Redoubt Cave, the Reach\'s Forsworn and hagraven den, beside the hagravens\' own '
+              'dressing there that the site names: a faction\'s own place is its semester and teaches its list\'s '
+              'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
+              '2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content '
+              'plugin stands it.'),
     'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
@@ -429,6 +447,11 @@ SITES = {
     # Cooking pots (#6893): beside the room's own cooking scenery, or its
     # fireplace. room: the inn's cell. stand: 'server' where the content
     # plugin cannot place into that cell, which the builder checks.
+    # The Forsworn's hagraven altar (#8583): beside the skeever's head the
+    # hagravens set out by the cave's water, or else the bones over the
+    # hagraven's hut by the boss chest (read on the box, CellRefs, 21 Dec).
+    'altar-forsworn': {'kind': 'altar', 'where': 'Druadach Redoubt Cave, the Reach', 'room': '4401b:Skyrim.esm',
+                       'anchors': ['83b9b:Skyrim.esm', '78700:Skyrim.esm'], 'ref': 0x18158},
     'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
                        'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
     'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
@@ -1309,6 +1332,19 @@ def anchors_for(site, s, world, first, benches):
                 return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
             if r['space'] != ('cell', key_of(s['room'])):
                 return 'the anchor %s is not in the inn %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
+    if kind == 'altar':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            b = world.bases.get(r['base']) if r else None
+            if not r or not usable(r):
+                return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
+            if not b or not b[1].startswith('Hagraven'):
+                return '%s is not one of the hagravens\' own dressing' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the anchor %s is not in the room %s' % (a, s['room'])
             out.append((key_of(a), r))
         return out
     if kind == 'study':
