@@ -50675,10 +50675,13 @@ return module.exports;
         return { item: entry.item, name: name || entry.item, count: entry.count };
       });
     }
+    // A tool whose record is not in this load order is not handed (handTool
+    // answers null), so the Review page does not promise it either.
     function tool(key) {
       if (typeof toolFor !== 'function') return [];
       var found = toolFor(key);
-      return found ? [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }] : [];
+      if (!found || !idOf(found.give)) return [];
+      return [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }];
     }
     var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
     var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
