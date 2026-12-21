@@ -123,9 +123,9 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', server-log.js's
-  part, is not among them, because mod-settings.json stays; it takes only
-  what a profile holds, so Release-List marks it done when the list names
+  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', the
+  gamemode's last part (the characters themselves, #9567), is not among
+  them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
   The merchant ledger and the explicit freeze-only clear wait on it; the
   first start commits both before deleting it. The fresh world hands those form ids to new characters, which
@@ -274,12 +274,12 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
-           'private\self-character-deletion.json', 'private\deleted-purse-marks.json')
+           'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
-# Not 'saves': mod-settings.json stays (Release-List.ps1 marks it done for a
-# list that names no profile, the only thing that part acts on). Nor
+# Not 'saves', the characters themselves (#9567): Release-List.ps1 marks it
+# done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
 $WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')

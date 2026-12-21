@@ -336,8 +336,8 @@ try {
   seed(path.join(dir2, 'private'));
   fs.writeFileSync(path.join(dir2, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
   fs.writeFileSync(path.join(dir2, 'private', 'deleted-characters.json'),
-    // Every part but the merchants' done, from the one list server-log.js holds (test-2758 holds it to the gamemode's).
-    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(require('../scripts/vps/Server-Log.js').RELEASE_PARTS.filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
+    // Every part but the merchants' done, from the gamemode's own list of parts (#9567).
+    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'game', 'gamemode', 'release-of-deleted-characters.ts'), 'utf8').match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"')).filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
   const was = process.cwd();
   process.chdir(dir2);
   let f1, f2;
