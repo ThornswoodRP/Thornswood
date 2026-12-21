@@ -21,10 +21,9 @@ Usage:
 
 import importlib.util
 import struct
-import sys
 import unittest
 from pathlib import Path
-from unittest import mock
+import unittest.mock as mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('tier_copies_harness', ROOT/'tests/test-8100-tier-copies.py')
