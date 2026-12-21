@@ -1612,6 +1612,20 @@
     if (!write(actorId, rec)) { return false; }
     try {
       mp.set(actorId, 'percentages', { health: 0, magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      // A write the engine takes but keeps them alive through (god mode
+      // keeps health, #9000) is no death either. Until 13 Dec 2026 this
+      // said the wake had happened: the record held neither a down nor a
+      // death while their own machine still held them down, and everybody
+      // else saw them standing (#8992).
+      // They are alive and the down is over, so they are stood up where
+      // they are, with the health the engine kept.
+      if (mp.get(actorId, 'isDead') !== true) {
+        rec.wake = false;
+        write(actorId, rec);
+        redraw(actorId);
+        rise(actorId, 'the engine kept them alive through the wake');
+        return false;
+      }
       return true;
     } catch (e) {
       hlog('could not let the death of', actorId.toString(16), 'through:', e);
@@ -1640,7 +1654,10 @@
     if (rec.wounds.length) { did.push('the wounds'); }
     if (rec.crooked.arm || rec.crooked.leg) { did.push('the crooked bone'); }
     if (rec.ills.length) { did.push('the sickness'); }
-    var wasDown = !!rec.down;
+    // A wake not yet through (rec.wake) is a body still held down on their
+    // own machine, so it is stood up too (#8992: staff healed somebody whose
+    // wake god mode had refused, and they stayed held down at full health).
+    var wasDown = !!rec.down || !!rec.wake;
     if (did.length) {
       rec.down = null; rec.wake = false;
       rec.wounds = []; rec.crooked = {}; rec.ills = [];
@@ -2050,7 +2067,8 @@
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
     if (p.rise) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
     if (said.giveUp && !wake(targetId, 'gave up')) {
-      return { ok: false, line: 'The server could not let that through. You are still down.' };
+      return { ok: false, line: read(targetId).down ? 'The server could not let that through. You are still down.' :
+        'The server kept you alive, so you are back on your feet.' };
     }
     return { ok: true, line: said.line, them: self ? '' : said.them, gaveUp: !!said.giveUp };
   }
@@ -2386,13 +2404,74 @@
     ].join('\n');
   }
 
+  /*
+    DOWN, ON EVERYBODY ELSE'S MACHINE (#8992). Somebody down lay on the
+    ground on their own screen and stood or walked on everybody else's. The
+    pose reached the others only as an animation event: the owner's game
+    sends BleedoutStart, and the engine keeps one animation per person, the
+    last event their body's graph took (AnimationSource in the client), and
+    hands that one to each game that draws the body later. A downed body
+    keeps being sent events while it crawls, and the next one the graph
+    takes replaces BleedoutStart. Measured on main on 13 Dec 2026: one
+    person went down at 1:44:55 PM, and their own front log says their body
+    was sent Collision_RecoilStop at 1:45:34, then Collision_WeightResetEnd
+    and TDM_Turn_180, none of them the pose and none in the engine's list of
+    events it does not relay. A game that drew that body after the graph
+    took one of them (coming near, a load, the body coming back into view)
+    was handed that event and not the pose, so it drew the body standing,
+    and its crawl, which goes out as walking, as a walk.
+
+    So the down is the record here, not the event: everybody else's game
+    plays the pose on the body once when the record says down, and once each
+    time that body is loaded near them, since a fresh body does not keep a
+    pose played on the last one (the cuffs' bound idle works the same way,
+    game/gamemode/cuffs.ts). When the record says up it ends the pose it
+    played, once.
+  */
+  function downNeighborScript() {
+    return [
+      '(function(){',
+      '  var sp = ctx.sp, st = ctx.state, v = ctx.value;',
+      '  if (!st) { return; }',
+      '  function step(what, f) {',
+      '    try { f(); } catch (e) {',
+      '      var seen = st.thornswoodDownLookReported || (st.thornswoodDownLookReported = {});',
+      '      if (seen[what]) { return; }',
+      '      seen[what] = true;',
+      '      sp.printConsole("[thornswood] down nearby: could not " + what + ": " + e);',
+      '    }',
+      '  }',
+      '  step("look at the downed record nearby", function () {',
+      '    var a = sp.Actor.from(ctx.refr);',
+      '    if (!a) { return; }',
+      '    var down = !!(v && v.down);',
+      '    var at = v ? v.at : 0;',
+      '    var changed = st.thornswoodDownLookAt !== at || st.thornswoodDownLook !== down;',
+      '    st.thornswoodDownLookAt = at;',
+      '    st.thornswoodDownLook = down;',
+      '    if (!down) {',
+      '      if (changed && st.thornswoodDownLookShown) {',
+      '        st.thornswoodDownLookShown = false;',
+      '        step("end the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStop"); });',
+      '      }',
+      '      return;',
+      '    }',
+      '    if (!a.is3DLoaded()) { st.thornswoodDownLookShown = false; return; }',
+      '    if (!changed && st.thornswoodDownLookShown) { return; }',
+      '    st.thornswoodDownLookShown = true;',
+      '    step("play the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStart"); });',
+      '  });',
+      '})();'
+    ].join('\n');
+  }
+
   try {
     mp.makeProperty(DOWN_PROPERTY, {
-      // The owner's machine holds them; a neighbour sees the record, for the look prompt.
+      // The owner's machine holds them; everybody else's draws the pose (#8992) and reads the record for the look prompt.
       isVisibleByOwner: true,
       isVisibleByNeighbors: true,
       updateOwner: downScript(),
-      updateNeighbor: ''
+      updateNeighbor: downNeighborScript()
     });
   } catch (e) {
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.

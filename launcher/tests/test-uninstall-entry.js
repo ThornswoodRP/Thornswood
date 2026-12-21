@@ -395,7 +395,11 @@ yes('DoUninstall still asks whether to keep the game files (ChkDeleteMods)', /ch
 yes('and asks once with an explicit uninstall choice before removing files',
     (du.match(/\bAsk\s*\.\s*YesNoAsync\s*\(/g) || []).length === 1 &&
     du.indexOf('Ask.YesNoAsync(') < du.indexOf('Uninstall.Begin('));
-yes('DoUninstall hands over to Uninstall.Begin and Uninstall.Finish', /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /Uninstall\s*\.\s*Finish\s*\(/.test(du));
+// The delete and the handover after it run in RemoveAndQuit, as a wait that
+// holds the window (#5599, test-5599-uninstall-holds.js).
+yes('DoUninstall hands over to Uninstall.Begin, then RemoveAndQuit to Uninstall.Finish',
+    /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /\bRemoveAndQuit\s*\(/.test(du) &&
+    !!shell.RemoveAndQuit && /Uninstall\s*\.\s*Finish\s*\(/.test(shell.RemoveAndQuit.code));
 yes('the game files tick is bound from the real window, by name',
     shell.Bind && /chkDeleteMods\s*=\s*win\s*\.\s*ChkDeleteMods\s*;/.test(shell.Bind.raw));
 yes('the Uninstall button still runs DoUninstall on the main build',

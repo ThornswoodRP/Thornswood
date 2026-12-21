@@ -575,17 +575,25 @@ const queued = [];
 let permit = '';
 let inFlight = null;
 let consumeUntil = 0;
-let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
 /*
-  THE EMOTE THAT IS PLAYING NOW (#9502). A wheel emote the graph took, by its
-  event, until it is stopped, another idle or a jump or an attack takes its
-  place, or the person moves. A jump and an attack end an emote by
-  themselves: the behaviour graph has a way from every idle into them. It has
-  none into walking, so a movement key left the dance going while the
-  person walked. So a movement key while one plays is a stand up, the same
-  as the stop key, and the stop goes to everybody else the same way.
+  WALKING ENDS AN EMOTE (#9502). A jump or an attack is a move of its own in
+  Skyrim's behaviour graph, so it leaves an idle by itself; walking is not,
+  so a dance, a lute or a kneel the wheel started kept playing while its
+  person walked off, and only N or the wheel's STOP ended it. emoteOn is a
+  wheel emote the graph took that nothing has ended yet: walking with the
+  movement keys, or the stick (the graph's Speed), sends the stop once, the
+  way N does. A jump, an attack, N and STOP end it without a second stop.
 */
-let emoting = '';
+let emoteOn = false;
+const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right']);
+function walkedOff(why) {
+  if (!emoteOn) { return; }
+  emoteOn = false;
+  log('moved (' + why + '), so the emote ends');
+  play(STOP);
+}
+let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+// The wheel emote being measured (#9548), from watchStart until watchEnd.
 let emoteWatch = null;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next) {
@@ -672,11 +680,11 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
-      emoting = inFlight.name ? inFlight.event : '';
-      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
       showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
+      if (inFlight.name && !inFlight.consumed) { emoteOn = true; }
+      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
@@ -720,7 +728,6 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
-      emoting = '';
       watchEnd('stopped');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
@@ -786,10 +793,14 @@ try {
       if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
         consumeUntil = 0;
       }
-      if (ctx.animationSucceeded && emoting && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName) &&
-          String(ctx.animEventName).toLowerCase() !== emoting.toLowerCase()) {
-        emoting = '';
+      // Another idle, a jump or an attack took the measured emote's place (#9548).
+      if (ctx.animationSucceeded && emoteWatch && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName) &&
+          String(ctx.animEventName).toLowerCase() !== emoteWatch.event.toLowerCase()) {
         watchEnd('the game played ' + ctx.animEventName);
+      }
+      // A jump or an attack left the idle by itself (#9502).
+      if (ctx.animationSucceeded && /^(attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        emoteOn = false;
       }
     }
   });
@@ -814,6 +825,12 @@ sp.on('update', guard('hold', () => {
     consumeUntil = 0;
     const pc = player();
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
+  }
+  if (emoteOn && canPlayAnimation()) {
+    // The graph's own Speed, the same "moving" the front plugin reads, so a
+    // stick or an autorun walks off too, not only the keys below.
+    const pc = player();
+    if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
   drain();
   watchTick();
@@ -918,6 +935,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
 // With the wheel open the page sends __stand, so a letter typed into the
 // search is not also a stand-up. With the wheel shut this key is the way.
 function standUp() {
+  emoteOn = false;
   play(STOP);
   /*
    * The same key also takes off a stuck weapon-drawn pin, because the two
@@ -937,24 +955,11 @@ function standUp() {
   // drain clears the pin and sheaths inside an update, where natives can run.
 }
 
-/*
-  A movement key ends the emote that is playing (#9502): the names are the
-  game's own controls, so a key moved in the game's controls menu is still
-  read, and a pad's left stick is the control called Move.
-*/
-const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right', 'Auto-Move', 'Move']);
-function moved(name) {
-  if (!emoting || open || !MOVE_CONTROLS.has(String(name || ''))) { return; }
-  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput()) { return; }
-  log('moved (' + name + '), ending', emoting);
-  emoting = '';
-  standUp();
-}
-sp.on('buttonEvent', guard('moveKey', (e) => {
-  if (e.isDown && !e.isUp && !e.isRepeating && !e.isHeld) { moved(e.userEventName); }
-}));
-sp.on('thumbstickEvent', guard('moveStick', (e) => {
-  if (e.isLeft && (Math.abs(e.inputX) > 0 || Math.abs(e.inputY) > 0)) { moved(e.userEventName); }
+// The movement keys, whatever they are bound to, by the game's own control names.
+sp.on('buttonEvent', guard('walk', (e) => {
+  if (!emoteOn || !e.isDown || e.isUp || !MOVE_CONTROLS.has(String(e.userEventName || ''))) { return; }
+  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() || open) { return; }
+  walkedOff(e.userEventName);
 }));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
