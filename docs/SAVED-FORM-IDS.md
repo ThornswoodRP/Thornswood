@@ -48,6 +48,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodLastRide` | carriages.ts | no form id (stop key) | state |
 | `thornswoodFerryDeckMarker` | carriages.ts | no form id (private sailing and leg UUID) | state |
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
+| `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
