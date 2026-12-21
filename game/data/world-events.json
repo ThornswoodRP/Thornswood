@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "about": "World events staff switch on and off on the Events tab of Staff World (#9721, #9722). Every event starts off, on Main and on Dev. While one is on, its groups stand at their points and its buildings and held cities cannot be claimed; switched off, its members are taken out of the world and the locks lift. A member killed stays gone until the event is switched off and on again. game/gamemode/world-events.ts reads this file and says how.",
+  "events": [
+    {
+      "id": "undead-uprising",
+      "name": "The undead uprising",
+      "about": "The remnants of the First Undead Uprising gather at the doors of Skyrim's dungeons (lore/history.md). Its groups are placed once Patrick answers where they go.",
+      "leash": 1024,
+      "tier": 2,
+      "bodyMinutes": 5,
+      "groups": [],
+      "locks": { "buildings": [], "holds": [] }
+    }
+  ]
+}

@@ -182,6 +182,8 @@
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
+    // World events (#9721): each event, on or off, what stands and what it locks.
+    if(tab==='events'){var events=g.__thornswoodWorldEvents;r.events=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
     return r;
   }
   function show(actor,pid,tab,said,select,offset,discord,relay){
@@ -251,7 +253,7 @@
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs','patrols','events'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -352,6 +354,14 @@
           if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
+      }else if(tab==='events'&&action==='switch'){
+        // An admin's on or off, on the revision the view showed (#9721).
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may switch a world event.';
+        else{
+          var worldEvents=g.__thornswoodWorldEvents,eventId=String(parts[4]||''),wanted=parts[5]==='on'?true:parts[5]==='off'?false:null;
+          if(!worldEvents||!worldEvents.setOn||wanted===null||!worldEvents.setOn(Number(parts[3]),eventId,wanted))said='The event could not be switched. Refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'',eventId+' '+(wanted?'on':'off'),0,{from:'game',realm:realm()});said='The event is '+(wanted?'on':'off')+'.';}
+        }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
         if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
         else{
@@ -380,6 +390,6 @@
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|events> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====

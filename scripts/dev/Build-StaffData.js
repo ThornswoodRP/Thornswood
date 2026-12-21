@@ -51,7 +51,8 @@ const GAMEMODE = path.join(ROOT, 'game', 'gamemode');
 // at load to find the start town's Cook, so on a server it found nothing.
 // dungeon-tiers.json (#8101): the dungeon loot block reads the places with a
 // pick of tiers out of it, and the door panel reads them from there.
-const FILES = ['dungeon-tiers.json', 'furniture.json', 'merchant-traders.json', 'mod-settings.json', 'property-word.json', 'thalmor-patrols.json'];
+// world-events.json (#9721): the world events block reads its events out of it.
+const FILES = ['dungeon-tiers.json', 'furniture.json', 'merchant-traders.json', 'mod-settings.json', 'property-word.json', 'thalmor-patrols.json', 'world-events.json'];
 // The block: its first line, one line for each file, and its last line.
 const BLOCK = /^const STAFF_DATA = \{\n(?:"[^"\n]+":.*\n)*\};$/m;
 

@@ -235,6 +235,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A world event's group member (#9721): {event, group, slot, run}.
+  api.makeProperty('thornswoodWorldEvent',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -262,6 +264,36 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return {cell:resolve(THALMOR_PATROL_WORLD,call),patrol:key,bucket:'patrol:'+road.id,
       row:[null,road.bases[mark.slot],THALMOR_PATROL_WORLD,road.points[mark.slot].slice(),road.leash,
         road.returnMinutes,'enemy','road',road.tier,road.points.length,'patrol:'+road.id,0,'highelf']};
+  }
+  /*
+    A WORLD EVENT'S GROUP MEMBER (#9721) carries {event, group, slot, run},
+    set by the world events block before admission. Its rule is a patrol
+    member's in all but the table: a slot only one form fills, its home its
+    own point, never a natural habitat bucket and never a staff spawn, so it
+    shares the patrol's slot map (patrolSlots) under keys of its own
+    ("event:<event>/<group>#<slot>"). The table (options.events) holds only
+    the events switched on, each with the run it was switched on for: a member
+    of an event that is off, of an earlier run, of a group or slot the table
+    no longer has, or made from another record than its slot's is 'discard',
+    taken out of the world. With no readable table nothing is decided: it
+    stays switched off and nothing is deleted. row[5] is the time its body
+    lies before mp.onRespawn takes it away for the rest of the run.
+  */
+  function eventRule(id,mark,base,call) {
+    const table=options && typeof options.events==='function' ? options.events() : null;
+    if(!table || !Array.isArray(table.events)) return null;
+    const ev=table.events.find(e=>e.id===mark.event);
+    if(!ev || mark.run!==ev.run) return 'discard';
+    const group=ev.groups.find(r=>r.id===mark.group);
+    if(!group || !Number.isInteger(mark.slot) || mark.slot<0 || mark.slot>=group.points.length) return 'discard';
+    let wanted=0;
+    try {wanted=resolve(group.bases[mark.slot],call);} catch(e) {return null;}
+    if(wanted!==base) return 'discard';
+    const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
+    if(holder!==undefined && holder!==id) return 'discard';
+    return {cell:resolve(group.world,call),patrol:key,bucket,
+      row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
+        ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
   let committed=false,closed=false,attempted=false;
   function commit() {
@@ -310,12 +342,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       const validHome=savedCell>0 && Array.isArray(saved.home) &&
         saved.home.length===3 && saved.home.every(Number.isFinite);
       const anchor=validHome ? saved.home : state.pos,cell=validHome ? savedCell : state.cellOrWorld;
-      // A Thalmor patrol member (#1390): its road and slot decide, never a
+      // A Thalmor patrol member (#1390), or a world event's group member (#9721): its road (or event) and slot decide, never a
       // habitat row or the spawn command's marker.
       const patrolMark=call('get',id,'thornswoodNpcPatrol');
-      const patrolled=!!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
+      const eventMark=patrolMark ? null : call('get',id,'thornswoodWorldEvent');
+      const evented=!!eventMark && typeof eventMark==='object' && typeof eventMark.event==='string';
+      const patrolled=evented || !!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
       if(patrolled) {
-        const verdict=patrolRule(id,patrolMark,base,call);
+        const verdict=evented ? eventRule(id,eventMark,base,call) : patrolRule(id,patrolMark,base,call);
         if(verdict==='discard') {
           if(options && typeof options.discard==='function') options.discard(id);
           return null;

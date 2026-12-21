@@ -35,7 +35,8 @@ const STAFF_DATA = {
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"everySeconds":30},
-"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
+"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]},
+"world-events.json":{"version":1,"about":"World events staff switch on and off on the Events tab of Staff World (#9721, #9722). Every event starts off, on Main and on Dev. While one is on, its groups stand at their points and its buildings and held cities cannot be claimed; switched off, its members are taken out of the world and the locks lift. A member killed stays gone until the event is switched off and on again. game/gamemode/world-events.ts reads this file and says how.","events":[{"id":"undead-uprising","name":"The undead uprising","about":"The remnants of the First Undead Uprising gather at the doors of Skyrim's dungeons (lore/history.md). Its groups are placed once Patrick answers where they go.","leash":1024,"tier":2,"bodyMinutes":5,"groups":[],"locks":{"buildings":[],"holds":[]}}]}
 };
 
 /*
@@ -7243,6 +7244,22 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  /*
+    A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
+    events block puts its slot on the dead list and takes it out of the world,
+    the same way as a temporary spawn below.
+  */
+  try {
+    var worldEvents = globalThis.__thornswoodWorldEvents;
+    if (!(Number(mp.get(actorId, 'profileId')) > 0) && worldEvents && worldEvents.memberFallen && worldEvents.memberFallen(actorId)) {
+      try {
+        var eventBody = globalThis.__thornswoodDungeonLoot;
+        if (eventBody && eventBody.onStand) eventBody.onStand(actorId);
+      } catch (eEventBody) { /* the body's loot record goes with the body either way */ }
+      log('respawn', actorId, 'refused: a world event member, gone for its run');
+      return false;
+    }
+  } catch (eEvent) { log('onRespawn', actorId.toString(16), 'could not check for a world event member:', eEvent); }
   let temporary = false;
   try { temporary = !(Number(mp.get(actorId, 'profileId')) > 0) && isTemporarySpawn(actorId); }
   catch (eTemp) { log('onRespawn', actorId.toString(16), 'could not check for a temporary spawn:', eTemp); }
@@ -27127,6 +27144,19 @@ module.exports = {
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
 
   /*
+    A WORLD EVENT LOCKS ITS BUILDINGS (#9721). Patrick, 21 Dec 2026: while an
+    event is on "buildings and stuff be unclaimable", and switched off they can
+    be claimed again. The world events block answers which event, if any,
+    holds a building now; nobody claims it and no steward grants it until
+    staff switch that event off.
+  */
+  function eventLock(building) {
+    var events = g.__thornswoodWorldEvents;
+    try { return events && events.claimRefusal ? events.claimRefusal(building) : null; }
+    catch (e) { plog('world events lock check failed:', e); return 'The world events could not be read, so nothing is claimed now. Ask staff to check them.'; }
+  }
+
+  /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
     Steward evicts and sets rent only in their own hold, by a table giving
     every claimable building the hold its door opens onto.
@@ -27690,6 +27720,11 @@ module.exports = {
       toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
       return true;
     }
+    var locked = eventLock(building);
+    if (locked) {
+      toProfile(profileId, locked);
+      return true;
+    }
     var held = holderOf(building);
     if (held && held.by === profileId) {
       toProfile(profileId, 'You already hold ' + nameOf(building) + '.');
@@ -27829,6 +27864,11 @@ module.exports = {
       return true;
     }
     var whoName = personName(them);
+    var lockedGrant = eventLock(building);
+    if (lockedGrant) {
+      toProfile(profileId, lockedGrant);
+      return true;
+    }
     var held = holderOf(building);
     if (held) {
       toProfile(profileId, nameOf(building) + ' is held by ' + held.name + '. End that claim first to grant it.');
@@ -88234,6 +88274,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A world event's group member (#9721): {event, group, slot, run}.
+  api.makeProperty('thornswoodWorldEvent',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -88261,6 +88303,36 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return {cell:resolve(THALMOR_PATROL_WORLD,call),patrol:key,bucket:'patrol:'+road.id,
       row:[null,road.bases[mark.slot],THALMOR_PATROL_WORLD,road.points[mark.slot].slice(),road.leash,
         road.returnMinutes,'enemy','road',road.tier,road.points.length,'patrol:'+road.id,0,'highelf']};
+  }
+  /*
+    A WORLD EVENT'S GROUP MEMBER (#9721) carries {event, group, slot, run},
+    set by the world events block before admission. Its rule is a patrol
+    member's in all but the table: a slot only one form fills, its home its
+    own point, never a natural habitat bucket and never a staff spawn, so it
+    shares the patrol's slot map (patrolSlots) under keys of its own
+    ("event:<event>/<group>#<slot>"). The table (options.events) holds only
+    the events switched on, each with the run it was switched on for: a member
+    of an event that is off, of an earlier run, of a group or slot the table
+    no longer has, or made from another record than its slot's is 'discard',
+    taken out of the world. With no readable table nothing is decided: it
+    stays switched off and nothing is deleted. row[5] is the time its body
+    lies before mp.onRespawn takes it away for the rest of the run.
+  */
+  function eventRule(id,mark,base,call) {
+    const table=options && typeof options.events==='function' ? options.events() : null;
+    if(!table || !Array.isArray(table.events)) return null;
+    const ev=table.events.find(e=>e.id===mark.event);
+    if(!ev || mark.run!==ev.run) return 'discard';
+    const group=ev.groups.find(r=>r.id===mark.group);
+    if(!group || !Number.isInteger(mark.slot) || mark.slot<0 || mark.slot>=group.points.length) return 'discard';
+    let wanted=0;
+    try {wanted=resolve(group.bases[mark.slot],call);} catch(e) {return null;}
+    if(wanted!==base) return 'discard';
+    const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
+    if(holder!==undefined && holder!==id) return 'discard';
+    return {cell:resolve(group.world,call),patrol:key,bucket,
+      row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
+        ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
   let committed=false,closed=false,attempted=false;
   function commit() {
@@ -88309,12 +88381,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       const validHome=savedCell>0 && Array.isArray(saved.home) &&
         saved.home.length===3 && saved.home.every(Number.isFinite);
       const anchor=validHome ? saved.home : state.pos,cell=validHome ? savedCell : state.cellOrWorld;
-      // A Thalmor patrol member (#1390): its road and slot decide, never a
+      // A Thalmor patrol member (#1390), or a world event's group member (#9721): its road (or event) and slot decide, never a
       // habitat row or the spawn command's marker.
       const patrolMark=call('get',id,'thornswoodNpcPatrol');
-      const patrolled=!!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
+      const eventMark=patrolMark ? null : call('get',id,'thornswoodWorldEvent');
+      const evented=!!eventMark && typeof eventMark==='object' && typeof eventMark.event==='string';
+      const patrolled=evented || !!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
       if(patrolled) {
-        const verdict=patrolRule(id,patrolMark,base,call);
+        const verdict=evented ? eventRule(id,eventMark,base,call) : patrolRule(id,patrolMark,base,call);
         if(verdict==='discard') {
           if(options && typeof options.discard==='function') options.discard(id);
           return null;
@@ -94324,6 +94398,8 @@ function questItemBlocked(baseId) {
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
+    // World events (#9721): each event, on or off, what stands and what it locks.
+    if(tab==='events'){var events=g.__thornswoodWorldEvents;r.events=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
     return r;
   }
   function show(actor,pid,tab,said,select,offset,discord,relay){
@@ -94393,7 +94469,7 @@ function questItemBlocked(baseId) {
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs','patrols','events'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -94494,6 +94570,14 @@ function questItemBlocked(baseId) {
           if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
+      }else if(tab==='events'&&action==='switch'){
+        // An admin's on or off, on the revision the view showed (#9721).
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may switch a world event.';
+        else{
+          var worldEvents=g.__thornswoodWorldEvents,eventId=String(parts[4]||''),wanted=parts[5]==='on'?true:parts[5]==='off'?false:null;
+          if(!worldEvents||!worldEvents.setOn||wanted===null||!worldEvents.setOn(Number(parts[3]),eventId,wanted))said='The event could not be switched. Refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'',eventId+' '+(wanted?'on':'off'),0,{from:'game',realm:realm()});said='The event is '+(wanted?'on':'off')+'.';}
+        }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
         if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
         else{
@@ -94522,7 +94606,7 @@ function questItemBlocked(baseId) {
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|events> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
@@ -94845,6 +94929,8 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #9721: the world events switched on, as the world events block below read them.
+      events:()=>globalThis.__thornswoodWorldEventTable,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
@@ -96788,3 +96874,283 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   try { keepPatrols(); } catch (e) { tlog('the patrol keeper failed:', e && e.message); }
 })();
 // ==== end thornswood thalmor patrols ====
+// ==== thornswood world events ====
+/*
+  WORLD EVENTS: THE UNDEAD UPRISING AND THE HELD CITIES (#9721, #9722).
+
+  Patrick, 21 Dec 2026: the overworld undead and the content people must
+  clear ship to Main in full, but stay off "as an event in the staff panel
+  for when we are ready for that, also to be able to switch it on and off in
+  the Dev server", and "While On the mobs should be there and buildings and
+  stuff be unclaimable as planned, but once switched off it should clear all
+  of the related mobs and allow for the claiming of the buildings".
+
+  WHAT AN EVENT IS. game/data/world-events.json, read through STAFF_DATA like
+  the patrol file: each event has an id, a name, its groups and its locks.
+  A group is up to eight points in one world, each with the record a member
+  is made from. Its locks are buildings nobody can claim while it is on
+  (locks.buildings, in the property block's building keys) and holds whose
+  city is held while it is on (locks.holds, in the offices' town keys), which
+  the creation cellar's doors ask through isHeld. Code names no event, no
+  group and no building.
+
+  ON AND OFF ARE STAFF'S. Every event starts off, on Main and on Dev. An
+  admin switches it on and off on the Events tab of Staff World; each switch
+  is in the staff log. The state is private/world-events.json, written whole,
+  so a restart keeps it: { version, revision, events: { <id>: { on, run,
+  since } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  It names nobody.
+
+  A RUN. Switching an event on starts a run with an id of its own. Each slot
+  of each group gets a member, marked {event, group, slot, run} before the
+  NPC population admits it (eventRule in the policy gives it its point, the
+  event's leash and tier, and its body time). A member killed lies its body
+  time, and mp.onRespawn then refuses to stand it up and takes it out of the
+  world (memberFallen, below): its slot is dead for the rest of the run, as
+  the designer asked ("once they die, they're gone permanently").
+
+  SWITCHING OFF takes every member of the event out of the world
+  (removeSpawned) and forgets its slots and its dead, and its locks lift at
+  once. A member the policy meets from a run that is over, or of an event
+  that is off, is discarded the same way, so nothing of an old run stands
+  after a restart.
+
+  WHAT IT NEVER DOES. With the data or the state file unreadable it stands
+  nobody up, takes nobody down, writes nothing and locks nothing, and the
+  Events tab says why. It sets no timer. It tells nobody what to do.
+*/
+(function () {
+  'use strict';
+  var g = globalThis, fs = require('fs'), path = require('path'), crypto = require('crypto');
+  var STATE = 'world-events.json', MARK = 'thornswoodWorldEvent';
+  var ID = /^[a-z0-9-]{1,32}$/, DESC = /^[0-9a-f]{1,8}:[^:\\/]+\.es[mpl]$/i, HEX = /^[0-9a-f]{1,8}$/;
+  var HOLDS = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];
+
+  function wlog() { var a = Array.prototype.slice.call(arguments); a.unshift('[world events]'); console.log(a.join(' ')); }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function privateDir() {
+    try { var cfg = mp.getServerSettings(); if (cfg && cfg.privDir) return String(cfg.privDir); } catch (e) { }
+    return 'private';
+  }
+
+  // The staff's file, checked whole: a file with anything wrong is not used.
+  function worldEventsTable(doc) {
+    var whole = function (v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; };
+    var text = function (v, max) { return typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= max; };
+    if (!doc || doc.version !== 1 || !Array.isArray(doc.events) || doc.events.length > 40) throw new Error('world-events.json needs version 1 and events');
+    var ids = new Set();
+    doc.events.forEach(function (e) {
+      if (!e || !ID.test(e.id) || ids.has(e.id) || !text(e.name, 60) || !text(e.about, 400)) throw new Error('an event needs a new id, a name and about');
+      ids.add(e.id);
+      if (!whole(e.leash, 256, 8192) || !whole(e.tier, 0, 5) || !whole(e.bodyMinutes, 1, 60)) throw new Error(e.id + ': leash, tier or bodyMinutes out of range');
+      if (!Array.isArray(e.groups) || e.groups.length > 100) throw new Error(e.id + ': groups');
+      var groups = new Set();
+      e.groups.forEach(function (gr) {
+        if (!gr || !ID.test(gr.id) || groups.has(gr.id) || !text(gr.name, 80) || typeof gr.world !== 'string' || !DESC.test(gr.world)) throw new Error(e.id + ': a group needs a new id, a name and its world');
+        groups.add(gr.id);
+        if (!Array.isArray(gr.points) || gr.points.length < 1 || gr.points.length > 8 || !Array.isArray(gr.bases) || gr.bases.length !== gr.points.length) throw new Error(e.id + '/' + gr.id + ': 1 to 8 points, one record each');
+        gr.points.forEach(function (p) { if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(e.id + '/' + gr.id + ': a point is x, y, z'); });
+        gr.bases.forEach(function (b) { if (typeof b !== 'string' || !DESC.test(b)) throw new Error(e.id + '/' + gr.id + ': a record is id:plugin'); });
+      });
+      var locks = e.locks;
+      if (!locks || !Array.isArray(locks.buildings) || !Array.isArray(locks.holds) ||
+          !locks.buildings.every(function (b) { return typeof b === 'string' && b.length > 0 && b.length <= 120; }) ||
+          !locks.holds.every(function (h) { return HOLDS.indexOf(h) >= 0; })) throw new Error(e.id + ': locks needs buildings and holds');
+    });
+    return doc;
+  }
+
+  var data = null, dataError = '';
+  try {
+    data = worldEventsTable(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['world-events.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['world-events.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world-events.json'), 'utf8').replace(/^\uFEFF/, '')));
+  } catch (e) { dataError = String((e && e.message) || e); data = null; wlog('the events file would not read, so no event is kept:', dataError); }
+
+  function slotKey(ev, gr, slot) { return ev + '/' + gr + '#' + slot; }
+  function parseKey(key) { var m = /^([a-z0-9-]{1,32})\/([a-z0-9-]{1,32})#([0-7])$/.exec(key); return m ? { event: m[1], group: m[2], slot: Number(m[3]) } : null; }
+
+  // No file yet is every event off. A file that is there and will not read is null.
+  function readState() {
+    var raw;
+    try { raw = fs.readFileSync(path.join(privateDir(), STATE), 'utf8'); }
+    catch (e) { if (e && e.code === 'ENOENT') return { version: 1, revision: 0, events: {}, slots: {}, dead: [] }; return null; }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.events || typeof doc.events !== 'object' || Array.isArray(doc.events) ||
+          !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead)) return null;
+      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
+      var okSlots = Object.keys(doc.slots).every(function (k) { return parseKey(k) && typeof doc.slots[k] === 'string' && HEX.test(doc.slots[k]); });
+      if (!okEvents || !okSlots || !doc.dead.every(function (k) { return typeof k === 'string' && parseKey(k); })) return null;
+      return doc;
+    } catch (e) { return null; }
+  }
+  function writeState(next) {
+    var dir = privateDir();
+    fs.mkdirSync(dir, { recursive: true });
+    mp.writeFileWhole(path.join(dir, STATE), JSON.stringify(next, null, 2) + '\n');
+  }
+
+  var state = readState(), stateError = state ? '' : 'private/' + STATE + ' would not read';
+  if (!state) wlog(stateError + ', so no event is stood up, taken down or locked');
+
+  function eventOf(id) { return data && data.events.find(function (e) { return e.id === id; }) || null; }
+  function isOn(id) { return !!(state && data && eventOf(id) && state.events[id] && state.events[id].on === true); }
+
+  // The table the NPC population reads (eventRule): only events that are on.
+  function publishTable() {
+    g.__thornswoodWorldEventTable = state && data ? {
+      events: data.events.filter(function (e) { return isOn(e.id); }).map(function (e) {
+        return { id: e.id, run: state.events[e.id].run, leash: e.leash, tier: e.tier, bodyMinutes: e.bodyMinutes, groups: e.groups };
+      })
+    } : null;
+  }
+  publishTable();
+
+  // The form is still there and still this slot's member of this run.
+  function holds(id, ev, key) {
+    try {
+      var mark = mp.get(id, MARK), k = parseKey(key);
+      return !!(mark && k && mark.event === k.event && mark.group === k.group && mark.slot === k.slot && state.events[ev] && mark.run === state.events[ev].run);
+    } catch (e) { return false; }
+  }
+
+  function place(ev, gr, slot, population, runtime) {
+    var ref = 0;
+    try {
+      ref = mp.place(mp.getIdFromDesc(gr.bases[slot]));
+      mp.set(ref, 'locationalData', { cellOrWorldDesc: gr.world, pos: gr.points[slot].slice(), rot: [0, 0, 0] });
+      // Before admission, so the population reads it (eventRule).
+      mp.set(ref, MARK, { event: ev.id, group: gr.id, slot: slot, run: state.events[ev.id].run });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
+      if (runtime && typeof runtime.enroll === 'function') runtime.enroll(ref);
+      return ref;
+    } catch (e) {
+      wlog(slotKey(ev.id, gr.id, slot), 'could not be stood up:', e && e.message);
+      if (ref) { try { mp.destroyActor(ref); } catch (e2) { } try { population.release(ref); } catch (e3) { } }
+      return 0;
+    }
+  }
+
+  // Stands up every missing live slot of the events that are on, and takes
+  // out every member of an event that is off. Answers the next state; the
+  // caller writes it.
+  function keep(next) {
+    var population = g.__thornswoodNpcPopulation, runtime = g.__thornswoodNpcRuntime, made = 0, gone = 0;
+    Object.keys(next.slots).forEach(function (key) {
+      var k = parseKey(key), id = parseInt(next.slots[key], 16) >>> 0, ev = eventOf(k.event);
+      var gr = ev && ev.groups.find(function (r) { return r.id === k.group; });
+      if (ev && isOnIn(next, ev.id) && gr && k.slot < gr.points.length && holds(id, ev.id, key)) return;
+      if (holds(id, k.event, key) || (function () { try { return !!mp.get(id, MARK); } catch (e) { return false; } })()) { removeSpawned(id); gone++; }
+      delete next.slots[key];
+    });
+    next.dead = next.dead.filter(function (key) { var k = parseKey(key); return isOnIn(next, k.event); });
+    if (!population || typeof population.admit !== 'function') { wlog('no NPC population on this server, so no member is stood up'); return { made: made, gone: gone }; }
+    data.events.forEach(function (ev) {
+      if (!isOnIn(next, ev.id)) return;
+      ev.groups.forEach(function (gr) {
+        for (var slot = 0; slot < gr.points.length; slot++) {
+          var key = slotKey(ev.id, gr.id, slot);
+          if (next.slots[key] || next.dead.indexOf(key) >= 0) continue;
+          var ref = place(ev, gr, slot, population, runtime);
+          if (ref) { next.slots[key] = (ref >>> 0).toString(16); made++; }
+        }
+      });
+    });
+    return { made: made, gone: gone };
+  }
+  function isOnIn(doc, id) { return !!(eventOf(id) && doc.events[id] && doc.events[id].on === true); }
+
+  function commit(next) {
+    try { writeState(next); } catch (e) { wlog('the state could not be written:', e && e.message); return false; }
+    state = next; publishTable(); return true;
+  }
+
+  // At start and on a gamemode reload, once, with no timer.
+  function startUp() {
+    if (!state || !data) return;
+    var next = JSON.parse(JSON.stringify(state));
+    var counts = keep(next);
+    if (counts.made || counts.gone || JSON.stringify(next) !== JSON.stringify(state)) commit(next);
+    wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
+  }
+
+  /*
+    SWITCH. An admin's press on the Events tab. revision is the state the
+    press was made on, so two staff pressing at once cannot undo each other.
+    On starts a new run; off ends it. The state is written before anything
+    is stood up, with the new run, so the population's table already names
+    it, then written again with the slots that were filled.
+  */
+  function setOn(revision, id, on) {
+    if (!state || !data || !eventOf(id) || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
+    if (isOn(id) === on) return false;
+    var next = JSON.parse(JSON.stringify(state));
+    next.revision++;
+    next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now() };
+    if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
+    if (!commit(next)) return false;
+    var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
+    commit(filled);
+    wlog(id, on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down');
+    return true;
+  }
+
+  /*
+    A MEMBER KILLED STAYS GONE FOR THE RUN. mp.onRespawn asks here when the
+    engine would stand a dead actor up. A member of a run that is on is
+    refused, its slot goes on the dead list and it is taken out of the world
+    on the next turn of the event loop. Answers true when it was a member.
+  */
+  function memberFallen(actorId) {
+    var mark = null;
+    try { mark = mp.get(actorId, MARK); } catch (e) { return false; }
+    if (!mark || typeof mark !== 'object' || typeof mark.event !== 'string') return false;
+    var key = slotKey(mark.event, mark.group, mark.slot);
+    if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
+      var next = JSON.parse(JSON.stringify(state));
+      delete next.slots[key];
+      if (next.dead.indexOf(key) < 0) next.dead.push(key);
+      commit(next);
+    }
+    setTimeout(function () { removeSpawned(actorId); }, 0);
+    return true;
+  }
+
+  // The event that keeps a building from being claimed, or null.
+  function lockOf(building) {
+    if (!data || !state) return null;
+    return data.events.find(function (e) { return isOn(e.id) && e.locks.buildings.indexOf(building) >= 0; }) || null;
+  }
+  function claimRefusal(building) {
+    var ev = lockOf(building);
+    return ev ? ev.name + ': nobody can claim this until it is over.' : null;
+  }
+  // The event holding a hold's city, or null (the creation cellar's doors).
+  function heldBy(hold) {
+    if (!data || !state) return null;
+    var ev = data.events.find(function (e) { return isOn(e.id) && e.locks.holds.indexOf(String(hold).toLowerCase()) >= 0; });
+    return ev ? ev.name : null;
+  }
+
+  function view() {
+    if (!data || !state) return { error: dataError || stateError, rows: [] };
+    return {
+      revision: state.revision, error: '', rows: data.events.map(function (e) {
+        var slots = 0, standing = 0;
+        e.groups.forEach(function (gr) { slots += gr.points.length; });
+        Object.keys(state.slots).forEach(function (key) {
+          if (parseKey(key).event !== e.id) return;
+          try { var s = mp.getNpcAIState(parseInt(state.slots[key], 16) >>> 0); if (s && !s.isDead && !s.isDisabled) standing++; } catch (err) { }
+        });
+        var row = state.events[e.id];
+        return { id: e.id, name: e.name, about: e.about, on: isOn(e.id), since: row ? row.since : 0, groups: e.groups.length, slots: slots, standing: standing,
+          fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice() };
+      })
+    };
+  }
+
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
+})();
+// ==== end thornswood world events ====
