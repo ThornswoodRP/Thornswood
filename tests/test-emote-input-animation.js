@@ -19,7 +19,7 @@ function fixture() {
   },appendFileSync(){},writeFileSync(){}};
   const T={ready:true,isTyping:()=>false,hasFocus:()=>false,claimFocus(){},js(text){labels.push(text);return true;}};
   const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(line){printed.push(String(line));},storage:{},
-    Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x19bad4?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
+    Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x2a000?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
     TESModPlatform:{setWeaponDrawnMode:(pc,mode)=>pins.push(mode)},
     hooks:{sendAnimationEvent:hook.target},hooksStorage:hook.storage,
     Debug:{notification(){},sendAnimationEvent(pc,event){nativeTasks.push(()=>{

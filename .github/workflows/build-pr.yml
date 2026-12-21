@@ -966,6 +966,14 @@ jobs:
           & python tests/test-4650-armour-keywords.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the attack timing reader
+        shell: pwsh
+        run: |
+          # Issue #8986: scripts/dev/List-AttackAnimations.py read against a
+          # small archive and behaviour file it builds.
+          & python tests/test-8986-attack-animations.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the cell flag reader
         shell: pwsh
         run: |

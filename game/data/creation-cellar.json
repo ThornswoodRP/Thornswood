@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "about": "The creation cellar (Patrick, 20 Dec 2026): a copy of the Frozen Hearth's cellar in Winterhold, built into Thornswood-Content.esp from the masters by scripts/mods/Add-ContentRecords.py (creation_cellar). Every placement of the real cellar is copied but the ones under leave, the quest markers and what starts disabled; swap changes a placement's base, move where it stands, and add puts new pieces in. The real cellar has room for eight doors, so it is one section longer at its east end (Patrick, 20 Dec 2026, answer A), and what stood in front of a doorway is moved aside. The nine hold doors and where a new character stands are in chargen.json (hallDoors, hall).",
+ "source": "5d01d:Skyrim.esm",
+ "sourceEditorId": "WinterholdTheFrozenHearthCellar",
+ "cell": "2a000:Thornswood-Content.esp",
+ "editorId": "ThornswoodCreationCellar",
+ "name": "Creation Cellar",
+ "doorModel": "29cb0:Skyrim.esm",
+ "refs": "2a100:Thornswood-Content.esp",
+ "refsEnd": "2a2ff:Thornswood-Content.esp",
+ "leave": [
+  {"ref": "5d044:Skyrim.esm", "why": "the cellar's own door up into the inn: Winterhold's hold door stands in its doorway"}
+ ],
+ "swap": [
+  {"ref": "5d190:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "a south wall with a doorway for a hold door (Markarth)"},
+  {"ref": "5d50a:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "a south wall with a doorway for a hold door (Falkreath)"},
+  {"ref": "5d512:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "a south wall with a doorway for a hold door (Solitude)"},
+  {"ref": "5d516:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "a south wall with a doorway for a hold door (Morthal)"},
+  {"ref": "5d517:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "a south wall with a doorway for a hold door (Whiterun)"},
+  {"ref": "5d073:Skyrim.esm", "base": "669aa:Skyrim.esm", "why": "the old south-east corner, now a south wall with a doorway (Riften), since the cellar goes one section further east"},
+  {"ref": "5d051:Skyrim.esm", "base": "669a7:Skyrim.esm", "why": "the old north-east corner, now a north wall with a doorway (Dawnstar)"},
+  {"ref": "5d154:Skyrim.esm", "base": "2821f:Skyrim.esm", "why": "the old east wall, now open floor into the added section"}
+ ],
+ "move": [
+  {"ref": "5d5eb:Skyrim.esm", "pos": [928, -480, 0], "angle": 90, "why": "the half wall stood across the Markarth doorway: one post west, against the post already there"},
+  {"ref": "5d30a:Skyrim.esm", "pos": [988.36, -372.77, 0], "angle": 333.75, "why": "the barrel beside that half wall, out of its new line"},
+  {"ref": "5d30e:Skyrim.esm", "pos": [786.16, -520.1, 71.46], "angle": 268.33, "why": "the crates and sacks in front of the Falkreath doorway, moved together into the west corner"},
+  {"ref": "5d30d:Skyrim.esm", "pos": [839.08, -509.92, 24.7], "angle": 88.81, "why": "with the Falkreath crates"},
+  {"ref": "5d30b:Skyrim.esm", "pos": [731.7, -502.93, 24.05], "angle": 83.08, "why": "with the Falkreath crates"},
+  {"ref": "5d29d:Skyrim.esm", "pos": [882.13, -506.81, 55.8], "angle": 91.67, "why": "with the Falkreath crates"},
+  {"ref": "5d29c:Skyrim.esm", "pos": [874.96, -507.37, 64.03], "angle": 92.14, "why": "with the Falkreath crates"},
+  {"ref": "5d601:Skyrim.esm", "pos": [1420, -560, 0], "angle": 0, "why": "the post in front of the Falkreath doorway, to the wall between it and Solitude's"},
+  {"ref": "5d51f:Skyrim.esm", "pos": [1695.68, -498.87, 0], "angle": 91.67, "why": "the firewood in front of the Solitude doorway, to the wall between it and Morthal's"},
+  {"ref": "5d365:Skyrim.esm", "pos": [1461.4, -465.84, 24.7], "angle": 339.95, "why": "a crate at the edge of the Solitude doorway, a step west"},
+  {"ref": "5d306:Skyrim.esm", "pos": [1480, -575, 0.31], "angle": 48.34, "why": "the bucket in front of the Solitude doorway, to the wall beside it"},
+  {"ref": "5d51c:Skyrim.esm", "pos": [1951.68, -517.28, 0], "angle": 90.24, "why": "the firewood in front of the Morthal doorway, to the wall between it and Whiterun's"},
+  {"ref": "5d2f5:Skyrim.esm", "pos": [2600, -480, 0.94], "angle": 0, "why": "the hay in front of the Morthal doorway, to the added section's south-east corner"},
+  {"ref": "5d2c2:Skyrim.esm", "pos": [2530, 62.67, 0], "angle": 97.4, "why": "the barrel in front of the Dawnstar doorway, into the added section"},
+  {"ref": "5d1f8:Skyrim.esm", "pos": [2651.41, -426.11, 21.45], "angle": 98.84, "why": "the cobweb of the old south-east corner, to the new one"},
+  {"ref": "5d1f7:Skyrim.esm", "pos": [2659.84, 3.7, 21.45], "angle": 85.94, "why": "the cobweb of the old north-east corner, to the new one"},
+  {"ref": "5d1f9:Skyrim.esm", "pos": [2639, -420, 207.72], "angle": 271.19, "why": "a cobweb of the old east wall, to the new south-east corner"},
+  {"ref": "5d1e2:Skyrim.esm", "pos": [2635, -20, 217.89], "angle": 0, "why": "a cobweb of the old east wall, to the new north-east corner"},
+  {"ref": "5d1df:Skyrim.esm", "pos": [2538.34, 114.76, 203.34], "angle": 0, "why": "the cobweb over the Dawnstar doorway, into the added section"}
+ ],
+ "add": [
+  {"base": "28217:Skyrim.esm", "pos": [2592, 32, 0], "angle": 0, "why": "the added section's north-east corner (Patrick, 20 Dec 2026: one more section at the east end)"},
+  {"base": "669a8:Skyrim.esm", "pos": [2592, -224, 0], "angle": 0, "why": "the added section's east wall with a doorway (Windhelm)"},
+  {"base": "28218:Skyrim.esm", "pos": [2592, -480, 0], "angle": 0, "why": "the added section's south-east corner"}
+ ]
+}

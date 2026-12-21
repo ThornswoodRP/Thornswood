@@ -1105,7 +1105,17 @@ async function handle(req, res) {
     const turn = liveTurn(srv, o, now);
     const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
     const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
-    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy, announcements });
+    /*
+      Characters deleted at the character choice (#9567): this server's
+      queue goes out on every turn, and the profiles the server says it let
+      go of in the running world come off it. The server lets go of them at
+      once rather than at its next start.
+    */
+    const finished = Array.isArray(o.deletedCharacters) ? o.deletedCharacters.filter((n) => Number.isSafeInteger(n) && n > 0) : [];
+    const linked = jsonFile(LINKED, {});
+    const queue = chars.deletionQueue(linked, srv, finished);
+    if (queue.changed && !putJson(LINKED, linked)) return sendJson(res, 500, { error: 'could not save' });
+    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy, announcements, deletions: queue.pending });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {

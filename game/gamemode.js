@@ -4736,18 +4736,11 @@ holdNeverCopiedOff();
 // ---------------------------------------------------------------------------
 
 /**
- * On, because Skyrim Unbound cannot do this job under SkyMP.
- *
- * Unbound ships the room, the appearance menu, the trade list and the location
- * list, and all of it works in single player. It does not survive here: the
- * client calls loadGame() when the server sends CreateActor, which reloads the
- * whole session from a synthetic save, and Unbound's start quest goes with it.
- * The room and the appearance menu run before that reload and so they work. The
- * two menus run after it and so they never appear.
- *
- * Nothing below depends on a quest surviving anything. The writs and passages
- * are inventory items, and the client plugin's message boxes sit on top of them
- * rather than replacing them.
+ * On. The server runs character creation in the creation cellar (HALL,
+ * below): the face, the panel and the doors. Nothing below depends on a quest
+ * surviving anything, because the client calls loadGame() when the server
+ * sends CreateActor, which reloads the whole session from a synthetic save and
+ * any start quest with it.
  *
  * Set "thornswoodChargen": false in server-settings.json to switch it off.
  */
@@ -4988,16 +4981,6 @@ const FACE_CAP_MS = 1800000;
 if (!(globalThis.__thornswoodFirstSeen instanceof Map)) { globalThis.__thornswoodFirstSeen = new Map(); }
 const firstSeen = globalThis.__thornswoodFirstSeen;
 
-/* Skyrim Unbound's own character generation room, which is where a new game
- * already puts everybody, and the marker it stands them on. Falling back to the
- * configured start point is deliberate: if Unbound is ever removed from the load
- * order the flow should still run, just in a less tidy place. */
-const HALL = {
-  desc: '19bad4:Skyrim Unbound.esp',
-  pos: [3755.7, -495.7, -207.7],
-  rot: [0, 0, 180],
-};
-
 /*
   WHERE A NEW ARRIVAL STANDS IN EACH INN, AND WHERE THE NUMBERS CAME FROM.
 
@@ -5040,7 +5023,16 @@ const HALL = {
   front doors two units apart, which is the only reason Morthal's and
   Dawnstar's old points looked like one spot.
 */
-const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hallDoors":{"solitude":{"base":"a50:Thornswood-Last.esp","ref":"a60:Thornswood-Last.esp","pos":[3512,-368,-208],"yaw":270},"morthal":{"base":"a51:Thornswood-Last.esp","ref":"a61:Thornswood-Last.esp","pos":[3512,-528,-208],"yaw":270},"markarth":{"base":"a52:Thornswood-Last.esp","ref":"a62:Thornswood-Last.esp","pos":[3512,-688,-208],"yaw":270},"dawnstar":{"base":"a53:Thornswood-Last.esp","ref":"a63:Thornswood-Last.esp","pos":[4008,-368,-208],"yaw":90},"winterhold":{"base":"a54:Thornswood-Last.esp","ref":"a64:Thornswood-Last.esp","pos":[4008,-528,-208],"yaw":90},"windhelm":{"base":"a55:Thornswood-Last.esp","ref":"a65:Thornswood-Last.esp","pos":[4008,-688,-208],"yaw":90},"falkreath":{"base":"a56:Thornswood-Last.esp","ref":"a66:Thornswood-Last.esp","pos":[3600,-795,-208],"yaw":180},"whiterun":{"base":"a57:Thornswood-Last.esp","ref":"a67:Thornswood-Last.esp","pos":[3760,-795,-208],"yaw":180},"riften":{"base":"a58:Thornswood-Last.esp","ref":"a68:Thornswood-Last.esp","pos":[3920,-795,-208],"yaw":180}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hall":{"desc":"2a000:Thornswood-Content.esp","pos":[1568,-224,0],"rot":[0,0,180]},"hallDoors":{"whiterun":{"base":"2a010:Thornswood-Content.esp","ref":"2a020:Thornswood-Content.esp","pos":[2080,-614,0],"yaw":180},"riften":{"base":"2a011:Thornswood-Content.esp","ref":"2a021:Thornswood-Content.esp","pos":[2336,-614,0],"yaw":180},"solitude":{"base":"2a012:Thornswood-Content.esp","ref":"2a022:Thornswood-Content.esp","pos":[1568,-614,0],"yaw":180},"windhelm":{"base":"2a013:Thornswood-Content.esp","ref":"2a023:Thornswood-Content.esp","pos":[2726,-224,0],"yaw":90},"markarth":{"base":"2a014:Thornswood-Content.esp","ref":"2a024:Thornswood-Content.esp","pos":[1056,-614,0],"yaw":180},"falkreath":{"base":"2a015:Thornswood-Content.esp","ref":"2a025:Thornswood-Content.esp","pos":[1312,-614,0],"yaw":180},"morthal":{"base":"2a016:Thornswood-Content.esp","ref":"2a026:Thornswood-Content.esp","pos":[1824,-614,0],"yaw":180},"dawnstar":{"base":"2a017:Thornswood-Content.esp","ref":"2a027:Thornswood-Content.esp","pos":[2336,166,0],"yaw":0},"winterhold":{"base":"2a018:Thornswood-Content.esp","ref":"2a028:Thornswood-Content.esp","pos":[667,-224,0],"yaw":270}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16.0],"rot":[0,0,180.0]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+
+/* The creation cellar: a copy of the Frozen Hearth's cellar in Winterhold,
+ * built into Thornswood-Content.esp from Skyrim.esm (creation-cellar.json,
+ * Add-ContentRecords.py), with a door for each starting hold. Patrick, 20 Dec
+ * 2026, when Skyrim Unbound left the collection: "a copy of the Inn rooms that
+ * are under the Inns" with doors to walk through, kept apart from the world,
+ * where nothing but the doors can be used. The server's start point puts every
+ * new character here, on the spot below. */
+const HALL = CHARGEN.hall;
 
 /* The plain outfit is supplied before a fresh character opens the face menu.
  * Choosing reuses those same owned pieces after the body has settled. */
@@ -5089,35 +5081,51 @@ function townsForPanel() {
   return out;
 }
 
-// The hall uses nine authored references. Check the records at runtime so a
-// server running older content still offers every destination on the panel.
+/*
+  THE NINE DOORS OF THE CREATION CELLAR.
+
+  Each is a door of the cellar's own farmhouse model, made for one hold in
+  Thornswood-Content.esp and placed in a doorway of the copied cellar, with
+  no teleport on it: nothing in the world leads in or out (Patrick, 20 Dec
+  2026: "this will be seperate from the regular world"). A press is answered
+  here and never by the engine. Ordinary doors already wait for the server
+  on the client (objectReferenceEx.ts), so a press changes nothing on that
+  machine until this has answered. Read from the records once, and said in
+  the log at load when one is not a door placed in the cellar, because
+  without them nobody can leave it.
+*/
 let hallDoorRecords;
 function hallDoorForms() {
   if (hallDoorRecords !== undefined) return hallDoorRecords;
   const doors = new Map();
-  let complete = true;
+  const wrong = [];
   for (const town of Object.keys(TOWN_BY_KEY)) {
     const door = CHARGEN.hallDoors && CHARGEN.hallDoors[town];
-    if (!door) { complete = false; continue; }
-    const refId = idOf(door.ref);
-    const baseId = idOf(door.base);
-    if (!refId || doors.has(refId)) {
-      complete = false;
-      continue;
-    }
+    const refId = door ? idOf(door.ref) : 0;
+    const baseId = door ? idOf(door.base) : 0;
+    if (!refId || !baseId || doors.has(refId)) { wrong.push(town); continue; }
     doors.set(refId, { town, base: door.base });
     try {
       const ref = mp.lookupEspmRecordById(refId);
-      const base = baseId && mp.lookupEspmRecordById(baseId);
-      if (ref?.record?.type !== 'REFR' || base?.record?.type !== 'ACTI') complete = false;
-    } catch (e) { complete = false; }
+      const base = mp.lookupEspmRecordById(baseId);
+      if (ref?.record?.type !== 'REFR' || base?.record?.type !== 'DOOR') wrong.push(town);
+    } catch (e) { wrong.push(town); }
   }
-  hallDoorRecords = { doors, complete };
+  if (wrong.length) {
+    log('chargen: the creation cellar has no working door for ' + wrong.join(', ') +
+        ': the records are missing or not doors, so nobody can leave for there');
+  }
+  hallDoorRecords = { doors };
   return hallDoorRecords;
 }
 
+/*
+  What the panel is told while somebody stands in the cellar with the face
+  made: whether they are walking to the doors (the panel is down), and the
+  hold of the door they last opened, with a number that changes on every
+  press so the page can tell a new press from the old one.
+*/
 function hallDoorView(actorId) {
-  if (!hallDoorForms().complete) return null;
   const state = chargenOf(actorId);
   if (!state || state.stage !== 'choosing') return null;
   try {
@@ -5143,40 +5151,47 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/** The hold of the door this person last opened in the cellar, or ''. */
+function doorTownOf(actorId) {
+  const state = chargenOf(actorId);
+  return (state && state.stage === 'choosing' && state.doorTown) || '';
+}
+
 /*
-  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+  A PRESS ON ANYTHING IN THE CREATION CELLAR.
 
-  The first doors (#8016) took the walk away and pushed the panel open on
-  Review with the door's hold in it, so the move waited on a Confirm. The
-  13 Dec Main playtest read that as the hold menu coming back after Choose at
-  a door, at every door pressed, and as "went to the Choose Whiterun door and
-  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
-  PM and the panel they were put back in sent Dawnstar six seconds later.
+  Patrick, 20 Dec 2026, on the copied cellar: "Just make it so they can't
+  interact with naything except the doors". So every press on anything that
+  stands in the cellar is answered true here, and onActivate refuses it: the
+  beds, the chests, the food, the books, the doors. Everything in the cellar
+  that can be pressed already waits for the server on the client (furniture,
+  containers, items, flora and doors, objectReferenceEx.ts; the cellar has no
+  activators), so a refused press changes nothing on that machine.
 
-  So the press keeps the walk and only redraws: the view carries the door's
-  hold and a new choice number while walking stays true, so the client's
-  script does not open the panel, and the page sends what Review would have
-  sent, the marked picks and then that hold (applyHallDoorView in
-  thornswood-skills.js). arriveAt is still the one way out of the hall, by
-  the same pick a Confirm sends, so the checks on it are the same. K or
-  Escape still returns to the panel, which is what the walk's line says.
+  A hold door, pressed once the face is made, opens the panel on its
+  confirmation page with that hold in it (Patrick: "when going through the
+  door have it bring up the confirmation page and ask if they are ready").
+  The walk ends with the press, so the client's script opens the panel. The
+  page's Start sends the marked picks and then the town, and the character
+  block takes the town only when it is this door's hold (doorTownOf), so the
+  door is the one way to choose where to start. arriveAt is still the one
+  way out of the cellar.
 */
-function activateHallDoor(refrId, actorId, baseDesc) {
+function activateInHall(refrId, actorId, baseDesc) {
+  let cell = null;
+  try { cell = mp.get(refrId, 'worldOrCellDesc'); } catch (e) { cell = null; }
+  if (cell !== HALL.desc) return false;
   const door = hallDoorForms().doors.get(refrId);
-  if (!door) return false;
-
-  const view = baseDesc === door.base && hallDoorView(actorId);
-  if (view && view.walking && mp.get(refrId, 'worldOrCellDesc') === HALL.desc) {
-    const a = mp.get(actorId, 'pos');
-    const b = mp.get(refrId, 'pos');
-    if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
-      const state = chargenOf(actorId);
-      state.doorTown = door.town;
-      state.doorChoice = (state.doorChoice || 0) + 1;
-      setChargen(actorId, state);
-      // A redraw while walking: the page is handed the choice, not opened.
-      openCreation(actorId);
-    }
+  if (!door || baseDesc !== door.base || !hallDoorView(actorId)) return true;
+  const a = mp.get(actorId, 'pos');
+  const b = mp.get(refrId, 'pos');
+  if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+    const state = chargenOf(actorId);
+    state.doorTown = door.town;
+    state.doorChoice = (state.doorChoice || 0) + 1;
+    delete state.doorWalkSession;
+    setChargen(actorId, state);
+    openCreation(actorId);
   }
   return true;
 }
@@ -5362,10 +5377,11 @@ function dressNewCharacter(actorId) {
 /**
  * The face is made. Now the panel.
  *
- * A home town is chosen in the game, on K, checked by the character block,
- * and that one choice brings them back here to arriveAt. Class and
- * profession are chosen on the same panel, in the hall or later in the
- * world. Nothing is chosen anywhere else. The launcher used to send a
+ * Where to start is chosen at a door of the cellar (activateInHall) and
+ * confirmed on K, checked by the character block, and that one choice brings
+ * them back here to arriveAt. Class and profession are chosen on the same
+ * panel, in the cellar or later in the world. Nothing is chosen anywhere
+ * else. The launcher used to send a
  * choice ahead through the voice service and this waited on it, which is what
  * left people standing in this room when the choice went to the wrong service
  * (the dev server asks the dev voice service; the launcher told the live one,
@@ -5413,11 +5429,11 @@ function beginChoosing(actorId, state, why) {
     and neither is on the screen. The welcome is beginAppearance's.
   */
   tellOnce(actorId, 'choosing', opened
-    ? 'You have been given plain clothes. Choose a home town, and that is ' +
-      'where you will start.'
+    ? 'You have been given plain clothes. When you are ready, open the door ' +
+      'of the hold you want to start in.'
     : 'You have been given plain clothes. The starting panel did not open by ' +
-      'itself. Press K to choose where you will start. Your class and ' +
-      'profession can be chosen there too, or later in the world.');
+      'itself. Open the door of the hold you want to start in. Your class and ' +
+      'profession can be chosen on K, here or later in the world.');
   log('chargen', actorId.toString(16), '-> choosing (' + why + ')' +
       (opened ? ', panel opened' : ', panel NOT opened'));
 }
@@ -5656,7 +5672,8 @@ globalThis.__thornswoodChargen = {
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
-  activateHallDoor: activateHallDoor,
+  activateInHall: activateInHall,
+  doorTownOf: doorTownOf,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
   isChoosing: function (actorId) {
     const st = chargenOf(actorId);
@@ -5966,11 +5983,11 @@ function giveItems(actorId, pairs, sign) {
   mp.set(actorId, 'inventory', { entries: entries });
 }
 
-/** Put somebody in the creation hall. Once, at the moment the stage opens. */
+/** Put somebody in the creation cellar. Once, at the moment the stage opens. */
 function sendToHall(actorId) {
   const cell = idOf(HALL.desc);
   if (!cell) {
-    log('chargen: the creation hall is not in this load order, staying put');
+    log('chargen: the creation cellar (Thornswood-Content.esp) is not in this load order, staying put');
     return false;
   }
   mp.set(actorId, 'locationalData', {
@@ -6046,8 +6063,8 @@ function beginAppearance(actorId) {
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The
   // race menu is not described: it is on their screen.
   tellOnce(actorId, 'hall', state.moved
-    ? 'Welcome to Thornswood. You are going to the creation hall to make your character.'
-    : 'Welcome to Thornswood. This is the creation hall, where you make your character.');
+    ? 'Welcome to Thornswood. You are going to the creation cellar to make your character.'
+    : 'Welcome to Thornswood. This is the creation cellar, where you make your character.');
 }
 
 /**
@@ -6118,9 +6135,8 @@ function chargenTick() {
         and it must not kick: a kick is the thing that causes this. So it says
         so, which is the difference between a broken evening and a known one.
 
-        The same test the online writer uses, deliberately, so the two cannot
-        disagree about whether a restart is happening. at covers the countdown
-        and the tick after it, went covers the rest.
+        at covers the countdown and the tick after it, went covers the rest:
+        Deploy-Server stops the process within three minutes of either.
       */
       try {
         const r = globalThis.__thornswoodRestart;
@@ -6324,9 +6340,9 @@ function chargenTick() {
       // the old line, and beginChoosing has already said it on the same step,
       // so a reminder, a reconnect or a hot reload after that says nothing.
       if (!openCreation(actorId)) {
-        tellOnce(actorId, 'choosing', 'The starting panel did not open. Press K ' +
-                     'to choose where you will start. Your class and profession ' +
-                     'can wait until you are there.');
+        tellOnce(actorId, 'choosing', 'The starting panel did not open. Open the ' +
+                     'door of the hold you want to start in. Your class and ' +
+                     'profession can wait until you are there.');
       }
       continue;
     }
@@ -6732,7 +6748,7 @@ function chargenTick() {
 
 function startChargenTimer() {
   if (!CHARGEN_ENABLED) {
-    log('character creation is Skyrim Unbound\'s. The server is staying out of it.');
+    log('character creation is off in server-settings.json (thornswoodChargen), so nobody new is made here.');
     return;
   }
 
@@ -9732,8 +9748,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     return retrievalBase ? false : undefined;
   }
   if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
+  // Nothing in the creation cellar is used but its doors, and those only by
+  // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
-  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
+  if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -10318,8 +10336,8 @@ function showsPick(refrId) {
   sent once to every connection: a character's connection is its GUID, the
   same identity join-pass.ts reads, and a new one is told again.
 
-  Benches, ordinary doors, plants and trees already wait by their type.
-  The hall's hold doors use activators, so they wait by their base.
+  Benches, ordinary doors, plants and trees already wait by their type, the
+  creation cellar's hold doors among them.
 */
 // The first Folgunthur room's lever placements share NorLever01 with other puzzles.
 const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
@@ -10360,7 +10378,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
@@ -10458,7 +10475,6 @@ const PUZZLE_BASES = [
   }
   try {
     add(STATIONS.saltQuarry);
-    for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
     for (var altar in FACTION_ALTARS) { add(altar); }
     for (var handPlant in HARVESTS) { add(handPlant); }
@@ -13853,7 +13869,6 @@ log('gamemode loaded:',
     if (globalThis.__thornswoodOnlineWriter) {
       try { clearInterval(globalThis.__thornswoodOnlineWriter); } catch (e) { }
     }
-    var lastRestarting = false;
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
@@ -13888,36 +13903,12 @@ log('gamemode loaded:',
       }
 
       /*
-        Whether a countdown is running, for the client's own probe.
-
-        thornswood-front.js watches this folder to decide the server is still
-        there, and quits to the main menu after a run of misses. A restart
-        people were told to sit through looks identical to the server being
-        gone, so everybody who did as they were told got thrown out anyway.
-        The countdown state lives on globalThis so this writer can see it from
-        another block.
+        No "restarting" here any more (#8956). It was for thornswood-front.js,
+        which read this file to decide the server was gone and needed telling
+        a restart was not that. The game now takes that from its own
+        connection's events and reads nothing here for it, and nothing else
+        read the flag.
       */
-      var restarting = false;
-      try {
-        var r = globalThis.__thornswoodRestart;
-        var nowR = Date.now();
-        /*
-          Counting down, or stopped counting down within the last three
-          minutes. Three is longer than the stop, copy and start in
-          Deploy-Server, and being wrong this way only ever delays a quit.
-          After the restart this process is fresh, the record is empty again,
-          and the next pass writes false.
-
-          Both halves are needed and neither is enough on its own. restartTick
-          runs every 1500 ms and this every 2000 ms, so for up to a tick after
-          the deadline passes the countdown is over and nothing has recorded
-          that yet: at is in the past and went is not set. Asking how long ago
-          at was, rather than whether it is still ahead, covers that gap, and
-          went covers the rest once the tick has zeroed at.
-        */
-        restarting = !!(r && ((r.at && nowR - r.at < 180000) ||
-                             (r.went && nowR - r.went < 180000)));
-      } catch (e) { restarting = false; }
 
       // Only when something moves. This file sits in a folder the server
       // serves, and rewriting it twice a second for no reason is churn nobody
@@ -13949,11 +13940,11 @@ log('gamemode loaded:',
         staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
       var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
-      if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
+      if (n === lastWritten && max === lastMax &&
           line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full,
+          now: n, at: Date.now(), max: max, line: line, full: full,
           publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
@@ -13962,7 +13953,6 @@ log('gamemode loaded:',
       }
       onlineFailed = '';
       lastWritten = n;
-      lastRestarting = restarting;
       lastMax = max;
       lastLine = line;
       lastFull = full;
@@ -14523,6 +14513,23 @@ log('gamemode loaded:',
     // Still dirty when the write was refused: the file is behind the book.
     if (dirty) { dirty = !write(); }
   }
+  /*
+    A deleted character's row goes from the book at once (#9567): the
+    release block's releaseNow, as server-log.js takes it out of
+    characters.json at a start; write() sends the site the book without it.
+    True once the file no longer has the row.
+  */
+  globalThis.__thornswoodRosterForget = function (pid) {
+    var key = String(Number(pid) || 0);
+    var had = Object.prototype.hasOwnProperty.call(book, key);
+    // Not in the book, and the file is not behind it: nothing to write.
+    if (!had && !dirty) { return true; }
+    delete book[key];
+    // A changed book is posted once, by write() (#4362).
+    unsent = true;
+    dirty = !write();
+    return !dirty;
+  };
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;
@@ -22706,14 +22713,14 @@ log('gamemode loaded:',
 
 // ==== thornswood release of deleted characters ====
 /*
-  WHAT A DELETED CHARACTER HELD IS LET GO AT SERVER START (#2351).
+  WHAT A DELETED CHARACTER HELD IS LET GO, IN THE RUNNING WORLD (#2351, #9567).
 
   Patrick, 16 October, option A on #2351: "Delete-Person.ps1 writes a list,
   and the gamemode releases those entries at its next start." When somebody
   asks to be deleted, scripts\vps\Delete-Person.ps1 writes their profile ids,
   and the form ids of the characters it found, into
   private\deleted-characters.json, and stops nothing (#2758, Patrick, 18 Oct:
-  "it should just fully apply the rest upon a server restart"):
+  "it should not restart everytime we want to delete a person"):
 
       { "profiles": [ 5001 ], "actors": [ 4278192641 ] }
 
@@ -22723,14 +22730,24 @@ log('gamemode loaded:',
   an actor outside that range is not a list: nothing is let go and it is left
   as it is.
 
-  The part "saves" goes first, before the engine has started:
-  server-log.js, which the task starts the server under, deletes their change
-  forms (the engine loads them at its start, so it cannot be done from here)
-  and takes them out of the card, mod menu, take count and last-left files
-  (scripts\vps\Server-Log.js, startDeletions), and marks it done here. It
-  is in PARTS so the list is not deleted while it waits; nothing in this file
-  runs it. Its RELEASE_PARTS is this PARTS, held to it by
-  tests\test-2758-start-deletions.js.
+  THE LIST IS TAKEN WHILE THE SERVER RUNS, NOT ONLY AT ITS START (#9567).
+  Patrick, 20 Dec 2026: a delete changes everything at once, not after a
+  restart. So the list is looked for on every turn of the staff live block
+  (every few seconds) as well as at the start, and a list Delete-Person.ps1
+  writes while the server runs is let go within seconds. While one of the
+  list's characters is in the world the list waits, said once, and goes on
+  the first turn after they leave.
+
+  The part "saves" goes last, here: the roster's row and the take counts
+  (the books part takes when they last left), the starting purse mark
+  (deleted-purse-marks.json), then each character's record is deleted
+  (ObjectReference.Delete, which leaves the record holding only its form id
+  and the deletion mark, the engine's #9567) and the character taken out of
+  the world (destroyActor), after every other part has read the world with
+  the character still in it. Until #9567 server-log.js deleted the record
+  files before the engine started, which is why a delete waited for a
+  restart. A list whose 'saves' is already done (a wipe's, or a reset's,
+  which name no profile) has no character left to delete.
 
   Every block that keeps a register naming a character lets go of what the
   list names through its own release(), so a register's rule stays in the
@@ -22772,15 +22789,15 @@ log('gamemode loaded:',
   (deleted-characters.taken.json, thornswoodTakeReleaseList below), the time
   it ran, so it never runs again; when every part is done that file is
   deleted, and nothing about who was released stays on the server. A part
-  whose write did not take is said in the log and waits for the next start,
-  and so does one whose block never got as far as asking; only those run then
+  whose write did not take is said in the log and runs again on the next
+  turn, and so does one whose block was not up yet; only those run then
   (__thornswoodReleaseWaiting, after the NPC startup, the last block that
-  asks, says which).
+  asks, says which at a start).
   Delete-Person.ps1 merges a new request into deleted-characters.json, which
-  the server never writes: one merged in while it starts is taken at the
-  next start (#4920), and taking it in clears done for the new ids, so every
-  part runs for them too; running again for an id already let go finds
-  nothing.
+  the server never writes: one merged in while a list is being let go is
+  taken once that list is done (#4920), and taking it in clears done for the
+  new ids, so every part runs for them too; running again for an id already
+  let go finds nothing.
 
   The log says counts and nothing else: never a name, a profile id or a form
   id. A list that cannot be read, or does not have the shape above, releases
@@ -22892,14 +22909,18 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   // A settings file that will not read or parse names no folder (#2871): the
   // list is not looked for in one guessed for it, which would let nothing go
   // and say nothing. It is said, and nothing is let go.
+  // Said once while it stays so: the list is looked for on every turn.
+  var whereSaid = '';
   function where() {
     var cfg = null;
     try { cfg = JSON.parse(String(fs.readFileSync('server-settings.json', 'utf8')).replace(/^\uFEFF/, '')); }
     catch (e) {
-      rlog('server-settings.json could not be read (' + ((e && (e.code || e.message)) || e) +
-           '), so where the list is is not known and nothing was let go');
+      var line = 'server-settings.json could not be read (' + ((e && (e.code || e.message)) || e) +
+           '), so where the list is is not known and nothing was let go';
+      if (whereSaid !== line) { whereSaid = line; rlog(line); }
       return null;
     }
+    whereSaid = '';
     return (cfg && cfg.privDir) ? String(cfg.privDir) : 'private';
   }
 
@@ -22957,6 +22978,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   function read() {
     if (st !== undefined) { return st; }
     st = null;
+    if (!fs || !path) { return st; }
     var priv = where();
     if (!priv) { return st; }
     var got = thornswoodTakeReleaseList(fs, path, priv, isList);
@@ -23013,7 +23035,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     }
     rlog('a list of ' + st.profiles.length + ' profile(s) and ' + st.actors.length +
-         ' character(s) to let go, at server start');
+         ' character(s) to let go');
     return st;
   }
 
@@ -23034,15 +23056,24 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     }
   }
 
-  g.__thornswoodRelease = function (part, release) {
-    if (PARTS.indexOf(part) < 0 || typeof release !== 'function') { return; }
-    if (!read() || has(st.done, part)) { return; }
+  // What was said about the list now being let go, so each is said once;
+  // forgotten once the list is done.
+  var listSaid = {};
+  function sayList(line) { if (!has(listSaid, line)) { listSaid[line] = true; rlog(line); } }
+
+  // Every block's release, by part, as it asked: what the list's later
+  // turns and a delete from the character choice run (below).
+  var releasers = {};
+  // One part of the list, through its block's own release; true once done.
+  function applyPart(part) {
+    var release = releasers[part];
+    if (!release) { return false; }
     var r = null;
     try { r = release(st.who); }
-    catch (e) { rlog(part + ' stopped: ' + ((e && e.message) || e) + '; its part waits for the next start'); return; }
+    catch (e) { sayList(part + ' stopped: ' + ((e && e.message) || e) + '; its part runs again on the next turn'); return false; }
     if (!r || !r.saved) {
-      rlog(part + ' could not write what it let go, so its part waits for the next start');
-      return;
+      sayList(part + ' could not write what it let go, so its part runs again on the next turn');
+      return false;
     }
     st.done[part] = Date.now();
     if (part === 'restraints') { st.freezeWipeIds = []; }
@@ -23050,14 +23081,225 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
     rlog(part + ': ' + (out.length ? out.join(', ') : 'nothing of theirs'));
     mark();
+    return true;
+  }
+  g.__thornswoodRelease = function (part, release) {
+    if (PARTS.indexOf(part) < 0 || part === 'saves' || typeof release !== 'function') { return; }
+    releasers[part] = release;
+    if (!read() || has(st.done, part)) { return; }
+    applyPart(part);
+  };
+
+  /*
+    A DELETE FROM THE CHARACTER CHOICE TAKES EFFECT AT ONCE (#9567).
+
+    Patrick, 20 Dec 2026: "Chacrther dletion should change all the stuff does
+    immedtly after the delte and not after a restart". The delete box at the
+    character choice (#9348) put the character on the site's queue for its
+    server, and the server took the queue only as it started: server-log.js
+    deleted the change forms before the engine ran, and each block let go of
+    its register as it loaded. So a deleted character's claims, offices,
+    stalls, friends and the rest stayed until somebody restarted the server.
+
+    Now the site hands the queue to this server on its live turn (the staff
+    live block, every few seconds), and this lets go of them in the running
+    world: every part's release, the same function each block runs at a
+    start, then the roster's row and the take counts, then the character
+    itself, its saved record marked deleted (ObjectReference.Delete, which
+    the engine skips when it loads the world) and taken out of the world
+    (destroyActor). A profile whose every part is done comes back in the
+    answer, and the live turn tells the site, which takes it off the queue.
+
+    A character somebody is in the world as is not let go while they are in
+    it: it is let go on the first turn after they leave. A part whose block
+    is not running, or whose write did not take, leaves the profile on the
+    queue, said once, and only the parts not yet done run on a later turn.
+    Starting purses: a character that had one is marked in
+    deleted-purse-marks.json before it goes, as server-log.js did, so its
+    account is not paid again (the spoils block).
+
+    The log says counts and nothing else: never a name, a profile or a form
+    id.
+  */
+  /*
+    The part 'saves' for some profiles, last: the roster's row, the take
+    counts, the starting purse mark, then each character's record deleted
+    and the character out of the world. Answers null when all of it is done,
+    or what it waits on. Each step that took is kept in done, so a later turn
+    runs only the rest.
+  */
+  function charactersGo(pids, done) {
+    var spoils = g.__thornswoodSpoils;
+    var purseProperty = spoils && spoils.PURSE_PROPERTY;
+    var waiting = [];
+    var actorsOf = {};
+    for (var i = 0; i < pids.length; i++) {
+      var got;
+      try { got = mp.getActorsByProfileId(pids[i]) || []; }
+      catch (e) { return 'a lookup of its characters'; }
+      actorsOf[pids[i]] = got.map(function (a) { return Number(a) >>> 0; });
+    }
+    pids.forEach(function (pid) {
+      var key = String(pid);
+      if (!has(done, 'roster:' + key)) {
+        var roster = g.__thornswoodRosterForget;
+        if (typeof roster === 'function' && roster(pid)) { done['roster:' + key] = true; }
+        else { waiting.push('the roster'); }
+      }
+      if (!has(done, 'takes:' + key)) {
+        var takes = g.__thornswoodTakeLimit;
+        if (takes && typeof takes.forget === 'function' && takes.forget(pid)) { done['takes:' + key] = true; }
+        else { waiting.push('the take counts'); }
+      }
+    });
+    if (waiting.length) { return waiting.join(', '); }
+    // Its purse mark, then the characters themselves, last: every part
+    // before this reads the world as it is, the characters still in it.
+    var paid = [];
+    if (purseProperty) {
+      pids.forEach(function (pid) {
+        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
+      });
+    }
+    if (paid.length) {
+      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
+    }
+    var gone = 0;
+    for (var j = 0; j < pids.length; j++) {
+      var actors = actorsOf[pids[j]];
+      for (var k = 0; k < actors.length; k++) {
+        try {
+          mp.callPapyrusFunction('method', 'ObjectReference', 'Delete', { type: 'form', desc: mp.getDescFromId(actors[k]) }, []);
+          mp.destroyActor(actors[k]);
+          gone++;
+        } catch (e) {
+          return 'taking a character out of the world';
+        }
+      }
+    }
+    rlog('saves: ' + gone + ' character form(s) deleted and taken out of the world');
+    return null;
+  }
+  // Whether any of these profiles has a character in the world now; null
+  // when that cannot be read.
+  function inWorld(pids, on) {
+    for (var i = 0; i < pids.length; i++) {
+      var got;
+      try { got = mp.getActorsByProfileId(pids[i]) || []; } catch (e) { return null; }
+      for (var j = 0; j < got.length; j++) { if (on[Number(got[j]) >>> 0]) { return true; } }
+    }
+    return false;
+  }
+
+  /*
+    The list, on a turn: at the end of a start (__thornswoodReleaseWaiting)
+    and on every turn of the staff live block (__thornswoodReleaseList).
+    Each part not yet done runs through its block's release, then 'saves'.
+    A list whose every part is done is gone (mark), and the next turn takes
+    whatever was merged in since.
+  */
+  function runList() {
+    if (st && PARTS.every(function (p) { return has(st.done, p); })) { st = undefined; listSaid = {}; }
+    if (st === null) { st = undefined; }
+    if (!read()) { return; }
+    if (typeof mp === 'undefined' || !mp || typeof mp.getActorsByProfileId !== 'function') { return; }
+    var on = onlineNow();
+    if (!on) { sayList('who is in the world could not be read, so the list waits'); return; }
+    var here = inWorld(st.profiles, on);
+    if (here === null) { sayList('the list\'s characters could not be looked up, so the list waits'); return; }
+    if (here) { sayList('a character on the list is in the world, so the list is let go once they leave'); return; }
+    var left = [];
+    PARTS.forEach(function (part) {
+      if (part === 'saves' || has(st.done, part)) { return; }
+      if (!releasers[part]) { left.push(part + ' (not up)'); return; }
+      if (!applyPart(part)) { left.push(part); }
+    });
+    if (left.length) { sayList('the list waits on ' + left.join(', ')); return; }
+    if (has(st.done, 'saves')) { return; }
+    st.savesDone = st.savesDone || {};
+    var why = charactersGo(st.profiles, st.savesDone);
+    if (why) { sayList('the list waits on ' + why); return; }
+    st.done.saves = Date.now();
+    listSaid = {};
+    mark();
+  }
+  g.__thornswoodReleaseList = function () {
+    try { runList(); }
+    catch (e) { sayList('the list stopped: ' + String((e && e.message) || e).replace(/\d{3,}/g, '#')); }
+  };
+
+  var liveDone = {};   // profile -> { part: true } done by releaseNow so far
+  var liveSaid = {};   // profile -> what was said last about it, so it is said once
+  function sayOnce(pid, line) {
+    if (liveSaid[pid] === line) { return; }
+    liveSaid[pid] = line;
+    rlog(line);
+  }
+  function onlineNow() {
+    var on = {};
+    try { (mp.get(0, 'onlinePlayers') || []).forEach(function (a) { on[Number(a) >>> 0] = true; }); }
+    catch (e) { return null; }
+    return on;
+  }
+  g.__thornswoodReleaseNow = function (profiles) {
+    var finished = [];
+    if (!fs || !path || !Array.isArray(profiles) || typeof mp === 'undefined' || !mp ||
+        typeof mp.getActorsByProfileId !== 'function') { return finished; }
+    var on = onlineNow();
+    if (!on) { rlog('who is in the world could not be read, so no delete was let go this turn'); return finished; }
+    var seen = {};
+    profiles.forEach(function (raw) {
+      var pid = Number(raw);
+      if (!Number.isSafeInteger(pid) || pid <= 0 || seen[pid]) { return; }
+      seen[pid] = true;
+      var actors;
+      try { actors = mp.getActorsByProfileId(pid) || []; }
+      catch (e) { sayOnce(pid, 'a deleted character could not be looked up, so it waits'); return; }
+      actors = actors.map(function (a) { return Number(a) >>> 0; });
+      if (actors.some(function (a) { return on[a]; })) {
+        sayOnce(pid, 'a deleted character is in the world, so it is let go once they leave');
+        return;
+      }
+      var A = {};
+      actors.forEach(function (a) { A[a] = true; });
+      var who = {
+        profile: function (n) { return Number(n) === pid; },
+        actor: function (n) { return has(A, Number(n) >>> 0); },
+        freezeWipeIds: function () { return []; }
+      };
+      var done = liveDone[pid] || (liveDone[pid] = {});
+      var waiting = [];
+      PARTS.forEach(function (part) {
+        if (part === 'saves' || done[part]) { return; }
+        var release = releasers[part];
+        if (!release) { waiting.push(part + ' (not running)'); return; }
+        var r = null;
+        try { r = release(who); }
+        catch (e) { waiting.push(part + ' (' + String((e && e.message) || e).replace(/\d{3,}/g, '#') + ')'); return; }
+        if (!r || !r.saved) { waiting.push(part + ' (its write did not take)'); return; }
+        done[part] = true;
+        var out = [];
+        for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
+        if (out.length) { rlog('a deleted character, ' + part + ': ' + out.join(', ')); }
+      });
+      if (waiting.length) { sayOnce(pid, 'a deleted character waits on ' + waiting.join(', ')); return; }
+      var why = charactersGo([pid], done);
+      if (why) { sayOnce(pid, 'a deleted character waits on ' + why); return; }
+      rlog('a deleted character is let go');
+      delete liveDone[pid];
+      delete liveSaid[pid];
+      finished.push(pid);
+    });
+    return finished;
   };
 
   // Which parts are still waiting once every block has loaded: a block that
   // never got as far as asking is said here, not passed over.
   g.__thornswoodReleaseWaiting = function () {
+    g.__thornswoodReleaseList();
     if (!read()) { return []; }
     var left = PARTS.filter(function (p) { return !has(st.done, p); });
-    if (left.length) { rlog(left.join(', ') + ' did not let go at this start, so the list waits for the next one'); }
+    if (left.length) { rlog(left.join(', ') + ' did not let go at this start, so the list runs again on the next turn'); }
     return left;
   };
 })();
@@ -38554,6 +38796,36 @@ module.exports = {
     }
     return removedPurses;
   }
+  /*
+    A character deleted from the character choice while this server runs
+    (#9567, the release block's releaseNow) had a purse: its profile goes
+    into the marks before the character goes, so the account is not paid
+    again for that slot. True once the marks on disk hold every one.
+  */
+  function purseGone(pids) {
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = [];
+      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
+      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
+        slog('the deleted purse marks are not a list of profiles, so no mark was added');
+        return false;
+      }
+      var all = new Set(marks);
+      pids.forEach(function (n) { all.add(n); });
+      var text = JSON.stringify(Array.from(all));
+      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
+      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
+      removedPurses = all;
+      return true;
+    } catch (e) {
+      slog('a deleted purse mark could not be written:', e);
+      return false;
+    }
+  }
 
   // Whether the account's purses are all paid: paid true with how many of
   // its characters had one against its slots, false while one is left, or
@@ -38661,7 +38933,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
@@ -40048,8 +40320,12 @@ module.exports = {
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
-// A built dungeon (#9179) over the same rooms offers its own tiers instead,
-// and its run is the tier: Enter takes the door, never a copy.
+// A built dungeon (#9179) over the same rooms offers its own tiers instead.
+// Over a table place each tier is a run of its own in that tier's rooms
+// (dungeons.ts, inRooms), so groups at different tiers are in at once
+// (Patrick, 20 Dec 2026), and Enter goes in as above: the door for the
+// lowest, the copy for the rest. Anywhere else its one run is the tier, and
+// Enter takes the door.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -40245,6 +40521,12 @@ module.exports = {
     return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
   }
 
+  /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
+  function coolingDown(engine, tier) {
+    var run = engine && engine.runs && engine.runs[tier];
+    return !!(run && run.status === 'cooldown');
+  }
+
   function engineState(cell) {
     var system = g.__thornswoodDungeons;
     return system && system.entryState ? system.entryState(cell) : null;
@@ -40347,7 +40629,8 @@ module.exports = {
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
-    var rooms = found && !engine ? roomsOfTier(found.place, tier) : placeOf(cell);
+    var copies = found && (!engine || engine.copies);
+    var rooms = copies ? roomsOfTier(found.place, tier) : placeOf(cell);
     var who = inside(rooms, actorId);
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
@@ -40360,13 +40643,13 @@ module.exports = {
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
   }
 
@@ -40421,7 +40704,7 @@ module.exports = {
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
+    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
@@ -40511,7 +40794,7 @@ module.exports = {
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
-    if (!at.engine && found && tier !== at.tiers[0]) return enterCopy(actorId, ask, tier);
+    if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -42122,6 +42405,9 @@ module.exports = {
   plog('ready');
 })();
 // ==== end thornswood start poses ====
+/* The placed actors and chests of each dungeon tier copy (#8100, #8101): original (lower case) -> tier -> copy.
+   Written by scripts\dev\Build-DungeonCopyRefs.py into its table file, out of Thornswood-Content.esp. */
+const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 // ==== thornswood dungeons ====
 /*
   BUILT DUNGEONS: A PLACE ANYBODY MAY TURN INTO A DUNGEON, WITH ENEMIES THE
@@ -42733,6 +43019,84 @@ module.exports = {
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }
+  /*
+    THE TIER COPIES (#8100, #8101). Patrick, 6 Dec 2026: one copy of each
+    tier per dungeon, live only while somebody is in it; 20 Dec 2026: rebuilt
+    on this system, so groups at different tiers are in the same dungeon at
+    once. A built dungeon whose every segment is a room of a place in
+    game/data/dungeon-tiers.json (the dungeon loot block's TIER_PLACES) runs
+    each tier in that tier's own rooms: the place as Skyrim has it is its
+    lowest tier, and every other tier is its copy in Thornswood-Content.esp
+    (scripts/mods/dungeon_copies.py). So each tier is a run of its own,
+    keyed by the dungeon's id and the tier (the lowest keeps the dungeon's
+    own id, which is the run the engine starts when somebody walks in), and
+    its definition is moved into the copy: every room to the copy's room,
+    every chest and placed actor to the copy's, by the table
+    scripts/dev/Build-DungeonCopyRefs.py reads out of the plugin
+    (DUNGEON_COPY_REFS). Positions stay as they are, since a copy is the same
+    rooms with the same things at the same spots. A built dungeon anywhere
+    else has one set of rooms, so it runs one tier at a time.
+  */
+  function tierPlaceOf(def) {
+    var l = g.__thornswoodDungeonLoot, places = (l && l.TIER_PLACES) || [];
+    if (!def.segments.length || def.segments.some(function (s) { return s.interior === false; })) { return null; }
+    for (var i = 0; i < places.length; i++) {
+      var place = places[i];
+      if (!place.copies || place.tiers.length < 2) { continue; }
+      var cells = place.cells.map(lower);
+      if (def.segments.every(function (s) { return cells.indexOf(lower(s.cell)) >= 0; })) { return place; }
+    }
+    return null;
+  }
+  function baseTier(def) { var place = tierPlaceOf(def); return place ? Number(place.tiers[0]) : def.tier; }
+  function runKey(def, tier) {
+    var place = tierPlaceOf(def);
+    return !place || tier === Number(place.tiers[0]) ? def.id : def.id + '@tier' + tier;
+  }
+  /* The tiers the door offers: the dungeon's own, and where it has copies, only those its place has rooms for. */
+  function entryTiers(def) {
+    var place = tierPlaceOf(def), have = place ? place.tiers.map(Number) : null;
+    return offeredTiers(def).filter(function (t) { return !have || have.indexOf(t) >= 0; }).sort(function (a, b) { return a - b; });
+  }
+  /* Every run of a dungeon: its own and each tier copy's. */
+  function runsOf(id) {
+    return Array.from(engine.runs.values()).filter(function (r) { return r.dungeonId === id || r.definition.copyOf === id; });
+  }
+  /* The run staff fill and clear act on: a dungeon's one tier's, else its lowest. */
+  function staffRunOf(d) { var t = entryTiers(d); return engine.runs.get(runKey(d, t.length === 1 ? t[0] : baseTier(d))); }
+  function copyRefs() {
+    if (typeof DUNGEON_COPY_REFS === 'undefined' || !DUNGEON_COPY_REFS) { throw new Error('The table of the dungeon copies is not loaded'); }
+    return DUNGEON_COPY_REFS;
+  }
+  /* The dungeon at a tier in that tier's rooms: definitionForTier, moved into the copy for a higher tier of a place with copies. */
+  function inRooms(def, tier) {
+    var next = definitionForTier(def, tier), place = tierPlaceOf(def);
+    if (!place) { return next; }
+    if (place.tiers.map(Number).indexOf(tier) < 0) { throw new Error('This place has no rooms for tier ' + tier + '.'); }
+    if (tier === Number(place.tiers[0])) { return next; }
+    next = clone(next);
+    var made = (place.copies[String(tier)] || {}).cells || {}, rooms = {}, refs = copyRefs();
+    Object.keys(made).forEach(function (c) { rooms[lower(c)] = descOf(idOfDesc(made[c])); });
+    var room = function (c) {
+      var to = rooms[lower(c)];
+      if (!to) { throw new Error('Room ' + c + ' has no tier ' + tier + ' copy'); }
+      return to;
+    };
+    var ref = function (d) {
+      var to = own(refs, lower(d)) ? refs[lower(d)][String(tier)] : '', id = to ? idOfDesc(to) : 0;
+      if (!id) { throw new Error(d + ' has no tier ' + tier + ' copy'); }
+      return descOf(id);
+    };
+    next.id = runKey(def, tier); next.copyOf = def.id;
+    next.segments.forEach(function (s) { s.cell = room(s.cell); });
+    next.slots.forEach(function (s) { s.cell = room(s.cell); });
+    next.chests.forEach(function (c) { c.id = ref(c.id); c.cell = room(c.cell); });
+    ['nativeActors', 'replacementActors'].forEach(function (k) {
+      (next[k] || []).forEach(function (a) { a.id = ref(a.id); a.cell = room(a.cell); });
+    });
+    validateDefinition(next);
+    return next;
+  }
   function createGrants(run) {
     if (!run.containerLoot) { throw new Error('Dungeon container loot snapshot missing'); }
     return run.definition.chests.map(function (chest) {
@@ -42972,8 +43336,9 @@ module.exports = {
       present.forEach(function (_, id) {
         self.assertGeneration(gen);
         var d = self.definitions.get(id);
-        if (!self.runs.has(id) && d && d.enabled) {
-          try { assertMonsterPolicy(d); self.create(d, now); } catch (e) { self.report(e, id); }
+        // Somebody walking in starts the run of the rooms they are in: the place's own rooms hold its lowest tier.
+        if (!self.runs.has(id) && d && d.enabled && entryTiers(d).indexOf(baseTier(d)) >= 0) {
+          try { assertMonsterPolicy(d); self.create(inRooms(d, baseTier(d)), now); } catch (e) { self.report(e, id); }
         }
       });
       var deaths = new Set(this.deaths.keys());
@@ -43232,7 +43597,7 @@ module.exports = {
   function checkRevision(d, rev) { if (String(d.revision) !== String(rev)) { throw new Error('The dungeon changed since the panel was drawn. Look again, then save.'); } }
   function requireDraft(d) {
     if (d.enabled) { throw new Error('Turn the dungeon off before changing its layout.'); }
-    if (engine.runs.has(d.id)) { throw new Error('Wait for its current run to end first.'); }
+    if (runsOf(d.id).length) { throw new Error('Wait for its current run to end first.'); }
   }
   function requireEmpty(d) {
     online().forEach(function (id) {
@@ -43258,7 +43623,7 @@ module.exports = {
   }
   function staffPopulationRows(){
     return Array.from(engine.definitions.values()).map(function(d){
-      var run=engine.runs.get(d.id),definition=run?run.definition:d;
+      var run=staffRunOf(d),definition=run?run.definition:d;
       var ready=d.enabled&&d.verified&&!store.error,active=run&&['active','suspended'].includes(run.status);
       var alive=run?Object.values(run.slots).filter(s=>s.status==='alive').length:0;
       var required=definition.slots.filter(s=>s.required);
@@ -43278,7 +43643,7 @@ module.exports = {
       return 'Dungeon population settings saved for its next run.';
     }
     return mutate(function(){
-      var d=definitionOf(id),run=engine.runs.get(id);
+      var d=definitionOf(id),run=staffRunOf(d);
       checkRevision(d,revision);
       if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
       if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
@@ -43286,7 +43651,7 @@ module.exports = {
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(offeredTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(d,Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}
@@ -43537,7 +43902,7 @@ module.exports = {
       var d = definitionOf(id);
       if (!mayManage(pid, d)) { throw new Error('That dungeon is not yours to check.'); }
       checkRevision(d, rev);
-      var run = engine.runs.get(id);
+      var run = runsOf(id)[0];
       if (run) {
         throw new Error(recoveryReason(run) ? 'Its last run failed. An admin backs it up and closes it first; then walk it again.'
           : 'Wait for its current run to end before walking it again.');
@@ -43563,7 +43928,7 @@ module.exports = {
         try {
           mutate(function () {
             var cur = engine.definitions.get(w.definition.id);
-            if (!cur || cur.revision !== w.definition.revision || engine.runs.has(cur.id)) { throw new Error('The dungeon changed during the walk'); }
+            if (!cur || cur.revision !== w.definition.revision || runsOf(cur.id).length) { throw new Error('The dungeon changed during the walk'); }
             commit([w.finish(now)]);
           });
           dlog('profile', pid, 'walked', w.definition.name, w.definition.id);
@@ -43579,7 +43944,7 @@ module.exports = {
     return mutate(function () {
       if (!isDungeonAdmin(pid)) { throw new Error('Only an admin can close a failed run.'); }
       if (yes !== 'yes') { throw new Error('Closing a failed run resets its progress with no reward. Say yes to go on.'); }
-      var prev = definitionOf(id), run = engine.runs.get(id);
+      var prev = definitionOf(id), run = runsOf(id).filter(function (r) { return r.status === 'faulted'; })[0] || engine.runs.get(id);
       checkRevision(prev, rev);
       if (!run || run.status !== 'faulted' || run.grants.length || run.cooldownEndsAt) { throw new Error('Only a failed run with no rewards can be closed.'); }
       requireEmpty(prev); requireEmpty(run.definition);
@@ -43589,7 +43954,7 @@ module.exports = {
       restore(run.definition);
       var next = clone(prev); next.enabled = false; next.revision++;
       commit([next]);
-      engine.retireFaultedRun(id);
+      engine.retireFaultedRun(run.dungeonId);
       dlog('profile', pid, 'closed the failed run', run.id, 'of', prev.name, 'backed up as', name);
       return name;
     });
@@ -44026,10 +44391,11 @@ module.exports = {
   function selectEntryTier(cell,tier) {
     var def=entryDefinition(cell);
     if(!def||store.error)return null;
-    var run=engine.runs.get(def.id);
+    // Each tier of a place with copies is its own run; anywhere else the one run is the tier.
+    var run=engine.runs.get(runKey(def,tier));
     if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
-    if(offeredTiers(def).indexOf(tier)<0)return null;
-    try { assertSources(def);return engine.create(definitionForTier(def,tier),Date.now()); }
+    if(entryTiers(def).indexOf(tier)<0)return null;
+    try { assertSources(def);return engine.create(inRooms(def,tier),Date.now()); }
     catch(error){dlog('Could not select dungeon tier:',error);return null;}
   }
   g.__thornswoodDungeons = {
@@ -44038,7 +44404,17 @@ module.exports = {
       var def=entryDefinition(cell);
       if (!def) return null;
       var run = engine.runs.get(def.id);
-      return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      if (!tierPlaceOf(def)) {
+        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      }
+      // A place with copies offers every tier at once; each tier's run, if it has one, says how that tier stands.
+      var tiers = entryTiers(def), runs = {};
+      tiers.forEach(function (t) {
+        var r = engine.runs.get(runKey(def, t));
+        if (r) { runs[t] = { runId: r.id, status: r.status, cooldownEndsAt: r.cooldownEndsAt }; }
+      });
+      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], status: run ? run.status : 'ready',
+        cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
     },
     selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
@@ -49769,8 +50145,9 @@ return module.exports;
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -51405,6 +51782,11 @@ return module.exports;
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;
@@ -58993,7 +59375,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                                 town: t.town + '\'s inn' };
       }
     }
-    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation cellar' };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -61356,9 +61738,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     exit. mp.kick ends it on our terms.
   */
   // On globalThis, so a hot reload in the middle of a countdown does not lose
-  // it and start announcing from ten minutes again. The online.json writer
-  // reads the same object to tell the client probe the server is on its way
-  // back rather than gone.
+  // it and start announcing from ten minutes again. The login block reads the
+  // same object to tell somebody who joins inside a restart why the world may
+  // look empty.
   if (!g.__thornswoodRestart) {
     g.__thornswoodRestart = { at: 0, said: {}, why: '', mode: 'update' };
   }
@@ -61869,16 +62251,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (left <= 0) {
       restart.at = 0;
       /*
-        When it ran out, kept so the probe stays patient across the stop.
+        When it ran out, kept so a login inside the stop is told why.
 
         The countdown reaching zero is not the moment the server goes away.
         Deploy-Server waits the countdown plus twenty seconds and then copies
         files up before it starts anything, and in notice and update mode
-        clearTheServer does not disconnect anybody, so the server carries on
-        answering with restarting already false. The client would read one of
-        those answers, forget it had been warned, and quit to the menu when
-        the process finally stopped. Which is the exact thing the warning
-        exists to prevent.
+        clearTheServer does not disconnect anybody, so somebody can still
+        join between the end of the countdown and the stop.
       */
       restart.went = Date.now();
       restart.said = {};
@@ -63453,7 +63832,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -63603,8 +63984,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();
@@ -84274,6 +84668,9 @@ module.exports = {
   }
 
   function turn() {
+    // A list of deleted characters staff wrote while the server runs is let
+    // go on the turn after it lands (the release block, #9567).
+    if (typeof g.__thornswoodReleaseList === 'function') { g.__thornswoodReleaseList(); }
     if (state.asking) { return; }
     var ask = g.__thornswoodAskSite;
     if (typeof ask !== 'function') { schedule(FIRST_MS); return; }
@@ -84282,7 +84679,8 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     var world=g.__thornswoodStaffWorld,announcementCap=!!(world&&world.announcementCapability&&world.announcementCapability());
     var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
+    var deletedHanding = (state.deleted || []).slice();
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing, deletedCharacters: deletedHanding },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -84299,6 +84697,22 @@ module.exports = {
       if(announcementCap&&doc&&policy&&doc.server===policy.realm()&&g.__thornswoodStaffWorld===world&&Array.isArray(doc.announcements)){
         state.announcementIds=doc.announcements.map(r=>r.id);world.receiveRemote(doc.announcements);
       }
+      /*
+        CHARACTERS DELETED AT THE CHARACTER CHOICE (#9567). The site hands
+        the profiles on this server's delete queue; the release block lets
+        go of each in the running world, and the ones it finished go back
+        on the next turn, which takes them off the queue. A finished one is
+        handed back until the site's answer no longer names it.
+      */
+      var deletions = (doc && Array.isArray(doc.deletions)) ? doc.deletions : [];
+      state.deleted = (state.deleted || []).filter(function (n) { return deletions.indexOf(n) !== -1; });
+      var releaseNow = g.__thornswoodReleaseNow;
+      var fresh = deletions.filter(function (n) { return state.deleted.indexOf(n) === -1; });
+      var letGo = [];
+      if (fresh.length && typeof releaseNow === 'function') {
+        try { letGo = releaseNow(fresh); state.deleted = state.deleted.concat(letGo); }
+        catch (e) { llog('a delete could not be let go:', String((e && e.message) || e).replace(/\d{3,}/g, '#')); }
+      }
       var waiting = (doc && Array.isArray(doc.waiting)) ? doc.waiting : [];
       for (var i = 0; i < waiting.length; i++) {
         var w = waiting[i] || {};
@@ -84312,7 +84726,7 @@ module.exports = {
       if (state.doneIds.length > DONE_KEPT) { state.doneIds.splice(0, state.doneIds.length - DONE_KEPT); }
       var next = Number(doc && doc.next) || FIRST_MS;
       // Straight back when there are answers to hand over, so a kick shows done.
-      schedule(state.answers.length||state.copyDone ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
+      schedule(state.answers.length||state.copyDone||letGo.length ? NEXT_LEAST_MS : Math.max(NEXT_LEAST_MS, Math.min(NEXT_MOST_MS, next)));
     });
   }
 
