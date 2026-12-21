@@ -4008,28 +4008,6 @@
     say('lock opened on ' + id.toString(16) + doing);
   }));
 
-  /*
-    A lockpick that broke is reported to the server, because the server owns
-    the pack and Skyrim only destroyed it here.
-
-    Breaking a pick is a local event. The server's copy of the inventory still
-    holds it, and the re-apply a few seconds later hands it straight back, so
-    picks never ran out and a lock could be worked forever.
-
-    There is no message for this. All 34 message types in the protocol were
-    read and none of them say an item was destroyed. The only ones that shrink
-    a pack are put, take, drop, craft and a bow shot, and upstream solved the
-    same problem for arrows by adding a message type, which needs a client we
-    do not build. So this rides the one channel that already exists: the chat
-    overlay's socket to the voice service, which queues any line starting with
-    a slash for the gamemode to collect. It arrives a second or two late.
-
-    A broken pick leaves the local pack during the lockpicking menu with no
-    destination. Inventory reconciliation can also remove one locally with no
-    destination. Count a removal only within the menu's open and close events
-    (#8598), which arrive in the same native queue as the container event.
-  */
-  const LOCKPICK = 0xa;
   const toServer = [];
 
   /*
@@ -4354,40 +4332,21 @@
   let lockpicking = false;
   let lockCombatEvent = '';
   let lockCombatReported = false;
-  let lockpicksLeft = 0;
-  let closingPickPending = false;
-
-  function localLockpickCount() {
-    try {
-      const player = sp.Game.getPlayer();
-      const pick = sp.Game.getFormEx(LOCKPICK);
-      if (player && pick) { return player.getItemCount(pick); }
-    } catch (e) { /* If the pack cannot be read, there is no last-pick proof. */ }
-    return -1;
-  }
 
   sp.on('menuOpen', guard('lockpicking opens', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = true;
     lockCombatReported = false;
-    lockpicksLeft = localLockpickCount();
-    closingPickPending = false;
   }));
   sp.on('menuClose', guard('lockpicking closes', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
-    // Running out can enqueue the close before the removal itself. Accept
-    // just the observed last pick for the rest of this native event batch.
-    closingPickPending = lockpicking && lockpicksLeft === 1 && localLockpickCount() === 0;
     lockpicking = false;
   }));
   sp.on('loadGame', guard('lockpicking resets', () => {
     lockpicking = false;
     lockCombatEvent = '';
-    lockpicksLeft = 0;
-    closingPickPending = false;
   }));
   sp.on('update', guard('lockpicking combat receipt', () => {
-    closingPickPending = false;
     if (!lockCombatEvent) { return; }
     say('lockpicking: blocked local combat animation ' + lockCombatEvent);
     lockCombatEvent = '';
@@ -4551,34 +4510,6 @@
     if (!due.length) { return; }
     afterAsked = afterAsked.filter((a) => a[1] > now);
     due.forEach((a) => afterLine(a[0]));
-  }));
-  sp.on('containerChanged', guard('picks', (e) => {
-    if ((!lockpicking && !closingPickPending) || !e) { return; }
-
-    let base = 0;
-    try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
-    if (base !== LOCKPICK) { return; }
-
-    // Nothing received it, so it was destroyed rather than moved.
-    let gone = false;
-    try { gone = !e.newContainer || e.newContainer.getFormID() === 0; } catch (err) { gone = true; }
-    if (!gone) { return; }
-
-    // And it came off this person, not out of a chest somewhere.
-    let mine = 0;
-    try { mine = sp.Game.getPlayer().getFormID(); } catch (err) { return; }
-    let from = 0;
-    try { from = e.oldContainer ? e.oldContainer.getFormID() : 0; } catch (err) { return; }
-    if (!mine || from !== mine) { return; }
-
-    const n = Math.max(1, Math.min(20, Number(e.numItems) || 1));
-    if (!lockpicking && n !== 1) { return; }
-    closingPickPending = false;
-    // Native inventory may already reflect even later queued breaks. Advance
-    // the opening count by the event delivered here, once for each event.
-    lockpicksLeft = Math.max(0, lockpicksLeft - n);
-    say('lockpick broke x' + n + ', asking the server to spend it');
-    tellServer('/tspicks ' + n);
   }));
 
   const CONSOLE_MENUS = ['Console Native UI Menu', 'Console'];
