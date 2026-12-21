@@ -152,8 +152,15 @@ Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
 ## What you cannot do
 
 You cannot cast a spell that is not in the five schools on the mage
-page or on a faction list above that you belong to. Any other spell a
-mod adds, Apocalypse among them, is not in the book. It is not granted.
+page or on a faction list above that you belong to. A mod's spell is in
+the book only when Patrick has put it there. Odin's own spells are, at
+the rank of their tome's level (his page, 20 December 2026), except Mark
+and Recall, Leaguestep, Buried Storage, Create Object, Command Rune and
+the five that take a mind (Command, Subjugate, Dominate, Captivate and
+Propaganda), and the four that are already on a faction list above
+(Enervate, Viperbolt, Conjure Clannfear and Conjure Daedroth). Any other
+spell a mod adds, Apocalypse among them, is not in
+the book. It is not granted.
 
 You cannot learn a third school before master.
 

@@ -28,8 +28,8 @@ yes('the harvest data contains placed fishing water', waterCount > 0);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4398-'));
 let list;
 try {
-  const { reads } = steps.find(step => step.tool === generator);
-  for (const rel of [generator, ...reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
+  const { reads, uses } = steps.find(step => step.tool === generator);
+  for (const rel of [generator, ...reads, ...(uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
     const destination = path.join(scratch, rel);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, rel), destination);
