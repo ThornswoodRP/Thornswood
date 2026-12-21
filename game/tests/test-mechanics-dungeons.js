@@ -29,6 +29,8 @@
        run's grant is rolled once, put in, opened, and the cooldown starts;
        the spoils block does not pay its pile in that chest; after the
        cooldown with nobody inside the run ends and the chests are emptied.
+    T  the tier copies (#8100): a dungeon over a place of the tier table runs
+       each tier in its own rooms, the copy's for a higher one, at once.
     P  persistence: a restart reads the file back, a live enemy becomes a
        suspended one and its body is taken away, a dead one counts as
        defeated; a file that does not read turns the block off and is kept.
@@ -72,6 +74,9 @@ const FILE = 'private/dungeons.json';
 const CHEST = 0x000c0001, CHEST2 = 0x000c0002, OWNED = 0x000c0003, DOOR = 0x000c0004, VANILLA = 0x000abcde;
 const CHEST_BASE = 0x000c0de0, DOOR_BASE = 0x000d0000;
 const FIREWOOD = 0x6f993;
+// #8100: the tier 2 copy of the cave in the content plugin, its chest and the enemy it switches off.
+const COPY_CELL = '200000:Thornswood-Content.esp';
+const COPY_CHEST = 0x05200010, COPY_VANILLA = 0x05200011;
 
 function bytes(s) { return Array.from(s).map((c) => c.charCodeAt(0)).concat([0]); }
 
@@ -95,8 +100,12 @@ function rig(files, world, extra) {
     mkdirSync: () => {}
   };
   box.require = (name) => name === 'fs' ? fakeFs : require(name);
-  const desc = (id) => (id >>> 0) >= 0xff000000 ? (id >>> 0).toString(16) : (id & 0xffffff).toString(16) + ':Skyrim.esm';
-  const idOf = (d) => { const m = /^([0-9a-f]+)(?::Skyrim\.esm)?$/i.exec(String(d)); return m ? parseInt(m[1], 16) : 0; };
+  const desc = (id) => (id >>> 0) >= 0xff000000 ? (id >>> 0).toString(16)
+    : (id & 0xffffff).toString(16) + ((id >>> 24) === 5 ? ':Thornswood-Content.esp' : ':Skyrim.esm');
+  const idOf = (d) => {
+    const m = /^([0-9a-f]+)(?::(Skyrim\.esm|Thornswood-Content\.esp))?$/i.exec(String(d));
+    return m ? (/content/i.test(m[2] || '') ? 0x05000000 : 0) + parseInt(m[1], 16) : 0;
+  };
   const records = {};
   records[CHEST_BASE] = { type: 'CONT', flags: 0, fields: [{ type: 'EDID', data: bytes('TreasDraugrChest') }] };
   records[CHEST] = { type: 'REFR', flags: 0, fields: [] };
@@ -105,6 +114,14 @@ function rig(files, world, extra) {
   records[DOOR_BASE] = { type: 'DOOR', flags: 0, fields: [] };
   records[VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
   records[FIREWOOD] = { type: 'MISC', flags: 0, fields: [] };
+  records[COPY_CHEST] = { type: 'REFR', flags: 0, fields: [] };
+  records[COPY_VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
+  props[COPY_CHEST + ':baseDesc'] = desc(CHEST_BASE);
+  props[COPY_CHEST + ':worldOrCellDesc'] = COPY_CELL; props[COPY_CHEST + ':pos'] = [600, 0, 10];
+  if (!(COPY_VANILLA + ':type' in props)) {
+    props[COPY_VANILLA + ':type'] = 'MpActor'; props[COPY_VANILLA + ':worldOrCellDesc'] = COPY_CELL; props[COPY_VANILLA + ':pos'] = [0, 120, 0];
+    props[COPY_VANILLA + ':baseDesc'] = '23ab7:Skyrim.esm';
+  }
   records[0x41fb5] = records[0x23ab7] = records[0x23aba] = { type: 'NPC_', flags: 0, fields: [] };
   props[CHEST + ':baseDesc'] = desc(CHEST_BASE);
   props[CHEST2 + ':baseDesc'] = desc(CHEST_BASE);
@@ -158,6 +175,12 @@ function rig(files, world, extra) {
   box.BUILDING_BY_DOOR = { 'a1:Skyrim.esm': CAVE, 'a2:Skyrim.esm': 'ab:Skyrim.esm', 'a3:Skyrim.esm': 'cd:Skyrim.esm' };
   box.BUILDING_NAME = { [CAVE]: 'Bleak Falls Barrow', 'ab:Skyrim.esm': 'Embershard Mine', 'cd:Skyrim.esm': 'Riverwood Inn' };
   box.__thornswoodDungeonLoot = { tierOf: (c) => (c === CAVE.toLowerCase() ? 2 : c === 'ab:skyrim.esm' ? 1 : 0) };
+  if (extra.copies) {
+    // game/data/dungeon-tiers.json's row for the cave, and the table Build-DungeonCopyRefs.py writes.
+    box.__thornswoodDungeonLoot.TIER_PLACES = [{ name: 'Bleak Falls Barrow', tiers: [1, 2], cells: [CAVE],
+      copies: { 2: { first: '200000', cells: { [CAVE]: COPY_CELL } } } }];
+    box.DUNGEON_COPY_REFS = { [desc(CHEST).toLowerCase()]: { 2: desc(COPY_CHEST) }, [desc(VANILLA).toLowerCase()]: { 2: desc(COPY_VANILLA) } };
+  }
   vm.createContext(box);
   vm.runInContext(BLOCK, box);
   const D = box.__thornswoodDungeons;
@@ -462,6 +485,58 @@ if (r && r.D) {
     yes('P10 then the run is backed up whole, closed with no reward and the dungeon turned off',
       !!backup && JSON.parse(r4.files[backup]).run.dungeonId === id && !r4.run(id) && !r4.def(id).enabled);
     r4.D.shutdown();
+  }
+
+  // ------------------------------------------------------------ T: the tier copies (#8100, #8101)
+  // Patrick, 20 Dec 2026: the tier copies rebuilt on the built dungeons, so
+  // groups at different tiers are in the same dungeon at once. The cave is a
+  // place with a tier 2 copy; the dungeon offers tiers 1 and 2.
+  {
+    const doc = JSON.parse(r.files[FILE]);
+    doc.runs = [];
+    doc.definitions.forEach((d) => { if (d.id === id) { d.offeredTiers = [1, 2]; d.enabled = true; } });   // P10 turned it off
+    const rt = rig({ [FILE]: JSON.stringify(doc) }, { props: {}, placed: 0 }, { copies: true });
+    const T = rt.D;
+    const st = T.entryState(CAVE);
+    yes('T1 a dungeon over a place with copies offers each of its tiers at once', !!st && st.copies === true && st.offered.join() === '1,2');
+    const low = T.selectEntryTier(CAVE, 1), high = T.selectEntryTier(CAVE, 2);
+    yes('T2 each tier is a run of its own: tier 1 in the place itself, tier 2 beside it',
+      !!low && !!high && rt.run(id) === low && rt.run(id + '@tier2') === high && low.definition.tier === 1 && high.definition.tier === 2);
+    const hd = high ? high.definition : { segments: [], slots: [], chests: [{}], replacementActors: [{}] };
+    yes('T3 tier 2 runs in the copy: its rooms, its reward chest and the placed enemy it switches off are the copy\'s',
+      hd.segments.length > 0 && hd.segments.every((x) => x.cell === COPY_CELL) && hd.slots.every((x) => x.cell === COPY_CELL) &&
+      hd.chests[0].id === '200010:Thornswood-Content.esp' && hd.replacementActors[0].id === '200011:Thornswood-Content.esp' && hd.copyOf === id);
+    yes('T4 at the same spots as the place itself', !!low &&
+      JSON.stringify(hd.slots.map((x) => x.pos)) === JSON.stringify(low.definition.slots.map((x) => x.pos)));
+    rt.at(OTHER, COPY_CELL, [0, 0, 0]);
+    rt.at(BUILDER, CAVE, [0, 0, 0]);
+    T.tick(now += 1000); T.tick(now += 1000); T.tick(now += 1000);
+    const where = (rid) => Object.keys(rt.run(rid).slots).map((k) => rt.run(rid).slots[k]).filter((x) => x.status === 'alive')
+      .map((x) => (rt.props[x.actorId + ':locationalData'] || {}).cellOrWorldDesc);
+    const tierOf = (rid) => Object.keys(rt.run(rid).slots).map((k) => rt.run(rid).slots[k].actorId)
+      .map((a) => (rt.tiers.find((t) => t.id === a) || {}).t);
+    yes('T5 the group in the copy fights tier 2 there while the group in the place fights tier 1, at the same time',
+      where(id + '@tier2').length === 2 && where(id + '@tier2').every((c) => c === COPY_CELL) && tierOf(id + '@tier2').every((t) => t === 2) &&
+      where(id).length === 2 && where(id).every((c) => c === CAVE) && tierOf(id).every((t) => t === 1));
+    const mark = rt.props[COPY_CHEST + ':' + T.REWARD_MARK], hush = rt.props[COPY_VANILLA + ':private.thornswoodDungeonSuppressed'];
+    yes('T6 each run keeps to its own rooms: the copy\'s chest and enemy are tier 2\'s, the place\'s are tier 1\'s',
+      !!mark && mark.runId === high.id && rt.props[COPY_VANILLA + ':isDisabled'] === true && !!hush && hush.dungeonId === id + '@tier2' &&
+      rt.props[CHEST + ':' + T.REWARD_MARK].runId === low.id && rt.props[VANILLA + ':private.thornswoodDungeonSuppressed'].dungeonId === id);
+    yes('T7 a tier the place has no rooms for is not offered and starts nothing', T.selectEntryTier(CAVE, 3) === null && !rt.run(id + '@tier3'));
+    rt.D.shutdown();
+    const back = rig(rt.files, rt.world, { copies: true });
+    yes('T8 a restart reads both runs back, each with its own rooms', !!back.run(id) && !!back.run(id + '@tier2') &&
+      back.run(id + '@tier2').definition.segments.every((x) => x.cell === COPY_CELL));
+    back.D.engine.runs.delete(id); back.D.engine.rebuildIndex();   // the place's own run is over; the copy's goes on
+    back.say(BUILDER, '/dungeons validate ' + id + ' ' + back.def(id).revision);
+    yes('T9 while only the copy runs, the dungeon is not walked again', /current run to end/.test(back.view(BUILDER).said) && !!back.run(id + '@tier2'));
+    const failed = back.run(id + '@tier2');
+    failed.status = 'faulted'; failed.error = 'test';
+    back.at(OTHER, OUTSIDE, [0, 0, 0]); back.at(BUILDER, OUTSIDE, [0, 0, 0]);
+    back.D.tick(now += 1000);
+    back.say(ADMIN, '/dungeons recover ' + id + ' ' + back.def(id).revision + ' yes');
+    yes('T10 an admin closes a failed run in a copy as in the place', !back.run(id + '@tier2') && !back.def(id).enabled);
+    back.D.shutdown();
   }
 
   // ------------------------------------------------------------ admins, and E: the engine natives
