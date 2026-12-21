@@ -821,6 +821,22 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual({row["ref"] for row in reversed_rows if row["keep"]}, expected)
         self.assertTrue(all(row["reason"] for row in rows if not row["keep"]))
 
+    def test_a_rooms_boss_is_kept_ahead_of_the_encounter_cap(self):
+        # #8105: the cap cut by form id and took the Bandit Chief at Pinewatch.
+        # More than the cap, with the boss last by form id, so a cut by form id would take it.
+        count = self.population.TIERS[1]["cap"] + 4
+        rows = [{"ref": desc(0x3000 + i), "keep": True, "reason": "", "habitat": "dungeon",
+                 "role": "enemy", "species": "bandit", "tier": 1, "location": desc(0x10),
+                 "cell": desc(0x11), "boss": i == count - 1} for i in range(count)]
+        self.population.assign_caps(rows)
+        kept = [row for row in rows if row["keep"]]
+        self.assertEqual(len(kept), self.population.TIERS[1]["cap"])
+        self.assertIn(desc(0x3000 + count - 1), {row["ref"] for row in kept})
+
+    def test_the_boss_mark_is_read_from_the_placed_actor(self):
+        # Skyrim's Boss location ref type, the one the masters put on a boss.
+        self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
+
 
 class AuthoredCorpsePolicyTests(unittest.TestCase):
     def test_removes_scenery_but_keeps_live_dependencies(self):

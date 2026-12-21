@@ -22,7 +22,8 @@
        class is refused.
     C  She presses the iron seam: the pick goes up and ore comes off it a
        strike at a time until she presses again to put it down. Each strike
-       is a piece of Miner work and a use of the pickaxe.
+       is a piece of Miner work and a use of the pickaxe. Pressing fast,
+       to put it down and up again, is no quicker than swinging (#9512).
     D  The gold seam takes an Expert Miner: refused by name. Ebony and the
        gems are quest work, which the quests scenario covers.
     E  Ulf, a Miner with no pickaxe, is told he needs one and who makes it.
@@ -121,6 +122,29 @@ const pickName = ((w.row(BRENNA).inventory.entries || []).find(function (e) { re
 const pickLeft = /^Pickaxe \((\d+) uses left\)$/.exec(pickName);
 yes('C3 and a use of the pickaxe each strike, written on it (' + pickName + ')',
   !!pickLeft && Number(pickLeft[1]) < 50 && Number(pickLeft[1]) >= 50 - kept && pickaxes(BRENNA) === 1);
+
+// Pressing as fast as she can for six seconds, which put the pick down and up
+// again on every other press, and every second press was an ore (#9512). A
+// swing is 2500 ms, so six seconds is three swings at the most, and the last
+// press leaves the pick down. Strikes are counted as uses of the pickaxe, one
+// a strike, written on it: a strike can also turn up a second piece of ore by
+// chance (oreExtra), so the ore itself is not the count of strikes.
+function pickUses(a) {
+  const e = (w.row(a).inventory.entries || []).find(function (x) { return x.baseId === id(PICKAXE); }) || {};
+  const m = /^Pickaxe \((\d+) uses left\)$/.exec(e.name || '');
+  return m ? Number(m[1]) : -1;
+}
+w.run(5000);
+const fastWas = w.count(BRENNA, id(IRON_ORE));
+const usesWas = pickUses(BRENNA);
+for (let i = 0; i < 20; i++) { w.activate(SEAM, BRENNA); w.run(300); }
+w.run(1000);
+const fast = usesWas - pickUses(BRENNA);
+const fastOre = w.count(BRENNA, id(IRON_ORE)) - fastWas;
+w.run(10000);
+yes('C4 pressing fast for six seconds is no quicker than swinging (' + fast + ' strikes, ' + fastOre + ' ore, from 20 presses, at most 3 strikes)',
+  usesWas > 0 && fast >= 1 && fast <= 3 && fastOre >= fast && fastOre <= fast * 2 &&
+  pickUses(BRENNA) === usesWas - fast);
 
 // ------------------------------------------------------------- D. the rank --
 yes('D1 the gold seam takes an Expert Miner: refused by name (' + press(GOLD, BRENNA) + ')',

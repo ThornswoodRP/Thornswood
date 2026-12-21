@@ -14,7 +14,7 @@
     window.thornswoodDungeon = { open, close, isOpen, setData }
     page -> plugin  'dungeon:ready' | 'dungeon:opened' | 'dungeon:closed'
     page -> server  '/dungeon tier <n>', '/dungeon ready', '/dungeon refresh',
-                    '/dungeon enter', '/dungeon solo' and '/dungeon back', through
+                    '/dungeon enter' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
 
@@ -141,7 +141,9 @@
     if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
     if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
     if (Number.isInteger(d.runsLeft)) { out += '<p>Tier 1 runs: '+ Array.from({length:3},(_,i)=>'<span class="pip'+(i<d.runsLeft?' on':'')+'" style="display:inline-block;margin-right:4px"></span>').join('')+' '+esc(d.runsLeft)+' of 3 left</p>'; }
-    if (d.partyCount > 1) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+' ready</div><button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button> <button data-action="solo">Go in without the party</button>'; }
+    // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).
+    if (d.partyCount > 0) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+'</div>'; }
+    if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button>'; }
 
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('.foot button');
@@ -149,7 +151,7 @@
     root.querySelector('[data-do="enter"]').disabled = d.canEnter === false;
     Array.prototype.forEach.call(root.querySelectorAll('[data-tier]'),function(button){button.onclick=function(){net('/dungeon tier '+button.getAttribute('data-tier'));};});
     Array.prototype.forEach.call(root.querySelectorAll('[data-action]'), function (button) {
-      button.onclick = function () { if(button.getAttribute('data-action')==='solo'&&d.canEnter===false&&d.offered&&d.offered.some(c=>c.tier===d.tier&&c.locked))return;net('/dungeon '+button.getAttribute('data-action')); };
+      button.onclick = function () { net('/dungeon '+button.getAttribute('data-action')); };
     });
   }
 
@@ -177,7 +179,7 @@
     root.className = 'on';
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
-    if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 1) net('/dungeon refresh'); }, 1500);
+    if (typeof setInterval === 'function') refreshTimer = setInterval(function () { if (shown && !sent && data && data.partyCount > 0) net('/dungeon refresh'); }, 1500);
   }
 
   function close() {
