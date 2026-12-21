@@ -608,6 +608,26 @@ jobs:
           ./scripts/release/Rebuild-RunnerTables.ps1
           exit $LASTEXITCODE
 
+      # THE QUEUE'S MAP ON LINUX (#8975). In the merge queue, and in a run by
+      # hand, this share runs under an eBPF trace for the job "map", as the
+      # Windows shares run under ETW: on 200 Linux gate harnesses it took
+      # 278 s against 289 s and 260 s untraced (run 49210816225). Every
+      # trace step continues on error: a trace that fails costs this commit
+      # its map, never the share its verdict.
+      - name: Start the trace for this commit's map
+        id: trace
+        if: ${{ needs.pick.outputs.trace == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A probe on every processor runs under a trace of its own first;
+          # every call it makes must come back, or no map from this runner
+          # is kept.
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode selftest
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace''s self-test failed on this runner, so this commit keeps no gate map'; exit 1 }
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode start
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace did not start, so this commit keeps no gate map'; exit 1 }
+
       - name: Run the gate harnesses
         id: gate
         # Issue #8485. Its own limit, under the job's 30 minutes: a share that
@@ -623,11 +643,55 @@ jobs:
           SHARD: ${{ matrix.shard }}
           OF: ${{ strategy.job-total }}
           GATE_PLAN: ${{ needs.pick.outputs.plan }}
+          TRACE: ${{ steps.trace.outcome }}
         run: |
           # This share's part of the plan's Linux shares, as the Windows
           # shares run theirs, report and all (the job above says how and why).
-          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml')
+          # Under the trace (#8975) it also says which process is which
+          # harness's, for the trace's reading.
+          $traced = @{}
+          if ($env:TRACE -eq 'success') {
+            $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+            $null = New-Item -ItemType Directory -Force -Path $keep
+            $traced.StartLog = Join-Path $keep 'starts.jsonl'
+          }
+          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
           exit $LASTEXITCODE
+
+      - name: Stop the trace
+        id: stop
+        if: ${{ !cancelled() && steps.trace.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A trace that ended early or lost a line is refused here, and this
+          # share keeps no traces, so the job "map" keeps no map.
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode stop
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the Linux trace is not whole, so this commit keeps no gate map'; exit 1 }
+
+      # Only a share that passed: a map is of a gate that passed.
+      - name: Read the trace
+        id: read
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' && steps.stop.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          ./scripts/dev/Trace-Gate-Linux.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile (Join-Path $keep 'traces.jsonl.gz')
+          exit $LASTEXITCODE
+
+      # Paths inside the checkout and which harness opened them, no file
+      # contents.
+      - name: Keep this share's traces for the job "map"
+        if: ${{ !cancelled() && steps.read.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-trace-linux-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-trace/traces.jsonl.gz
+          if-no-files-found: error
+          # Read by this run's job "map", minutes later, and by nothing after it.
+          retention-days: 1
 
       - name: Keep this share's report for the gate report
         if: ${{ !cancelled() }}
@@ -652,7 +716,8 @@ jobs:
   # issues/5961.md). The merge queue's run already runs the whole gate on
   # the tree that lands, so it keeps a map of that tree: the harnesses its
   # change from the map it read can reach, and those that always run, ran
-  # on a Windows share under the trace (the pick put them there), and every
+  # on a share under the trace (the pick put them there; ETW on Windows,
+  # eBPF on Linux since #8975), and every
   # other harness read nothing that changed, so it makes the same calls and
   # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
   # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change
@@ -666,8 +731,9 @@ jobs:
   # "result" waits for it so the run has ended when main's build looks for it.
   map:
     name: Keep this commit's gate map
-    needs: [pick, gate]
-    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && needs.gate.result == 'success' }}
+    needs: [pick, gate, gate-linux]
+    # Either platform's shares may be none, and their job skipped.
+    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -701,6 +767,7 @@ jobs:
         shell: pwsh
         env:
           SHARES: ${{ needs.pick.outputs.shares }}
+          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}
           BASE: ${{ needs.pick.outputs.base }}
           RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
@@ -709,15 +776,19 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'gate-map'
           $null = New-Item -ItemType Directory -Force -Path $keep, $out
           $commit = (git rev-parse HEAD).Trim()
+          # Every Windows and every Linux share's traces (#8975), or none.
           $of = @(ConvertFrom-Json $env:SHARES)
+          $lof = @(ConvertFrom-Json $env:LINUX_SHARES)
           $traces = @()
-          foreach ($n in $of) {
-            $t = Join-Path (Join-Path $shares ('gate-trace-' + $n)) 'traces.jsonl.gz'
-            if (-not (Test-Path -LiteralPath $t)) {
-              Write-Host ('::warning::share ' + $n + ' of ' + $of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
-              exit 0
+          foreach ($want in @(@{ Of = $of; Name = 'gate-trace-'; Says = '' }, @{ Of = $lof; Name = 'gate-trace-linux-'; Says = 'Linux ' })) {
+            foreach ($n in $want.Of) {
+              $t = Join-Path (Join-Path $shares ($want.Name + $n)) 'traces.jsonl.gz'
+              if (-not (Test-Path -LiteralPath $t)) {
+                Write-Host ('::warning::' + $want.Says + 'share ' + $n + ' of ' + $want.Of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
+                exit 0
+              }
+              $traces += $t
             }
-            $traces += $t
           }
           $base = '-'
           if ($env:BASE) {

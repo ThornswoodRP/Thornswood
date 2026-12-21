@@ -82,7 +82,8 @@
   (plan=, shares=, whole=) to the step's outputs. On the merge queue's run
   and a run by hand it also says which harnesses run under the trace for
   that commit's map (#5961): trace=true, every harness the change from the
-  map reaches on a Windows share, and base= the folder of the map it read,
+  map reaches on a share that traces (every share, Windows under ETW and
+  Linux under eBPF since #8975), and base= the folder of the map it read,
   which build.yml hands to its job "map". With the map's seconds the
   split is by time, longest first to the share with least so far, so the
   shares end together (split by place, run 41260247002's took 175 to 327 s);
@@ -400,8 +401,9 @@ if ($Pick -gt 0) {
         if ($maps) { $null = Read-Map $maps }
         # THE QUEUE'S MAP (#5961). The queue's run, and a run by hand, keep a
         # map of their tree for the pull requests after them: every harness
-        # its change from the newest map reaches runs on a Windows share
-        # under the trace, and the rest keep that map's entries
+        # its change from the newest map reaches runs on a share under the
+        # trace (on Linux when it runs there, #8975), and the rest keep that
+        # map's entries
         # (Affected-Harnesses.js compose says why that holds). When the
         # change reaches the whole gate (no map, or a change to what runs the
         # gate), the queue keeps no map: tracing all of it would take
@@ -445,10 +447,11 @@ if ($Pick -gt 0) {
     # Windows goes to a Linux share, when there are any (-LinuxShares), and
     # every other to a Windows share. A Linux runner starts sooner and costs
     # nothing more on a public repository.
-    # What the queue traces stays on Windows, where the trace is (#5961).
+    # What the queue traces goes to either: the Linux shares run under an
+    # eBPF trace of their own (#8975), as the Windows shares run under ETW.
     $toLinux = @()
     $mustTrace = [System.Collections.Generic.HashSet[string]]::new([string[]]@($(if ($null -ne $traced) { $traced })))
-    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) -and -not $mustTrace.Contains($_) }) }
+    if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) }) }
     $toWindows = @($list | Where-Object { $toLinux -notcontains $_ })
     # At most that many shares each, and no more than there are harnesses to
     # run (#5292): a share with nothing in it still waited for a runner of its
@@ -479,12 +482,14 @@ if ($Pick -gt 0) {
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
     Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
-    # Whether the Windows shares trace and the job "map" keeps this commit's
-    # map (#5961), from the map this pick read, handed on in the folder below.
-    $trace = $null -ne $traced -and $w.Of -gt 0
+    # Whether the shares trace and the job "map" keeps this commit's map
+    # (#5961), from the map this pick read, handed on in the folder below.
+    # Every share traces, on Windows and on Linux (#8975).
+    $trace = $null -ne $traced -and ($w.Of + $l.Of) -gt 0
     if ($trace) {
-        $tracedHere = @($toWindows | Where-Object { $mustTrace.Contains($_) }).Count
-        Say ('{0} harnesses run under the trace on the Windows shares for this commit''s map: {1} the change from the map reaches or that always run, and {2} that run on Windows anyway; the other {3} keep the map''s entries.' -f $toWindows.Count, $tracedHere, ($toWindows.Count - $tracedHere), ($gate.Count - $toWindows.Count))
+        $runs = $toWindows.Count + $toLinux.Count
+        $tracedHere = @(@($toWindows) + @($toLinux) | Where-Object { $mustTrace.Contains($_) }).Count
+        Say ('{0} harnesses run under the trace for this commit''s map, {1} on the Windows shares and {2} on the Linux shares: {3} the change from the map reaches or that always run, and {4} that run anyway; the other {5} keep the map''s entries.' -f $runs, $toWindows.Count, $toLinux.Count, $tracedHere, ($runs - $tracedHere), ($gate.Count - $runs))
     }
     Set-StepOutput 'trace' $(if ($trace) { 'true' } else { 'false' })
     Set-StepOutput 'base' $(if ($trace -and $script:MapFound) { $script:MapFound } else { '' })

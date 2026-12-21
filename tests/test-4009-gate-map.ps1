@@ -33,8 +33,9 @@
        queue run that failed or is not the queue's; a listing GitHub will
        not give is said and the other read; Affected-Harnesses.js compose
        makes the map from the shares' traces and the map the pick read; and
-       build.yml traces the queue's Windows shares, keeping the map in a job
-       that never fails the run.
+       build.yml traces the queue's Windows shares, and since #8975 its Linux
+       shares with eBPF the same way, keeping the map in a job that never
+       fails the run.
 
   Writes only its scratch folder, in the system's temp folder, and deletes it.
 #>
@@ -357,8 +358,22 @@ Yes '  stops, reads only a share that passed, and keeps the traces, every step c
     $after -match "(?ms)- name: Stop the trace\n        id: stop\n        if: \$\{\{ !cancelled\(\) && steps\.trace\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
     $after -match "(?ms)- name: Read the trace\n        id: read\n        if: \$\{\{ !cancelled\(\) && steps\.gate\.outcome == 'success' && steps\.stop\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
     $after -match "(?ms)if: \$\{\{ !cancelled\(\) && steps\.read\.outcome == 'success' \}\}\n        continue-on-error: true\n.*?name: gate-trace-\$\{\{ matrix\.shard \}\}\n")
-Yes '  the job "map" waits for the shares, runs only when they passed under the trace, and never fails the run' (
-    $mapJobB -match "(?m)^    needs: \[pick, gate\]\n    if: \$\{\{ !cancelled\(\) && needs\.pick\.outputs\.trace == 'true' && needs\.gate\.result == 'success' \}\}$" -and
+# #8975: the Linux shares trace the same way, with eBPF.
+$gateLinuxJob = [regex]::Match($b, '(?ms)^  gate-linux:\n.*?(?=^  \S)').Value
+$lTrace = [regex]::Match($gateLinuxJob, '(?ms)- name: Start the trace[^\n]*\n.*?(?=\n      - name)').Value
+Yes 'a Linux share traces only when the pick says so, with eBPF, checking the trace first, and a trace that fails costs no verdict (#8975)' (
+    $lTrace -match "(?m)^        id: trace\n        if: \$\{\{ needs\.pick\.outputs\.trace == 'true' \}\}\n        continue-on-error: true$" -and
+    $lTrace.Contains('Trace-Gate-Linux.ps1 -Mode selftest') -and $lTrace.IndexOf('-Mode selftest') -lt $lTrace.IndexOf('-Mode start'))
+Yes '  its gate step writes a start log only under a trace that started' ($gateLinuxJob.Contains('TRACE: ${{ steps.trace.outcome }}') -and
+    $gateLinuxJob -match "-Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report \(Join-Path \`$env:RUNNER_TEMP 'gate-report/share\.xml'\) @traced\n")
+$lAfter = $gateLinuxJob.Substring([Math]::Max(0, $gateLinuxJob.IndexOf("        id: gate`n")))
+Yes '  stops, reads only a share that passed, and keeps the traces as the Linux share''s, every step continuing on error' (
+    $lAfter -match "(?ms)- name: Stop the trace\n        id: stop\n        if: \$\{\{ !cancelled\(\) && steps\.trace\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
+    $lAfter -match "(?ms)- name: Read the trace\n        id: read\n        if: \$\{\{ !cancelled\(\) && steps\.gate\.outcome == 'success' && steps\.stop\.outcome == 'success' \}\}\n        continue-on-error: true\n" -and
+    $lAfter -match "(?ms)if: \$\{\{ !cancelled\(\) && steps\.read\.outcome == 'success' \}\}\n        continue-on-error: true\n.*?name: gate-trace-linux-\$\{\{ matrix\.shard \}\}\n")
+Yes '  and the job "map" takes every Linux share''s traces too, keeping no map when one kept none' ($mapJobB.Contains('LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}') -and $mapJobB.Contains("Name = 'gate-trace-linux-'"))
+Yes '  the job "map" waits for the Windows and Linux shares, runs only when those that ran passed under the trace, and never fails the run' (
+    $mapJobB -match "(?m)^    needs: \[pick, gate, gate-linux\]\n(    #.*\n)*    if: \$\{\{ !cancelled\(\) && needs\.pick\.outputs\.trace == 'true' && \(needs\.gate\.result == 'success' \|\| needs\.gate\.result == 'skipped'\) && \(needs\.gate-linux\.result == 'success' \|\| needs\.gate-linux\.result == 'skipped'\) \}\}$" -and
     $mapJobB -match '(?m)^    continue-on-error: true$' -and -not ($mapJobB -match '(?m)\bexit 1\b') -and -not $mapJobB.Contains('github.token'))
 Yes '  joins the shares'' traces and composes them with the map the pick read, kept as gate-map' (
     $mapJobB.Contains('pattern: gate-trace-*') -and $mapJobB.Contains('name: gate-map-base') -and
