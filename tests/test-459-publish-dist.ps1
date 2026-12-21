@@ -188,11 +188,14 @@ try {
     # ---- 3. -Dist naming a build that is not the recorded one ---------------------------------
     Write-Host ''; Write-Host '-Dist naming a build of another engine commit'
     $other = Join-Path $Scratch 'other-build\dist\server'
-    # One plugin, here, with a TES4 header that is not light, for the start point check to read.
+    # Two plugins, here, with TES4 headers that are not light, for the start point check to read:
+    # Thornswood-Content.esp holds the creation cellar, so it is full plugin 1 and the start is 0x0102A000.
     $esm = Join-Path $Scratch 'plugins\Skyrim.esm'
+    $content = Join-Path $Scratch 'plugins\Thornswood-Content.esp'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $esm) | Out-Null
-    [IO.File]::WriteAllBytes($esm, ([Text.Encoding]::ASCII.GetBytes('TES4') + [byte[]](0, 0, 0, 0, 1, 0, 0, 0)))
-    Put (Join-Path $other 'server-settings.json') ('{"port":7777,"name":"Thornswood","loadOrder":["' + $esm.Replace('\', '/') + '"],"startPoints":[{"worldOrCell":"0x3C","pos":[0,0,0],"angleZ":0}]}')
+    foreach ($p in $esm, $content) { [IO.File]::WriteAllBytes($p, ([Text.Encoding]::ASCII.GetBytes('TES4') + [byte[]](0, 0, 0, 0, 1, 0, 0, 0))) }
+    Put (Join-Path $other 'server-settings.json') ('{"port":7777,"name":"Thornswood","loadOrder":["' + $esm.Replace('\', '/') + '","' + $content.Replace('\', '/') +
+        '"],"startPoints":[{"worldOrCell":"0x0102A000","pos":[1568,-224,0],"angleZ":180}]}')
     Put (Join-Path $other 'scam_native.node') 'a binary of another engine commit'
     $r = Run $shells[0].Path @('-Dist', $other)
     Yes 'goes past the stop, naming the build it packs' ($r.Out -notmatch 'there is no built server' -and $r.Out -match ('built server\s+' + [regex]::Escape($other)))

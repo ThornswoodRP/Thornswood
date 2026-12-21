@@ -69,7 +69,7 @@ yes('W2 the menu has the two all-at-once buttons and brings people back only for
 const heldTownFn = between('function heldTown(townKey) {', '\n}\n');
 yes('W3 the cellar asks the world events which event holds a town', !!heldTownFn && /__thornswoodWorldEvents/.test(heldTownFn) && /heldBy\(/.test(heldTownFn));
 yes('W3 a held town is left off the panel\'s list of towns', /if \(t && t\.start && !heldTown\(t\.key\)\) \{ out\.push/.test(gm));
-const doorFn = between('function activateHallDoor(refrId, actorId, baseDesc) {', '\n}\n');
+const doorFn = between('function activateInHall(refrId, actorId, baseDesc) {', '\n}\n');
 yes('W3 a held city\'s door stays shut and says so, before any pick is made', !!doorFn &&
     /const held = heldTown\(door\.town\);\s*if \(held\) \{\s*say\(actorId, 'This door is shut: '[^;]*;\s*return true;/.test(doorFn) &&
     doorFn.indexOf('heldTown(door.town)') < doorFn.indexOf('state.doorTown = door.town'));

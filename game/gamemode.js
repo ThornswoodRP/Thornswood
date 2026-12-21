@@ -4737,18 +4737,11 @@ holdNeverCopiedOff();
 // ---------------------------------------------------------------------------
 
 /**
- * On, because Skyrim Unbound cannot do this job under SkyMP.
- *
- * Unbound ships the room, the appearance menu, the trade list and the location
- * list, and all of it works in single player. It does not survive here: the
- * client calls loadGame() when the server sends CreateActor, which reloads the
- * whole session from a synthetic save, and Unbound's start quest goes with it.
- * The room and the appearance menu run before that reload and so they work. The
- * two menus run after it and so they never appear.
- *
- * Nothing below depends on a quest surviving anything. The writs and passages
- * are inventory items, and the client plugin's message boxes sit on top of them
- * rather than replacing them.
+ * On. The server runs character creation in the creation cellar (HALL,
+ * below): the face, the panel and the doors. Nothing below depends on a quest
+ * surviving anything, because the client calls loadGame() when the server
+ * sends CreateActor, which reloads the whole session from a synthetic save and
+ * any start quest with it.
  *
  * Set "thornswoodChargen": false in server-settings.json to switch it off.
  */
@@ -4989,16 +4982,6 @@ const FACE_CAP_MS = 1800000;
 if (!(globalThis.__thornswoodFirstSeen instanceof Map)) { globalThis.__thornswoodFirstSeen = new Map(); }
 const firstSeen = globalThis.__thornswoodFirstSeen;
 
-/* Skyrim Unbound's own character generation room, which is where a new game
- * already puts everybody, and the marker it stands them on. Falling back to the
- * configured start point is deliberate: if Unbound is ever removed from the load
- * order the flow should still run, just in a less tidy place. */
-const HALL = {
-  desc: '19bad4:Skyrim Unbound.esp',
-  pos: [3755.7, -495.7, -207.7],
-  rot: [0, 0, 180],
-};
-
 /*
   WHERE A NEW ARRIVAL STANDS IN EACH INN, AND WHERE THE NUMBERS CAME FROM.
 
@@ -5041,7 +5024,16 @@ const HALL = {
   front doors two units apart, which is the only reason Morthal's and
   Dawnstar's old points looked like one spot.
 */
-const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hallDoors":{"solitude":{"base":"a50:Thornswood-Last.esp","ref":"a60:Thornswood-Last.esp","pos":[3512,-368,-208],"yaw":270},"morthal":{"base":"a51:Thornswood-Last.esp","ref":"a61:Thornswood-Last.esp","pos":[3512,-528,-208],"yaw":270},"markarth":{"base":"a52:Thornswood-Last.esp","ref":"a62:Thornswood-Last.esp","pos":[3512,-688,-208],"yaw":270},"dawnstar":{"base":"a53:Thornswood-Last.esp","ref":"a63:Thornswood-Last.esp","pos":[4008,-368,-208],"yaw":90},"winterhold":{"base":"a54:Thornswood-Last.esp","ref":"a64:Thornswood-Last.esp","pos":[4008,-528,-208],"yaw":90},"windhelm":{"base":"a55:Thornswood-Last.esp","ref":"a65:Thornswood-Last.esp","pos":[4008,-688,-208],"yaw":90},"falkreath":{"base":"a56:Thornswood-Last.esp","ref":"a66:Thornswood-Last.esp","pos":[3600,-795,-208],"yaw":180},"whiterun":{"base":"a57:Thornswood-Last.esp","ref":"a67:Thornswood-Last.esp","pos":[3760,-795,-208],"yaw":180},"riften":{"base":"a58:Thornswood-Last.esp","ref":"a68:Thornswood-Last.esp","pos":[3920,-795,-208],"yaw":180}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hall":{"desc":"2a000:Thornswood-Content.esp","pos":[1568,-224,0],"rot":[0,0,180]},"hallDoors":{"whiterun":{"base":"2a010:Thornswood-Content.esp","ref":"2a020:Thornswood-Content.esp","pos":[2080,-614,0],"yaw":180},"riften":{"base":"2a011:Thornswood-Content.esp","ref":"2a021:Thornswood-Content.esp","pos":[2336,-614,0],"yaw":180},"solitude":{"base":"2a012:Thornswood-Content.esp","ref":"2a022:Thornswood-Content.esp","pos":[1568,-614,0],"yaw":180},"windhelm":{"base":"2a013:Thornswood-Content.esp","ref":"2a023:Thornswood-Content.esp","pos":[2726,-224,0],"yaw":90},"markarth":{"base":"2a014:Thornswood-Content.esp","ref":"2a024:Thornswood-Content.esp","pos":[1056,-614,0],"yaw":180},"falkreath":{"base":"2a015:Thornswood-Content.esp","ref":"2a025:Thornswood-Content.esp","pos":[1312,-614,0],"yaw":180},"morthal":{"base":"2a016:Thornswood-Content.esp","ref":"2a026:Thornswood-Content.esp","pos":[1824,-614,0],"yaw":180},"dawnstar":{"base":"2a017:Thornswood-Content.esp","ref":"2a027:Thornswood-Content.esp","pos":[2336,166,0],"yaw":0},"winterhold":{"base":"2a018:Thornswood-Content.esp","ref":"2a028:Thornswood-Content.esp","pos":[667,-224,0],"yaw":270}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16.0],"rot":[0,0,180.0]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+
+/* The creation cellar: a copy of the Frozen Hearth's cellar in Winterhold,
+ * built into Thornswood-Content.esp from Skyrim.esm (creation-cellar.json,
+ * Add-ContentRecords.py), with a door for each starting hold. Patrick, 20 Dec
+ * 2026, when Skyrim Unbound left the collection: "a copy of the Inn rooms that
+ * are under the Inns" with doors to walk through, kept apart from the world,
+ * where nothing but the doors can be used. The server's start point puts every
+ * new character here, on the spot below. */
+const HALL = CHARGEN.hall;
 
 /* The plain outfit is supplied before a fresh character opens the face menu.
  * Choosing reuses those same owned pieces after the body has settled. */
@@ -5102,35 +5094,51 @@ function townsForPanel() {
   return out;
 }
 
-// The hall uses nine authored references. Check the records at runtime so a
-// server running older content still offers every destination on the panel.
+/*
+  THE NINE DOORS OF THE CREATION CELLAR.
+
+  Each is a door of the cellar's own farmhouse model, made for one hold in
+  Thornswood-Content.esp and placed in a doorway of the copied cellar, with
+  no teleport on it: nothing in the world leads in or out (Patrick, 20 Dec
+  2026: "this will be seperate from the regular world"). A press is answered
+  here and never by the engine. Ordinary doors already wait for the server
+  on the client (objectReferenceEx.ts), so a press changes nothing on that
+  machine until this has answered. Read from the records once, and said in
+  the log at load when one is not a door placed in the cellar, because
+  without them nobody can leave it.
+*/
 let hallDoorRecords;
 function hallDoorForms() {
   if (hallDoorRecords !== undefined) return hallDoorRecords;
   const doors = new Map();
-  let complete = true;
+  const wrong = [];
   for (const town of Object.keys(TOWN_BY_KEY)) {
     const door = CHARGEN.hallDoors && CHARGEN.hallDoors[town];
-    if (!door) { complete = false; continue; }
-    const refId = idOf(door.ref);
-    const baseId = idOf(door.base);
-    if (!refId || doors.has(refId)) {
-      complete = false;
-      continue;
-    }
+    const refId = door ? idOf(door.ref) : 0;
+    const baseId = door ? idOf(door.base) : 0;
+    if (!refId || !baseId || doors.has(refId)) { wrong.push(town); continue; }
     doors.set(refId, { town, base: door.base });
     try {
       const ref = mp.lookupEspmRecordById(refId);
-      const base = baseId && mp.lookupEspmRecordById(baseId);
-      if (ref?.record?.type !== 'REFR' || base?.record?.type !== 'ACTI') complete = false;
-    } catch (e) { complete = false; }
+      const base = mp.lookupEspmRecordById(baseId);
+      if (ref?.record?.type !== 'REFR' || base?.record?.type !== 'DOOR') wrong.push(town);
+    } catch (e) { wrong.push(town); }
   }
-  hallDoorRecords = { doors, complete };
+  if (wrong.length) {
+    log('chargen: the creation cellar has no working door for ' + wrong.join(', ') +
+        ': the records are missing or not doors, so nobody can leave for there');
+  }
+  hallDoorRecords = { doors };
   return hallDoorRecords;
 }
 
+/*
+  What the panel is told while somebody stands in the cellar with the face
+  made: whether they are walking to the doors (the panel is down), and the
+  hold of the door they last opened, with a number that changes on every
+  press so the page can tell a new press from the old one.
+*/
 function hallDoorView(actorId) {
-  if (!hallDoorForms().complete) return null;
   const state = chargenOf(actorId);
   if (!state || state.stage !== 'choosing') return null;
   try {
@@ -5156,46 +5164,53 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/** The hold of the door this person last opened in the cellar, or ''. */
+function doorTownOf(actorId) {
+  const state = chargenOf(actorId);
+  return (state && state.stage === 'choosing' && state.doorTown) || '';
+}
+
 /*
-  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+  A PRESS ON ANYTHING IN THE CREATION CELLAR.
 
-  The first doors (#8016) took the walk away and pushed the panel open on
-  Review with the door's hold in it, so the move waited on a Confirm. The
-  13 Dec Main playtest read that as the hold menu coming back after Choose at
-  a door, at every door pressed, and as "went to the Choose Whiterun door and
-  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
-  PM and the panel they were put back in sent Dawnstar six seconds later.
+  Patrick, 20 Dec 2026, on the copied cellar: "Just make it so they can't
+  interact with naything except the doors". So every press on anything that
+  stands in the cellar is answered true here, and onActivate refuses it: the
+  beds, the chests, the food, the books, the doors. Everything in the cellar
+  that can be pressed already waits for the server on the client (furniture,
+  containers, items, flora and doors, objectReferenceEx.ts; the cellar has no
+  activators), so a refused press changes nothing on that machine.
 
-  So the press keeps the walk and only redraws: the view carries the door's
-  hold and a new choice number while walking stays true, so the client's
-  script does not open the panel, and the page sends what Review would have
-  sent, the marked picks and then that hold (applyHallDoorView in
-  thornswood-skills.js). arriveAt is still the one way out of the hall, by
-  the same pick a Confirm sends, so the checks on it are the same. K or
-  Escape still returns to the panel, which is what the walk's line says.
+  A hold door, pressed once the face is made, opens the panel on its
+  confirmation page with that hold in it (Patrick: "when going through the
+  door have it bring up the confirmation page and ask if they are ready").
+  The walk ends with the press, so the client's script opens the panel. The
+  page's Start sends the marked picks and then the town, and the character
+  block takes the town only when it is this door's hold (doorTownOf), so the
+  door is the one way to choose where to start. arriveAt is still the one
+  way out of the cellar.
 */
-function activateHallDoor(refrId, actorId, baseDesc) {
+function activateInHall(refrId, actorId, baseDesc) {
+  let cell = null;
+  try { cell = mp.get(refrId, 'worldOrCellDesc'); } catch (e) { cell = null; }
+  if (cell !== HALL.desc) return false;
   const door = hallDoorForms().doors.get(refrId);
-  if (!door) return false;
-
-  const view = baseDesc === door.base && hallDoorView(actorId);
-  if (view && view.walking && mp.get(refrId, 'worldOrCellDesc') === HALL.desc) {
-    const a = mp.get(actorId, 'pos');
-    const b = mp.get(refrId, 'pos');
-    if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
-      // A held city's door stays shut (#9722).
-      const held = heldTown(door.town);
-      if (held) {
-        say(actorId, 'This door is shut: ' + held + '. Pick another town until it is freed.');
-        return true;
-      }
-      const state = chargenOf(actorId);
-      state.doorTown = door.town;
-      state.doorChoice = (state.doorChoice || 0) + 1;
-      setChargen(actorId, state);
-      // A redraw while walking: the page is handed the choice, not opened.
-      openCreation(actorId);
+  if (!door || baseDesc !== door.base || !hallDoorView(actorId)) return true;
+  const a = mp.get(actorId, 'pos');
+  const b = mp.get(refrId, 'pos');
+  if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+    // A held city's door stays shut (#9722).
+    const held = heldTown(door.town);
+    if (held) {
+      say(actorId, 'This door is shut: ' + held + '. Pick another door until it is freed.');
+      return true;
     }
+    const state = chargenOf(actorId);
+    state.doorTown = door.town;
+    state.doorChoice = (state.doorChoice || 0) + 1;
+    delete state.doorWalkSession;
+    setChargen(actorId, state);
+    openCreation(actorId);
   }
   return true;
 }
@@ -5381,10 +5396,11 @@ function dressNewCharacter(actorId) {
 /**
  * The face is made. Now the panel.
  *
- * A home town is chosen in the game, on K, checked by the character block,
- * and that one choice brings them back here to arriveAt. Class and
- * profession are chosen on the same panel, in the hall or later in the
- * world. Nothing is chosen anywhere else. The launcher used to send a
+ * Where to start is chosen at a door of the cellar (activateInHall) and
+ * confirmed on K, checked by the character block, and that one choice brings
+ * them back here to arriveAt. Class and profession are chosen on the same
+ * panel, in the cellar or later in the world. Nothing is chosen anywhere
+ * else. The launcher used to send a
  * choice ahead through the voice service and this waited on it, which is what
  * left people standing in this room when the choice went to the wrong service
  * (the dev server asks the dev voice service; the launcher told the live one,
@@ -5432,11 +5448,11 @@ function beginChoosing(actorId, state, why) {
     and neither is on the screen. The welcome is beginAppearance's.
   */
   tellOnce(actorId, 'choosing', opened
-    ? 'You have been given plain clothes. Choose a home town, and that is ' +
-      'where you will start.'
+    ? 'You have been given plain clothes. When you are ready, open the door ' +
+      'of the hold you want to start in.'
     : 'You have been given plain clothes. The starting panel did not open by ' +
-      'itself. Press K to choose where you will start. Your class and ' +
-      'profession can be chosen there too, or later in the world.');
+      'itself. Open the door of the hold you want to start in. Your class and ' +
+      'profession can be chosen on K, here or later in the world.');
   log('chargen', actorId.toString(16), '-> choosing (' + why + ')' +
       (opened ? ', panel opened' : ', panel NOT opened'));
 }
@@ -5682,7 +5698,8 @@ globalThis.__thornswoodChargen = {
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
   setHallDoorWalk: setHallDoorWalk,
-  activateHallDoor: activateHallDoor,
+  activateInHall: activateInHall,
+  doorTownOf: doorTownOf,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
   heldBy: heldTown,
   isChoosing: function (actorId) {
@@ -5993,11 +6010,11 @@ function giveItems(actorId, pairs, sign) {
   mp.set(actorId, 'inventory', { entries: entries });
 }
 
-/** Put somebody in the creation hall. Once, at the moment the stage opens. */
+/** Put somebody in the creation cellar. Once, at the moment the stage opens. */
 function sendToHall(actorId) {
   const cell = idOf(HALL.desc);
   if (!cell) {
-    log('chargen: the creation hall is not in this load order, staying put');
+    log('chargen: the creation cellar (Thornswood-Content.esp) is not in this load order, staying put');
     return false;
   }
   mp.set(actorId, 'locationalData', {
@@ -6073,8 +6090,8 @@ function beginAppearance(actorId) {
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The
   // race menu is not described: it is on their screen.
   tellOnce(actorId, 'hall', state.moved
-    ? 'Welcome to Thornswood. You are going to the creation hall to make your character.'
-    : 'Welcome to Thornswood. This is the creation hall, where you make your character.');
+    ? 'Welcome to Thornswood. You are going to the creation cellar to make your character.'
+    : 'Welcome to Thornswood. This is the creation cellar, where you make your character.');
 }
 
 /**
@@ -6145,9 +6162,8 @@ function chargenTick() {
         and it must not kick: a kick is the thing that causes this. So it says
         so, which is the difference between a broken evening and a known one.
 
-        The same test the online writer uses, deliberately, so the two cannot
-        disagree about whether a restart is happening. at covers the countdown
-        and the tick after it, went covers the rest.
+        at covers the countdown and the tick after it, went covers the rest:
+        Deploy-Server stops the process within three minutes of either.
       */
       try {
         const r = globalThis.__thornswoodRestart;
@@ -6351,9 +6367,9 @@ function chargenTick() {
       // the old line, and beginChoosing has already said it on the same step,
       // so a reminder, a reconnect or a hot reload after that says nothing.
       if (!openCreation(actorId)) {
-        tellOnce(actorId, 'choosing', 'The starting panel did not open. Press K ' +
-                     'to choose where you will start. Your class and profession ' +
-                     'can wait until you are there.');
+        tellOnce(actorId, 'choosing', 'The starting panel did not open. Open the ' +
+                     'door of the hold you want to start in. Your class and ' +
+                     'profession can wait until you are there.');
       }
       continue;
     }
@@ -6759,7 +6775,7 @@ function chargenTick() {
 
 function startChargenTimer() {
   if (!CHARGEN_ENABLED) {
-    log('character creation is Skyrim Unbound\'s. The server is staying out of it.');
+    log('character creation is off in server-settings.json (thornswoodChargen), so nobody new is made here.');
     return;
   }
 
@@ -8044,10 +8060,16 @@ const SHRINES = {
   full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
   on it belongs to a quest this server never runs, and the press is
   answered here and stops, as a shrine's is.
+
+  The Forsworn's is the Hagraven Altar in Druadach Redoubt Cave. Nothing in
+  the load order was one, so Thornswood-Content.esp stands an activator
+  (18033, scripts/mods/Add-ContentRecords.py HAGRAVEN_ALTAR) where
+  game/data/station-sites.json, kind altar, measures.
 */
 const FACTION_ALTARS = {
   '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
   '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '18033:Thornswood-Content.esp': { title: 'The Hagraven Altar', tradition: 'forsworn' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -9775,8 +9797,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     return retrievalBase ? false : undefined;
   }
   if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
+  // Nothing in the creation cellar is used but its doors, and those only by
+  // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
-  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
+  if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -10361,8 +10385,8 @@ function showsPick(refrId) {
   sent once to every connection: a character's connection is its GUID, the
   same identity join-pass.ts reads, and a new one is told again.
 
-  Benches, ordinary doors, plants and trees already wait by their type.
-  The hall's hold doors use activators, so they wait by their base.
+  Benches, ordinary doors, plants and trees already wait by their type, the
+  creation cellar's hold doors among them.
 */
 // The first Folgunthur room's lever placements share NorLever01 with other puzzles.
 const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
@@ -10403,7 +10427,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
@@ -10501,7 +10524,6 @@ const PUZZLE_BASES = [
   }
   try {
     add(STATIONS.saltQuarry);
-    for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
     for (var altar in FACTION_ALTARS) { add(altar); }
     for (var handPlant in HARVESTS) { add(handPlant); }
@@ -13896,7 +13918,6 @@ log('gamemode loaded:',
     if (globalThis.__thornswoodOnlineWriter) {
       try { clearInterval(globalThis.__thornswoodOnlineWriter); } catch (e) { }
     }
-    var lastRestarting = false;
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
@@ -13931,36 +13952,12 @@ log('gamemode loaded:',
       }
 
       /*
-        Whether a countdown is running, for the client's own probe.
-
-        thornswood-front.js watches this folder to decide the server is still
-        there, and quits to the main menu after a run of misses. A restart
-        people were told to sit through looks identical to the server being
-        gone, so everybody who did as they were told got thrown out anyway.
-        The countdown state lives on globalThis so this writer can see it from
-        another block.
+        No "restarting" here any more (#8956). It was for thornswood-front.js,
+        which read this file to decide the server was gone and needed telling
+        a restart was not that. The game now takes that from its own
+        connection's events and reads nothing here for it, and nothing else
+        read the flag.
       */
-      var restarting = false;
-      try {
-        var r = globalThis.__thornswoodRestart;
-        var nowR = Date.now();
-        /*
-          Counting down, or stopped counting down within the last three
-          minutes. Three is longer than the stop, copy and start in
-          Deploy-Server, and being wrong this way only ever delays a quit.
-          After the restart this process is fresh, the record is empty again,
-          and the next pass writes false.
-
-          Both halves are needed and neither is enough on its own. restartTick
-          runs every 1500 ms and this every 2000 ms, so for up to a tick after
-          the deadline passes the countdown is over and nothing has recorded
-          that yet: at is in the past and went is not set. Asking how long ago
-          at was, rather than whether it is still ahead, covers that gap, and
-          went covers the rest once the tick has zeroed at.
-        */
-        restarting = !!(r && ((r.at && nowR - r.at < 180000) ||
-                             (r.went && nowR - r.went < 180000)));
-      } catch (e) { restarting = false; }
 
       // Only when something moves. This file sits in a folder the server
       // serves, and rewriting it twice a second for no reason is churn nobody
@@ -13992,11 +13989,11 @@ log('gamemode loaded:',
         staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
       var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
-      if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
+      if (n === lastWritten && max === lastMax &&
           line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full,
+          now: n, at: Date.now(), max: max, line: line, full: full,
           publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
@@ -14005,7 +14002,6 @@ log('gamemode loaded:',
       }
       onlineFailed = '';
       lastWritten = n;
-      lastRestarting = restarting;
       lastMax = max;
       lastLine = line;
       lastFull = full;
@@ -39389,29 +39385,43 @@ module.exports = {
     and that a Gatherer or a Hunter gathers (scripts\dev\Check-Makers.js
     holds every row to a maker), at the same tier and weight.
   */
+  /*
+    THEMED BY PLACE (#8104). Patrick, 6 Dec 2026: loot is themed by the
+    place, burial goods in a barrow, hunter gear in a den, never a random
+    steel sword beside fur boots in a draugr tomb. A row with no themes is in
+    every pile: the common supplies, the soul gems, and the food and
+    ingredients, which tier 1 keeps plenty of because only Gatherers pick
+    plants and only Hunters loot animals. A row with themes is only in those
+    piles. 'general' is the mixed pile every chest drew from before, for a
+    place Skyrim gives no type and no enemies tell; bodies draw from it too.
+    Each room's theme comes from the population catalogue
+    (Build-NpcPopulation.py, dungeon_themes), read from its location's type
+    in the masters, and a tier copy takes its original's.
+  */
+  var THEMES = ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn', 'den', 'sewer'];
   var GOODS = [
     { desc: 'a:Skyrim.esm', name: 'lockpick', plural: 'lockpicks', count: 2, weight: 16, tier: 1 },
     { desc: '34cdf:Skyrim.esm', name: 'salt pile', plural: 'salt piles', count: 2, weight: 12, tier: 1 },
     { desc: '34cdd:Skyrim.esm', name: 'bone meal', plural: 'bone meal', count: 2, weight: 12, tier: 1 },
-    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1 },
+    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '800e4:Skyrim.esm', name: 'leather strip', plural: 'leather strips', count: 3, weight: 8, tier: 1 },
     { desc: '2e4e2:Skyrim.esm', name: 'petty soul gem', plural: 'petty soul gems', count: 1, weight: 8, tier: 1 },
     { desc: '4da23:Skyrim.esm', name: 'imp stool', plural: 'imp stools', count: 2, weight: 10, tier: 1 },
     { desc: '516c8:Skyrim.esm', name: 'deathbell', plural: 'deathbells', count: 2, weight: 6, tier: 1 },
     { desc: '2f44c:Skyrim.esm', name: 'nightshade', plural: 'nightshade', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2 },
-    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2 },
+    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e4:Skyrim.esm', name: 'lesser soul gem', plural: 'lesser soul gems', count: 1, weight: 6, tier: 2 },
     { desc: '7e8b7:Skyrim.esm', name: 'swamp fungal pod', plural: 'swamp fungal pods', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2 },
-    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3 },
-    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3 },
+    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e6:Skyrim.esm', name: 'common soul gem', plural: 'common soul gems', count: 1, weight: 4, tier: 3 },
-    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3 },
-    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4 },
-    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4 },
+    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '2e4f4:Skyrim.esm', name: 'greater soul gem', plural: 'greater soul gems', count: 1, weight: 3, tier: 4 },
-    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4 },
+    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4fc:Skyrim.esm', name: 'grand soul gem', plural: 'grand soul gems', count: 1, weight: 2, tier: 4 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 3, weight: 6, tier: 2 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 2, weight: 8, tier: 1 },
@@ -39433,55 +39443,112 @@ module.exports = {
     { desc: '64b3e:Skyrim.esm', name: 'grilled leeks', plural: 'grilled leeks', count: 1, weight: 4, tier: 2 },
     { desc: '64b3a:Skyrim.esm', name: 'baked potatoes', plural: 'baked potatoes', count: 1, weight: 4, tier: 2 },
     { desc: '64b30:Skyrim.esm', name: 'boiled creme treat', plural: 'boiled creme treats', count: 1, weight: 4, tier: 2 },
-    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1 },
-    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3 },
-    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4 },
-    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3 },
-    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3 },
-    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3 },
-    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4 },
-    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4 },
-    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3 },
+    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
     { desc: '34d22:Skyrim.esm', name: 'garlic', plural: 'garlic', count: 2, weight: 6, tier: 1 },
     { desc: '45c28:Skyrim.esm', name: 'lavender', plural: 'lavender', count: 2, weight: 6, tier: 1 },
     { desc: '77e1c:Skyrim.esm', name: 'blue mountain flower', plural: 'blue mountain flowers', count: 2, weight: 5, tier: 1 },
     { desc: '4b0ba:Skyrim.esm', name: 'wheat', plural: 'wheat', count: 2, weight: 6, tier: 1 },
     { desc: '669a5:Skyrim.esm', name: 'leek', plural: 'leeks', count: 2, weight: 6, tier: 1 },
-    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear' }
+    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine', 'sewer'] },
+    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit', 'dwemer'] },
+    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    // Every theme has goods and gear of its own (#8104), only in the piles its rows name.
+    { desc: '3b97c:Skyrim.esm', name: 'silver ring', plural: 'silver rings', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '9171b:Skyrim.esm', name: 'silver necklace', plural: 'silver necklaces', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cf2b:Skyrim.esm', name: 'gold ring', plural: 'gold rings', count: 1, weight: 3, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877d5:Skyrim.esm', name: 'gold necklace', plural: 'gold necklaces', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877ab:Skyrim.esm', name: 'silver garnet ring', plural: 'silver garnet rings', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877a7:Skyrim.esm', name: 'silver amethyst ring', plural: 'silver amethyst rings', count: 1, weight: 2, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '87833:Skyrim.esm', name: 'silver emerald necklace', plural: 'silver emerald necklaces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877dc:Skyrim.esm', name: 'gold ruby necklace', plural: 'gold ruby necklaces', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877c9:Skyrim.esm', name: 'gold diamond ring', plural: 'gold diamond rings', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cdb1:Dragonborn.esm', name: 'nordic sword', plural: 'nordic swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cdb2:Dragonborn.esm', name: 'nordic war axe', plural: 'nordic war axes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '26232:Dragonborn.esm', name: 'nordic bow', plural: 'nordic bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd99:Dragonborn.esm', name: 'nordic carved helmet', plural: 'nordic carved helmets', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '3ad57:Skyrim.esm', name: 'chaurus chitin', plural: 'chaurus chitin', count: 1, weight: 4, tier: 1, themes: ['falmer'] },
+    { desc: '2e6d1:Skyrim.esm', name: 'falmer sword', plural: 'falmer swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38340:Skyrim.esm', name: 'falmer bow', plural: 'falmer bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38341:Skyrim.esm', name: 'falmer arrow', plural: 'falmer arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cd:Skyrim.esm', name: 'falmer boots', plural: 'falmer boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cf:Skyrim.esm', name: 'falmer gauntlets', plural: 'falmer gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '302cd:Skyrim.esm', name: 'falmer war axe', plural: 'falmer war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '4c3cb:Skyrim.esm', name: 'falmer helmet', plural: 'falmer helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cb:Skyrim.esm', name: 'falmer armor', plural: 'falmer armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '5c06c:Skyrim.esm', name: 'falmer shield', plural: 'falmer shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'db8a2:Skyrim.esm', name: 'dwarven metal ingot', plural: 'dwarven metal ingots', count: 1, weight: 6, tier: 1, themes: ['dwemer', 'falmer'] },
+    { desc: '13996:Skyrim.esm', name: 'dwarven dagger', plural: 'dwarven daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13993:Skyrim.esm', name: 'dwarven war axe', plural: 'dwarven war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13995:Skyrim.esm', name: 'dwarven bow', plural: 'dwarven bows', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '139bc:Skyrim.esm', name: 'dwarven arrow', plural: 'dwarven arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13998:Skyrim.esm', name: 'dwarven mace', plural: 'dwarven maces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394f:Skyrim.esm', name: 'dwarven helmet', plural: 'dwarven helmets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394c:Skyrim.esm', name: 'dwarven boots', plural: 'dwarven boots', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394e:Skyrim.esm', name: 'dwarven gauntlets', plural: 'dwarven gauntlets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13950:Skyrim.esm', name: 'dwarven shield', plural: 'dwarven shields', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394d:Skyrim.esm', name: 'dwarven armor', plural: 'dwarven armor', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '106661:Skyrim.esm', name: 'black robes', plural: 'black robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '107108:Skyrim.esm', name: 'hooded black robes', plural: 'hooded black robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '19adf:Dawnguard.esm', name: 'vampire robes', plural: 'vampire robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['vampire'] },
+    { desc: '10d2b4:Skyrim.esm', name: 'novice robes', plural: 'novice robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['warlock'] },
+    { desc: '10cee3:Skyrim.esm', name: 'adept robes', plural: 'adept robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d662:Skyrim.esm', name: 'expert robes', plural: 'expert robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d664:Skyrim.esm', name: 'master robes', plural: 'master robes', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['warlock'] },
+    { desc: 'cade9:Skyrim.esm', name: 'forsworn sword', plural: 'forsworn swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'cc829:Skyrim.esm', name: 'forsworn axe', plural: 'forsworn axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d4e:Skyrim.esm', name: 'forsworn boots', plural: 'forsworn boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d55:Skyrim.esm', name: 'forsworn gauntlets', plural: 'forsworn gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d52:Skyrim.esm', name: 'forsworn headdress', plural: 'forsworn headdresses', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d50:Skyrim.esm', name: 'forsworn armor', plural: 'forsworn armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: '13910:Skyrim.esm', name: 'hide boots', plural: 'hide boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13912:Skyrim.esm', name: 'hide bracers', plural: 'hide bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13914:Skyrim.esm', name: 'hide shield', plural: 'hide shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f393:Skyrim.esm', name: 'fur armor', plural: 'fur armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: 'a6d7f:Skyrim.esm', name: 'fur boots', plural: 'fur boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39b:Skyrim.esm', name: 'fur bracers', plural: 'fur bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39e:Skyrim.esm', name: 'fur helmet', plural: 'fur helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '1399d:Skyrim.esm', name: 'elven bow', plural: 'elven bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['den'] }
   ];
 
   var TOMES = {
@@ -39626,12 +39693,32 @@ module.exports = {
     return list[list.length - 1];
   }
 
-  function goodsFor(tier) {
+  function inTheme(row, theme) {
+    return !row.themes || row.themes.indexOf(theme || 'general') >= 0;
+  }
+
+  function goodsFor(tier, theme) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].tier <= tier) out.push(GOODS[i]);
+      if (GOODS[i].tier <= tier && inTheme(GOODS[i], theme)) out.push(GOODS[i]);
     }
     return out;
+  }
+
+  /* A room's loot theme: the catalogue's, a copy's original's, or 'general'. */
+  var COPY_OF = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { COPY_OF[String(cells[c]).toLowerCase()] = String(c).toLowerCase(); });
+    });
+  });
+  function themeOf(cell) {
+    var data = populationData();
+    var themes = (data && data.themes) || {};
+    var key = String(cell || '').toLowerCase();
+    var theme = themes[key] || themes[COPY_OF[key] || ''] || 'general';
+    return THEMES.indexOf(theme) >= 0 ? theme : 'general';
   }
 
   function exclusiveFor(tier) {
@@ -39704,13 +39791,13 @@ module.exports = {
     return true;
   }
 
-  function roll(tier, rng, boss) {
+  function roll(tier, rng, boss, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var span = GOLD_SPAN[tier];
     var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
     var items = [];
-    var pool = goodsFor(tier);
+    var pool = goodsFor(tier, theme);
     var draw;
     for (draw = 0; draw < 2; draw++) {
       if (rng() < GOODS_CHANCE[tier]) {
@@ -39976,7 +40063,8 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
+      : roll(payTierFor(tier, baseName), Math.random,
+        boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     if (run) keepRun(next, actorId, runPlace, run, now, reference);
@@ -40018,7 +40106,7 @@ module.exports = {
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
   var places = null;
 
-  function populationKeep() {
+  function populationData() {
     var data = null;
     try {
       if (typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && NPC_POPULATION_DATA.keep) {
@@ -40028,6 +40116,10 @@ module.exports = {
     if (!data && typeof globalThis !== 'undefined' && globalThis.NPC_POPULATION_DATA) {
       data = globalThis.NPC_POPULATION_DATA;
     }
+    return data;
+  }
+  function populationKeep() {
+    var data = populationData();
     return (data && data.keep) || [];
   }
 
@@ -40063,7 +40155,7 @@ module.exports = {
   function supplyExact(tier) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear') continue;
+      if (GOODS[i].kind === 'gear' || !inTheme(GOODS[i], 'general')) continue;
       if (GOODS[i].tier === tier) out.push(GOODS[i]);
     }
     return out;
@@ -40073,7 +40165,7 @@ module.exports = {
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2) out.push(GOODS[i]);
+      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 && inTheme(GOODS[i], 'general')) out.push(GOODS[i]);
     }
     var books = includeTomes ? TOMES.novice || [] : [];
     for (i = 0; i < books.length; i++) {
@@ -40303,6 +40395,8 @@ module.exports = {
     payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
+    themeOf: themeOf,
+    THEMES: THEMES,
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
     heldLine: heldLine,
@@ -50221,8 +50315,9 @@ return module.exports;
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -51859,6 +51954,11 @@ return module.exports;
           r = { ok: false, why: 'no such town' };
         } else if (chargen.heldBy && chargen.heldBy(town)) {
           r = { ok: false, why: 'it is held (' + chargen.heldBy(town) + ') until it is freed' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;
@@ -59447,7 +59547,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                                 town: t.town + '\'s inn' };
       }
     }
-    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation cellar' };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -61810,9 +61910,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     exit. mp.kick ends it on our terms.
   */
   // On globalThis, so a hot reload in the middle of a countdown does not lose
-  // it and start announcing from ten minutes again. The online.json writer
-  // reads the same object to tell the client probe the server is on its way
-  // back rather than gone.
+  // it and start announcing from ten minutes again. The login block reads the
+  // same object to tell somebody who joins inside a restart why the world may
+  // look empty.
   if (!g.__thornswoodRestart) {
     g.__thornswoodRestart = { at: 0, said: {}, why: '', mode: 'update' };
   }
@@ -62323,16 +62423,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (left <= 0) {
       restart.at = 0;
       /*
-        When it ran out, kept so the probe stays patient across the stop.
+        When it ran out, kept so a login inside the stop is told why.
 
         The countdown reaching zero is not the moment the server goes away.
         Deploy-Server waits the countdown plus twenty seconds and then copies
         files up before it starts anything, and in notice and update mode
-        clearTheServer does not disconnect anybody, so the server carries on
-        answering with restarting already false. The client would read one of
-        those answers, forget it had been warned, and quit to the menu when
-        the process finally stopped. Which is the exact thing the warning
-        exists to prevent.
+        clearTheServer does not disconnect anybody, so somebody can still
+        join between the end of the countdown and the stop.
       */
       restart.went = Date.now();
       restart.said = {};

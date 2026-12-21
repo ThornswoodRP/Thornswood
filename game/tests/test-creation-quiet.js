@@ -67,13 +67,14 @@ const CHARGEN_OF = between(GM, 'function chargenOf(actorId) {', '\n}\n');
 // with it.
 const HAS_STORED = between(GM, '\nfunction hasStoredAppearance(a) {', '\n}\n');
 const PUBLISHED = between(GM, '\nfunction publishedForOthers(actorId) {', '\n}\n');
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(GM) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(GM) ? 'CHARGEN.hall' : null;
 const CHARGEN_PROPERTY = (/const CHARGEN_PROPERTY = '([^']+)';/.exec(GM) || [])[1] || null;
 
 yes('the needs block, the chargen global, chargenOf, hasStoredAppearance, publishedForOthers, HALL and the property name are all in gamemode.js',
     !!(NEEDS_BLOCK && CHARGEN_GLOBAL && CHARGEN_OF && HAS_STORED && PUBLISHED && HALL_SRC && CHARGEN_PROPERTY));
 
-const HALL = HALL_SRC ? new Function('return ' + HALL_SRC)() : { desc: '' };
+const HALL = HALL_SRC ? JSON.parse(/\nconst CHARGEN = (\{.*\});\n/.exec(GM)[1]).hall : { desc: '' };
 const HOUR = 3600000;
 const TICK = 20000;
 
@@ -112,12 +113,12 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
-                 'hallDoorView', 'setHallDoorWalk', 'activateHallDoor', 'startingBasics', 'heldTown',
+                  'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'heldTown',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false, () => null, () => false, () => false, () => [], () => null);
+      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => null);
   }
 
   const api = new Function(

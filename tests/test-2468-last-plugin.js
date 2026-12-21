@@ -138,9 +138,6 @@ const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidO
 if (manifest.questSatchels?.length) {
   ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
 }
-for (const row of (manifest.hallDoors || [])) {
-  ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
-}
 if (manifest.harmugstahlChestLight) {
   ownExpected.push('REFR:' + fidOf(manifest.harmugstahlChestLight.ref));
 }
@@ -151,7 +148,7 @@ if (daynasClue) {
 for (const row of (manifest.leveledSpots?.heads || [])) {
   ownExpected.push('NPC_:' + fidOf(row.id));
 }
-yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light, Ivory Claw pickup and leveled spot heads', () =>
+yesR('P8 the plugin owns exactly the measured seams, chest light, Ivory Claw pickup and leveled spot heads', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
   if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;

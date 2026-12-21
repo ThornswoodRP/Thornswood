@@ -249,8 +249,8 @@ const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute',
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
  * getFormFromFile so it does not depend on a load order position. */
-const HALL_LOCAL_ID = 0x19BAD4;
-const HALL_PLUGIN = 'Skyrim Unbound.esp';
+const HALL_LOCAL_ID = 0x2A000;   // the creation cellar, game/data/chargen.json "hall"
+const HALL_PLUGIN = 'Thornswood-Content.esp';
 
 let open = false;
 let hallId = null;
@@ -503,7 +503,7 @@ function inCreationRoom() {
       const form = sp.Game.getFormFromFile(HALL_LOCAL_ID, HALL_PLUGIN);
       hallId = form ? form.getFormID() : 0;
     }
-    if (!hallId) { return false; }   // Unbound is not loaded, so no room to be in
+    if (!hallId) { return false; }   // the content plugin is not loaded, so no room to be in
     const pc = player();
     const cell = pc ? pc.getParentCell() : null;
     return !!cell && cell.getFormID() === hallId;

@@ -13,9 +13,9 @@ the game plays for it: the clip the race's behaviour graph plays for the
 attack event the server sends, how long it runs and when its hit frame is.
 Those live in the behaviour files (.hkx) under meshes\\actors and in
 meshes\\animationdatasinglefile.txt, inside the game's archives, which only
-the box holds. Which archive holds them is not known (Skyrim - Animations.bsa
-is not among the archives the box keeps, scripts/mods/OnBox.ps1), so this
-lists first and reads second:
+the box holds. They are in Skyrim - Animations.bsa: on 21 Dec this found
+none in the thirteen archives the box kept then, so that archive joined
+them (scripts/mods/OnBox.ps1). It lists first and reads second:
 
     pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister AttackAnimations'
 
