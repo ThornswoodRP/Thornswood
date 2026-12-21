@@ -387,10 +387,12 @@ if (block) {
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
-  const lock = on ? on.indexOf('was refused a locked door into') : -1;
   const asks = on ? on.indexOf('dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId))') : -1;
   const cameIn = on ? on.indexOf('noteCameIn(casterRefrId') : -1;
-  yes('B1 onActivate asks the dungeon door after the locks', lock > 0 && asks > lock);
+  // A door locked to them is refused by the engine before onActivate (#9062,
+  // MpObjectReference::LockLetsPress), so it asks nothing; onActivate keeps no lock of its own.
+  yes('B1 onActivate asks the dungeon door, and refuses no lock itself (the engine refuses a shut one before it)',
+      asks > 0 && on.indexOf('was refused a locked door into') === -1);
   yes('B2 and before the door they came in by is written', asks > 0 && cameIn > asks);
   yes('B3 a door it asked about is refused there', !!on && /if \(asked\) return false;/.test(on));
   yes('B4 /dungeon reaches the block\'s command', /if \(word === '\/dungeon'\) \{[\s\S]{0,400}dungeonDoor\.command\(parts, actorId, profileId, toProfile\)/.test(gm));

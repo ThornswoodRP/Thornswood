@@ -192,7 +192,7 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -2095,18 +2095,6 @@
       var picks = Math.max(1, Math.min(20, Number(parts[1]) || 1));
       if (takeItem(actorId, 'a:Skyrim.esm', picks)) {
         log('spent ' + picks + ' lockpick(s) for ' + actorId.toString(16));
-      }
-      return;
-    }
-
-    // A property door's lock opened on this person's machine: a pick
-    // (#2680). The property block checks it all again and sends the
-    // holder word if it counts.
-    if (word === '/tspicked') {
-      if (!needCharacter()) { return; }
-      var propPick = g.__thornswoodProperty;
-      if (propPick && propPick.picked) {
-        try { propPick.picked(actorId, profileId, parts[1]); } catch (ePick) { log('/tspicked failed:', ePick); }
       }
       return;
     }

@@ -532,7 +532,7 @@
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
+        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -562,7 +562,7 @@
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!(mh && mh.locked),
+        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -581,7 +581,7 @@
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!(h2 && h2.locked),
+          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }

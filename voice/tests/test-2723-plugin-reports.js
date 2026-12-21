@@ -67,7 +67,6 @@ const SITES = {
   "'/rest up'": { n: 1, kind: 'report', lines: ['/rest up'] },
   "'/chopped'": { n: 1, kind: 'report', lines: ['/chopped'] },
   "'/tspicks ' + n": { n: 1, kind: 'report', lines: ['/tspicks 1', '/tspicks 20'] },
-  "'/tspicked ' + id.toString(16)": { n: 1, kind: 'report', lines: ['/tspicked 1a2b3'] },
   "'/mapfound ' + desc": { n: 1, kind: 'report', lines: ['/mapfound 1c4f2:Skyrim.esm', '/mapfound 812:Thornswood Light.esl'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
   "'/racedown'": { n: 1, kind: 'report', lines: ['/racedown'] },
@@ -85,7 +84,8 @@ const SITES = {
   // The ask at a chest, for its storage line (#7471): the plugin's own, on a look.
   "'/storagelook ' + hex": { n: 1, kind: 'report', lines: ['/storagelook ff00a1b2'] },
   // the lock key and the mold key at a forge
-  "'/' + sig": { n: 2, kind: 'kept', lines: ['/lock ff001234', '/unlock ff001234', '/claim ff001234', '/key ff001234 master'] },
+  "'/' + sig": { n: 2, kind: 'kept', lines: ['/lock ff001234', '/unlock ff001234', '/claim ff001234', '/key ff001234 master',
+                                       '/storage claim ff001234', '/storage lock ff001234', '/storage unlock ff001234'] },
   "'/repair'": { n: 1, kind: 'kept', lines: ['/repair'] },
   "'/treat'": { n: 1, kind: 'kept', lines: ['/treat'] },
   // the preserving panel, from the friend key in the inventory (#3163)
