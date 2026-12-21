@@ -128,6 +128,10 @@ link, and the old line goes.
 - **No fine or sentence system;** guards and Jarls roleplay fines and jail
   time, and coin changes hands by trade. 22 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6335277275).
+- **Nothing in the game moves a cuffed person into a cell; one who will not
+  walk in is a matter for the guards, in roleplay.**
+  (dec_UUihJhAcPYssDHOfMyUjpg) 21 Dec 2026,
+  [#9747](https://github.com/ThornswoodRP/Thornswood/issues/9747#issuecomment-7923825905).
 - **Only people the Trading Company has taken on may charter a ship's hold**
   by default (a staff setting). 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
