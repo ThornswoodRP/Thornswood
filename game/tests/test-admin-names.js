@@ -40,9 +40,18 @@ yes('and the lookups, the recipe table, ITEM_NAMES and ITEMS', !!(recipes && nam
 if (admin && recipes && names && itemsLine && lookups) {
   const logged = [];
   // Only these resolve, the way idOf answers 0 for a record the load order lacks.
-  const known = { '23aba:Skyrim.esm': 1, '12eb7:Skyrim.esm': 1, '800:Dawnguard.esm': 1 };
+  const known = { '23aba:Skyrim.esm': 0x23aba, '12eb7:Skyrim.esm': 0x12eb7, '800:Dawnguard.esm': 0x02000800,
+                  '100000:Skyrim.esm': 0x100000, '1d4ec:Skyrim.esm': 0x1d4ec, '1d4ed:Skyrim.esm': 0x1d4ed };
+  // What each id is a record of (#6746): a troll, a sword, a Dawnguard
+  // creature, a keyword, a torch and a light fixed to a wall.
+  const lightData = (flags) => { const b = Buffer.alloc(32); b.writeUInt32LE(flags, 12); return b; };
+  const records = { 0x23aba: { type: 'NPC_', fields: [] }, 0x12eb7: { type: 'WEAP', fields: [] },
+                    0x02000800: { type: 'NPC_', fields: [] }, 0x100000: { type: 'KYWD', fields: [] },
+                    0x1d4ec: { type: 'LIGH', fields: [{ type: 'DATA', data: lightData(0x2) }] },
+                    0x1d4ed: { type: 'LIGH', fields: [{ type: 'DATA', data: lightData(0x0) }] } };
   const box = { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
-                idOf: function (d) { return known[d] ? 0xff : 0; } };
+                idOf: function (d) { return known[d] || 0; },
+                mp: { lookupEspmRecordById: function (id) { return records[id] ? { record: records[id] } : { record: null }; } } };
   vm.createContext(box);
   vm.runInContext(itemsLine.replace(/^const /, 'var ') + '\n' +
     'var ORES_BY_BASE = {}, HARVESTS_BY_BASE = {}, CROPS_BY_BASE = {}, FISH_BY_BASE = {}, HUNTS_BY_BASE = {}, GAME_BY_BASE = {};\n' +
@@ -79,9 +88,18 @@ if (admin && recipes && names && itemsLine && lookups) {
 
   // By form id, only after the names and only with a digit in it.
   const byId = box.byFormId;
-  yes('a bare form id is a Skyrim.esm record', (byId('23aba') || {}).desc === '23aba:Skyrim.esm');
-  yes('0x in front works too', (byId('0x23aba') || {}).desc === '23aba:Skyrim.esm');
-  yes('a lower-cased master is spelled the load order\'s way', (byId('800:dawnguard.esm') || {}).desc === '800:Dawnguard.esm');
+  yes('a bare form id is a Skyrim.esm record', (byId('23aba', 'actor') || {}).desc === '23aba:Skyrim.esm');
+  yes('0x in front works too', (byId('0x23aba', 'actor') || {}).desc === '23aba:Skyrim.esm');
+  yes('a lower-cased master is spelled the load order\'s way', (byId('800:dawnguard.esm', 'actor') || {}).desc === '800:Dawnguard.esm');
+  // #6746, #9549: an id is only a hit as the kind of record asked for.
+  yes('an item id gives the item', (byId('12eb7', 'item') || {}).desc === '12eb7:Skyrim.esm');
+  yes('an id that is not an item gives nothing, and says why (/give 100000 meant as gold)',
+      !(byId('100000', 'item') || {}).desc && /100000:Skyrim\.esm is a KYWD record, not an item.*\/give gold 100000/.test((byId('100000', 'item') || {}).why || ''));
+  yes('a creature is not an item, and an item is not a creature',
+      !(byId('23aba', 'item') || {}).desc && !(byId('12eb7', 'actor') || {}).desc);
+  yes('a torch is an item, a light fixed in place is not',
+      (byId('1d4ec', 'item') || {}).desc === '1d4ec:Skyrim.esm' && !(byId('1d4ed', 'item') || {}).desc);
+  yes('the item search lists no refused id', box.searchThings('100000').every(function (r) { return r.desc; }));
   yes('an id the load order lacks is not a hit', byId('99999') === null);
   yes('a word made of hex letters is never taken for an id', byId('bed') === null && byId('cab') === null);
   yes('a name still wins over an id', (spawn('troll') || {}).desc === '23aba:Skyrim.esm');
@@ -90,7 +108,7 @@ if (admin && recipes && names && itemsLine && lookups) {
 // The wiring in the command itself.
 {
   yes('the name is looked up first and the form id only when it finds nothing',
-      /var hit = \(word === '\/give'\) \? findThing\(want\) : findBeast\(want\);\s*if \(!hit\.desc\) \{ hit = byFormId\(want\) \|\| hit; \}/.test(src));
+      /var hit = \(word === '\/give'\) \? findThing\(want\) : findBeast\(want\);\s*if \(!hit\.desc\) \{ hit = byFormId\(want, word === '\/spawn' \? 'actor' : 'item'\) \|\| hit; \}/.test(src));
   yes('/give takes up to a hundred thousand, /spawn still forty',
       /var most = \(word === '\/give'\) \? 100000 : 40;/.test(src));
   yes('and both stay behind the playtester gate',

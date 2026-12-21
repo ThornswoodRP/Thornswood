@@ -75,7 +75,7 @@ const writers = [
     between("var onlineFile = path.join(dataDir, 'online.json');", "console.log('[thornswood] online count published at '"),
     /mp\.writeFileWhole\(onlineFile, /],
   ['private/characters.json, the roster',
-    between('Into a file beside it and then renamed over it, never written in place.', '\n    push();\n'),
+    between('Into a file beside it and then renamed over it, never written in place.', '\n    return wrote;\n'),
     /mp\.writeFileWhole\(FILE, JSON\.stringify\(\{ at: Date\.now\(\), who: book \}\)\)/],
   ['private/allowed.json, the door list',
     between('var enforce = false;', "note('list refreshed from the site, '"),

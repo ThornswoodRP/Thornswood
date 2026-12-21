@@ -297,8 +297,14 @@ SITES = {
                       'townReach': 20000.0},
     'kiln-riften': {'kind': 'kiln', 'where': 'Riften', 'point': '53481:Skyrim.esm', 'ref': 0x15504},
     'kiln-falkreath': {'kind': 'kiln', 'where': 'Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': 0x15505},
+    # Dawnstar's two chopping blocks stand in the yards JK's Skyrim builds
+    # round them, where every spot at their height out to 4,000 units is
+    # street, a fence, a shed, a thicket or off the navmesh (#8980, measured
+    # 20 Dec 2026 over Skyrim's navmesh with the collection's references read
+    # on the box). Its kiln stands by the woodyard on the town's east edge
+    # instead: three of the five firewood piles there, the largest first.
     'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506,
-                      'anchors': ['cadf6:Skyrim.esm'], 'widen': {'reach': 3000}},
+                      'anchors': ['d6810:Skyrim.esm', 'd6811:Skyrim.esm', 'd6814:Skyrim.esm']},
     'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507,
                      'widen': {'reach': 3000}},
     'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508,
@@ -1343,7 +1349,7 @@ def anchors_for(site, s, world, first, benches):
         if not [v for v in benches.values() if v['forge'] == s['point']]:
             return 'no woodworking bench stands at the forge %s' % s['point']
         # A kiln whose town has no chopping block with room may name its own
-        # anchors (Dawnstar: its forge, since the street spot #8980 moved it off).
+        # anchors (Dawnstar: its woodyard, since #8980 moved it off the street).
         if s.get('anchors'):
             for a in s['anchors']:
                 r = first.refs.get(key_of(a))

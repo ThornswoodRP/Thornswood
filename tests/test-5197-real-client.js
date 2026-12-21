@@ -1118,6 +1118,27 @@ foreach ($scan in @(1,23,36)) {
   yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
   yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
   yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  yes('  and names where it stands once the move has landed', !!front.st[0] && /stands at 1250,2000,110, 0 units from the spot 1250,2000,110/.test(front.st[0].note));
+  {
+    // A move the game does not carry out (#7480, 6 Dec): no turn, and the
+    // step fails at its timeout with where the character stands.
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', timeout: 60 }, { do: 'end' }] });
+    g.box.skyrimPlatform.Game.getFormFromFile = function () { return north; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    let turned = null;
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function () { }, setAngle: function (x, y, z) { turned = [x, y, z]; }
+    };
+    for (let i = 0; i < 12; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    yes('a ref move that does not land is never turned, and fails at its timeout saying where the character stands',
+        turned === null && !!st[0] && st[0].ok === false &&
+        /did not land in 60 ms, before a9d96 "Gate", 250 units in front, it was 2236 units off: stands at 0,0,0, 2358 units from the spot 1250,2000,110/.test(st[0].note));
+  }
   const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
@@ -1176,17 +1197,83 @@ foreach ($scan in @(1,23,36)) {
     yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
   }
 
+  // A coach driver's seat (#8934): what the game says the actor nearest the
+  // spot the server seats him at is doing, and what an actor reference itself
+  // is doing.
+  {
+    const asked = [];
+    const actor = function (id, x, y, z, o) {
+      return {
+        getFormID: function () { return id; }, getBaseObject: function () { return { getFormID: function () { return 0x1234; }, getName: function () { return 'Bjorlam'; } }; },
+        getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return z; },
+        getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return 188; },
+        isDisabled: function () { return false; }, getOpenState: function () { return 0; }, is3DLoaded: function () { return true; },
+        isDeleted: function () { return false; }, isLocked: function () { return false; }, getScale: function () { return 1; },
+        getParentCell: function () { return cell; },
+        isActor: true,
+        getSitState: function () { return o.sit; },
+        getFurnitureReference: function () { return o.furniture ? { getFormID: function () { return o.furniture; } } : null; },
+        getCurrentPackage: function () { if (o.packageThrows) { throw new Error('no package'); } return { getFormID: function () { return 0x72a09; } }; },
+        getLinkedRef: function (k) { asked.push(k); return o.linked ? { getFormID: function () { return o.linked; } } : null; },
+        isAIEnabled: function () { return true; }
+      };
+    };
+    const seat = gate(0xbbf6a, 17740, -12438, { heading: 188 });
+    const standing = actor(0xff001234, 17741, -12437, 232, { sit: 0, furniture: 0, linked: 0, packageThrows: true });
+    const placed = actor(0xbbf6d, 17528, -12396, -4753, { sit: 3, furniture: 0xbbf6a, linked: 0xbbf6a });
+    const g = game({ steps: [{ do: 'refs', refs: ['bbf6a:CFTO.esp', 'bbf6d:CFTO.esp'], near: 96, up: 132, label: 'seat' }, { do: 'end' }] });
+    const refs = { 'bbf6a:CFTO.esp': seat, 'bbf6d:CFTO.esp': placed };
+    const closest = [];
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.Game.findClosestActor = function (x, y, z, r) { closest.push([x, y, z, r]); return closest.length === 1 ? standing : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.Actor = { from: function (f) { return f && f.isActor ? f : null; } };
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 17640; }, getPositionY: function () { return -12438; }, getPositionZ: function () { return 100; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const sl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const st = g.lines().filter(function (l) { return l.t === 'step'; })[0];
+    const s0 = sl && sl.rows[0], s1 = sl && sl.rows[1];
+    yes('refs with near looks for the closest actor at the reference\'s spot raised "up", within "near"',
+        closest.length === 2 && closest[0].join() === '17740,-12438,232,96');
+    yes('  and writes who it is, where, how far off the spot, and what the game says it is doing',
+        !!s0 && !!s0.nearest && s0.nearest.id === 'ff001234' && s0.nearest.base === '1234' && s0.nearest.name === 'Bjorlam' &&
+        s0.nearest.pos.join() === '17741,-12437,232' && s0.nearest.off === 1 && s0.nearest.sit === 0 && s0.nearest.furniture === '' &&
+        s0.nearest.linked === '' && s0.nearest.ai === true && /^threw: /.test(String(s0.nearest.package)));
+    yes('  a reference that is no actor gets no actor reads of its own', !!s0 && s0.sit === undefined && s0.package === undefined);
+    yes('  an actor reference gets its sit state, furniture, package, linked reference (no keyword) and AI',
+        !!s1 && s1.sit === 3 && s1.furniture === 'bbf6a' && s1.package === '72a09' && s1.linked === 'bbf6a' && s1.ai === true && asked.indexOf(null) >= 0);
+    yes('  no actor near a spot is a row that says so', !!s1 && s1.nearest === null);
+    yes('  and the step passes, naming the nearest actor and whether it sits',
+        !!st && st.ok && /nearest actor ff001234 1 off, sit 0, furniture /.test(st.note) && /no actor within 96/.test(st.note));
+  }
+
+  {
+    let dl = [];
+    try { dl = JSON.parse(read(path.join('tests', 'real-client', 'driver-seat.json')) || '{}').steps || []; } catch (e3) { dl = []; }
+    const dr = dl.filter(function (x) { return x.do === 'refs'; });
+    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, three times, and presses nothing after the trip',
+        dr.length === 3 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
+        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+  }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
-  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
-      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice and before each gate, and never walks',
+      reads.length === 4 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
-      !list.some(function (x) { return (x.do === 'face' && x.stay !== true) || (x.do === 'key' && Number(x.code) === 17); }));
-  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face'; });
-  yes('  and turns to each gate where it stands, with a shot of each after the turn',
-      turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
-      turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
+      !list.some(function (x) { return x.do === 'key' && Number(x.code) === 17; }));
+  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.stay === true; });
+  yes('  turns to each gate where it stands, with a shot of each after the turn',
+      turns.length === 4 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.every(function (o) { return o.x.what === 'ref' && list.slice(o.k + 1, o.k + 5).some(function (y) { return y.do === 'shot'; }); }));
+  const moves = list.filter(function (x) { return x.do === 'face' && x.stay !== true; });
+  yes('  and stands 400 units before each gate on its town side, the north gate in front and the east gate behind, a turn after each',
+      moves.length === 2 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+      moves.every(function (x) { return x.what === 'ref' && x.out === 400 && Number(x.timeout) >= 30000; }) &&
+      turns[2].x.ref === 'a9d96:Skyrim.esm' && turns[3].x.ref === 'aa79f:Skyrim.esm' && turns[2].k > list.indexOf(moves[0]) && turns[3].k > list.indexOf(moves[1]));
 }
 
 // A watch of creatures' bones (#8603: Falmer skirts that go up during a
@@ -1290,6 +1377,15 @@ foreach ($scan in @(1,23,36)) {
       ws.length === 2 && ws.every(function (w) { return w.race === 'Falmer' && w.nodes.indexOf('NPC LoinCloth_F_04') >= 0 && w.nodes.indexOf('NPC LoinCloth_B_04') >= 0 && w.timeout > w.ms; }));
   const sp = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'page' && /\/spawn falmer/.test(o.x.js); });
   yes('  the fight watch comes after one Falmer is spawned beside the character', sp.length === 1 && list.indexOf(ws[1]) > sp[0].k && list.indexOf(ws[0]) < sp[0].k);
+  // 20 Dec: a wolf at the door downed the character 14 s after /tp and the
+  // run ended at the door, so no bone was read.
+  const tp = list.find(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); });
+  yes('  god mode is turned on before the trip, so a wolf at the door cannot put the character down',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf("'/tp chillwind depths'"));
+  const door = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.task === 8603; });
+  yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
+      door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
+      door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
 }
 {
   let list = [];
