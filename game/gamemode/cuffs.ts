@@ -813,6 +813,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   effect).
     OnReset       A reference destruction used, mended by its reloot
                   (MpObjectReference::PutDestructionBack): (the reference).
+    OnTrapHit, OnTrapHitStart, OnTrapHitStop
+                  A trap touching a person near it, as their game reports it
+                  (ActionListener::OnTrapHit): Start when the touch begins,
+                  OnTrapHit while it goes on, Stop when it ends: (the trap,
+                  the person, then for the first two the game's speed, place
+                  and material, sent as 0, and whether it is the first touch).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
