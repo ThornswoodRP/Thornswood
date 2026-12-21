@@ -190,6 +190,8 @@ function makePage() {
     requestAnimationFrame() { return 1; },
     MutationObserver: function () { this.observe = function () { }; this.disconnect = function () { }; },
     getComputedStyle() { return {}; },
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance,
     localStorage: { getItem() { return null; }, setItem() { }, removeItem() { } },
     console: { log() { }, warn() { }, error() { } },
     _ls: [], nodeType: 9,
