@@ -479,8 +479,11 @@ CONTENTS = (
     # "screen looks" are what let the dungeon copies and the drivers fit.
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
     # The study desks, the writing desk and the tomes written at it (#4672) are
-    # one row, because the description has 512 bytes.
-    (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
+    # one row, because the description has 512 bytes. The Forsworn's hagraven
+    # altar (#8583) is a place a semester is taken, as a study desk is, so it
+    # is this row too: the description is 510 bytes and has no room for a word.
+    (r'ACTI ThornswoodActivator(StudyDesk|HagravenAltar)$|(KYWD|FURN) ThornswoodCraftingWritingDesk|'
+     r'COBJ ThornswoodRecipeTome\w+$',
      'own', 'desks and tomes'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
@@ -1251,6 +1254,22 @@ STUDY_DESK = 0x5018032
 INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
+# THE FORSWORN'S HAGRAVEN ALTAR (#8583). Patrick, 13 December 2026, A on
+# q-8583-teachers: a faction's own place is its semester, as the study desk is
+# the College's, and teaches its list's master spells without their tomes.
+# Read on the box on 21 December: no record in the load order is a hagraven's
+# altar (no editor id matches HagravenAltar, HagravenShrine, HagravenTotem or
+# the like), and nothing in Druadach Redoubt Cave can be pressed but its
+# chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
+# statics. So the plugin stands an activator wearing Skyrim's
+# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
+# the hagravens' own fetish) and its bounds in the cave, where
+# game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
+# Pressing it is the Forsworn's study window (FACTION_ALTARS in
+# game\gamemode\scripted-activators.ts).
+HAGRAVEN_ALTAR = 0x5018033
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load
@@ -1861,6 +1880,9 @@ def needs_records():
     out.append(own_record(b'ACTI', STUDY_DESK, [
         (b'EDID', zstr('ThornswoodActivatorStudyDesk')), (b'OBND', bounds(STUDY_DESK_BOUNDS)),
         (b'FULL', zstr('Study Desk')), (b'MODL', zstr(STUDY_DESK_MODEL)), (b'RNAM', zstr('Study'))]))
+    out.append(own_record(b'ACTI', HAGRAVEN_ALTAR, [
+        (b'EDID', zstr('ThornswoodActivatorHagravenAltar')), (b'OBND', bounds(HAGRAVEN_ALTAR_BOUNDS)),
+        (b'FULL', zstr('Hagraven Altar')), (b'MODL', zstr(HAGRAVEN_ALTAR_MODEL)), (b'RNAM', zstr('Study'))]))
     return out
 
 
@@ -2575,7 +2597,8 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks',
+                 HAGRAVEN_ALTAR: 'hagraven altars'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
