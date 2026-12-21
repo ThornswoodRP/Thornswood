@@ -1166,6 +1166,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **Patrick dismisses the stale Dependabot alerts on the removed
+  tools/discord himself, and no App gets access to Dependabot alerts.**
+  (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
+  [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
 
 ### Turned down
 
