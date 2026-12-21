@@ -184,10 +184,10 @@ class Walked(object):
         self.cells, self.refs, self.navms, self.nvmi, self.tels = {}, {}, {}, {}, {}
         self.navi = self.navi_fid = None
         # What the last plugin's rules read (kept_off): the winning item,
-        # flora, prop and location records, keyed as it keys them.
+        # plant, vein, prop and location records, keyed as it keys them.
         self.plugins, self.win = [], {}
         self.canon = {m.lower(): m for m in plugin_masters}
-        rules = set(last.FLOOR_TYPES) | set(last.CORPSE_TYPES) | {b'FLOR', b'LCTN'}
+        rules = set(last.FLOOR_TYPES) | set(last.CORPSE_TYPES) | {b'FLOR', b'TREE', b'LCTN'} | set(VEIN_TYPES)
         for i, m in enumerate(plugin_masters):
             src = last.Plugin(os.path.join(masters_dir, m), m, i)
             if [x.lower() for x in src.masters] != names[:len(src.masters)]:
@@ -263,6 +263,52 @@ class Walked(object):
         return sorted(seen)
 
 
+# A vein names its ore in its script, as game/data/ores.json reads it
+# (Build-OreTable.ps1): the object property Ore of MineOreScript, on an
+# activator or furniture record.
+VEIN_TYPES = (b'ACTI', b'FURN')
+VEIN_SCRIPT, ORE_PROPERTY = b'mineorescript', b'ore'
+
+
+def hold_only_bases(last, w, policy):
+    """{base: policy row} of every plant and ore vein of the masters whose
+    produce the policy keeps to one hold (#3150). The last plugin reads these
+    from game/data/harvests.json and ores.json, but those are written by the
+    chain of tables after this plugin is built (scripts/mods/content-tables.json),
+    so the copy step reads the masters the way those tables do (#9704): a
+    plant's produce is its PFIG (Build-HarvestTable.ps1), a vein's is the Ore
+    property of its MineOreScript (Build-OreTable.ps1). The last plugin still
+    checks its rows against the tables when it is built."""
+    want = {}
+    for row in (policy.get('holdOnly') or {}).get('resources', []):
+        if row['kind'] not in ('plant', 'ore'):
+            raise ValueError('the last plugin keeps %s to its hold as a %s; a hold-only resource is a plant or '
+                             'an ore' % (row['name'], row['kind']))
+        want[(row['kind'], last.ref_key(row['produce']))] = row
+    out = {}
+    if not want:
+        return out
+    for (tag, gid), e in w.win.items():
+        if e.flags & DELETED or tag not in (b'FLOR', b'TREE') + VEIN_TYPES:
+            continue
+        src = w.plugins[e.pi]
+        pairs = dict(subrecords(src.data(e)))
+        if tag in (b'FLOR', b'TREE'):
+            if len(pairs.get(b'PFIG', b'')) != 4:
+                continue
+            got = want.get(('plant', src.gid(struct.unpack('<I', pairs[b'PFIG'])[0])))
+        else:
+            if b'VMAD' not in pairs:
+                continue
+            ores = [p['value']['fid'] for s in last.vmad_parse(pairs[b'VMAD'], False)['scripts']
+                    if s['name'].lower() == VEIN_SCRIPT for p in s['props']
+                    if p['name'].lower() == ORE_PROPERTY and p['type'] == 1]
+            got = want.get(('ore', src.gid(ores[0]))) if ores else None
+        if got:
+            out[gid] = got
+    return out
+
+
 def kept_off(last, w, policy):
     """{placed thing: (floor or hold, why)} of every placed thing in the masters that the last
     plugin keeps out of the world, by its own rules read from the masters: an
@@ -274,7 +320,7 @@ def kept_off(last, w, policy):
     policy's rooms name the originals, not the copies."""
     floor = last.floor_bases(w.plugins, w.win, w.canon)
     floor.update(last.corpse_bases(w.plugins, w.win, policy))
-    hold_bases, _ = last.hold_only_rows(policy)
+    hold_bases = hold_only_bases(last, w, policy)
     planned = {last.ref_key(r['location']): last.ref_key(r['parent'])
                for r in (policy.get('placeHolds') or {}).get('locations', [])}
     out = {}
