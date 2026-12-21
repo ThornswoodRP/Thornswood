@@ -1170,6 +1170,10 @@ issue where the card did.
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
   [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
+- **Patrick allows pull_request_target in Thornswood's Actions policy for
+  .github/workflows/pr-events.yml only, and no other setting or workflow
+  changes.** (dec_ZCLAsvG7ZuRdi_zW_QULwQ) 21 Dec 2026,
+  [#9630](https://github.com/ThornswoodRP/Thornswood/issues/9630#issuecomment-7915186210).
 
 ### Turned down
 
