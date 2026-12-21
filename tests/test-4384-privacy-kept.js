@@ -194,8 +194,11 @@ const SOCIAL = {
 };
 const social = read('game/gamemode/social.ts');
 // No value in it holds a comma: { friends: {}, muted: {}, ... }, maybe over
-// lines and after a comment.
-const fresh = /function fresh\(\) \{(?:\s*\/\/[^\n]*)*\s*return \{([^;]*)\};/.exec(social);
+// lines and after a comment. Whole comment lines come out first, so the
+// pattern has no repeated comment group that could match one text more than
+// one way (CodeQL's inefficient regular expression, as on #9459).
+const socialCode = social.replace(/^[ \t]*\/\/[^\n]*$/gm, '');
+const fresh = /function fresh\(\) \{\s*return \{([^;]*)\};/.exec(socialCode);
 const fields = fresh ? fresh[1].split(',').map((x) => x.split(':')[0].trim()).filter(Boolean) : [];
 yes('social.ts keeps the journals, friends list and mutes in one place, fresh() (' + fields.join(', ') + ')',
     fields.indexOf('journals') >= 0 && fields.indexOf('friends') >= 0 && fields.indexOf('muted') >= 0);
