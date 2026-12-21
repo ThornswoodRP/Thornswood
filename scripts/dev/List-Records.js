@@ -29,7 +29,10 @@
   MISC's or an item's value and weight (DATA), the scripts on it with every
   property and its value (VMAD; an object property names the record it
   points at), a recipe's inputs (CNTO), output (CNAM), bench (BNAM) and
-  count (NAM1), keywords (KWDA), and the subrecords in order with their
+  count (NAM1), its conditions (CTDA: the function, its parameters, the
+  test and the value or global it is held against), an item's enchantment
+  (EITM), an effect's archetype (MGEF DATA: 1 is a script, which our client
+  never runs), keywords (KWDA), and the subrecords in order with their
   sizes. A record a field points at is named with its type and editor id.
 
   A ROOM (#8854). A pattern that matches an interior cell's editor id prints
@@ -316,6 +319,11 @@ function main() {
       }
     }
   }
+  // The condition functions a recipe or an enchantment's effect most often
+  // asks, by the number a CTDA holds (UESP's Condition Functions list).
+  const CONDITION_NAMES = { 14: 'GetActorValue', 47: 'GetItemCount', 56: 'GetQuestRunning', 58: 'GetStage',
+    59: 'GetStageDone', 69: 'GetIsRace', 72: 'GetIsID', 74: 'GetGlobalValue', 182: 'GetEquipped',
+    277: 'GetBaseActorValue', 448: 'HasPerk' };
   const named = (g) => {
     if (!g) { return 'none'; }
     const r = index.get(g.toLowerCase());
@@ -355,6 +363,32 @@ function main() {
         else if (s === 'CNTO' && d.length >= 8) { console.log('  CNTO ' + d.readInt32LE(4) + ' x ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if ((s === 'CNAM' || s === 'BNAM') && t === 'COBJ' && d.length >= 4) { console.log('  ' + s + ' ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if (s === 'NAM1' && t === 'COBJ' && d.length >= 2) { console.log('  NAM1 makes ' + d.readUInt16LE(0)); }
+        // A condition (#9215): whether a recipe shows at its bench, or an
+        // effect works, can hang on one of a mod's globals that only its
+        // scripts set, and those scripts do not run on our client. The
+        // function by its number (and its name, for the ones a recipe or an
+        // effect asks), the test, the value or the global it is held against,
+        // and the first two parameters, a record named when one is there.
+        else if (s === 'CTDA' && d.length >= 24) {
+          const op = ['==', '!=', '>', '>=', '<', '<='][d[0] >> 5] || ('op ' + (d[0] >> 5));
+          const fl = d[0] & 0x1f;
+          const fn = d.readUInt16LE(8);
+          const param = (v) => {
+            const g = v ? gid(pl, v) : null;
+            return (g && index.has(g.toLowerCase())) ? named(g) : String(v);
+          };
+          const against = (fl & 0x04) ? 'the global ' + named(gid(pl, d.readUInt32LE(4))) : String(Number(d.readFloatLE(4).toFixed(3)));
+          console.log('  CTDA ' + (CONDITION_NAMES[fn] || 'function') + ' (' + fn + ') ' + param(d.readUInt32LE(12)) +
+            ', ' + param(d.readUInt32LE(16)) + ' ' + op + ' ' + against + ((fl & 0x01) ? ', OR the next' : '') +
+            ', run on ' + d.readUInt32LE(20));
+        }
+        // What an item is enchanted with, and an effect's kind: archetype 0
+        // changes a value by itself, 1 is a script, which does not run here.
+        else if (s === 'EITM' && d.length >= 4) { console.log('  EITM ' + named(gid(pl, d.readUInt32LE(0)))); }
+        else if (s === 'DATA' && t === 'MGEF' && d.length >= 72) {
+          console.log('  DATA archetype ' + d.readUInt32LE(64) + (d.readUInt32LE(64) === 1 ? ' (a script)' : d.readUInt32LE(64) === 0 ? ' (a value modifier)' : '') +
+            ', actor value ' + d.readInt32LE(68) + ', base cost ' + Number(d.readFloatLE(4).toFixed(3)));
+        }
         else if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { kw.push(named(gid(pl, d.readUInt32LE(i)))); } }
         // A form list's entries, in order (#9215: a mod that keeps its
         // tables in lists, one list per animal, is read by these).

@@ -117,6 +117,10 @@ function skyrim(moved) {
                      rec('MISC', NOTSCRAP, [sub('EDID', z('OreTest')), sub('DATA', Buffer.concat([u32(40), f32(1)]))]),
                      rec('MISC', INGOT, [sub('EDID', z('IngotDwarven')), sub('DATA', Buffer.concat([u32(30), f32(1)]))])]),
     grup('DOOR', 0, [rec('DOOR', DOOR, [sub('EDID', z('DoorTest'))])]),
+    grup('ARMO', 0, [rec('ARMO', 0x310, [sub('EDID', z('AmuletTest')), sub('EITM', u32(0x311))])]),
+    grup('ENCH', 0, [rec('ENCH', 0x311, [sub('EDID', z('AmuletTestEnch')), sub('EFID', u32(0x312))])]),
+    grup('MGEF', 0, [rec('MGEF', 0x312, [sub('EDID', z('AmuletTestEffect')),
+                                         sub('DATA', Buffer.concat([u32(0), f32(5), Buffer.alloc(56), u32(1, 0xffffffff)]))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -125,7 +129,9 @@ function skyrim(moved) {
     grup('ACTI', 0, [rec('ACTI', VEIN, [sub('EDID', z('MineOreTest01')), sub('VMAD', vmadOre(NOTSCRAP)),
                                          sub('MODL', z('Landscape\\Mining\\Vein01.nif'))])]),
     grup('COBJ', 0, [rec('COBJ', 0x300, [sub('EDID', z('RecipeIngotDwarvenScrapTest')), sub('COCT', u32(1)),
-                                          sub('CNTO', u32(SCRAP, 2)), sub('CNAM', u32(INGOT)), sub('NAM1', Buffer.from([1, 0]))])]),
+                                          sub('CNTO', u32(SCRAP, 2)),
+                                          sub('CTDA', Buffer.concat([Buffer.from([3 << 5, 0, 0, 0]), f32(2), Buffer.from([47, 0, 0, 0]), u32(SCRAP, 0, 0, 0, 0)])),
+                                          sub('CNAM', u32(INGOT)), sub('NAM1', Buffer.from([1, 0]))])]),
     grup('CELL', 0, [
       rec('CELL', RUIN, [sub('EDID', z('DweRuinTest')), sub('DATA', Buffer.from([1, 0])), sub('XLCN', u32(RUIN_ROOM))]),
       grup(RUIN, 6, [grup(RUIN, 9, ruinKids)]),
@@ -172,7 +178,7 @@ try {
 
   // ---------------------------------------------------------------- R --
   const R = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt,
-                  '--edids', 'dwarvenscrap*,MineOreTest01,RecipeIngot*,Nothing*']);
+                  '--edids', 'dwarvenscrap*,MineOreTest01,RecipeIngot*,Nothing*,AmuletTest*']);
   const out = R.stdout;
   yes('R1 it reads the five masters and the plugins.txt plugins, not Thornswood-Last.esp, and exits 0',
     R.status === 0 && /read 6 plugin\(s\), Skyrim\.esm to Later\.esp/.test(out) && !/Thornswood-Last/.test(out));
@@ -184,6 +190,11 @@ try {
   yes('R4 a recipe\'s inputs, output and count, each record named',
     /CNTO 2 x 200:Skyrim\.esm MISC DwarvenScrapTest/.test(out) && /CNAM db8a2:Skyrim\.esm MISC IngotDwarven/.test(out) &&
     /NAM1 makes 1/.test(out));
+  yes('R4 a recipe\'s condition, its function named and the record it asks about named',
+    /CTDA GetItemCount \(47\) 200:Skyrim\.esm MISC DwarvenScrapTest, 0 >= 2, run on 0/.test(out));
+  yes('R4 an item\'s enchantment is named, and an effect says it is a script',
+    /EITM 311:Skyrim\.esm ENCH AmuletTestEnch/.test(out) && /EFID 312:Skyrim\.esm MGEF AmuletTestEffect/.test(out) &&
+    /DATA archetype 1 \(a script\), actor value -1, base cost 5/.test(out));
   yes('R5 a pattern matches the whole editor id, without case, and one that matches nothing says 0',
     /== dwarvenscrap\*: 1 record\(s\)/.test(out) && /== Nothing\*: 0 record\(s\)/.test(out) && !/IngotDwarven  won/.test(out));
   yes('R6 the subrecords are listed in order with their sizes', /subrecords EDID:\d+ FULL:\d+ MODL:\d+ DATA:8/.test(out));
