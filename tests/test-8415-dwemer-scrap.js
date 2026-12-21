@@ -24,9 +24,9 @@
 //      them, and Check-Makers.waiting.json no longer holds the plate.
 //   P  the warrior page says what a Dwemer machine leaves.
 //   A  the Miner's half: tests/dwemer-wreckage-cases.py (the content
-//      plugin's wreckage vein and Build-LastPlugin.py step 10d's hold on
+//      plugin's wreckage vein and Build-LastPlugin.py step 10e's hold on
 //      each row) passes; the wreckage's ore is ranked expert by RANK_BY_ORE;
-//      step 10d reads game/data/dwemer-wreckage.json, places each row as the
+//      step 10e reads game/data/dwemer-wreckage.json, places each row as the
 //      plugin's own record and lists it in the manifest; the measure and the
 //      builder keep the same ids; the committed table keeps to them and to
 //      the ruins (none of Markarth's halls); the content plugin's description
@@ -178,7 +178,7 @@ function hand(race, gives) {
     const p = spawnSync(exe, [path.join(ROOT, 'tests', 'dwemer-wreckage-cases.py')], { encoding: 'utf8', maxBuffer: 1 << 24 });
     if (!p.error) { run = p; break; }
   }
-  yes('A1 the wreckage vein and step 10d\'s cases pass (python tests/dwemer-wreckage-cases.py)', !!run && run.status === 0);
+  yes('A1 the wreckage vein and step 10e\'s cases pass (python tests/dwemer-wreckage-cases.py)', !!run && run.status === 0);
   if (!run || run.status !== 0) { console.log(run ? run.stdout + run.stderr : 'no python here'); }
 
   const ore = read('scripts/dev/Build-OreTable.ps1');
@@ -188,7 +188,7 @@ function hand(race, gives) {
 
   const last = read('scripts/mods/Build-LastPlugin.py');
   const build = slice(last, 'def build(data_dir, tables_dir=None):', '\ndef ');
-  yes('A3 step 10d reads the table, holds each row to its scrap, places it as the plugin\'s own record and lists it',
+  yes('A3 step 10e reads the table, holds each row to its scrap, places it as the plugin\'s own record and lists it',
     !!build && /wreckage = wreckage_places\(wreck_table, plugins, win, blocked\)/.test(build) &&
     /for row, cg, scrap in wreckage:\n\s+pairs = \[\(b'NAME', struct\.pack\('<I', rn\.gid\(DWEMER_WRECKAGE_BASE\)\)\)/.test(build) &&
     /out\['new'\]\.append\(\(rn\.own\(row\['id'\]\), 0, pack_subrecords\(pairs\), scrap, cg\)\)/.test(build) &&

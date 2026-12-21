@@ -245,7 +245,15 @@ WHAT IT PUTS IN THE PLUGIN
       seams have them. A host piece that moved since it was measured stops
       the build: the table is measured again.
 
-  10d. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
+  10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
+      on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
+      XJKsacklargeMorthal and XJKlargesackflat, that look like the
+      container sacks beside them and could not be opened. Every placed
+      one, wherever it stands, is carried here as its winning placement
+      exactly, with the container of its size (SCENERY_SACKS) as its base,
+      so it is an empty sack that opens. Barrels and crates stay scenery.
+
+  10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
       measured by scripts/dev/Measure-DwemerWreckage.js, holds each one:
       where a piece of Dwemer scrap lay on the floor of a Dwarven ruin's
@@ -288,7 +296,7 @@ WHY IT IS LIGHT (ESL FLAGGED)
   It takes no full load order slot: every full plugin keeps its index, and no
   world reset follows from adding it. Nearly everything in it overrides a
   record; the only records of its own are the new seams (10c) and the
-  Dwemer wreckage (10d), in a light plugin's own ids (0x800 to 0xFFF), which
+  Dwemer wreckage (10e), in a light plugin's own ids (0x800 to 0xFFF), which
   their tables keep from build to build. The server's load order already carries light plugins (#1715).
 
 WHAT IT READS
@@ -410,9 +418,6 @@ WEREWOLF_PERK_SCRIPT = b'DLC1_QF_CreatureDialogueWerew_00000E46'
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
-CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
-HALL = ('skyrim unbound.esp', 0x19BAD4)
-HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
 HARMUGSTAHL = ('skyrim.esm', 0x05F536)
 HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
@@ -452,6 +457,24 @@ THRONES = [
     (('skyrim.esm', 0x05E511), 'SOVThrone01'),
     (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
 ]
+# Scenery sacks open (Patrick, 20 Dec 2026, page card q-9500-scenery-sacks,
+# answer A, #9500): "make every scenery sack of those two JK's kinds an
+# ordinary empty sack that opens, wherever it stands", and barrels and crates
+# stay scenery. JK's Skyrim places two static sacks (measured on the box that
+# day, main 47408f7a9): XJKsacklargeMorthal draws XJKMiscSackLargeFlat01.nif,
+# JK's own copy of its container XJKMiscSackLargeFlat01, and XJKlargesackflat
+# draws MiscSack02LargeFlat.nif, Skyrim's container MiscSack02LargeFlat. A
+# static cannot be opened, so the sack outside the Moorside Inn and the one
+# by the Morthal guard house looked like every sack beside them and did
+# nothing. Each placed one is carried here as the same placement with the
+# container as its base. Every container outside a dungeon holds nothing
+# the world put there (the spoils block, #3078), so each is an empty sack.
+# Each pair is (static, its EDID, container, its EDID); the two must have
+# the same bounds, so the sack stands exactly where the static stood.
+SCENERY_SACKS = [
+    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01'),
+    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat'),
+]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
 # the adult beds' own models: every FURN whose EDID names BedChild (read out
@@ -469,7 +492,6 @@ YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
 YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
-HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
 PASSIVE_SPELL = 4  # SPEL SPIT spell type
 RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
@@ -1051,6 +1073,22 @@ FIELDS = {
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,))},
         'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL'},
+        'strings': set(),
+        'drop': set(),
+    },
+    # A placed object (#9500, the scenery sacks): the fields a placed
+    # reference carries, after UESP's REFR, with the form ids in each. One
+    # carrying a field not named here stops the build, so it is read, not
+    # guessed. A door's teleport, a lock's key and a navigation door hold a
+    # form id first.
+    b'REFR': {
+        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
+                b'XATR', b'INAM'},
+        'array': {b'XLRT'},
+        'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
+                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
     },
@@ -1924,6 +1962,9 @@ HOLD_ONLY = 'hold-only '
 # Every other ore seam is scanned in the same pass, so the seams a rule keeps
 # out of a place can be turned to an ordinary ore (#7477).
 SEAM = 'seam '
+# And the scenery sacks (#9500), so each placed one can be given its
+# container as its base.
+SACK = 'scenery sack '
 ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
@@ -2201,7 +2242,7 @@ def new_seam_places(table, plugins, win, canon, blocked):
     return out
 
 
-# The Dwemer wreckage a Miner breaks scrap off (#8415, step 10d).
+# The Dwemer wreckage a Miner breaks scrap off (#8415, step 10e).
 # scripts/dev/Measure-DwemerWreckage.js measures where each one goes: where a
 # piece of Dwemer scrap lay on the floor of a Dwarven ruin's room (step 4
 # switches that scrap off). This plugin places the wreckage there as its own
@@ -2404,30 +2445,6 @@ def color_variants(plugins, policy):
     return races, eyes
 
 
-def hall_door_plan():
-    with open(CHARGEN, encoding='utf-8') as f:
-        data = json.load(f)
-    poses = data.get('hallDoors', {})
-    towns = {row['key']: row['hold'] for row in data['towns'].values() if row.get('start')}
-    if set(poses) != set(towns) or len(towns) != 9:
-        raise SystemExit('STOP. The Creation Hall needs one door per starting hold. Nothing was written.')
-    return [dict(row, town=town, name=towns[town], cell='%x:Skyrim Unbound.esp' % HALL[1])
-            for town, row in poses.items()]
-
-
-def hall_door_base(row, source, model):
-    fields = dict(subrecords(source.data(model)))
-    return pack_subrecords([(b'EDID', ('ThornswoodHallDoor_' + row['town']).encode('ascii') + b'\0'),
-                            (b'OBND', fields[b'OBND']), (b'FULL', row['name'].encode('latin1') + b'\0'),
-                            (b'MODL', fields[b'MODL'])])
-
-
-def hall_door_ref(row, base):
-    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
-                            (b'XSCL', struct.pack('<f', HALL_DOOR_SCALE)),
-                            (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
-
-
 def throne_sources(plugins, win):
     """The winning record of each of THRONES that still carries the camera
     keyword: [(entry, edid)]. One no plugin carries any more is a STOP, and
@@ -2446,6 +2463,39 @@ def throne_sources(plugins, win):
                for fid in struct.unpack('<%dI' % (len(keywords) // 4), keywords)):
             out.append((entry, edid))
     return out
+
+
+def scenery_sack_bases(plugins, win):
+    """{static: container} for SCENERY_SACKS (#9500), each read from its
+    winning record. A static or container no plugin carries any more, one
+    whose EDID is not the one measured, or a pair whose bounds differ, is a
+    STOP: the sack would stand somewhere other than where the static stood."""
+    out = {}
+    for stat, stat_edid, cont, cont_edid in SCENERY_SACKS:
+        bounds = []
+        for tag, key, edid in ((b'STAT', stat, stat_edid), (b'CONT', cont, cont_edid)):
+            entry = win.get((tag, key))
+            if entry is None or entry.flags & DELETED:
+                raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
+                                 % (edid, key[1], key[0]))
+            fields = dict(subrecords(plugins[entry.pi].data(entry)))
+            if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
+                raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
+            bounds.append(fields.get(b'OBND'))
+        if bounds[0] is None or bounds[0] != bounds[1]:
+            raise SystemExit('STOP. The scenery sack %s and the container %s are not the same size. '
+                             'Nothing was written.' % (stat_edid, cont_edid))
+        out[stat] = cont
+    return out
+
+
+def scenery_sack_override(plugins, e, cont, rn, strings):
+    """A scenery sack's placement (#9500): the winning record exactly, every
+    form id in this plugin's numbering, with the container as its base."""
+    src = plugins[e.pi]
+    what = '%s REFR 0x%08X' % (src.name, e.fid)
+    return (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+            pack_subrecords(picked_spot(src, e, cont, rn, strings, what)), e)
 
 
 def throne_override(plugins, entry, edid, rn, strings):
@@ -2733,12 +2783,8 @@ def build(data_dir, tables_dir=None):
     if any(race is None or race.flags & DELETED for race in rieklings):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
     starting_spells = racial_starting_spells([race for race, _ in colors[0]] + rieklings, race_records, plugins)
-    hall_doors = hall_door_plan()
-    hall_cell = win.get((b'CELL', HALL))
-    hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
-    if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
-        raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     thrones = throne_sources(plugins, win)
+    sack_bases = scenery_sack_bases(plugins, win)
     child_beds = child_bed_sources(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
@@ -2955,6 +3001,11 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
                              % desc_of(g, canon))
         scan.setdefault(g, SEAM + row['name'])
+    for g in sack_bases:
+        if g in scan:
+            raise SystemExit('STOP. %s is a scenery sack and a %s at once. Nothing was written.'
+                             % (desc_of(g, canon), scan[g]))
+        scan[g] = SACK + desc_of(g, canon)
     found, parents = floor_scan(plugins, win, scan)
     if body_bases:
         if MARKARTH_BODY not in found or found[MARKARTH_BODY][1] != CORPSE_KIND:
@@ -2965,7 +3016,8 @@ def build(data_dir, tables_dir=None):
             raise ValueError('Move the quest source off its authored body before removing it: %s' % sorted(overlap))
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
     seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
-    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
+    sack_found = {g: v for g, v in found.items() if v[1].startswith(SACK)}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM, SACK))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -3137,6 +3189,22 @@ def build(data_dir, tables_dir=None):
                 rare_swap.append(swap)
             else:
                 rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
+    # 10d. The scenery sacks (#9500): every placed one, wherever it stands,
+    # becomes its container. One a later plugin deleted is left gone. One a
+    # never-copied plugin places, or that stands in a place this plugin
+    # cannot copy, stops the build: Patrick asked for every one.
+    sacks, sacks_deleted = [], []
+    for g in sorted(sack_found, key=lambda g: (canon[g[0]].lower(), g[1])):
+        e, _ = sack_found[g]
+        src = plugins[e.pi]
+        if e.flags & DELETED:
+            sacks_deleted.append(g)
+            continue
+        if (src.name.lower() in blocked and not carries(b'REFR', g)) or in_blocked_place(e):
+            raise SystemExit('STOP. The scenery sack %s is placed where this plugin does not copy. Decide it on '
+                             '#9500. Nothing was written.' % desc_of(g, canon))
+        static = src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
+        sacks.append((g, e, static, sack_bases[static]))
     # 10c. New seams in the caves and mines that have too few (#7477):
     # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
     # each held to the load order as it was measured, and each given an
@@ -3150,7 +3218,7 @@ def build(data_dir, tables_dir=None):
                              lambda row: hold_place(win[(b'REFR', ref_key(row['host']))]), seam_standing,
                              shape_bases(ore_table['ores'], ore_table.get('detail') or {}), seam_ranks, closed_ores)
     new_seams = [(row, cg, host, template, ore) for (row, cg, host, template), ore in zip(new_places, new_ores)]
-    # 10d. The Dwemer wreckage a Miner breaks scrap off (#8415):
+    # 10e. The Dwemer wreckage a Miner breaks scrap off (#8415):
     # game/data/dwemer-wreckage.json, measured by
     # scripts/dev/Measure-DwemerWreckage.js, each held to the scrap it stands
     # in place of.
@@ -3260,7 +3328,6 @@ def build(data_dir, tables_dir=None):
     # and a pick share its copies.
     taken = {row['id'] for row in new_table.get('seams', [])}
     taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
-    taken |= {ref_key(row[k])[1] for row in hall_doors for k in ('base', 'ref')}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
     head_ids = spot_head_ids(head_keys, taken)
@@ -3300,6 +3367,9 @@ def build(data_dir, tables_dir=None):
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
     had = set(cells)
     seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
+    # And the scenery sacks' (#9500).
+    had = set(cells)
+    sack_cells = {stand(e) for _, e, _, _ in sacks} - had
     # And the cells the new seams stand in (#7477): each copied from its own
     # winner, like every other cell here.
     had = set(cells)
@@ -3318,13 +3388,13 @@ def build(data_dir, tables_dir=None):
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
-    cells[HALL] = hall_cell
     cells[HARMUGSTAHL] = chest_light_cell
     cells[FOLGUNTHUR] = daynas_cell
     floor_cells -= set(hold_cells)
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
+    sack_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
     wreckage_cells -= set(hold_cells)
 
@@ -3409,13 +3479,6 @@ def build(data_dir, tables_dir=None):
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
             out['refr'].extend(placements)
             out['cont'] = [satchel]
-        for row in hall_doors:
-            base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
-            if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
-                raise SystemExit('STOP. Hall doors need their own ESL object IDs. Nothing was written.')
-            base = rn.own(base_key[1])
-            out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
-            out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
@@ -3549,6 +3612,10 @@ def build(data_dir, tables_dir=None):
         # temporary children, with its vein, its place, its turn and its
         # scale, and nothing else. The seam it was measured from is the
         # record the recipe reads it against.
+        # A scenery sack (#9500): the placement as it stands, with its
+        # container as its base.
+        for g, e, static, cont in sacks:
+            out['refr'].append(scenery_sack_override(plugins, e, cont, rn, strings))
         for row, cg, host, template, (name, base) in new_seams:
             pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
             if row['scale'] != 1:
@@ -3803,6 +3870,16 @@ def build(data_dir, tables_dir=None):
         'seamCellsAdded': len(seam_cells),
     }
     manifest['counts']['onePlaceSwapped'] = len(rare_swap)
+    # The scenery sacks given their container (#9500), and the ones a later
+    # plugin deleted.
+    manifest['scenerySacks'] = {
+        'issue': 9500,
+        'opened': [{'ref': desc_of(g, canon), 'was': desc_of(static, canon), 'is': desc_of(cont, canon)}
+                   for g, e, static, cont in sacks],
+        'deleted': [desc_of(g, canon) for g in sacks_deleted],
+        'cellsAdded': len(sack_cells),
+    }
+    manifest['counts']['scenerySacks'] = len(sacks)
     # The new seams (#7477): each by its id here, its cell, and the ore it
     # was given, with the vein that ore has in its shape.
     manifest['newSeams'] = {
@@ -3827,7 +3904,6 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(wreckage_cells),
     }
     manifest['counts']['dwemerWreckage'] = len(wreckage)
-    manifest['hallDoors'] = hall_doors
     manifest['harmugstahlChestLight'] = {
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
@@ -4529,9 +4605,6 @@ def verify(data_dir, plugin_bytes, manifest):
                   if tag == b'SPLO'] if after else None
         if actual != allowed:
             fails.append(f'Playable race {race} does not retain exactly its passive traits')
-    hall_doors = hall_door_plan()
-    if manifest.get('hallDoors') != hall_doors:
-        fails.append('the Creation Hall door manifest differs from the town plan')
     _, chest_light_pos = harmugstahl_chest_light(source_win, source_plugins)
     _, daynas_source_pos, claw = ivory_claw_source(source_plugins, source_win)
     clue_base = win.get((b'ACTI', (PLUGIN.lower(), IVORY_CLAW_SOURCE_BASE)))
@@ -4551,16 +4624,6 @@ def verify(data_dir, plugin_bytes, manifest):
         base = struct.unpack('<I', fields[b'NAME'])[0]
         if last.gid(base) != HARMUGSTAHL_CHEST_LIGHT or last.data(light) != harmugstahl_light_ref(base, chest_light_pos):
             fails.append('the Harmugstahl candlelight has the wrong base or position')
-    model = source_win.get((b'DOOR', HALL_DOOR_MODEL))
-    for row in hall_doors:
-        base = win.get((b'ACTI', ref_key(row['base'])))
-        ref = win.get((b'REFR', ref_key(row['ref'])))
-        if not model or not base or base.pi != last.index or last.data(base) != hall_door_base(row, plugins[model.pi], model):
-            fails.append('missing or wrong Creation Hall activator for %s' % row['town'])
-        if (not base or not ref or ref.pi != last.index or ref.flags or
-                not ref.ctx[1] or last.gid(ref.ctx[1]) != HALL or ref.ctx[2] != 9 or
-                last.data(ref) != hall_door_ref(row, base.fid)):
-            fails.append('missing or wrong unlinked Creation Hall placement for %s' % row['town'])
     # The leveled spots (#7482): every kept spot the catalogue picked a
     # creature for places that creature, in this plugin, and the manifest
     # lists exactly those.
@@ -4902,6 +4965,28 @@ def verify(data_dir, plugin_bytes, manifest):
         b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
         if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
             fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
+    # Every scenery sack (#9500) wins here as the placement it was, with its
+    # container as its base, and no placement of either static is left.
+    source_win.update(winners(source_plugins, {b'STAT', b'CONT'}))
+    sack_bases = scenery_sack_bases(source_plugins, source_win)
+    opened = (manifest.get('scenerySacks') or {}).get('opened') or []
+    if not opened:
+        fails.append('no scenery sack was given its container')
+    strings_of = lambda src, kind: string_table(data_dir, src.name, kind)
+    for row in opened:
+        g = ref_key(row['ref'])
+        before, after = source_win.get((b'REFR', g)), win.get((b'REFR', g))
+        if before is None or sack_bases.get(ref_key(row['was'])) != ref_key(row['is']):
+            fails.append('the scenery sack %s is not a placement of %s' % (row['ref'], row['was']))
+            continue
+        fid, flags, data, _ = scenery_sack_override(source_plugins, before, ref_key(row['is']), rn, strings_of)
+        if after is None or after.pi != last.index or after.fid != fid or after.flags != flags \
+                or last.data(after) != data:
+            fails.append('the scenery sack %s is not the container %s where it stood' % (row['ref'], row['is']))
+    left, _ = floor_scan(plugins, win, {g: SACK for g in sack_bases})
+    for g, (e, _) in sorted(left.items()):
+        if not e.flags & DELETED:
+            fails.append('the scenery sack %s still cannot be opened' % desc_of(g, canon))
     # Every new seam (#7477) is this plugin's own, standing in its cell, on
     # the vein of its ore.
     for row in (manifest.get('newSeams') or {}).get('seams') or []:

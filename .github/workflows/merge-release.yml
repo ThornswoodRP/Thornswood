@@ -1255,30 +1255,33 @@ jobs:
           & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id $ids -Minutes 15
           exit $LASTEXITCODE
 
-  # THE BOARD (6 Dec 2026). Every merge starts a release by itself, and a red
-  # content check or a failed step stops it before Dev gets anything. Nothing
-  # said so: after build-1.3.178 reached Dev at 2:05 PM Mountain on 6 Dec,
-  # four runs stopped on red content checks while about a dozen fixes merged,
-  # and the only sign was each run's own red mark, which nobody reads, so a
-  # stopped release looked like one nobody started. A run that went for a
-  # THE NEWEST BUILD'S NAME (#8283). Every check lays the newest build a
+  # THE NEWEST BUILDS' NAMES (#8283). Every check lays the newest build a
   # release kept (.github/actions/lay-content), and until #8283 found it by
   # listing the artifacts named content-dev in the middle of the check: one
   # HTTP 502 on that list (26 Nov, #7115; 7 Dec, run 47760607926) stopped the
   # check and the merge queue dropped its pull request. So the release names
-  # the build it kept in the repository variable CONTENT_DEV_NEWEST, which a
-  # job receives with its own start, and no check lists the builds.
-  # Set-NewestContent.ps1 writes only a newer run's build over an older one.
+  # the build it kept, with the merge it was built of and released as (the
+  # content job's merge, never the run's own commit), in the repository
+  # variable CONTENT_DEV_NEWEST, a list of the 50 newest, which a job
+  # receives with its own start, and no check lists the builds. The commit
+  # is what a check holds the build to (IN THIS CHECKOUT'S HISTORY,
+  # Get-ContentBuild.ps1).
+  # Set-NewestContent.ps1 puts each run's build in its place by run id, and
+  # the concurrency group lets one run write at a time, so none writes over
+  # another's.
   # The run's own token cannot write a variable; the pin robot's can (its
   # Variables write, records/github-apps.json), and its key is in engine-pin,
   # main only. It runs when the release kept a build, even if a later step of
   # the release failed: the build was held whole and is main's newest.
   name-content:
     name: Name the kept content build for the checks
-    needs: release
+    needs: [content, release]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.outputs.content != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: name-content
+      cancel-in-progress: false
     environment: engine-pin
     permissions:
       contents: read
@@ -1300,10 +1303,17 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           KEPT: ${{ needs.release.outputs.content }}
+          BUILT: ${{ needs.content.outputs.merge }}
         run: |
-          ./scripts/release/Set-NewestContent.ps1 -Server dev -Artifact $env:KEPT -Run $env:GITHUB_RUN_ID
+          ./scripts/release/Set-NewestContent.ps1 -Server dev -Artifact $env:KEPT -Run $env:GITHUB_RUN_ID -Commit $env:BUILT
           exit $LASTEXITCODE
 
+  # THE BOARD (6 Dec 2026). Every merge starts a release by itself, and a red
+  # content check or a failed step stops it before Dev gets anything. Nothing
+  # said so: after build-1.3.178 reached Dev at 2:05 PM Mountain on 6 Dec,
+  # four runs stopped on red content checks while about a dozen fixes merged,
+  # and the only sign was each run's own red mark, which nobody reads, so a
+  # stopped release looked like one nobody started. A run that went for a
   # release (its content job ran, on main) says on the board how it ended:
   # one "The Dev release stopped" issue while releases stop, added to by each
   # one that does, closed by the first whose Deployment the box ran on Dev

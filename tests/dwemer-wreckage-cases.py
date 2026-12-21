@@ -11,7 +11,7 @@ game:
      its one property, Ore, set to Skyrim's Large Dwemer Plate Metal, the
      way Skyrim's own veins carry it, with the rubble pile's model and
      bounds and the word Mine on its prompt;
-  2  scripts/mods/Build-LastPlugin.py (step 10d) holds each wreckage row to
+  2  scripts/mods/Build-LastPlugin.py (step 10e) holds each wreckage row to
      the scrap it stands in place of: a row whose scrap is where it was
      measured passes, and an id outside 0xE00 to 0xEFF or used twice, a
      cell that is not an interior or is won by a plugin it does not copy,

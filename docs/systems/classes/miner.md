@@ -189,6 +189,10 @@ some too: see [Warrior](../professions/warrior.md).
 
 ## Where this is
 
+Putting the pick down and pressing the seam again does not swing any
+faster: a new spell starts only once the last strike's swing is over, so
+quick presses give no more ore than working the seam (#9512).
+
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
 the chance of one more is the rank table above, out of the same 20.
 The common seams come back on the clock above. Heart stone is master.
@@ -203,7 +207,7 @@ shut. The new seams of the caves that had too few are measured by
 `scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
 placed by the same plugin (step 10c). The Dwemer wreckage is measured by
 `scripts/dev/Measure-DwemerWreckage.js` into `game/data/dwemer-wreckage.json`,
-placed by the same plugin (step 10d) as the vein the content plugin adds,
+placed by the same plugin (step 10e) as the vein the content plugin adds,
 ranked expert by RANK_BY_ORE in `scripts/dev/Build-OreTable.ps1`. A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are

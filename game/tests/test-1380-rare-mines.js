@@ -124,7 +124,7 @@ function world(opts) {
     mining: function () { return false; },
     stopMining: function () { stopped++; },
     swinging: function () { return false; },
-    MINE_SESSION: {},
+    MINE_SESSION: {}, MINE_NEXT: {},
     MINE_TOOL: {},
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
