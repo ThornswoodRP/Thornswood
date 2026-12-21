@@ -11,7 +11,7 @@ function check(name,fn) {
   try {fn();console.log('PASS '+name);passed++;} catch(e) {console.error('FAIL '+name+': '+e.message);failed++;}
 }
 function configure(role,title,extra) {
-  const api={makeProperty(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=>'1:Skyrim.esm',
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=>'1:Skyrim.esm',
     get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction(){}};
   const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],512,360,role,'city',null,4,'shop',0,'nord'];
   if(title) row[13]=title;
