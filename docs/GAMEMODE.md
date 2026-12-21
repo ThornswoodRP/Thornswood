@@ -108,7 +108,8 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Starting tools, mining, chopping, charcoal | `TOOLS` and tool wear; salt (`mineSalt`); the swing animation; ore deposits (`DEPOSIT_SIZE`); `mineOre`; chopping blocks (`chopWood`). The kiln is a bench since #2337, answered by nothing here. |
 | Character creation (chargen) | See "Character creation" below. |
 | Event handlers | `mp.onDying`, `mp.onDeath`, `mp.onRespawn`. `ensureProperties()` and `startChargenTimer()` run at load here. |
-| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
+| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
+| The carcass panel | `game\gamemode\carcass.ts` (#9215): a Hunter's E on an animal body opens a panel of Hunterborn's four steps, Field dress, Skin, Harvest and Butcher. Each step takes a few seconds by the animal's size and the Hunter's rank and is taken once a life on the shared resource stock (`stock.dress`, `stock.part`). `/carcass` lines from `game\ui\thornswood-carcass.js`; the view goes out as `thornswoodCarcassView` with its updateOwner script. `game\tests\test-9215-carcass.js`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `BUILDING_CODE`, `WAY_OUT`. |
 | Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `madeFromNothing`, `recipelessCraft`. |
@@ -119,7 +120,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Server manifest | `data\manifest.json`, `publish`. |
 | Progression | The rulebook: `RANKS`, `SPELL_IDS`, `TUNING`, state, rules, the spell book, `TABLE`, `canDo`, and `mp.onSpellCast`. |
 | Farming | Plots, rank and time, the land, claims in `private\farm-claims.json`, pressing, commands `/plant`, `/claim`, `/plot`. |
-| Property | See "Property, offices and rent". |
+| Property | See "Property, offices and rent". `mp.onLockOpened` (the engine says who opened a lock, and how: a lockpick or its key, #9062) brings a pick to the holder's word. |
 | Spoils | Nothing the world placed is handed over: a container starts empty (`forbiddenBaseContainer` in the server settings, #3078) and nothing lies on the floor (Thornswood-Last.esp, #3077); where gold comes from (`purse`). |
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
@@ -136,7 +137,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
 | Trade | Two people, two offers, both confirm: `begin`, `gold`, `confirm`, `swap`. |
 | Mod settings | Issues #488 and #9209. The 78 GLOB records of four classic mod menus (`MOD_GLOBALS`), set for everybody from the staff table `game\data\mod-settings.json` (carried as STAFF_DATA) through `thornswoodModSettings` and its updateOwner script. Nobody opens a mod settings menu; a `/modset` line from an older front plugin is refused, and `private\mod-settings.json` is no longer read or written. `game\tests\test-mod-settings.js`. |
-| Built dungeons | `game\gamemode\dungeons.ts`: the Server Mechanics package's dungeons (14 Dec 2026). Anybody makes a dungeon where they stand (five each), adds enemy points and picks the chests that pay, walks it once so each point and chest is checked, and turns it on; admins run anybody's, the themes, the loot tiers, many at once, the draft of the dungeon places and the close of a failed run; staff go to one. Somebody coming in starts a run: the chests are emptied and marked, the server places the pool's creatures two a tick with the dungeon's tier, the world's own enemies near a point are switched off, and a section nobody is near goes to sleep. The last kill rolls the run's grant once from a seed, puts it in the chests, opens them and starts the cooldown; `mp.onActivate` keeps a reward chest shut until then, and the spoils block pays no pile in it. `/dungeons` lines from `game\ui\thornswood-dungeons.js`; the panel goes out as `thornswoodDungeons` and the zone title as `thornswoodDungeonZone`, each with its updateOwner script. Kept whole in `private\dungeons.json`; a file that does not read is kept as it is and the block stays off until it is fixed. `game\tests\test-mechanics-dungeons.js`. |
+| Built dungeons | `game\gamemode\dungeons.ts`: the Server Mechanics package's dungeons (14 Dec 2026). Anybody makes a dungeon where they stand (five each), adds enemy points and picks the chests that pay, walks it once so each point and chest is checked, and turns it on; admins run anybody's, the themes, the loot tiers, many at once, the draft of the dungeon places and the close of a failed run; staff go to one. Somebody coming in starts a run: the chests are emptied and marked, the server places the pool's creatures two a tick with the dungeon's tier, the world's own enemies near a point are switched off, and a section nobody is near goes to sleep. The last kill rolls the run's grant once from a seed, puts it in the chests, opens them and starts the cooldown. Over a place of `game\data\dungeon-tiers.json` each tier is a run of its own, the higher ones in that tier's copy, its spots and chests mapped through the `DUNGEON_COPY_REFS` table that `scripts\dev\Build-DungeonCopyRefs.py` writes (20 Dec 2026, #8100). `mp.onActivate` keeps a reward chest shut until then, and the spoils block pays no pile in it. `/dungeons` lines from `game\ui\thornswood-dungeons.js`; the panel goes out as `thornswoodDungeons` and the zone title as `thornswoodDungeonZone`, each with its updateOwner script. Kept whole in `private\dungeons.json`; a file that does not read is kept as it is and the block stays off until it is fixed. `game\tests\test-mechanics-dungeons.js`. |
 
 Three handlers are set in blocks the rows above do not name:
 `mp.onUpdateEquipmentAttempt` in the college block (`game\gamemode\college.ts`),
@@ -277,7 +278,7 @@ The rules are in progression and the three blocks after the character block.
 The register is `private\property.json` (`gamemode.js:registerPath`;
 `save`). A claim is made at the door (`touched`, `claim`)
 and carried by the deed (`giveDeed`). Locks and keys follow
-(`lockScript`, `mold`, `cutKey`). The offices are Discord roles the
+(`setLock`, the one lock the server keeps for everybody, #9062; `mold`, `cutKey`). The offices are Discord roles the
 door reads from the site (`__thornswoodOffices`, read through `officeOf`,
 #2551): a Jarl gives their hold's Court, Steward and Guard on the Office
 page (`officeCmd`, which asks the site to set the role), and only a
@@ -412,6 +413,7 @@ because each reads the one before.
 | `STAFF_SPELLS` (staff spells block) | `Build-RecipeTable.ps1`, with each spell's school and rank | none | `Build-RecipeTable.ps1:Write-GamemodeTable 'STAFF_SPELLS'` |
 | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`, `BUILDING_CODE` (the code on a newer site's key, #8931) | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
+| `CLIMATE_CELLS` | `Build-ClimateCells.py`: for Tamriel and Solstheim, the squares of the map whose land is mostly above the gamemode's HIGH, the high mountains' climate; every other square is its nearest capital's (#8984) | `climate-cells.json` | `Build-ClimateCells.py:gamemode_tables.write('CLIMATE_CELLS'` |
 | `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |

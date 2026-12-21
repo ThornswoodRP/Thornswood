@@ -36,7 +36,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem', '/shrine-prayer', '/shrine-blessing',
+               '/problem', '/shrine-prayer', '/shrine-blessing', '/shrine-study',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -106,10 +106,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
-               '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
-               // A property door's lock opening on the client, a pick (#2680):
-               // the front plugin's, never typed.
-               '/tspicked',
+               '/tp', '/goto', '/face', '/restart', '/shutdown',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
                // invitation, and the gate answers everybody else anyway.
@@ -217,6 +214,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // The game found a map marker (#9059). Sent by the plugin,
                // never typed; see the map markers block.
                '/mapfound',
+               // Favourites marked or taken off in a menu (#9059). Sent by
+               // the plugin, never typed; see the favourites block.
+               '/favs',
                // A holder letting the person under the crosshair sleep there,
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.
@@ -266,8 +266,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
 
 /*
   The ones a person who is not a playtester is told about. /tp, /goto, /face,
-  /restart, /shutdown and /tspicks are theirs, and naming them to everybody is
-  an invitation rather than a help.
+  /restart and /shutdown are theirs, and naming them to everybody is an
+  invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
   /stuck and the lines that reach staff, /helpme and /report (Patrick,

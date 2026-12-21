@@ -275,6 +275,12 @@ folder here is named below, under the heading it belongs to.
   `revision`), and `tests\test-4537-collection-page.js` runs that in the
   gate. Changed by hand, and read again in the pull request that moves
   `collection.json` to a new revision.
+- `client-runtime-page.md`: the text the Thornswood Client Runtime's page on
+  Nexus Mods (mod 192762) should carry: the files and versions of the pinned
+  1.0.1 download, its credits and licence texts, and the shader compiler's
+  Windows SDK terms (issue #4596). `tests\test-4596-runtime-revision.js` holds
+  it to `THIRD-PARTY.md`'s 1.0.1 inventory and to `collection.json`. Changed
+  by hand; nothing sends it to Nexus yet.
 - `collection-permissions.json`: what each mod in the Nexus collection says
   on its own page's Permissions and credits about being put in a collection,
   one entry per Nexus mod of the revision `collection-plugins.json` is, with

@@ -798,6 +798,19 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   A reference the first time a person comes near it: (the
                   reference).
     OnUpdate      A form's registered update coming due: (the form).
+    OnContainerChanged
+                  A placed item moving from one holder to another, or out of
+                  the world (MpObjectReference::SendContainerChanged): (the
+                  item, its new holder or null, its old holder or null).
+    OnDestructionStageChanged
+                  Damage taking a thing past a destruction stage
+                  (MpObjectReference::DamageObject), once for every stage
+                  passed: (the thing, the old stage, the new stage).
+    OnMagicEffectApply
+                  An explosion's enchantment reaching what it hits
+                  (Explosions::Detonate), once for each of its effects: (the
+                  thing hit, the cause or else the exploding thing, the
+                  effect).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
@@ -1276,7 +1289,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -1426,8 +1441,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();

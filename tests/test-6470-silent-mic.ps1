@@ -20,8 +20,9 @@
        a NaN-only frame each do what they should
     W  VoiceSession feeds it only frames taken while push to talk is held,
        before the peers check, so somebody alone is told too; Voice.cs
-       writes the fifth word of voice-status.txt, puts "silent" in the
-       relay's answer and says a line naming what to do
+       writes the fifth word of voice-status.txt, the one way the game
+       hears it now that the launcher opens no port for the game (#4667),
+       and says a line naming what to do
 
   Runs anywhere in PowerShell 7. Needs no Windows device.
 #>
@@ -101,7 +102,7 @@ Yes 'W a change goes to the launcher on the session''s own thread' ($f -match 'P
 
 $voice = Get-Content -Raw -LiteralPath (Join-Path $app 'Voice.cs')
 Yes 'W voice-status.txt carries the fifth word' ($voice -match '\(voiceMode \?\? "local"\) \+ " " \+\s*\(micSilent \? "1" : "0"\)')
-Yes 'W the relay''s answer carries silent' ($voice -match '\\"silent\\":" \+ \(micSilent \? "true" : "false"\)')
+Yes 'W and no port answers the game with it, since the file is the one channel (#4667)' ($voice -notmatch '\\"silent\\":' -and $voice -notmatch 'HttpListener')
 $said = [regex]::Match($voice, '(?s)if \(kind == "micsilent"\)\s*\{(.*?)return;\s*\}')
 Yes 'W the launcher says what to do: another microphone in its settings, then a restart' ($said.Success -and
     $said.Groups[1].Value -match 'sending no sound' -and $said.Groups[1].Value -match 'under Microphone in the launcher' -and

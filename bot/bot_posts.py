@@ -411,8 +411,6 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
             p = posts[key]
             p.pop('filing', None)
             p['issues'] = {str(number): ''}
-            if files and await keep_files(number, first, said) is not None:
-                p['kept'] = True
             await loop.run_in_executor(None, save, rec)
             log('posts: #%s "%s" filed as #%d' % (name, title, number))
             filed.append(number)
@@ -446,7 +444,8 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
 # a day, so until 13 Dec 2026 Patrick copied each screenshot out of Discord
 # by hand for a thread to see ("make it so the bot can pull files and images
 # so I dont have to copy and paste them"). The bot now keeps a copy of each
-# file on every message it files or carries, in its data folder on the box,
+# file on every message of a post it has filed, up to the last one carried
+# (keep_posts, each pass after the carry), in its data folder on the box,
 # post-files\<issue>\<mark>-<n>-<name>, where the mark is the message's (a
 # hash, never its id). Read-PostFiles.ps1, a gate verb that only reads, brings
 # an issue's files down to whoever asks (Box-Run.ps1), so a cloud thread sees
@@ -509,6 +508,89 @@ async def keep_files(number, message, said=None, folder=None):
 CARRY_ROOM = 60000          # GitHub takes 65536 characters a comment
 MESSAGE_ROOM = 4000         # Discord's longest message
 _DISCORD_EPOCH_MS = 1420070400000
+_CARRY_LINE = re.compile(r'<!-- thornswood message ([0-9a-f]{16}) -->')
+
+
+def carried_marks(numbers, get=None):
+    """{mark: issue} for every carry the issues hold: the mark ends each
+       carried comment, and the body of an issue filed for what came later,
+       and names the last message that comment carried."""
+    out = {}
+    for n in numbers:
+        row = github_issue(n, get)
+        bodies = [str(row.get('body') or '')] if isinstance(row, dict) else []
+        bodies += [str(r.get('body') or '') for r in github_comments(n, get)]
+        for b in bodies:
+            for mark in _CARRY_LINE.findall(b):
+                out[mark] = int(n)
+    return out
+
+
+async def keep_carried_files(th, p, me_id, get, said, loop):
+    """
+    Keeps the files on every later message of a post carried before the bot
+    kept them (#9624). Before 19 Dec 2026 a later message's files were not
+    kept when it was carried. Since then keep_files runs for a later message
+    only in the pass that carries it, and the backfill for posts filed
+    earlier (the record's `kept`) covers the first message alone, so no pass
+    went back to them: #9170 held 1 of its 9 pictures and #9171 none.
+
+    Each carried message goes under the issue its comment went on: a run of
+    messages ends at the message whose mark closes that comment. True when
+    every carried message's files are kept; False when Discord or the disk
+    refused one, said once by keep_files, tried again on the next pass.
+    """
+    upto = int(p.get('carried') or 0)
+    marks = await loop.run_in_executor(
+        None, carried_marks, sorted(int(n) for n in p.get('issues') or {}), get)
+    waiting = []
+    async for m in th.history(limit=None, after=discord.Object(id=int(th.id)), oldest_first=True):
+        mid = int(m.id)
+        if mid > upto:
+            break
+        author = getattr(m, 'author', None)
+        if (mid != int(th.id) and getattr(m, 'attachments', None)
+                and not getattr(author, 'bot', False) and getattr(author, 'id', None) != me_id):
+            waiting.append(m)
+        number = marks.get(carry_mark(mid))
+        if number is None:
+            continue
+        for w in waiting:
+            if await keep_files(number, w, said) is None:
+                return False
+        waiting = []
+    return True
+
+
+async def keep_earlier_files(forum, posts, me_id, get, said, save, rec, loop):
+    """
+    keep_carried_files for each post of this forum the record says was
+    carried before `later_kept` was written, read by its id so a post that
+    is archived, as Discord does to a quiet one, is read too. Once a post's
+    files are all kept the record says so and it is never read for this
+    again; a refusal leaves it for the next pass.
+    """
+    name = str(getattr(forum, 'name', '') or '').lower()
+    for key, p in sorted(posts.items(), key=lambda kv: int(kv[0])):
+        if (str(p.get('forum') or '').lower() != name or p.get('later_kept')
+                or 'carried' not in p or not p.get('issues') or p.get('gone')):
+            continue
+        title = str(p.get('title') or '')
+        try:
+            th = await forum.guild.fetch_channel(int(key))
+            done = await keep_carried_files(th, p, me_id, get, said, loop)
+        except discord.NotFound:
+            done = True         # the post is gone, and its files with it
+        except (discord.HTTPException, OSError, ValueError) as e:
+            await said.once('kept-later:%s' % type(e).__name__,
+                            'the files on messages carried earlier from "%s" in #%s could '
+                            'not be kept yet (%s: %s). They are tried again on the next pass.'
+                            % (as_typed(title, 100), name, type(e).__name__,
+                               as_typed(str(e), 200)))
+            continue
+        if done:
+            p['later_kept'] = True
+            await loop.run_in_executor(None, save, rec)
 
 
 def first_sig(text, files):
@@ -608,6 +690,8 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
     out = []
     areas = None
     for forum, label in forums:
+        await keep_earlier_files(forum, posts, me_id, get, said, save, rec, loop)
+    for forum, label in forums:
         name = str(getattr(forum, 'name', '') or '').lower()
         for th in sorted(list(getattr(forum, 'threads', None) or []), key=lambda t: t.id):
             key = str(th.id)
@@ -618,8 +702,10 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
             title = str(getattr(th, 'name', '') or p.get('title') or '')
             if 'carried' not in p:
                 # Filed by the bot: everything after its first message is
-                # new to the board. Put there by hand: from now.
+                # new to the board. Put there by hand: from now. Nothing is
+                # carried yet, so no later message's files wait (#9624).
                 p['carried'] = int(th.id) if p.get('at') else snowflake_at(now)
+                p['later_kept'] = True
                 await loop.run_in_executor(None, save, rec)
             c = p.get('carrying')
             if c:
@@ -638,23 +724,12 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                                                  for r in rows) else None
                 if number is not None:
                     p['carried'] = c['upto']
+                    p.setdefault('carried_to', []).append([c['upto'], number])
                     if c.get('first'):
                         p['first'] = c['first']
                     out.append(number)
                 p.pop('carrying', None)
                 await loop.run_in_executor(None, save, rec)
-            for number, mid in list(p.get('unkept') or []):
-                try:
-                    m = await th.fetch_message(mid)
-                except discord.NotFound:
-                    m = None
-                except discord.HTTPException:
-                    continue
-                if m is None or await keep_files(number, m, said) is not None:
-                    p['unkept'].remove([number, mid])
-                    if not p['unkept']:
-                        p.pop('unkept')
-                    await loop.run_in_executor(None, save, rec)
             parts = []
             try:
                 first = await th.fetch_message(th.id)
@@ -685,12 +760,6 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                         await loop.run_in_executor(None, save, rec)
                 if p.get('first') != sig and (ftext.strip() or ffiles):
                     parts.append((p['carried'], carry_part('first', ftext, ffiles), None))
-                if ffiles and not p.get('kept'):
-                    # The first message's files, kept once (a post filed
-                    # before the bot kept files gets them now).
-                    if await keep_files(min(int(n) for n in p['issues']), first, said) is not None:
-                        p['kept'] = True
-                        await loop.run_in_executor(None, save, rec)
             last = int(p['carried'])
             try:
                 async for m in th.history(limit=None, after=discord.Object(id=last), oldest_first=True):
@@ -705,7 +774,7 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                         # Not a person's words, but past it all the same.
                         parts.append((mid, None, None))
                         continue
-                    parts.append((mid, carry_part('later', text, files), m if files else None))
+                    parts.append((mid, carry_part('later', text, files), None))
             except discord.HTTPException as e:
                 await said.once('carry-history:%s:%s' % (key, getattr(e, 'code', '?')),
                                 'Discord would not give the bot the messages of "%s" in #%s: %s (code %s). '
@@ -757,17 +826,97 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                     return out
                 p.pop('carrying', None)
                 p['carried'] = upto
+                p.setdefault('carried_to', []).append([upto, number])
                 if sig:
                     p['first'] = sig
                 await loop.run_in_executor(None, save, rec)
                 log('posts: #%s "%s": %d message%s carried onto #%d'
                     % (name, title, len(run), '' if len(run) == 1 else 's', number))
-                for _, _, m in run:
-                    if m is not None and await keep_files(number, m, said) is None:
-                        # Read again from Discord next pass until it is kept.
-                        p.setdefault('unkept', []).append([number, int(m.id)])
-                        await loop.run_in_executor(None, save, rec)
                 out.append(number)
+    return out
+
+
+async def keep_posts(forums, rec, me_id, *, save=None, said=None):
+    """
+    Keeps the files on every message of each filed post, up to the last one
+    carried (#8937). Keeping trails carrying on its own
+    mark, kept_to, so a message carried before the bot kept files, or one
+    whose file Discord or the disk refused, is kept on a later pass. A
+    message's files go under the issue its words went onto: the first
+    message's under the issue the post was filed as, a later message's under
+    the issue its carry went onto (carried_to), or the first issue when the
+    carry was made before that was written down. Returns the posts that
+    kept a file this pass.
+    """
+    save = save or (lambda r: _state_write(POSTS_FILE, r))
+    said = said or Said()
+    loop = asyncio.get_running_loop()
+    posts = rec.setdefault('posts', {})
+    out = []
+    for forum, _label in forums:
+        for th in sorted(list(getattr(forum, 'threads', None) or []), key=lambda t: t.id):
+            key = str(th.id)
+            p = posts.get(key)
+            if (p is None or not p.get('issues') or p.get('gone') or p.get('bot')
+                    or p.get('filing') or p.get('carrying') or 'carried' not in p
+                    or getattr(th, 'archived', False)):
+                continue
+            upto = int(p['carried'])
+            start = int(p.get('kept_to') or 0)
+            low = min(int(n) for n in p['issues'])
+            runs = sorted(p.get('carried_to') or [])
+            held = 0
+            try:
+                if start < int(th.id) or p.get('first_kept') != p.get('first'):
+                    try:
+                        first = await th.fetch_message(th.id)
+                    except discord.NotFound:
+                        first = None
+                    if first is not None and getattr(first, 'attachments', None):
+                        got = await keep_files(low, first, said)
+                        if got is None:
+                            continue
+                        held += got
+                    p['first_kept'] = p.get('first')
+                    p['kept_to'] = start = max(start, int(th.id))
+                    await loop.run_in_executor(None, save, rec)
+                done = start
+                stopped = False
+                if start < upto:
+                    async for m in th.history(limit=None, after=discord.Object(id=start), oldest_first=True):
+                        mid = int(m.id)
+                        if mid > upto:
+                            break
+                        author = getattr(m, 'author', None)
+                        if (getattr(author, 'bot', False) or getattr(author, 'id', None) == me_id
+                                or not getattr(m, 'attachments', None)):
+                            done = mid
+                            continue
+                        number = next((int(n) for u, n in runs if mid <= int(u)), low)
+                        got = await keep_files(number, m, said)
+                        if got is None:
+                            # Discord or the disk refused: from here on the next pass.
+                            stopped = True
+                            break
+                        held += got
+                        done = mid
+                if not stopped:
+                    done = upto
+            except discord.HTTPException as e:
+                await said.once('keep-read:%s:%s' % (key, getattr(e, 'code', '?')),
+                                'Discord would not give the bot the messages of "%s" to keep their '
+                                'files: %s (code %s). They are kept once Discord does.'
+                                % (as_typed(str(getattr(th, 'name', '') or ''), 100),
+                                   getattr(e, 'status', '?'), getattr(e, 'code', '?')))
+                continue
+            if done != int(p.get('kept_to') or 0):
+                p['kept_to'] = done
+                p['carried_to'] = [[u, n] for u, n in runs if int(u) > done]
+                if not p['carried_to']:
+                    p.pop('carried_to')
+                await loop.run_in_executor(None, save, rec)
+            if held:
+                out.append(key)
     return out
 
 
@@ -909,6 +1058,7 @@ async def watch_posts():
                         me = getattr(client.user, 'id', None)
                         await file_posts(forums, rec, me, said=said)
                         await carry_posts(forums, rec, me, said=said)
+                        await keep_posts(forums, rec, me, said=said)
                         await answer_posts(g, rec, said=said)
         except Exception as e:
             log('posts: the pass failed (%s), carrying on:\n' % pass_failure(e) + traceback.format_exc())

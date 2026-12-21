@@ -71,6 +71,13 @@ function lift(text, head) {
   return null;
 }
 
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
+
 // ================================================================ the way out
 const HEAD = '  /*\n    ------------------------------------------------- are you still here (#1142)';
 const TAIL = "      note('Changing character in ' + left + (left === SWITCH_WAIT_MS / 1000 ? '. Stay where you are.' : '.'));\n    }\n  }));\n";
@@ -101,6 +108,7 @@ function game(opts) {
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
+    WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
@@ -192,6 +200,12 @@ yes('with the character just left, by id and name, marked as a change of charact
     G.box.menuAgain && G.box.menuAgain.id === 4242 && G.box.menuAgain.name === 'Bjorn' && G.box.menuAgain.switched === true);
 yes('and no place in line and nothing said to the server: a change of character is a quit, not idling',
     G.lineStarts.length === 0 && G.told.length === 0);
+// #8932: a trade window open at the switch was still drawn over the choice,
+// with the other person's name tag above it.
+yes('the world goes with it: the trade window is closed and lets go of the keyboard, and the name tags go',
+    G.js.some(function (s) { return s.indexOf('window.thornswoodTrade.close()') >= 0; }) &&
+    G.claims.trade === false && G.textsDestroyed.join() === '19,20' &&
+    Object.keys(G.box.sp.storage.idTextNickname).length === 0);
 G.pass(5000);
 yes('it leaves once', G.destroyed === 1 && G.quit === 1);
 // #7473: a second change in the same game. After our own quit update goes
