@@ -14,7 +14,7 @@ function setup() {
   const rows = new Map([[10, {profileId: 123, pos: [0,0,0], angle: [0,0,0], worldOrCellDesc: '3c:Skyrim.esm', isDead: false,
     isGodMode: false,npc:{runtimeLifeIdentity:'actor-10-life-1'}}], [20, {profileId: 456}]]);
   const writes = [], said = [], records = [], properties = {}, natives = [], timers = [], teleports = [];
-  let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0;
+  let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0, online = [10,20];
   const context = {console, Date, Math, Number, Object, Array, JSON, String, WORDS:[],serverRunId:()=> 'test-run',
     log: (...args) => said.push(args.join(' ')), guard: (_, fn) => fn,
     setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => {},
@@ -40,7 +40,9 @@ function setup() {
     },
     __thornswoodToProfile: (_, text) => said.push(text),
     mp: {
-      get: (id, name) => { if (id === 0 && name === 'onlinePlayers') return [10,20];
+      get: (id, name) => { if (id === 0 && name === 'onlinePlayers') return online;
+        // A saved private value nobody wrote reads null, as in the engine.
+        if (rows.has(id) && name.startsWith('private.') && !(name in rows.get(id))) return null;
         if (!rows.has(id) || !(name in rows.get(id))) throw Error('unreadable ' + name);
         return rows.get(id)[name]; },
       set: (id, name, value) => {
@@ -66,7 +68,7 @@ function setup() {
   const run = (word, args = [], cmd = {proven:true}, pid = 123, actor = 10) =>
     context.__thornswoodCommandTools.command(cmd, word, [word].concat(args), pid, actor);
   return {context, tools, rows, writes, said, records, properties, natives, timers, teleports, run,
-    staff: v => {staff = v;}, tester:v=>{tester=v;}, admin:v=>{admin=v;}, cuffs: v => {cuffed = v;}, jail: v => {jailed = v;}, cleared: () => clearCount};
+    staff: v => {staff = v;}, tester:v=>{tester=v;}, online:v=>{online=v;}, admin:v=>{admin=v;}, cuffs: v => {cuffed = v;}, jail: v => {jailed = v;}, cleared: () => clearCount};
 }
 test('only a proven, currently admitted playtest actor can use tools', () => {
   const w = setup();
@@ -295,5 +297,54 @@ test('reload withdraws every reachable mode before surfacing an unreadable actor
   w.rows.delete(10);
   assert.throws(()=>w.tools.shutdown());
   assert.equal(w.rows.get(20).isGodMode,false);
+});
+// #8935. Main, 13 Dec 2026: a character in god mode ended 60 units under
+// Jorrvaskr's floor, quit and joined again, and loaded under the floor.
+const TAKEOFF = 'private.thornswoodStaffTakeoff';
+// Values made in the module's context compare by their saved form.
+const plain = v => JSON.parse(JSON.stringify(v));
+test('flight saves where it took off, and the owner\'s game ending it forgets that', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64]; w.rows.get(10).worldOrCellDesc = '165b5:Skyrim.esm';
+  w.run('/fly', ['on']);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF]), {desc:'165b5:Skyrim.esm', pos:[539,-115,64], rot:[0,0,0]});
+  w.rows.get(10).pos = [551,-80,4.5]; w.tools.tick();
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [539,-115,64], 'a flight keeps its first takeoff');
+  w.run('/fly', ['off']);
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+  w.run('/godmode', ['on']);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [551,-80,4.5], 'god mode flies, so it saves a takeoff too');
+  w.run('/godmode', ['off']); assert.equal(w.rows.get(10)[TAKEOFF], null);
+  w.run('/fly', ['on']); w.context.__thornswoodPassSeen.passes[123].x = 1; w.tools.tick();
+  assert.equal(w.rows.get(10)[TAKEOFF], null, 'a pass running out in the game lands there');
+});
+test('a session that ends in flight loads where the flight took off', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64]; w.rows.get(10).worldOrCellDesc = '165b5:Skyrim.esm';
+  w.run('/godmode', ['on']); w.rows.get(10).pos = [551,-80,4.5];
+  w.online([20]); w.tools.tick();
+  assert.equal(w.rows.get(10).isGodMode, false);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [539,-115,64], 'nobody came down, so the takeoff stays');
+  w.online([10,20]); w.tools.loading(10);
+  assert.deepEqual(plain(w.rows.get(10).pos), [539,-115,64]);
+  assert.equal(w.rows.get(10).worldOrCellDesc, '165b5:Skyrim.esm');
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+  assert.deepEqual(plain(w.teleports.at(-1)), [123,10]);
+  const moves = w.writes.filter(x => x.name === 'locationalData').length;
+  w.tools.loading(10);
+  assert.equal(w.writes.filter(x => x.name === 'locationalData').length, moves, 'a load with no flight moves nothing');
+});
+test('joining again before the old session ends loads at the takeoff, then ends the flight', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64];
+  w.run('/fly', ['on']); w.rows.get(10).pos = [551,-80,4.5];
+  // The engine hands the character to the new connection first (spawn.ts
+  // asks loading before setUserActor); the staff tick then sees a new life.
+  w.tools.loading(10); w.rows.get(10).npc.runtimeLifeIdentity = 'actor-10-life-2'; w.tools.tick();
+  assert.deepEqual(plain(w.rows.get(10).pos), [539,-115,64]);
+  assert.equal(w.rows.get(10).thornswoodStaffTools.fly, false);
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+});
+test('a reload ends flight in the owner\'s game, so it lands there', () => {
+  const w = setup(); w.run('/fly', ['on']);
+  w.tools.shutdown();
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
 });
 console.log(checks + ' behavioral checks passed');

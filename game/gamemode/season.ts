@@ -22,8 +22,9 @@
   10 from clear onto snow. Clear does not go under 10. If it would, the
   rest comes off rain. A mild climate moves 5 from snow onto clear, and
   snow may land on 0. Winterhold, the Pale, and the high mountains are
-  the snowy climates. The high mountains are height above 6,000 units,
-  the same cut the temperature page uses for height. Whiterun, the Rift
+  the snowy climates. The high mountains are the squares of the map
+  whose land is mostly above 6,000 units, the same cut the temperature
+  page uses for height (#8984, below). Whiterun, the Rift
   and Falkreath are the mild climates. Every other climate uses the
   table as it is written.
 
@@ -426,7 +427,47 @@
     return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
   }
 
-  function climateOf(actorId, n) {
+  /*
+    ONE CLIMATE FOR EACH SQUARE OF THE MAP (#8984). Patrick, 20 Dec 2026,
+    A on q-8984-climate-edges. Until then the climate was the person's own
+    height, above HIGH for the high mountains, and otherwise the hold
+    capital nearest the very point they stood on, both read again on every
+    needs tick. On 16 Dec somebody walking a slope near Riften at 6,132 to
+    6,283 units had the Rift's sky, the mountains' and the Rift's again
+    forced on them in three seconds, and the line halfway between two
+    capitals did the same.
+
+    Now a square of the map, an exterior cell of 4,096 units a side, has
+    one climate. It is the high mountains when most of its land is above
+    HIGH: the CLIMATE_CELLS table, which scripts/dev/Build-ClimateCells.py
+    reads out of the plugins' land, names those squares for Tamriel and for
+    Solstheim. Any other square of Tamriel is the climate of the capital
+    nearest the square's middle, and any other square of Solstheim is
+    Solstheim's own. The walled cities lie in Tamriel's coordinates and read
+    Tamriel's squares. So the climate changes only where somebody walks into
+    a square of another climate, whatever their height or their step.
+  */
+  var CLIMATE_CELLS = table('CLIMATE_CELLS');
+  var TAMRIEL = '3c:Skyrim.esm';
+  var SQUARE = 4096;
+  var mountain = {};
+  Object.keys(CLIMATE_CELLS).forEach(function (w) {
+    var set = mountain[w.toLowerCase()] = {};
+    (CLIMATE_CELLS[w] || []).forEach(function (sq) { set[sq] = true; });
+  });
+
+  function squareClimate(world, pos) {
+    var p = (pos && typeof pos.length === 'number') ? { x: Number(pos[0]), y: Number(pos[1]) } : pos;
+    if (!p || !isFinite(p.x) || !isFinite(p.y)) { return null; }
+    var sx = Math.floor(p.x / SQUARE), sy = Math.floor(p.y / SQUARE);
+    var squares = mountain[world.toLowerCase()] || {};
+    if (squares[sx + ',' + sy]) { return 'mountains'; }
+    if (world.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (typeof nearestCapital !== 'function') { return null; }
+    return nearestCapital({ x: (sx + 0.5) * SQUARE, y: (sy + 0.5) * SQUARE });
+  }
+
+  function climateOf(actorId) {
     var cell = '';
     var pos = null;
     try {
@@ -435,20 +476,21 @@
     } catch (e) { cell = ''; }
     // Its own numbers mean nothing on the mainland's map, height included.
     if (ownSky(cell)) { return OWN_SKY; }
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
-    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return squareClimate(SOLSTHEIM, pos) || 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
         ? WORLDSPACES.has(cell) : false;
     } catch (e2) { outdoors = false; }
     var hold = null;
-    if (!outdoors) {
-      try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
-    }
-    if (!hold && pos) {
-      var p = (pos && typeof pos.length === 'number') ? { x: pos[0], y: pos[1] } : pos;
-      try { if (typeof nearestCapital === 'function') { hold = nearestCapital(p); } } catch (e4) { hold = hold; }
+    if (outdoors) {
+      hold = squareClimate(TAMRIEL, pos);
+    } else {
+      // A room: the hold that claims it, else the capital nearest its numbers.
+      if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); }
+      if (!hold && pos && typeof nearestCapital === 'function') {
+        hold = nearestCapital(typeof pos.length === 'number' ? { x: pos[0], y: pos[1] } : pos);
+      }
     }
     return hold || 'open';
   }
@@ -465,6 +507,13 @@
       // The owner state survives a native load in the same client. A freshly
       // decoded property must apply again even when its sky hasn't changed.
       '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
+      // A new value with the sky already applied is a new climate under the
+      // same sky (#8984): nothing to force, the sky on screen is that one.
+      // Only the same value decoded afresh, which a native load does, forces
+      // it again.
+      '    var was = st.thornswoodSkyPayload;',
+      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
+      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
       // Cache the payload only after the native operation completes. Loading
       // can temporarily make the native weather form unavailable.
       '    if (!id) {',
@@ -602,7 +651,7 @@
       if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
-    var climate = climateOf(actorId, n);
+    var climate = climateOf(actorId);
     if (climate === OWN_SKY) {
       pushClimate(actorId, climate);
       return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
@@ -665,7 +714,7 @@
     climateOf: climateOf,
     // Whether the season reaches where this actor or container stands:
     // false in a worldspace with coordinates of its own (#4319).
-    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
+    seasonHere: function (id) { return climateOf(id) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
@@ -689,12 +738,21 @@
     }
   };
   /*
-    The spawn hook is this block's alone since #8085 took durability's
-    pre-#1651 record pass out. A failure is logged with the actor and the
-    login goes on, under the sky stored at logout.
+    The spawn hook is this block's since #8085 took durability's pre-#1651
+    record pass out. A session that ended in staff flight is first set down
+    where the flight took off (#8935, the staff tools block), so the sky
+    below is written for where the character will stand. A failure in either
+    is logged with the actor and the login goes on: under the place and the
+    sky stored at logout.
   */
   g.__thornswoodSpawn = g.__thornswoodSpawn || {};
   g.__thornswoodSpawn.loading = function (actorId) {
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      slog('staff tools could not set', Number(actorId).toString(16), 'down where its flight took off:', e1);
+    }
     try { loading(actorId); } catch (e) {
       slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
