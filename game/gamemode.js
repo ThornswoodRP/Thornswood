@@ -8017,10 +8017,16 @@ const SHRINES = {
   full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
   on it belongs to a quest this server never runs, and the press is
   answered here and stops, as a shrine's is.
+
+  The Forsworn's is the Hagraven Altar in Druadach Redoubt Cave. Nothing in
+  the load order was one, so Thornswood-Content.esp stands an activator
+  (18033, scripts/mods/Add-ContentRecords.py HAGRAVEN_ALTAR) where
+  game/data/station-sites.json, kind altar, measures.
 */
 const FACTION_ALTARS = {
   '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
   '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '18033:Thornswood-Content.esp': { title: 'The Hagraven Altar', tradition: 'forsworn' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
