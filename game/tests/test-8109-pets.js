@@ -311,7 +311,7 @@ test('P1 the pet marker makes a commanded spawn docile, names its owner, and kee
   vm.createContext(ctx);
   vm.runInContext(POLICY, ctx);
   const props = new Map();
-  const api = { makeProperty() {}, setNpcPlacementExclusions() {},
+  const api = { makeProperty() {}, setNpcPlacementExclusions() {}, setServerMadeNpcPlacements() {},
     getIdFromDesc: d => parseInt(String(d).split(':')[0], 16), getDescFromId: id => id.toString(16) + ':Skyrim.esm',
     get: (id, p) => p === 'baseDesc' ? 'a:Skyrim.esm' : props.has(id + ':' + p) ? props.get(id + ':' + p) : null,
     set: (id, p, v) => props.set(id + ':' + p, v) };
