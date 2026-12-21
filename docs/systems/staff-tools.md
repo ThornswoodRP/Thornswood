@@ -46,6 +46,13 @@ and paired deployment remain the coordinator's review step.
 Flight and phasing are refused while frozen, cuffed or in a locked jail.
 Flight is revoked when any of those conditions begins. Modes are also revoked
 on logout, loss of the Playtester tier, expiry of the join pass or actor reassignment.
+Flight saves where it took off with the character (#8935): collision-free
+flight can reach a place inside a floor or wall, and a flight that ends with
+its owner's game gone (a quit, joining again, a server restart) has nobody to
+come down. The character's next load puts it back where the flight took off,
+the last place it stood. A flight that ends in its owner's game (turned off,
+a restraint, the pass running out, a reload) comes down where that game puts
+the character, and the takeoff is forgotten.
 Every successful command and each revocation uses the existing staff audit.
 Client errors are logged rather than reported as successful native actions.
 

@@ -564,7 +564,18 @@ const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'u
 const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
-setTimeout(function () { udp.close(); tcp.close(); }, 1800000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 1800000);
 '@
 $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs
@@ -1222,6 +1233,8 @@ if ($Part -eq 'SiteVoice') {
         $r.Ok -and $r.Said -match 'runs the build this commit records' -and $r.Said -match 'SWAP OK' -and
         (Get (Join-Path $devRoot 'gamemode.js')) -eq '// dev v2' -and
         (WaitFor { DevUp }) -and ((UdpOwner $devPort) -ne $pidBefore))
+    Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
+        $r.Said -match "pid $pidBefore wrote every save and stopped")
     Yes '  and its stamp went in beside it, and the settings were edited in the stage, not in place' (
         (Test-Path -LiteralPath (Join-Path $devRoot 'thornswood-build.json')) -and
         (Get (Join-Path $devRoot 'server-settings.json')) -match 'thornswoodVoicePort')

@@ -217,11 +217,11 @@ async function open(pid) {
       const at = head.indexOf('\r\n\r\n');
       if (at < 0) { return; }
       s.removeListener('data', onData);
-      clearTimeout(late); resolve({ sock: s, head: head.slice(0, at) });
+      resolve({ sock: s, head: head.slice(0, at) });
     };
     s.on('data', onData);
     s.on('error', reject);
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 
@@ -445,10 +445,25 @@ function pingFrame(data, fin = true) {
   const activeSummary = summaries().find((s) => s.reason === 'end' && s.peer > 0);
   check('the summary correlates the joined peer and counts both heartbeat types',
         !!activeSummary && activeSummary.pongRx > 0 && activeSummary.appPingRx === 2 && activeSummary.appPongTx === 1, true);
+  check('silence records completed control writes but no heartbeat reads',
+        quietSummary?.heartbeat?.controlPing.written === quietSummary?.pingTx &&
+        quietSummary?.heartbeat?.controlPongReadAgeMs === null &&
+        quietSummary?.heartbeat?.appPingReadAgeMs === null, true);
+  const beat = activeSummary?.heartbeat;
+  check('a joined application heartbeat was queued and its local write completed',
+        beat?.appPong.written === 1 && beat.appPong.failed === 0 &&
+        beat.appPong.enqueueAgeMs >= beat.appPong.writeAgeMs && beat.appPong.queueBytes >= 0, true);
+  check('a live socket records the last control pong and application ping separately',
+        Number.isInteger(beat?.controlPongReadAgeMs) && Number.isInteger(beat?.appPingReadAgeMs) &&
+        beat.appPingReadAgeMs >= beat.appPong.enqueueAgeMs, true);
+  check('the heartbeat trace has only fixed counters and elapsed times',
+        !!beat && Object.keys(beat).sort().join(',') === 'appPingReadAgeMs,appPong,controlPing,controlPongReadAgeMs' &&
+        [beat.controlPing, beat.appPong].every((row) =>
+          Object.keys(row).sort().join(',') === 'enqueueAgeMs,failed,queueBytes,writeAgeMs,written'), true);
   check('the close summary has only allowlisted diagnostic fields',
         !!activeSummary && Object.keys(activeSummary).sort().join(',') ===
         ['event','reason','peer','ageMs','rxAgeMs','txAgeMs','pingTx','pongRx','appPingRx','appPongTx',
-         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode'].sort().join(','), true);
+         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode','heartbeat'].sort().join(','), true);
   try { talks.sock.destroy(); } catch (e) { }
 
   // An invalid control PING cannot be echoed as a malformed control PONG.

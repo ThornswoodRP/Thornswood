@@ -16,12 +16,15 @@ namespace Thornswood
     /// locally". Until then every setting lived only here: the keys, field of
     /// view, chat fade and needs bars Settings in the game writes into
     /// Thornswood.ini, the emote wheel's slots, whether the scroll shows before
-    /// the character choice, what was saved in each mod's own menu (MCM
-    /// Helper's Data\MCM\Settings, QuickLoot's own file and SkyUI's
-    /// favourite groups, #4511), and
-    /// the launcher's own choices in
-    /// config.json. An uninstall, a new game folder or another PC started all
-    /// of them over.
+    /// the character choice, SkyUI's favourite groups (#4511), and the
+    /// launcher's own choices in config.json. An uninstall, a new game folder
+    /// or another PC started all of them over.
+    ///
+    /// The mods' own settings are not a person's (#9210). Patrick, 16 Dec:
+    /// the server sets every mod's settings, and nobody changes them (#9209).
+    /// So the files MCM Helper and QuickLoot keep a person's menu choices in
+    /// are not kept here, and Play takes the ones an earlier launcher put in
+    /// Thornswood's own folder back out (Enforce.ModMenusGone).
     ///
     /// The game reads its settings from files, so they are still files while it
     /// runs: PutInPlace writes the account's copy over them before the game
@@ -39,77 +42,26 @@ namespace Thornswood
 
         /// <summary>
         /// The game's settings files, by the name the site keeps each under,
-        /// and where each lives in the game folder. The mod menus are every
-        /// .ini MCM Helper has written in Data\MCM\Settings.
+        /// and where each lives in the game folder.
         /// </summary>
-        static Dictionary<string, string> GameFiles(bool withMenus)
+        static Dictionary<string, string> GameFiles()
         {
             var all = new Dictionary<string, string>(StringComparer.Ordinal);
             all["game/Thornswood.ini"] = ThornIni.File_;
             all["game/thornswood-emote-slots.json"] = Path.Combine(Paths.Game, "Data\\Platform\\thornswood-emote-slots.json");
             all["game/thornswood-intro.txt"] = Path.Combine(Paths.Game, "Data\\Platform\\thornswood-intro.txt");
-            // QuickLoot's menu, which QuickLoot reads back at each session's
-            // start and the front plugin writes when the journal closes (#4511).
-            all["game/quickloot.json"] = Path.Combine(Paths.Game, "Data\\SKSE\\Plugins\\QuickLootIE\\DefaultConfig.json");
             // SkyUI's favourite groups, each character's, which the front
             // plugin writes when the Favorites menu closes and puts back at
             // the next start (#4511).
             all["game/favourite-groups.json"] = Path.Combine(Paths.Game, "Data\\Platform\\thornswood-favourite-groups.json");
-            if (withMenus)
-            {
-                string menus = MenusDir;
-                try
-                {
-                    if (Directory.Exists(menus))
-                        foreach (string f in Directory.GetFiles(menus, "*.ini"))
-                        {
-                            // The site keeps only names of its own shape and
-                            // refuses a whole send with one it does not, so a
-                            // file named otherwise stays on this PC alone.
-                            string n = Path.GetFileName(f);
-                            if (MenuFileOk(n)) all["mcm/" + n] = f;
-                            else Swallow.Say("YourSettings.GameFiles", "the mod menu file " + n + " is not a name thornswood.net keeps, so it stays on this PC only");
-                        }
-                }
-                catch (Exception ex) { Swallow.Note("YourSettings.GameFiles, listing the mod menus", ex); }
-            }
             return all;
         }
 
-        static string MenusDir { get { return Path.Combine(Paths.Game, "Data\\MCM\\Settings"); } }
-
-        /// <summary>Where a name the site sent lives here, or null for one this launcher does not know.</summary>
+        /// <summary>Where a name the site sent lives here, or null for one this launcher does not keep.</summary>
         static string PlaceOf(string name)
         {
             string p;
-            if (GameFiles(false).TryGetValue(name, out p)) return p;
-            if (name.StartsWith("mcm/", StringComparison.Ordinal))
-            {
-                string file = name.Substring(4);
-                if (MenuFileOk(file)) return Path.Combine(MenusDir, file);
-            }
-            return null;
-        }
-
-        /// <summary>
-        /// A mod menu's file name as the site keeps it (your-settings.js):
-        /// letters, digits, spaces and _ . ( ) ' - only, at most 80 before
-        /// .ini, and no "..". No separator, drive or root can be in it, so it
-        /// is always a file directly in Data\MCM\Settings.
-        /// </summary>
-        static bool MenuFileOk(string file)
-        {
-            if (file == null || !file.EndsWith(".ini", StringComparison.Ordinal)) return false;
-            int stem = file.Length - 4;
-            if (stem < 1 || stem > 80 || file.IndexOf("..", StringComparison.Ordinal) >= 0) return false;
-            for (int i = 0; i < stem; i++)
-            {
-                char ch = file[i];
-                bool ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
-                          ch == ' ' || ch == '_' || ch == '.' || ch == '(' || ch == ')' || ch == '\'' || ch == '-';
-                if (!ok) return false;
-            }
-            return true;
+            return GameFiles().TryGetValue(name, out p) ? p : null;
         }
 
         static string Body(string op, JsonObject files)
@@ -201,7 +153,7 @@ namespace Thornswood
         {
             if (!Discord.Linked) return;
             var files = new JsonObject();
-            foreach (var kv in GameFiles(true))
+            foreach (var kv in GameFiles())
             {
                 try
                 {
