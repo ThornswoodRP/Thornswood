@@ -120,6 +120,120 @@
       "name": "Werewolf Pelt",
       "issue": "#4649",
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
+    },
+    {
+      "desc": "2e504:Skyrim.esm",
+      "name": "Black Soul Gem",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "319e4:Skyrim.esm",
+      "name": "Troll Skull",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad5b:Skyrim.esm",
+      "name": "Daedra Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad63:Skyrim.esm",
+      "name": "Ectoplasm",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ada3:Skyrim.esm",
+      "name": "Dragon Scales",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "68520:Skyrim.esm",
+      "name": "Flawless Emerald",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "68522:Skyrim.esm",
+      "name": "Flawless Ruby",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "68523:Skyrim.esm",
+      "name": "Flawless Sapphire",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "6bc0a:Skyrim.esm",
+      "name": "Large Antlers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7a91b:Skyrim.esm",
+      "name": "Unenchanted Illusion Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7e646:Skyrim.esm",
+      "name": "Unenchanted Alteration Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "889:MoreCraftableEquipment.esp",
+      "name": "Giant Clothes (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88a:MoreCraftableEquipment.esp",
+      "name": "Giant Legwraps (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88b:MoreCraftableEquipment.esp",
+      "name": "Giant Bracers (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "aed90:Skyrim.esm",
+      "name": "Sleeping Tree Sap",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "b18cd:Skyrim.esm",
+      "name": "Human Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "da0bf2:Update.esm",
+      "name": "Cave Troll Pelt",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "da0bf3:Update.esm",
+      "name": "Winter Troll Pelt",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "e7ed0:Skyrim.esm",
+      "name": "Hawk Feathers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
     }
   ],
   "exempt": [
