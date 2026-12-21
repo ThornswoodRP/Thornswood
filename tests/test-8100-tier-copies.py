@@ -352,7 +352,7 @@ class TwoSetsPlugin(FakePlugin):
         self.entries = TWO_SETS[name]
 
 
-class TwoSetsLast(object):
+class TwoSetsLast(FakeLast):
     Plugin = TwoSetsPlugin
 
 
@@ -370,7 +370,7 @@ def build_two_sets(t=None):
     def records(fids):
         return dict(((b'CELL', e.fid), (0, e.data, 'Skyrim.esm', None))
                     for e in TWO_SETS['Skyrim.esm'] if e.tag == b'CELL' and e.fid in fids)
-    return DC.build(TwoSetsLast, 'masters', MASTERS, 5, fid_of, records, t or two_sets_table())
+    return DC.build(TwoSetsLast, 'masters', MASTERS, 5, fid_of, records, t or two_sets_table(), {})
 
 
 class KilkreathsShape(unittest.TestCase):
